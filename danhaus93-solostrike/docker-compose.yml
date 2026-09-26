@@ -131,7 +131,7 @@ services:
         # replacers. index()/substr() treats the replacement as an opaque
         # literal. Tmp file + atomic mv so ckpool never reads a half-written conf.
         TMP=$$(mktemp)
-        awk \
+          awk \
           -v rpc_host="$${BITCOIN_RPC_HOST}" \
           -v rpc_port="$${BITCOIN_RPC_PORT}" \
           -v rpc_user="$${BITCOIN_RPC_USER}" \
