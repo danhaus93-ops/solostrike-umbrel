@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike
-version: "3.7.5"
+version: "3.7.6"
 tagline: Zero-fee solo Bitcoin mining pool with airgapped Private Mode
 description: >-
   LoneStrike is a self-hosted solo Bitcoin mining pool for Umbrel, powered by
@@ -88,6 +88,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.7.6 — umbrelOS 2.0 startup fix
+
+
+  🔧 Fixes LoneStrike getting stuck on "Starting" after updating to umbrelOS 2.0. umbrelOS 2.0 re-processes app configs in a way that broke one line of the startup script; this release makes it immune. Your settings, stats and data are untouched.
+
+
   v3.7.5 — Best Diff leaderboard
 
 
