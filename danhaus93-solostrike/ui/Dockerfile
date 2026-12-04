@@ -1,7 +1,10 @@
-FROM node:20-alpine AS builder
+# v3.7.7: bases pinned by digest (Node 24 LTS for the build), dependencies
+# exactly as package-lock.json records them.
+# Bump: .github/workflows/base-images.yml prints current digests.
+FROM node:24.23.0-alpine3.24@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS builder
 WORKDIR /app
-COPY package.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
@@ -11,7 +14,7 @@ RUN npm run build
 # replace conf.d/default.conf with our server block (listen 8080). Paired with
 # APP_PORT: 8080 in docker-compose. Makes the UI the last container to go
 # non-root. Config + non-root runtime verified in sandbox (REST proxy + WS).
-FROM nginxinc/nginx-unprivileged:alpine
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 COPY --from=builder /app/dist /usr/share/nginx/html
 # v3.2.0: store-agnostic config. nginx-unprivileged inherits the official
 # image's entrypoint, which runs /docker-entrypoint.d/20-envsubst-on-templates.sh:

@@ -1,0 +1,27 @@
+name: Show base image digests
+
+# Maintenance helper: prints the current digest and OS/runtime version of each
+# base image the Dockerfiles and compose file pin, so a bump is a copy-paste.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release-*']
+    paths: ['.github/workflows/base-images.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  digests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Digests and versions
+        run: |
+          for i in node:24-alpine alpine:3 nginxinc/nginx-unprivileged:alpine debian:trixie-slim; do
+            echo "=================== $i"
+            docker buildx imagetools inspect "$i" | sed -n '1,4p'
+            docker run --rm --entrypoint cat "$i" /etc/os-release | grep -E '^(PRETTY_NAME|VERSION_ID)='
+          done
+          echo "node: $(docker run --rm node:24-alpine node -v)"
+          echo "nginx: $(docker run --rm --entrypoint nginx nginxinc/nginx-unprivileged:alpine -v 2>&1)"

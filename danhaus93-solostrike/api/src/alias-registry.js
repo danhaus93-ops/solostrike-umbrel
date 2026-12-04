@@ -30,6 +30,24 @@ const REGISTRY_BASE   = (process.env.SS_REGISTRY_URL    || 'https://solostrike-a
 const AUTHORITY_PUBKEY = (process.env.SS_REGISTRY_PUBKEY || '5bf81c72c7e55ccf53698185691e55a47159a5cce6343fa1f558405ea623a362').toLowerCase();
 
 const FETCH_TIMEOUT_MS = 6000;
+// v3.7.7: the Worker caps the registry at 100,000 names (about 15 MB as JSON).
+// Anything bigger isn't a registry the Worker made, so stop reading there
+// rather than buffer whatever the other end sends.
+const MAX_REGISTRY_BYTES = 16 * 1024 * 1024;
+
+// Read a response body, giving up past maxBytes. Returns the text or null.
+async function readCapped(res, maxBytes) {
+  const declared = Number(res.headers.get('content-length') || 0);
+  if (declared > maxBytes) { try { await res.body.cancel(); } catch {} return null; }
+  if (!res.body) return await res.text();
+  const chunks = []; let total = 0;
+  for await (const chunk of res.body) {
+    total += chunk.length;
+    if (total > maxBytes) { try { await res.body.cancel(); } catch {} return null; }
+    chunks.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
 
 function fold(name) {
   return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -47,7 +65,10 @@ function parseRegistryEvent(evt) {
   if (!evt || typeof evt !== 'object') return null;
   if (evt.kind !== REGISTRY_KIND) return null;
   if (String(evt.pubkey || '').toLowerCase() !== AUTHORITY_PUBKEY) return null;
-  if (typeof verifyEvent === 'function') { try { if (!verifyEvent(evt)) return null; } catch { return null; } }
+  // v3.7.7: fail closed. Without the signature check (nostr-tools failed to
+  // load) anyone could hand us a registry with the right pubkey string in it.
+  if (typeof verifyEvent !== 'function') return null;
+  try { if (!verifyEvent(evt)) return null; } catch { return null; }
   let body;
   try { body = JSON.parse(evt.content); } catch { return null; }
   if (!body || !Array.isArray(body.entries)) return null;
@@ -69,13 +90,16 @@ function seedFromEvent(evt) {
 async function fetchRegistry() {
   if (!isConfigured()) return null;
   let evt = null;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS * 3);   // whole download, not just headers
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
     const res = await fetch(`${REGISTRY_BASE}/registry.json`, { signal: ctrl.signal });
-    clearTimeout(t);
-    if (res.ok) evt = await res.json();
-  } catch { /* network/timeout → keep last-known-good */ }
+    if (res.ok) {
+      const text = await readCapped(res, MAX_REGISTRY_BYTES);
+      if (text != null) evt = JSON.parse(text);
+    }
+  } catch { /* network/timeout/oversize/bad JSON → keep last-known-good */ }
+  finally { clearTimeout(t); }
   if (!evt) return cache ? { ...cache, signedEvent: null } : null;
   const parsed = parseRegistryEvent(evt);
   if (!parsed) return cache ? { ...cache, signedEvent: null } : null; // reject untrusted, keep good copy
@@ -92,19 +116,20 @@ function current() { return cache ? { updated: cache.updated, size: cache.byFold
 
 async function postClaim(signedEvent) {
   if (!isConfigured()) return { ok: false, error: 'registry_not_configured', message: 'Set SS_REGISTRY_URL / SS_REGISTRY_PUBKEY first.' };
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
     const res = await fetch(`${REGISTRY_BASE}/claim`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify(signedEvent), signal: ctrl.signal,
     });
-    clearTimeout(t);
-    const j = await res.json().catch(() => ({}));
+    const text = await readCapped(res, 64 * 1024);
+    let j = null;
+    try { j = text != null ? JSON.parse(text) : null; } catch {}
     return (j && typeof j === 'object') ? j : { ok: false, error: 'bad_response' };
   } catch (e) {
     return { ok: false, error: 'unreachable', message: 'could not reach the registry' };
-  }
+  } finally { clearTimeout(t); }
 }
 
 module.exports = { fold, isConfigured, seedFromEvent, fetchRegistry, resolve, current, postClaim, AUTHORITY_PUBKEY, REGISTRY_BASE };

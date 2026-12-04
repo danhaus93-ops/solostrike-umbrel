@@ -1,0 +1,94 @@
+name: Test release
+
+# engine  Runs the engine the compose file pins (ckpool) against real Bitcoin
+#         Core on mainnet rules, next to the engine 3.7.6 shipped: the app's
+#         config and healthcheck, the share log and stats files the dashboard
+#         reads, upstream's crafted-username crash (ckpool c6c7d05), a real
+#         difficulty-1 block, and the dashboard API image built from this
+#         branch. See tests/engine/test_engine.py.
+# images  Builds the API, UI and stunnel images from this branch and smoke-tests
+#         them. See tests/images/test_images.py.
+#
+# Both run on amd64 and arm64. Image pulls are anonymous on purpose: Umbrel
+# pulls them the same way.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'danhaus93-solostrike/**'
+      - 'stunnel/**'
+      - 'tests/**'
+      - '.github/workflows/test-engine.yml'
+  push:
+    branches: ['release-*']
+    paths:
+      - 'danhaus93-solostrike/**'
+      - 'stunnel/**'
+      - 'tests/**'
+      - '.github/workflows/test-engine.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bitcoin Core 32.1 (official release, checked against its SHA256SUMS)
+        run: |
+          set -euo pipefail
+          V=32.1
+          F=bitcoin-$V-${{ matrix.arch }}-linux-gnu.tar.gz
+          cd /tmp
+          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/SHA256SUMS"
+          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/$F"
+          grep " $F\$" SHA256SUMS | sha256sum -c -
+          tar xzf "$F"
+          echo "CORE_BIN=/tmp/bitcoin-$V/bin" >> "$GITHUB_ENV"
+
+      - name: Miner build dependencies
+        run: |
+          if [ ! -f /usr/include/openssl/sha.h ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libssl-dev
+          fi
+
+      - name: Build the dashboard API from this branch
+        run: docker build -t lonestrike-api:test danhaus93-solostrike/api
+
+      - name: Engine test
+        run: python3 tests/engine/test_engine.py --core-bin "$CORE_BIN" --api-image lonestrike-api:test
+
+  images:
+    name: Images (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the API, UI and stunnel images from this branch
+        run: |
+          docker build -t lonestrike-api:test danhaus93-solostrike/api
+          docker build -t lonestrike-ui:test danhaus93-solostrike/ui
+          docker build -t lonestrike-stunnel:test stunnel
+      - name: Smoke test
+        run: python3 tests/images/test_images.py --api lonestrike-api:test --ui lonestrike-ui:test --stunnel lonestrike-stunnel:test

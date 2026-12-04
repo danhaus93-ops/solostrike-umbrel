@@ -1,12 +1,17 @@
-FROM node:20-alpine
+# v3.7.7: Node 24 LTS (Node 20 reached end of life in April 2026) on a base
+# pinned by digest, and dependencies installed exactly as package-lock.json
+# records them. zeromq 6 ships prebuilt binaries for Alpine on x64 and arm64,
+# so the image no longer carries a compiler or the zeromq headers.
+# Bump: .github/workflows/base-images.yml prints current digests.
+FROM node:24.23.0-alpine3.24@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
 
-RUN apk add --no-cache wget python3 make g++ zeromq-dev
+# GNU wget: the healthchecks use --timeout
+RUN apk add --no-cache wget
 
 WORKDIR /app
 
-# Copy package.json with node user ownership
-COPY --chown=node:node package.json ./
-RUN npm install --production
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 # Copy source with node user ownership
 COPY --chown=node:node src/ ./src/
