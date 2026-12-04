@@ -240,6 +240,16 @@ def start_engine(image, label, startdiff=1, emulate=True, restart=None, healthy=
     docker(*run, image, *cmd)
     if healthy:
         wait(lambda: docker('exec', name, *HC, check=False).returncode == 0, 120, f'the {label} engine\'s healthcheck')
+        # The healthcheck sees ckpool's internal socket; the stratum port can open a
+        # moment later (seen under emulation).
+        def stratum_open():
+            with socket.create_connection(('127.0.0.1', 3333), timeout=3):
+                return True
+        try:
+            wait(stratum_open, 60, f'the {label} engine\'s stratum port')
+        except RuntimeError:
+            print('      ' + engine_log(name, 20), flush=True)
+            raise
     return name, d
 
 def running(name):
