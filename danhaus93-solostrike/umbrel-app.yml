@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike
-version: "3.7.6"
+version: "3.7.7"
 tagline: Zero-fee solo Bitcoin mining pool with airgapped Private Mode
 description: >-
   LoneStrike is a self-hosted solo Bitcoin mining pool for Umbrel, powered by
@@ -88,31 +88,28 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.7.7 — Security and engine update
+
+
+  🛡 New mining engine: ckpool rebuilt from current upstream. The engine LoneStrike used until now could be crashed by a crafted miner username sent to your stratum port (upstream fixed this in September). Same ports, settings and data.
+
+
+  🔑 Pairing a new browser now uses your Umbrel app password. umbrelOS shows it when you open LoneStrike; enter it once per device. Devices you already paired keep working.
+
+
+  📱 iPhone: fixes the blurry header at the top of the screen on iOS 27. If the header is still blurry after updating, remove LoneStrike from your Home Screen and add it again.
+
+
+  🔤 Fonts are built into the app; nothing loads from Google Fonts any more.
+
+
+  🔧 Under the hood: Node 24, current base images, locked dependencies, and a service worker that picks up new versions on the next load.
+
+
   v3.7.6 — umbrelOS 2.0 startup fix
 
 
   🔧 Fixes LoneStrike getting stuck on "Starting" after updating to umbrelOS 2.0. umbrelOS 2.0 re-processes app configs in a way that broke one line of the startup script; this release makes it immune. Your settings, stats and data are untouched.
-
-
-  v3.7.5 — Best Diff leaderboard
-
-
-  📊 New Pulse tab: BEST DIFF — see the highest-difficulty share every pool
-  on the Pulse network has ever submitted, ranked. All-time, 7-day, and
-  24-hour windows, a champion banner, and your own pool's rank pinned at the
-  bottom.
-
-
-  The number is your Best Difficulty card, networked: read from your pool's
-  own sharelog before broadcast, sanity-checked and range-clamped on receipt,
-  and records can only ever rise (replay-proof). Shares only the diff value,
-  when it was struck, and your existing Pulse stats — never your wallet, IP,
-  hostname, or worker names. Rides the normal Pulse opt-in: off with Pulse,
-  gone with Private Mode.
-
-
-  Equal the network difficulty and it isn't a leaderboard entry — it's a
-  block.
 
 developer: danhaus93-ops
 website: https://github.com/danhaus93-ops/solostrike-umbrel
