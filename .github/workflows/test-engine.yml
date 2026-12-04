@@ -14,6 +14,11 @@ name: Test release
 
 on:
   workflow_dispatch:
+    inputs:
+      published:
+        description: Test the images the compose file pins (as users pull them) instead of building this tree
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'danhaus93-solostrike/**'
@@ -67,11 +72,17 @@ jobs:
             sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libssl-dev
           fi
 
-      - name: Build the dashboard API from this branch
-        run: docker build -t lonestrike-api:test danhaus93-solostrike/api
+      - name: Dashboard API image (built from this tree, or the published one)
+        run: |
+          if [ "${{ inputs.published }}" = "true" ]; then
+            echo "API_IMAGE=$(grep -oE 'ghcr\.io/danhaus93-ops/solostrike-api:[^[:space:]]+' danhaus93-solostrike/docker-compose.yml)" >> "$GITHUB_ENV"
+          else
+            docker build -t lonestrike-api:test danhaus93-solostrike/api
+            echo "API_IMAGE=lonestrike-api:test" >> "$GITHUB_ENV"
+          fi
 
       - name: Engine test
-        run: python3 tests/engine/test_engine.py --core-bin "$CORE_BIN" --api-image lonestrike-api:test
+        run: python3 tests/engine/test_engine.py --core-bin "$CORE_BIN" --api-image "$API_IMAGE"
 
   images:
     name: Images (${{ matrix.arch }})
@@ -85,10 +96,17 @@ jobs:
           - { arch: aarch64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@v4
-      - name: Build the API, UI and stunnel images from this branch
+      - name: The API, UI and stunnel images (built from this tree, or the published ones)
         run: |
-          docker build -t lonestrike-api:test danhaus93-solostrike/api
-          docker build -t lonestrike-ui:test danhaus93-solostrike/ui
-          docker build -t lonestrike-stunnel:test stunnel
+          if [ "${{ inputs.published }}" = "true" ]; then
+            for n in api ui stunnel; do
+              echo "$(echo $n | tr a-z A-Z)_IMAGE=$(grep -oE "ghcr\.io/danhaus93-ops/solostrike-$n:[^[:space:]]+" danhaus93-solostrike/docker-compose.yml)" >> "$GITHUB_ENV"
+            done
+          else
+            docker build -t lonestrike-api:test danhaus93-solostrike/api
+            docker build -t lonestrike-ui:test danhaus93-solostrike/ui
+            docker build -t lonestrike-stunnel:test stunnel
+            printf 'API_IMAGE=lonestrike-api:test\nUI_IMAGE=lonestrike-ui:test\nSTUNNEL_IMAGE=lonestrike-stunnel:test\n' >> "$GITHUB_ENV"
+          fi
       - name: Smoke test
-        run: python3 tests/images/test_images.py --api lonestrike-api:test --ui lonestrike-ui:test --stunnel lonestrike-stunnel:test
+        run: python3 tests/images/test_images.py --api "$API_IMAGE" --ui "$UI_IMAGE" --stunnel "$STUNNEL_IMAGE"
