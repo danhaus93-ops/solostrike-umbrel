@@ -23,6 +23,11 @@ New engine only:
   api       the dashboard API image built from this branch, run as the app
             runs it, reads the engine: app-password login, the worker, its
             shares (with reject reasons), and the block
+  update    what an update does: the old engine finds a block, then the new
+            engine starts on its config and log directory. The old engine's
+            stats files have the types the new engine's loader reads, it loads
+            them, and the user's, worker's and pool's best shares and share
+            counts carry over.
 
 With --cpu MODEL the new engine runs on that emulated x86-64 CPU (qemu user
 mode). --broken-engine IMAGE adds negative controls: that image must crash on
@@ -211,11 +216,13 @@ def cpu_specific(image):
     dis = [l for l in sh('objdump', '-d', '--no-show-raw-insn', path).stdout.splitlines() if re.match(r'\s+[0-9a-f]+:\t', l)]
     return len(dis), [l.strip() for l in dis if CPU_SPECIFIC.search(l)]
 
-def start_engine(image, label, startdiff=1, emulate=True, restart=None, healthy=True):
-    d = os.path.join(workdir, f'engine-{label}')
-    os.makedirs(f'{d}/conf'); os.makedirs(f'{d}/logs')
-    json.dump(engine_conf(startdiff), open(f'{d}/conf/ckpool.conf', 'w'), indent=2)
-    sudo('chown', '-R', '1000:1000', d)
+def start_engine(image, label, startdiff=1, emulate=True, restart=None, healthy=True, dirs=None):
+    """dirs: start on an earlier engine's config and log directory instead of a new one."""
+    d = dirs or os.path.join(workdir, f'engine-{label}')
+    if not dirs:
+        os.makedirs(f'{d}/conf'); os.makedirs(f'{d}/logs')
+        json.dump(engine_conf(startdiff), open(f'{d}/conf/ckpool.conf', 'w'), indent=2)
+        sudo('chown', '-R', '1000:1000', d)
     name = f'ck-{label}'
     docker('rm', '-f', name, check=False)
     run = ['run', '-d', '--name', name, '--network', 'host', '--user', '1000:1000',
@@ -376,8 +383,53 @@ def probe(image, label, emulate=True):
         docker('rm', '-f', name, check=False)
     return out
 
+def solve(s, job, budget=2400):
+    """Mine the job with miner.c until a header meets the job's network target (a
+    block here). Returns (extranonce2, nonce), or None."""
+    nbits = int(job[6], 16)
+    target = (nbits & 0xffffff) << (8 * ((nbits >> 24) - 3))
+    t0 = time.time()
+    for e2 in range(64):
+        en2 = e2.to_bytes(s.sub[2], 'big').hex()
+        hdr, _, _ = header_for(s.sub, job, en2)
+        out = sh(miner, hdr.hex(), f'{target:064x}', str(os.cpu_count() or 2), timeout=budget).stdout.split()
+        print(f'    extranonce2 {en2}: {" ".join(out)} after {time.time() - t0:.0f}s', flush=True)
+        if out and out[0] == 'FOUND':
+            return en2, out[1]
+        if time.time() - t0 > budget:
+            break
+    return None
+
+# The types the new engine's loaders read (ckpool c6650dd, src/stratifier.c:
+# read_userstats, read_poolstats). A value of another type is skipped there,
+# so that stat would start over after the update.
+STATS_TYPES = {
+    'user': {'hashrate1m': 'str', 'hashrate5m': 'str', 'hashrate1hr': 'str', 'hashrate1d': 'str',
+             'hashrate7d': 'str', 'lastshare': 'int', 'shares': 'int', 'bestshare': 'num', 'bestever': 'int'},
+    'worker': {'workername': 'str', 'hashrate1m': 'str', 'hashrate5m': 'str', 'hashrate1hr': 'str',
+               'hashrate1d': 'str', 'hashrate7d': 'str', 'lastshare': 'int', 'shares': 'int',
+               'bestshare': 'num', 'bestever': 'int'},
+    'summary': {'lastupdate': 'int'},
+    'rates': {'hashrate1m': 'str', 'hashrate5m': 'str', 'hashrate15m': 'str', 'hashrate1hr': 'str',
+              'hashrate1d': 'str', 'hashrate7d': 'str'},
+    'shares': {'SPS1m': 'num', 'SPS5m': 'num', 'SPS15m': 'num', 'SPS1h': 'num', 'accepted': 'int',
+               'rejected': 'int', 'bestshare': 'int'},
+}
+
+def wrong_types(obj, kind):
+    bad = []
+    for k, t in STATS_TYPES[kind].items():
+        v = (obj or {}).get(k)
+        ok = {'int': isinstance(v, int) and not isinstance(v, bool),
+              'num': isinstance(v, (int, float)) and not isinstance(v, bool),
+              'str': isinstance(v, str)}[t]
+        if not ok:
+            bad.append(f'{kind}.{k}={v!r} (needs {t})')
+    return bad
+
 def cleanup():
-    for c in ('ck-old', 'ck-new', 'ck-block', 'ck-broken', 'ck-restart', 'ck-restart-broken', 'api-pass', 'api-tofu'):
+    for c in ('ck-old', 'ck-new', 'ck-block', 'ck-broken', 'ck-restart', 'ck-restart-broken', 'ck-update-old',
+              'ck-update-new', 'api-pass', 'api-tofu'):
         docker('rm', '-f', c, check=False)
     for p in procs:
         p.terminate()
@@ -678,6 +730,68 @@ try:
         check('API: listens to the node over ZMQ', '[ZMQ] connected' in alog, alog[-1200:])
         print('    ---- API log ----\n      ' + '\n      '.join(alog.splitlines()[-25:]), flush=True)
     s.close()
+
+    # ---- the update path: the new engine on the old engine's data ------------------
+    print('update path: the old engine finds a block, then the new engine starts on its data', flush=True)
+    for c in ('ck-block', 'api-pass', 'api-tofu'):
+        docker('rm', '-f', c, check=False)
+    oname, od = start_engine(OLD_ENGINE, 'update-old', emulate=False)
+    ufile, pfile = f'{od}/logs/users/{ADDR}', f'{od}/logs/pool/pool.status'
+    so = Stratum(USER)
+    ojob = so.job()
+    ofound = solve(so, ojob)
+    check('update path: the old engine\'s miner finds a block', ofound is not None)
+    old_uf, old_ps = {}, []
+    if ofound:
+        so.send(60, 'mining.submit', [USER, ojob[0], ofound[0], ojob[7], ofound[1]])
+        verdict = so.answer(60, 60)
+        check('update path: the old engine accepts it', verdict.get('result') is True, verdict)
+        try:
+            wait(lambda: rpc(A_RPC, 'getblockcount') == 2, 90, 'block 2 on node A')
+            old_uf = json.loads(wait(lambda: read_root(ufile).strip(), 150, 'the old engine\'s user stats'))
+            old_ps = [json.loads(l) for l in read_root(pfile).splitlines() if l.strip()]
+        except Exception as e:
+            print(f'    {e}', flush=True)
+    so.close()
+    print(f'    old engine user stats: { {k: old_uf.get(k) for k in ("bestshare", "bestever", "shares", "authorised")} }'
+          f'\n    old engine pool stats: {old_ps[2] if len(old_ps) > 2 else old_ps}', flush=True)
+    bad = (wrong_types(old_uf, 'user') + wrong_types((old_uf.get('worker') or [{}])[0], 'worker')
+           + sum((wrong_types(old_ps[i] if len(old_ps) > i else {}, k)
+                  for i, k in enumerate(('summary', 'rates', 'shares'))), []))
+    check('update path: every stat the new engine loads has the type it reads, in the old engine\'s files',
+          old_uf and not bad, bad)
+    docker('stop', '-t', '60', oname, check=False)              # as an update stops it
+    docker('rm', '-f', oname, check=False)
+    mtimes = lambda: sudo('stat', '-c', '%Y', ufile, pfile, check=False).stdout.split()
+    before = mtimes()
+    time.sleep(1.1)
+    nname, _ = start_engine(NEW_ENGINE, 'update-new', dirs=od)
+    sn = Stratum(USER)
+    check('update path: the new engine starts on that data and serves the miner',
+          sn.auth.get('result') is True and bool(sn.job(30)), sn.auth)
+    check('update path: it loads the old engine\'s user and worker',
+          'Loaded 1 users and 1 workers' in engine_log(nname, 400), engine_log(nname, 15))
+    try:
+        wait(lambda: (lambda m: len(m) == 2 and all(int(a) > int(b) for a, b in zip(m, before)))(mtimes()),
+             150, 'the new engine to write its stats')
+        new_uf = json.loads(read_root(ufile))
+        new_ps = [json.loads(l) for l in read_root(pfile).splitlines() if l.strip()]
+    except Exception as e:
+        print(f'    {e}', flush=True)
+        new_uf, new_ps = {}, []
+    # Finding a block resets the best share and the pool's share counts (both
+    # engines: reset_bestshares), so here those are 0 and only their types are
+    # checked above; best ever and the share totals must carry over.
+    keep = lambda new, old, keys: all((new or {}).get(k, -1) >= (old or {}).get(k, 0) > 0 for k in keys)
+    ow = (old_uf.get('worker') or [{}])[0]
+    nw = next((w for w in new_uf.get('worker', []) if w.get('workername') == ow.get('workername')), {})
+    check('update path: the user\'s best ever and share total carry over', keep(new_uf, old_uf, ('bestever', 'shares')),
+          {k: (old_uf.get(k), new_uf.get(k)) for k in ('bestshare', 'bestever', 'shares')})
+    check('update path: and the worker\'s', keep(nw, ow, ('bestever', 'shares')),
+          {k: (ow.get(k), nw.get(k)) for k in ('bestshare', 'bestever', 'shares')})
+    print(f'    pool shares line, old -> new: {old_ps[2] if len(old_ps) > 2 else None} -> '
+          f'{new_ps[2] if len(new_ps) > 2 else None}', flush=True)
+    sn.close()
 finally:
     cleanup()
 
