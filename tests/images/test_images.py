@@ -65,14 +65,18 @@ try:
     code, hdr, body = wait(lambda: get('http://127.0.0.1:18080/'), 60, 'the UI')
     html = body.decode()
     check('UI serves the app', code == 200 and '<title>LoneStrike</title>' in html, html[:200])
-    check('UI: opaque iOS status bar (iOS 27 header blur)',
-          'name="apple-mobile-web-app-status-bar-style" content="black"' in html and 'black-translucent' not in html)
+    bars = re.findall(r'<meta\s+name="apple-mobile-web-app-status-bar-style"\s+content="([^"]*)"', html)
+    check('UI: opaque iOS status bar (iOS 27 header blur)', bars == ['black'], bars)
     check('UI: no Google Fonts in the page', 'googleapis' not in html and 'gstatic' not in html)
     css_url = re.search(r'href="(/assets/[^"]+\.css)"', html).group(1)
     js_url = re.search(r'src="(/assets/[^"]+\.js)"', html).group(1)
     css = get('http://127.0.0.1:18080' + css_url)[2].decode()
     js = get('http://127.0.0.1:18080' + js_url)[2].decode()
     check('UI: no Google Fonts in the CSS or JS', all(x not in css + js for x in ('googleapis', 'gstatic')))
+    hdr_style = re.search(r'className:"ss-app-header",style:(\{[^}]*\})', js)
+    check('UI: the sticky header is solid with no backdrop blur (iOS 27 header blur)',
+          hdr_style and 'backdropFilter' not in hdr_style.group(1) and 'rgb(6,7,8)' in hdr_style.group(1).replace(' ', ''),
+          hdr_style.group(1) if hdr_style else 'header style not found')
     fonts = sorted(set(re.findall(r'url\((/assets/(?:chakra-petch|jetbrains-mono)-latin-[0-9]+-normal-[^)]+\.woff2)\)', css)))
     check('UI: Chakra Petch and JetBrains Mono are bundled', any('chakra-petch' in f for f in fonts)
           and any('jetbrains-mono' in f for f in fonts), fonts[:4])
