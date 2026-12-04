@@ -159,14 +159,12 @@ services:
 
         echo "[init-permissions] complete"
 
-  # v3.7.7: the engine is ckpool built from upstream commit c6650dd (v1.2.0-216,
-  # Dec 2026) by danhaus93-ops/lonestrike-ckpool, unmodified. The previous
-  # image (getumbrel/docker-ckpool-solo:590fb2a, Dec 2025) predates upstream's
-  # fix for crafted mining usernames (c6c7d05: one crashed pools in the wild)
-  # and 378 other upstream commits. Same flags, config, paths and uid as before.
-  # tests/engine/test_engine.py runs both engines against Bitcoin Core.
+  # HOTFIX (Dec 4): back on the 3.7.6 engine. The v1.2.0-216 build used SHA
+  # instructions of the CPU it was built on and crashed on first start on CPUs
+  # without them; a leftover pid file then kept it from restarting. A portable
+  # rebuild replaces this in 3.7.8.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd@sha256:49c7b4a22fbf3531e510e39336923828dc58016c563e5549ece681c2a25c80c2
+    image: ghcr.io/getumbrel/docker-ckpool-solo:590fb2a@sha256:4e6b8f4f9c7d74c2111a6e082a2bbdc936fa510989a81e7cef714d1da944336b
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog
