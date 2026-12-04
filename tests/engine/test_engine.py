@@ -24,7 +24,13 @@ New engine only:
             runs it, reads the engine: app-password login, the worker, its
             shares (with reject reasons), and the block
 
-Usage: test_engine.py --core-bin DIR [--api-image IMAGE]
+With --cpu MODEL the new engine runs on that emulated x86-64 CPU (qemu user
+mode). --broken-engine IMAGE adds negative controls: that image must crash on
+the emulated CPU (exit 132, illegal instruction), and after a crash it must
+lock itself out on restart, so both checks are shown to catch the bugs that
+broke the v1.2.0-216 build.
+
+Usage: test_engine.py --core-bin DIR [--api-image IMAGE] [--cpu MODEL [--broken-engine IMAGE]]
 """
 import argparse, base64, hashlib, hmac, json, os, re, secrets, socket, struct, subprocess, sys
 import tempfile, threading, time, urllib.error, urllib.request
@@ -38,6 +44,10 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--core-bin', required=True, help='directory holding bitcoind')
 ap.add_argument('--api-image', help='dashboard API image built from this branch')
 ap.add_argument('--new-engine', help='engine image to test (default: the one the compose file pins)')
+ap.add_argument('--cpu', help='run the engines on this emulated x86-64 CPU model (qemu user mode), '
+                              'e.g. Skylake-Client: no SHA-NI, like an i5-8500T')
+ap.add_argument('--broken-engine', help='an engine image known to need newer CPU features: with --cpu, '
+                                        'it must crash (proves the emulation catches the bug)')
 args = ap.parse_args()
 
 results = []
@@ -165,18 +175,63 @@ def engine_conf(startdiff):
     conf['startdiff'] = startdiff        # test only: a difficulty-1 share is a block here
     return conf
 
-def start_engine(image, label, startdiff=1):
+QEMU = None
+if args.cpu:
+    QEMU = next((p for p in ('/usr/bin/qemu-x86_64-static', '/usr/bin/qemu-x86_64') if os.path.exists(p)), None)
+    if not QEMU:
+        sys.exit('--cpu needs qemu-user-static (qemu-x86_64-static)')
+    models = sh(QEMU, '-cpu', 'help').stdout
+    if not re.search(rf'(^|\s){re.escape(args.cpu)}(\s|$)', models, re.M):
+        sys.exit(f'qemu has no CPU model {args.cpu}')
+    print(f'the new engine runs on an emulated {args.cpu} CPU ({QEMU})', flush=True)
+
+def engine_binary(image):
+    out = docker('run', '--rm', '--entrypoint', 'sh', image, '-c',
+                 'for p in /usr/local/bin/ckpool /usr/bin/ckpool /bin/ckpool; do [ -x $p ] && echo $p && break; done').stdout
+    return out.strip().splitlines()[0]
+
+HC = HEALTH[1:] if HEALTH[0] == 'CMD' else ['sh', '-c', HEALTH[1]]
+
+# Instructions a baseline x86-64 or ARMv8-A CPU may not have: SHA and AES
+# extensions (x86 SHA-NI/AES-NI, ARMv8 crypto), and on x86 any AVX (VEX/EVEX:
+# ymm/zmm registers, or v-prefixed instructions on xmm).
+CPU_SPECIFIC = re.compile(r'\t(v?aes[a-z]*|sha1[a-z0-9]*|sha256[a-z0-9]*|sha512[a-z0-9]*|pmull2?)\b'
+                          r'|%[yz]mm|\tv[a-z0-9]+\s[^\n]*%xmm')
+
+def cpu_specific(image):
+    """Disassemble the engine binary inside the image with this machine's objdump.
+    Returns (instructions disassembled, the CPU-specific ones)."""
+    path = os.path.join(workdir, 'bin-' + secrets.token_hex(4))
+    cid = docker('create', image).stdout.strip()
+    try:
+        docker('cp', '-L', f'{cid}:{engine_binary(image)}', path)
+    finally:
+        docker('rm', '-f', cid, check=False)
+    dis = [l for l in sh('objdump', '-d', '--no-show-raw-insn', path).stdout.splitlines() if re.match(r'\s+[0-9a-f]+:\t', l)]
+    return len(dis), [l.strip() for l in dis if CPU_SPECIFIC.search(l)]
+
+def start_engine(image, label, startdiff=1, emulate=True, restart=None, healthy=True):
     d = os.path.join(workdir, f'engine-{label}')
     os.makedirs(f'{d}/conf'); os.makedirs(f'{d}/logs')
     json.dump(engine_conf(startdiff), open(f'{d}/conf/ckpool.conf', 'w'), indent=2)
     sudo('chown', '-R', '1000:1000', d)
     name = f'ck-{label}'
     docker('rm', '-f', name, check=False)
-    docker('run', '-d', '--name', name, '--network', 'host', '--user', '1000:1000',
-           '--security-opt', 'no-new-privileges:true', '-v', f'{d}/conf:/etc/ckpool',
-           '-v', f'{d}/logs:/var/log/ckpool', image, *ENGINE_CMD)
-    hc = HEALTH[1:] if HEALTH[0] == 'CMD' else ['sh', '-c', HEALTH[1]]
-    wait(lambda: docker('exec', name, *hc, check=False).returncode == 0, 90, f'the {label} engine\'s healthcheck')
+    run = ['run', '-d', '--name', name, '--network', 'host', '--user', '1000:1000',
+           '--security-opt', 'no-new-privileges:true', '-v', f'{d}/conf:/etc/ckpool', '-v', f'{d}/logs:/var/log/ckpool']
+    if restart:
+        run += ['--restart', restart]
+    cmd = list(ENGINE_CMD)
+    if QEMU and emulate:
+        # the engine binary itself, under qemu with the chosen CPU model. Docker's
+        # init is PID 1, so a fatal signal in the engine ends the container with
+        # 128+signal as it does natively (qemu passes the signal on by raising it
+        # on itself, which a namespace's PID 1 would ignore).
+        run += ['--init', '-v', f'{QEMU}:/qemu:ro', '--entrypoint', '/qemu']
+        cmd = ['-cpu', args.cpu, engine_binary(image), *ENGINE_CMD]
+    docker(*run, image, *cmd)
+    if healthy:
+        wait(lambda: docker('exec', name, *HC, check=False).returncode == 0, 120, f'the {label} engine\'s healthcheck')
     return name, d
 
 def running(name):
@@ -269,11 +324,11 @@ API_FIELDS = {
     'share': ['workername', 'result', 'diff', 'sdiff', 'createinet'],
 }
 
-def probe(image, label):
+def probe(image, label, emulate=True):
     """Start the engine, mine nothing, submit three bad shares, read what it writes,
     then try the crafted username. Returns what the engine did."""
     print(f'{label} engine: {image}', flush=True)
-    name, d = start_engine(image, label)
+    name, d = start_engine(image, label, emulate=emulate)
     out = {'label': label}
     try:
         s = Stratum(USER)
@@ -321,7 +376,7 @@ def probe(image, label):
     return out
 
 def cleanup():
-    for c in ('ck-old', 'ck-new', 'ck-block', 'api-pass', 'api-tofu'):
+    for c in ('ck-old', 'ck-new', 'ck-block', 'ck-broken', 'ck-restart', 'ck-restart-broken', 'api-pass', 'api-tofu'):
         docker('rm', '-f', c, check=False)
     for p in procs:
         p.terminate()
@@ -349,7 +404,65 @@ try:
     va = rpc(A_RPC, 'validateaddress', [ADDR])
     check('the test address is a mainnet P2WPKH address', va.get('isvalid') and va.get('scriptPubKey') == SPK.hex(), va)
 
-    old, new = probe(OLD_ENGINE, 'old'), probe(NEW_ENGINE, 'new')
+    if QEMU and args.broken_engine:
+        print(f'negative control on the emulated {args.cpu}: {args.broken_engine}', flush=True)
+        name, _ = start_engine(args.broken_engine, 'broken', healthy=False)
+        try:
+            ex = wait(lambda: (lambda st: st if st[0] is False else None)(running(name)), 90, 'the broken engine to exit')
+        except Exception as e:
+            ex = (True, str(e))
+        check(f'the previous build crashes on an emulated {args.cpu} (illegal instruction): the emulation catches it',
+              ex[0] is False and ex[1] == '132', ex)
+        print('      ' + engine_log(name, 8), flush=True)
+        docker('rm', '-f', name, check=False)
+
+    def crash_and_restart(image, label, timeout=120):
+        """Run the engine natively with a restart policy, kill it the way a crash
+        would, and see whether the restarted container comes back healthy.
+        Returns (came back, restart count, log), or None if it never started."""
+        try:
+            name, _ = start_engine(image, label, emulate=False, restart='on-failure')
+        except Exception as e:
+            print(f'    {label}: did not start natively ({e})', flush=True)
+            docker('rm', '-f', f'ck-{label}', check=False)
+            return None
+        pid = docker('inspect', '-f', '{{.State.Pid}}', name).stdout.strip()
+        sudo('kill', '-9', pid)
+        def back():
+            st = json.loads(docker('inspect', name).stdout)[0]['State']
+            if not (st.get('Running') and st.get('Pid') not in (0, int(pid))
+                    and docker('exec', name, *HC, check=False).returncode == 0):
+                return False
+            time.sleep(5)                # still the same process, not a restart loop
+            st2 = json.loads(docker('inspect', name).stdout)[0]['State']
+            return st2.get('Running') and st2.get('Pid') == st.get('Pid')
+        try:
+            wait(back, timeout, f'the {label} engine to come back')
+            m = Stratum(USER)            # and it serves miners again
+            ok = m.auth.get('result') is True and bool(m.job(30))
+            m.close()
+        except Exception:
+            ok = False
+        rc = docker('inspect', '-f', '{{.RestartCount}}', name).stdout.strip()
+        log = engine_log(name, 12)
+        docker('rm', '-f', name, check=False)
+        return ok, rc, log
+
+    print('the new engine after a crash (native)', flush=True)
+    ok, rc, log = crash_and_restart(NEW_ENGINE, 'restart') or (False, '?', 'did not start')
+    check('new engine: after a crash, the restarted container is healthy again (no stale pid lock-out)', ok,
+          f'restarts={rc}\n      {log}')
+    if args.broken_engine:
+        print('the previous build after a crash (native; negative control for the check above)', flush=True)
+        r = crash_and_restart(args.broken_engine, 'restart-broken', timeout=60)
+        if r is None:
+            print('    skipped: the previous build does not run on this machine\'s CPU either', flush=True)
+        else:
+            check('the previous build locks itself out after a crash (stale pid): the restart check catches it',
+                  not r[0] and 'still exists' in r[2], f'came back={r[0]} restarts={r[1]}\n      {r[2]}')
+
+    # the old engine natively: it is only the baseline the new one is compared with
+    old, new = probe(OLD_ENGINE, 'old', emulate=False), probe(NEW_ENGINE, 'new')
     for e in (old, new):
         print(f'  {e["label"]}: auth={e.get("auth")} submits={[m.get("result") for m in e.get("submits", [])]} '
               f'share lines={len(e.get("share_lines", []))} crash_auth={e.get("crash_auth")} '
@@ -388,11 +501,21 @@ try:
     # ---- the image itself ----
     insp = json.loads(docker('image', 'inspect', NEW_ENGINE).stdout)[0]['Config']
     check('new engine image runs as uid 1000 by default', insp.get('User') in ('1000:1000', '1000'), insp.get('User'))
+    check('new engine image starts through ckpool-start (clears a stale /tmp/ckpool)',
+          insp.get('Entrypoint') == ['/usr/local/bin/ckpool-start'], insp.get('Entrypoint'))
     src = docker('run', '--rm', '--entrypoint', 'cat', NEW_ENGINE, '/usr/share/doc/ckpool/SOURCE', check=False).stdout
     lic = docker('run', '--rm', '--entrypoint', 'sh', NEW_ENGINE, '-c',
                  'head -2 /usr/share/doc/ckpool/COPYING', check=False).stdout
     check('new engine image names its exact ckpool source and ships the GPL', 'commit c6650dd' in src
           and 'GNU GENERAL PUBLIC LICENSE' in lic, (src, lic))
+    n, hits = cpu_specific(NEW_ENGINE)
+    check(f'new engine binary: no SHA/AES/AVX instructions in {n} (runs on any x86-64 or ARM64 CPU)',
+          n > 10000 and not hits, (n, hits[:10]))
+    if args.broken_engine:
+        n, hits = cpu_specific(args.broken_engine)
+        print(f'    the previous build: {len(hits)} CPU-specific instructions in {n}: {hits[:5]}', flush=True)
+        if QEMU:
+            check('the previous build has them (the scan finds what crashed on the emulated CPU)', hits, n)
 
     # ---- the dashboard API, then a real block --------------------------------------
     api_pw = secrets.token_hex(32)
