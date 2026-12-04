@@ -1,0 +1,37 @@
+name: Lint the App Store package
+
+# Runs Umbrel's own App Store linter, with its registry image checks, on a
+# branch of danhaus93-ops/umbrel-apps before it is opened as a pull request
+# against getumbrel/umbrel-apps.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch of danhaus93-ops/umbrel-apps to lint
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: danhaus93-ops/umbrel-apps
+          ref: ${{ inputs.branch }}
+          fetch-depth: 0
+      - name: Compare against getumbrel/umbrel-apps master
+        run: |
+          git remote add upstream https://github.com/getumbrel/umbrel-apps.git
+          git fetch -q upstream master
+          git log --oneline -1 upstream/master
+          git diff --stat upstream/master...HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Lint what the branch changes, with image checks (as Umbrel's PR check does)
+        run: node .tools/lint-apps.mjs --changed "upstream/master...HEAD" --check-images
