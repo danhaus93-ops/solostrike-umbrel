@@ -159,8 +159,14 @@ services:
 
         echo "[init-permissions] complete"
 
+  # v3.7.7: the engine is ckpool built from upstream commit c6650dd (v1.2.0-216,
+  # Dec 2026) by danhaus93-ops/lonestrike-ckpool, unmodified. The previous
+  # image (getumbrel/docker-ckpool-solo:590fb2a, Dec 2025) predates upstream's
+  # fix for crafted mining usernames (c6c7d05: one crashed pools in the wild)
+  # and 378 other upstream commits. Same flags, config, paths and uid as before.
+  # tests/engine/test_engine.py runs both engines against Bitcoin Core.
   ckpool:
-    image: ghcr.io/getumbrel/docker-ckpool-solo:590fb2a@sha256:4e6b8f4f9c7d74c2111a6e082a2bbdc936fa510989a81e7cef714d1da944336b
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd@sha256:49c7b4a22fbf3531e510e39336923828dc58016c563e5549ece681c2a25c80c2
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog
@@ -269,6 +275,10 @@ services:
       - ${APP_DATA_DIR}/data/config:/app/config
     environment:
       - NODE_ENV=production
+      # v3.7.7: umbrelOS's per-install app password (deterministicPassword in
+      # umbrel-app.yml). A browser trades it for the API key, replacing
+      # first-come pairing; see AUTH_EXEMPT in api/src/server.js.
+      - APP_PASSWORD=${APP_PASSWORD}
       - CKPOOL_LOG_DIR=/var/log/ckpool
       - CKPOOL_CONFIG_DIR=/etc/ckpool
       - CONFIG_DIR=/app/config

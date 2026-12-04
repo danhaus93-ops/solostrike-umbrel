@@ -466,6 +466,8 @@ export async function ensureApiKey() {
   try {
     const r = await _origFetch('/api/auth/claim');
     if (r.ok) { const j = await r.json(); if (j && j.key) { setApiKey(j.key); return true; } }
+    // v3.7.7: on Umbrel the key is unlocked with the app password instead.
+    else if (r.status === 403) { const j = await r.json().catch(() => ({})); if (j && j.error === 'use-app-password') window.__lsLoginMode = 'password'; }
   } catch (e) { /* offline etc — fall through to gate */ }
   // v3.4.1: remember the claim failed (already claimed on another device) so
   // App opens straight on the pairing gate — no flash of the setup form.
@@ -8537,7 +8539,7 @@ function ApiKeySection({ tt = (x) => x }) {
       </div>
 
       <div style={group}>{tt('Add another device')}</div>
-      <div style={hint}>{tt('Reveal the key here, then paste it on the new device under Settings \u2192 Privacy.')}</div>
+      <div style={hint}>{tt('On Umbrel, a new device can unlock with the app password. Or reveal the key here and paste it on the new device under Settings \u2192 Privacy.')}</div>
       {!revealed ? (
         <button onClick={reveal} style={btn}>{tt('Reveal key')}</button>
       ) : (
@@ -8567,11 +8569,31 @@ function ApiKeySection({ tt = (x) => x }) {
 function PairGate({ tt = (x) => x }) {
   const [paste, setPaste] = useState('');
   const [err, setErr]     = useState('');
+  const [pw, setPw]       = useState('');
+  const [busy, setBusy]   = useState(false);
+  const [passwordMode, setPasswordMode] = useState(() => { try { return window.__lsLoginMode === 'password'; } catch (e) { return false; } });
+  // Reached after a 401 too (stale key), so ask the API which way it pairs.
+  useEffect(() => {
+    if (passwordMode) return;
+    _origFetch('/api/auth/mode').then(r => r.ok ? r.json() : null).then(j => { if (j && j.mode === 'password') setPasswordMode(true); }).catch(() => {});
+  }, []);
   const apply = () => {
     const k = paste.trim();
     if (!/^[0-9a-f]{64}$/i.test(k)) { setErr(tt("That doesn't look like a LoneStrike API key (64 hex characters).")); return; }
     setApiKey(k);
     location.reload();
+  };
+  // v3.7.7: unlock with the app password umbrelOS shows for LoneStrike.
+  const unlock = async () => {
+    if (!pw.trim() || busy) return;
+    setErr(''); setBusy(true);
+    try {
+      const r = await _origFetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw.trim() }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j && j.key) { setApiKey(j.key); location.reload(); return; }
+      setErr(r.status === 401 ? tt("That password didn't work. Use the one umbrelOS shows for LoneStrike.") : tt('Could not reach the API.'));
+    } catch (e) { setErr(tt('Could not reach the API.')); }
+    setBusy(false);
   };
   const step = {display:'flex',gap:10,alignItems:'baseline',marginBottom:9};
   const num  = {fontFamily:'var(--fd)',fontSize:'0.7rem',fontWeight:700,color:'var(--amber)',flexShrink:0};
@@ -8583,10 +8605,21 @@ function PairGate({ tt = (x) => x }) {
         <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',lineHeight:1.6,marginBottom:14}}>
           {tt("Your pool is running normally \u2014 this browser just doesn't have the API key yet. Pair once and this screen won't come back.")}
         </div>
-        <div style={step}><span style={num}>1.</span><span style={txt}>{tt('On a device that already works, open Settings \u2192 Privacy \u2192 API Key and tap Reveal key.')}</span></div>
-        <div style={step}><span style={num}>2.</span><span style={txt}>{tt('Paste it below.')}</span></div>
+        {passwordMode && (
+          <div style={{marginBottom:16}}>
+            <div style={step}><span style={num}>1.</span><span style={txt}>{tt('Enter the app password. umbrelOS shows it when you open LoneStrike, and you can see it again by right-clicking the LoneStrike icon.')}</span></div>
+            <div style={{display:'flex',gap:6,marginTop:8}}>
+              <input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>{ if (e.key === 'Enter') unlock(); }} placeholder={tt('App password\u2026')} autoFocus autoComplete="current-password"
+                style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:'0.7rem',background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
+              <button onClick={unlock} disabled={busy} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'#000',opacity:busy?0.6:1}}>{tt('Unlock')}</button>
+            </div>
+            <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:12}}>{tt('Or paste the API key from a device that already works:')}</div>
+          </div>
+        )}
+        {!passwordMode && <div style={step}><span style={num}>1.</span><span style={txt}>{tt('On a device that already works, open Settings \u2192 Privacy \u2192 API Key and tap Reveal key.')}</span></div>}
+        {!passwordMode && <div style={step}><span style={num}>2.</span><span style={txt}>{tt('Paste it below.')}</span></div>}
         <div style={{display:'flex',gap:6,marginTop:12}}>
-          <input value={paste} onChange={e=>setPaste(e.target.value)} placeholder={tt('Paste API key\u2026')} autoFocus
+          <input value={paste} onChange={e=>setPaste(e.target.value)} placeholder={tt('Paste API key\u2026')} autoFocus={!passwordMode}
             style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:'0.7rem',background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
           <button onClick={apply} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'#000'}}>{tt('Pair')}</button>
         </div>

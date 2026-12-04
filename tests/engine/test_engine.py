@@ -1,0 +1,561 @@
+#!/usr/bin/env python3
+"""Run the LoneStrike mining engine (ckpool) the way the app runs it, against
+real Bitcoin Core on mainnet rules, next to the engine 3.7.6 shipped.
+
+The chain holds only the genesis block, so the next block is difficulty 1, the
+lowest mainnet allows. Node A has the chain; node B is its only peer (Core
+refuses getblocktemplate on mainnet with no peers).
+
+For each engine (old: what 3.7.6 ships; new: what the compose file pins):
+  start     uid 1000, no-new-privileges, the app's command line and config
+            (rendered from the compose file's template); the app's
+            healthcheck passes
+  logs      a miner authorizes and submits shares: one share-log line per
+            share, appended; pool.status and the user file carry every field
+            the dashboard API reads
+  username  the 127-byte mining username from upstream's crash report
+            (ckpool c6c7d05): the old engine has the bug, the new one refuses
+            the username and keeps serving work
+
+New engine only:
+  block     a real difficulty-1 block, mined over stratum by a small CPU miner
+            (miner.c), is accepted by node A and pays the miner's address
+  api       the dashboard API image built from this branch, run as the app
+            runs it, reads the engine: app-password login, the worker, its
+            shares (with reject reasons), and the block
+
+Usage: test_engine.py --core-bin DIR [--api-image IMAGE]
+"""
+import argparse, base64, hashlib, hmac, json, os, re, secrets, socket, struct, subprocess, sys
+import tempfile, threading, time, urllib.error, urllib.request
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+COMPOSE = os.path.join(REPO, 'danhaus93-solostrike', 'docker-compose.yml')
+OLD_ENGINE = ('ghcr.io/getumbrel/docker-ckpool-solo:590fb2a'
+              '@sha256:4e6b8f4f9c7d74c2111a6e082a2bbdc936fa510989a81e7cef714d1da944336b')
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--core-bin', required=True, help='directory holding bitcoind')
+ap.add_argument('--api-image', help='dashboard API image built from this branch')
+ap.add_argument('--new-engine', help='engine image to test (default: the one the compose file pins)')
+args = ap.parse_args()
+
+results = []
+def check(name, cond, detail=''):
+    results.append(bool(cond))
+    print(('  ok   ' if cond else '  FAIL ') + name + ('' if cond or detail == '' else '  -> ' + str(detail)[:800]), flush=True)
+
+def sh(*cmd, check=True, timeout=900, input=None):
+    r = subprocess.run(list(cmd), capture_output=True, text=True, timeout=timeout, input=input)
+    if check and r.returncode != 0:
+        raise RuntimeError(f'{" ".join(cmd[:6])}... exited {r.returncode}: {r.stderr[-800:]}')
+    return r
+
+def docker(*a, **k):
+    return sh('docker', *a, **k)
+
+def sudo(*cmd, **k):
+    return sh(*(([] if os.geteuid() == 0 else ['sudo', '-n']) + list(cmd)), **k)
+
+def wait(pred, timeout, what):
+    t0, last = time.time(), None
+    while time.time() - t0 < timeout:
+        try:
+            v = pred()
+            if v:
+                return v
+        except Exception as e:
+            last = e
+        time.sleep(1)
+    raise RuntimeError(f'timed out waiting for {what}: {last}')
+
+def dsha(b):
+    return hashlib.sha256(hashlib.sha256(b).digest()).digest()
+
+# ---- the app, as the compose file describes it ------------------------------------
+COMPOSE_TXT = open(COMPOSE).read()
+NEW_ENGINE = args.new_engine or re.search(r'^  ckpool:\s*\n\s+image:\s*(\S+)', COMPOSE_TXT, re.M).group(1)
+ENGINE_CMD = json.loads(re.search(r'^  ckpool:.*?^\s+command:\s*(\[.*?\])\s*$', COMPOSE_TXT, re.M | re.S).group(1))
+HEALTH = json.loads(re.search(r'^  ckpool:.*?^\s+test:\s*(\[.*?\])\s*$', COMPOSE_TXT, re.M | re.S).group(1))
+TEMPLATE = re.search(r"printf '(\{.*?\}\\n)' > \"\$\$TPL\"", COMPOSE_TXT).group(1).replace('\\n', '\n')
+print(f'old engine: {OLD_ENGINE}\nnew engine: {NEW_ENGINE}\ncommand:    {ENGINE_CMD}\nhealth:     {HEALTH}', flush=True)
+check('the compose file pins the new engine by digest', '@sha256:' in NEW_ENGINE, NEW_ENGINE)
+check('the engine runs with the app\'s flags', ENGINE_CMD[:2] == ['--btcsolo', '--log-shares'], ENGINE_CMD)
+
+# ---- bech32 (to check what the block pays) -----------------------------------------
+B32 = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'
+def bech32_decode(addr):
+    hrp, data = addr[:addr.rfind('1')], [B32.index(c) for c in addr[addr.rfind('1') + 1:]]
+    def polymod(v):
+        c = 1
+        for d in v:
+            b = c >> 25
+            c = ((c & 0x1ffffff) << 5) ^ d
+            for i, g in enumerate((0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3)):
+                if (b >> i) & 1:
+                    c ^= g
+        return c
+    assert polymod([ord(x) >> 5 for x in hrp] + [0] + [ord(x) & 31 for x in hrp] + data) == 1, 'bad checksum'
+    ver, prog, acc, bits = data[0], [], 0, 0
+    for d in data[1:-6]:
+        acc, bits = (acc << 5) | d, bits + 5
+        while bits >= 8:
+            bits -= 8
+            prog.append((acc >> bits) & 255)
+    return ver, bytes(prog)
+
+ADDR = 'bc1q28kkr5hk4gnqe3evma6runjrd2pvqyp8fpwfzu'     # the valid address in upstream's own test
+VER, PROG = bech32_decode(ADDR)
+SPK = bytes([0, len(PROG)]) + PROG                       # P2WPKH output script
+USER = ADDR + '.rig1'
+# The username recovered from the stack of a crashed pool (ckpool c6c7d05,
+# test/validate_address.c): the valid address, a closing '"]}', 40 spaces of
+# padding and scanner junk, 127 bytes in all.
+CRASH_USER = (ADDR + '"]}' + ' ' * 40 + '．' + 'shtml<!--#exec cmd="id"--><!--#printenv')
+assert len(CRASH_USER.encode()) == 127
+
+# ---- Bitcoin Core, mainnet rules, genesis only ----------------------------------------
+RPC_USER, RPC_PASS = 'lonestrike', secrets.token_hex(32)
+_salt = secrets.token_hex(16)
+RPCAUTH = f'{RPC_USER}:{_salt}${hmac.new(_salt.encode(), RPC_PASS.encode(), hashlib.sha256).hexdigest()}'
+A_P2P, A_RPC, A_ZMQ, B_RPC = 39333, 39332, 39331, 39335
+CORE_COMMON = ['-chain=main', '-server=1', '-dnsseed=0', '-fixedseeds=0', '-discover=0', '-listenonion=0',
+               '-rpcbind=127.0.0.1', '-rpcallowip=127.0.0.1', f'-rpcauth={RPCAUTH}', '-printtoconsole=0',
+               '-minimumchainwork=0', '-maxtipage=2000000000', '-dbcache=64']
+procs, workdir = [], tempfile.mkdtemp(prefix='engine-test-')
+
+def rpc(port, method, params=None, timeout=60):
+    req = urllib.request.Request(
+        f'http://127.0.0.1:{port}/', data=json.dumps({'jsonrpc': '1.0', 'id': 1, 'method': method,
+                                                       'params': params or []}).encode(),
+        headers={'Authorization': 'Basic ' + base64.b64encode(f'{RPC_USER}:{RPC_PASS}'.encode()).decode(),
+                 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            out = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            out = json.loads(e.read())
+        except Exception:
+            raise RuntimeError(f'HTTP {e.code}')
+    if out.get('error'):
+        raise RuntimeError(out['error'])
+    return out['result']
+
+def start_core(name, extra):
+    d = os.path.join(workdir, name)
+    os.makedirs(d)
+    p = subprocess.Popen([os.path.join(args.core_bin, 'bitcoind'), f'-datadir={d}', *CORE_COMMON, *extra],
+                         stdout=open(os.path.join(d, 'stdout.log'), 'w'), stderr=subprocess.STDOUT)
+    procs.append(p)
+    return d
+
+def core_tail(name, n=25):
+    try:
+        return ''.join(open(os.path.join(workdir, name, 'debug.log')).readlines()[-n:])
+    except Exception as e:
+        return str(e)
+
+# ---- the engine --------------------------------------------------------------------
+def engine_conf(startdiff):
+    t = (TEMPLATE.replace('__BITCOIN_RPC_HOST__', '127.0.0.1').replace('__BITCOIN_RPC_PORT__', str(A_RPC))
+         .replace('__BITCOIN_RPC_USER__', RPC_USER).replace('__BITCOIN_RPC_PASS__', RPC_PASS)
+         .replace('__BITCOIN_ZMQ_HASHBLOCK__', f'tcp://127.0.0.1:{A_ZMQ}').replace('__BTC_ADDR__', '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'))
+    conf = json.loads(t)
+    conf['startdiff'] = startdiff        # test only: a difficulty-1 share is a block here
+    return conf
+
+def start_engine(image, label, startdiff=1):
+    d = os.path.join(workdir, f'engine-{label}')
+    os.makedirs(f'{d}/conf'); os.makedirs(f'{d}/logs')
+    json.dump(engine_conf(startdiff), open(f'{d}/conf/ckpool.conf', 'w'), indent=2)
+    sudo('chown', '-R', '1000:1000', d)
+    name = f'ck-{label}'
+    docker('rm', '-f', name, check=False)
+    docker('run', '-d', '--name', name, '--network', 'host', '--user', '1000:1000',
+           '--security-opt', 'no-new-privileges:true', '-v', f'{d}/conf:/etc/ckpool',
+           '-v', f'{d}/logs:/var/log/ckpool', image, *ENGINE_CMD)
+    hc = HEALTH[1:] if HEALTH[0] == 'CMD' else ['sh', '-c', HEALTH[1]]
+    wait(lambda: docker('exec', name, *hc, check=False).returncode == 0, 90, f'the {label} engine\'s healthcheck')
+    return name, d
+
+def running(name):
+    r = docker('inspect', '-f', '{{.State.Running}} {{.State.ExitCode}}', name, check=False).stdout.split()
+    return r[0] == 'true' if r else False, (r[1] if len(r) > 1 else '?')
+
+def engine_log(name, n=30):
+    r = docker('logs', name, check=False)
+    return '\n      '.join((r.stdout + r.stderr).splitlines()[-n:])
+
+def read_root(path):
+    return sudo('cat', path, check=False).stdout
+
+def find_files(d, pattern):
+    return [p for p in sudo('find', d, '-type', 'f', '-name', pattern, check=False).stdout.split() if p]
+
+class Stratum:
+    """One miner connection. A reader thread keeps every message the pool sends."""
+    def __init__(self, user, port=3333):
+        self.sock = socket.create_connection(('127.0.0.1', port), timeout=10)
+        self.sock.settimeout(None)
+        self.f = self.sock.makefile('rwb')
+        self.msgs, self.lock, self.eof = [], threading.Lock(), False
+        threading.Thread(target=self._read, daemon=True).start()
+        self.send(1, 'mining.subscribe', ['lonestrike-test/1.0'])
+        self.sub = self.answer(1, 20)['result']
+        self.send(2, 'mining.authorize', [user, 'x'])
+        self.auth = self.answer(2, 60)
+
+    def _read(self):
+        try:
+            for line in self.f:
+                with self.lock:
+                    self.msgs.append(json.loads(line))
+        except Exception:
+            pass
+        self.eof = True
+
+    def send(self, mid, method, params):
+        self.f.write((json.dumps({'id': mid, 'method': method, 'params': params}) + '\n').encode())
+        self.f.flush()
+
+    def answer(self, mid, timeout):
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            with self.lock:
+                m = next((m for m in self.msgs if m.get('id') == mid and 'method' not in m), None)
+            if m is not None:
+                return m
+            if self.eof:
+                raise EOFError(f'the pool closed the connection before answering request {mid}')
+            time.sleep(0.2)
+        raise TimeoutError(f'no answer to request {mid} in {timeout}s')
+
+    def job(self, timeout=60):
+        """The miner's own job: in solo mode its coinbase pays the miner's script."""
+        def got():
+            with self.lock:
+                own = [m['params'] for m in self.msgs if m.get('method') == 'mining.notify'
+                       and SPK.hex() in m['params'][3]]
+            return own[-1] if own else None
+        return wait(got, timeout, 'a job paying the miner')
+
+    def close(self):
+        try:
+            self.sock.close()
+        except Exception:
+            pass
+
+def header_for(sub, job, en2):
+    jid, prevhash, coinb1, coinb2, branch, version, nbits, ntime = job[:8]
+    cb = bytes.fromhex(coinb1 + sub[1] + en2 + coinb2)
+    root = dsha(cb)
+    for b in branch:
+        root = dsha(root + bytes.fromhex(b))
+    pb = bytes.fromhex(prevhash)
+    prev = b''.join(pb[i:i + 4][::-1] for i in range(0, 32, 4))     # stratum swaps each 4-byte word
+    return (struct.pack('<I', int(version, 16)) + prev + root + struct.pack('<I', int(ntime, 16))
+            + struct.pack('<I', int(nbits, 16)) + b'\0' * 4), cb, prev
+
+# The fields the dashboard API reads from the engine (api/src/status-poller.js).
+API_FIELDS = {
+    'summary': ['runtime', 'lastupdate', 'Users', 'Workers', 'Idle', 'Disconnected'],
+    'rates': ['hashrate1m', 'hashrate5m', 'hashrate15m', 'hashrate1hr', 'hashrate1d', 'hashrate7d'],
+    'shares': ['accepted', 'rejected', 'bestshare', 'SPS1m', 'SPS5m', 'SPS15m', 'SPS1h'],
+    'user': ['hashrate1m', 'hashrate5m', 'hashrate1hr', 'hashrate1d', 'hashrate7d', 'lastshare', 'shares',
+             'bestshare', 'bestever', 'worker'],
+    'worker': ['workername', 'hashrate1m', 'hashrate5m', 'hashrate1hr', 'hashrate1d', 'hashrate7d',
+               'lastshare', 'shares', 'bestshare', 'bestever'],
+    'share': ['workername', 'result', 'diff', 'sdiff', 'createinet'],
+}
+
+def probe(image, label):
+    """Start the engine, mine nothing, submit three bad shares, read what it writes,
+    then try the crafted username. Returns what the engine did."""
+    print(f'{label} engine: {image}', flush=True)
+    name, d = start_engine(image, label)
+    out = {'label': label}
+    try:
+        s = Stratum(USER)
+        out['auth'] = s.auth.get('result')
+        job = s.job()
+        for i in range(3):                       # random nonces: above target, rejected
+            s.send(10 + i, 'mining.submit', [USER, job[0], f'{i:0{2 * s.sub[2]}x}', job[7], secrets.token_hex(4)])
+        out['submits'] = [s.answer(10 + i, 30) for i in range(3)]
+        # pool.status is rewritten on the stats timer (about once a minute).
+        # (The user file only appears once a user has an accepted share, which
+        # here means a block; the block test below checks it on the new engine.)
+        def stats():
+            lines = [l for l in read_root(f'{d}/logs/pool/pool.status').splitlines() if l.strip()]
+            return lines if len(lines) >= 3 else None
+        lines = wait(stats, 150, f'{label} engine pool.status')
+        out['summary'], out['rates'], out['shares'] = (json.loads(l) for l in lines[:3])
+        logs = find_files(f'{d}/logs', '*.sharelog')
+        share_lines = [json.loads(l) for p in logs for l in read_root(p).splitlines() if l.strip()]
+        out['share_lines'] = share_lines
+        out['share'] = share_lines[0] if share_lines else {}
+        s.close()
+
+        # the crafted username, on a fresh connection
+        c = None
+        try:
+            c = Stratum(CRASH_USER)
+            out['crash_auth'] = c.auth.get('result')
+        except Exception as e:
+            out['crash_auth'] = f'no answer ({e})'
+        time.sleep(8)
+        out['alive'], out['exit'] = running(name)
+        out['serves_after'] = False
+        if out['alive']:
+            try:
+                t = Stratum(USER)
+                out['serves_after'] = t.auth.get('result') is True and bool(t.job(30))
+                t.close()
+            except Exception as e:
+                out['serves_after'] = f'no: {e}'
+        if c:
+            c.close()
+        out['log'] = engine_log(name)
+    finally:
+        docker('rm', '-f', name, check=False)
+    return out
+
+def cleanup():
+    for c in ('ck-old', 'ck-new', 'ck-block', 'api-pass', 'api-tofu'):
+        docker('rm', '-f', c, check=False)
+    for p in procs:
+        p.terminate()
+    for p in procs:
+        try:
+            p.wait(60)
+        except Exception:
+            p.kill()
+
+try:
+    print(f'Bitcoin Core: {sh(os.path.join(args.core_bin, "bitcoind"), "-version").stdout.splitlines()[0]}', flush=True)
+    start_core('a', ['-listen=1', f'-bind=127.0.0.1:{A_P2P}', '-connect=0', f'-rpcport={A_RPC}',
+                     f'-zmqpubhashblock=tcp://127.0.0.1:{A_ZMQ}'])
+    start_core('b', ['-listen=0', f'-connect=127.0.0.1:{A_P2P}', f'-rpcport={B_RPC}'])
+    wait(lambda: rpc(A_RPC, 'getblockchaininfo'), 180, 'node A')
+    wait(lambda: rpc(A_RPC, 'getconnectioncount') >= 1, 120, 'node B to connect to node A')
+    info = wait(lambda: (lambda i: i if not i['initialblockdownload'] else None)(rpc(A_RPC, 'getblockchaininfo')),
+                60, 'node A to leave initial block download')
+    genesis = info['bestblockhash']
+    check('node A: mainnet, genesis only, out of IBD, one peer',
+          info['chain'] == 'main' and info['blocks'] == 0 and rpc(A_RPC, 'getconnectioncount') >= 1, info)
+    gbt = rpc(A_RPC, 'getblocktemplate', [{'rules': ['segwit']}])
+    check('node A hands out work for block 1 at difficulty 1', gbt['height'] == 1 and gbt['bits'] == '1d00ffff',
+          {k: gbt.get(k) for k in ('height', 'bits')})
+    va = rpc(A_RPC, 'validateaddress', [ADDR])
+    check('the test address is a mainnet P2WPKH address', va.get('isvalid') and va.get('scriptPubKey') == SPK.hex(), va)
+
+    old, new = probe(OLD_ENGINE, 'old'), probe(NEW_ENGINE, 'new')
+    for e in (old, new):
+        print(f'  {e["label"]}: auth={e.get("auth")} submits={[m.get("result") for m in e.get("submits", [])]} '
+              f'share lines={len(e.get("share_lines", []))} crash_auth={e.get("crash_auth")} '
+              f'alive={e.get("alive")} exit={e.get("exit")} serves_after={e.get("serves_after")}', flush=True)
+    print('    ---- old engine log ----\n      ' + old.get('log', ''), flush=True)
+    print('    ---- new engine log ----\n      ' + new.get('log', ''), flush=True)
+
+    for e in (old, new):
+        L = e['label']
+        check(f'{L}: authorizes a miner and sends it a job paying its address', e.get('auth') is True)
+        check(f'{L}: rejects the three random-nonce shares', all(m.get('result') is not True for m in e['submits']),
+              e['submits'])
+        check(f'{L}: one share-log line per share, appended', len(e['share_lines']) == 3,
+              [l.get('nonce') for l in e['share_lines']])
+    # every pool.status field the dashboard reads is still there
+    for part in ('summary', 'rates', 'shares'):
+        missing = [k for k in API_FIELDS[part] if k not in new.get(part, {})]
+        lost = sorted(set(old.get(part, {})) - set(new.get(part, {})))
+        check(f'new engine writes every pool.status {part} field the dashboard reads', not missing,
+              {'missing': missing, 'new': sorted(new.get(part, {}).keys())})
+        if lost:
+            print(f'    note: {part} fields the old engine wrote and the new one does not: {lost}', flush=True)
+    missing = [k for k in API_FIELDS['share'] if any(k not in l for l in new['share_lines'])]
+    check('new engine writes every share-log field the dashboard reads', not missing, missing)
+    reasons = {(l.get('reject-reason') or l.get('error')) for l in new['share_lines']}
+    check('new engine says why it rejected (the dashboard reads "error" when "reject-reason" is gone)',
+          reasons == {'Above target'}, reasons)
+
+    # the crafted username: the bug 3.7.7 fixes, and the fix
+    check('old engine: the crafted username gets through or takes the engine down (the bug)',
+          old['crash_auth'] is True or not old['alive'], {k: old[k] for k in ('crash_auth', 'alive', 'exit')})
+    check('new engine: refuses the crafted username', new['crash_auth'] is not True, new['crash_auth'])
+    check('new engine: keeps running and serving work after it', new['alive'] and new['serves_after'] is True,
+          {k: new[k] for k in ('alive', 'exit', 'serves_after')})
+
+    # ---- the image itself ----
+    insp = json.loads(docker('image', 'inspect', NEW_ENGINE).stdout)[0]['Config']
+    check('new engine image runs as uid 1000 by default', insp.get('User') in ('1000:1000', '1000'), insp.get('User'))
+    src = docker('run', '--rm', '--entrypoint', 'cat', NEW_ENGINE, '/usr/share/doc/ckpool/SOURCE', check=False).stdout
+    lic = docker('run', '--rm', '--entrypoint', 'sh', NEW_ENGINE, '-c',
+                 'head -2 /usr/share/doc/ckpool/COPYING', check=False).stdout
+    check('new engine image names its exact ckpool source and ships the GPL', 'commit c6650dd' in src
+          and 'GNU GENERAL PUBLIC LICENSE' in lic, (src, lic))
+
+    # ---- the dashboard API, then a real block --------------------------------------
+    api_pw = secrets.token_hex(32)
+    name, d = start_engine(NEW_ENGINE, 'block')
+    apis = {}
+    if args.api_image:
+        def start_api(cname, port, password):
+            cfg = os.path.join(workdir, f'{cname}-config')
+            os.makedirs(cfg)
+            json.dump({'privateMode': True}, open(f'{cfg}/config.json', 'w'))
+            sudo('chown', '-R', '1000:1000', cfg)
+            env = ['NODE_ENV=production', 'CKPOOL_LOG_DIR=/var/log/ckpool', 'CKPOOL_CONFIG_DIR=/etc/ckpool',
+                   'CONFIG_DIR=/app/config', f'PORT={port}', 'BITCOIN_RPC_HOST=127.0.0.1', f'BITCOIN_RPC_PORT={A_RPC}',
+                   f'BITCOIN_RPC_USER={RPC_USER}', f'BITCOIN_RPC_PASS={RPC_PASS}',
+                   f'BITCOIN_ZMQ_HASHBLOCK=tcp://127.0.0.1:{A_ZMQ}', 'POOL_SIGNATURE=LoneStrike on Umbrel/',
+                   'START_DIFFICULTY=1', 'MIN_DIFFICULTY=1', 'MAX_DIFFICULTY=0', 'BLOCKPOLL=50', 'UPDATE_INTERVAL=20',
+                   'STRATUM_PORT=3333', 'STRATUM_PORT_HOBBY=3334', 'STRATUM_PORT_NICEHASH=4334',
+                   'HIGH_DIFFICULTY=500000', 'STRATUM_PORT_TLS=4333']
+            if password:
+                env.append(f'APP_PASSWORD={password}')
+            docker('rm', '-f', cname, check=False)
+            docker('run', '-d', '--name', cname, '--network', 'host', '--security-opt', 'no-new-privileges:true',
+                   '-v', f'{d}/logs:/var/log/ckpool:ro', '-v', f'{d}/conf:/etc/ckpool', '-v', f'{cfg}:/app/config',
+                   *sum((['-e', e] for e in env), []), args.api_image)
+            wait(lambda: http(port, 'GET', '/api/health')[0] == 200, 120, f'{cname} health')
+            return port
+
+        def http(port, method, path, body=None, key=None, timeout=30):
+            h = {'Content-Type': 'application/json'}
+            if key:
+                h['X-Api-Key'] = key
+            req = urllib.request.Request(f'http://127.0.0.1:{port}{path}', method=method, headers=h,
+                                         data=json.dumps(body).encode() if body is not None else None)
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    return r.status, json.loads(r.read() or b'null')
+            except urllib.error.HTTPError as e:
+                try:
+                    return e.code, json.loads(e.read() or b'null')
+                except Exception:
+                    return e.code, None
+
+        pw_port = start_api('api-pass', 3001, api_pw)
+        tofu_port = start_api('api-tofu', 3002, None)
+        apis = {'pass': pw_port}
+        print('dashboard API (app password)', flush=True)
+        check('API: says it pairs with the app password', http(pw_port, 'GET', '/api/auth/mode') == (200, {'mode': 'password'}))
+        code, body = http(pw_port, 'GET', '/api/auth/claim')
+        check('API: the first-come key claim is closed', code == 403 and body.get('error') == 'use-app-password', (code, body))
+        t0 = time.time()
+        code, body = http(pw_port, 'POST', '/api/auth/login', {'password': 'wrong-' + api_pw[:20]})
+        check('API: a wrong app password is refused, after a pause', code == 401 and time.time() - t0 >= 0.9,
+              (code, body, round(time.time() - t0, 2)))
+        code, body = http(pw_port, 'POST', '/api/auth/login', {'password': api_pw})
+        key = (body or {}).get('key', '')
+        check('API: the app password returns the API key', code == 200 and re.fullmatch(r'[0-9a-f]{64}', key), (code, body))
+        check('API: no key, no state', http(pw_port, 'GET', '/api/state')[0] == 401)
+        check('API: the key opens the state', http(pw_port, 'GET', '/api/state', key=key)[0] == 200)
+        code, body = http(pw_port, 'POST', '/api/setup', {'payoutAddress': ADDR}, key=key)
+        check('API: setup takes the payout address', code == 200 and body.get('ok') is True, (code, body))
+        print('dashboard API (no app password: first-come pairing, as before)', flush=True)
+        check('API: without an app password it still pairs first-come', http(tofu_port, 'GET', '/api/auth/mode') == (200, {'mode': 'tofu'}))
+        code, body = http(tofu_port, 'GET', '/api/auth/claim')
+        check('API: the first claim gets the key', code == 200 and re.fullmatch(r'[0-9a-f]{64}', (body or {}).get('key', '')), (code, body))
+        check('API: a second claim is refused', http(tofu_port, 'GET', '/api/auth/claim')[0] == 403)
+        check('API: login is off without an app password', http(tofu_port, 'POST', '/api/auth/login', {'password': 'x' * 16})[0] == 404)
+
+    print('the new engine mines a real difficulty-1 block on node A', flush=True)
+    miner = os.path.join(workdir, 'miner')
+    sh('gcc', '-O2', '-pthread', '-o', miner, os.path.join(REPO, 'tests', 'engine', 'miner.c'), '-lcrypto')
+    s = Stratum(USER)
+    check('the engine authorizes the miner', s.auth.get('result') is True, s.auth)
+    job = s.job()
+    diff_msgs = [m['params'][0] for m in s.msgs if m.get('method') == 'mining.set_difficulty']
+    check('the engine sets the miner to difficulty 1', diff_msgs and diff_msgs[-1] == 1, diff_msgs)
+    hdr, cb, prev = header_for(s.sub, job, '00' * s.sub[2])
+    check('the job builds on the genesis block', prev[::-1].hex() == genesis, (job[1], genesis))
+    check('the coinbase pays the miner and carries the pool signature',
+          SPK.hex() in cb.hex() and b'LoneStrike on Umbrel/' in cb, cb.hex())
+    nbits = int(job[6], 16)
+    target = (nbits & 0xffffff) << (8 * ((nbits >> 24) - 3))
+    threads, t0, found = str(os.cpu_count() or 2), time.time(), None
+    for e2 in range(64):
+        en2 = e2.to_bytes(s.sub[2], 'big').hex()
+        hdr, cb, prev = header_for(s.sub, job, en2)
+        out = sh(miner, hdr.hex(), f'{target:064x}', threads, timeout=2400).stdout.split()
+        print(f'    extranonce2 {en2}: {" ".join(out)} after {time.time() - t0:.0f}s', flush=True)
+        if out and out[0] == 'FOUND':
+            found = (en2, out[1], hdr[:76] + struct.pack('<I', int(out[1], 16)))
+            break
+        if time.time() - t0 > 2400:
+            break
+    check('the miner finds a difficulty-1 solution for the engine\'s job', found is not None)
+    if found is None:
+        raise RuntimeError('no difficulty-1 solution found in the time allowed')
+    bh = dsha(found[2])[::-1].hex()
+    s.send(50, 'mining.submit', [USER, job[0], found[0], job[7], found[1]])
+    verdict = s.answer(50, 60)
+    check('the engine accepts the share', verdict.get('result') is True, verdict)
+    got = None
+    try:
+        got = wait(lambda: rpc(A_RPC, 'getblockcount') == 1 and rpc(A_RPC, 'getbestblockhash'), 90, 'the block on node A')
+    except Exception as e:
+        print(f'    not accepted: {e}\n{core_tail("a")}', flush=True)
+    check('node A accepts the block and makes it the tip', got == bh, (got, bh))
+    if got == bh:
+        blk = rpc(A_RPC, 'getblock', [bh, 2])
+        cbt = blk['tx'][0]
+        check('the block pays the whole reward to the miner\'s address (solo)',
+              [o['scriptPubKey']['hex'] for o in cbt['vout'] if o['value'] > 0] == [SPK.hex()]
+              and abs(sum(o['value'] for o in cbt['vout']) - 50) < 1e-8, cbt['vout'])
+        check('and carries the LoneStrike on Umbrel tag', b'LoneStrike on Umbrel/'.hex() in cbt['vin'][0]['coinbase'])
+        wait(lambda: rpc(A_RPC, 'getblockcount') == 1 and rpc(B_RPC, 'getblockcount') == 1, 60, 'node B to follow')
+        check('node B (the peer) takes the block too', rpc(B_RPC, 'getbestblockhash') == bh)
+    elog = docker('logs', name, check=False)
+    elog = elog.stdout + elog.stderr
+    check('the engine logs the block the way the dashboard watches for it',
+          'BLOCK ACCEPTED!' in elog and re.search(r'Solved and confirmed block', elog), elog[-1500:])
+    solves = [json.loads(l) for p in find_files(f'{d}/logs', '*.sharelog') for l in read_root(p).splitlines() if l.strip()]
+    check('the share log records the winning share', any(l.get('result') is True and l.get('nonce') == found[1] for l in solves),
+          [(l.get('result'), l.get('nonce')) for l in solves])
+    try:
+        uf = json.loads(wait(lambda: read_root(f'{d}/logs/users/{ADDR}').strip(), 150, 'the user stats file'))
+    except Exception as e:
+        uf = {}
+        print(f'    {e}', flush=True)
+    ws = uf.get('worker') or [{}]
+    check('the user file carries every field the dashboard reads',
+          not [k for k in API_FIELDS['user'] if k not in uf], sorted(uf.keys()))
+    check('and so does its worker entry', not [k for k in API_FIELDS['worker'] if k not in ws[0]]
+          and ws[0].get('workername') == USER, ws[0])
+
+    if apis:
+        def api_state():
+            code, st = http(apis['pass'], 'GET', '/api/state', key=key)
+            return st if code == 200 else None
+        def sees_block():
+            st = api_state()
+            if not st:
+                return None
+            w = [x for x in st.get('workers', []) if 'rig1' in (x.get('name') or x.get('workername') or '')]
+            blocks = st.get('blocks') or []
+            return st if w and blocks else None
+        st = None
+        try:
+            st = wait(sees_block, 150, 'the dashboard to show the worker and the block')
+        except Exception as e:
+            print(f'    {e}', flush=True)
+            st = api_state()
+        st = st or {}
+        w = [x for x in st.get('workers', []) if 'rig1' in (x.get('name') or x.get('workername') or '')]
+        check('API: shows the worker', bool(w), [x.get('name') for x in st.get('workers', [])])
+        check('API: records the block', any((b.get('hash') or '') in ('', bh) for b in (st.get('blocks') or [])) and st.get('blocks'),
+              st.get('blocks'))
+        sh_ = st.get('shares') or {}
+        check('API: counts the accepted share', (sh_.get('acceptedCount') or sh_.get('accepted') or 0) >= 1, sh_)
+        alog = docker('logs', 'api-pass', check=False)
+        alog = alog.stdout + alog.stderr
+        check('API: listens to the node over ZMQ', '[ZMQ] connected' in alog, alog[-1200:])
+        print('    ---- API log ----\n      ' + '\n      '.join(alog.splitlines()[-25:]), flush=True)
+    s.close()
+finally:
+    cleanup()
+
+print(f'\n{sum(results)}/{len(results)} checks passed', flush=True)
+sys.exit(0 if results and all(results) else 1)

@@ -129,6 +129,10 @@ gallery:
 path: ""
 defaultUsername: ""
 defaultPassword: ""
+# v3.7.7: umbrelOS shows this per-install password when LoneStrike opens; a
+# browser uses it once to pair (replaces first-come pairing). Passed to the API
+# as APP_PASSWORD in docker-compose.yml.
+deterministicPassword: true
 submitter: danhaus93-ops
 submission: https://github.com/danhaus93-ops/solostrike-umbrel
 widgets:

@@ -296,7 +296,12 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
     if (!obj || !obj.workername) return;
     const name = obj.workername;
     const c = ensureCounter(name);
-    const reason = obj['reject-reason'] || null;
+    // v3.7.7: engines from ckpool's yyjson rewrite (the v1.2.0-216 engine
+    // 3.7.7 ships) no longer write "reject-reason" into the share log; the same
+    // text ("Stale", "Above target", ...) is in "error". Read either, so stale
+    // shares still count as stale and reject reasons still show.
+    const reason = obj['reject-reason']
+      || (obj.result !== true && typeof obj.error === 'string' && obj.error !== 'Valid' ? obj.error : null);
     const port = (obj.createinet || '').match(/:(\d+)$/);
     if (port) c.port = parseInt(port[1], 10);
 

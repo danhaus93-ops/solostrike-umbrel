@@ -698,8 +698,29 @@ const requestKey = (req) => req.get('x-api-key') || (req.query ? req.query.key :
 // Keyless allowlist — every entry is public-stats or infrastructural:
 //   /api/health            Docker healthcheck (wget from inside the container)
 //   /api/widget/four-stats umbreld fetches it directly for the home-screen tile
-//   /api/auth/claim        the one-time bootstrap itself
-const AUTH_EXEMPT = new Set(['/api/health', '/api/widget/four-stats', '/api/auth/claim', '/api/ports']);
+//   /api/auth/claim        the one-time bootstrap itself (off on Umbrel, below)
+//   /api/auth/login        trades the app password for the key
+//   /api/auth/mode         says which of the two pairing ways this install uses
+const AUTH_EXEMPT = new Set(['/api/health', '/api/widget/four-stats', '/api/auth/claim', '/api/auth/login', '/api/auth/mode', '/api/ports']);
+
+// v3.7.7: on Umbrel the first browser no longer claims the key by asking first.
+// umbrelOS gives the app a per-install password (deterministicPassword in the
+// manifest, passed here as APP_PASSWORD) and shows it to the owner when they open
+// LoneStrike. Another app on umbrel_main_network can reach this API directly, so
+// under TOFU it could win the claim before the owner's first visit and then
+// drive miner control and webhooks. With APP_PASSWORD set, the key is only handed
+// to whoever knows the app password, and /api/auth/claim is closed. Without it
+// (no umbrelOS around), TOFU stays as it was.
+const APP_PASSWORD = (process.env.APP_PASSWORD || '').trim();
+const passwordMode = APP_PASSWORD.length >= 8;
+if (passwordMode) console.log('[auth] app-password mode: /api/auth/claim closed, use /api/auth/login');
+// No lockout on wrong passwords: the app password is 256 bits (HMAC-SHA256 of
+// the Umbrel seed), so guessing is hopeless, and every browser request reaches
+// this API from the same address (the ui container), so a lockout would let
+// another app lock the owner out. Wrong answers just wait a second, and the
+// log notes them at most once a minute.
+const LOGIN_FAIL_DELAY_MS = 1000;
+let lastLoginFailLog = 0;
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api/')) return next();   // /metrics + static: not ours
   if (AUTH_EXEMPT.has(req.path)) return next();
@@ -884,6 +905,7 @@ app.post('/api/backup/import', express.json({ limit: '8mb' }), async (req, res) 
 });
 
 app.get('/api/auth/claim', (req, res) => {
+  if (passwordMode) return res.status(403).json({ error: 'use-app-password' });
   if (keyClaimed()) return res.status(403).json({ error: 'already-claimed' });
   try { fs.writeFileSync(API_KEY_CLAIM_FILE, String(Date.now()), { mode: 0o600 }); }
   catch (e) { return res.status(500).json({ error: 'claim-persist-failed' }); }
@@ -892,6 +914,22 @@ app.get('/api/auth/claim', (req, res) => {
 });
 // Authenticated reveal — lets a claimed device show the key for pairing others.
 app.get('/api/auth/key', (req, res) => res.json({ key: apiKey }));
+
+app.get('/api/auth/mode', (req, res) => res.json({ mode: passwordMode ? 'password' : 'tofu' }));
+
+// v3.7.7: the app password (shown by umbrelOS) buys this browser the key.
+app.post('/api/auth/login', (req, res) => {
+  if (!passwordMode) return res.status(404).json({ error: 'no-app-password' });
+  const ip = req.ip || 'unknown';
+  const given = req.body && typeof req.body.password === 'string' ? req.body.password.trim() : '';
+  if (!given || !timingSafeEq(given, APP_PASSWORD)) {
+    if (Date.now() - lastLoginFailLog > 60000) { lastLoginFailLog = Date.now(); console.log('[auth] wrong app password from', ip); }
+    return setTimeout(() => res.status(401).json({ error: 'wrong-password' }), LOGIN_FAIL_DELAY_MS);
+  }
+  try { if (!keyClaimed()) fs.writeFileSync(API_KEY_CLAIM_FILE, String(Date.now()), { mode: 0o600 }); } catch (e) {}
+  console.log('[auth] device paired with the app password from', ip);
+  return res.json({ key: apiKey });
+});
 
 // v3.6.5: host-side stratum ports, resolved from compose env. The official
 // app-store package maps different host ports (32222-32225) than the community
