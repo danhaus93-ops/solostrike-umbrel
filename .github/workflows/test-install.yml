@@ -1,0 +1,62 @@
+name: Test install
+
+# Installs the app from its compose file the way umbrelOS 2.0 does (yq-rendered
+# runtime compose, pull, up --detach) against real Bitcoin Core, plus the
+# previous release and the dev store's app for comparison.
+# See tests/install/test_install.py.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release-*', 'fix-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 40
+      - uses: actions/checkout@v4
+        with:
+          repository: danhaus93-ops/solostrike-umbrel-dev
+          path: dev
+      - name: Bitcoin Core 32.1 (official release, checked against its SHA256SUMS)
+        run: |
+          set -euo pipefail
+          V=32.1
+          F=bitcoin-$V-${{ matrix.arch }}-linux-gnu.tar.gz
+          cd /tmp
+          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/SHA256SUMS"
+          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/$F"
+          grep " $F\$" SHA256SUMS | sha256sum -c -
+          tar xzf "$F"
+          echo "CORE_BIN=/tmp/bitcoin-$V/bin" >> "$GITHUB_ENV"
+      - name: Tools
+        run: |
+          yq --version
+          docker version --format 'docker {{.Server.Version}}'
+          docker compose version
+      - name: The previous release (3.7.6) for comparison
+        run: git worktree add /tmp/v376 156964d
+      - name: Install test
+        run: |
+          python3 tests/install/test_install.py --core-bin "$CORE_BIN" \
+            --app "solostrike-376=/tmp/v376/danhaus93-solostrike" \
+            --app "danhaus93-solostrike=danhaus93-solostrike" \
+            --app "danhaus93dev-solostrike=dev/danhaus93dev-solostrike"

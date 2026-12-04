@@ -159,12 +159,15 @@ services:
 
         echo "[init-permissions] complete"
 
-  # HOTFIX (Dec 4): back on the 3.7.6 engine. The v1.2.0-216 build used SHA
-  # instructions of the CPU it was built on and crashed on first start on CPUs
-  # without them; a leftover pid file then kept it from restarting. A portable
-  # rebuild replaces this in 3.7.8.
+  # 3.7.8: ckpool c6650dd (current upstream, with the crafted-username fix
+  # c6c7d05), built from danhaus93-ops/lonestrike-ckpool for any x86-64 or
+  # ARM64 CPU: no SHA, AES or AVX instructions (the build and the release test
+  # check the binary; the test also runs it on an emulated CPU without SHA-NI).
+  # It starts through ckpool-start, which clears a stale /tmp/ckpool, so a
+  # restart after a crash is never locked out by the old pid file. The 3.7.7
+  # build (v1.2.0-216-c6650dd) had both problems.
   ckpool:
-    image: ghcr.io/getumbrel/docker-ckpool-solo:590fb2a@sha256:4e6b8f4f9c7d74c2111a6e082a2bbdc936fa510989a81e7cef714d1da944336b
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r2@sha256:d2736d7cbe1184730bfe22d755c1afa1fa33bee9d5e67d1c65b36ccf61121266
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog

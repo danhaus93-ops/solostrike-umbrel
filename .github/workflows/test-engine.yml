@@ -5,7 +5,9 @@ name: Test release
 #         config and healthcheck, the share log and stats files the dashboard
 #         reads, upstream's crafted-username crash (ckpool c6c7d05), a real
 #         difficulty-1 block, and the dashboard API image built from this
-#         branch. See tests/engine/test_engine.py.
+#         branch. Also: no CPU-specific instructions in the engine (x86_64: it
+#         runs on an emulated CPU without SHA-NI), and a restart after a crash
+#         comes back healthy. See tests/engine/test_engine.py.
 # images  Builds the API, UI and stunnel images from this branch and smoke-tests
 #         them. See tests/images/test_images.py.
 #
@@ -26,7 +28,7 @@ on:
       - 'tests/**'
       - '.github/workflows/test-engine.yml'
   push:
-    branches: ['release-*']
+    branches: ['release-*', 'fix-*']
     paths:
       - 'danhaus93-solostrike/**'
       - 'stunnel/**'
@@ -49,10 +51,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: x86_64, runner: ubuntu-24.04 }
-          - { arch: aarch64, runner: ubuntu-24.04-arm }
+          # x86_64: the new engine runs on an emulated Skylake-Client CPU (no
+          # SHA-NI, like the i5-8500T the v1.2.0-216 build crashed on). That build
+          # is the negative control: it must crash there, and lock itself out
+          # after a crash. Both: a disassembly scan of the engine binary.
+          - { arch: x86_64, runner: ubuntu-24.04, engine_args: "--cpu Skylake-Client --broken-engine ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd@sha256:49c7b4a22fbf3531e510e39336923828dc58016c563e5549ece681c2a25c80c2" }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, engine_args: "--broken-engine ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd@sha256:49c7b4a22fbf3531e510e39336923828dc58016c563e5549ece681c2a25c80c2" }
     steps:
       - uses: actions/checkout@v4
+
+      - name: QEMU user mode (for the emulated CPU)
+        if: matrix.arch == 'x86_64'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends qemu-user-static && ls -l /usr/bin/qemu-x86_64-static
 
       - name: Bitcoin Core 32.1 (official release, checked against its SHA256SUMS)
         run: |
@@ -82,7 +92,7 @@ jobs:
           fi
 
       - name: Engine test
-        run: python3 tests/engine/test_engine.py --core-bin "$CORE_BIN" --api-image "$API_IMAGE"
+        run: python3 tests/engine/test_engine.py --core-bin "$CORE_BIN" --api-image "$API_IMAGE" ${{ matrix.engine_args }}
 
   images:
     name: Images (${{ matrix.arch }})
