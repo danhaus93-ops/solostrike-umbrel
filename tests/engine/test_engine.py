@@ -180,7 +180,8 @@ if args.cpu:
     QEMU = next((p for p in ('/usr/bin/qemu-x86_64-static', '/usr/bin/qemu-x86_64') if os.path.exists(p)), None)
     if not QEMU:
         sys.exit('--cpu needs qemu-user-static (qemu-x86_64-static)')
-    models = sh(QEMU, '-cpu', 'help').stdout
+    models = sh(QEMU, '-cpu', 'help', check=False)        # lists the models, then exits 1
+    models = models.stdout + models.stderr
     if not re.search(rf'(^|\s){re.escape(args.cpu)}(\s|$)', models, re.M):
         sys.exit(f'qemu has no CPU model {args.cpu}')
     print(f'the new engine runs on an emulated {args.cpu} CPU ({QEMU})', flush=True)
