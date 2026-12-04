@@ -67,6 +67,15 @@ server {
         proxy_read_timeout 30s;
     }
 
+    # --- Service worker script: never cached -----------------------------
+    # v3.7.7: the static rule below matched /sw.js too, marking the worker
+    # script immutable for 30 days. An exact match wins over the regex.
+    location = /sw.js {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
     # --- Static assets: aggressive cache, hashed filenames are immutable ----
     location ~* \.(?:js|mjs|css|woff2?|ttf|eot|svg|png|jpe?g|gif|webp|ico)$ {
         expires 30d;

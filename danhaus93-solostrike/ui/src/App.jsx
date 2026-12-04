@@ -8595,6 +8595,7 @@ function PairGate({ tt = (x) => x }) {
     } catch (e) { setErr(tt('Could not reach the API.')); }
     setBusy(false);
   };
+  // Inputs at 16px: iOS zooms the page on focus for anything smaller.
   const step = {display:'flex',gap:10,alignItems:'baseline',marginBottom:9};
   const num  = {fontFamily:'var(--fd)',fontSize:'0.7rem',fontWeight:700,color:'var(--amber)',flexShrink:0};
   const txt  = {fontFamily:'var(--fm)',fontSize:'0.68rem',color:'var(--text-1)',lineHeight:1.55};
@@ -8607,10 +8608,10 @@ function PairGate({ tt = (x) => x }) {
         </div>
         {passwordMode && (
           <div style={{marginBottom:16}}>
-            <div style={step}><span style={num}>1.</span><span style={txt}>{tt('Enter the app password. umbrelOS shows it when you open LoneStrike, and you can see it again by right-clicking the LoneStrike icon.')}</span></div>
+            <div style={step}><span style={num}>1.</span><span style={txt}>{tt('Enter the app password. umbrelOS shows it as the Default password when you open LoneStrike; to see it again, right-click (or long-press) the LoneStrike icon on your Umbrel home screen.')}</span></div>
             <div style={{display:'flex',gap:6,marginTop:8}}>
               <input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>{ if (e.key === 'Enter') unlock(); }} placeholder={tt('App password\u2026')} autoFocus autoComplete="current-password"
-                style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:'0.7rem',background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
+                style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
               <button onClick={unlock} disabled={busy} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'#000',opacity:busy?0.6:1}}>{tt('Unlock')}</button>
             </div>
             <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:12}}>{tt('Or paste the API key from a device that already works:')}</div>
@@ -8620,7 +8621,7 @@ function PairGate({ tt = (x) => x }) {
         {!passwordMode && <div style={step}><span style={num}>2.</span><span style={txt}>{tt('Paste it below.')}</span></div>}
         <div style={{display:'flex',gap:6,marginTop:12}}>
           <input value={paste} onChange={e=>setPaste(e.target.value)} placeholder={tt('Paste API key\u2026')} autoFocus={!passwordMode}
-            style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:'0.7rem',background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
+            style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
           <button onClick={apply} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'#000'}}>{tt('Pair')}</button>
         </div>
         {err && <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--red)',marginTop:8}}>{err}</div>}
@@ -16737,7 +16738,12 @@ export default function App() {
 
   return (
     <>
-     <div ref={headerRef} className="ss-app-header" style={{ position:'sticky', top:0, zIndex:50, background:'rgba(6,7,8,0.92)', backdropFilter:'blur(10px)', WebkitBackdropFilter:'blur(10px)', width:'100%', maxWidth:'100%', boxSizing:'border-box', overflow:'hidden', paddingTop:'env(safe-area-inset-top)' }}>
+     {/* v3.7.7: solid, no backdrop blur. iOS 27 draws its own blur over the top
+         of Home Screen web apps unless a solid, full-width fixed/sticky bar sits
+         there for WebKit to extend into the status bar; a backdrop-filter makes
+         WebKit treat the bar as see-through, so it blurred the header instead.
+         Paired with the opaque status bar in index.html. */}
+     <div ref={headerRef} className="ss-app-header" style={{ position:'sticky', top:0, zIndex:50, background:'rgb(6,7,8)', width:'100%', maxWidth:'100%', boxSizing:'border-box', overflow:'hidden', paddingTop:'env(safe-area-inset-top)' }}>
         {updateTier && !bannerSuppressed && (
           <UpdateBanner
             tier={updateTier}

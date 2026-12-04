@@ -638,7 +638,9 @@ function startZmq() {
     return;
   }
   try {
-    const zmq = require('zeromq');
+    // v3.7.7: zeromq 6 (prebuilt for Alpine x64/arm64, no compiler in the
+    // image) through its zeromq-5-style API, so this code is unchanged.
+    const zmq = require('zeromq/v5-compat');
     const sock = zmq.socket('sub');
     sock.connect(ZMQ_HASHBLOCK_URL);
     sock.subscribe('hashblock');
