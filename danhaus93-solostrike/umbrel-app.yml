@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike
-version: "3.7.9"
+version: "3.7.10"
 tagline: Zero-fee solo Bitcoin mining pool with airgapped Private Mode
 description: >-
   LoneStrike is a self-hosted solo Bitcoin mining pool for Umbrel, powered by
@@ -73,7 +73,7 @@ description: >-
 
   • CSV export for workers and found blocks
 
-  • Webhooks — POST events to Discord, ntfy.sh, Home Assistant, Telegram bots, etc.
+  • Webhooks — alerts for blocks, workers going offline or coming back, and new best shares, to Discord, Slack, ntfy.sh, Home Assistant or any URL
 
   • Prometheus /metrics endpoint for Grafana, Home Assistant, and custom monitoring
 
@@ -88,6 +88,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.7.10 — Webhooks that work
+
+
+  🔔 Worker alerts now actually send. "Worker offline" and "Worker online" could be ticked before, but nothing ever sent them. You now get a message when a new worker starts mining, when a worker has sent no shares for 10 minutes (longer for very slow miners), and when it comes back.
+
+
+  💬 Discord and Slack now show the messages. Both were rejecting LoneStrike's raw JSON, so even a found block never appeared. ntfy.sh gets a readable notification too; any other URL still gets JSON, now with a text field.
+
+
+  🏆 New event: New best share, when one of your miners beats its all-time best.
+
+
+  🧪 A Test button on each webhook sends a test message and shows what the service answered.
+
+
+  🐛 A found block is no longer recorded and announced twice.
+
+
   v3.7.9 — Clearer difficulty info
 
 
