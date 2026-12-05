@@ -1,0 +1,281 @@
+// ── webhooks.js (v3.7.10) ───────────────────────────────────────────────────
+//
+//   Webhook messages and the worker / best-share alerts that send them.
+//
+//   1. buildRequest(url, event, payload) — the POST for one delivery, shaped
+//      for where it goes. Discord needs `content`, Slack needs `text`: before
+//      3.7.10 both got LoneStrike's raw JSON and rejected it ("Cannot send an
+//      empty message"), so nothing ever showed up. ntfy gets plain text with a
+//      title. Every other URL gets JSON: the event fields plus `text`,
+//      `message` and `title` (what Mattermost, Rocket.Chat and Gotify read).
+//   2. deliver(hook, event, payload) — sends it; returns { ok, status, error }
+//      so the Test button can show what the endpoint said.
+//   3. createWorkerAlerts(...) — fed the workers after every status poll.
+//      Fires worker_online (a new worker, or one back after an offline
+//      alert), worker_offline and best_share. Before 3.7.10 the settings
+//      offered the worker events but nothing ever sent them.
+//
+// ─────────────────────────────────────────────────────────────────────────────
+
+'use strict';
+
+const APP = 'LoneStrike';
+const EVENTS = ['block_found', 'worker_offline', 'worker_online', 'best_share'];
+const MAX_LISTED = 10;            // workers named in one message; the rest are counted
+
+// ── text helpers ─────────────────────────────────────────────────────────────
+
+// Worker names come from miners (anyone who can reach the stratum port picks
+// one): strip control characters and cap the length before they go anywhere.
+function clean(s, max = 64) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f]/g, '').slice(0, max);
+}
+
+// "bc1q….rig1" → "rig1"; a bare name stays as it is.
+function shortWorker(name) {
+  const n = clean(name, 200);
+  const i = n.indexOf('.');
+  return clean(i > 0 && i < n.length - 1 ? n.slice(i + 1) : n);
+}
+
+function fmtDiff(d) {
+  const n = Number(d) || 0;
+  const units = [[1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'K']];
+  for (const [v, u] of units) if (n >= v) return `${+(n / v).toFixed(2)}${u}`;
+  return `${+n.toFixed(2)}`;
+}
+
+function fmtHashrate(h) {
+  const n = Number(h) || 0;
+  const units = [[1e18, 'EH/s'], [1e15, 'PH/s'], [1e12, 'TH/s'], [1e9, 'GH/s'], [1e6, 'MH/s'], [1e3, 'KH/s']];
+  for (const [v, u] of units) if (n >= v) return `${+(n / v).toFixed(2)} ${u}`;
+  return `${Math.round(n)} H/s`;
+}
+
+function fmtAgo(ms) {
+  const m = Math.max(0, Math.round((Number(ms) || 0) / 60000));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return h < 48 ? `${h} h ${m % 60} min` : `${Math.floor(h / 24)} days`;
+}
+
+function listNames(workers) {
+  const names = workers.slice(0, MAX_LISTED).map(w => w.name);
+  const more = workers.length - names.length;
+  return names.join(', ') + (more > 0 ? ` and ${more} more` : '');
+}
+
+// What a message says, independent of where it goes. The texts use {{name}}
+// slots for worker names so each destination can escape them its own way.
+function describe(event, payload) {
+  const p = payload || {};
+  const ws = Array.isArray(p.workers) ? p.workers : [];
+  switch (event) {
+    case 'block_found': {
+      const b = p.block || {};
+      const height = Number(b.height) ? ` ${Number(b.height).toLocaleString('en-US')}` : '';
+      return { title: 'Block found', tags: ['tada'], priority: 5,
+               text: `🎉 BLOCK FOUND! ${APP} solved block${height}.` };
+    }
+    case 'worker_offline': {
+      const one = ws.length === 1 ? ws[0] : null;
+      return { title: 'Worker offline', tags: ['warning'], priority: 4, names: ws,
+               text: one ? `⚠️ {{0}} went offline: no shares for ${fmtAgo(one.sinceMs)}.`
+                         : `⚠️ ${ws.length} workers went offline: {{list}}.` };
+    }
+    case 'worker_online': {
+      const fresh = ws.filter(w => w.isNew), back = ws.filter(w => !w.isNew);
+      const parts = [];
+      if (fresh.length === 1) parts.push(`🆕 New worker {{new0}} started mining.`);
+      else if (fresh.length) parts.push(`🆕 ${fresh.length} new workers started mining: {{newlist}}.`);
+      if (back.length === 1) parts.push(`✅ {{back0}} is back online.`);
+      else if (back.length) parts.push(`✅ ${back.length} workers are back online: {{backlist}}.`);
+      return { title: 'Worker online', tags: ['white_check_mark'], priority: 3, names: ws, fresh, back,
+               text: parts.join(' ') };
+    }
+    case 'best_share': {
+      const lines = ws.slice(0, MAX_LISTED).map((w, i) =>
+        `🏆 {{${i}}} set a new best share: ${fmtDiff(w.best)} (was ${fmtDiff(w.previous)}).`);
+      if (ws.length > MAX_LISTED) lines.push(`…and ${ws.length - MAX_LISTED} more.`);
+      return { title: 'New best share', tags: ['trophy'], priority: 3, names: ws, text: lines.join('\n') };
+    }
+    case 'test':
+      return { title: 'Test', tags: ['white_check_mark'], priority: 3,
+               text: `✅ Test from ${APP}: this webhook works.` };
+    default:
+      return { title: event, tags: [], priority: 3, text: `${APP}: ${event}` };
+  }
+}
+
+// Fill the {{…}} slots with names escaped by `esc`.
+function render(d, esc) {
+  const ws = d.names || [];
+  const fresh = d.fresh || [], back = d.back || [];
+  return d.text
+    .replace(/\{\{(\d+)\}\}/g, (_, i) => esc(ws[+i] ? ws[+i].name : ''))
+    .replace(/\{\{list\}\}/g, () => esc(listNames(ws)))
+    .replace(/\{\{new0\}\}/g, () => esc(fresh[0] ? fresh[0].name : ''))
+    .replace(/\{\{newlist\}\}/g, () => esc(listNames(fresh)))
+    .replace(/\{\{back0\}\}/g, () => esc(back[0] ? back[0].name : ''))
+    .replace(/\{\{backlist\}\}/g, () => esc(listNames(back)));
+}
+
+// Discord markdown: a worker called "**@everyone**" must print as written.
+const escDiscord = s => String(s).replace(/([\\*_`~|>#\-\[\]()])/g, '\\$1').replace(/@/g, '@\u200b');
+// Slack mrkdwn: &, <, > are the control characters (<!channel>, <url|text>).
+const escSlack = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const plain = s => String(s);
+
+// ── where a URL goes ─────────────────────────────────────────────────────────
+
+function kindOf(urlStr) {
+  let u;
+  try { u = new URL(urlStr); } catch { return 'json'; }
+  const host = u.hostname.toLowerCase();
+  const discordHost = /^(?:(?:ptb|canary)\.)?discord(?:app)?\.com$/.test(host);
+  if (discordHost && /\/slack\/?$/.test(u.pathname)) return 'slack';   // Discord's Slack-compatible endpoint
+  // Discord's own hosts, or a Discord-shaped path (Discord-compatible servers)
+  if (discordHost || /^\/api\/webhooks\/\d+\/[\w-]+\/?$/.test(u.pathname)) return 'discord';
+  if (host === 'hooks.slack.com') return 'slack';
+  if (host === 'ntfy.sh' || host.startsWith('ntfy.')) return 'ntfy';
+  return 'json';
+}
+
+// The POST for one delivery: { kind, headers, body }.
+function buildRequest(urlStr, event, payload, { version = '' } = {}) {
+  const kind = kindOf(urlStr);
+  const d = describe(event, payload);
+  const ua = `${APP}/${version || 'dev'} (+https://github.com/danhaus93-ops/solostrike-umbrel)`;
+  if (kind === 'discord') {
+    return { kind, headers: { 'Content-Type': 'application/json', 'User-Agent': ua },
+             body: JSON.stringify({ username: APP, content: render(d, escDiscord).slice(0, 2000),
+                                    allowed_mentions: { parse: [] } }) };
+  }
+  if (kind === 'slack') {
+    return { kind, headers: { 'Content-Type': 'application/json', 'User-Agent': ua },
+             body: JSON.stringify({ text: render(d, escSlack).slice(0, 3000) }) };
+  }
+  if (kind === 'ntfy') {
+    // Header values must be Latin-1: plain ASCII title, emoji via ntfy tags.
+    return { kind, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'User-Agent': ua,
+                              'Title': `${APP}: ${d.title}`.replace(/[^\x20-\x7e]/g, ''),
+                              'Tags': d.tags.join(','), 'Priority': String(d.priority) },
+             body: render(d, plain) };
+  }
+  const text = render(d, plain);
+  return { kind, headers: { 'Content-Type': 'application/json', 'User-Agent': ua },
+           body: JSON.stringify({ event, ts: Date.now(), pool: (payload && payload.pool) || APP,
+                                  title: `${APP}: ${d.title}`, text, message: text, ...(payload || {}) }) };
+}
+
+// Send one event to one hook. Never throws.
+async function deliver(hook, event, payload, { version = '', timeoutMs = 6000 } = {}) {
+  let req;
+  try { req = buildRequest(hook.url, event, payload, { version }); }
+  catch (e) { return { ok: false, status: 0, error: e.message }; }
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), timeoutMs);
+  try {
+    const r = await fetch(hook.url, { method: 'POST', headers: req.headers, body: req.body,
+                                      signal: c.signal, redirect: 'error' });
+    if (r.ok) return { ok: true, status: r.status, kind: req.kind };
+    let detail = '';
+    try { detail = (await r.text()).replace(/\s+/g, ' ').trim().slice(0, 200); } catch {}
+    return { ok: false, status: r.status, kind: req.kind, error: `HTTP ${r.status}${detail ? `: ${detail}` : ''}` };
+  } catch (e) {
+    const cause = (e.cause && e.cause.message) || e.message || 'failed';
+    // Redirects are refused: a public URL could otherwise bounce the POST to
+    // an address on the LAN, around the private-URL check.
+    const msg = e.name === 'AbortError' ? `no answer within ${timeoutMs / 1000}s`
+      : /redirect/i.test(cause) ? 'the URL redirects; use the address it redirects to' : cause;
+    return { ok: false, status: 0, kind: req.kind, error: msg };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// ── worker and best-share alerts ─────────────────────────────────────────────
+
+const sec = (v, d) => (Number.isFinite(+v) && +v >= 0 ? +v * 1000 : d);
+
+// fire(event, payload) is called at most once per event per check, with every
+// worker it concerns, so a power cut that drops ten miners is one message.
+function createWorkerAlerts({ fire, now = Date.now, env = process.env } = {}) {
+  // After the API starts, learn the workers quietly: an update restarts the
+  // engine and the API together, and the miners reconnecting is not news.
+  const GRACE_MS        = sec(env.WEBHOOK_GRACE_SEC, 180e3);
+  // A worker counts as offline after this long without a share, or 5x its
+  // expected time between shares if that is longer (a lottery miner at
+  // difficulty 1 can go hours between shares), capped at the max.
+  const OFFLINE_MIN_MS  = sec(env.WEBHOOK_OFFLINE_MIN_SEC, 600e3);
+  const OFFLINE_MAX_MS  = Math.max(OFFLINE_MIN_MS, sec(env.WEBHOOK_OFFLINE_MAX_SEC, 86400e3));
+  // A new worker's best share climbs fast at first: no best-share alerts in
+  // its first hour, then at most one per worker per 10 minutes.
+  const NEW_QUIET_MS    = sec(env.WEBHOOK_NEW_WORKER_QUIET_SEC, 3600e3);
+  const BEST_COOLDOWN_MS = sec(env.WEBHOOK_BEST_COOLDOWN_SEC, 600e3);
+
+  const started = now();
+  const seen = new Map();   // name → { offline, lastSeen, best, firstSeen, established, lastBestAlert }
+
+  const offlineAfter = w => {
+    const hr = Number(w.hashrate1h) || Number(w.hashrate5m) || 0;
+    const diff = Math.max(1, Number(w.diff) || 1);
+    const expected = hr > 0 ? (diff * 4294967296 / hr) * 1000 : 0;
+    return Math.min(OFFLINE_MAX_MS, Math.max(OFFLINE_MIN_MS, 5 * expected));
+  };
+  // name: what people call the worker ("rig1"); worker: ckpool's full name.
+  const summary = (w, t) => ({ name: shortWorker(w.name), worker: clean(w.name, 200),
+                               hashrate: Number(w.hashrate5m || w.hashrate) || 0,
+                               lastSeen: Number(w.lastSeen) || 0, sinceMs: Math.max(0, t - (Number(w.lastSeen) || 0)) });
+
+  return function check(workers) {
+    const t = now();
+    const warm = t - started >= GRACE_MS;
+    const online = [], offline = [], best = [];
+    const list = Object.values(workers || {}).filter(w => w && w.name);
+    for (const w of list) {
+      const lastSeen = Number(w.lastSeen) || 0;
+      const age = t - lastSeen;
+      const bestever = Number(w.bestever) || 0;
+      let s = seen.get(w.name);
+      if (!s) {
+        const isOff = !lastSeen || age >= offlineAfter(w);
+        s = { offline: isOff, lastSeen, best: bestever, firstSeen: t, established: !warm, lastBestAlert: 0 };
+        seen.set(w.name, s);
+        if (warm && !isOff) online.push({ ...summary(w, t), isNew: true });
+        continue;
+      }
+      if (!s.offline && age >= offlineAfter(w)) {
+        s.offline = true;
+        if (warm) offline.push(summary(w, t));
+      } else if (s.offline && lastSeen > s.lastSeen && age < offlineAfter(w)) {
+        s.offline = false;                      // a share since it went quiet
+        if (warm) online.push({ ...summary(w, t), isNew: false });
+      }
+      s.lastSeen = Math.max(s.lastSeen, lastSeen);
+      if (bestever > s.best) {
+        const settled = s.established || t - s.firstSeen >= NEW_QUIET_MS;
+        if (!warm || !settled || s.best <= 0) {
+          s.best = bestever;                    // still learning: move the baseline quietly
+        } else if (t - s.lastBestAlert >= BEST_COOLDOWN_MS) {
+          best.push({ ...summary(w, t), best: bestever, previous: s.best });
+          s.best = bestever;
+          s.lastBestAlert = t;
+        }                                       // in the cooldown: the next alert reports the whole climb
+      }
+    }
+    for (const name of [...seen.keys()]) if (!workers || !workers[name]) seen.delete(name);
+    const send = (event, ws) => {
+      if (!ws.length) return;
+      const payload = { workers: ws };
+      if (ws.length === 1) payload.worker = ws[0].worker;
+      Promise.resolve().then(() => fire(event, payload)).catch(() => {});
+    };
+    send('worker_offline', offline);
+    send('worker_online', online);
+    send('best_share', best);
+    return { online, offline, best };
+  };
+}
+
+module.exports = { EVENTS, kindOf, describe, buildRequest, deliver, createWorkerAlerts, shortWorker, fmtDiff };

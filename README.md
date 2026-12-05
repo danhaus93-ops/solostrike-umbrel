@@ -104,7 +104,7 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 ### 🔌 Integrations
 
 - **Prometheus `/metrics`** — scrape into Grafana, Home Assistant, or any TSDB
-- **Webhooks** — POST block / worker / pulse events to Discord, ntfy.sh, Home Assistant, Telegram, custom endpoints
+- **Webhooks** — block found, worker offline / back online / new worker, new best share. Discord, Slack and ntfy.sh get readable messages; Home Assistant and custom endpoints get JSON (with a `text` field). Test button per webhook
 - **Public read-only API** — expose pool stats externally (optional)
 - **CSV export** — workers and found blocks (RFC-4180 compliant)
 - **Stratum ports** — 3333 (ASIC) and 3334 (hobby) work the same (difficulty starts at 10,000 and adjusts to each miner), 4334 (high-diff: 500,000 minimum, for NiceHash), 4333 (TLS via stunnel)

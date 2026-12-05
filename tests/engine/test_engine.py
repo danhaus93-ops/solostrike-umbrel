@@ -23,6 +23,9 @@ New engine only:
   api       the dashboard API image built from this branch, run as the app
             runs it, reads the engine: app-password login, the worker, its
             shares (with reject reasons), and the block
+  webhooks  a local receiver stands in for Discord and for a JSON endpoint:
+            the Test button, then the block, the new worker, the worker going
+            offline and a new best share each arrive, shaped for each
   update    what an update does: the old engine finds a block, then the new
             engine starts on its config and log directory. The old engine's
             stats files have the types the new engine's loader reads, it loads
@@ -437,6 +440,30 @@ def wrong_types(obj, kind):
             bad.append(f'{kind}.{k}={v!r} (needs {t})')
     return bad
 
+class HookReceiver:
+    """Records webhook POSTs on 127.0.0.1. Answers 204, like Discord."""
+    def __init__(self):
+        import http.server
+        got = self.got = []
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode('utf-8', 'replace')
+                try:
+                    j = json.loads(body)
+                except Exception:
+                    j = None
+                got.append({'path': self.path, 'headers': dict(self.headers), 'body': body, 'json': j, 't': time.time()})
+                self.send_response(204)
+                self.end_headers()
+            def log_message(self, *a):
+                pass
+        self.srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def find(self, path, pred=lambda j: True):
+        return [g for g in list(self.got) if g['path'] == path and g['json'] is not None and pred(g['json'])]
+
 def cleanup():
     for c in ('ck-old', 'ck-new', 'ck-block', 'ck-broken', 'ck-restart', 'ck-restart-broken', 'ck-update-old',
               'ck-update-new', 'api-pass', 'api-tofu'):
@@ -585,10 +612,16 @@ try:
     name, d = start_engine(NEW_ENGINE, 'block')
     apis = {}
     if args.api_image:
-        def start_api(cname, port, password):
+        def start_api(cname, port, password, hooks=False):
             cfg = os.path.join(workdir, f'{cname}-config')
             os.makedirs(cfg)
-            json.dump({'privateMode': True}, open(f'{cfg}/config.json', 'w'))
+            # Lockdown keeps the API off the internet in CI. The webhook API
+            # leaves lockdown off with every outside service switched off
+            # except webhooks, which only reach the local receiver.
+            conf = {'privateMode': True} if not hooks else {'privateMode': False, 'privacy': {
+                'pulse': False, 'registry': False, 'fees': False, 'blocks': False, 'price': False,
+                'webhooks': True, 'mapData': False}}
+            json.dump(conf, open(f'{cfg}/config.json', 'w'))
             sudo('chown', '-R', '1000:1000', cfg)
             env = ['NODE_ENV=production', 'CKPOOL_LOG_DIR=/var/log/ckpool', 'CKPOOL_CONFIG_DIR=/etc/ckpool',
                    'CONFIG_DIR=/app/config', f'PORT={port}', 'BITCOIN_RPC_HOST=127.0.0.1', f'BITCOIN_RPC_PORT={A_RPC}',
@@ -599,6 +632,10 @@ try:
                    'HIGH_DIFFICULTY=500000', 'STRATUM_PORT_TLS=4333']
             if password:
                 env.append(f'APP_PASSWORD={password}')
+            if hooks:
+                # short timings so the alerts happen within the test
+                env += ['WEBHOOK_GRACE_SEC=2', 'WEBHOOK_OFFLINE_MIN_SEC=150', 'WEBHOOK_OFFLINE_MAX_SEC=150',
+                        'WEBHOOK_NEW_WORKER_QUIET_SEC=0', 'WEBHOOK_BEST_COOLDOWN_SEC=0']
             docker('rm', '-f', cname, check=False)
             docker('run', '-d', '--name', cname, '--network', 'host', '--security-opt', 'no-new-privileges:true',
                    '-v', f'{d}/logs:/var/log/ckpool:ro', '-v', f'{d}/conf:/etc/ckpool', '-v', f'{cfg}:/app/config',
@@ -621,7 +658,7 @@ try:
                 except Exception:
                     return e.code, None
 
-        pw_port = start_api('api-pass', 3001, api_pw)
+        pw_port = start_api('api-pass', 3001, api_pw, hooks=True)
         tofu_port = start_api('api-tofu', 3002, None)
         apis = {'pass': pw_port}
         print('dashboard API (app password)', flush=True)
@@ -639,6 +676,35 @@ try:
         check('API: the key opens the state', http(pw_port, 'GET', '/api/state', key=key)[0] == 200)
         code, body = http(pw_port, 'POST', '/api/setup', {'payoutAddress': ADDR}, key=key)
         check('API: setup takes the payout address', code == 200 and body.get('ok') is True, (code, body))
+
+        print('webhooks (a local receiver stands in for Discord and a JSON endpoint)', flush=True)
+        rx = HookReceiver()
+        DISCORD_PATH, JSON_PATH = '/api/webhooks/123456/token-x', '/json'
+        all_events = ['block_found', 'worker_offline', 'worker_online', 'best_share']
+        code, body = http(pw_port, 'POST', '/api/webhooks', {'op': 'add', 'name': 'lan', 'url': f'http://127.0.0.1:{rx.port}{JSON_PATH}',
+                                                               'events': all_events}, key=key)
+        check('webhooks: a LAN URL needs the explicit opt-in', code == 400, (code, body))
+        hook_ids = {}
+        for nm, path in (('discord', DISCORD_PATH), ('json', JSON_PATH)):
+            code, body = http(pw_port, 'POST', '/api/webhooks', {'op': 'add', 'name': nm, 'url': f'http://127.0.0.1:{rx.port}{path}',
+                                                                   'events': all_events, 'allowInternal': True}, key=key)
+            hook_ids[nm] = (body or {}).get('id')
+        code, body = http(pw_port, 'GET', '/api/webhooks', key=key)
+        check('webhooks: both are saved with all four events, best share included',
+              len((body or {}).get('hooks', [])) == 2 and all(sorted(h['events']) == sorted(all_events) for h in body['hooks']), body)
+        code, body = http(pw_port, 'POST', '/api/webhooks', {'op': 'test', 'id': hook_ids['discord']}, key=key)
+        dtest = rx.find(DISCORD_PATH)
+        check('webhooks: Test reports the delivery (HTTP 204)', code == 200 and body == {'ok': True, 'status': 204}, (code, body))
+        check('webhooks: a Discord URL gets a Discord message (content, no raw JSON fields)',
+              dtest and set(dtest[0]['json']) == {'username', 'content', 'allowed_mentions'}
+              and 'this webhook works' in dtest[0]['json']['content'], dtest[:1])
+        code, body = http(pw_port, 'POST', '/api/webhooks', {'op': 'test', 'id': hook_ids['discord']}, key=key)
+        check('webhooks: Test is rate-limited', code == 429, (code, body))
+        http(pw_port, 'POST', '/api/webhooks', {'op': 'test', 'id': hook_ids['json']}, key=key)
+        jtest = rx.find(JSON_PATH)
+        check('webhooks: any other URL gets JSON with the event and a readable text',
+              jtest and jtest[0]['json'].get('event') == 'test' and 'this webhook works' in jtest[0]['json'].get('text', '')
+              and jtest[0]['json'].get('message') == jtest[0]['json'].get('text'), jtest[:1])
         print('dashboard API (no app password: first-come pairing, as before)', flush=True)
         check('API: without an app password it still pairs first-come', http(tofu_port, 'GET', '/api/auth/mode') == (200, {'mode': 'tofu'}))
         code, body = http(tofu_port, 'GET', '/api/auth/claim')
@@ -738,6 +804,51 @@ try:
         alog = docker('logs', 'api-pass', check=False)
         alog = alog.stdout + alog.stderr
         check('API: listens to the node over ZMQ', '[ZMQ] connected' in alog, alog[-1200:])
+
+        # webhooks: what the block and the new worker sent
+        def hook(path, event, pred=lambda j: True, timeout=60):
+            try:
+                return wait(lambda: rx.find(path, lambda j: (j.get('event') == event if path == JSON_PATH else True) and pred(j)),
+                            timeout, f'the {event} webhook')[0]['json']
+            except Exception as e:
+                print(f'    {e}', flush=True)
+                return None
+        def discord_says(text, timeout=60):
+            return hook(DISCORD_PATH, 'discord', lambda j: text in j.get('content', ''), timeout)
+        jb = hook(JSON_PATH, 'block_found')
+        # (the height comes from the node's tip, which the API may not have read yet)
+        check('webhooks: the block is sent (JSON: the block, and a readable text)', jb and isinstance(jb.get('block'), dict)
+              and jb.get('text', '').startswith('🎉 BLOCK FOUND! LoneStrike solved block'), jb)
+        check('webhooks: and to Discord as a message', discord_says('🎉 BLOCK FOUND! LoneStrike solved block'))
+        jn = hook(JSON_PATH, 'worker_online', lambda j: any(w.get('isNew') and w.get('name') == 'rig1' for w in j.get('workers', [])))
+        check('webhooks: the new worker is announced (worker_online, isNew)', jn and jn.get('worker') == USER, jn)
+        check('webhooks: Discord: "New worker rig1 started mining."', discord_says('🆕 New worker rig1 started mining.'))
+        # the test miner only ever sends the block, so the worker goes quiet
+        print('    waiting for the worker to go quiet (150s in this test, 10 min by default)', flush=True)
+        jo = hook(JSON_PATH, 'worker_offline', lambda j: j.get('worker') == USER, timeout=300)
+        check('webhooks: the worker going offline is sent', jo and jo['workers'][0].get('sinceMs', 0) >= 150000, jo)
+        check('webhooks: Discord: "rig1 went offline: no shares for …"', discord_says('⚠️ rig1 went offline: no shares for'))
+        # a new best share: ckpool raises the worker's bestever in its user file
+        docker('stop', '-t', '30', name, check=False)           # so ckpool doesn't rewrite the file
+        ufile = f'{d}/logs/users/{ADDR}'
+        try:
+            u = json.loads(read_root(ufile))
+            before = max(int(w.get('bestever', 0)) for w in u['worker'])
+            for w in u['worker']:
+                w['bestever'] = before * 1000 + 7
+            u['bestever'] = before * 1000 + 7
+            sudo('tee', ufile, input=json.dumps(u))
+        except Exception as e:
+            before = None
+            print(f'    could not raise the best share: {e}', flush=True)
+        jbest = hook(JSON_PATH, 'best_share', lambda j: j.get('worker') == USER)
+        check('webhooks: a new best share is sent with the old and new best',
+              jbest and before is not None and jbest['workers'][0].get('best') == before * 1000 + 7
+              and 0 < jbest['workers'][0].get('previous', 0) < before * 1000 + 7, (before, jbest))
+        check('webhooks: Discord: "rig1 set a new best share"', discord_says('🏆 rig1 set a new best share:'))
+        alog = docker('logs', 'api-pass', check=False)
+        alog = alog.stdout + alog.stderr
+        check('webhooks: the API logs each delivery', re.search(r'\[webhook discord\] worker_offline -> 204', alog), alog[-1500:])
         print('    ---- API log ----\n      ' + '\n      '.join(alog.splitlines()[-25:]), flush=True)
     s.close()
 

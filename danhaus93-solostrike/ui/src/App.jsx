@@ -412,7 +412,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.7.9'; // single source of truth - both footers render this
+export const APP_VERSION = '3.7.10'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334' };
 export async function loadPorts() {
   try {
@@ -14402,7 +14402,9 @@ function WebhooksTab({tt=(x)=>x}) {
   const [hooks, setHooks] = useState([]);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
-  const [events, setEvents] = useState({block_found:true, worker_offline:true, worker_online:false});
+  const [events, setEvents] = useState({block_found:true, worker_offline:true, worker_online:false, best_share:false});
+  // v3.7.10: Test button results, per webhook id: { busy } or { ok, text }.
+  const [tests, setTests] = useState({});
   // v1.10.1 SECURITY: opt-in toggle for sending webhooks to private/LAN URLs.
   // Default OFF — server rejects private-IP URLs unless this flag is set.
   // Users targeting Home Assistant on 192.168.x.y or self-hosted ntfy.sh on
@@ -14437,6 +14439,19 @@ function WebhooksTab({tt=(x)=>x}) {
     } catch (e) { setErr(e.message); }
     finally { setLoading(false); }
   };
+  const test = async (id) => {
+    setTests(t => ({...t, [id]: {busy:true}}));
+    try {
+      const r = await fetch('/api/webhooks', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({op:'test', id}),
+      });
+      const j = await r.json().catch(() => ({}));
+      setTests(t => ({...t, [id]: j.ok
+        ? {ok:true, text:`✓ ${tt('Test sent')} (HTTP ${j.status})`}
+        : {ok:false, text:`⚠ ${j.error || 'Failed'}`}}));
+    } catch (e) { setTests(t => ({...t, [id]: {ok:false, text:`⚠ ${e.message}`}})); }
+  };
   const remove = async (id) => {
     if (!window.confirm(tt('Remove this webhook?'))) return;
     try {
@@ -14452,7 +14467,7 @@ function WebhooksTab({tt=(x)=>x}) {
   return (
     <>
       <div style={{padding:'0.65rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginBottom:14,fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',lineHeight:1.5}}>
-        {tt('Get a HTTP POST when blocks are found or workers go offline. Use Discord, Slack, custom endpoint, etc.')}
+        {tt('Get a message when a block is found, a worker goes offline or comes back, or a miner sets a new best share. Discord, Slack and ntfy.sh links get a readable message; any other URL gets JSON.')}
       </div>
       <div style={{marginBottom:14}}>
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Name')}</label>
@@ -14470,6 +14485,7 @@ function WebhooksTab({tt=(x)=>x}) {
           ['block_found',tt('Block found (strike)')],
           ['worker_offline',tt('Worker offline')],
           ['worker_online',tt('Worker online')],
+          ['best_share',tt('New best share')],
         ].map(([k,v])=>(
           <label key={k} style={{display:'flex',alignItems:'center',gap:8,padding:'4px 0',cursor:'pointer'}}>
             <input type="checkbox" checked={!!events[k]} onChange={e=>setEvents({...events, [k]:e.target.checked})} style={{accentColor:'var(--amber)'}}/>
@@ -14512,8 +14528,14 @@ function WebhooksTab({tt=(x)=>x}) {
                   <div style={{fontFamily:'var(--fm)',fontSize:'0.78rem',color:'var(--text-1)',fontWeight:600}}>{h.name}</div>
                   <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',marginTop:2,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{h.urlPreview || h.url}</div>
                   <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:3,letterSpacing:'0.05em',textTransform:'uppercase'}}>{(h.events||[]).join(' · ')}</div>
+                  {tests[h.id] && !tests[h.id].busy && (
+                    <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',marginTop:4,lineHeight:1.4,wordBreak:'break-word',color:tests[h.id].ok?'var(--green)':'var(--red)'}}>{tests[h.id].text}</div>
+                  )}
                 </div>
-                <button onClick={()=>remove(h.id)} style={{background:'transparent',border:'1px solid var(--red)',color:'var(--red)',fontFamily:'var(--fd)',fontSize:'0.55rem',padding:'4px 8px',cursor:'pointer',letterSpacing:'0.1em'}}>{tt('REMOVE')}</button>
+                <div style={{display:'flex',flexDirection:'column',gap:6,flexShrink:0}}>
+                  <button onClick={()=>test(h.id)} disabled={!!(tests[h.id]&&tests[h.id].busy)} style={{background:'transparent',border:'1px solid var(--cyan)',color:'var(--cyan)',fontFamily:'var(--fd)',fontSize:'0.55rem',padding:'4px 8px',cursor:'pointer',letterSpacing:'0.1em'}}>{tests[h.id]&&tests[h.id].busy ? '…' : tt('TEST')}</button>
+                  <button onClick={()=>remove(h.id)} style={{background:'transparent',border:'1px solid var(--red)',color:'var(--red)',fontFamily:'var(--fd)',fontSize:'0.55rem',padding:'4px 8px',cursor:'pointer',letterSpacing:'0.1em'}}>{tt('REMOVE')}</button>
+                </div>
               </div>
             ))}
           </div>

@@ -56,7 +56,7 @@ function parseRuntimeSeconds(summary) {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
-function startStatusPoller(state, broadcast, logDir) {
+function startStatusPoller(state, broadcast, logDir, onPoll) {
   const poolStatus = path.join(logDir, 'pool/pool.status');
   const usersDir   = path.join(logDir, 'users');
   const STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
@@ -380,6 +380,8 @@ function startStatusPoller(state, broadcast, logDir) {
       }
 
       cleanupStaleWorkers();
+      // v3.7.10: worker webhooks (online/offline/best share) read the fresh workers
+      if (typeof onPoll === 'function') onPoll(state);
       // v1.11.8: throttle WS broadcasts to 3s minimum even though we poll
       // every 2s. Internal state stays fresh for HTTP /api/state callers
       // and for the next eligible broadcast cycle; this keeps perceived

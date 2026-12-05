@@ -27,6 +27,7 @@ process.on('uncaughtException', (err) => {
 });
 
 const { startStatusPoller }             = require('./status-poller');
+const webhooks                          = require('./webhooks');
 const { startUaTailer, getAllMeta }     = require('./ua-tailer');
 const { startMinerPoller, setEnabled: setMinerPollerEnabled,
         isEnabled: isMinerPollerEnabled, getAllAlignments, getAllLive,
@@ -119,7 +120,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.7.9',
+  version: '3.7.10',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -332,25 +333,18 @@ function isPrivateUrl(urlStr) {
     return true;  // unparseable → treat as private (default-deny)
   }
 }
+// v3.6.0: webhook deliveries are outbound — gated under lockdown (absolute,
+// LAN included: 'nothing escapes' stays literally true) and by their toggle.
+const hooksBlocked = () => !!(cfg.privateMode || (cfg.privacy && cfg.privacy.webhooks === false));
+// v3.7.10: each delivery is shaped for its destination (webhooks.js): Discord
+// and Slack rejected the raw JSON every hook got before.
 async function fireHooks(eventName, payload) {
-  // v3.6.0: webhook deliveries are outbound — gated under lockdown (absolute,
-  // LAN included: 'nothing escapes' stays literally true) and by their toggle.
-  if (cfg.privateMode || (cfg.privacy && cfg.privacy.webhooks === false)) return;
+  if (hooksBlocked()) return;
   const hooks = (state.webhooks || []).filter(h => Array.isArray(h.events) && h.events.includes(eventName));
   for (const h of hooks) {
-    try {
-      const body = JSON.stringify({ event: eventName, ts: Date.now(), pool: cfg.poolName || 'SoloStrike', ...payload });
-      const c = new AbortController();
-      const t = setTimeout(() => c.abort(), 6000);
-      const r = await fetch(h.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-        signal: c.signal,
-      });
-      clearTimeout(t);
-      if (!r.ok) console.warn(`[webhook ${h.name}] ${eventName} -> ${r.status}`);
-    } catch (e) { console.warn(`[webhook ${h.name}] ${eventName} failed: ${e.message}`); }
+    const r = await webhooks.deliver(h, eventName, { pool: cfg.poolName || 'SoloStrike', ...payload }, { version: state.version });
+    if (r.ok) console.log(`[webhook ${h.name}] ${eventName} -> ${r.status}`);
+    else console.warn(`[webhook ${h.name}] ${eventName} failed: ${r.error}`);
   }
 }
 
@@ -1347,6 +1341,7 @@ app.get('/api/widget/four-stats', (req, res) => {
   }
 });
 
+const hookTestAt = new Map();   // webhook id → last test (ms), to rate-limit the Test button
 app.get('/api/webhooks', (req, res) => {
   res.json({ hooks: state.webhooks || [] });
 });
@@ -1373,7 +1368,7 @@ app.post('/api/webhooks', async (req, res) => {
         id,
         name: String(name || 'Webhook').slice(0, 50),
         url: String(url).slice(0, 500),
-        events: events.filter(e => ['block_found','worker_offline','worker_online'].includes(e)),
+        events: events.filter(e => webhooks.EVENTS.includes(e)),
         allowInternal: !!allowInternal,
       }];
       await saveHooks();
@@ -1384,6 +1379,18 @@ app.post('/api/webhooks', async (req, res) => {
       state.webhooks = (state.webhooks || []).filter(h => h.id !== id);
       await saveHooks();
       return res.json({ ok: true });
+    }
+    // v3.7.10: send a test message to one webhook and report what it answered.
+    if (op === 'test') {
+      const h = (state.webhooks || []).find(x => x.id === body.id);
+      if (!h) return res.status(404).json({ ok: false, error: 'Webhook not found' });
+      if (hooksBlocked()) return res.json({ ok: false, error: 'Webhooks are switched off in Settings → Privacy.' });
+      const last = hookTestAt.get(h.id) || 0;
+      if (Date.now() - last < 3000) return res.status(429).json({ ok: false, error: 'Wait a moment before testing again.' });
+      hookTestAt.set(h.id, Date.now());
+      const r = await webhooks.deliver(h, 'test', { pool: cfg.poolName || 'SoloStrike' }, { version: state.version });
+      if (!r.ok) console.warn(`[webhook ${h.name}] test failed: ${r.error}`);
+      return res.json({ ok: r.ok, status: r.status, error: r.ok ? undefined : r.error });
     }
     return res.status(400).json({ error: 'Unknown op' });
   } catch (e) {
@@ -1805,7 +1812,12 @@ async function main() {
     },
     enabled: cfg.minerPolling !== false,
   });
-  startStatusPoller(state, broadcast, CKPOOL_LOG_DIR);
+  // v3.7.10: worker online/offline and new-best-share webhooks, from the
+  // poller's view of the workers. Until now nothing sent the worker events.
+  const workerAlerts = webhooks.createWorkerAlerts({ fire: fireHooks });
+  startStatusPoller(state, broadcast, CKPOOL_LOG_DIR, (st) => {
+    try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
+  });
   startSnapshotScheduler();
   startStratumHealthPoller();
   startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR });
