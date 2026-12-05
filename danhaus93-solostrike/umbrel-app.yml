@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike
-version: "3.7.8"
+version: "3.7.9"
 tagline: Zero-fee solo Bitcoin mining pool with airgapped Private Mode
 description: >-
   LoneStrike is a self-hosted solo Bitcoin mining pool for Umbrel, powered by
@@ -88,6 +88,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.7.9 — Clearer difficulty info
+
+
+  ✏️ The Stratum connection card no longer says a d= password locks your difficulty. That never worked: the engine ignores the password. Difficulty starts at 10,000 and adjusts to each miner. For a 500,000 minimum, use the high-diff port, 4334.
+
+
+  ✏️ The setup wizard no longer says the hobby port (3334) starts at a lower difficulty. Ports 3333 and 3334 work the same. A Bitaxe asks for its own starting difficulty (Suggested Difficulty in AxeOS).
+
+
   v3.7.8 — Engine fix
 
 
