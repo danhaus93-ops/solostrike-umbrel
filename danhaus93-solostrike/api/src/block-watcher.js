@@ -58,8 +58,16 @@ function startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir })
       sharesThisRound,
       effortPct,
           };
-          // Dedup: skip if this block hash is already recorded (handles multi-pattern log matches)
-          if (block.hash && (state.blocks || []).some(b => b.hash === block.hash)) return;
+          // Dedup (v3.7.10): ckpool logs one solve more than once ("BLOCK ACCEPTED!",
+          // then "Block solved after …"), and the hash isn't always known yet,
+          // so the hash alone let a second entry (and a second block webhook)
+          // through. One block per hash, or per height within 10 minutes.
+          const dup = (state.blocks || []).find(b => (block.hash && b.hash === block.hash)
+            || (b.height === block.height && Math.abs(block.timestamp - (b.timestamp || 0)) < 600e3));
+          if (dup) {
+            if (block.hash && !dup.hash) dup.hash = block.hash;
+            return;
+          }
           console.log('[block-watcher] 🎉 BLOCK FOUND:', block.height, block.hash || '(hash pending)');
 
     state.blocks = [block, ...(state.blocks || [])].slice(0, 1000);

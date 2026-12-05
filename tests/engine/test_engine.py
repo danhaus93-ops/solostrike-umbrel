@@ -849,6 +849,11 @@ try:
         alog = docker('logs', 'api-pass', check=False)
         alog = alog.stdout + alog.stderr
         check('webhooks: the API logs each delivery', re.search(r'\[webhook discord\] worker_offline -> 204', alog), alog[-1500:])
+        # ckpool logs a solve more than once ("BLOCK ACCEPTED!", "Block solved after …")
+        nb = rx.find(JSON_PATH, lambda j: j.get('event') == 'block_found')
+        check('webhooks: the block is sent once', len(nb) == 1, [j['json'].get('block') for j in nb])
+        blocks = (api_state() or {}).get('blocks') or []
+        check('API: records the block once', len(blocks) == 1, blocks)
         print('    ---- API log ----\n      ' + '\n      '.join(alog.splitlines()[-25:]), flush=True)
     s.close()
 
