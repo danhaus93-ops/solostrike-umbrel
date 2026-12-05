@@ -285,7 +285,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip }) {
       <div style={heading}>{tt('Connect Your Miners')}</div>
       <div style={subheading}>{tt('Stratum Configuration')}</div>
       <div style={{...body, marginBottom:'1.25rem'}}>
-        {tt('Point your miners at one of these URLs. Most ASICs (S19, S21, Whatsminer) use port 3333; hobby miners (BitAxe, NerdQaxe, Avalon Nano) use 3334 with lower starting difficulty.').replace(/3333/g,LS_PORTS.main).replace(/3334/g,LS_PORTS.hobby)}
+        {tt('Point your miners at one of these URLs. Ports 3333 and 3334 work the same way: difficulty starts at 10,000 and adjusts to each miner automatically. A Bitaxe asks for its own starting difficulty (Suggested Difficulty in AxeOS).').replace(/3333/g,LS_PORTS.main).replace(/3334/g,LS_PORTS.hobby)}
       </div>
       <div style={{display:'flex', gap:'0.75rem', marginBottom:'1.25rem', flexWrap:'wrap'}}>
         {minerCard(tt('ASIC Port'), urlAsic, LS_PORTS.main, 'asic')}

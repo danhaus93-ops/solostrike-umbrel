@@ -6631,7 +6631,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
       {/* PASS — editable */}
       <div style={fieldRowStyle}>
         <div style={labelStyle}>
-          <span>Pass / Difficulty</span>
+          <span>Password</span>
         </div>
         <input
           type="text"
@@ -6639,15 +6639,17 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
           autoCorrect="off"
           spellCheck={false}
           value={passInput}
-          placeholder="x   (or  d=10000  for fixed difficulty)"
+          placeholder="x"
           onChange={(e) => setPassInput(e.target.value)}
           onBlur={() => saveStratumPass(passInput.trim())}
           onFocus={(e) => { e.target.style.borderColor = 'var(--amber)'; }}
           onBlurCapture={(e) => { e.target.style.borderColor = 'var(--border)'; }}
           style={inputStyle}
         />
+        {/* ckpool ignores the password: difficulty is vardiff from startdiff (10K),
+            or the miner's mining.suggest_difficulty, or the high-diff port's floor */}
         <div style={{...helperStyle, fontSize:'0.5rem'}}>
-          <span style={{color:'var(--amber)'}}>x</span>=vardiff · <span style={{color:'var(--cyan)'}}>d=10000</span>=lock 10K · <span style={{color:'var(--cyan)'}}>d=1M</span>=lock 1M
+          Any value works; the pool ignores it. Difficulty starts at 10K and adjusts to each miner · port <span style={{color:'var(--cyan)'}}>{LS_PORTS.nicehash}</span> = 500K minimum
         </div>
 
         <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8, marginBottom:4}}>

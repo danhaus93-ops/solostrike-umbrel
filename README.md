@@ -107,7 +107,7 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 - **Webhooks** — POST block / worker / pulse events to Discord, ntfy.sh, Home Assistant, Telegram, custom endpoints
 - **Public read-only API** — expose pool stats externally (optional)
 - **CSV export** — workers and found blocks (RFC-4180 compliant)
-- **Triple stratum ports** — 3333 (ASIC), 3334 (hobby — lower starting difficulty), 4333 (TLS via stunnel)
+- **Stratum ports** — 3333 (ASIC) and 3334 (hobby) work the same (difficulty starts at 10,000 and adjusts to each miner), 4334 (high-diff: 500,000 minimum, for NiceHash), 4333 (TLS via stunnel)
 
 ### 💎 Block Celebration
 
@@ -185,7 +185,7 @@ Most miners need a raw IP, not `umbrel.local`.
 |Setting        |Value                                                              |
 |---------------|-------------------------------------------------------------------|
 |**Stratum URL**|`stratum+tcp://<YOUR-UMBREL-IP>` or `stratum+ssl://...`            |
-|**Port**       |`3333` (ASICs) · `3334` (hobby — BitAxe, NerdQaxe++) · `4333` (TLS)|
+|**Port**       |`3333` (ASICs) · `3334` (hobby — BitAxe, NerdQaxe++) · `4334` (high-diff, NiceHash) · `4333` (TLS)|
 |**Username**   |`<your-btc-address>.<worker-name>`                                 |
 |**Password**   |`x`                                                                |
 
@@ -263,7 +263,8 @@ Cross-container communication is over Umbrel’s Docker network. Only the three 
 |----|----------------------------------------|------------------------------------|
 |1234|Dashboard UI                            |Via Umbrel app_proxy (auth required)|
 |3333|Stratum V1 — ASICs                      |Open on LAN                         |
-|3334|Stratum V1 — hobby (lower start diff)   |Open on LAN                         |
+|3334|Stratum V1 — hobby (same as 3333)       |Open on LAN                         |
+|4334|Stratum V1 — high-diff (500,000 minimum)|Open on LAN                         |
 |4333|Stratum V1 — TLS-encrypted (via stunnel)|Open on LAN                         |
 |3001|API server                              |Internal only                       |
 
