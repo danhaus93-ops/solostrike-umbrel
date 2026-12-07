@@ -275,6 +275,9 @@ def read_root(path):
 def find_files(d, pattern):
     return [p for p in sudo('find', d, '-type', 'f', '-name', pattern, check=False).stdout.split() if p]
 
+class NotReady(Exception):
+    pass
+
 class Stratum:
     """One miner connection. A reader thread keeps every message the pool sends."""
     def __init__(self, user, port=3333):
@@ -285,6 +288,11 @@ class Stratum:
         threading.Thread(target=self._read, daemon=True).start()
         self.send(1, 'mining.subscribe', ['lonestrike-test/1.0'])
         self.sub = self.answer(1, 20)['result']
+        if not isinstance(self.sub, list):
+            # ckpool in proxy mode answers "Initialising" until it has its
+            # first job from upstream, and then never answers the authorize
+            self.close()
+            raise NotReady(f'subscribe answered {self.sub!r}')
         self.send(2, 'mining.authorize', [user, 'x'])
         self.auth = self.answer(2, 60)
 
@@ -974,7 +982,13 @@ try:
     elog = vlog()
     check('SV2: ckproxy completes the Noise handshake with the engine\'s key and opens a channel',
           'SV2 SetupConnection ok' in elog and 'SV2 OpenExtended' in elog, elog[-1500:])
-    sp = Stratum(USER, port=PROXY_PORT)
+    # The channel is open, but ckproxy only serves miners once the engine's first
+    # job has reached it over SV2; until then it answers subscribe "Initialising".
+    try:
+        sp = wait(lambda: Stratum(USER, port=PROXY_PORT), 90, 'ckproxy to have work for its miner')
+    except Exception as e:
+        print(f'    {e}\n      {engine_log("ck-proxy", 40)}\n      {vlog()[-1500:]}', flush=True)
+        raise
     check('SV2: the proxy authorizes the miner', sp.auth.get('result') is True, sp.auth)
     pjob = sp.job()
     height = rpc(A_RPC, 'getblockcount')
