@@ -356,14 +356,19 @@ const POOL_ALIGN_META = {
 function poolAlignMeta(status) { return POOL_ALIGN_META[status] || null; }
 
 // v3.8.1: small "SV2" tag for crew rows whose latest share came in over
-// Stratum V2 (the API reads it from the engine's share log).
-export function Sv2Tag({ w, style }) {
+// Stratum V2 (the API reads it from the engine's share log). v3.8.2: on the
+// mobile crew card it sits in the card's top-left corner (corner prop); the
+// desktop tiles and fleet table keep it inline before the name.
+export function Sv2Tag({ w, style, corner }) {
   if (!w || !w.shareEvents || w.shareEvents.protocol !== 'sv2') return null;
+  const look = corner
+    ? {position:'absolute', top:-1, left:-1, zIndex:1, pointerEvents:'none', padding:'0 4px',
+       border:'1px solid rgba(124,196,255,0.7)', borderRadius:'0 0 4px 0', background:'rgba(124,196,255,0.14)'}
+    : {border:'1px solid currentColor', borderRadius:3, padding:'0 3px', flexShrink:0, alignSelf:'center', opacity:0.9};
   return (
     <span title="Connected over Stratum V2 (encrypted)"
-          style={{fontFamily:'var(--fm)',fontSize:'0.5rem',fontWeight:700,letterSpacing:'0.05em',color:'#7cc4ff',
-                  border:'1px solid currentColor',borderRadius:3,padding:'0 3px',whiteSpace:'nowrap',lineHeight:1.4,
-                  flexShrink:0,alignSelf:'center',opacity:0.9,...style}}>SV2</span>
+          style={{fontFamily:'var(--fm)', fontSize:'0.5rem', fontWeight:700, letterSpacing:'0.05em', color:'#7cc4ff',
+                  whiteSpace:'nowrap', lineHeight:1.4, ...look, ...style}}>SV2</span>
   );
 }
 
@@ -424,7 +429,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.8.1'; // single source of truth - both footers render this
+export const APP_VERSION = '3.8.2'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 export async function loadPorts() {
   try {
@@ -2712,8 +2717,9 @@ function WorkerGrid({ workers, aliases, onWorkerClick }) {
             const disp = displayName(w.name, aliases);
             const lastShareAgo = w.lastSeen ? fmtAgoShort(w.lastSeen) : '—';
             return(
-              <div key={w.name} onDragOver={e=>{e.preventDefault(); try{e.dataTransfer.dropEffect='move';}catch(_){}}} onDrop={e=>{e.preventDefault(); handleCrewDrop(w.name);}} onClick={()=>onWorkerClick&&onWorkerClick(w)} style={{display:'flex',alignItems:'center',gap:'0.45rem',padding:'0.4rem 0.6rem',background:'var(--bg-raised)',border:`1px solid ${on?'rgba(57,255,106,0.12)':'transparent'}`,opacity:on?1:0.45,cursor:'pointer',transition:'background 0.15s', minWidth:0}}
+              <div key={w.name} onDragOver={e=>{e.preventDefault(); try{e.dataTransfer.dropEffect='move';}catch(_){}}} onDrop={e=>{e.preventDefault(); handleCrewDrop(w.name);}} onClick={()=>onWorkerClick&&onWorkerClick(w)} style={{position:'relative',display:'flex',alignItems:'center',gap:'0.45rem',padding:'0.4rem 0.6rem',background:'var(--bg-raised)',border:`1px solid ${on?'rgba(57,255,106,0.12)':'transparent'}`,opacity:on?1:0.45,cursor:'pointer',transition:'background 0.15s', minWidth:0}}
                 onMouseEnter={e=>e.currentTarget.style.background='var(--bg-elevated, #1a1b1e)'} onMouseLeave={e=>e.currentTarget.style.background='var(--bg-raised)'}>
+                <Sv2Tag w={w} corner/>
                 {/* v1.10.0 #5: status dot uses .ss-status-dot for layered breath +
                     ping animation. healthC determines the color tier:
                     green (healthy) → breath + ping; amber (warm) → breath only;
@@ -2731,7 +2737,6 @@ function WorkerGrid({ workers, aliases, onWorkerClick }) {
                 {/* Middle: name + miner type stacked, with thin progress bar below */}
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{display:'flex',alignItems:'baseline',gap:6,minWidth:0}}>
-                    <Sv2Tag w={w}/>
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.72rem',color:'var(--text-1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',fontWeight:500,minWidth:0}} title={w.name}>{disp}</span>
                     {minerLabel(w) && <span style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',color:'var(--text-3)',textTransform:'uppercase',whiteSpace:'nowrap',flexShrink:0}}>{minerLabel(w)}</span>}
                     {(() => {
