@@ -37,7 +37,6 @@ const STALE_RE = /stale|invalid.?jobid|old.?job|expired/i;
 const POLL_MS = 2000;
 const PERSIST_MS = 60000;
 const RESCAN_DIRS_EVERY_MS = 15000;   // re-walk tree every 15s for new block-height dirs
-const SKIP_DIRS = new Set(['pool', 'users']);
 
 // v1.11.x MEMORY LEAK FIX:
 // ckpool creates a new directory for each block height under /var/log/ckpool
@@ -63,6 +62,57 @@ const MAX_FILE_AGE_MS = 2 * 60 * 60 * 1000; // 2 hours
 // Fix: prune counters for workers without a share submission in 30 days.
 const MAX_COUNTER_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const COUNTER_PRUNE_INTERVAL_MS = 60 * 60 * 1000;    // hourly
+
+// Find the .sharelog files ckpool may still be writing. ckpool makes one
+// folder per block, named by height in 8 hex digits (000e708f, 000e7090,
+// ...), so sorting the names sorts the blocks. We re-list every
+// RESCAN_DIRS_EVERY_MS to catch new folders. 'pool' and 'users' are
+// ckpool's own bookkeeping and never hold share logs.
+//
+// v3.8.0: only open the newest block folders. This used to walk every
+// folder and stat every .sharelog in the log directory every 15 seconds.
+// After months of mining that's hundreds of thousands of files: the walk
+// stalled the API for about a second each time, and the kernel kept every
+// file's metadata cached in memory that umbrelOS counts against the app
+// (607 MB on one box with 518,839 files). Now we read the top-level names,
+// newest first, and stop once MAX_OLD_DIRS folders in a row are older than
+// MAX_FILE_AGE_MS. A folder only changes while its block is current (new
+// files) or just after (late shares), so a folder older than that holds no
+// file newer than that; the MAX_OLD_DIRS margin covers reorgs and clock
+// steps. Inside the folders we keep, files are filtered by age as before.
+const BLOCK_DIR_RE = /^[0-9a-f]{8}$/i;
+const MAX_OLD_DIRS = 3;
+function findRecentSharelogs(root, now = Date.now()) {
+  const out = [];
+  const ageCutoff = now - MAX_FILE_AGE_MS;
+  let names;
+  try { names = fs.readdirSync(root); }
+  catch { return out; }
+  const blockDirs = names.filter(n => BLOCK_DIR_RE.test(n)).sort().reverse();
+  let oldInARow = 0;
+  for (const name of blockDirs) {
+    const dir = path.join(root, name);
+    let st;
+    try { st = fs.statSync(dir); } catch { continue; }
+    if (!st.isDirectory()) continue;
+    if (st.mtimeMs < ageCutoff) {
+      if (++oldInARow >= MAX_OLD_DIRS) break;
+      continue;
+    }
+    oldInARow = 0;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); }
+    catch { continue; }
+    for (const e of entries) {
+      if (!e.isFile() || !e.name.endsWith('.sharelog')) continue;
+      const filepath = path.join(dir, e.name);
+      try {
+        if (fs.statSync(filepath).mtimeMs >= ageCutoff) out.push(filepath);
+      } catch { /* file vanished mid-scan; ignore */ }
+    }
+  }
+  return out;
+}
 
 function startShareWatcher({ state, logDir, savePersist, broadcast }) {
   if (!fs.existsSync(logDir)) {
@@ -224,43 +274,8 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
     state.shareStatsStartedAt = Date.now();
   }
 
-  // Recursively walk logDir for all .sharelog files. ckpool creates one
-  // subdirectory per block height (e.g. 000e708f, 000e7090, ...), so we
-  // must re-walk every RESCAN_DIRS_EVERY_MS to catch new directories.
-  // We skip 'pool' and 'users' subdirs (those are ckpool's own bookkeeping).
   function walkSharelogFiles(root) {
-    const out = [];
-    const stack = [root];
-    const ageCutoff = Date.now() - MAX_FILE_AGE_MS;
-    let skippedStale = 0;
-    while (stack.length) {
-      const dir = stack.pop();
-      let entries;
-      try { entries = fs.readdirSync(dir, { withFileTypes: true }); }
-      catch { continue; }
-      for (const e of entries) {
-        if (e.isDirectory()) {
-          if (SKIP_DIRS.has(e.name)) continue;
-          stack.push(path.join(dir, e.name));
-        } else if (e.isFile() && e.name.endsWith('.sharelog')) {
-          const filepath = path.join(dir, e.name);
-          // v1.11.x MEMORY LEAK FIX: skip stale block-height files. Once
-          // ckpool moves to a new block, old .sharelog files never get
-          // appended to again — only the current block's sharelogs are live.
-          // statSync is cheap; we do it here once per scan (every 15s).
-          try {
-            const stat = fs.statSync(filepath);
-            if (stat.mtimeMs < ageCutoff) { skippedStale++; continue; }
-            out.push(filepath);
-          } catch { /* file vanished mid-scan; ignore */ }
-        }
-      }
-    }
-    if (skippedStale > 0 && Math.random() < 0.05) {
-      // Log occasionally so users can see the leak fix at work without spamming
-      console.log(`[share-watcher] Skipped ${skippedStale} stale sharelog files (older than ${MAX_FILE_AGE_MS / 1000 / 60}min)`);
-    }
-    return out;
+    return findRecentSharelogs(root);
   }
 
   function ensureCounter(name) {
@@ -479,4 +494,4 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
   console.log('[share-watcher] Watching', logDir, 'recursively for .sharelog files (v1.5.13)');
 }
 
-module.exports = { startShareWatcher };
+module.exports = { startShareWatcher, findRecentSharelogs };

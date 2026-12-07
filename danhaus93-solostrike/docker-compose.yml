@@ -120,9 +120,12 @@ services:
           BTC_ADDR="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
         fi
 
-        if [ ! -f "$$TPL" ] || ! grep -q '"_lonestrike_tpl_version" : 2' "$$TPL"; then
-          echo "[init-permissions] seeding/upgrading template (v2 SV2-aware)" >&2
-          printf '{\n  "_lonestrike_tpl_version" : 2,\n  "btcd" : [\n    {\n      "url" : "__BITCOIN_RPC_HOST__:__BITCOIN_RPC_PORT__",\n      "auth" : "__BITCOIN_RPC_USER__",\n      "pass" : "__BITCOIN_RPC_PASS__"\n    }\n  ],\n  "btcaddress" : "__BTC_ADDR__",\n  "btcsig" : "LoneStrike on Umbrel/",\n  "blockpoll" : 50,\n  "update_interval" : 20,\n  "serverurl" : [\n    "0.0.0.0:3333",\n    "0.0.0.0:3334",\n    "0.0.0.0:4334"\n  ],\n  "sv2url" : [\n    "0.0.0.0:3336"\n  ],\n  "sv2_authority_key" : "/etc/ckpool/sv2_authority.key",\n  "sv2_static_key" : "/etc/ckpool/sv2_static.key",\n  "mindiff" : 1,\n  "startdiff" : 10000,\n  "maxdiff" : 0,\n  "highdiff" : 500000,\n  "logdir" : "/var/log/ckpool",\n  "zmqblock" : "__BITCOIN_ZMQ_HASHBLOCK__"\n}\n' > "$$TPL"
+        # 3.8.0: template v3 (SV2 listener and keys, 30 s template refresh).
+        # The template only holds placeholders and fixed values (the API owns
+        # the payout address), so replacing an older one loses nothing.
+        if [ ! -f "$$TPL" ] || ! grep -q '"_lonestrike_tpl_version" : 3' "$$TPL"; then
+          echo "[init-permissions] seeding/upgrading template (v3: SV2, 30 s refresh)" >&2
+          printf '{\n  "_lonestrike_tpl_version" : 3,\n  "btcd" : [\n    {\n      "url" : "__BITCOIN_RPC_HOST__:__BITCOIN_RPC_PORT__",\n      "auth" : "__BITCOIN_RPC_USER__",\n      "pass" : "__BITCOIN_RPC_PASS__"\n    }\n  ],\n  "btcaddress" : "__BTC_ADDR__",\n  "btcsig" : "LoneStrike on Umbrel/",\n  "blockpoll" : 50,\n  "update_interval" : 30,\n  "serverurl" : [\n    "0.0.0.0:3333",\n    "0.0.0.0:3334",\n    "0.0.0.0:4334"\n  ],\n  "sv2url" : [\n    "0.0.0.0:3336"\n  ],\n  "sv2_authority_key" : "/etc/ckpool/sv2_authority.key",\n  "sv2_static_key" : "/etc/ckpool/sv2_static.key",\n  "mindiff" : 1,\n  "startdiff" : 10000,\n  "maxdiff" : 0,\n  "highdiff" : 500000,\n  "logdir" : "/var/log/ckpool",\n  "zmqblock" : "__BITCOIN_ZMQ_HASHBLOCK__"\n}\n' > "$$TPL"
         fi
 
         # Substitute placeholders with live values using awk index()/substr()
@@ -166,8 +169,10 @@ services:
   # It starts through ckpool-start, which clears a stale /tmp/ckpool, so a
   # restart after a crash is never locked out by the old pid file. The 3.7.7
   # build (v1.2.0-216-c6650dd) had both problems.
+  # 3.8.0: the same engine plus the SV2 share-log patch (r3), so shares from
+  # Stratum V2 miners reach the share log, and the dashboard, like V1 shares.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r2@sha256:d2736d7cbe1184730bfe22d755c1afa1fa33bee9d5e67d1c65b36ccf61121266
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r3@sha256:401d9a7c6f0e8935e31eea7009ddd322236a92ea123e82e2774b78306210c066
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog
@@ -221,7 +226,52 @@ services:
       - MIN_DIFFICULTY=1
       - MAX_DIFFICULTY=0
       - BLOCKPOLL=50
-      - UPDATE_INTERVAL=20
+      - UPDATE_INTERVAL=30
+
+  # 3.8.0: share-log cleanup. ckpool writes a .workinfo for every block
+  # template and a .sharelog for every template that gets shares, one folder
+  # per block, and deletes none of them. After a few months that's hundreds of
+  # thousands of files: gigabytes of disk, and kernel memory umbrelOS counts
+  # against the app whenever something reads through them. Every hour this
+  # deletes block folders untouched for KEEP_DAYS days (the dashboard reads
+  # only the last 2 hours and ckpool never reads them back) and empties
+  # ckpool.log once it passes LOG_MAX_MB (the dashboard's log readers start
+  # over when the file shrinks). Only folders named like a block height (8 hex
+  # digits) are touched, never ckpool's pool/ and users/ stats.
+  janitor:
+    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    user: "1000:1000"
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
+    environment:
+      - KEEP_DAYS=7
+      - LOG_MAX_MB=50
+    volumes:
+      - ${APP_DATA_DIR}/data/ckpool/logs:/var/log/ckpool
+    command:
+      - sh
+      - -c
+      - |
+        trap 'exit 0' TERM INT
+        L=/var/log/ckpool
+        B='[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'
+        echo "[janitor] keeping $$KEEP_DAYS days of share logs, ckpool.log up to $$LOG_MAX_MB MB"
+        while :; do
+          n=0
+          for d in $$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" -mtime +"$$KEEP_DAYS"); do
+            find "$$d" -type f -exec rm -f {} + && rmdir "$$d" && n=$$((n + 1))
+          done
+          [ "$$n" -gt 0 ] && echo "[janitor] removed $$n block folders older than $$KEEP_DAYS days"
+          if [ -f "$$L/ckpool.log" ] && [ "$$(stat -c %s "$$L/ckpool.log")" -gt $$((LOG_MAX_MB * 1048576)) ]; then
+            : > "$$L/ckpool.log"
+            echo "[janitor] ckpool.log passed $$LOG_MAX_MB MB, emptied it"
+          fi
+          sleep 3600 & wait $$!
+        done
 
   # TLS stratum terminator (v1.5.3+)
   # Accepts stratum+ssl connections on :4333, decrypts, forwards to ckpool:3333.
@@ -297,7 +347,7 @@ services:
       - MIN_DIFFICULTY=1
       - MAX_DIFFICULTY=0
       - BLOCKPOLL=50
-      - UPDATE_INTERVAL=20
+      - UPDATE_INTERVAL=30
       - STRATUM_PORT=3333
       - STRATUM_PORT_HOBBY=3334
       - STRATUM_PORT_NICEHASH=4334

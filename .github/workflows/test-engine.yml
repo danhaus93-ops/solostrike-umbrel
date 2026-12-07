@@ -4,12 +4,16 @@ name: Test release
 #         Core on mainnet rules, next to the engine 3.7.6 shipped: the app's
 #         config and healthcheck, the share log and stats files the dashboard
 #         reads, upstream's crafted-username crash (ckpool c6c7d05), a real
-#         difficulty-1 block, and the dashboard API image built from this
-#         branch. Also: no CPU-specific instructions in the engine (x86_64: it
-#         runs on an emulated CPU without SHA-NI), and a restart after a crash
-#         comes back healthy. See tests/engine/test_engine.py.
+#         difficulty-1 block, a block mined over Stratum V2 (through ckproxy,
+#         into the engine's SV2 port), and the dashboard API image built from
+#         this branch. Also: no CPU-specific instructions in the engine
+#         (x86_64: it runs on an emulated CPU without SHA-NI), and a restart
+#         after a crash comes back healthy. See tests/engine/test_engine.py.
 # images  Builds the API, UI and stunnel images from this branch and smoke-tests
 #         them. See tests/images/test_images.py.
+# api     The dashboard API's unit tests: the share-log walk, the saved price
+#         estimate, the SV2 key and the dashboard heartbeat.
+#         See tests/api/test_memory_fixes.js.
 #
 # Both run on amd64 and arm64. Image pulls are anonymous on purpose: Umbrel
 # pulls them the same way.
@@ -120,3 +124,18 @@ jobs:
           fi
       - name: Smoke test
         run: python3 tests/images/test_images.py --api "$API_IMAGE" --ui "$UI_IMAGE" --stunnel "$STUNNEL_IMAGE"
+
+  api:
+    name: API unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Share-log walk, saved price estimate, SV2 key, heartbeat
+        working-directory: danhaus93-solostrike/api
+        run: |
+          npm ci --no-audit --no-fund
+          node --test ../../tests/api/test_memory_fixes.js

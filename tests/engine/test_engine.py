@@ -31,6 +31,12 @@ New engine only:
             stats files have the types the new engine's loader reads, it loads
             them, and the user's, worker's and pool's best shares and share
             counts carry over.
+  sv2       Stratum V2 (3.8.0): the template's SV2 port takes ckproxy, from the
+            same image, over Noise with the engine's authority key; a miner
+            mines a block through it. The SV2 share is written to the share log
+            like a V1 share (LoneStrike's sv2-sharelog.patch), node A takes the
+            block, and the dashboard API offers the SV2 address with the
+            engine's key and counts the SV2 worker.
 
 With --cpu MODEL the new engine runs on that emulated x86-64 CPU (qemu user
 mode). --broken-engine IMAGE adds negative controls: that image must crash on
@@ -466,7 +472,7 @@ class HookReceiver:
 
 def cleanup():
     for c in ('ck-old', 'ck-new', 'ck-block', 'ck-broken', 'ck-restart', 'ck-restart-broken', 'ck-update-old',
-              'ck-update-new', 'api-pass', 'api-tofu'):
+              'ck-update-new', 'api-pass', 'api-tofu', 'ck-sv2', 'ck-proxy', 'api-sv2'):
         docker('rm', '-f', c, check=False)
     for p in procs:
         p.terminate()
@@ -918,6 +924,98 @@ try:
     print(f'    pool shares line, old -> new: {old_ps[2] if len(old_ps) > 2 else None} -> '
           f'{new_ps[2] if len(new_ps) > 2 else None}', flush=True)
     sn.close()
+
+    # ---- Stratum V2: a block mined through an SV2 proxy ----------------------------
+    print('stratum V2: a miner mines a block through ckproxy, over the engine\'s SV2 port', flush=True)
+    docker('rm', '-f', nname, check=False)
+    vname, vd = start_engine(NEW_ENGINE, 'sv2')
+    conf = json.loads(read_root(f'{vd}/conf/ckpool.conf'))
+    check('SV2: the template sets the SV2 port and key files', conf.get('sv2url') == ['0.0.0.0:3336']
+          and conf.get('sv2_authority_key') == '/etc/ckpool/sv2_authority.key', {k: conf.get(k) for k in ('sv2url', 'sv2_authority_key')})
+    def sv2_key():
+        m = re.findall(r'SV2 authority URL path \(stratum2\+tcp://<host>:<port>/([1-9A-HJ-NP-Za-km-z]+)\)', engine_log(vname, 400))
+        return m[-1] if m else None
+    try:
+        akey = wait(sv2_key, 60, 'the engine\'s SV2 authority key')
+    except Exception as e:
+        akey = None
+        print(f'    {e}\n      {engine_log(vname, 30)}', flush=True)
+    check('SV2: the engine listens on 3336 and makes its keys', akey and re.search(r'Bound serverurl\[\d+\]: 0\.0\.0\.0:3336 \(SV2 mining\)',
+          engine_log(vname, 400)), engine_log(vname, 20))
+    check('SV2: it keeps its authority key in the config folder, mode 0600',
+          sudo('stat', '-c', '%a %u', f'{vd}/conf/sv2_authority.key', check=False).stdout.split() == ['600', '1000'])
+    pd = os.path.join(workdir, 'proxy')
+    os.makedirs(f'{pd}/conf'); os.makedirs(f'{pd}/logs')
+    SV2_USER, PROXY_PORT = ADDR + '.sv2proxy', 3343
+    json.dump({'proxy': [{'url': f'127.0.0.1:3336/{akey}', 'auth': SV2_USER, 'pass': 'x'}],
+               'serverurl': [f'127.0.0.1:{PROXY_PORT}'], 'mindiff': 1, 'startdiff': 1, 'logdir': '/var/log/ckpool'},
+              open(f'{pd}/conf/ckproxy.conf', 'w'), indent=2)
+    sudo('chown', '-R', '1000:1000', pd)
+    docker('rm', '-f', 'ck-proxy', check=False)
+    docker('run', '-d', '--name', 'ck-proxy', '--network', 'host', '--user', '1000:1000', '--security-opt', 'no-new-privileges:true',
+           '-v', f'{pd}/conf:/etc/ckpool', '-v', f'{pd}/logs:/var/log/ckpool', NEW_ENGINE, '-p', '--config', '/etc/ckpool/ckproxy.conf')
+    # (notices go to ckpool.log only; the console gets warnings and worse)
+    vlog = lambda: read_root(f'{vd}/logs/ckpool.log')
+    try:
+        wait(lambda: 'SV2 OpenExtended' in vlog() and 'as proxy' in engine_log('ck-proxy', 200), 90,
+             'ckproxy to open an SV2 channel')
+    except Exception as e:
+        print(f'    {e}\n      {engine_log("ck-proxy", 30)}', flush=True)
+    elog = vlog()
+    check('SV2: ckproxy completes the Noise handshake with the engine\'s key and opens a channel',
+          'SV2 SetupConnection ok' in elog and 'SV2 OpenExtended' in elog, elog[-1500:])
+    sp = Stratum(USER, port=PROXY_PORT)
+    check('SV2: the proxy authorizes the miner', sp.auth.get('result') is True, sp.auth)
+    pjob = sp.job()
+    height = rpc(A_RPC, 'getblockcount')
+    pfound = solve(sp, pjob)
+    check('SV2: the miner finds a difficulty-1 solution for the job the engine sent over SV2', pfound is not None)
+    if pfound:
+        sp.send(70, 'mining.submit', [USER, pjob[0], pfound[0], pjob[7], pfound[1]])
+        verdict = sp.answer(70, 60)
+        check('SV2: the proxy accepts the share', verdict.get('result') is True, verdict)
+        try:
+            wait(lambda: rpc(A_RPC, 'getblockcount') == height + 1, 90, 'the SV2 block on node A')
+        except Exception as e:
+            print(f'    {e}\n{core_tail("a")}', flush=True)
+        check('SV2: node A accepts the block mined over SV2', rpc(A_RPC, 'getblockcount') == height + 1,
+              (height, rpc(A_RPC, 'getblockcount')))
+        try:
+            v2 = wait(lambda: [l for l in (json.loads(x) for p in find_files(f'{vd}/logs', '*.sharelog')
+                                            for x in read_root(p).splitlines() if x.strip())
+                               if l.get('createcode') == 'stratifier_sv2_submit_share'], 60, 'an SV2 share-log line')
+        except Exception as e:
+            v2 = []
+            print(f'    {e}', flush=True)
+        n = pfound[1].lower()
+        hit = [l for l in v2 if l.get('result') is True and str(l.get('nonce', '')).lower() in (n, bytes.fromhex(n)[::-1].hex())]
+        check('SV2: the engine writes the SV2 share to the share log, as accepted', hit,
+              [(l.get('result'), l.get('nonce'), l.get('error')) for l in v2])
+        line = hit[0] if hit else {}
+        check('SV2: with every field the dashboard reads, the SV2 worker and the SV2 port',
+              not [k for k in API_FIELDS['share'] if k not in line] and line.get('workername') == SV2_USER
+              and str(line.get('createinet', '')).endswith(':3336') and line.get('error') == 'Valid', line)
+    sp.close()
+    if args.api_image:
+        d = vd                                   # start_api mounts this engine's folders
+        sv2_port = start_api('api-sv2', 3003, api_pw)
+        code, ports = http(sv2_port, 'GET', '/api/ports')
+        check('SV2 API: offers the SV2 port with the engine\'s authority key', code == 200 and akey
+              and ports.get('sv2') == '3336' and ports.get('sv2Pubkey') == akey, (code, ports, akey))
+        code, body = http(sv2_port, 'POST', '/api/auth/login', {'password': api_pw})
+        k2 = (body or {}).get('key', '')
+        def sees_sv2_worker():
+            code, st = http(sv2_port, 'GET', '/api/state', key=k2)
+            w = [x for x in (st or {}).get('workers', []) if (x.get('name') or '').endswith('.sv2proxy')]
+            return (st, w[0]) if code == 200 and w else None
+        try:
+            st, w = wait(sees_sv2_worker, 150, 'the dashboard to show the SV2 worker')
+        except Exception as e:
+            st, w = {}, {}
+            print(f'    {e}', flush=True)
+        check('SV2 API: shows the SV2 worker', bool(w), [x.get('name') for x in (st or {}).get('workers', [])])
+        sh_ = (st or {}).get('shares') or {}
+        check('SV2 API: counts its accepted share from the share log', (sh_.get('acceptedCount') or 0) >= 1, sh_)
 finally:
     cleanup()
 

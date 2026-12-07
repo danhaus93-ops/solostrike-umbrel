@@ -31,6 +31,7 @@ const webhooks                          = require('./webhooks');
 const { startUaTailer, getAllMeta }     = require('./ua-tailer');
 const { upsertMetaForWorker }           = require('./ua-tailer');
 const { pollSv2Telemetry }              = require('./sv2-telemetry');
+const { getSv2Pubkey }                  = require('./sv2-pubkey');
 const { startMinerPoller, setEnabled: setMinerPollerEnabled,
         isEnabled: isMinerPollerEnabled, getAllAlignments, getAllLive,
         getAllRecords, pollOne: pollOneMiner } = require('./miner-poller');
@@ -122,7 +123,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.7.10',
+  version: '3.8.0',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -609,7 +610,7 @@ function formatNetBlock(b) {
 // price (same integer anyone running UTXOracle.py gets). run() early-exits
 // with ~3 cheap header RPCs when the price day hasn't rolled over, so the
 // 30-minute cadence below only pays the full ~144-block read once per day.
-const utxOracle = createOracle({ rpc, log: console.log });
+const utxOracle = createOracle({ rpc, log: console.log, file: path.join(CONFIG_DIR, 'utxoracle.json') });
 
 function maybeRunOracle() {
   // v3.6.0: oracle runs under lockdown OR when the external price is toggled off
@@ -829,8 +830,35 @@ wss.on('connection', (ws, req) => {
   // are present, so the outer { ...newData } spread sets them cleanly).
   try { ws.send(JSON.stringify({ type:'STATE_UPDATE', data: transformState(state) })); } catch {}
   try { ws.send(JSON.stringify({ type:'CONFIG', data: cfgPrivate() })); } catch {}
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
   ws.on('close', () => { wsClients--; });
 });
+
+// v3.8.0: heartbeat. A phone that sleeps or leaves WiFi never closes its
+// socket, so we kept it open for 15-30 minutes, holding up to 1 MB of unsent
+// state and one of the MAX_WS_CLIENTS slots. Ping every WS_HEARTBEAT_MS and
+// drop a client that hasn't answered the previous ping. Browsers answer pings
+// on their own, so a live dashboard never notices.
+const WS_HEARTBEAT_MS = parseInt(process.env.WS_HEARTBEAT_MS, 10) || 30000; // env: tests only
+const wsHeartbeat = setInterval(() => {
+  wss.clients.forEach((c) => {
+    if (c.isAlive === false) { try { c.terminate(); } catch {} return; }
+    c.isAlive = false;
+    try { c.ping(); } catch {}
+  });
+}, WS_HEARTBEAT_MS);
+wss.on('close', () => clearInterval(wsHeartbeat));
+
+// v3.8.0: an hourly memory line in the API log. A leak shows as heapUsed
+// climbing hour after hour; V8 or allocator slack shows as rss rising alone.
+const memLog = setInterval(() => {
+  const m = process.memoryUsage();
+  const mb = (b) => Math.round(b / 1048576);
+  console.log(`[mem] rss ${mb(m.rss)} MB, heap ${mb(m.heapUsed)}/${mb(m.heapTotal)} MB, ` +
+              `external ${mb(m.external)} MB, buffers ${mb(m.arrayBuffers)} MB, dashboards ${wsClients}`);
+}, 3600 * 1000);
+memLog.unref();
 
 // v3.3.0 TOFU bootstrap: hands the key out exactly once. After the first
 // successful claim this endpoint returns 403 forever (until the key files are
@@ -946,26 +974,11 @@ const STRATUM_PORTS = {
   nicehash: process.env.STRATUM_PORT_NICEHASH || '4334',
   sv2:      process.env.STRATUM_PORT_SV2      || '3336',
 };
-// v3.8.0: SV2 authority pubkey for connect string host:port/<pubkey>.
-// One-shot scan of the ckpool log (best-effort, cached).
-let _sv2Pk = null, _sv2Scanned = false;
-function scanSv2Pubkey() {
-  if (_sv2Scanned) return _sv2Pk;
-  _sv2Scanned = true;
-  try {
-    const p = require('path').join(CKPOOL_LOG_DIR, 'ckpool.log');
-    const txt = require('fs').readFileSync(p, 'utf8');
-    const re = new RegExp(
-      'SV2 authority URL path ' +
-      '\\(stratum2\\+tcp://[^/]*/([1-9A-HJ-NP-Za-km-z]+)\\)', 'g');
-    let m, last = null;
-    while ((m = re.exec(txt)) !== null) last = m[1];
-    _sv2Pk = last;
-  } catch (_) { _sv2Pk = null; }
-  return _sv2Pk;
-}
+// v3.8.0: the SV2 authority pubkey for the connect string host:port/<pubkey>,
+// derived from ckpool's key file (sv2-pubkey.js). Null until ckpool has made
+// its keys, so the dashboard shows SV2 once the engine is ready.
 app.get('/api/ports', (req, res) => {
-  const pk = scanSv2Pubkey();
+  const pk = getSv2Pubkey(CKPOOL_CONFIG_DIR);
   res.json(pk ? { ...STRATUM_PORTS, sv2Pubkey: pk } : STRATUM_PORTS);
 });
 app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }));

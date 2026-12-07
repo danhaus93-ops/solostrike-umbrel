@@ -202,12 +202,45 @@ function estimateFromCounts(countsIn) {
   return { price: price_estimate, best_slide };
 }
 
+// ── Saved estimate (v3.8.0) ─────────────────────────────────────────────────
+// Without this, every restart (and so every app update) re-read the ~144
+// blocks of the previous day, minutes of RPC load that also kept the API's
+// memory up for a while. The saved estimate is only reused for the same price
+// day: run() still computes a new one as soon as the UTC day rolls over, and
+// the dashboard hides any estimate older than 48 hours.
+const fs = require('fs');
+
+function loadSavedEstimate(file, log) {
+  if (!file) return null;
+  try {
+    const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (r && Number.isFinite(r.price) && r.price > 0 && Number.isFinite(r.at) &&
+        typeof r.priceDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.priceDate)) {
+      return { price: r.price, priceDate: r.priceDate, blocks: Number(r.blocks) || 0, at: r.at };
+    }
+    log('[utxoracle] ignoring saved estimate: unexpected contents');
+  } catch (e) {
+    if (e.code !== 'ENOENT') log(`[utxoracle] ignoring saved estimate: ${e.message}`);
+  }
+  return null;
+}
+
+function saveEstimate(file, r, log) {
+  if (!file) return;
+  try {
+    const tmp = file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(r));
+    fs.renameSync(tmp, file);
+  } catch (e) { log(`[utxoracle] could not save estimate: ${e.message}`); }
+}
+
 // ── Runner: v8 day selection + block walk over injected rpc ────────────────
-// createOracle({ rpc, log }) → { run(), last(), isRunning() }
+// createOracle({ rpc, log, file }) → { run(), last(), isRunning() }
 // run() estimates the price for the day before the node's latest block's UTC
 // day (v8's "most recent price"), exactly like pressing ENTER in the script.
-function createOracle({ rpc, log = () => {}, blockDelayMs = 150, retries = 3 }) {
-  let lastResult = null; // { price, priceDate, blocks, at }
+// file (optional): where the last estimate is kept across restarts.
+function createOracle({ rpc, log = () => {}, blockDelayMs = 150, retries = 3, file = null }) {
+  let lastResult = loadSavedEstimate(file, log); // { price, priceDate, blocks, at }
   let running = false;
 
   const utcDayStr = (d) => d.toISOString().slice(0, 10);
@@ -307,6 +340,7 @@ function createOracle({ rpc, log = () => {}, blockDelayMs = 150, retries = 3 }) 
       const est9 = estimateFromCounts(acc.counts);
       if (est9) {
         lastResult = { price: est9.price, priceDate, blocks: blocksRead, at: Date.now() };
+        saveEstimate(file, lastResult, log);
         log(`[utxoracle] ${priceDate} price estimate: $${est9.price.toLocaleString()} (${blocksRead} blocks, UTXOracle v8 method)`);
       } else {
         log(`[utxoracle] ${priceDate}: no estimate (empty/degenerate curve)`);

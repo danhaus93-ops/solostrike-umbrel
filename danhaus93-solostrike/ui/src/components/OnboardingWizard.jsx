@@ -317,7 +317,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip }) {
           <div style={{color:'var(--amber)', fontSize:'0.72rem', letterSpacing:'0.08em',
             marginBottom:'0.4rem'}}>{tt('Stratum V2 (advanced)')}</div>
           <div style={{...body, fontSize:'0.68rem', marginBottom:'0.6rem'}}>
-            {tt('The SV2 port speaks encrypted Stratum V2 only. Regular miners (BitAxe, ASICs) cannot connect to it directly — run an SV2 translator proxy on your network, point it at the SV2 port, and point your miners at the translator (port 34255 by default, any free port works). Replace <YOUR_BTC_ADDRESS> with your payout address and set MIN_INDIVIDUAL_MINER_HASHRATE to your miner size.')}
+            {tt('The SV2 port speaks encrypted Stratum V2 only. Miners with Stratum V2 firmware connect to the SV2 address above directly. Other miners need an SV2 translator proxy on your network: point it at the SV2 port, and point your miners at the translator (port 34255 by default, any free port works). Replace <YOUR_BTC_ADDRESS> with your payout address and set MIN_INDIVIDUAL_MINER_HASHRATE to your miner size.')}
           </div>
           <button onClick={()=>{try{navigator.clipboard.writeText(tproxyCmd);}catch(e){}}}
             style={{background:'transparent', color:'var(--amber)',
