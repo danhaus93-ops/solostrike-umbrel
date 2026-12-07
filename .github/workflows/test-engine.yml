@@ -12,8 +12,8 @@ name: Test release
 # images  Builds the API, UI and stunnel images from this branch and smoke-tests
 #         them. See tests/images/test_images.py.
 # api     The dashboard API's unit tests: the share-log walk, the saved price
-#         estimate, the SV2 key and the dashboard heartbeat.
-#         See tests/api/test_memory_fixes.js.
+#         estimate, the SV2 key, the dashboard heartbeat and the SV2 badge.
+#         See tests/api/test_memory_fixes.js and tests/api/test_sv2_badge.js.
 #
 # Both run on amd64 and arm64. Image pulls are anonymous on purpose: Umbrel
 # pulls them the same way.
@@ -138,4 +138,4 @@ jobs:
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
-          node --test ../../tests/api/test_memory_fixes.js
+          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_sv2_badge.js

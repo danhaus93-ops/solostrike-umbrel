@@ -1041,6 +1041,17 @@ try:
         check('SV2 API: shows the SV2 worker', bool(w), [x.get('name') for x in (st or {}).get('workers', [])])
         sh_ = (st or {}).get('shares') or {}
         check('SV2 API: counts its accepted share from the share log', (sh_.get('acceptedCount') or 0) >= 1, sh_)
+        def sv2_tagged():
+            code, st2 = http(sv2_port, 'GET', '/api/state', key=k2)
+            w2 = [x for x in (st2 or {}).get('workers', []) if (x.get('name') or '').endswith('.sv2proxy')]
+            ev = (w2[0].get('shareEvents') or {}) if w2 else {}
+            return ev if ev.get('protocol') == 'sv2' else None
+        try:
+            ev = wait(sv2_tagged, 30, 'the SV2 tag on the worker')
+        except Exception as e:
+            ev = None
+            print(f'    {e}', flush=True)
+        check('SV2 API: tags the worker as SV2, for its crew badge', bool(ev), ev)
 finally:
     cleanup()
 

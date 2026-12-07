@@ -375,7 +375,7 @@ Your Bitcoin Core must be fully synced before ckpool can issue valid work to min
 No catch. Solo mining is a variance game. With 1 TH/s you statistically find a block every ~700 years at current network difficulty. With 100 TH/s it’s every ~7 years. Could happen tomorrow, could happen never. That’s why it’s called a lottery ticket.
 
 **Q: Is this Stratum V2?**
-No — Stratum V1, which is what every existing ASIC and hobby miner speaks out of the box. SV2 support would require miner firmware changes or an SRI translator proxy. On the v2.0.0 roadmap.
+Both. Ports 3333, 3334 and 4334 speak Stratum V1, which every ASIC and hobby miner speaks out of the box. Since v3.8.0, port 3336 speaks encrypted Stratum V2 for miners with SV2 firmware: Bitaxe on AxeOS 2.14 or newer, the NerdQAxe family on NerdQ firmware 1.0.37 or newer, and Braiins OS. In the miner, set the pool protocol to Stratum V2 and enter the host, port 3336 and the pool key from the dashboard's Stratum card. Miners without SV2 firmware stay on the V1 ports: an SV2 translator only helps when the miners are at a different location from the pool.
 
 **Q: What happens when I find a block?**
 ckpool constructs a coinbase paying 100% of the block subsidy (currently 3.125 BTC) + all fees to your address. The block is submitted to Bitcoin Core, propagates to the network, and appears in your wallet as an unconfirmed incoming transaction within seconds. 100 confirmations to spend. The dashboard shows a full-screen “BLOCK STRUCK!” celebration with confetti and a mempool.space link.

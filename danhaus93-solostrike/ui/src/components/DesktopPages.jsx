@@ -17,7 +17,7 @@
 // template's fit(). Single track translateX between pages. Desktop only (≥600).
 // ============================================================================
 
-import { LS_PORTS, APP_VERSION } from '../App';
+import { LS_PORTS, APP_VERSION, Sv2Tag } from '../App';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { makeTT } from '../i18n.js';
 
@@ -464,7 +464,7 @@ function Crew({ workers, aliases, displayName, onWorkerClick }){
         const name=(displayName?displayName(w.name,aliases):w.name)||'—';
         return (
           <div key={w.name||i} className={`miner${on?'':' off'}`} onClick={()=>onWorkerClick&&onWorkerClick(w)} title={w.minerType||''}>
-            <div className="top"><span className="dot"/><span className="nm">{name}</span><span className="hash">{on?hrShort(w.hashrate):'off'}</span></div>
+            <div className="top"><span className="dot"/><Sv2Tag w={w}/><span className="nm">{name}</span><span className="hash">{on?hrShort(w.hashrate):'off'}</span></div>
             <div className="tele"><div className={tcls}><b>{tC!=null?tC+'°':'—'}</b>{_tt('temp')}</div><div><b>{fan}</b>{_tt('fan')}</div><div><b>{fw}</b>{_tt('fw')}</div><div><b>{acc}</b>{_tt('acc')}</div></div>
             <div className="uptime" title={`Uptime over last 24h · ${samples.length}/${SLOTS} samples`}>{Array.from({length:SLOTS}).map((_,j)=>{const isPh=j<ph;const s=isPh?null:samples[j-ph];const cls=isPh?'':(s&&s.status==='online'?'on':'dn');return <i key={j} className={cls}/>;})}</div>
           </div>
@@ -504,7 +504,7 @@ function FleetTable({ workers, aliases, displayName, onWorkerClick }){
         <tbody>
           {sorted.map((r,i)=>(
             <tr key={r.w.name||i} className={r.online?'':'off'} onClick={()=>onWorkerClick&&onWorkerClick(r.w)}>
-              <td className="nm">{r.name}{r.type?<span style={{color:'var(--text-3)',fontSize:'.85em',marginLeft:4}}>{r.type}</span>:null}</td>
+              <td className="nm"><Sv2Tag w={r.w} style={{marginRight:4,verticalAlign:'1px'}}/>{r.name}{r.type?<span style={{color:'var(--text-3)',fontSize:'.85em',marginLeft:4}}>{r.type}</span>:null}</td>
               <td className="hr">{r.hashrate>0?fmtTH(r.hashrate)+' T':'—'}</td>
               <td className={tcls(r.asic)}>{r.asic!=null?r.asic+'°':'—'}</td>
               <td className={tcls(r.vr)}>{r.vr!=null?r.vr+'°':'—'}</td>

@@ -319,6 +319,11 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
       || (obj.result !== true && typeof obj.error === 'string' && obj.error !== 'Valid' ? obj.error : null);
     const port = (obj.createinet || '').match(/:(\d+)$/);
     if (port) c.port = parseInt(port[1], 10);
+    // v3.8.1: which protocol the worker's latest share came over, for the SV2
+    // badge on its crew card. The LoneStrike engine logs SV2 shares from
+    // stratifier_sv2_submit_share; V1 shares name their own parser. Engines
+    // without a createcode leave the field unset.
+    if (obj.createcode) c.protocol = obj.createcode === 'stratifier_sv2_submit_share' ? 'sv2' : 'sv1';
 
     if (obj.result === true) {
       c.accepted++;
