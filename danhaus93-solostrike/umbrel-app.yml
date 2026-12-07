@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.8.0"
+version: "3.8.1"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.8.1 — SV2 made simple
+
+
+  🏷️ Miners connected over Stratum V2 get a small SV2 tag in the crew list again, on mobile and desktop.
+
+
+  🔑 Setting up SV2 is settings only. The setup wizard shows the host, port and pool key on their own lines with copy buttons, and the Stratum card has the pool key with a copy button, because Bitaxe and NerdQAxe firmware ask for them in separate fields. SV2 firmware: Bitaxe on AxeOS 2.14 or newer, the NerdQAxe family on NerdQ firmware 1.0.37 or newer, and Braiins OS. Miners without SV2 firmware keep using the regular ports.
+
+
+  🧹 The translator command is gone from the setup wizard. A translator on the same box as the pool adds nothing, and the command no longer worked with the current translator.
+
+
   v3.8.0 — Stratum V2, and a lighter app
 
 
