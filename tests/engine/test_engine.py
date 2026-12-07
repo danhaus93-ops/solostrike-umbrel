@@ -402,19 +402,29 @@ def probe(image, label, emulate=True):
         docker('rm', '-f', name, check=False)
     return out
 
-def solve(s, job, budget=2400):
-    """Mine the job with miner.c until a header meets the job's network target (a
-    block here). Returns (extranonce2, nonce), or None."""
-    nbits = int(job[6], 16)
-    target = (nbits & 0xffffff) << (8 * ((nbits >> 24) - 3))
+def solve(s, job, budget=2400, fresh=False):
+    """Mine with miner.c until a header meets the job's network target (a block
+    here). Returns (extranonce2, nonce, the job it solved), or None.
+
+    fresh: keep up with new work, as a real miner does. Each try takes the
+    newest job and a quarter of the nonces, with a new extranonce2. An SV2
+    channel keeps only its last 8 jobs (ckpool's SV2_JOB_RING), about four
+    minutes at a 30-second template refresh, and one sweep of all 2^32 nonces
+    takes over two minutes on a CI runner: a share for an older job is refused
+    as invalid-job-id. Real miners never hold a job that long."""
     t0 = time.time()
-    for e2 in range(64):
+    for e2 in range(1024):
+        if fresh:
+            job = s.job()
+        nbits = int(job[6], 16)
+        target = (nbits & 0xffffff) << (8 * ((nbits >> 24) - 3))
         en2 = e2.to_bytes(s.sub[2], 'big').hex()
         hdr, _, _ = header_for(s.sub, job, en2)
-        out = sh(miner, hdr.hex(), f'{target:064x}', str(os.cpu_count() or 2), timeout=budget).stdout.split()
-        print(f'    extranonce2 {en2}: {" ".join(out)} after {time.time() - t0:.0f}s', flush=True)
+        cmd = [miner, hdr.hex(), f'{target:064x}', str(os.cpu_count() or 2)] + ([str(1 << 30)] if fresh else [])
+        out = sh(*cmd, timeout=budget).stdout.split()
+        print(f'    job {job[0]} extranonce2 {en2}: {" ".join(out)} after {time.time() - t0:.0f}s', flush=True)
         if out and out[0] == 'FOUND':
-            return en2, out[1]
+            return en2, out[1], job
         if time.time() - t0 > budget:
             break
     return None
@@ -968,9 +978,10 @@ try:
     check('SV2: the proxy authorizes the miner', sp.auth.get('result') is True, sp.auth)
     pjob = sp.job()
     height = rpc(A_RPC, 'getblockcount')
-    pfound = solve(sp, pjob)
+    pfound = solve(sp, pjob, fresh=True)
     check('SV2: the miner finds a difficulty-1 solution for the job the engine sent over SV2', pfound is not None)
     if pfound:
+        pjob = pfound[2]
         sp.send(70, 'mining.submit', [USER, pjob[0], pfound[0], pjob[7], pfound[1]])
         verdict = sp.answer(70, 60)
         check('SV2: the proxy accepts the share', verdict.get('result') is True, verdict)

@@ -3,10 +3,12 @@
  * tests/engine/test_engine.py to mine one real difficulty-1 block through
  * the LoneStrike engine (ckpool). Python does the stratum side; this only grinds.
  *
- *   miner <80-byte header hex, nonce ignored> <target hex, big-endian> <threads>
+ *   miner <80-byte header hex, nonce ignored> <target hex, big-endian> <threads> [nonces]
  *
  * Prints "FOUND <nonce as %08x, the way stratum submits it>" or "NONE" after
- * trying all 2^32 nonces. The first 64 header bytes are hashed once (midstate);
+ * trying nonces 0 to nonces-1 (all 2^32 when not given), so a caller can move
+ * to newer work between short runs, as a real miner does. The first 64 header
+ * bytes are hashed once (midstate);
  * each nonce costs two SHA-256 compressions (OpenSSL uses SHA-NI where the
  * CPU has it).
  */
@@ -23,6 +25,7 @@ static unsigned char hdr[80];
 static unsigned char target_le[32];     /* target as a little-endian number */
 static SHA256_CTX mid;
 static int nthreads;
+static uint64_t limit = 0x100000000ULL;  /* nonces tried: 0 .. limit-1 */
 static atomic_int found;
 static atomic_uint found_nonce;
 
@@ -56,7 +59,7 @@ static void *grind(void *arg) {
     uint64_t n = (uint64_t)(uintptr_t)arg;
     unsigned char tail[16], h1[32], h2[32];
     memcpy(tail, hdr + 64, 16);
-    for (; n <= 0xffffffffULL; n += (uint64_t)nthreads) {
+    for (; n < limit; n += (uint64_t)nthreads) {
         if ((n & 0xfffff) < (uint64_t)nthreads && atomic_load(&found)) break;
         uint32_t v = (uint32_t)n;
         tail[12] = v & 0xff; tail[13] = (v >> 8) & 0xff;
@@ -79,9 +82,13 @@ static void *grind(void *arg) {
 
 int main(int argc, char **argv) {
     unsigned char target_be[32];
-    if (argc != 4 || unhex(argv[1], hdr, 80) || unhex(argv[2], target_be, 32)) {
-        fprintf(stderr, "usage: miner <header80hex> <target64hex> <threads>\n");
+    if ((argc != 4 && argc != 5) || unhex(argv[1], hdr, 80) || unhex(argv[2], target_be, 32)) {
+        fprintf(stderr, "usage: miner <header80hex> <target64hex> <threads> [nonces]\n");
         return 2;
+    }
+    if (argc == 5) {
+        unsigned long long l = strtoull(argv[4], NULL, 0);
+        if (l >= 1 && l <= 0x100000000ULL) limit = l;
     }
     nthreads = atoi(argv[3]);
     if (nthreads < 1 || nthreads > 256) nthreads = 1;
