@@ -1,10 +1,16 @@
 manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
-name: LoneStrike
-version: "3.7.10"
-tagline: Zero-fee solo Bitcoin mining pool with airgapped Private Mode
+name: LoneStrike Test
+version: "3.8.0"
+tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
+  This is the LoneStrike test channel: new versions arrive here first, for
+  testing, before they reach the Umbrel App Store. For the stable app, install
+  LoneStrike from the Umbrel App Store instead (it runs alongside this one on
+  its own ports).
+
+
   LoneStrike is a self-hosted solo Bitcoin mining pool for Umbrel, powered by
   the battle-tested ckpool-solo engine and wrapped in a real-time Deep Mine
   dashboard.
@@ -88,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.8.0 — Stratum V2, and a lighter app
+
+
+  ⚡ Stratum V2 is on. Port 3336 takes encrypted Stratum V2 connections: miners with SV2 firmware connect straight to it, other miners through an SV2 translator. The Stratum card, the setup wizard and the footer show the SV2 address with your pool's key. SV2 miners show up in your crew list with their shares, hashrate and best difficulty, like any other miner.
+
+
+  🧹 Far less memory and disk. The pool engine kept every share file it ever wrote: after a few months, hundreds of thousands of files, gigabytes of disk, and memory Umbrel counted against the app. A small cleanup now keeps one week of share files and keeps ckpool.log under 50 MB, and the dashboard only reads the newest ones.
+
+
+  🔁 New block templates every 30 seconds instead of 20, ckpool's own default. The engine keeps 10 minutes of templates in memory, so this holds about a third less. New blocks still reach your miners right away.
+
+
+  📱 A dashboard that goes to sleep is disconnected within a minute instead of 15 to 30.
+
+
+  💲 The private price estimate is kept across restarts, so an update no longer re-reads a day of blocks.
+
+
   v3.7.10 — Webhooks that work
 
 
