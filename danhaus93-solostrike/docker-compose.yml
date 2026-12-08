@@ -171,8 +171,12 @@ services:
   # build (v1.2.0-216-c6650dd) had both problems.
   # 3.8.0: the same engine plus the SV2 share-log patch (r3), so shares from
   # Stratum V2 miners reach the share log, and the dashboard, like V1 shares.
+  # 3.8.4: plus the SV2 retarget patch (r4). An SV2 share needs only the lower
+  # of its job's target and the channel's current one, as ckpool already does
+  # for V1: NerdQAxe firmware applies a new target to the job it is mining, so
+  # each eased target used to cost it "Above target" rejects.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r3@sha256:401d9a7c6f0e8935e31eea7009ddd322236a92ea123e82e2774b78306210c066
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r4@sha256:36464dce5e93486dc94860db129da46f9e52caca8d0b7ae7aa7f535fd4a71398
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog

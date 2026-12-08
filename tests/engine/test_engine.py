@@ -622,6 +622,13 @@ try:
                  'head -2 /usr/share/doc/ckpool/COPYING', check=False).stdout
     check('new engine image names its exact ckpool source and ships the GPL', 'commit c6650dd' in src
           and 'GNU GENERAL PUBLIC LICENSE' in lic, (src, lic))
+    # 3.8.4: and the LoneStrike patches it was built with. sv2-target-grace lets an
+    # SV2 share meet the lower of its job's target and the channel's current one, as
+    # ckpool already does for V1: NerdQAxe firmware applies SetTarget to the job it
+    # is mining, and without the patch every eased target cost it "Above target"
+    # rejects (~0.3% of its shares on 3.8.3).
+    check('new engine image lists its LoneStrike patches: SV2 share log and SV2 retarget grace',
+          '  sv2-sharelog.patch' in src and '  sv2-target-grace.patch' in src, src)
     n, hits = cpu_specific(NEW_ENGINE)
     check(f'new engine binary: no SHA/AES/AVX instructions in {n} (runs on any x86-64 or ARM64 CPU)',
           n > 10000 and not hits, (n, hits[:10]))
