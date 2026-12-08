@@ -284,7 +284,7 @@ services:
     # new release: rebuild, push, capture the new digest with
     # `docker inspect <image>:latest --format='{{index .RepoDigests 0}}'`,
     # and replace below.
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.8.1@sha256:abe4821ef654ceb30e36b9cb8d9317449f7d0e35205e2681eef549244fdeb532
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.8.2@sha256:bdbd55eef84df9a6f8fe640b1381679939620d4df7e443402d7d545c0f2db277
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -304,7 +304,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.8.1@sha256:042cf81c0269cd07e81d05f59b572230ef835f819f35aefc854b8f5b4bb83d5a
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.8.2@sha256:077f17347cf13a1fb0569b55a8248d0f29f2aa018f007abf3118c629002d481e
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -356,7 +356,7 @@ services:
       - STRATUM_PORT_SV2=3336
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.8.1@sha256:925ac6d2fbab2882894c241eda5e057c8ecb15139b0fde9b8c47ab5b38315919
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.8.2@sha256:7ef91c4687de4ffa4970600d56eacb2cc2d2a389582e40bb7c426c900554fbdf
     restart: on-failure
     security_opt:
       - no-new-privileges:true
