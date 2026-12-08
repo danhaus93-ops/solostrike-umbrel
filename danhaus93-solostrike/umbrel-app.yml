@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.8.3"
+version: "3.8.4"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.8.4 — No more false SV2 rejects
+
+
+  ✅ Stratum V2 miners no longer pile up "Above target" rejects after LoneStrike lowers their difficulty. Some miners, NerdQAxe among them, switch to the new difficulty on the job they're already working; LoneStrike now accepts those shares, the way it always has on Stratum V1. These rejects never cost a block, because every share is checked for a block first, but they made a healthy miner look like it had problems.
+
+
   v3.8.3 — Disk cleanup that keeps up
 
 
