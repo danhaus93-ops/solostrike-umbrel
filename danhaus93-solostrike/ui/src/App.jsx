@@ -429,7 +429,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.8.2'; // single source of truth - both footers render this
+export const APP_VERSION = '3.8.3'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 export async function loadPorts() {
   try {
@@ -15581,7 +15581,13 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
     if (/duplicate|bad.?nonce|coinbase/i.test(reason)) return 'var(--text-2)';
     return 'var(--red)';
   };
-  const sharesPerMin = w.hashrate > 0 ? (w.hashrate / 4294967296 * 60).toFixed(1) : '0';
+  // v3.8.3: shares a minute the miner really submits at its current difficulty.
+  // Before, this was hashrate / 2^32 x 60 -- difficulty-1 shares, ~70,000 a
+  // minute for a 5 TH/s miner whose real rate is ~15.
+  const curDiff = se?.lastDiff > 0 ? se.lastDiff
+    : (se?.accepted > 0 && se?.sdiffSum > 0 ? se.sdiffSum / se.accepted : 0);
+  const sharesPerMin = !(w.hashrate > 0) ? '0'
+    : curDiff > 0 ? (w.hashrate * 60 / (4294967296 * curDiff)).toFixed(1) : '\u2014';
   const healthMap = { green:'🟢 '+tt('GREEN · fresh shares'), amber:'🟡 '+tt('AMBER · stale or rejects'), red:'🔴 '+tt('RED · offline or failing') };
   const freshness = (() => {
     const age = Date.now() - (w.lastSeen || 0);

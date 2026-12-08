@@ -64,3 +64,16 @@ test('SV2 badge: workers are tagged with the protocol of their latest share', ()
   assert.equal(c['bc1qtest.rej'].protocol, 'sv2');
   assert.equal(c['bc1qtest.rej'].stale, 1);
 });
+
+// 3.8.3: the miner panel's shares/min divides the hashrate by the current
+// share difficulty, so the counters carry the latest accepted share's diff.
+test('shares/min: counters keep the difficulty of the latest accepted share', () => {
+  const c = countersFor([
+    share('bc1qtest.nerd1', 'stratifier_sv2_submit_share', 3336, { diff: 4200 }),
+    share('bc1qtest.nerd1', 'stratifier_sv2_submit_share', 3336, { diff: 4545 }),
+    // a reject does not move it
+    share('bc1qtest.nerd1', 'stratifier_sv2_submit_share', 3336, { diff: 9000, result: false, error: 'Above target' }),
+  ]);
+  assert.equal(c['bc1qtest.nerd1'].lastDiff, 4545);
+  assert.equal(c['bc1qtest.nerd1'].accepted, 2);
+});

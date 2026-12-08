@@ -294,6 +294,9 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
         // the compact shareEvents payload stays tiny for the whole fleet.
         recentSdiffs: [],
         rejectReasons: {}, lastRejectReason: null, lastRejectAt: null,
+        // v3.8.3: the difficulty of the latest accepted share, so the miner
+        // panel can work out how many shares a minute the miner really sends.
+        lastDiff: 0,
         port: null, firstSeen: Date.now(),
         // v1.11.x MEMORY LEAK FIX: track lastShareAt so we can prune counters
         // for workers that haven't submitted shares in a long time. Without
@@ -359,6 +362,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
       // now sum target diffs. bestSdiff (the display metric) still uses
       // sdiff — that one really is "best lucky share".
       c.sdiffSum = (c.sdiffSum || 0) + td;
+      if (td > 0) c.lastDiff = td;
       state.shares.acceptedSdiffSum = (state.shares.acceptedSdiffSum || 0) + td;
     } else {
       const isStale = reason && STALE_RE.test(reason);

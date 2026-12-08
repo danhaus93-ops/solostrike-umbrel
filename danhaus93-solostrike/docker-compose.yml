@@ -238,6 +238,11 @@ services:
   # ckpool.log once it passes LOG_MAX_MB (the dashboard's log readers start
   # over when the file shrinks). Only folders named like a block height (8 hex
   # digits) are touched, never ckpool's pool/ and users/ stats.
+  # 3.8.3: and .workinfo files older than an hour. Each lists every
+  # transaction in its template (~250 KB, a couple a minute: ~1 GB a day on a
+  # mainnet node), and nothing reads them -- not the dashboard, not ckpool.
+  # Kept 7 days they held ~7 GB. Hashrate windows come from pool/ and users/,
+  # which this never touches.
   janitor:
     image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
     user: "1000:1000"
@@ -259,8 +264,10 @@ services:
         trap 'exit 0' TERM INT
         L=/var/log/ckpool
         B='[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'
-        echo "[janitor] keeping $$KEEP_DAYS days of share logs, ckpool.log up to $$LOG_MAX_MB MB"
+        echo "[janitor] keeping $$KEEP_DAYS days of share logs, an hour of workinfo files, ckpool.log up to $$LOG_MAX_MB MB"
         while :; do
+          w=$$(find "$$L" -mindepth 2 -maxdepth 2 -path "$$L/$$B/*" -type f -name '*.workinfo' -mmin +60 -print -exec rm -f {} + | wc -l)
+          [ "$$w" -gt 0 ] && echo "[janitor] removed $$w workinfo files older than an hour"
           n=0
           for d in $$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" -mtime +"$$KEEP_DAYS"); do
             find "$$d" -type f -exec rm -f {} + && rmdir "$$d" && n=$$((n + 1))
