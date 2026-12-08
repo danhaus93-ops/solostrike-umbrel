@@ -2,15 +2,11 @@ name: Test install
 
 # Installs the app from its compose file the way umbrelOS 2.0 does (yq-rendered
 # runtime compose, pull, up --detach) against real Bitcoin Core, plus the
-# previous release and the dev store's app for comparison.
-# See tests/install/test_install.py.
+# previous release for comparison. (3.8.3: the dev store's app is gone; this
+# community app is the test channel now.) See tests/install/test_install.py.
 
 on:
   workflow_dispatch:
-    inputs:
-      dev_ref:
-        description: Branch of solostrike-umbrel-dev to install as the dev app
-        default: main
   push:
     branches: ['release-*', 'fix-*']
 
@@ -36,11 +32,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 40
-      - uses: actions/checkout@v4
-        with:
-          repository: danhaus93-ops/solostrike-umbrel-dev
-          ref: ${{ inputs.dev_ref || 'main' }}
-          path: dev
       - name: Bitcoin Core 32.1 (official release, checked against its SHA256SUMS)
         run: |
           set -euo pipefail
@@ -63,5 +54,4 @@ jobs:
         run: |
           python3 tests/install/test_install.py --core-bin "$CORE_BIN" \
             --app "solostrike-376=/tmp/v376/danhaus93-solostrike" \
-            --app "danhaus93-solostrike=danhaus93-solostrike" \
-            --app "danhaus93dev-solostrike=dev/danhaus93dev-solostrike"
+            --app "danhaus93-solostrike=danhaus93-solostrike"
