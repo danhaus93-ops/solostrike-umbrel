@@ -31,7 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 40
+          # all of history: the 3.7.6 comparison commit below fell out of the
+          # last 40 when 3.8.3 landed
+          fetch-depth: 0
       - name: Bitcoin Core 32.1 (official release, checked against its SHA256SUMS)
         run: |
           set -euo pipefail
