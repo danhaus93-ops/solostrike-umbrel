@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.8.2"
+version: "3.8.3"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.8.3 — Disk cleanup that keeps up
+
+
+  🧹 The share-log cleanup now also deletes ckpool's workinfo files once they're an hour old. ckpool writes one for every block template, a couple a minute, and each lists every transaction in it, about 1 GB a day in all. Nothing reads them, so a week's worth used to sit on disk, around 7 GB. Your hashrate history isn't affected: it comes from ckpool's own stats files, which the cleanup never touches.
+
+
+  🔢 A miner's shares/min shows the shares it really sends at its current difficulty, about 15 a minute for a typical miner. It used to show a number in the tens of thousands.
+
+
   v3.8.2 — SV2 tag in the corner
 
 
