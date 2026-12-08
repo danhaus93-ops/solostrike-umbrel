@@ -626,7 +626,9 @@ try:
     # SV2 share meet the lower of its job's target and the channel's current one, as
     # ckpool already does for V1: NerdQAxe firmware applies SetTarget to the job it
     # is mining, and without the patch every eased target cost it "Above target"
-    # rejects (~0.3% of its shares on 3.8.3).
+    # rejects (~0.3% of its shares on 3.8.3). 3.8.5 (r5): the patch also keeps the
+    # previous target for jobs sent before the last change, like V1's old_diff, and
+    # the engine image build runs the patch's own cases (test/sv2_groups.c).
     check('new engine image lists its LoneStrike patches: SV2 share log and SV2 retarget grace',
           '  sv2-sharelog.patch' in src and '  sv2-target-grace.patch' in src, src)
     n, hits = cpu_specific(NEW_ENGINE)

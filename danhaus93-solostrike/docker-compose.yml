@@ -175,8 +175,12 @@ services:
   # of its job's target and the channel's current one, as ckpool already does
   # for V1: NerdQAxe firmware applies a new target to the job it is mining, so
   # each eased target used to cost it "Above target" rejects.
+  # 3.8.5: r5 also keeps the target before the current one for jobs sent
+  # before the last change, as ckpool's V1 old_diff does, so a target eased
+  # and raised again while a job is mined no longer rejects the shares found
+  # in between.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r4@sha256:36464dce5e93486dc94860db129da46f9e52caca8d0b7ae7aa7f535fd4a71398
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r5@sha256:3ed0fc09f5a23444482c6b4e64e9225c75375f7191dc4600f20ac3a405cac324
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog
