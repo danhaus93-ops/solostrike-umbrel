@@ -139,3 +139,8 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_sv2_badge.js
+      # 3.8.6: the API's port checks feed the Stratum card's lights, and the
+      # copy buttons work over plain http and only say COPIED when they did.
+      - name: Port lights and copy buttons
+        working-directory: danhaus93-solostrike/api
+        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs

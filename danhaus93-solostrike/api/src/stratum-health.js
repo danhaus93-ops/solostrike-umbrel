@@ -154,4 +154,6 @@ function getStratumHealth() {
   };
 }
 
-module.exports = { startStratumHealthPoller, getStratumHealth };
+// The checks are exported for tests/ui/test_port_light.mjs, which runs them
+// against real sockets and feeds the result to the dashboard's port light.
+module.exports = { startStratumHealthPoller, getStratumHealth, checkPlainPort, checkTlsPort, checkTcpOnly };

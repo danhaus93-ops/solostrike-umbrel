@@ -21,6 +21,9 @@ import {
   PoolHashrateWindows, SpsWindows, ConnectionStates, BlockEffortPanel,
   HashrateStability, RejectTrend, BestShareTrend, FleetEfficiency, PoolReliability,
 } from './components/AnalyticsCards.jsx';
+import { lsCopyText, lsCopyOrShow } from './clipboard.js';
+import { portLight } from './portLight.js';
+export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
 function _ssCurrentTheme() {
@@ -429,7 +432,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.8.5'; // single source of truth - both footers render this
+export const APP_VERSION = '3.8.6'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 export async function loadPorts() {
   try {
@@ -439,22 +442,8 @@ export async function loadPorts() {
 }
 export function getApiKey() { try { return localStorage.getItem(LS_API_KEY) || ''; } catch (e) { return ''; } }
 export function setApiKey(k) { try { localStorage.setItem(LS_API_KEY, k); } catch (e) {} }
-// v3.6.0: clipboard that works over plain HTTP. navigator.clipboard exists only
-// in secure contexts (HTTPS/localhost); LAN installs are http://, so the copy
-// button silently did nothing. Textarea + execCommand is the honest fallback.
-export function lsCopyText(text) {
-  try {
-    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text); return true; }
-  } catch (e) { /* fall through */ }
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.focus(); ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  } catch (e) { return false; }
-}
+// v3.6.0: clipboard that works over plain HTTP. 3.8.6: lsCopyText and
+// lsCopyOrShow live in clipboard.js, and every copy button uses them.
 const _origFetch = window.fetch.bind(window);
 window.fetch = (input, init) => {
   try {
@@ -1219,7 +1208,7 @@ function PortLight({ health, port }) {
 // to clipboard. Shows a brief floating "✓ COPIED" toast above the port number.
 function CopyablePort({ health, port, ssl }) {
   const [copied, setCopied] = useState(false);
-  const onCopy = async (e) => {
+  const onCopy = (e) => {
     e.preventDefault();
     e.stopPropagation();
     // Read configured stratum host from localStorage (set in Stratum card),
@@ -1228,20 +1217,10 @@ function CopyablePort({ health, port, ssl }) {
     const host = loadStratumHost() || 'umbrel.local';
     const proto = ssl ? 'stratum+ssl' : 'stratum+tcp';
     const url = `${proto}://${host}:${port}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = url;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch {}
+    if (lsCopyOrShow(url)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
   };
   return (
     <span
@@ -6187,7 +6166,7 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
             if (!p || typeof p !== 'object') return '—';
             const entries = Object.entries(p);
             if (!entries.length) return '—';
-            return entries.map(([k,v]) => `${k}:${v?.healthy ? '✓' : '✗'}`).join(' ');
+            return entries.map(([k,v]) => `${k}:${portLight(v).state === 'up' ? '✓' : '✗'}`).join(' ');
           })()}/>
         </>
       )}
@@ -6480,25 +6459,11 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
     ? `${payoutAddress}.${workername}`
     : `bc1q...your_address.${workername}`;
 
-  const copy = async (val, lbl) => {
-    try {
-      await navigator.clipboard.writeText(val);
-      setCopied(lbl); setTimeout(() => setCopied(''), 2000);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = val; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); setCopied(lbl); setTimeout(()=>setCopied(''),2000); } catch {}
-      document.body.removeChild(ta);
-    }
+  const copy = (val, lbl) => {
+    if (lsCopyOrShow(val)) { setCopied(lbl); setTimeout(() => setCopied(''), 2000); }
   };
 
-  const portStatus = (p) => {
-    const s = stratumHealth?.ports?.[p];
-    if (!s) return { color:'var(--text-2)', dot:'◯' };
-    if (s.status === 'open' || s.ok === true) return { color:'var(--green)', dot:'●' };
-    if (s.status === 'degraded') return { color:'var(--amber)', dot:'◐' };
-    return { color:'var(--red)', dot:'✕' };
-  };
+  const portStatus = (p) => portLight(stratumHealth?.ports?.[p]);
 
   // ── Shared styles for the editable fields ─────────────────────────────────
   // iter27c: tightened padding/margins to fit the whole card on one screen.
@@ -12601,8 +12566,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
     const text = isAvalon
       ? `${tt('Frequency')}: ${c.freq} MHz`
       : `${tt('Frequency')}: ${c.freq} MHz, ${tt('Core Voltage')}: ${c.coreVoltage != null ? c.coreVoltage + ' mV' : '—'}`;
-    try { navigator.clipboard && navigator.clipboard.writeText(text); } catch {}
-    setCopied(true); setTimeout(() => setCopied(false), 1800);
+    if (lsCopyOrShow(text)) { setCopied(true); setTimeout(() => setCopied(false), 1800); }
   };
   const onCopyClick = (c) => {
     if (accepted) { doCopy(c); return; }
@@ -14639,15 +14603,9 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
         '',
         JSON.stringify(snap, null, 2),
       ].join('\n');
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(lines);
-      } else {
-        // Fallback for older Safari without clipboard permissions
-        const ta = document.createElement('textarea');
-        ta.value = lines; document.body.appendChild(ta); ta.select();
-        document.execCommand('copy'); document.body.removeChild(ta);
+      if (lsCopyOrShow(lines, 'Copy the debug snapshot')) {
+        setCopied(true); setTimeout(() => setCopied(false), 1800);
       }
-      setCopied(true); setTimeout(() => setCopied(false), 1800);
     } catch (e) {
       alert('Copy failed: ' + e.message);
     }
@@ -15605,16 +15563,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
     : null;
   const minerUrl        = w.ip ? `http://${w.ip}` : null;
 
-  const copy = async (val, lbl) => {
-    try {
-      await navigator.clipboard.writeText(val);
-      setCopied(lbl); setTimeout(() => setCopied(''), 2000);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = val; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); setCopied(lbl); setTimeout(()=>setCopied(''),2000); } catch {}
-      document.body.removeChild(ta);
-    }
+  const copy = (val, lbl) => {
+    if (lsCopyOrShow(val)) { setCopied(lbl); setTimeout(() => setCopied(''), 2000); }
   };
 
   const save = () => {

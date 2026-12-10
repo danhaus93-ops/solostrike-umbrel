@@ -2,6 +2,7 @@ import { LS_PORTS } from '../App';
 import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { isValidBtcAddress } from '../utils.js';
+import { lsCopyOrShow } from '../clipboard.js';
 import { SUPPORTED, LANG_META } from '../i18n.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -241,14 +242,8 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip }) {
     : null;
   const [copied, setCopied] = useState('');
 
-  const copy = async (val, lbl) => {
-    try { await navigator.clipboard.writeText(val); setCopied(lbl); setTimeout(()=>setCopied(''),1500); }
-    catch {
-      const ta = document.createElement('textarea');
-      ta.value = val; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); setCopied(lbl); setTimeout(()=>setCopied(''),1500); } catch {}
-      document.body.removeChild(ta);
-    }
+  const copy = (val, lbl) => {
+    if (lsCopyOrShow(val)) { setCopied(lbl); setTimeout(() => setCopied(''), 1500); }
   };
 
   const minerCard = (title, url, port, lbl) => (
