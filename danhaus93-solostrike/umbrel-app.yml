@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.8.5"
+version: "3.8.6"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.8.6 — Green port lights and dependable COPY buttons
+
+
+  🟢 The port buttons on the Stratum card showed a red ✕ on every port, even when the port was working. They now show a green dot when the port is up, and a red ✕ only when it's actually down.
+
+
+  📋 COPY buttons are more dependable over plain http, which is how most people open Umbrel apps. Some buttons used to say COPIED even when nothing was copied. Now a button says COPIED only when the copy worked; otherwise the text opens in a box so you can copy it yourself. Use the COPY button for the SV2 pool key, since the card shows it shortened.
+
+
   v3.8.5 — Another false SV2 reject fixed
 
 
