@@ -94,13 +94,16 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
-  v3.8.6 — Green port lights and dependable COPY buttons
+  v3.8.6 — Green port lights, the whole SV2 key, dependable COPY buttons
 
 
   🟢 The port buttons on the Stratum card showed a red ✕ on every port, even when the port was working. They now show a green dot when the port is up, and a red ✕ only when it's actually down.
 
 
-  📋 COPY buttons are more dependable over plain http, which is how most people open Umbrel apps. Some buttons used to say COPIED even when nothing was copied. Now a button says COPIED only when the copy worked; otherwise the text opens in a box so you can copy it yourself. Use the COPY button for the SV2 pool key, since the card shows it shortened.
+  🔑 The Stratum card shows the whole SV2 pool key instead of cutting it off. A key copied by hand from the shortened one came out incomplete, and a miner that can't read its key connects without checking it.
+
+
+  📋 COPY buttons are more dependable over plain http, which is how most people open Umbrel apps. Some buttons used to say COPIED even when nothing was copied. Now a button says COPIED only when the copy worked; otherwise the text opens in a box so you can copy it yourself.
 
 
   v3.8.5 — Another false SV2 reject fixed

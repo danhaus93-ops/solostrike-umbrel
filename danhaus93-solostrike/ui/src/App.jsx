@@ -6569,8 +6569,11 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
           <div style={{display:'flex', alignItems:'center', gap:6, marginTop:6, minWidth:0}}>
             <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:'rgba(245,166,35,0.8)',
               textTransform:'uppercase', flexShrink:0}}>SV2 key</span>
-            <span title={LS_PORTS.sv2Pubkey} style={{fontFamily:'var(--fm)', fontSize:'0.58rem', color:'var(--text-2)',
-              overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', minWidth:0, flex:1}}>{LS_PORTS.sv2Pubkey}</span>
+            {/* 3.8.6: the whole key, wrapped, as the setup wizard shows it. Cut
+                off with an ellipsis, a key selected by hand from here came out
+                incomplete, and a miner given an unreadable key skips the check. */}
+            <span className="ls-sv2-key" title={LS_PORTS.sv2Pubkey} style={{fontFamily:'var(--fm)', fontSize:'0.58rem', color:'var(--text-2)',
+              wordBreak:'break-all', minWidth:0, flex:1}}>{LS_PORTS.sv2Pubkey}</span>
             <button onClick={() => copy(LS_PORTS.sv2Pubkey, 'sv2key')} style={copyBtnStyle('sv2key')}>
               {copied === 'sv2key' ? '✓ COPIED' : 'COPY'}
             </button>

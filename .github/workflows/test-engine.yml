@@ -144,3 +144,22 @@ jobs:
       - name: Port lights and copy buttons
         working-directory: danhaus93-solostrike/api
         run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs
+  ui:
+    # 3.8.6: the built dashboard in the runner's Chrome, opened over plain
+    # http: port lights, the whole SV2 key, and what COPY really copies.
+    name: Stratum card in a browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright
+      - name: Port lights, SV2 key and copy, in Chrome
+        run: python3 tests/ui/test_stratum_card_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
