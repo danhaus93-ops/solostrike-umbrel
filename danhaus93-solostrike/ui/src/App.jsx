@@ -23,6 +23,7 @@ import {
 } from './components/AnalyticsCards.jsx';
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
+import { meshPeers, onlineWorkerCount } from './meshPeers.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -11458,9 +11459,11 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       else if (pulseAnim === 'block') {
         // rev70u: Drive WebGL renderer with real share-flash data.
         if (constellationRendererRef.current) {
-          const peerList = Array.isArray(ns.peers)
-            ? ns.peers.filter(p => p && !p.filtered)
-            : [];
+          const workersList = Array.isArray(workers) ? workers : [];
+          // 3.8.6: your pool first. The renderer draws pool 0 as yours (the
+          // gold cube, Find Me) and the census sorts pools by hashrate, so the
+          // gold cube used to be whichever pool had the most hashrate.
+          const peerList = meshPeers(ns.peers, onlineWorkerCount(workersList));
           const poolWorkers = peerList.map(p => Math.max(0, p.workers | 0));
 
           // rev70y: drain pendingFlashesRef. Detection effects pushed
@@ -11471,7 +11474,6 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           // stable index within their pool.
           const flashPoolIndices = [];
           const flashStrikerEvents = [];
-          const workersList = Array.isArray(workers) ? workers : [];
           if (pendingFlashesRef.current.length > 0) {
             for (const tag of pendingFlashesRef.current) {
               if (tag === 'own') {
