@@ -629,8 +629,14 @@ try:
     # rejects (~0.3% of its shares on 3.8.3). 3.8.5 (r5): the patch also keeps the
     # previous target for jobs sent before the last change, like V1's old_diff, and
     # the engine image build runs the patch's own cases (test/sv2_groups.c).
-    check('new engine image lists its LoneStrike patches: SV2 share log and SV2 retarget grace',
-          '  sv2-sharelog.patch' in src and '  sv2-target-grace.patch' in src, src)
+    # 3.8.7 (r6): sv2-ack-each-share confirms each accepted SV2 share as soon as it
+    # is accepted. Upstream batched them and sent a lone share's from a one-second
+    # tick, so AxeOS showed 1-2 s of "response time" on a LAN. Its case in
+    # test/sv2_groups.c runs in the image build too.
+    check('new engine image lists its LoneStrike patches: SV2 share log, SV2 retarget grace '
+          'and SV2 shares confirmed at once',
+          '  sv2-sharelog.patch' in src and '  sv2-target-grace.patch' in src
+          and '  sv2-ack-each-share.patch' in src, src)
     n, hits = cpu_specific(NEW_ENGINE)
     check(f'new engine binary: no SHA/AES/AVX instructions in {n} (runs on any x86-64 or ARM64 CPU)',
           n > 10000 and not hits, (n, hits[:10]))

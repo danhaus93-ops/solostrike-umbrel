@@ -179,8 +179,12 @@ services:
   # before the last change, as ckpool's V1 old_diff does, so a target eased
   # and raised again while a job is mined no longer rejects the shares found
   # in between.
+  # 3.8.7: r6 confirms each accepted SV2 share as soon as it is accepted.
+  # ckpool batched the confirmations and sent a lone share's from a one-second
+  # tick, so miners that time a share (AxeOS, HashWatcher) showed 1-2 s of
+  # response time on a LAN.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r5@sha256:3ed0fc09f5a23444482c6b4e64e9225c75375f7191dc4600f20ac3a405cac324
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r6@sha256:1b5d99c9ad80f697f21fcfd89e4222481c02fbcddc55eaf473732be7c3c9de0c
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog
