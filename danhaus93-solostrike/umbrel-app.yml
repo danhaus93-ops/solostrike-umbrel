@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.8.6"
+version: "3.8.7"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.8.7 — Real response times for Stratum V2 miners
+
+
+  ⏱️ Stratum V2 miners now show their real response time. LoneStrike used to confirm a miner's accepted shares in batches, about once a second, so a Bitaxe on SV2 showed 1,000–2,000 ms even on a fast home network. Each accepted share is now confirmed right away, so the number shows your actual network again, usually tens of milliseconds. Shares always counted the moment they arrived, and blocks were never held up; only the confirmation waited.
+
+
   v3.8.6 — Green port lights, the whole SV2 key, your pool in Pulse, dependable COPY buttons
 
 
