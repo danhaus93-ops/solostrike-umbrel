@@ -1068,15 +1068,12 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
       return;
     }
 
-    const ourHashrate = (state.hashrate && state.hashrate.current) || 0;
-    const workersArr = Array.isArray(state.workers)
-      ? state.workers
-      : (state.workers && typeof state.workers === 'object' ? Object.values(state.workers) : []);
-    const ourWorkers = workersArr.filter(w => w && w.status !== 'offline').length;
+    const counts = ownCensusCounts(state);
+    if (!counts) return;   // 3.8.6: no miners online, nothing to say (see ownCensusCounts)
+    const ourHashrate = counts.hashrate;
+    const ourWorkers = counts.workers;
     const ourBlocks = Array.isArray(state.blocks) ? state.blocks.length : 0;
     const ourVersion = state.version || 'unknown';
-
-    if (ourHashrate === 0 && ourWorkers === 0) return;
 
     const safeHashrate = Math.min(Math.max(0, Math.round(ourHashrate)), MAX_HASHRATE_HPS);
     const safeWorkers = Math.min(Math.max(0, Math.round(ourWorkers)), MAX_WORKERS);
@@ -1456,4 +1453,24 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
   return controller;
 }
 
-module.exports = { startNetworkStats };
+// What this install tells the census about itself: its hashrate and the
+// miners that aren't offline, or null to skip the broadcast.
+//
+// 3.8.6: null while no miners are online. Right after the app restarts, every
+// miner starts out offline until the status check finds it again, so a
+// broadcast in those first moments went out with the saved hashrate and 0
+// miners, and every Pulse drew the pool empty for up to 15 minutes. Skipping
+// it costs nothing: peers keep the last broadcast until it ages out, and the
+// next one goes out on schedule. A pool whose miners have all stopped now
+// drops out of Pulse instead of lingering with 0 miners.
+function ownCensusCounts(state) {
+  const hashrate = (state && state.hashrate && state.hashrate.current) || 0;
+  const list = Array.isArray(state && state.workers)
+    ? state.workers
+    : (state && state.workers && typeof state.workers === 'object' ? Object.values(state.workers) : []);
+  const workers = list.filter(w => w && w.status !== 'offline').length;
+  if (workers === 0) return null;
+  return { hashrate, workers };
+}
+
+module.exports = { startNetworkStats, ownCensusCounts };

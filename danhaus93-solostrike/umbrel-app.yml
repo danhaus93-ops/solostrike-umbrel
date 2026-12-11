@@ -103,7 +103,7 @@ releaseNotes: >-
   🔑 The Stratum card shows the whole SV2 pool key instead of cutting it off. A key copied by hand from the shortened one came out incomplete, and a miner that can't read its key connects without checking it.
 
 
-  🌐 Pulse: your pool now sits in the gold spot of the live mesh, with your miners around it, and Find Me takes you there. The gold spot used to go to whichever pool had the most hashrate, so it could show someone else's miners, or none.
+  🌐 Pulse: your pool now sits in the gold spot of the live mesh, with your miners around it, and Find Me takes you there. The gold spot used to go to whichever pool had the most hashrate, so it could show someone else's miners, or none. And a pool that has just restarted no longer shows up in everyone's Pulse with 0 miners for a few minutes.
 
 
   📋 COPY buttons are more dependable over plain http, which is how most people open Umbrel apps. Some buttons used to say COPIED even when nothing was copied. Now a button says COPIED only when the copy worked; otherwise the text opens in a box so you can copy it yourself.
