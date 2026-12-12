@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.8.7"
+version: "3.8.8"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.8.8 — Strike Force for Stratum V2 rentals
+
+
+  ⚡ The Strike Force card now also shows hashrate you rent over Stratum V2, for example from Braiins Hashpower. Give the rental a worker name ending in .braiins, .hashpower or .rental (like yourpayoutaddress.braiins), or rent 1 PH/s or more, and the card appears while it's hashing. Rentals on the V1 rental port (4334) show it as before.
+
+
   v3.8.7 — Real response times for Stratum V2 miners
 
 
