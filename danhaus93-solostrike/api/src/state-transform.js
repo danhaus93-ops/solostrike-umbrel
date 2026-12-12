@@ -5,6 +5,7 @@
 
 const { getAlignmentForWorker, getLiveForWorker } = require('./miner-poller');
 const { detectFromAsicModel } = require('./miner-detect');
+const { withZmqStatus } = require('./zmq-status');
 
 // v1.12.x: when a worker's live telemetry includes the real chip ID
 // (ESP-Miner ASICModel), upgrade its detected model — the physical chip is
@@ -165,6 +166,7 @@ function transformState(state, opts) {
     shares: stateShares,
     pool: statePool,
     sharelogCursors: _stateSharelogCursors,  // dropped entirely from output
+    zmqTip: _stateZmqTip,                     // bookkeeping for zmq.status below
     ...rest
   } = state;
   // netBlocks fallback (v1.5.7+) — when mempool.space is unreachable or privateMode,
@@ -196,6 +198,8 @@ function transformState(state, opts) {
 
   return {
     ...rest,
+    // the header's ZMQ badge: off / error / waiting / live / missed (zmq-status.js)
+    zmq: withZmqStatus(state.zmq, _stateZmqTip),
     // best-diff: show resettable since-reset value; keep ckpool lifetime aside
     bestshare: _poolBestReset,
     bestshareLifetime: rest.bestshare || 0,

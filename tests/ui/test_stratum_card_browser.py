@@ -21,6 +21,8 @@ Checks:
 And the Strike Force card (3.8.8): it shows for a rental on the V1 rental
 port and, since 3.8.8, for one on Stratum V2 (a rental worker name or 1 PH/s
 or more), but never for a home miner on either protocol.
+
+And the header's ZMQ badge (3.8.9): one text per state the API reports.
 """
 import argparse
 import functools
@@ -199,6 +201,27 @@ def main():
             API['/api/state'] = {'status': 'running'}
         print('the Strike Force card')
         run(strike_force)
+
+        def zmq_badge():
+            now = int(time.time() * 1000)
+            base = {'enabled': True, 'endpoint': 'tcp://10.21.21.8:28334', 'connectedAt': now - 600000,
+                    'lastBlockHeardAt': None, 'error': None}
+            for status, extra, want in [
+                ('live', {'lastBlockHeardAt': now - 180000}, 'ZMQ'),
+                ('waiting', {}, 'ZMQ WAITING'),
+                ('missed', {'missedHeight': 979728}, 'ZMQ MISSED'),
+                ('error', {'enabled': False, 'error': 'EADDRNOTAVAIL'}, 'ZMQ ERROR'),
+                ('off', {'enabled': False, 'endpoint': None}, 'ZMQ OFF'),
+            ]:
+                API['/api/state'] = {'status': 'running', 'zmq': {**base, **extra, 'status': status}}
+                page.goto(f'http://{HOST}:{port}/')
+                badge = page.locator('.ls-zmq-badge').first
+                badge.wait_for()
+                text = badge.text_content().strip()
+                check(f'the header badge says {want} when ZMQ is {status}', text == want, text)
+            API['/api/state'] = {'status': 'running'}
+        print('the ZMQ badge')
+        run(zmq_badge)
 
         check('no page errors', not errors, errors)
         browser.close()

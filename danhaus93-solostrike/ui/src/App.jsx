@@ -25,6 +25,7 @@ import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
 import { isRentalWorker } from './rental.js';
+import { zmqBadge } from './zmqBadge.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -1152,25 +1153,9 @@ function fmtClockDate(d) {
 // ── ZMQ badge ─────────────────────────────────────────────────────────────────
 function ZmqBadge({ zmq }) {
   if (!zmq) return null;
-  const z = zmq;
-  const now = Date.now();
-  const idleMs = 30 * 60 * 1000;
-  const recentlyHeard = z.lastBlockHeardAt && (now - z.lastBlockHeardAt < idleMs);
-
-  let color, text, title;
-  if (!z.enabled) {
-    color = 'var(--text-3)'; text = 'ZMQ OFF';
-    title = 'ZMQ not configured — pool relies on RPC polling (slightly slower block notifications)';
-  } else if (recentlyHeard) {
-    color = 'var(--green)'; text = 'ZMQ';
-    title = `ZMQ active — last block heard ${Math.floor((now - z.lastBlockHeardAt)/60000)}m ago${z.endpoint ? '\n' + z.endpoint : ''}`;
-  } else {
-    color = 'var(--amber)'; text = 'ZMQ IDLE';
-    title = `ZMQ configured but no recent block. Normal during quiet periods.${z.endpoint ? '\n' + z.endpoint : ''}`;
-  }
-
+  const { color, text, title } = zmqBadge(zmq);
   return (
-    <span title={title} style={{ display:'inline-flex', alignItems:'center', fontFamily:'var(--fd)', fontSize:'0.52rem', letterSpacing:'0.12em', textTransform:'uppercase', color, flexShrink:0, marginLeft:4, textShadow: z.enabled ? `0 0 5px ${color}` : 'none' }}>
+    <span className="ls-zmq-badge" title={title} style={{ display:'inline-flex', alignItems:'center', fontFamily:'var(--fd)', fontSize:'0.52rem', letterSpacing:'0.12em', textTransform:'uppercase', color, flexShrink:0, marginLeft:4, textShadow: text !== 'ZMQ OFF' ? `0 0 5px ${color}` : 'none' }}>
       {text}
     </span>
   );

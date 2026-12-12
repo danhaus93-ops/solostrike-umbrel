@@ -50,6 +50,7 @@ const {
 const { startStratumHealthPoller, getStratumHealth } = require('./stratum-health');
 const { startBlockWatcher } = require('./block-watcher');
 const { startShareWatcher } = require('./share-watcher');
+const { noteNodeTip, zmqStatus } = require('./zmq-status');
 const { startNetworkStats } = require('./network-stats');
 
 const PORT          = parseInt(process.env.PORT, 10) || 3001;
@@ -402,6 +403,8 @@ async function pollBitcoind() {
     state.network.height = info.blocks;
     state.network.difficulty = info.difficulty;
     state.network.hashrate = mining.networkhashps;
+    // the node's best block, so a block ZMQ never reported shows as missed
+    noteNodeTip(state, info.bestblockhash, info.blocks);
 
     state.nodeInfo = {
       connected: true,
@@ -646,21 +649,26 @@ function startZmq() {
     const sock = zmq.socket('sub');
     sock.connect(ZMQ_HASHBLOCK_URL);
     sock.subscribe('hashblock');
-    sock.on('message', () => {
+    // frames: topic, the 32-byte hash (display order), sequence number
+    sock.on('message', (topic, body) => {
       state.zmq.lastBlockHeardAt = Date.now();
+      state.zmq.lastBlockHash = Buffer.isBuffer(body) && body.length === 32 ? body.toString('hex') : null;
       pollBitcoind();
       pollBlocks();
     });
     sock.on('error', (e) => {
       console.log('[ZMQ] socket error:', e.message);
       try { sock.close(); } catch {}
-      state.zmq = { enabled:false, lastBlockHeardAt:null, endpoint:null };
+      state.zmq = { enabled:false, lastBlockHeardAt:null, lastBlockHash:null, connectedAt:null,
+                    endpoint: ZMQ_HASHBLOCK_URL, error: e.message };
       setTimeout(startZmq, 10000);
     });
-    state.zmq = { enabled:true, lastBlockHeardAt:null, endpoint: ZMQ_HASHBLOCK_URL };
+    state.zmq = { enabled:true, lastBlockHeardAt:null, lastBlockHash:null, connectedAt: Date.now(),
+                  endpoint: ZMQ_HASHBLOCK_URL, error: null };
     console.log(`[ZMQ] connected to ${ZMQ_HASHBLOCK_URL}`);
   } catch (e) {
-    state.zmq = { enabled:false, lastBlockHeardAt:null, endpoint:null };
+    state.zmq = { enabled:false, lastBlockHeardAt:null, lastBlockHash:null, connectedAt:null,
+                  endpoint: ZMQ_HASHBLOCK_URL, error: `ZMQ library unavailable: ${e.message}` };
     console.log('[zmq] unavailable:', e.message);
   }
 }
@@ -1054,20 +1062,20 @@ app.get('/api/health/detailed', (req, res) => {
     };
 
     // ── zmq ────────────────────────────────────────────────────────────
-    const zmqEnabled    = state.zmq?.enabled === true;
-    const zmqLastBlock  = state.zmq?.lastBlockHeardAt || null;
-    const zmqAge        = zmqLastBlock ? (now - zmqLastBlock) : Infinity;
+    // zmq-status.js: judged against the node's best block, not the clock
+    const zs = zmqStatus(state.zmq, state.zmqTip, now);
+    const zmqLastBlock = state.zmq?.lastBlockHeardAt || null;
     let zmq;
-    if (!zmqEnabled) {
-      zmq = { status: 'amber', value: 'Disabled' };
-    } else if (zmqAge === Infinity) {
-      zmq = { status: 'amber', value: 'Active · no blocks heard yet' };
-    } else if (zmqAge < 1800000) {
-      zmq = { status: 'green', value: `Active · ${fmtAge(zmqAge)}` };
-    } else if (zmqAge < 3600000) {
-      zmq = { status: 'amber', value: `Stale · ${fmtAge(zmqAge)}` };
+    if (zs.status === 'off') {
+      zmq = { status: 'amber', value: 'Off · polling for blocks' };
+    } else if (zs.status === 'error') {
+      zmq = { status: 'red',   value: 'Error · retrying' };
+    } else if (zs.status === 'waiting') {
+      zmq = { status: 'amber', value: 'Waiting for the next block' };
+    } else if (zs.status === 'missed') {
+      zmq = { status: 'red',   value: zs.missedHeight != null ? `Missed block ${zs.missedHeight}` : 'Missed a block' };
     } else {
-      zmq = { status: 'red',   value: `Stale · ${fmtAge(zmqAge)}` };
+      zmq = { status: 'green', value: `Live · last block ${fmtAge(now - zmqLastBlock)}` };
     }
 
     // ── disk ───────────────────────────────────────────────────────────
