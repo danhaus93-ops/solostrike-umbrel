@@ -138,13 +138,14 @@ jobs:
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
-          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js
+          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js
       # 3.8.6: the API's port checks feed the Stratum card's lights, the
       # copy buttons work over plain http and only say COPIED when they did,
-      # and the Pulse mesh puts your own pool in the gold spot.
-      - name: Port lights, copy buttons and Pulse mesh order
+      # and the Pulse mesh puts your own pool in the gold spot. 3.8.8: the
+      # Strike Force card shows rentals on Stratum V2 too.
+      - name: Port lights, copy buttons, Pulse mesh order and rentals
         working-directory: danhaus93-solostrike/api
-        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs
+        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs
   ui:
     # 3.8.6: the built dashboard in the runner's Chrome, opened over plain
     # http: port lights, the whole SV2 key, and what COPY really copies.

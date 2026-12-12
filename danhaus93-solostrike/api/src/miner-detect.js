@@ -4,6 +4,7 @@
 // workers like "bc1q...address.s19jpro".
 
 const { detectFromUserAgent } = require('./ua-patterns');
+const { RENTAL_NAME } = require('./rental');
 
 // Legacy workername-suffix patterns (kept as fallback).
 const WORKERNAME_PATTERNS = [
@@ -25,7 +26,7 @@ const WORKERNAME_PATTERNS = [
   { match: /\.bitaxe[\s_.-]*ultra/i,                           type: 'BitAxe Ultra',         icon: '◆',  vendor: 'OSS' },
   { match: /\.gekko[\s_.-]*axe|\.gekko/i,                       type: 'GekkoAxe',             icon: '❖',  vendor: 'GekkoScience' },
   { match: /\.bitaxe/i,                                        type: 'BitAxe',               icon: '◆',  vendor: 'OSS' },
-  { match: /\.braiins|\.hashpower|\.rental/i,                  type: 'Braiins Rental',       icon: '⚡', vendor: 'Rented' },
+  { match: RENTAL_NAME,                                        type: 'Braiins Rental',       icon: '⚡', vendor: 'Rented' },
   { match: /\.whatsminer|\.m3[0-9]|\.m5[0-9]|\.m6[0-9]/i,      type: 'Whatsminer',           icon: '⛏',  vendor: 'MicroBT' },
   { match: /\.t3|\.innosilicon/i,                              type: 'Innosilicon',          icon: '⛏',  vendor: 'Innosilicon' },
   { match: /\.cgminer|\.bfgminer/i,                            type: 'cgminer/bfgminer',     icon: '▪',  vendor: 'OSS' },

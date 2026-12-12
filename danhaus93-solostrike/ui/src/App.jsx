@@ -24,6 +24,7 @@ import {
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
+import { isRentalWorker } from './rental.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -16656,19 +16657,11 @@ export default function App() {
   const ns = poolState?.networkStats || {};
 
   // v2.1.0 Strike Force: compute rental-active BEFORE the registry so the
-  // entry itself is null when no rented/Braiins worker is hashing. DesktopPages
-  // uses this null as the signal to restore Strike Velocity in its slot.
-  const _csActive = Array.isArray(workers) && workers.some(w => {
-    if (!w || w.status === 'offline') return false;
-    // v2.3.1: the high-diff RENTAL port (>4000, i.e. 4334) is the one signal
-    // that means "a rental is actually in" — an owned miner on 3333/3334 (even
-    // running Braiins OS) never hits it. We previously also required
-    // minerVendor==='rented'|'braiins', but NiceHash sends a generic/empty
-    // stratum user-agent so its vendor stays null and the card never fired.
-    // Port alone is authoritative; drop the vendor requirement.
-    const port = w.shareEvents && w.shareEvents.port;
-    return !!port && port > 4000;
-  });
+  // entry itself is null when no rental is hashing. DesktopPages uses this
+  // null as the signal to restore Strike Velocity in its slot. Which workers
+  // are rentals: rental.js (the V1 rental port, or an SV2 worker with a rental
+  // name or a rental's hashrate), the same rule the card itself uses.
+  const _csActive = Array.isArray(workers) && workers.some(isRentalWorker);
 
   const cardComponents = {
     // v2.1.0 Strike Force — rental ascent card (pinned to front when active).

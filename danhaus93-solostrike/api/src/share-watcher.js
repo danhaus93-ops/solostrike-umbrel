@@ -32,6 +32,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { isRental } = require('./rental');
 
 const STALE_RE = /stale|invalid.?jobid|old.?job|expired/i;
 const POLL_MS = 2000;
@@ -288,10 +289,11 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
         // best stays available separately as the worker's lifetime value.
         bestSinceReset: 0,
         // v1.12.x Strike Force: bounded ring of recent ACCEPTED share diffs
-        // (achieved sdiff), retained only for rental high-diff ports (>4000)
-        // so the Strike Force card can render a real per-share histogram.
-        // Capped at 512 — owned miners on 3333/3334 never populate this, so
-        // the compact shareEvents payload stays tiny for the whole fleet.
+        // (achieved sdiff), retained only for rentals (see rental.js: the V1
+        // rental port, or an SV2 rental name or hashrate) so the Strike Force
+        // card can render a real per-share histogram. Capped at 512; owned
+        // miners never populate this, so the compact shareEvents payload
+        // stays tiny for the whole fleet.
         recentSdiffs: [],
         rejectReasons: {}, lastRejectReason: null, lastRejectAt: null,
         // v3.8.3: the difficulty of the latest accepted share, so the miner
@@ -345,9 +347,11 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
       // all-time best WITH a timestamp; counters have only the value).
       try { const t = require('./best-diff').getBestDiffTracker({ state }); if (t) t.record(sd); } catch (_) {}
       // v1.12.x Strike Force: retain per-share achieved diff for the histogram,
-      // but ONLY for rental high-diff ports (NiceHash/MRR connect on >4000,
-      // e.g. 4334). Owned miners on 3333/3334 skip this so payload stays small.
-      if (c.port && c.port > 4000) {
+      // but ONLY for rentals: the V1 rental port (NiceHash/MRR/Braiins on
+      // 4334), or since 3.8.8 an SV2 worker with a rental name or a rental's
+      // hashrate (rental.js). Owned miners skip this so payload stays small.
+      const w = state.workers && state.workers[name];
+      if (isRental({ port: c.port, protocol: c.protocol, name, hashrate: w && w.hashrate })) {
         if (!Array.isArray(c.recentSdiffs)) c.recentSdiffs = [];
         c.recentSdiffs.push(sd);
         if (c.recentSdiffs.length > 512) c.recentSdiffs.shift();

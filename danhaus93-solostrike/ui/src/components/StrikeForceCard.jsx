@@ -1,8 +1,9 @@
 // StrikeForceCard.jsx — animated sky scene (Strike Force rental card)
 // Auto-populating "Strike Force" card for rented hashrate (NiceHash / Braiins /
-// MiningRigRentals). When a worker on the high-diff rental port (>4000) whose
-// minerVendor is "Rented" or "Braiins" is online, a card is inserted at the
-// TOP of the card list visualising its climb toward a block — modelled on
+// MiningRigRentals). When a rental worker is online (rental.js: the V1 high-diff
+// rental port, or an SV2 worker with a rental name or a rental's hashrate), a
+// card is inserted at the TOP of the card list visualising its climb toward a
+// block — modelled on
 // NiceHash EasyMining — plus a full rental ledger:
 //   · RENTAL TELEMETRY  — live firepower, share of pool, hourly block odds
 //   · VALUE ACCOUNTING  — session clock, total hashes delivered, delivered-vs-
@@ -11,7 +12,7 @@
 //   · TOP STRIKES       — session's 3 best shares, log-scaled ladder
 //
 // Data (all already in the per-worker payload, no API changes):
-//   se.recentSdiffs   → per-share achieved diffs (rental port only, cap 512)
+//   se.recentSdiffs   → per-share achieved diffs (rentals only, cap 512)
 //   se.bestSinceReset → best share diff (resettable)
 //   se.accepted/rejected/stale → counts
 //   se.sdiffSum       → Σ TARGET diffs of accepted shares (unbiased work sum,
@@ -25,6 +26,7 @@
 // columns via CSS in DesktopPages so the whole ledger fits without scrolling.
 
 import React, { useRef, useEffect } from 'react';
+import { isRentalWorker } from '../rental.js';
 
 // Real bright-star catalog (Orion region: Sirius, Rigel, Betelgeuse, the belt,
 // Canopus, …) projected to 0..1 x/y with brightness b — used for the sky.
@@ -690,17 +692,10 @@ export function StrikeForceCards({ workers, network, blockReward, fiatPrice, cur
   const list = Array.isArray(workers) ? workers : [];
   // Σ live hashrate of the whole fleet → denominator for "Pool share".
   const poolHashrate = list.reduce((s, w) => s + ((w && w.hashrate) || 0), 0);
-  const rented = list.filter((w) => {
-    if (!w || w.status === 'offline') return false;
-    // v2.3.1: the high-diff RENTAL port (>4000, i.e. 4334) is the authoritative
-    // "a rental is in" signal — owned miners connect on 3333/3334 and never hit
-    // it. Earlier builds also required minerVendor==='rented'|'braiins', but
-    // NiceHash often sends a generic/empty stratum user-agent so its vendor
-    // stays null, which wrongly excluded it. The port alone qualifies now;
-    // vendor is used only to *label* the card, not to gate it.
-    const port = w.shareEvents && w.shareEvents.port;
-    return !!port && port > 4000;
-  });
+  // Which workers are rentals: rental.js (the V1 rental port, or an SV2 worker
+  // with a rental name or a rental's hashrate). The vendor only labels the
+  // card; it never decides whether one shows.
+  const rented = list.filter(isRentalWorker);
   if (!rented.length) return null;
   rented.sort((a, b) => ((b.shareEvents && b.shareEvents.bestSinceReset) || 0) - ((a.shareEvents && a.shareEvents.bestSinceReset) || 0));
   return (
