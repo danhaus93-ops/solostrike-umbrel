@@ -39,11 +39,15 @@ through Tor" while no relay is connected (a user saw that with all 8 down).
 And the device API (3.9.2): Settings → Privacy → Device API turns it on and
 shows the device URL with its key; COPY copies it whole; New key and Turn off
 ask first, then tell the API.
+
+And the footer (3.9.3): the version shows whole on a phone, down to 320 px,
+without "LoneStrike" (it's in the header), and nothing spills off the edge.
 """
 import argparse
 import functools
 import http.server
 import json
+import os
 import re
 import socketserver
 import sys
@@ -422,6 +426,24 @@ def main():
             page.remove_listener('dialog', on_dialog)
         print('the device API')
         run(device_api)
+
+        def footer():
+            want = 'v' + json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                                     'danhaus93-solostrike', 'ui', 'package.json')))['version']
+            page.goto(f'http://{HOST}:{port}/')
+            page.locator('footer .ls-footer-version').wait_for()
+            for width in (390, 320):
+                page.set_viewport_size({'width': width, 'height': 844})
+                page.wait_for_timeout(300)
+                m = page.evaluate("""() => { const f = document.querySelector('footer'), v = f.querySelector('.ls-footer-version');
+                  return { text: v.textContent, clipped: v.scrollWidth > v.clientWidth + 0.5,
+                           inside: v.getBoundingClientRect().right <= f.getBoundingClientRect().right,
+                           spill: f.scrollWidth - f.clientWidth, all: f.textContent }; }""")
+                check(f'at {width} px the footer shows the whole version ({want})', m['text'] == want and not m['clipped'] and m['inside'], m)
+                check(f'  without "LoneStrike", and nothing spills off the edge', 'lonestrike' not in m['all'].lower() and m['spill'] <= 0, m)
+            page.set_viewport_size({'width': 390, 'height': 844})
+        print('the footer')
+        run(footer)
 
         check('no page errors', not errors, errors)
         browser.close()
