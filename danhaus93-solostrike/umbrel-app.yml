@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.2"
+version: "3.9.3"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.3 — The whole version in the footer
+
+
+  🏷️ On a phone, the footer now shows the whole version number. It used to start with "LoneStrike", which pushed the version off the edge (LONESTRIKE V3.8.…), and the name is already in the header. ckpool-solo still shows where there's room, and Private Mode's 🔒 always does.
+
+
   v3.9.2 — A device API for gadgets
 
 
