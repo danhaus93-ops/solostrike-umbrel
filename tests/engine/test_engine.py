@@ -213,6 +213,39 @@ HC = HEALTH[1:] if HEALTH[0] == 'CMD' else ['sh', '-c', HEALTH[1]]
 CPU_SPECIFIC = re.compile(r'\t(v?aes[a-z]*|sha1[a-z0-9]*|sha256[a-z0-9]*|sha512[a-z0-9]*|pmull2?)\b'
                           r'|%[yz]mm|\tv[a-z0-9]+\s[^\n]*%xmm')
 
+# The engine's block messages the dashboard reads (api/src/block-watcher.js), as
+# format strings in ckpool c6650dd's stratifier.c, bitcoin.c and generator.c.
+BLOCK_MESSAGES = [
+    'Possible %sblock solve diff %lf !',
+    'Not submitting block solve with out of range ntime %u vs workbase %u !',
+    'SUBMIT BLOCK RETURNED: %s',
+    'BLOCK ACCEPTED!',
+    'No bitcoind answered block submission, retrying in %d seconds',
+    'FAILED TO SUBMIT BLOCK: no bitcoind answered for %d seconds',
+    'Saved unsubmitted block %d %s to %s',
+    'Hash for forced possibly stale block, height %d confirms block was %s',
+    'Solved and confirmed block %d by %s%s',
+    'Solved and confirmed block!',
+    ' on %s',
+    'Block solved after %.0lf shares at %.1f%% diff',
+    'Submitted, but had block %d rejected',
+    'Block %d solved by %s accepted on SV2/JD',
+    'Block %d solved (SV2/JD) accepted',
+    'SV2/JD block hash %s network_diff %.1f',
+    'SV2/JD block submit rejected/error height %d hash %s by %s',
+]
+
+def engine_bytes(image):
+    """The engine binary inside the image."""
+    path = os.path.join(workdir, 'bin-' + secrets.token_hex(4))
+    cid = docker('create', image).stdout.strip()
+    try:
+        docker('cp', '-L', f'{cid}:{engine_binary(image)}', path)
+    finally:
+        docker('rm', '-f', cid, check=False)
+    with open(path, 'rb') as f:
+        return f.read()
+
 def cpu_specific(image):
     """Disassemble the engine binary inside the image with this machine's objdump.
     Returns (instructions disassembled, the CPU-specific ones)."""
@@ -637,6 +670,11 @@ try:
           'and SV2 shares confirmed at once',
           '  sv2-sharelog.patch' in src and '  sv2-target-grace.patch' in src
           and '  sv2-ack-each-share.patch' in src, src)
+    # 3.9.0: the dashboard tells a found block from a lost one by these messages
+    # (api/src/block-watcher.js); they must be in the engine it ships with.
+    eng = engine_bytes(NEW_ENGINE)
+    gone = [m for m in BLOCK_MESSAGES if m.encode() not in eng]
+    check(f'new engine binary writes all {len(BLOCK_MESSAGES)} block messages the dashboard reads', eng and not gone, gone)
     n, hits = cpu_specific(NEW_ENGINE)
     check(f'new engine binary: no SHA/AES/AVX instructions in {n} (runs on any x86-64 or ARM64 CPU)',
           n > 10000 and not hits, (n, hits[:10]))
@@ -800,8 +838,11 @@ try:
         check('node B (the peer) takes the block too', rpc(B_RPC, 'getbestblockhash') == bh)
     elog = docker('logs', name, check=False)
     elog = elog.stdout + elog.stderr
-    check('the engine logs the block the way the dashboard watches for it',
-          'BLOCK ACCEPTED!' in elog and re.search(r'Solved and confirmed block', elog), elog[-1500:])
+    # 3.9.0: the dashboard reads the block, its finder and protocol from this line,
+    # and ckpool's own effort for the round from the next one
+    check('the engine logs the block the way the dashboard reads it: height, worker, protocol',
+          'BLOCK ACCEPTED!' in elog and f'Solved and confirmed block 1 by {USER} on SV1' in elog, elog[-1500:])
+    check('and its effort for the round', re.search(r'Block solved after \d+ shares at [\d.]+% diff', elog), elog[-1500:])
     solves = [json.loads(l) for p in find_files(f'{d}/logs', '*.sharelog') for l in read_root(p).splitlines() if l.strip()]
     check('the share log records the winning share', any(l.get('result') is True and l.get('nonce') == found[1] for l in solves),
           [(l.get('result'), l.get('nonce')) for l in solves])
@@ -836,8 +877,15 @@ try:
         st = st or {}
         w = [x for x in st.get('workers', []) if 'rig1' in (x.get('name') or x.get('workername') or '')]
         check('API: shows the worker', bool(w), [x.get('name') for x in st.get('workers', [])])
-        check('API: records the block', any((b.get('hash') or '') in ('', bh) for b in (st.get('blocks') or [])) and st.get('blocks'),
-              st.get('blocks'))
+        b0 = (st.get('blocks') or [{}])[0]
+        # 3.9.0: before, the block was saved with no hash (from a "Block hash:" line ckpool
+        # never writes), the height of the last node poll and no finder
+        check('API: records the block with its real hash and height', b0.get('hash') == bh and b0.get('height') == 1, b0)
+        check('API: and who found it, over which protocol', b0.get('finder') == USER and b0.get('protocol') == 'SV1', b0)
+        check('API: and the reward its coinbase pays, which carries the pool signature',
+              b0.get('rewardSource') == 'coinbase' and abs((b0.get('reward') or 0) - 50) < 1e-8 and b0.get('verified') is True, b0)
+        check("API: and ckpool's own effort for the round", b0.get('effortSource') == 'ckpool'
+              and isinstance(b0.get('effortPct'), (int, float)), b0)
         sh_ = st.get('shares') or {}
         check('API: counts the accepted share', (sh_.get('acceptedCount') or sh_.get('accepted') or 0) >= 1, sh_)
         alog = docker('logs', 'api-pass', check=False)
@@ -859,6 +907,10 @@ try:
         check('webhooks: the block is sent (JSON: the block, and a readable text)', jb and isinstance(jb.get('block'), dict)
               and jb.get('text', '').startswith('🎉 BLOCK FOUND! LoneStrike solved block'), jb)
         check('webhooks: and to Discord as a message', discord_says('🎉 BLOCK FOUND! LoneStrike solved block'))
+        check('webhooks: the block sent is the real one (hash, height, finder)', jb and jb['block'].get('hash') == bh
+              and jb['block'].get('height') == 1 and jb['block'].get('finder') == USER, jb and jb.get('block'))
+        check('webhooks: Discord: "Found by rig1. Reward 50 BTC."',
+              discord_says('🎉 BLOCK FOUND! LoneStrike solved block 1. Found by rig1. Reward 50 BTC.'))
         jn = hook(JSON_PATH, 'worker_online', lambda j: any(w.get('isNew') and w.get('name') == 'rig1' for w in j.get('workers', [])))
         check('webhooks: the new worker is announced (worker_online, isNew)', jn and jn.get('worker') == USER, jn)
         check('webhooks: Discord: "New worker rig1 started mining."', discord_says('🆕 New worker rig1 started mining.'))
@@ -888,11 +940,91 @@ try:
         alog = docker('logs', 'api-pass', check=False)
         alog = alog.stdout + alog.stderr
         check('webhooks: the API logs each delivery', re.search(r'\[webhook discord\] worker_offline -> 204', alog), alog[-1500:])
+        # 3.9.0: lost blocks. The engine's own messages (their format strings are checked in
+        # its binary above), appended to its log the way ckpool writes them: a block no node
+        # answers for (the dashboard says so at once), then lost; and one that lost the race.
+        print('lost blocks: the engine\'s own messages, appended to its log', flush=True)
+        clog = f'{d}/logs/ckpool.log'
+        def ck_say(*lines):
+            stamp = time.strftime('[%Y-%m-%d %H:%M:%S.000] ', time.gmtime())
+            sudo('tee', '-a', clog, input=''.join(stamp + l + '\n' for l in lines))
+        win = next((l for l in solves if l.get('result') is True and l.get('nonce') == found[1]), {})
+        wdiff = float(win.get('sdiff') or 0)            # ckpool prints it as %lf
+        fake = 'ab' * 32
+        ck_say(f'Possible block solve diff {wdiff:f} !', 'Submitting block data!',
+               f'127.0.0.1:{A_RPC} Failed to get valid json response to submitblock',
+               'No bitcoind answered block submission, retrying in 1 seconds')
+        def retrying():
+            st_ = api_state() or {}
+            return st_ if (st_.get('blockSubmit') or {}).get('status') == 'retrying' else None
+        try:
+            st2 = wait(retrying, 30, 'the dashboard to say a block is being retried')
+        except Exception as e:
+            st2 = {}
+            print(f'    {e}', flush=True)
+        check('lost blocks: a block no node answers for shows at once, as being retried', bool(st2), (st2 or {}).get('blockSubmit'))
+        ck_say('No bitcoind answered block submission, retrying in 2 seconds',
+               'FAILED TO SUBMIT BLOCK: no bitcoind answered for 300 seconds',
+               f'Saved unsubmitted block 2 {fake} to /var/log/ckpool/block-2-{fake}.hex',
+               'Submitted, but had block 2 rejected')
+        def lost(kind):
+            def f():
+                st_ = api_state() or {}
+                iss_ = [i for i in st_.get('blockIssues') or [] if i.get('kind') == kind]
+                return (st_, iss_[0]) if iss_ else None
+            return f
+        try:
+            st3, iss = wait(lost('unsubmitted'), 30, 'the lost block on the dashboard')
+        except Exception as e:
+            st3, iss = {}, {}
+            print(f'    {e}', flush=True)
+        check('lost blocks: then lost, with its height, hash and saved file, and the retry alert ends',
+              iss.get('height') == 2 and iss.get('hash') == fake and iss.get('savedFile') == f'block-2-{fake}.hex'
+              and iss.get('title') == 'Block 2 was not submitted' and iss.get('ack') is False
+              and 'blockSubmit' in st3 and st3.get('blockSubmit') is None, (iss, st3.get('blockSubmit')))
+        jl = hook(JSON_PATH, 'block_rejected', lambda j: (j.get('issue') or {}).get('kind') == 'unsubmitted')
+        check('lost blocks: its miner, found from its share in the share log', (jl or {}).get('issue', {}).get('finder') == USER,
+              jl and jl.get('issue'))
+        check('lost blocks: the webhook goes to hooks set up for found blocks (JSON: the issue)',
+              jl and jl['issue'].get('height') == 2 and jl.get('text', '').startswith('🚨 Block 2 was not submitted.'), jl)
+        dl = hook(DISCORD_PATH, 'discord', lambda j: j.get('content', '').startswith(
+            '🚨 Block 2 was not submitted. LoneStrike found block 2, but your Bitcoin node did not answer for 300 seconds')
+            and j['content'].endswith('Found by rig1.'))
+        check('lost blocks: and to Discord: "🚨 Block 2 was not submitted. … Found by rig1."', dl, dl)
+        ck_say(f'Possible stale share block solve diff {wdiff:f} !', 'SUBMIT BLOCK RETURNED: inconclusive',
+               'Hash for forced possibly stale block, height 3 confirms block was REJECTED',
+               'Submitted, but had block 3 rejected')
+        try:
+            _, iss3 = wait(lost('rejected'), 30, 'the block that lost the race')
+        except Exception as e:
+            iss3 = {}
+            print(f'    {e}', flush=True)
+        check("lost blocks: one that lost the race says so, with the node's reason",
+              iss3.get('height') == 3 and iss3.get('stale') is True and iss3.get('reason') == 'inconclusive'
+              and iss3.get('title') == 'Block 3 lost the race', iss3)
+        code, body = http(pw_port, 'POST', '/api/block-issues/ack', {'id': iss3.get('id')}, key=key)
+        check('lost blocks: DISMISS marks one seen', code == 200 and (body or {}).get('acked') == 1
+              and body.get('open') == 1, (code, body))
+        acked = {i.get('id'): i.get('ack') for i in (api_state() or {}).get('blockIssues') or []}
+        check('lost blocks: and the state the dashboard gets says so', acked.get(iss3.get('id')) is True
+              and list(acked.values()).count(False) == 1, acked)
+        check('lost blocks: an unknown one is a 404, and an id (or all) is needed',
+              http(pw_port, 'POST', '/api/block-issues/ack', {'id': 'bi_nope'}, key=key)[0] == 404
+              and http(pw_port, 'POST', '/api/block-issues/ack', {}, key=key)[0] == 400)
+        check('lost blocks: dismissing needs the API key', http(pw_port, 'POST', '/api/block-issues/ack', {'all': True})[0] == 401)
+        code, body = http(pw_port, 'POST', '/api/block-issues/ack', {'all': True}, key=key)
+        check('lost blocks: all at once', code == 200 and (body or {}).get('open') == 0, (code, body))
+        docker('restart', '-t', '10', 'api-pass')
+        wait(lambda: http(pw_port, 'GET', '/api/health')[0] == 200, 120, 'api-pass after a restart')
+        kept = (api_state() or {}).get('blockIssues') or []
+        check('lost blocks: kept across a restart, dismissed', len(kept) == 2 and all(i.get('ack') is True for i in kept),
+              [(i.get('height'), i.get('ack')) for i in kept])
         # ckpool logs a solve more than once ("BLOCK ACCEPTED!", "Block solved after …")
         nb = rx.find(JSON_PATH, lambda j: j.get('event') == 'block_found')
         check('webhooks: the block is sent once', len(nb) == 1, [j['json'].get('block') for j in nb])
         blocks = (api_state() or {}).get('blocks') or []
-        check('API: records the block once', len(blocks) == 1, blocks)
+        check('API: records the block once (lost blocks are not counted)', len(blocks) == 1 and blocks[0].get('hash') == bh,
+              blocks)
         print('    ---- API log ----\n      ' + '\n      '.join(alog.splitlines()[-25:]), flush=True)
     s.close()
 
@@ -977,6 +1109,13 @@ try:
           engine_log(vname, 400)), engine_log(vname, 20))
     check('SV2: it keeps its authority key in the config folder, mode 0600',
           sudo('stat', '-c', '%a %u', f'{vd}/conf/sv2_authority.key', check=False).stdout.split() == ['600', '1000'])
+    sv2_port = None
+    if args.api_image:
+        # 3.9.0: watching before the block, to record it (it reads only what ckpool logs after it starts)
+        d = vd                                   # start_api mounts this engine's folders
+        sv2_port = start_api('api-sv2', 3003, api_pw)
+        code, body = http(sv2_port, 'POST', '/api/auth/login', {'password': api_pw})
+        k2 = (body or {}).get('key', '')
     pd = os.path.join(workdir, 'proxy')
     os.makedirs(f'{pd}/conf'); os.makedirs(f'{pd}/logs')
     SV2_USER, PROXY_PORT = ADDR + '.sv2proxy', 3343
@@ -1036,14 +1175,10 @@ try:
               not [k for k in API_FIELDS['share'] if k not in line] and line.get('workername') == SV2_USER
               and str(line.get('createinet', '')).endswith(':3336') and line.get('error') == 'Valid', line)
     sp.close()
-    if args.api_image:
-        d = vd                                   # start_api mounts this engine's folders
-        sv2_port = start_api('api-sv2', 3003, api_pw)
+    if sv2_port:
         code, ports = http(sv2_port, 'GET', '/api/ports')
         check('SV2 API: offers the SV2 port with the engine\'s authority key', code == 200 and akey
               and ports.get('sv2') == '3336' and ports.get('sv2Pubkey') == akey, (code, ports, akey))
-        code, body = http(sv2_port, 'POST', '/api/auth/login', {'password': api_pw})
-        k2 = (body or {}).get('key', '')
         def sees_sv2_worker():
             code, st = http(sv2_port, 'GET', '/api/state', key=k2)
             w = [x for x in (st or {}).get('workers', []) if (x.get('name') or '').endswith('.sv2proxy')]
@@ -1067,6 +1202,20 @@ try:
             ev = None
             print(f'    {e}', flush=True)
         check('SV2 API: tags the worker as SV2, for its crew badge', bool(ev), ev)
+        if pfound:
+            vtip = rpc(A_RPC, 'getbestblockhash')
+            def sv2_block():
+                code, st3 = http(sv2_port, 'GET', '/api/state', key=k2)
+                return [b for b in (st3 or {}).get('blocks') or [] if b.get('height') == height + 1] or None
+            try:
+                vb = wait(sv2_block, 60, 'the SV2 block on the dashboard')[0]
+            except Exception as e:
+                vb = {}
+                print(f'    {e}', flush=True)
+            vlines = [l for l in vlog().splitlines() if 'Solved and confirmed' in l or 'SV2/JD' in l]
+            print(f'    the engine: {vlines[-2:]}', flush=True)
+            check('SV2 API: records the SV2 block: its hash, its finder, protocol SV2',
+                  vb.get('hash') == vtip and vb.get('finder') == SV2_USER and str(vb.get('protocol') or '').startswith('SV2'), vb)
 finally:
     cleanup()
 

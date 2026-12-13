@@ -329,6 +329,9 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
     // stratifier_sv2_submit_share; V1 shares name their own parser. Engines
     // without a createcode leave the field unset.
     if (obj.createcode) c.protocol = obj.createcode === 'stratifier_sv2_submit_share' ? 'sv2' : 'sv1';
+    // v3.9.0: shares near the network difficulty, accepted or not (a stale
+    // block's share is rejected), so a lost block can be put to its miner.
+    noteBlockShare(name, obj.sdiff, state.network && state.network.difficulty);
 
     if (obj.result === true) {
       c.accepted++;
@@ -507,4 +510,29 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
   console.log('[share-watcher] Watching', logDir, 'recursively for .sharelog files (v1.5.13)');
 }
 
-module.exports = { startShareWatcher, findRecentSharelogs };
+// ── v3.9.0: who found a lost block ──────────────────────────────────────────
+// ckpool names the miner of a block it got accepted, but not of one it lost
+// ("Submitted, but had block N rejected"). It does log the winning share's
+// difficulty ("Possible block solve diff %lf"), and that share reaches the
+// share log with its worker and the same difficulty, a poll or two later.
+const BLOCK_SHARES_MAX = 32;
+const blockShares = [];   // { name, sdiff, at }, oldest first
+
+function noteBlockShare(name, sdiff, networkDiff, at = Date.now()) {
+  if (!(typeof sdiff === 'number' && sdiff > 0 && networkDiff > 0 && sdiff >= networkDiff * 0.5)) return;
+  blockShares.push({ name, sdiff, at });
+  if (blockShares.length > BLOCK_SHARES_MAX) blockShares.shift();
+}
+
+// The worker whose share had this difficulty (to the 6 decimals ckpool logs).
+function findShareByDiff(diff, { maxAgeMs = 15 * 60 * 1000, now = Date.now() } = {}) {
+  if (!(diff > 0)) return null;
+  for (let i = blockShares.length - 1; i >= 0; i--) {
+    const s = blockShares[i];
+    if (now - s.at > maxAgeMs) break;
+    if (Math.abs(s.sdiff - diff) <= Math.max(1e-6, diff * 1e-9)) return s.name;
+  }
+  return null;
+}
+
+module.exports = { startShareWatcher, findRecentSharelogs, noteBlockShare, findShareByDiff };

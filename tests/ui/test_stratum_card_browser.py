@@ -23,11 +23,19 @@ port and, since 3.8.8, for one on Stratum V2 (a rental worker name or 1 PH/s
 or more), but never for a home miner on either protocol.
 
 And the header's ZMQ badge (3.8.9): one text per state the API reports.
+
+And found and lost blocks (3.9.0): a lost block shows a red alert at the top
+with what happened and who found it, DISMISS tells the API which one, and it
+stays in Solo Strikes in red; a block ckpool is still retrying shows at once
+and can't be dismissed. Found blocks show their finder and link their hash; a
+block recorded without one (before 3.9.0) links nowhere. A miner's detail
+shows ckpool's 5 min / 1 hour / 24 hours / 7 days averages.
 """
 import argparse
 import functools
 import http.server
 import json
+import re
 import socketserver
 import sys
 import threading
@@ -51,6 +59,7 @@ INIT = ("localStorage.setItem('ss_wizard_completed_v1','true');"
         "localStorage.setItem('ss_lang_v1','en');localStorage.setItem('ss_api_key_v1','test-key');")
 
 failures = []
+POSTS = []   # (path, body) of every POST the page sends
 
 
 def check(name, ok, detail=''):
@@ -89,6 +98,10 @@ def main():
 
         def route(r):
             path = r.request.url.split(f':{port}', 1)[-1].split('?')[0]
+            if r.request.method == 'POST' and path == '/api/block-issues/ack':
+                POSTS.append((path, json.loads(r.request.post_data or 'null')))
+                r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True}))
+                return
             r.fulfill(status=200, content_type='application/json', body=json.dumps(API.get(path, {})))
         ctx.route('**/api/**', route)
         ctx.route('https://cdn.jsdelivr.net/**', lambda r: r.abort())
@@ -222,6 +235,88 @@ def main():
             API['/api/state'] = {'status': 'running'}
         print('the ZMQ badge')
         run(zmq_badge)
+
+        def lost_blocks():
+            now = int(time.time() * 1000)
+            bh = '00000000000000000001b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f607'
+            issue = {'id': 'bi_test1', 'ts': now - 120000, 'ack': False, 'kind': 'rejected', 'height': 979730,
+                     'hash': None, 'reason': 'inconclusive', 'stale': True, 'finder': 'bc1qexample.bitaxe',
+                     'title': 'Block 979,730 lost the race',
+                     'message': 'LoneStrike found block 979,730, but another block at that height reached your node '
+                                'first, so yours did not make the chain (inconclusive).'}
+            API['/api/state'] = {'status': 'running', 'blockSubmit': None, 'blockIssues': [issue], 'blocks': [
+                {'height': 979726, 'hash': bh, 'timestamp': now - 3600000, 'ts': now - 3600000,
+                 'finder': 'bc1qexample.s21', 'protocol': 'SV1', 'reward': 3.15},
+                {'height': 979000, 'hash': None, 'timestamp': now - 86400000}]}     # recorded before 3.9.0
+            POSTS.clear()
+            page.goto(f'http://{HOST}:{port}/')
+            alert = page.locator('.ls-block-alert')
+            alert.wait_for()
+            title = alert.locator('.ls-block-alert-title').text_content().strip()
+            check('a lost block shows the red alert, with its title', title == 'Block 979,730 lost the race', title)
+            check('and what happened', 'reached your node first' in alert.locator('.ls-block-alert-message').text_content())
+            meta = alert.locator('.ls-block-alert-meta').text_content()
+            check('and who found it, and when', 'Found by bitaxe' in meta and '2m ago' in meta, meta)
+            lost = page.locator('.ls-block-lost')
+            check('Solo Strikes lists the lost block in red', lost.count() == 1
+                  and 'Block 979,730 lost the race' in lost.first.text_content(), lost.count())
+            found = page.locator('.ls-block-found')
+            texts = found.all_text_contents()
+            check('found blocks list newest first, with the finder', len(texts) == 2 and '#979,726' in texts[0]
+                  and 's21' in texts[0] and '#979,000' in texts[1], texts)
+            check('a found block links its hash', found.nth(0).locator(f'a[href="https://mempool.space/block/{bh}"]').count() == 1)
+            check('a block recorded without a hash says so and links nowhere',
+                  'hash unknown' in texts[1] and found.nth(1).locator('a').count() == 0, texts[1:])
+            total = page.get_by_text('Solo Strikes').first.text_content()
+            check('the total counts found blocks only', '2 total' in total, total)
+            alert.locator('.ls-block-alert-dismiss').click()
+            page.wait_for_timeout(400)
+            check('DISMISS tells the API which block', POSTS == [('/api/block-issues/ack', {'id': 'bi_test1'})], POSTS)
+            check('and the alert goes', page.locator('.ls-block-alert').count() == 0)
+            check('the lost block stays in Solo Strikes', page.locator('.ls-block-lost').count() == 1)
+
+            API['/api/state'] = {'status': 'running', 'blockIssues': [dict(issue, ack=True)], 'blockSubmit': None}
+            page.goto(f'http://{HOST}:{port}/')
+            page.get_by_text('Stratum Connection').first.wait_for()
+            page.wait_for_timeout(1500)
+            check('once dismissed, no alert on any reload', page.locator('.ls-block-alert').count() == 0)
+
+            API['/api/state'] = {'status': 'running', 'blockIssues': [],
+                                 'blockSubmit': {'status': 'retrying', 'since': now - 30000}}
+            page.goto(f'http://{HOST}:{port}/')
+            alert = page.locator('.ls-block-alert[data-tone="retrying"]')
+            alert.wait_for()
+            text = alert.text_content()
+            check("a block being retried shows at once: the node isn't answering, for how long",
+                  "node isn’t answering" in text and re.search(r'for (29|3\d) s', text), text)
+            check("it can't be dismissed (it ends when ckpool is done)", alert.locator('.ls-block-alert-dismiss').count() == 0)
+            API['/api/state'] = {'status': 'running'}
+        print('found and lost blocks')
+        run(lost_blocks)
+
+        def worker_averages():
+            now = int(time.time() * 1000)
+            API['/api/state'] = {'status': 'running', 'workers': [{
+                'name': 'bc1qexample.avgrig', 'status': 'online', 'hashrate': 1.3e12, 'hashrate5m': 1.234e12,
+                'hashrate1h': 1.2e12, 'hashrate24h': 1.1e12, 'hashrate7d': 0, 'shares': 10, 'rejected': 0,
+                'lastSeen': now - 5000, 'bestshare': 1000}]}
+            page.goto(f'http://{HOST}:{port}/')
+            page.get_by_text('Stratum Connection').first.wait_for()
+            page.wait_for_timeout(1500)
+            page.evaluate("""() => {
+                const tiles = [...document.querySelectorAll('div')].filter(d => d.style.cursor === 'pointer'
+                    && d.textContent.includes('avgrig'));
+                const tile = tiles.find(d => !tiles.some(t => t !== d && d.contains(t)));
+                tile.click();
+            }""")
+            box = page.locator('.ls-worker-averages')
+            box.wait_for()
+            cells = [' '.join(t.split()) for t in box.locator('.ls-worker-avg').all_text_contents()]
+            check("a miner's detail shows ckpool's four averages",
+                  cells == ['5 min1.23 TH/s', '1 hour1.20 TH/s', '24 hours1.10 TH/s', '7 days—'], cells)
+            API['/api/state'] = {'status': 'running'}
+        print("a miner's hashrate averages")
+        run(worker_averages)
 
         check('no page errors', not errors, errors)
         browser.close()

@@ -1,166 +1,485 @@
-// ── Block watcher (v1.5.7+) ─────────────────────────────────────────────────
-// Tails ckpool.log for block-solve events. When your pool finds a block, ckpool
-// writes a distinctive log line. We parse it, append to state.blocks, broadcast
-// a BLOCK_FOUND websocket event, and fire 'block_found' webhooks.
+// ── Block watcher (v3.9.0) ──────────────────────────────────────────────────
 //
-// ckpool-solo writes these patterns (observed from source + community logs):
-//   * "BLOCK ACCEPTED!"       — block accepted by network
-//   * "Block hash: <hex>"     — follows above
-//   * "Block solved"          — variant
-//   * "SOLVED"                — short variant
-//   * "block .*? solved"      — yet another variant
+// Tails ckpool.log for what happens to a block-winning share. A block the node
+// accepts goes into state.blocks, with a BLOCK_FOUND websocket event and the
+// block_found webhook, as before. Since 3.9.0 a block that is lost goes into
+// state.blockIssues, with a red alert on the dashboard and the block_rejected
+// webhook: one the node rejected, one no node answered for, or a winning share
+// ckpool would not submit. Before 3.9.0 a lost block left no trace in
+// LoneStrike at all. While ckpool retries a block its node isn't answering,
+// state.blockSubmit says so (it keeps trying for 5 minutes).
 //
-// We match any of the above, then capture the hash from the nearest
-// "Block hash:" line. Height is fetched from state.network.height at the
-// moment of the event.
+// The messages, verbatim from the LoneStrike engine's source (ckpool c6650dd
+// with the LoneStrike patches):
+//
+//   stratifier.c  "Possible %sblock solve diff %lf !"          a share met the network target
+//                 "Not submitting block solve with out of range ntime %u vs workbase %u !"
+//                 "Solved and confirmed block %d by %s%s"     accepted (" on SV1" / " on SV2")
+//                 "Solved and confirmed block!"                accepted, no worker known
+//                 "Block solved after %.0lf shares at %.1f%% diff"   ckpool's own effort
+//                 "Submitted, but had block %d rejected"       lost
+//                 "Hash for forced possibly stale block, height %d confirms block was %s"
+//                 "Saved unsubmitted block %d %s to %s"        no node answered; ckpool kept the hex
+//                 "Mining IPC rejected block %d: %s %s"        "Failed to submit block %d on the mining IPC"
+//                 "Block %d solved by %s accepted on SV2/JD"   "Block %d solved (SV2/JD) accepted"
+//                 "SV2/JD block hash %s network_diff %.1f"
+//                 "SV2/JD block submit rejected/error height %d hash %s by %s"
+//   bitcoin.c     "SUBMIT BLOCK RETURNED: %s"                  the node's reason ("duplicate" = accepted)
+//                 "BLOCK ACCEPTED!"
+//   generator.c   "No bitcoind answered block submission, retrying in %d seconds"
+//                 "FAILED TO SUBMIT BLOCK: no bitcoind answered for %d seconds"
+//
+// Before 3.9.0 this watched for "BLOCK ACCEPTED!" and took the hash from a
+// "Block hash:" line ckpool never writes, so a found block was saved with no
+// hash, the height of the last node poll and no finder. ckpool still logs no
+// hash for a V1 or SV2 block, so it comes from the node: the hash at the
+// logged height, checked against the coinbase, which also gives the reward.
+
+'use strict';
 
 const fs = require('fs');
 const path = require('path');
 
-function startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir }) {
-  const logPath = path.join(logDir, 'ckpool.log');
-  if (!fs.existsSync(logPath)) {
-    console.warn('[block-watcher] ckpool.log not found at', logPath);
-    return;
+const HEX64 = '([0-9a-fA-F]{64})';
+const PATTERNS = [
+  ['possible', /Possible (stale share )?block solve diff ([0-9.]+) !/,
+    m => ({ stale: !!m[1], diff: Number(m[2]) })],
+  ['ntime', /Not submitting block solve with out of range ntime (\d+) vs workbase (\d+) !/,
+    m => ({ ntime: Number(m[1]), workbaseNtime: Number(m[2]) })],
+  ['returned', /SUBMIT BLOCK RETURNED: (.*)$/, m => ({ reason: m[1].trim() })],
+  ['noAnswer', /No bitcoind answered block submission, retrying in (\d+) seconds/,
+    m => ({ retryIn: Number(m[1]) })],
+  ['failed', /FAILED TO SUBMIT BLOCK: no bitcoind answered for (\d+) seconds/, m => ({ secs: Number(m[1]) })],
+  ['saved', new RegExp(`Saved unsubmitted block (\\d+) ${HEX64} to (\\S+)`),
+    m => ({ height: Number(m[1]), hash: m[2].toLowerCase(), file: m[3] })],
+  ['ipcRejected', /Mining IPC rejected block (\d+): (\S*) ?(.*)$/,
+    m => ({ height: Number(m[1]), reason: m[2], debug: m[3].trim() })],
+  ['ipcFailed', /Failed to submit block (\d+) on the mining IPC/, m => ({ height: Number(m[1]) })],
+  ['forced', /Hash for forced possibly stale block, height (\d+) confirms block was (ACCEPTED|REJECTED)/,
+    m => ({ height: Number(m[1]), accepted: m[2] === 'ACCEPTED' })],
+  ['accepted', /BLOCK ACCEPTED!/, () => ({})],
+  ['solved', /Solved and confirmed block (\d+) by (.+?)(?: on (SV1|SV2))?$/,
+    m => ({ height: Number(m[1]), worker: m[2], protocol: m[3] || null })],
+  ['solved', /Solved and confirmed block!$/, () => ({ height: null, worker: null, protocol: null })],
+  ['effort', /Block solved after ([0-9.]+) shares at ([0-9.]+)% diff/,
+    m => ({ shares: Number(m[1]), pct: Number(m[2]) })],
+  ['rejected', /Submitted, but had block (\d+) rejected/, m => ({ height: Number(m[1]) })],
+  ['jdSolved', /Block (\d+) solved by (.+) accepted on SV2\/JD$/, m => ({ height: Number(m[1]), worker: m[2] })],
+  ['jdSolved', /Block (\d+) solved \(SV2\/JD\) accepted$/, m => ({ height: Number(m[1]), worker: null })],
+  ['jdHash', new RegExp(`SV2/JD block hash ${HEX64} network_diff`), m => ({ hash: m[1].toLowerCase() })],
+  ['jdRejected', new RegExp(`SV2/JD block submit rejected/error height (\\d+) hash ${HEX64} by (.+)$`),
+    m => ({ height: Number(m[1]), hash: m[2].toLowerCase(), worker: m[3] === '(unknown)' ? null : m[3] })],
+];
+
+// One ckpool.log line ("[2026-12-13 17:05:12.345] <message>") → an event, or null.
+function parseLine(raw) {
+  const line = String(raw == null ? '' : raw).trim();
+  if (!line) return null;
+  for (const [type, re, fields] of PATTERNS) {
+    const m = line.match(re);
+    if (m) return { type, ...fields(m) };
+  }
+  return null;
+}
+
+const SUB_MAX_AGE_MS = 10 * 60 * 1000;  // ckpool retries one submission for 5 minutes
+const DEDUP_MS = 10 * 60 * 1000;        // the same block logged twice within this is one block
+const EFFORT_MATCH_MS = 30 * 1000;      // ckpool's effort line belongs to a solve this close
+const JD_HASH_WAIT_MS = 5000;           // its hash line follows an SV2/JD solve at once
+const FINDER_WAITS_MS = [0, 3000, 6000]; // the share log trails ckpool.log by a poll or two
+const MAX_ISSUES = 50;
+
+// What the dashboard and webhooks say about a lost block.
+function issueText(i) {
+  const at = Number.isFinite(i.height) ? `block ${Number(i.height).toLocaleString('en-US')}` : 'a block';
+  const At = at[0].toUpperCase() + at.slice(1);
+  if (i.kind === 'not-submitted') {
+    return { title: 'Block-winning share not submitted',
+      message: 'A miner found a block-winning share, but its time (ntime) was out of range, so ckpool did '
+        + 'not submit it. Check that miner\'s clock and firmware.' };
+  }
+  if (i.kind === 'unsubmitted') {
+    return { title: `${At} was not submitted`,
+      message: `LoneStrike found ${at}, but your Bitcoin node did not answer for ${i.noAnswerSecs || 300} seconds, `
+        + 'so it never reached the network.'
+        + (i.savedFile ? ` ckpool saved it as ${i.savedFile} in its log folder.` : '') };
+  }
+  if (i.stale) {
+    return { title: `${At} lost the race`,
+      message: `LoneStrike found ${at}, but another block at that height reached your node first, `
+        + `so yours did not make the chain${i.reason ? ` (${i.reason})` : ''}.` };
+  }
+  return { title: `${At} was rejected`,
+    message: `LoneStrike found ${at}, but your Bitcoin node rejected it${i.reason ? `: ${i.reason}` : ''}.` };
+}
+
+// The hash, reward and difficulty of a block the node accepted. Without a hash
+// it is the node's block at that height, which is ours: ckpool logs "Solved and
+// confirmed" only after the node accepted it. `verified` says whether the
+// coinbase carries the pool's signature.
+function makeLookupBlock(rpc, signature) {
+  const sig = signature ? Buffer.from(String(signature), 'utf8').toString('hex') : '';
+  return async function lookupBlock({ height, hash }) {
+    let h = hash;
+    if (!h) {
+      const at = Number.isFinite(height) ? height : await rpc('getblockcount');
+      h = await rpc('getblockhash', [at]);
+    }
+    const blk = await rpc('getblock', [h, 1], 30000);
+    const out = { hash: h, height: blk.height, time: blk.time * 1000, difficulty: blk.difficulty,
+                  reward: null, verified: null };
+    try {
+      const cb = await rpc('getrawtransaction', [blk.tx[0], true, h], 15000);
+      out.reward = +cb.vout.reduce((a, o) => a + (Number(o.value) || 0), 0).toFixed(8);
+      const script = cb.vin && cb.vin[0] && cb.vin[0].coinbase;
+      if (sig && typeof script === 'string') out.verified = script.toLowerCase().includes(sig);
+    } catch (e) {
+      console.warn('[block-watcher] coinbase lookup failed:', e.message);
+    }
+    return out;
+  };
+}
+
+// The block logic, apart from the file: events in, state and hooks out.
+function createBlockTracker(deps) {
+  const { state } = deps;
+  const now = deps.now || (() => Date.now());
+  const sleep = deps.sleep || (ms => new Promise(r => setTimeout(r, ms)));
+  const broadcast = deps.broadcast || (() => {});
+  const fireHooks = deps.fireHooks || (() => {});
+  const savePersist = deps.savePersist || (() => {});
+  const lookupBlock = deps.lookupBlock || (async () => null);
+  const findFinder = deps.findFinder || (() => null);
+
+  let sub = null;         // the submission in progress
+  let jd = null;          // an SV2/JD solve waiting for its hash line
+  let lastEffort = null;  // ckpool's "Block solved after …" figures
+  const recent = new Map(); // block keys being or just recorded → when
+  const inflight = new Set();
+
+  const track = (p) => { inflight.add(p); p.finally(() => inflight.delete(p)); return p; };
+  const save = () => {
+    try {
+      savePersist({ blocks: state.blocks, blockIssues: state.blockIssues, snapshots: state.snapshots,
+                    closestCalls: state.closestCalls });
+    } catch {}
+  };
+  const seen = (key) => {
+    const t = now();
+    for (const [k, at] of recent) if (t - at > DEDUP_MS) recent.delete(k);
+    if (recent.has(key)) return true;
+    recent.set(key, t);
+    return false;
+  };
+  const setLive = (v) => { state.blockSubmit = v; };
+
+  function current() {
+    if (sub && now() - sub.startedAt > SUB_MAX_AGE_MS) sub = null;
+    if (!sub) {
+      sub = { startedAt: now(), diff: null, stale: false, reasons: [], height: null, hash: null, file: null,
+              noAnswerAt: null, failedSecs: null, forced: null, accepted: false };
+    }
+    return sub;
+  }
+  function finish() {
+    const s = sub || current();
+    sub = null;
+    setLive(null);
+    return s;
   }
 
-  let lastSize = 0;
-  let pendingHash = null;
-  let pendingHeight = null;
+  // ── found ──────────────────────────────────────────────────────────────────
+  function found(f) {
+    const key = f.hash ? `hash:${f.hash}` : `height:${f.height}`;
+    if (seen(key)) return;
+    track((async () => {
+      let info = null;
+      try { info = await lookupBlock({ height: f.height, hash: f.hash }); }
+      catch (e) { console.warn('[block-watcher] block lookup failed:', e.message); }
+      record(f, info);
+    })());
+  }
 
-  try {
-    lastSize = fs.statSync(logPath).size;
-  } catch {}
-
-  function handleBlockFound({ hash, height }) {
-    // v1.12.0: block effort / luck. ckpool tells us a block was solved but not
-    // how hard it was to find. Effort% = (shares submitted this round) /
-    // (shares expected for the network difficulty). <100% = lucky, >100% =
-    // unlucky. We approximate round shares from the accepted-share counter's
-    // delta since the previous block, and expected shares ≈ network difficulty
-    // (the average number of diff-1 shares to find a block at that difficulty).
-    const netDiff = state.network?.difficulty || 0;
-    const acceptedNow = state.shares?.accepted || 0;
-    const sharesThisRound = Math.max(0, acceptedNow - (state._sharesAtLastBlock || 0));
-    let effortPct = null;
-    if (netDiff > 0 && sharesThisRound > 0) {
-      effortPct = +((sharesThisRound / netDiff) * 100).toFixed(1);
+  function record(f, info) {
+    const t = now();
+    const height = (info && Number.isFinite(info.height)) ? info.height
+      : (Number.isFinite(f.height) ? f.height : (state.network && state.network.height) || 0);
+    // A hash whose coinbase isn't ours would point at someone else's block.
+    const hash = f.hash || (info && info.verified !== false ? info.hash : null) || null;
+    const dup = (state.blocks || []).find(b => (hash && b.hash === hash)
+      || (height && b.height === height && Math.abs(t - (b.timestamp || b.ts || 0)) < DEDUP_MS));
+    if (dup) {
+      if (hash && !dup.hash) { dup.hash = hash; save(); }
+      return;
     }
+    const netDiff = (state.network && state.network.difficulty) || 0;
+    // Effort: ckpool's own count of the round (it restarts it at every solve),
+    // else the share counter's rise since the last block.
+    let sharesThisRound, effortPct, effortSource;
+    if (lastEffort && Math.abs(lastEffort.at - t) < EFFORT_MATCH_MS) {
+      sharesThisRound = lastEffort.shares;
+      effortPct = lastEffort.pct;
+      effortSource = 'ckpool';
+      lastEffort = null;
+    } else {
+      const acceptedNow = (state.shares && state.shares.accepted) || 0;
+      sharesThisRound = Math.max(0, acceptedNow - (state._sharesAtLastBlock || 0));
+      effortPct = netDiff > 0 && sharesThisRound > 0 ? +((sharesThisRound / netDiff) * 100).toFixed(1) : null;
+      effortSource = 'estimate';
+    }
+    const reward = info && Number.isFinite(info.reward) ? info.reward
+      : 3.125 + ((state.mempool && state.mempool.totalFeesBtc) || 0);
     const block = {
-      hash: hash || null,
-      height: height || state.network?.height || 0,
-      timestamp: Date.now(),
+      hash,
+      height,
+      timestamp: t,
+      ts: t,
       miner: 'SoloStrike',
       minerAlias: null,
-      difficulty: netDiff,
-      reward: (3.125 + (state.mempool?.totalFeesBtc || 0)),
-      // v1.12.0 effort/luck fields
+      finder: f.worker || null,
+      protocol: f.protocol || null,
+      difficulty: (info && info.difficulty) || netDiff,
+      reward,
+      rewardSource: info && Number.isFinite(info.reward) ? 'coinbase' : 'estimate',
+      verified: info ? info.verified : null,
+      shareDiff: Number.isFinite(f.diff) ? f.diff : null,
       sharesThisRound,
       effortPct,
-          };
-          // Dedup (v3.7.10): ckpool logs one solve more than once ("BLOCK ACCEPTED!",
-          // then "Block solved after …"), and the hash isn't always known yet,
-          // so the hash alone let a second entry (and a second block webhook)
-          // through. One block per hash, or per height within 10 minutes.
-          const dup = (state.blocks || []).find(b => (block.hash && b.hash === block.hash)
-            || (b.height === block.height && Math.abs(block.timestamp - (b.timestamp || 0)) < 600e3));
-          if (dup) {
-            if (block.hash && !dup.hash) dup.hash = block.hash;
-            return;
-          }
-          console.log('[block-watcher] 🎉 BLOCK FOUND:', block.height, block.hash || '(hash pending)');
-
+      effortSource,
+    };
+    console.log('[block-watcher] 🎉 BLOCK FOUND:', block.height, block.hash || '(no hash)',
+                'by', block.finder || '(unknown)');
     state.blocks = [block, ...(state.blocks || [])].slice(0, 1000);
-    // v1.12.0: reset the round baseline so the NEXT block's effort measures
-    // only shares since this solve.
-    state._sharesAtLastBlock = acceptedNow;
-    // Append to the block-effort history ring (persisted by snapshots.js).
+    // ckpool restarts its share count at every solve
+    state._sharesAtLastBlock = 0;
     if (!Array.isArray(state.blockEffortHistory)) state.blockEffortHistory = [];
-    state.blockEffortHistory.unshift({
-      height: block.height,
-      ts: block.timestamp,
-      effortPct,
-      sharesThisRound,
-      difficulty: netDiff,
-    });
+    state.blockEffortHistory.unshift({ height: block.height, ts: t, effortPct, sharesThisRound, difficulty: block.difficulty });
     state.blockEffortHistory = state.blockEffortHistory.slice(0, 200);
     try { broadcast({ type: 'BLOCK_FOUND', data: block }); } catch {}
     try { fireHooks('block_found', { block }); } catch {}
-    try {
-      savePersist({
-        closestCalls: state.closestCalls,
-        blocks: state.blocks,
-        snapshots: state.snapshots,
-        webhooks: state.webhooks,
-      });
-    } catch {}
+    save();
   }
 
-  function processChunk(chunk) {
-    const lines = chunk.split(/\r?\n/);
-    for (const raw of lines) {
-      if (!raw) continue;
-      const line = raw.trim();
+  // ckpool's effort line came after the block was recorded (a poll split them).
+  function patchEffort() {
+    const b = state.blocks && state.blocks[0];
+    if (!b || b.effortSource === 'ckpool' || !lastEffort) return;
+    if (Math.abs(lastEffort.at - (b.timestamp || 0)) >= EFFORT_MATCH_MS) return;
+    b.sharesThisRound = lastEffort.shares;
+    b.effortPct = lastEffort.pct;
+    b.effortSource = 'ckpool';
+    const fix = (e) => { if (e && e.height === b.height) { e.effortPct = b.effortPct; e.sharesThisRound = b.sharesThisRound; } };
+    (state.blockEffortHistory || []).forEach(fix);
+    ((state.snapshots && state.snapshots.blockEffort) || []).forEach(fix);
+    lastEffort = null;
+    save();
+  }
 
-      // Capture hash/height proactively from context
-      const hashMatch = line.match(/Block hash[:\s]+([0-9a-fA-F]{64})/i);
-      if (hashMatch) {
-        pendingHash = hashMatch[1].toLowerCase();
-        continue;
+  // ── lost ───────────────────────────────────────────────────────────────────
+  function lose(p) {
+    if (Number.isFinite(p.height) && seen(`issue:${p.kind}:${p.height}`)) return;
+    const issue = {
+      id: `bi_${now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+      ts: now(),
+      ack: false,
+      kind: p.kind,
+      height: Number.isFinite(p.height) ? p.height : null,
+      hash: p.hash || null,
+      reason: p.reason || null,
+      stale: !!p.stale,
+      noAnswerSecs: p.noAnswerSecs || null,
+      savedFile: p.savedFile || null,
+      finder: p.finder || null,
+      protocol: p.protocol || null,
+      shareDiff: Number.isFinite(p.diff) ? p.diff : null,
+    };
+    Object.assign(issue, issueText(issue));
+    console.warn(`[block-watcher] ⚠ ${issue.title}: ${issue.message}`);
+    state.blockIssues = [issue, ...(state.blockIssues || [])].slice(0, MAX_ISSUES);
+    save();
+    track((async () => {
+      // ckpool doesn't name the miner of a lost V1/SV2 block; its share does.
+      if (!issue.finder && issue.shareDiff) {
+        for (const ms of FINDER_WAITS_MS) {
+          if (ms) await sleep(ms);
+          const name = findFinder(issue.shareDiff);
+          if (name) { issue.finder = name; save(); break; }
+        }
       }
-      const heightMatch = line.match(/height[:\s]+(\d+)/i);
-      if (heightMatch) {
-        pendingHeight = parseInt(heightMatch[1], 10);
-      }
+      try { fireHooks('block_rejected', { issue }); } catch {}
+    })());
+  }
 
-      // Trigger on any of these event patterns
-      const solved =
-        /BLOCK ACCEPTED!/i.test(line) ||
-        /Block solved/i.test(line) ||
-        /\bSOLVED\b/.test(line) ||
-        /block .*? solved/i.test(line);
+  function lostFrom(s, height) {
+    const reason = s.reasons.length ? s.reasons[s.reasons.length - 1] : null;
+    const h = Number.isFinite(height) ? height : s.height;
+    if (s.failedSecs != null) {
+      return { kind: 'unsubmitted', height: h, hash: s.hash, noAnswerSecs: s.failedSecs, savedFile: s.file,
+               diff: s.diff, reason };
+    }
+    return { kind: 'rejected', height: h, hash: s.hash, reason, diff: s.diff,
+             stale: s.stale || reason === 'inconclusive' };
+  }
 
-      if (solved) {
-        const capturedHash = pendingHash;
-        const capturedHeight = pendingHeight;
-        // 500ms debounce to capture any follow-up "Block hash:" line
-        setTimeout(() => {
-          handleBlockFound({
-            hash: capturedHash || pendingHash,
-            height: capturedHeight || pendingHeight,
-          });
-          pendingHash = null;
-          pendingHeight = null;
-        }, 500);
+  // ── events ─────────────────────────────────────────────────────────────────
+  function handle(ev) {
+    if (!ev) return;
+    switch (ev.type) {
+      case 'possible': {
+        sub = null;
+        const s = current();
+        s.diff = ev.diff;
+        s.stale = ev.stale;
+        return;
       }
+      case 'ntime':
+        lose({ kind: 'not-submitted', reason: 'ntime out of range' });
+        return;
+      case 'returned':
+        if (ev.reason && ev.reason !== 'duplicate') current().reasons.push(ev.reason);
+        return;
+      case 'ipcRejected': {
+        const s = current();
+        s.height = ev.height;
+        if (ev.reason && ev.reason !== 'duplicate') s.reasons.push(ev.reason);
+        return;
+      }
+      case 'ipcFailed':
+        current().height = ev.height;
+        return;
+      case 'noAnswer': {
+        const s = current();
+        if (!s.noAnswerAt) {
+          s.noAnswerAt = now();
+          setLive({ status: 'retrying', since: s.noAnswerAt, shareDiff: s.diff });
+        }
+        return;
+      }
+      case 'failed':
+        current().failedSecs = ev.secs;
+        return;
+      case 'saved': {
+        const s = current();
+        if (ev.height) s.height = ev.height;
+        s.hash = ev.hash;
+        s.file = path.basename(ev.file);
+        return;
+      }
+      case 'forced': {
+        const s = current();
+        s.height = ev.height;
+        s.forced = ev.accepted;
+        return;
+      }
+      case 'accepted':
+        current().accepted = true;
+        return;
+      case 'solved': {
+        const s = finish();
+        found({ height: Number.isFinite(ev.height) ? ev.height : s.height, worker: ev.worker,
+                protocol: ev.protocol, diff: s.diff });
+        return;
+      }
+      case 'effort':
+        lastEffort = { shares: ev.shares, pct: ev.pct, at: now() };
+        patchEffort();
+        return;
+      case 'rejected':
+        lose(lostFrom(finish(), ev.height));
+        return;
+      case 'jdSolved': {
+        const s = finish();
+        jd = { height: ev.height, worker: ev.worker, at: now(), diff: s.diff };
+        return;
+      }
+      case 'jdHash':
+        if (jd) {
+          const j = jd;
+          jd = null;
+          found({ height: j.height, worker: j.worker, protocol: 'SV2/JD', hash: ev.hash, diff: j.diff });
+        }
+        return;
+      case 'jdRejected':
+        lose({ ...lostFrom(finish(), ev.height), hash: ev.hash, finder: ev.worker, protocol: 'SV2/JD' });
+        return;
+      default:
     }
   }
 
+  // An SV2/JD solve whose hash line never came: look it up by height.
   function tick() {
-    fs.stat(logPath, (err, stats) => {
-      if (err) return;
-      if (stats.size < lastSize) {
-        // log rotated
-        lastSize = 0;
-      }
-      if (stats.size <= lastSize) return;
-      const stream = fs.createReadStream(logPath, {
-        start: lastSize,
-        end: stats.size,
-        encoding: 'utf8',
-      });
+    if (jd && now() - jd.at > JD_HASH_WAIT_MS) {
+      const j = jd;
+      jd = null;
+      found({ height: j.height, worker: j.worker, protocol: 'SV2/JD', diff: j.diff });
+    }
+  }
+
+  return {
+    handleLine: (line) => handle(parseLine(line)),
+    handle,
+    tick,
+    settled: async () => { while (inflight.size) await Promise.all([...inflight]); },
+  };
+}
+
+function startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir, lookupBlock, findFinder,
+                             pollMs = 2000 }) {
+  const logPath = path.join(logDir, 'ckpool.log');
+  if (!Array.isArray(state.blockIssues)) state.blockIssues = [];
+  if (state.blockSubmit === undefined) state.blockSubmit = null;
+  const tracker = createBlockTracker({ state, broadcast, fireHooks, savePersist, lookupBlock, findFinder });
+
+  // Start at the end: what ckpool logged before this start is already recorded.
+  // A log that only appears later is read from its start.
+  let offset = null;
+  let missing = false;
+  let partial = '';
+  let busy = false;
+
+  function readFrom(start, end) {
+    return new Promise((resolve) => {
       let buf = '';
+      const stream = fs.createReadStream(logPath, { start, end: end - 1, encoding: 'utf8' });
       stream.on('data', (d) => { buf += d; });
-      stream.on('end', () => {
-        processChunk(buf);
-        lastSize = stats.size;
-      });
-      stream.on('error', () => {});
+      stream.on('end', () => resolve(buf));
+      stream.on('error', () => resolve(null));
     });
   }
 
-  setInterval(tick, 2000);
-  console.log('[block-watcher] Watching', logPath, 'for block-solve events');
+  async function tick() {
+    tracker.tick();
+    if (busy) return;
+    busy = true;
+    try {
+      let size;
+      try { size = fs.statSync(logPath).size; }
+      catch { missing = true; return; }      // not there yet: wait for ckpool to create it
+      if (offset === null) {
+        offset = missing ? 0 : size;
+        console.log('[block-watcher] Watching', logPath, 'for block solves');
+        if (offset === size) return;
+      }
+      if (size < offset) { offset = 0; partial = ''; }   // truncated or replaced
+      if (size === offset) return;
+      const chunk = await readFrom(offset, size);
+      if (chunk === null) return;
+      offset = size;
+      const lines = (partial + chunk).split(/\r?\n/);
+      partial = lines.pop();                 // a line ckpool is still writing
+      for (const line of lines) {
+        try { tracker.handleLine(line); }
+        catch (e) { console.warn('[block-watcher] line failed:', e.message); }
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  if (!fs.existsSync(logPath)) console.warn('[block-watcher] waiting for', logPath);
+  tick();
+  setInterval(tick, pollMs);
+  return tracker;
 }
 
-module.exports = { startBlockWatcher };
+module.exports = { startBlockWatcher, createBlockTracker, parseLine, issueText, makeLookupBlock };

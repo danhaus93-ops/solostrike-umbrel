@@ -26,6 +26,7 @@ import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
 import { isRentalWorker } from './rental.js';
 import { zmqBadge } from './zmqBadge.js';
+import { blockAlertFor, blockFeedRows, linkableHash, celebrationStep } from './blockIssues.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -1930,6 +1931,76 @@ function HotMinerBanner({ workers, aliases }) {
             ))}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// ── Lost-block alert (v3.9.0) ────────────────────────────────────────────────
+// Red, at the top, in every layout: a block ckpool is still trying to submit
+// to a node that isn't answering, or a block that was lost (rejected by the
+// node, never submitted). Before 3.9.0 a lost block showed nothing at all.
+// DISMISS marks it seen on the API, so it clears on every device; the block
+// stays in Solo Strikes, in red.
+function BlockIssueBanner({ tt = (x) => x, poolState, aliases }) {
+  const [, setTick] = useState(0);
+  const [dismissed, setDismissed] = useState(() => new Set());
+  const [err, setErr] = useState('');
+  const note = blockAlertFor(poolState);
+  const retrying = note && note.tone === 'retrying';
+  useEffect(() => {
+    if (!retrying) return undefined;
+    const t = setInterval(() => setTick(x => x + 1), 1000);
+    return () => clearInterval(t);
+  }, [retrying]);
+  if (!note || (note.id && dismissed.has(note.id))) return null;
+  const dismiss = async () => {
+    const id = note.id;
+    setErr('');
+    setDismissed(prev => new Set(prev).add(id));
+    try {
+      const r = await fetch('/api/block-issues/ack', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id }) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    } catch (e) {
+      setDismissed(prev => { const n = new Set(prev); n.delete(id); return n; });
+      setErr(`${tt('Could not dismiss')}: ${e.message}`);
+    }
+  };
+  return (
+    <div className="ls-block-alert" role="alert" data-tone={note.tone} style={{
+      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem)', left:'0.75rem', right:'0.75rem',
+      zIndex:245, pointerEvents:'auto',
+    }}>
+      <div style={{
+        background:'rgba(48,10,10,0.97)', border:'1px solid var(--red)', borderRadius:6,
+        boxShadow:'0 0 22px rgba(255,59,59,0.45)', padding:'0.65rem 0.8rem',
+      }}>
+        <div style={{display:'flex', alignItems:'flex-start', gap:'0.6rem'}}>
+          <span style={{fontSize:18, lineHeight:1.2, flexShrink:0}}>{retrying ? '⏳' : '🚨'}</span>
+          <div style={{flex:1, minWidth:0}}>
+            <div className="ls-block-alert-title" style={{fontFamily:'var(--fd)', fontSize:'0.66rem', letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--red)', fontWeight:700, animation: retrying ? 'pulse 1.6s ease-in-out infinite' : 'none', willChange: retrying ? 'opacity' : 'auto'}}>
+              {note.title}
+            </div>
+            <div className="ls-block-alert-message" style={{fontFamily:'var(--fm)', fontSize:'0.68rem', color:'var(--text-1)', marginTop:4, lineHeight:1.5}}>
+              {note.message}
+            </div>
+            {(note.finder || (!retrying && note.ts) || note.more > 0) && (
+              <div className="ls-block-alert-meta" style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-2)', marginTop:4}}>
+                {[note.finder && `${tt('Found by')} ${displayName(note.finder, aliases)}`,
+                  !retrying && note.ts && timeAgo(note.ts),
+                  note.more > 0 && `+${note.more} ${tt('more in Solo Strikes')}`].filter(Boolean).join(' · ')}
+              </div>
+            )}
+            {err && <div style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--amber)', marginTop:4}}>⚠ {err}</div>}
+          </div>
+          {note.id && (
+            <button onClick={dismiss} className="ls-block-alert-dismiss"
+                    style={{background:'transparent', border:'1px solid rgba(255,59,59,0.5)', color:'var(--text-1)', cursor:'pointer',
+                            fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', padding:'4px 8px', flexShrink:0}}>
+              {tt('DISMISS')}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -7177,28 +7248,53 @@ function TopFindersPanel({ tt = (x) => x, topFinders, netBlocks, compact = false
 }
 
 // ── Block feed (our strikes) ──────────────────────────────────────────────────
-function BlockFeed({ tt = (x) => x, blocks, blockAlert, compact = false }) {
+// v3.9.0: lost blocks (rejected, never submitted) show here in red, below
+// the count of the ones the network took. Found blocks show who found them;
+// a block without a hash (recorded before 3.9.0) gets no explorer link.
+function BlockFeed({ tt = (x) => x, blocks, issues, aliases, blockAlert, compact = false }) {
+  const rows = blockFeedRows(blocks, issues);
+  const total = (blocks||[]).length;
+  const newestFound = rows.find(r => r.kind === 'found');
   const inner = (
     <>
       <div style={{...cardTitle,display:'flex',justifyContent:'space-between',alignItems:'center', color:'var(--amber)', marginBottom: compact ? '0.4rem' : undefined}}>
-        <span>▸ Solo Strikes — {(blocks||[]).length} total</span>
-        {(blocks||[]).length>0 && <a href="/api/export/blocks.csv" download style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.1em',color:'var(--cyan)',textDecoration:'none',padding:'4px 8px',marginRight:'14px',whiteSpace:'nowrap'}}>{tt('⬇ CSV')}</a>}
+        <span>▸ Solo Strikes — {total} total</span>
+        {total>0 && <a href="/api/export/blocks.csv" download style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.1em',color:'var(--cyan)',textDecoration:'none',padding:'4px 8px',marginRight:'14px',whiteSpace:'nowrap'}}>{tt('⬇ CSV')}</a>}
       </div>
-      {!(blocks||[]).length?(
+      {!rows.length?(
         <div style={{textAlign:'center',padding: compact ? '0.9rem' : '1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)'}}>{tt('No block hit yet.')}<br/><span style={{color:'var(--amber)',fontSize:'0.68rem',display:'inline-flex',alignItems:'center',gap:4}}>{tt('Keep mining')} <img src="/pickaxe-icon.png" alt="⛏" draggable={false} style={{width:'0.9rem',height:'0.9rem',objectFit:'contain',verticalAlign:'middle'}}/></span></div>
       ):(
         <div style={{display:'flex',flexDirection:'column',gap:'0.4rem',maxHeight: compact ? 140 : 240,overflowY:'auto'}}>
-          {blocks.map((b,i)=>(
-            <div key={b.hash} style={{display:'flex',alignItems:'center',gap:'0.75rem',padding: compact ? '0.5rem 0.75rem' : '0.7rem 1rem',background:'var(--bg-raised)',border:`1px solid ${blockAlert&&i===0?'var(--green)':'rgba(57,255,106,0.15)'}`,animation:blockAlert&&i===0?'blockBoom 0.6s ease':'none', minWidth:0}}>
-              <span style={{fontSize:16, flexShrink:0}}>💎</span>
-              <div style={{flex:1,minWidth:0}}>
-                <div style={{fontFamily:'var(--fd)',fontSize: compact ? '0.78rem' : '0.88rem',fontWeight:600,color:'var(--green)'}}>#{fmtNum(b.height)}</div>
-                <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{b.hash?.slice(0,24)}…</div>
+          {rows.map(r => {
+            if (r.kind === 'lost') {
+              const i = r.issue;
+              return (
+                <div key={r.key} className="ls-block-lost" style={{display:'flex',alignItems:'center',gap:'0.75rem',padding: compact ? '0.5rem 0.75rem' : '0.7rem 1rem',background:'rgba(255,59,59,0.06)',border:'1px solid rgba(255,59,59,0.45)', minWidth:0}}>
+                  <span style={{fontSize:14, flexShrink:0, color:'var(--red)'}}>✕</span>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontFamily:'var(--fd)',fontSize: compact ? '0.72rem' : '0.8rem',fontWeight:600,color:'var(--red)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{i.title}</div>
+                    <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
+                      {i.finder ? `${displayName(i.finder, aliases)} · ` : ''}{i.reason || (i.kind === 'unsubmitted' ? tt('node did not answer') : tt('lost'))}
+                    </div>
+                  </div>
+                  <span style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',flexShrink:0}}>{r.ts ? timeAgo(r.ts) : ''}</span>
+                </div>
+              );
+            }
+            const b = r.block;
+            const hot = blockAlert && newestFound && r.key === newestFound.key;
+            return (
+              <div key={r.key} className="ls-block-found" style={{display:'flex',alignItems:'center',gap:'0.75rem',padding: compact ? '0.5rem 0.75rem' : '0.7rem 1rem',background:'var(--bg-raised)',border:`1px solid ${hot?'var(--green)':'rgba(57,255,106,0.15)'}`,animation:hot?'blockBoom 0.6s ease':'none', minWidth:0}}>
+                <span style={{fontSize:16, flexShrink:0}}>💎</span>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontFamily:'var(--fd)',fontSize: compact ? '0.78rem' : '0.88rem',fontWeight:600,color:'var(--green)'}}>#{fmtNum(b.height)}{b.finder && <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',fontWeight:400,color:'var(--text-2)',marginLeft:6}}>{displayName(b.finder, aliases)}</span>}</div>
+                  <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{linkableHash(b.hash) ? `${b.hash.slice(0,24)}…` : tt('hash unknown')}</div>
+                </div>
+                <span style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',flexShrink:0}}>{r.ts ? timeAgo(r.ts) : ''}</span>
+                {linkableHash(b.hash) && <a href={`https://mempool.space/block/${b.hash}`} target="_blank" rel="noopener noreferrer" style={{color:'var(--text-2)',fontSize:12, flexShrink:0}}>↗</a>}
               </div>
-              <span style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',flexShrink:0}}>{timeAgo(b.ts)}</span>
-              <a href={`https://mempool.space/block/${b.hash}`} target="_blank" rel="noopener noreferrer" style={{color:'var(--text-2)',fontSize:12, flexShrink:0}}>↗</a>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </>
@@ -12433,7 +12529,7 @@ PulsePanel.displayName = "PulsePanel";
 // Stacks Claim Jumpers (top — pool find counts) with Gold Strikes (bottom —
 // our own found blocks). Both sections render compact (no outer card wrapper,
 // smaller padding/font, internal scroll caps). Section names preserved.
-function JumpersPanel({ tt = (x) => x, topFinders, netBlocks, blocks, blockAlert }) {
+function JumpersPanel({ tt = (x) => x, topFinders, netBlocks, blocks, blockIssues, aliases, blockAlert }) {
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       {/* Claim Jumpers section (top) */}
@@ -12447,7 +12543,7 @@ function JumpersPanel({ tt = (x) => x, topFinders, netBlocks, blocks, blockAlert
       }}/>
 
       {/* Gold Strikes section (bottom) */}
-      <BlockFeed tt={tt} blocks={blocks} blockAlert={blockAlert} compact />
+      <BlockFeed tt={tt} blocks={blocks} issues={blockIssues} aliases={aliases} blockAlert={blockAlert} compact />
       <div style={{flex:1,minHeight:0}}/>
     </div>
   );
@@ -14388,7 +14484,7 @@ function WebhooksTab({tt=(x)=>x}) {
   const [hooks, setHooks] = useState([]);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
-  const [events, setEvents] = useState({block_found:true, worker_offline:true, worker_online:false, best_share:false});
+  const [events, setEvents] = useState({block_found:true, block_rejected:true, worker_offline:true, worker_online:false, best_share:false});
   // v3.7.10: Test button results, per webhook id: { busy } or { ok, text }.
   const [tests, setTests] = useState({});
   // v1.10.1 SECURITY: opt-in toggle for sending webhooks to private/LAN URLs.
@@ -14453,7 +14549,8 @@ function WebhooksTab({tt=(x)=>x}) {
   return (
     <>
       <div style={{padding:'0.65rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginBottom:14,fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',lineHeight:1.5}}>
-        {tt('Get a message when a block is found, a worker goes offline or comes back, or a miner sets a new best share. Discord, Slack and ntfy.sh links get a readable message; any other URL gets JSON.')}
+        {tt('Get a message when a block is found or lost, a worker goes offline or comes back, or a miner sets a new best share. Discord, Slack and ntfy.sh links get a readable message; any other URL gets JSON.')}
+        {' '}{tt('Webhooks set up for found blocks also get lost blocks.')}
       </div>
       <div style={{marginBottom:14}}>
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Name')}</label>
@@ -14469,6 +14566,7 @@ function WebhooksTab({tt=(x)=>x}) {
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Events')}</label>
         {[
           ['block_found',tt('Block found (strike)')],
+          ['block_rejected',tt('Block lost (rejected or not submitted)')],
           ['worker_offline',tt('Worker offline')],
           ['worker_online',tt('Worker online')],
           ['best_share',tt('New best share')],
@@ -15634,6 +15732,23 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
             <div style={heroBox}><div style={heroLbl}>{tt('Last Share')}</div><div style={{...heroVal,color:on?'var(--green)':'var(--text-2)'}}>{w.lastSeen?fmtAgoShort(w.lastSeen):'—'}</div></div>
           </div>
 
+          {/* v3.9.0: ckpool's rolling averages for this worker. The API read
+              them from ckpool's user files all along; nothing showed them. */}
+          <div style={section} className="ls-worker-averages">
+            <div style={secTitle}>{tt('▸ Hashrate averages')}</div>
+            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.35rem'}}>
+              {[['5 min', w.hashrate5m], ['1 hour', w.hashrate1h], ['24 hours', w.hashrate24h], ['7 days', w.hashrate7d]].map(([lab, v]) => (
+                <div key={lab} className="ls-worker-avg" style={{display:'flex', justifyContent:'space-between', alignItems:'center', gap:6, background:'var(--bg-raised)', border:'1px solid var(--border)', padding:'0.4rem 0.6rem', minWidth:0}}>
+                  <span style={kvLabel}>{tt(lab)}</span>
+                  <span style={{fontFamily:'var(--fm)', fontSize:'0.75rem', color: v > 0 ? 'var(--text-1)' : 'var(--text-3)', whiteSpace:'nowrap'}}>{v > 0 ? fmtHr(v) : '—'}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-3)', marginTop:4, lineHeight:1.5}}>
+              {tt('ckpool’s rolling averages. The longer ones fill in as the worker keeps mining.')}
+            </div>
+          </div>
+
           {/* v1.9.0: Pool alignment — verify miner is pointed at SoloStrike via TCP 4028 */}
           <PoolAlignmentBlock worker={w}/>
           {/* v1.9.0: Live telemetry — temps, fans, hardware errors from the miner's local API */}
@@ -16144,30 +16259,22 @@ export default function App() {
   const [blockFoundCelebration, setBlockFoundCelebration] = useState(null);
   const lastBlockHeightRef = useRef(null);
   useEffect(() => {
-    const blocks = Array.isArray(poolState?.blocks) ? poolState.blocks : null;
-    if (!blocks || blocks.length === 0) return;
-    const newest = blocks[0];
-    if (!newest || typeof newest.height !== 'number') return;
+    // v3.9.0: celebrationStep (blockIssues.js) also celebrates the first block
+    // ever found, which an empty list at load used to swallow.
+    const step = celebrationStep(lastBlockHeightRef.current, poolState?.blocks, !!poolState?._loaded);
+    lastBlockHeightRef.current = step.lastHeight;
+    const newest = step.celebrate;
+    if (!newest) return;
     const height = newest.height;
-
-    // First time we see real data → record sentinel, don't celebrate
-    if (lastBlockHeightRef.current === null) {
-      lastBlockHeightRef.current = height;
-      return;
-    }
-    // Only celebrate if the newest block height is HIGHER than what we've seen
-    if (height > lastBlockHeightRef.current) {
-      lastBlockHeightRef.current = height;
-      // Refresh-protection: don't re-trigger for same block height
-      try {
-        const last = parseInt(localStorage.getItem(LS_LAST_CELEBRATED_BLOCK), 10);
-        if (Number.isFinite(last) && last >= height) return;
-        localStorage.setItem(LS_LAST_CELEBRATED_BLOCK, String(height));
-      } catch {}
-      // Open modal with current Hunt animation theme
-      setBlockFoundCelebration({ animType: huntAnim, block: newest });
-    }
-  }, [poolState?.blocks, huntAnim]);
+    // Refresh-protection: don't re-trigger for same block height
+    try {
+      const last = parseInt(localStorage.getItem(LS_LAST_CELEBRATED_BLOCK), 10);
+      if (Number.isFinite(last) && last >= height) return;
+      localStorage.setItem(LS_LAST_CELEBRATED_BLOCK, String(height));
+    } catch {}
+    // Open modal with current Hunt animation theme
+    setBlockFoundCelebration({ animType: huntAnim, block: newest });
+  }, [poolState?.blocks, poolState?._loaded, huntAnim]);
   const dismissBlockFound = useCallback(() => setBlockFoundCelebration(null), []);
   // Settings preview button: opens modal with mock block data using current theme
   const onPreviewCelebration = useCallback(() => {
@@ -16704,6 +16811,8 @@ export default function App() {
       topFinders={poolState?.topFinders}
       netBlocks={poolState?.netBlocks}
       blocks={poolState?.blocks}
+      blockIssues={poolState?.blockIssues}
+      aliases={aliases}
       blockAlert={blockAlert}
     />,
     recent: <RecentBlocksPanel tt={tt} netBlocks={poolState?.netBlocks} privateMode={!!poolState?.privateMode}/>,
@@ -16875,6 +16984,7 @@ export default function App() {
       <BlockAlert tt={tt} show={!!blockAlert} block={lastBlock} onDismiss={()=>setBlockAlert(false)}/>
       <OfflineToasts workers={workers} aliases={aliases}/>
       <HotMinerBanner workers={workers} aliases={aliases}/>
+      <BlockIssueBanner tt={tt} poolState={poolState} aliases={aliases}/>
       {selectedWorker && (
         <WorkerDetailModal tt={tt} worker={selectedWorker} onClose={()=>setSelectedWorker(null)}
           aliases={aliases} onAliasesChange={onAliasesChange}

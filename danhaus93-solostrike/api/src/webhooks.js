@@ -20,7 +20,14 @@
 'use strict';
 
 const APP = 'LoneStrike';
-const EVENTS = ['block_found', 'worker_offline', 'worker_online', 'best_share'];
+const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share'];
+
+// v3.9.0: a lost block (block_rejected) also goes to every hook set up for
+// found blocks, so hooks made before 3.9.0 get it without being edited.
+function wants(hook, event) {
+  const ev = hook && Array.isArray(hook.events) ? hook.events : [];
+  return ev.includes(event) || (event === 'block_rejected' && ev.includes('block_found'));
+}
 const MAX_LISTED = 10;            // workers named in one message; the rest are counted
 
 // ── text helpers ─────────────────────────────────────────────────────────────
@@ -74,8 +81,21 @@ function describe(event, payload) {
     case 'block_found': {
       const b = p.block || {};
       const height = Number(b.height) ? ` ${Number(b.height).toLocaleString('en-US')}` : '';
-      return { title: 'Block found', tags: ['tada'], priority: 5,
-               text: `🎉 BLOCK FOUND! ${APP} solved block${height}.` };
+      // v3.9.0: who found it, and the reward its coinbase actually pays
+      const finder = b.finder ? [{ name: shortWorker(b.finder) }] : [];
+      const reward = b.rewardSource === 'coinbase' && Number.isFinite(+b.reward) ? ` Reward ${+(+b.reward).toFixed(8)} BTC.` : '';
+      return { title: 'Block found', tags: ['tada'], priority: 5, names: finder,
+               text: `🎉 BLOCK FOUND! ${APP} solved block${height}.${finder.length ? ' Found by {{0}}.' : ''}${reward}` };
+    }
+    case 'block_rejected': {
+      // v3.9.0: a block found and lost (rejected, never submitted, or a
+      // winning share ckpool would not submit). Title and message come from
+      // the block watcher; reasons and file names are filled in escaped.
+      const i = p.issue || {};
+      const finder = i.finder ? [{ name: shortWorker(i.finder) }] : [];
+      return { title: clean(i.title || 'Block rejected', 120), tags: ['rotating_light'], priority: 5, names: finder,
+               vals: { title: clean(i.title || 'Block rejected', 120), message: clean(i.message || '', 600) },
+               text: `🚨 {{v:title}}. {{v:message}}${finder.length ? ' Found by {{0}}.' : ''}` };
     }
     case 'worker_offline': {
       const one = ws.length === 1 ? ws[0] : null;
@@ -111,7 +131,9 @@ function describe(event, payload) {
 function render(d, esc) {
   const ws = d.names || [];
   const fresh = d.fresh || [], back = d.back || [];
+  const vals = d.vals || {};
   return d.text
+    .replace(/\{\{v:(\w+)\}\}/g, (_, k) => esc(vals[k] == null ? '' : String(vals[k])))
     .replace(/\{\{(\d+)\}\}/g, (_, i) => esc(ws[+i] ? ws[+i].name : ''))
     .replace(/\{\{list\}\}/g, () => esc(listNames(ws)))
     .replace(/\{\{new0\}\}/g, () => esc(fresh[0] ? fresh[0].name : ''))
@@ -278,4 +300,4 @@ function createWorkerAlerts({ fire, now = Date.now, env = process.env } = {}) {
   };
 }
 
-module.exports = { EVENTS, kindOf, describe, buildRequest, deliver, createWorkerAlerts, shortWorker, fmtDiff };
+module.exports = { EVENTS, wants, kindOf, describe, buildRequest, deliver, createWorkerAlerts, shortWorker, fmtDiff };

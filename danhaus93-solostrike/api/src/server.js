@@ -48,8 +48,8 @@ const {
   sampleBestTrend,
 } = require('./snapshots');
 const { startStratumHealthPoller, getStratumHealth } = require('./stratum-health');
-const { startBlockWatcher } = require('./block-watcher');
-const { startShareWatcher } = require('./share-watcher');
+const { startBlockWatcher, makeLookupBlock } = require('./block-watcher');
+const { startShareWatcher, findShareByDiff } = require('./share-watcher');
 const { noteNodeTip, zmqStatus } = require('./zmq-status');
 const { startNetworkStats } = require('./network-stats');
 
@@ -97,6 +97,10 @@ const state = {
   mempool: { totalFeesBtc: 0, feeRate: null, feeFast: null, feeMid: null, feeLow: null },
   prices: {},
   blocks: [],
+  // v3.9.0: blocks found and lost (rejected, never submitted), newest first,
+  // and while ckpool retries a block its node isn't answering, what it's doing
+  blockIssues: [],
+  blockSubmit: null,
   netBlocks: [],
   topFinders: [],
   closestCalls: [],
@@ -349,7 +353,7 @@ const hooksBlocked = () => !!(cfg.privateMode || (cfg.privacy && cfg.privacy.web
 // and Slack rejected the raw JSON every hook got before.
 async function fireHooks(eventName, payload) {
   if (hooksBlocked()) return;
-  const hooks = (state.webhooks || []).filter(h => Array.isArray(h.events) && h.events.includes(eventName));
+  const hooks = (state.webhooks || []).filter(h => webhooks.wants(h, eventName));
   for (const h of hooks) {
     const r = await webhooks.deliver(h, eventName, { pool: cfg.poolName || 'SoloStrike', ...payload }, { version: state.version });
     if (r.ok) console.log(`[webhook ${h.name}] ${eventName} -> ${r.status}`);
@@ -1249,8 +1253,10 @@ function rowsToCsv(rows) {
 app.get('/api/export/blocks.csv', (req, res) => {
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', 'attachment; filename="solostrike-blocks.csv"');
-  const rows = [['height','hash','timestamp','reward_btc']];
-  (state.blocks || []).forEach(b => rows.push([b.height, b.hash, b.ts, b.reward || '']));
+  // v3.9.0: the block's own time field is `timestamp` (the ts column was empty)
+  const rows = [['height','hash','timestamp','reward_btc','finder','protocol']];
+  (state.blocks || []).forEach(b => rows.push([b.height, b.hash || '', b.ts || b.timestamp || '', b.reward || '',
+                                               b.finder || '', b.protocol || '']));
   res.send(rowsToCsv(rows));
 });
 
@@ -1268,6 +1274,27 @@ app.get('/api/export/workers.csv', (req, res) => {
 // and clears the derived stores (Near Strikes, Best Share Trend) so nothing
 // refills from ckpool. ckpool's cumulative lifetime best is left untouched and
 // stays available as the per-worker/pool lifetime readout.
+// v3.9.0: dismiss a lost-block alert (or all of them) on every device.
+app.post('/api/block-issues/ack', (req, res) => {
+  try {
+    const body = req.body || {};
+    const id = typeof body.id === 'string' ? body.id : null;
+    if (!id && body.all !== true) return res.status(400).json({ error: 'id or all required' });
+    let n = 0;
+    for (const i of state.blockIssues || []) {
+      if (i && !i.ack && (body.all === true || i.id === id)) { i.ack = true; i.ackAt = Date.now(); n++; }
+    }
+    if (id && !n && !(state.blockIssues || []).some(i => i && i.id === id)) {
+      return res.status(404).json({ error: 'No such block issue' });
+    }
+    savePersist({ blockIssues: state.blockIssues });
+    res.json({ ok: true, acked: n, open: (state.blockIssues || []).filter(i => i && !i.ack).length });
+  } catch (e) {
+    console.error("[api error]", req.method, req.path, e && (e.stack || e.message));
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 app.post('/api/reset-best-diff', (req, res) => {
   try {
     const worker = (req.body && typeof req.body.worker === 'string' && req.body.worker.trim())
@@ -1751,6 +1778,7 @@ async function main() {
   const persist = await loadPersist();
   if (persist.closestCalls) state.closestCalls = persist.closestCalls;
   if (persist.blocks) state.blocks = persist.blocks;
+  if (Array.isArray(persist.blockIssues)) state.blockIssues = persist.blockIssues;
   if (persist.snapshots) {
     state.snapshots = persist.snapshots;
     // v1.12.0 upgrade-safe backfill: older persist files lack these arrays.
@@ -1882,7 +1910,9 @@ async function main() {
   });
   startSnapshotScheduler();
   startStratumHealthPoller();
-  startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR });
+  startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,
+    lookupBlock: makeLookupBlock(rpc, process.env.POOL_SIGNATURE || 'LoneStrike on Umbrel/'),
+    findFinder: (diff) => findShareByDiff(diff) });
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast });
   networkStatsController = startNetworkStats({ state, cfg, savePersist, getLive: getAllLive });
 
