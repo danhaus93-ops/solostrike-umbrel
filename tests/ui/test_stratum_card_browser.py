@@ -35,6 +35,10 @@ And Pulse (3.9.1): the card's badge says what Pulse really is (NO RELAYS,
 CLOCK OFF, LIVE) with a note saying what to do, instead of LIVE whenever the
 pool has joined; and Settings → Pulse no longer says "Routing all relays
 through Tor" while no relay is connected (a user saw that with all 8 down).
+
+And the device API (3.9.2): Settings → Privacy → Device API turns it on and
+shows the device URL with its key; COPY copies it whole; New key and Turn off
+ask first, then tell the API.
 """
 import argparse
 import functools
@@ -65,6 +69,8 @@ INIT = ("localStorage.setItem('ss_wizard_completed_v1','true');"
 
 failures = []
 POSTS = []   # (path, body) of every POST the page sends
+DEVICE = {'enabled': False, 'key': None}   # what /api/keys/device holds
+DEVICE_KEYS = iter(['d1' * 32, 'd2' * 32, 'd3' * 32])
 
 
 def check(name, ok, detail=''):
@@ -103,6 +109,16 @@ def main():
 
         def route(r):
             path = r.request.url.split(f':{port}', 1)[-1].split('?')[0]
+            if path == '/api/keys/device':
+                if r.request.method == 'POST':
+                    op = json.loads(r.request.post_data or '{}').get('op')
+                    POSTS.append((path, {'op': op}))
+                    if op in ('create', 'regenerate'):
+                        DEVICE.update(enabled=True, key=next(DEVICE_KEYS) if op == 'regenerate' or not DEVICE['key'] else DEVICE['key'])
+                    elif op == 'off':
+                        DEVICE.update(enabled=False, key=None)
+                r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, **DEVICE}))
+                return
             if r.request.method == 'POST' and path == '/api/block-issues/ack':
                 POSTS.append((path, json.loads(r.request.post_data or 'null')))
                 r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True}))
@@ -186,6 +202,7 @@ def main():
             page.wait_for_timeout(300)
             check("a refused copy doesn't say COPIED", b.text_content() == 'COPY', b.text_content())
             check('the whole key opens in a box to copy by hand', dialogs == [('prompt', KEY)], dialogs)
+            page.remove_listener('dialog', on_dialog)
         print('a refused copy')
         run(refused)
 
@@ -370,6 +387,41 @@ def main():
                 API.pop(k, None)
         print('Pulse status')
         run(pulse_status)
+
+        def device_api():
+            POSTS.clear()
+            asked = []
+
+            def on_dialog(d):
+                asked.append(d.message)
+                d.accept()
+            page.on('dialog', on_dialog)
+            page.goto(f'http://{HOST}:{port}/')
+            page.get_by_text('Stratum Connection').first.wait_for()
+            page.locator('button', has_text='⚙').first.click()
+            page.locator('button', has_text=re.compile(r'^\s*privacy\s*$', re.I)).first.click()
+            box = page.locator('.ls-device-api')
+            box.locator('.ls-device-on').wait_for()   # once it has asked the API
+            check('Settings → Privacy has the Device API, off until turned on',
+                  box.locator('.ls-device-on').count() == 1 and box.locator('.ls-device-url').count() == 0)
+            box.locator('.ls-device-on').click()
+            url = box.locator('.ls-device-url')
+            url.wait_for()
+            want = f'http://{HOST}:{port}/api/device?key={"d1" * 32}'
+            check('Turn on shows the device URL with its key', url.text_content() == want, url.text_content())
+            box.locator('.ls-device-copy').click()
+            check('COPY copies the whole URL', clipboard() == want, clipboard())
+            box.locator('.ls-device-new').click()
+            page.wait_for_function("document.querySelector('.ls-device-url') && document.querySelector('.ls-device-url').textContent.includes('d2d2')")
+            check('New key asks first, then shows the new URL', len(asked) == 1 and 'old one stop' in asked[0]
+                  and url.text_content().endswith('d2' * 32), (asked, url.text_content()))
+            box.locator('.ls-device-off').click()
+            box.locator('.ls-device-on').wait_for()
+            check('Turn off asks first, and the URL is gone', len(asked) == 2 and box.locator('.ls-device-url').count() == 0, asked)
+            check('each step told the API', [b['op'] for _, b in POSTS] == ['create', 'regenerate', 'off'], POSTS)
+            page.remove_listener('dialog', on_dialog)
+        print('the device API')
+        run(device_api)
 
         check('no page errors', not errors, errors)
         browser.close()

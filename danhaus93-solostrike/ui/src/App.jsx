@@ -8648,6 +8648,62 @@ function ApiKeySection({ tt = (x) => x }) {
   );
 }
 
+// ── Device API (v3.9.2) ──────────────────────────────────────────────────────
+// For gadgets that can't log in to Umbrel (a StackChan, an ESP32 screen): a URL
+// with the device key, which opens /api/device (api/src/device-api.js) and
+// nothing else. Off until turned on here; New key cuts off the old one.
+function DeviceApiSection({ tt = (x) => x }) {
+  const [info, setInfo]     = useState(null);   // { enabled, key }
+  const [err, setErr]       = useState('');
+  const [busy, setBusy]     = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    fetch('/api/keys/device')
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(setInfo)
+      .catch(() => setErr(tt('Could not reach the API.')));
+  }, []);
+  const act = async (op) => {
+    if (op === 'regenerate' && !window.confirm(tt('Make a new device key? Devices using the old one stop working until they get the new URL.'))) return;
+    if (op === 'off' && !window.confirm(tt('Turn off the device API? Devices using it stop working.'))) return;
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/api/keys/device', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ op }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      setInfo(j);
+    } catch (e) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
+  const url = info && info.key ? `${location.protocol}//${location.host}/api/device?key=${info.key}` : '';
+  const copy = () => { if (lsCopyOrShow(url, tt('Copy the device URL'))) { setCopied(true); setTimeout(() => setCopied(false), 1500); } };
+  const eyebrow = {fontFamily:'var(--fd)',fontSize:'0.58rem',letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:8};
+  const hint    = {fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',lineHeight:1.5,marginBottom:10};
+  const btn     = {padding:'6px 12px',fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'1px solid var(--border)',background:'var(--bg-raised)',color:'var(--text-1)'};
+  return (
+    <div className="ls-device-api" style={{padding:'0.85rem 1rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginTop:14}}>
+      <div style={eyebrow}>📟 {tt('Device API')}</div>
+      <div style={hint}>{tt('For gadgets that can’t log in to Umbrel, like a StackChan, an ESP32 screen or Home Assistant: one small JSON with your pool, each miner, alerts and a sentence ready to speak. Its key can only read that, and you can replace it any time.')}</div>
+      {info && !info.enabled && (
+        <button className="ls-device-on" disabled={busy} onClick={()=>act('create')} style={btn}>{tt('Turn on')}</button>
+      )}
+      {info && info.enabled && (
+        <>
+          <div className="ls-device-url" style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--amber)',wordBreak:'break-all',userSelect:'all',padding:'6px 8px',background:'var(--bg)',border:'1px solid var(--border)',marginBottom:8}}>{url}</div>
+          <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+            <button className="ls-device-copy" onClick={copy} style={btn}>{copied ? '✓ ' + tt('Copied') : tt('Copy URL')}</button>
+            <a className="ls-device-open" href={url} target="_blank" rel="noopener noreferrer" style={{...btn, textDecoration:'none', display:'inline-block'}}>{tt('Open')}</a>
+            <button className="ls-device-new" disabled={busy} onClick={()=>act('regenerate')} style={btn}>{tt('New key')}</button>
+            <button className="ls-device-off" disabled={busy} onClick={()=>act('off')} style={btn}>{tt('Turn off')}</button>
+          </div>
+          <div style={{...hint, marginTop:8, marginBottom:0}}>{tt('If your device can’t find this address, put your Umbrel’s IP address in its place.')}</div>
+        </>
+      )}
+      {err && <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--red)',marginTop:6}}>⚠ {err}</div>}
+    </div>
+  );
+}
+
 // v3.4.1: full-screen gate for an unpaired device. Replaces the fallthrough to
 // the setup form (which implied a fresh pool). The how-to lives ON the screen:
 // where the key is, a paste field, and an SSH fallback \u2014 no Discord required.
@@ -8769,6 +8825,7 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
       </div>
 
       <ApiKeySection tt={tt}/>
+      <DeviceApiSection tt={tt}/>
       <div style={{display:'flex',gap:8,marginTop:14}}>
         <button onClick={submit} disabled={loading} style={{flex:1,padding:'0.7rem',background:saved?'var(--green)':'var(--cyan)',color:'#000',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.7rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',opacity:loading?0.6:1}}>
           {loading?tt('SAVING…'):saved?'✓ '+tt('SAVED'):tt('SAVE')}

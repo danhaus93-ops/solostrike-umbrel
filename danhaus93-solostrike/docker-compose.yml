@@ -29,7 +29,15 @@ services:
       # The home-screen widget is fetched by umbreld directly at ui:8080
       # (see `widgets.endpoint` in umbrel-app.yml), not via app_proxy, so it
       # needs no whitelist entry.
-      PROXY_AUTH_WHITELIST: /metrics
+      # v3.9.2: /api/device, the device API for gadgets that can't log in to
+      # Umbrel (a StackChan, an ESP32 screen). It answers only with the device
+      # key (?key=…), its own key made in Settings → Privacy → Device API, and
+      # is off until one is made. Every umbrelOS reads the rule without the
+      # query string: 1.x's app-proxy as an exact path (1.7) or the path and
+      # its subpaths (1.2-1.4: an Express mount, none exist), 2.x's app gateway
+      # as an exact path. The key's own settings live at /api/keys/device,
+      # under the dashboard's API key, outside this prefix.
+      PROXY_AUTH_WHITELIST: "/metrics,/api/device"
 
   # ═════════════════════════════════════════════════════════════════════
   # init-permissions — one-shot install bootstrap (v1.11.55 chown, v1.11.56 conf-gen)

@@ -134,13 +134,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # 3.9.2: the device API's whitelist is checked against Umbrel's own
+      # login-proxy code, for each umbrelOS generation, at fixed tags.
+      - name: Umbrel's login-proxy code, for the device API's whitelist check
+        run: |
+          mkdir -p "$RUNNER_TEMP/umbrel"
+          base=https://raw.githubusercontent.com/getumbrel/umbrel
+          curl -fsSL "$base/1.7.4/containers/app-proxy/utils/auth.js" -o "$RUNNER_TEMP/umbrel/auth-1.7.4.js"
+          curl -fsSL "$base/1.4.2/containers/app-proxy/utils/const.js" -o "$RUNNER_TEMP/umbrel/const-1.4.2.js"
+          curl -fsSL "$base/2.1.0-beta.4/packages/umbreld/source/modules/app-gateway/app-gateway.ts" -o "$RUNNER_TEMP/umbrel/app-gateway-2.1.0-beta.4.ts"
+          echo "UMBREL_SRC=$RUNNER_TEMP/umbrel" >> "$GITHUB_ENV"
       # 3.9.0: found and lost blocks, from every block message the engine writes.
       # 3.9.1: Pulse's real state, against relays and a Tor on the runner.
-      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status
+      # 3.9.2: the device API.
+      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
-          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js
+          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js
       # 3.8.6: the API's port checks feed the Stratum card's lights, the
       # copy buttons work over plain http and only say COPIED when they did,
       # and the Pulse mesh puts your own pool in the gold spot. 3.8.8: the
@@ -167,5 +178,5 @@ jobs:
           npm ci --no-audit --no-fund
           npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
       - run: pip install playwright
-      - name: Port lights, SV2 key and copy, lost blocks, averages and Pulse status, in Chrome
+      - name: Port lights, SV2 key and copy, lost blocks, averages, Pulse status and device API, in Chrome
         run: python3 tests/ui/test_stratum_card_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"

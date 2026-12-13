@@ -900,6 +900,38 @@ try:
         alog = alog.stdout + alog.stderr
         check('API: listens to the node over ZMQ', '[ZMQ] connected' in alog, alog[-1200:])
 
+        # 3.9.2: the device API, for gadgets that can't log in to Umbrel (a StackChan)
+        code, body = http(pw_port, 'GET', '/api/device')
+        check('device API: off until a device key is made', code == 403 and (body or {}).get('error') == 'device-api-off', (code, body))
+        check('device API: making its key needs the API key', http(pw_port, 'POST', '/api/keys/device', {'op': 'create'})[0] == 401)
+        code, body = http(pw_port, 'POST', '/api/keys/device', {'op': 'create'}, key=key)
+        dkey = (body or {}).get('key') or ''
+        check('device API: a key of its own, not the API key', code == 200 and re.fullmatch(r'[0-9a-f]{64}', dkey)
+              and dkey != key, (code, body))
+        code, dj = http(pw_port, 'GET', f'/api/device?key={dkey}')
+        dj = dj or {}
+        check('device API: answers with the device key', code == 200 and dj.get('v') == 1, (code, dj))
+        check('device API: the pool, the miner by name (no payout address) and the block',
+              (dj.get('pool') or {}).get('workersTotal', 0) >= 1 and any(x.get('name') == 'rig1' for x in dj.get('workers', []))
+              and ADDR not in json.dumps(dj) and dj['pool'].get('blocksFound') == 1
+              and (dj['pool'].get('lastBlock') or {}).get('hash') == bh, dj)
+        check('device API: and a sentence to speak', 'LoneStrike found block 1!' in dj.get('say', ''), dj.get('say'))
+        check("device API: not with the dashboard's API key, a wrong key or none",
+              http(pw_port, 'GET', f'/api/device?key={key}')[0] == 401
+              and http(pw_port, 'GET', '/api/device?key=' + '0' * 64)[0] == 401 and http(pw_port, 'GET', '/api/device')[0] == 401)
+        check('device API: the device key opens nothing else',
+              http(pw_port, 'GET', f'/api/state?key={dkey}')[0] == 401
+              and http(pw_port, 'GET', f'/api/device/../state?key={dkey}')[0] == 401
+              and http(pw_port, 'GET', f'/api/keys/device?key={dkey}')[0] == 401)
+        code, body = http(pw_port, 'POST', '/api/keys/device', {'op': 'regenerate'}, key=key)
+        dkey2 = (body or {}).get('key') or ''
+        check('device API: New key, and the old one stops working', code == 200 and dkey2 and dkey2 != dkey
+              and http(pw_port, 'GET', f'/api/device?key={dkey}')[0] == 401
+              and http(pw_port, 'GET', f'/api/device?key={dkey2}')[0] == 200)
+        code, body = http(pw_port, 'POST', '/api/keys/device', {'op': 'off'}, key=key)
+        check('device API: Turn off', code == 200 and (body or {}).get('enabled') is False
+              and http(pw_port, 'GET', f'/api/device?key={dkey2}')[0] == 403)
+
         # webhooks: what the block and the new worker sent
         def hook(path, event, pred=lambda j: True, timeout=60):
             try:

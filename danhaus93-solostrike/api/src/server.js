@@ -34,7 +34,8 @@ const { pollSv2Telemetry }              = require('./sv2-telemetry');
 const { getSv2Pubkey }                  = require('./sv2-pubkey');
 const { startMinerPoller, setEnabled: setMinerPollerEnabled,
         isEnabled: isMinerPollerEnabled, getAllAlignments, getAllLive,
-        getAllRecords, pollOne: pollOneMiner } = require('./miner-poller');
+        getAllRecords, pollOne: pollOneMiner, getLiveForWorker } = require('./miner-poller');
+const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState }                = require('./state-transform');
 const { isValidBtcAddress }             = require('./validators');
 const minerControl                      = require('./miner-control');
@@ -410,6 +411,7 @@ async function pollBitcoind() {
     // the node's best block, so a block ZMQ never reported shows as missed
     noteNodeTip(state, info.bestblockhash, info.blocks);
 
+    state.nodeFailingSince = null;
     state.nodeInfo = {
       connected: true,
       subversion: networkInfo?.subversion || '',
@@ -545,6 +547,9 @@ async function pollBitcoind() {
   } catch (e) {
     console.warn('pollBitcoind failed:', e.message);
     if (state.nodeInfo) state.nodeInfo.connected = false;
+    // v3.9.2: also when it hasn't answered once since the start (nodeInfo is
+    // still empty then); the device API says so
+    if (!state.nodeFailingSince) state.nodeFailingSince = Date.now();
   }
 }
 
@@ -706,6 +711,9 @@ try {
   process.exit(1);
 }
 const keyClaimed = () => fs.existsSync(API_KEY_CLAIM_FILE);
+// v3.9.2: the device API's own key (device-api.js), apart from the API key:
+// it opens GET /api/device and nothing else. None until made in Settings.
+const deviceKeys = createDeviceKeys(path.join(CONFIG_DIR, 'api-device-key'));
 const timingSafeEq = (a, b) => {
   const ba = Buffer.from(String(a || '')), bb = Buffer.from(String(b || ''));
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
@@ -717,7 +725,8 @@ const requestKey = (req) => req.get('x-api-key') || (req.query ? req.query.key :
 //   /api/auth/claim        the one-time bootstrap itself (off on Umbrel, below)
 //   /api/auth/login        trades the app password for the key
 //   /api/auth/mode         says which of the two pairing ways this install uses
-const AUTH_EXEMPT = new Set(['/api/health', '/api/widget/four-stats', '/api/auth/claim', '/api/auth/login', '/api/auth/mode', '/api/ports']);
+const AUTH_EXEMPT = new Set(['/api/health', '/api/widget/four-stats', '/api/auth/claim', '/api/auth/login', '/api/auth/mode', '/api/ports',
+  '/api/device']);   // v3.9.2: checks its own device key (below)
 
 // v3.7.7: on Umbrel the first browser no longer claims the key by asking first.
 // umbrelOS gives the app a per-install password (deterministicPassword in the
@@ -1274,6 +1283,47 @@ app.get('/api/export/workers.csv', (req, res) => {
 // and clears the derived stores (Near Strikes, Best Share Trend) so nothing
 // refills from ckpool. ckpool's cumulative lifetime best is left untouched and
 // stays available as the per-worker/pool lifetime readout.
+// v3.9.2: the device API (device-api.js) for gadgets that can't log in to
+// Umbrel. Umbrel's login lets this one path through (docker-compose.yml);
+// the device key opens it, not the dashboard's API key.
+app.get('/api/device', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!deviceKeys.get()) {
+    return res.status(403).json({ error: 'device-api-off', hint: 'Turn it on in LoneStrike: Settings → Privacy → Device API.' });
+  }
+  const k = (req.query && typeof req.query.key === 'string' ? req.query.key : null) || req.get('x-device-key');
+  if (!deviceKeys.matches(k)) {
+    return res.status(401).json({ error: 'unauthorized', hint: 'Add ?key=<device key> (Settings → Privacy → Device API).' });
+  }
+  try {
+    res.json(buildDeviceSummary(state, { getLive: getLiveForWorker }));
+  } catch (e) {
+    console.error('[api error]', req.method, req.path, e && (e.stack || e.message));
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// The device key, from the dashboard (the API key guards these as usual).
+app.get('/api/keys/device', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ enabled: !!deviceKeys.get(), key: deviceKeys.get() });
+});
+app.post('/api/keys/device', (req, res) => {
+  try {
+    const op = req.body && req.body.op;
+    if (op === 'create') deviceKeys.create();
+    else if (op === 'regenerate') deviceKeys.regenerate();
+    else if (op === 'off') deviceKeys.off();
+    else return res.status(400).json({ error: 'op must be create, regenerate or off' });
+    console.log(`[device-api] ${op === 'off' ? 'turned off' : op === 'create' ? 'key created' : 'key replaced'}`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, enabled: !!deviceKeys.get(), key: deviceKeys.get() });
+  } catch (e) {
+    console.error('[api error]', req.method, req.path, e && (e.stack || e.message));
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // v3.9.0: dismiss a lost-block alert (or all of them) on every device.
 app.post('/api/block-issues/ack', (req, res) => {
   try {
