@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.0"
+version: "3.9.1"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.1 — Pulse says what's wrong
+
+
+  📡 The Pulse card's badge now shows what Pulse is really doing: LIVE when it's connected, or CONNECTING, NO RELAYS, CLOCK OFF or OFF, with a line saying what to do. It used to say LIVE whenever you had joined, even when it couldn't reach a single relay, so you saw 0 pools and no reason why. Settings → Pulse also shows how many relays are connected.
+
+
+  🧅 Route via Tor: if your Umbrel's Tor answers but can't actually connect, Pulse now switches to a direct connection after 90 seconds and tells you, instead of staying stuck with every relay down while saying it was routing through Tor. It tries Tor again every 5 minutes and goes back to Tor once a relay really answers through it.
+
+
   v3.9.0 — Every block accounted for, found or lost
 
 
