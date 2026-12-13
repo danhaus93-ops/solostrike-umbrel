@@ -786,8 +786,16 @@ try:
         check('API: without an app password it still pairs first-come', http(tofu_port, 'GET', '/api/auth/mode') == (200, {'mode': 'tofu'}))
         code, body = http(tofu_port, 'GET', '/api/auth/claim')
         check('API: the first claim gets the key', code == 200 and re.fullmatch(r'[0-9a-f]{64}', (body or {}).get('key', '')), (code, body))
+        tofu_key = (body or {}).get('key', '')
         check('API: a second claim is refused', http(tofu_port, 'GET', '/api/auth/claim')[0] == 403)
         check('API: login is off without an app password', http(tofu_port, 'POST', '/api/auth/login', {'password': 'x' * 16})[0] == 404)
+        # 3.9.1: Pulse says why it's offline (before, the card said LIVE whenever joined)
+        _, nsp = http(pw_port, 'GET', '/api/network-stats', key=key)
+        _, nst = http(tofu_port, 'GET', '/api/network-stats', key=tofu_key)
+        check('Pulse: Privacy → Pulse network off is reported as OFF (privacy), not LIVE',
+              ((nsp or {}).get('health') or {}).get('status') == 'blocked' and nsp['health'].get('reason') == 'privacy', nsp and nsp.get('health'))
+        check('Pulse: Complete Privacy is reported as OFF (lockdown)',
+              ((nst or {}).get('health') or {}).get('status') == 'blocked' and nst['health'].get('reason') == 'lockdown', nst and nst.get('health'))
 
     print('the new engine mines a real difficulty-1 block on node A', flush=True)
     miner = os.path.join(workdir, 'miner')

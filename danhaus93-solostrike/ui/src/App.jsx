@@ -27,6 +27,7 @@ import { meshPeers, onlineWorkerCount } from './meshPeers.js';
 import { isRentalWorker } from './rental.js';
 import { zmqBadge } from './zmqBadge.js';
 import { blockAlertFor, blockFeedRows, linkableHash, celebrationStep } from './blockIssues.js';
+import { pulseStatus, torLine } from './pulseStatus.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -8903,19 +8904,23 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
                 ⏳ {tt('Testing Tor reachability…')}
               </div>
             )}
-            {torMode === 'tor' && (
-              <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--green)',padding:'0.4rem 0.55rem',background:'rgba(0,255,128,0.05)',border:'1px dashed rgba(0,255,128,0.3)',marginTop:6}}>
-                🟢 {tt('Routing all relays through Tor. Privacy active.')}
-              </div>
-            )}
+            {/* v3.9.1: "Routing all relays through Tor" only once a relay is
+                connected through it, and why when Tor got nowhere (torLine). */}
+            {(() => {
+              const tl = torMode === 'checking' || torMode === 'unreachable' ? null : torLine(ns, torMode, torOn);
+              if (!tl) return null;
+              const c = tl.tone === 'ok' ? ['var(--green)', 'rgba(0,255,128,0.05)', 'rgba(0,255,128,0.3)', '🟢']
+                : tl.tone === 'wait' ? ['var(--text-2)', 'rgba(255,255,255,0.03)', 'var(--border)', '⏳']
+                : ['var(--amber)', 'rgba(var(--amber-rgb),0.06)', 'rgba(var(--amber-rgb),0.4)', '🟡'];
+              return (
+                <div className="ls-tor-line" data-tone={tl.tone} style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:c[0],padding:'0.4rem 0.55rem',background:c[1],border:`1px dashed ${c[2]}`,marginTop:6,lineHeight:1.5}}>
+                  {c[3]} {tt(tl.text)}
+                </div>
+              );
+            })()}
             {torMode === 'unreachable' && (
               <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--amber)',padding:'0.4rem 0.55rem',background:'rgba(var(--amber-rgb),0.06)',border:'1px dashed rgba(var(--amber-rgb),0.4)',marginTop:6,lineHeight:1.5}}>
                 ⚠ {tt('Tor unreachable:')} <span style={{fontFamily:'var(--fm)',color:'var(--text-1)'}}>{torError || 'check Umbrel Tor service'}</span>. {tt('Pulse continues broadcasting direct.')}
-              </div>
-            )}
-            {torOn && torMode === 'direct' && (
-              <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--amber)',padding:'0.4rem 0.55rem',background:'rgba(var(--amber-rgb),0.06)',border:'1px dashed rgba(var(--amber-rgb),0.4)',marginTop:6}}>
-                🟡 {tt('Tor degraded — broadcasts using direct routing. Auto-recovery every 5 min.')}
               </div>
             )}
           </div>
@@ -8949,7 +8954,14 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
           </div>
 
           <div style={{ padding: '0.65rem', background: 'var(--bg-deep)', border: '1px solid var(--border)', marginBottom: '0.6rem' }}>
-            <div style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 6 }}>{tt('Relay status (8 relays)')}</div>
+            <div style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 6 }}>
+              {tt('Relay status (8 relays)')}
+              {ns.health && <span className="ls-relays-connected" style={{ marginLeft: 6, color: ns.health.relaysConnected ? 'var(--green)' : 'var(--red)' }}>· {ns.health.relaysConnected} {tt('connected')}</span>}
+            </div>
+            {/* v3.9.1: the same note as the Pulse card */}
+            {(() => { const st = pulseStatus(ns); return st.note ? (
+              <div className="ls-pulse-note" data-status={st.status} style={{ fontFamily: 'var(--fm)', fontSize: '0.6rem', lineHeight: 1.5, color: st.noteColor || 'var(--text-2)', marginBottom: 6 }}>{st.note}</div>
+            ) : null; })()}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
               {Object.entries(ns.relayStatus || {}).map(([url, status]) => (
                 <div key={url} style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'var(--fm)', fontSize: '0.6rem' }}>
@@ -10015,6 +10027,26 @@ function StaticPulseMesh({ peers, ownPin }) {
 
 
 // v1.11.41: memoized to skip re-renders when props unchanged across WS broadcasts
+// v3.9.1: the Pulse card's badge and note (pulseStatus.js). The badge used to
+// say LIVE whenever the pool had joined, relays reachable or not.
+function PulseBadge({ st, size = 6 }) {
+  const live = st.status === 'live';
+  return (
+    <span className="ls-pulse-badge" data-status={st.status} style={{display:'inline-flex', alignItems:'center', gap:5, fontFamily:'var(--fd)', fontSize: size > 5 ? '0.55rem' : '0.5rem', letterSpacing:'0.15em', color:st.color, textShadow: live ? `0 0 6px ${st.color}` : 'none', marginRight:14, whiteSpace:'nowrap'}}>
+      <span style={{width:size, height:size, borderRadius:'50%', background:st.color, boxShadow:`0 0 6px ${st.color}`, animation: live || st.status === 'connecting' ? 'pulse 2s ease-in-out infinite' : 'none', willChange: live ? 'opacity' : 'auto'}}/>
+      {st.badge}
+    </span>
+  );
+}
+function PulseNote({ st }) {
+  if (!st.note) return null;
+  return (
+    <div className="ls-pulse-note" data-status={st.status} style={{fontFamily:'var(--fm)', fontSize:'0.62rem', lineHeight:1.5, color:st.noteColor || 'var(--text-2)', border:`1px solid ${st.status === 'live' ? 'rgba(245,166,35,0.35)' : st.color === 'var(--red)' ? 'rgba(255,59,59,0.4)' : 'var(--border)'}`, background:'var(--bg-raised)', padding:'0.45rem 0.6rem', marginBottom:'0.55rem'}}>
+      {st.note}
+    </div>
+  );
+}
+
 const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSettings, onOpenStrikers, pulseAnim = 'block', performanceMode = false, compact = false, poolPin = null, onPoolPinChange = null, lastShareAt = null, acceptedCount = 0, workers = null, lang = 'en', showStamp = true, onRebuild = null }) {
   const tt = useMemo(() => makeTT(lang), [lang]);
   // v1.11.47: re-create constellation cube when theme changes.
@@ -10027,6 +10059,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
 
   const ns = networkStats || { enabled: false, pools: 0, hashrate: 0, workers: 0, blocks: 0, versions: {}, relayStatus: {} };
   const enabled = !!ns.enabled;
+  // v3.9.1: what Pulse really is (LIVE, CONNECTING, NO RELAYS, CLOCK OFF, OFF)
+  const pst = pulseStatus(ns);
 
   // v1.11.x: Strike Mesh Simulator. Opens a full-screen modal
   // showing the cube formation at user-selected peer counts (2 → 5K).
@@ -11945,10 +11979,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           title={onOpenStrikers ? 'Tap to view all Strikers' : undefined}
         >
           <span>▸ {tt('Pulse')}</span>
-          <span style={{display:'inline-flex', alignItems:'center', gap:5, fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.15em', color:'var(--green)', textShadow:'0 0 6px var(--green)', marginRight:14}}>
-            <span style={{width:5, height:5, borderRadius:'50%', background:'var(--green)', boxShadow:'0 0 6px var(--green)', animation:'pulse 2s ease-in-out infinite', willChange:'opacity'}}/>
-            LIVE
-          </span>
+          <PulseBadge st={pst} size={5}/>
         </div>
         {/* Canvas region — NOT clickable (handled by canvas itself). */}
         <div>
@@ -12148,6 +12179,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           )}
         </div>
 
+        <PulseNote st={pst}/>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', marginBottom: '0.6rem' }}>
           <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.6rem 0.35rem', textAlign: 'center' }}>
             <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>Pools</div>
@@ -12218,10 +12250,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         title={onOpenStrikers ? 'Tap to view all Strikers' : undefined}
       >
         <span>▸ {tt('Pulse')}</span>
-        <span style={{display:'inline-flex', alignItems:'center', gap:5, fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.15em', color:'var(--green)', textShadow:'0 0 6px var(--green)', marginRight:14}}>
-          <span style={{width:6, height:6, borderRadius:'50%', background:'var(--green)', boxShadow:'0 0 6px var(--green)', animation:'pulse 2s ease-in-out infinite', willChange:'opacity'}}/>
-          LIVE
-        </span>
+        <PulseBadge st={pst} size={6}/>
       </div>
 
       {/* Canvas region — NOT wrapped in onClick. Tap events on the canvas
@@ -12429,6 +12458,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       </div>
       {/* rev70u: external pin button removed — now inside canvas wrap above. */}
 
+      <PulseNote st={pst}/>
       {/* The 3 stat tiles */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', marginBottom: '0.7rem' }}>
         <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.65rem 0.4rem', textAlign: 'center' }}>

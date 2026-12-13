@@ -30,6 +30,11 @@ stays in Solo Strikes in red; a block ckpool is still retrying shows at once
 and can't be dismissed. Found blocks show their finder and link their hash; a
 block recorded without one (before 3.9.0) links nowhere. A miner's detail
 shows ckpool's 5 min / 1 hour / 24 hours / 7 days averages.
+
+And Pulse (3.9.1): the card's badge says what Pulse really is (NO RELAYS,
+CLOCK OFF, LIVE) with a note saying what to do, instead of LIVE whenever the
+pool has joined; and Settings → Pulse no longer says "Routing all relays
+through Tor" while no relay is connected (a user saw that with all 8 down).
 """
 import argparse
 import functools
@@ -317,6 +322,54 @@ def main():
             API['/api/state'] = {'status': 'running'}
         print("a miner's hashrate averages")
         run(worker_averages)
+
+        def pulse_status():
+            def ns(health):
+                return {'enabled': True, 'pools': 0, 'hashrate': 0, 'workers': 0, 'blocks': 0, 'versions': {},
+                        'relayStatus': {f'wss://relay{i}.example': 'disconnected' for i in range(8)}, 'health': health}
+            base = {'relaysConfigured': 8, 'relaysConnected': 0, 'clockSkewSec': None, 'tor': None}
+            for health, badge, note in [
+                ({**base, 'status': 'no-relays'}, 'NO RELAYS', "Can't reach any Pulse relay (0 of 8)"),
+                ({**base, 'status': 'clock', 'relaysConnected': 5, 'clockSkewSec': 1200}, 'CLOCK OFF', 'clock is 20 min fast'),
+                ({**base, 'status': 'live', 'relaysConnected': 8,
+                  'tor': {'state': 'fallback', 'error': 'no relay connected through Tor'}}, 'LIVE', "Tor isn't getting through"),
+                ({**base, 'status': 'live', 'relaysConnected': 8}, 'LIVE', None),
+            ]:
+                API['/api/state'] = {'status': 'running', 'networkStats': ns(health)}
+                API['/api/network-stats'] = ns(health)
+                page.goto(f'http://{HOST}:{port}/')
+                b = page.locator('.ls-pulse-badge').first
+                b.wait_for()
+                text = b.text_content().strip()
+                check(f"the Pulse card says {badge} when Pulse is {health['status']}"
+                      + (' (Tor fell back)' if health['tor'] else ''), text == badge, text)
+                notes = page.locator('.ls-pulse-note')
+                if note:
+                    check(f'  with a note: "{note}…"', notes.count() >= 1 and note in notes.first.text_content(),
+                          notes.first.text_content() if notes.count() else None)
+                else:
+                    check('  and nothing to explain', notes.count() == 0, notes.count())
+            # the user's screen: Route via Tor on, Tor "ready", every relay down
+            health = {**base, 'status': 'connecting', 'tor': {'state': 'ready', 'error': None}}
+            API['/api/state'] = {'status': 'running', 'networkStats': ns(health)}
+            API['/api/network-stats'] = ns(health)
+            API['/api/network-stats/security'] = {'torEnabled': True, 'torHealth': {'state': 'ready', 'lastError': None}}
+            page.goto(f'http://{HOST}:{port}/')
+            page.locator('.ls-pulse-badge').first.wait_for()
+            page.locator('button', has_text='⚙').first.click()
+            page.locator('button', has_text=re.compile(r'^\s*pulse\s*$', re.I)).first.click()
+            line = page.locator('.ls-tor-line')
+            line.wait_for()
+            text = line.text_content()
+            check('Settings → Pulse: no "Routing all relays through Tor" while no relay is connected',
+                  'Routing all relays' not in text and 'through Tor' in text, text)
+            c = page.locator('.ls-relays-connected').text_content()
+            check('  and how many relays are connected', '0 connected' in c, c)
+            API['/api/state'] = {'status': 'running'}
+            for k in ('/api/network-stats', '/api/network-stats/security'):
+                API.pop(k, None)
+        print('Pulse status')
+        run(pulse_status)
 
         check('no page errors', not errors, errors)
         browser.close()

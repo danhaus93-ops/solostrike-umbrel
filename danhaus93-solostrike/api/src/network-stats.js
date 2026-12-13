@@ -86,6 +86,53 @@ const PUBLISH_INTERVAL_MS = 5 * 60 * 1000;          // 5 minutes baseline
 const PUBLISH_JITTER_MS   = 90 * 1000;              // ±90s random offset
 const SUBSCRIBE_WINDOW_MS = 15 * 60 * 1000;         // count events from last 15 min
 const RECONNECT_DELAY_MS  = 30 * 1000;              // 30s between reconnect attempts
+
+// ── v3.9.1: is Pulse actually working? ──────────────────────────────────────
+// Until 3.9.1 the Pulse card said LIVE whenever the pool had joined, even with
+// every relay out of reach, so it showed LIVE and 0 pools with nothing to say
+// why. pulseHealth() is what the card shows now:
+//   blocked     Complete Privacy, or Privacy → Pulse network, keeps it offline
+//   connecting  (re)connecting, for up to CONNECT_GRACE_MS
+//   no-relays   no relay connected: Tor, a firewall, DNS, no internet
+//   clock       relays connected, but this machine's clock is off by more than
+//               CLOCK_SKEW_LIMIT_SEC. Broadcasts count from the last 15 minutes
+//               to 5 minutes ahead by this clock, so one 15 minutes fast sees
+//               none, and one over 5 minutes slow drops the newest.
+//   live        relays connected
+// The clock is the relays': the Date header of their handshake, or of their
+// NIP-11 info page when the handshake has none.
+const CONNECT_GRACE_MS     = 45 * 1000;
+const CLOCK_SKEW_LIMIT_SEC = 300;
+const TOR_WATCHDOG_MS      = 90 * 1000;   // Tor answers, but no relay connects through it
+const TOR_RELAY_PROBE_MS   = 30 * 1000;   // one relay through Tor before trusting Tor again
+
+function medianOf(nums) {
+  const a = (nums || []).filter(Number.isFinite).sort((x, y) => x - y);
+  if (!a.length) return null;
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2);
+}
+
+// This machine's clock against a Date header, in seconds; positive is fast.
+function clockOffsetSec(dateHeader, localMs = Date.now()) {
+  const t = Date.parse(dateHeader || '');
+  return Number.isFinite(t) ? Math.round((localMs - t) / 1000) : null;
+}
+
+function pulseHealth({ blockedBy = null, relaysConfigured = 0, relaysConnected = 0, connectingSince = 0,
+                       now = Date.now(), clockSkewSec = null, torState = 'off', torError = null,
+                       graceMs = CONNECT_GRACE_MS } = {}) {
+  const out = {
+    relaysConfigured,
+    relaysConnected,
+    clockSkewSec: Number.isFinite(clockSkewSec) ? clockSkewSec : null,
+    tor: torState && torState !== 'off' ? { state: torState, error: torError || null } : null,
+  };
+  if (blockedBy) return { status: 'blocked', reason: blockedBy, ...out };
+  if (!relaysConnected) return { status: now - connectingSince < graceMs ? 'connecting' : 'no-relays', ...out };
+  if (out.clockSkewSec !== null && Math.abs(out.clockSkewSec) > CLOCK_SKEW_LIMIT_SEC) return { status: 'clock', ...out };
+  return { status: 'live', ...out };
+}
 const EVENT_KIND          = 30078;                  // parameterized replaceable
 const TAG_NAME            = 'solostrike-stats';
 
@@ -515,7 +562,10 @@ function validateAndExtractEvent(ev, ourPubkey) {
 }
 
 // ── Main controller factory ─────────────────────────────────────────────────
-function startNetworkStats({ state, cfg, savePersist, getLive }) {
+function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_RELAYS, timings = {} }) {
+  const T = { grace: CONNECT_GRACE_MS, torWatchdog: TOR_WATCHDOG_MS, torRelayProbe: TOR_RELAY_PROBE_MS,
+              torRecovery: 5 * 60 * 1000, reconnect: RECONNECT_DELAY_MS, health: 5000, handshake: 30 * 1000,
+              ...timings };
   // ── Identity bootstrap ─────────────────────────────────────────────────
   // First boot: generate and encrypt. Existing install: decrypt. Plaintext
   // legacy keys get re-encrypted on first save.
@@ -695,6 +745,91 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
     state.networkStats.security.droppedReasons = Object.fromEntries(droppedReasons);
   }
 
+  // ── v3.9.1: Pulse health ─────────────────────────────────────────────────
+  const relayClock = new Map();          // url -> this machine's offset from the relay, s
+  let connectingSince = Date.now();
+  let torWatchdog = null;
+
+  function updateHealth() {
+    const blockedBy = cfg.privateMode ? 'lockdown' : (cfg.privacy && cfg.privacy.pulse === false) ? 'privacy' : null;
+    const open = [...sockets.entries()].filter(([, w]) => w.readyState === WebSocket.OPEN);
+    const offsets = open.map(([u]) => relayClock.get(u)).filter(Number.isFinite);
+    state.networkStats.health = pulseHealth({
+      blockedBy, relaysConfigured: relays.length, relaysConnected: open.length, connectingSince, now: Date.now(),
+      clockSkewSec: medianOf(offsets), torState: cfg.pulseTorEnabled ? torHealth.state : 'off',
+      torError: torHealth.lastError,
+      // through Tor, connecting may take until the watchdog's verdict
+      graceMs: cfg.pulseTorEnabled && torHealth.state === 'ready' ? T.torWatchdog + 5000 : T.grace,
+    });
+  }
+
+  // A relay's NIP-11 info page, for its Date header (a 101 handshake may have
+  // none; an origin server must date the rest).
+  function relayInfoDate(url, agent) {
+    return new Promise((resolve) => {
+      let u;
+      try { u = new URL(url.replace(/^ws/, 'http')); } catch { return resolve(null); }
+      const mod = u.protocol === 'https:' ? require('https') : require('http');
+      let req;
+      try {
+        req = mod.get(u, { agent, headers: { Accept: 'application/nostr+json' }, timeout: 10000 }, (res) => {
+          const d = res.headers && res.headers.date;
+          res.resume();
+          res.destroy();
+          resolve(d || null);
+        });
+      } catch { return resolve(null); }
+      req.on('timeout', () => { req.destroy(); resolve(null); });
+      req.on('error', () => resolve(null));
+    });
+  }
+
+  // Tor's port can answer while Tor itself gets nowhere (no circuits, every
+  // relay refusing its exits). Before 3.9.1 Pulse then kept every relay on Tor
+  // and never connected. If none connects through Tor within T.torWatchdog,
+  // go direct; the recovery loop tries Tor again only once a relay answers
+  // through it.
+  function armTorWatchdog() {
+    clearTimeout(torWatchdog);
+    torWatchdog = null;
+    if (!(cfg.pulseTorEnabled && torHealth.state === 'ready')) return;
+    if (cfg.privateMode || (cfg.privacy && cfg.privacy.pulse === false)) return;
+    torWatchdog = setTimeout(() => {
+      torWatchdog = null;
+      if (!(cfg.pulseTorEnabled && torHealth.state === 'ready')) return;
+      const viaTor = [...sockets.values()].some(w => w._pulseMode === 'tor' && w.readyState === WebSocket.OPEN);
+      if (viaTor) return;
+      torHealth.state = 'fallback';
+      torHealth.consecutiveFailures++;
+      torHealth.lastError = 'no relay connected through Tor';
+      state.networkStats.security.torEnabled = false;
+      console.warn(`[network-stats] Tor answers at ${torHealth.activeUrl} but no relay connected through it in `
+        + `${Math.round(T.torWatchdog / 1000)}s — connecting direct; will retry Tor every ${Math.round(T.torRecovery / 60000)}min`);
+      closeAllSockets('tor-dead');
+    }, T.torWatchdog);
+  }
+
+  // One relay through Tor: does Tor really get anywhere?
+  function testTorRelay(url, timeoutMs) {
+    return new Promise((resolve) => {
+      let ws = null;
+      let done = false;
+      const finish = (ok, error) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { if (ws) ws.terminate(); } catch {}
+        resolve({ ok, error: error || null });
+      };
+      const timer = setTimeout(() => finish(false, 'timeout'), timeoutMs);
+      try { ws = new WebSocket(url, { agent: new SocksProxyAgent(torHealth.activeUrl) }); }
+      catch (e) { finish(false, e.message); return; }
+      ws.once('open', () => finish(true));
+      ws.once('error', (e) => finish(false, e.message));
+      ws.once('close', () => finish(false, 'closed'));
+    });
+  }
+
   // ── Relay connection management ─────────────────────────────────────────
   function connectRelay(url) {
     // v3.4.0: Private Mode is a MASTER kill-switch over all Pulse networking.
@@ -712,7 +847,9 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
     const { agent, headers, mode } = buildSocketOptions(url);
     let ws;
     try {
-      ws = new WebSocket(url, { agent, headers });
+      // v3.9.1: a relay (or Tor) that takes the connection but never answers
+      // the handshake used to hold it open forever
+      ws = new WebSocket(url, { agent, headers, handshakeTimeout: T.handshake });
       ws._pulseMode = mode; // for debug + securityStats
     } catch (e) {
       console.log(`[network-stats] WebSocket construction failed for ${url}: ${e.message}`);
@@ -722,10 +859,26 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
 
     sockets.set(url, ws);
     state.networkStats.relayStatus[url] = 'connecting';
+    relayClock.delete(url);
+
+    // v3.9.1: the relay's clock, from its handshake's Date header
+    ws.on('upgrade', (res) => {
+      const off = clockOffsetSec(res && res.headers && res.headers.date);
+      if (off !== null && sockets.get(url) === ws) relayClock.set(url, off);
+    });
 
     ws.on('open', () => {
       state.networkStats.relayStatus[url] = 'connected';
       console.log(`[network-stats] Connected to ${url} (mode=${mode})`);
+      // v3.9.1: a relay reached through Tor proves Tor works
+      if (mode === 'tor') { clearTimeout(torWatchdog); torWatchdog = null; }
+      if (!relayClock.has(url)) {
+        relayInfoDate(url, mode === 'tor' ? buildSocketOptions(url).agent : undefined).then((d) => {
+          const off = clockOffsetSec(d);
+          if (off !== null && sockets.get(url) === ws) { relayClock.set(url, off); updateHealth(); }
+        });
+      }
+      updateHealth();
       // Subscribe to events with our tag from the last 15 min
       const sinceSec = Math.floor((Date.now() - SUBSCRIBE_WINDOW_MS) / 1000);
       const filter = {
@@ -762,9 +915,14 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
     });
 
     ws.on('close', () => {
-      state.networkStats.relayStatus[url] = 'disconnected';
+      // v3.9.1: a socket already replaced (closeAllSockets, a reconnect) leaves
+      // its successor alone; before, it took the new one out of the pool.
+      if (sockets.has(url) && sockets.get(url) !== ws) { updateHealth(); return; }
       sockets.delete(url);
+      state.networkStats.relayStatus[url] = 'disconnected';
+      relayClock.delete(url);
       scheduleReconnect(url);
+      updateHealth();
     });
   }
 
@@ -773,7 +931,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
     const t = setTimeout(() => {
       reconnectTimers.delete(url);
       connectRelay(url);
-    }, RECONNECT_DELAY_MS);
+    }, T.reconnect);
     reconnectTimers.set(url, t);
   }
 
@@ -787,7 +945,9 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
       reconnectTimers.delete(url);
     }
     console.log(`[network-stats] All sockets closed (${reason}) — reconnecting…`);
-    setTimeout(() => DEFAULT_RELAYS.forEach(connectRelay), 250);
+    connectingSince = Date.now();
+    updateHealth();
+    setTimeout(() => { relays.forEach(connectRelay); armTorWatchdog(); }, 250);
   }
 
   // ── Event handling ──────────────────────────────────────────────────────
@@ -1209,9 +1369,12 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
         for (const ws of sockets.values()) { try { ws.close(); } catch (e) {} }
         sockets.clear();
         console.log('[network-stats] Private Mode ON — all relay connections closed');
+        clearTimeout(torWatchdog);
       } else {
         console.log('[network-stats] Private Mode OFF — resuming relay connections');
-        DEFAULT_RELAYS.forEach(connectRelay);
+        connectingSince = Date.now();
+        relays.forEach(connectRelay);
+        armTorWatchdog();
       }
     },
     enable() {
@@ -1322,7 +1485,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
       const directConnections = connected.filter(w => w._pulseMode === 'direct').length;
       return {
         relays: {
-          configured: DEFAULT_RELAYS.length,
+          configured: relays.length,
           connected: connected.length,
           tor: torConnections,
           direct: directConnections,
@@ -1341,6 +1504,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
           consecutiveFailures: torHealth.consecutiveFailures,
           lastError: torHealth.lastError,
         },
+        health: state.networkStats.health,
         ratelimitedPubkeys: lastSeenPerPubkey.size,
         encryption: ENCRYPTION_VERSION,
       };
@@ -1408,14 +1572,24 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
         console.warn(`[network-stats] Tor configured but unreachable (${probe.error}). Boot connecting direct; will retry Tor every 5min.`);
       }
     }
-    DEFAULT_RELAYS.forEach(connectRelay);
+    relays.forEach(connectRelay);
+    armTorWatchdog();
   })();
 
   // Background Tor health check — recovery loop.
   setInterval(async () => {
     if (!cfg.pulseTorEnabled || !SocksProxyAgent) return;
     if (torHealth.state === 'ready') return;
-    const probe = await testSocksReachable(torHealth.activeUrl, 3000);
+    if (cfg.privateMode || (cfg.privacy && cfg.privacy.pulse === false)) return;
+    let probe = await testSocksReachable(torHealth.activeUrl, 3000);
+    // v3.9.1: Tor's port answering isn't enough (see armTorWatchdog)
+    if (probe.ok) {
+      const r = await testTorRelay(relays[Math.floor(Math.random() * relays.length)], T.torRelayProbe);
+      if (!r.ok) {
+        probe = { ok: false, error: r.error };
+        torHealth.lastError = 'no relay connected through Tor';
+      }
+    }
     torHealth.lastProbeAt = Date.now();
     torHealth.lastProbeOk = probe.ok;
     if (probe.ok && torHealth.state !== 'ready') {
@@ -1426,7 +1600,11 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
       console.log('[network-stats] Tor recovered — switching all relays back to Tor routing');
       closeAllSockets('tor-recovered');
     }
-  }, 5 * 60 * 1000);
+  }, T.torRecovery);
+
+  // v3.9.1: keep the health current (the grace period ends, clocks arrive)
+  updateHealth();
+  setInterval(updateHealth, T.health);
 
   setInterval(recomputeAggregates, 60 * 1000);
 
@@ -1447,7 +1625,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive }) {
   saveIdentity();
 
   console.log(`[network-stats v1.7.3] Started: participating=${!!cfg.networkStatsEnabled}, ` +
-    `relays=${DEFAULT_RELAYS.length}, tor=${cfg.pulseTorEnabled ? torHealth.state : 'off'}, ` +
+    `relays=${relays.length}, tor=${cfg.pulseTorEnabled ? torHealth.state : 'off'}, ` +
     `torUrl=${torHealth.activeUrl}, encryption=v1`);
 
   return controller;
@@ -1473,4 +1651,4 @@ function ownCensusCounts(state) {
   return { hashrate, workers };
 }
 
-module.exports = { startNetworkStats, ownCensusCounts };
+module.exports = { startNetworkStats, ownCensusCounts, pulseHealth, clockOffsetSec, medianOf, CLOCK_SKEW_LIMIT_SEC };
