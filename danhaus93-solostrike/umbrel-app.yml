@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.1"
+version: "3.9.2"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.2 — A device API for gadgets
+
+
+  📟 Gadgets that can't log in to Umbrel, like a StackChan, an ESP32 screen or Home Assistant, can now read LoneStrike. Turn it on in Settings → Privacy → Device API and copy the URL it shows into your device. It answers with one small JSON: your pool's hashrate, each miner online or offline with its hashrate, best share, the last block found, any lost-block alert, and a sentence ready to speak, like "Mining at 7.4 terahash, 2 of 3 miners online. rig2 is offline." The URL's key is a key of its own that can only read this; your payout address is never in it, and New key or Turn off stops a device right away. It's off until you turn it on.
+
+
   v3.9.1 — Pulse says what's wrong
 
 
