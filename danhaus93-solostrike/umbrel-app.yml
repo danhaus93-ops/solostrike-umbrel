@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.8.9"
+version: "3.9.0"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.0 — Every block accounted for, found or lost
+
+
+  🚨 If LoneStrike ever finds a block that doesn't make it, you'll now know. A block your node rejects, one that loses the race to another block at the same height, and one that never reaches the network because your node isn't answering each show a red alert at the top of the dashboard and stay in Solo Strikes, in red. They're sent to your webhooks too, including the ones you set up for found blocks. Before, a lost block left no trace in LoneStrike at all. While ckpool is still trying to submit a block to a node that isn't answering (it keeps trying for 5 minutes), the dashboard says so right away, so you can check your node.
+
+
+  💎 Found blocks are now saved with their real hash, the exact height, the miner that found it, and the reward the block actually pays. LoneStrike used to save a found block with no hash and the height from its last check of your node, which could be one block behind, so its Solo Strikes link went nowhere. A block's effort now comes from ckpool's own count, the blocks CSV now has each block's time, finder and protocol, and the first block you ever find gets the full-screen celebration too.
+
+
+  📈 Each miner's details now show its average hashrate over 5 minutes, 1 hour, 24 hours and 7 days, as ckpool keeps them.
+
+
   v3.8.9 — A ZMQ badge that says what's going on
 
 
