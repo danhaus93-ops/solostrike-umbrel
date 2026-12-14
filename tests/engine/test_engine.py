@@ -689,7 +689,7 @@ try:
     name, d = start_engine(NEW_ENGINE, 'block')
     apis = {}
     if args.api_image:
-        def start_api(cname, port, password, hooks=False):
+        def start_api(cname, port, password, hooks=False, platform=None):
             cfg = os.path.join(workdir, f'{cname}-config')
             os.makedirs(cfg)
             # Lockdown keeps the API off the internet in CI. The webhook API
@@ -709,6 +709,8 @@ try:
                    'HIGH_DIFFICULTY=500000', 'STRATUM_PORT_TLS=4333']
             if password:
                 env.append(f'APP_PASSWORD={password}')
+            if platform:
+                env.append(f'LS_PLATFORM={platform}')
             if hooks:
                 # short timings so the alerts happen within the test
                 env += ['WEBHOOK_GRACE_SEC=2', 'WEBHOOK_OFFLINE_MIN_SEC=150', 'WEBHOOK_OFFLINE_MAX_SEC=150',
@@ -736,10 +738,12 @@ try:
                     return e.code, None
 
         pw_port = start_api('api-pass', 3001, api_pw, hooks=True)
-        tofu_port = start_api('api-tofu', 3002, None)
+        tofu_port = start_api('api-tofu', 3002, None, platform='startos')
         apis = {'pass': pw_port}
         print('dashboard API (app password)', flush=True)
-        check('API: says it pairs with the app password', http(pw_port, 'GET', '/api/auth/mode') == (200, {'mode': 'password'}))
+        check('API: says it pairs with the app password', http(pw_port, 'GET', '/api/auth/mode') == (200, {'mode': 'password', 'platform': 'umbrel'}))
+        code, ports = http(pw_port, 'GET', '/api/ports')
+        check('API: with no platform set, the dashboard is told Umbrel', code == 200 and ports.get('platform') == 'umbrel', (code, ports))
         code, body = http(pw_port, 'GET', '/api/auth/claim')
         check('API: the first-come key claim is closed', code == 403 and body.get('error') == 'use-app-password', (code, body))
         t0 = time.time()
@@ -783,7 +787,10 @@ try:
               jtest and jtest[0]['json'].get('event') == 'test' and 'this webhook works' in jtest[0]['json'].get('text', '')
               and jtest[0]['json'].get('message') == jtest[0]['json'].get('text'), jtest[:1])
         print('dashboard API (no app password: first-come pairing, as before)', flush=True)
-        check('API: without an app password it still pairs first-come', http(tofu_port, 'GET', '/api/auth/mode') == (200, {'mode': 'tofu'}))
+        check('API: without an app password it still pairs first-come', http(tofu_port, 'GET', '/api/auth/mode') == (200, {'mode': 'tofu', 'platform': 'startos'}))
+        code, ports = http(tofu_port, 'GET', '/api/ports')
+        check('API: LS_PLATFORM=startos reaches the dashboard', code == 200 and ports.get('platform') == 'startos'
+              and ports.get('main') == '3333', (code, ports))
         code, body = http(tofu_port, 'GET', '/api/auth/claim')
         check('API: the first claim gets the key', code == 200 and re.fullmatch(r'[0-9a-f]{64}', (body or {}).get('key', '')), (code, body))
         tofu_key = (body or {}).get('key', '')

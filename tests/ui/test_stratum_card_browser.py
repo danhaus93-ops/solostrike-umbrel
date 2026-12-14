@@ -42,6 +42,10 @@ ask first, then tell the API.
 
 And the footer (3.9.3): the version shows whole on a phone, down to 320 px,
 without "LoneStrike" (it's in the header), and nothing spills off the edge.
+
+And pairing (3.9.4): a browser without the key is asked for the password, and
+the screen names where it is: umbrelOS on Umbrel, the Dashboard Password action
+on StartOS, including after a wrong password.
 """
 import argparse
 import functools
@@ -444,6 +448,51 @@ def main():
             page.set_viewport_size({'width': 390, 'height': 844})
         print('the footer')
         run(footer)
+
+        def pairing():
+            # 3.9.4: a browser without the key is asked for the password, and the
+            # screen names where that password is on each OS.
+            cases = (('umbrel', 'umbrelOS shows it as the Default password', 'App password',
+                      'Use the one umbrelOS shows for LoneStrike', 'Dashboard Password'),
+                     ('startos', 'run the Dashboard Password action', 'Dashboard password',
+                      "Run LoneStrike's Dashboard Password action in StartOS", 'umbrelOS'))
+            for platform, step, placeholder, wrong, absent in cases:
+                pctx = browser.new_context(viewport={'width': 390, 'height': 844})
+                pctx.add_init_script("localStorage.setItem('ss_wizard_completed_v1','true');"
+                                     "localStorage.setItem('ss_lang_v1','en');")
+                ports = PORTS if platform == 'umbrel' else dict(PORTS, platform=platform)
+
+                def replier(ports, platform):
+                    # Playwright calls a handler with (route, request), so the
+                    # case's values come from this closure, not defaults.
+                    replies = {'/api/auth/claim': (403, {'error': 'use-app-password'}),
+                               '/api/auth/login': (401, {'error': 'bad-password'}),
+                               '/api/auth/mode': (200, {'mode': 'password', 'platform': platform}),
+                               '/api/ports': (200, ports)}
+
+                    def handle(r, _request):
+                        path = r.request.url.split(f':{port}', 1)[-1].split('?')[0]
+                        code, body = replies.get(path, (401, {'error': 'unauthorized'}))
+                        r.fulfill(status=code, content_type='application/json', body=json.dumps(body))
+                    return handle
+                pctx.route('**/api/**', replier(ports, platform))
+                pctx.route('https://cdn.jsdelivr.net/**', lambda r: r.abort())
+                pg = pctx.new_page()
+                pg.on('pageerror', lambda e: errors.append(str(e)[:160]))
+                pg.goto(f'http://{HOST}:{port}/')
+                box = pg.locator('input[type=password]')
+                box.wait_for()
+                text = pg.inner_text('body')
+                check(f'{platform}: the pairing screen says where the password is', step in text and absent not in text, text[:500])
+                check(f'  and the box asks for the {placeholder.lower()}', box.get_attribute('placeholder') == placeholder + '\u2026',
+                      box.get_attribute('placeholder'))
+                box.fill('not-the-password')
+                box.press('Enter')
+                pg.get_by_text(wrong).wait_for()
+                check(f'  a wrong password points to the same place', absent not in pg.inner_text('body'))
+                pctx.close()
+        print('the pairing screen on each OS')
+        run(pairing)
 
         check('no page errors', not errors, errors)
         browser.close()

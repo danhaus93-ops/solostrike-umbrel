@@ -967,7 +967,7 @@ app.get('/api/auth/claim', (req, res) => {
 // Authenticated reveal — lets a claimed device show the key for pairing others.
 app.get('/api/auth/key', (req, res) => res.json({ key: apiKey }));
 
-app.get('/api/auth/mode', (req, res) => res.json({ mode: passwordMode ? 'password' : 'tofu' }));
+app.get('/api/auth/mode', (req, res) => res.json({ mode: passwordMode ? 'password' : 'tofu', platform: LS_PLATFORM }));
 
 // v3.7.7: the app password (shown by umbrelOS) buys this browser the key.
 app.post('/api/auth/login', (req, res) => {
@@ -988,7 +988,12 @@ app.post('/api/auth/login', (req, res) => {
 // package (3333/3334/4333/4334); the UI displays whatever the env says so
 // in-app connection instructions are always correct for the install. Keyless:
 // these are connection instructions, not secrets.
+// v3.9.4: which OS runs this install, so the dashboard names the right place
+// for the password and updates. LS_PLATFORM=startos on StartOS; Umbrel sets
+// nothing.
+const LS_PLATFORM = String(process.env.LS_PLATFORM || '').trim().toLowerCase() === 'startos' ? 'startos' : 'umbrel';
 const STRATUM_PORTS = {
+  platform: LS_PLATFORM,
   main:     process.env.STRATUM_PORT          || '3333',
   hobby:    process.env.STRATUM_PORT_HOBBY    || '3334',
   tls:      process.env.STRATUM_PORT_TLS      || '4333',
@@ -2030,9 +2035,14 @@ async function main() {
     state.errorCount.lastHour = 0;
   }, 3600000);
 
-  server.listen(PORT, () => {
-    console.log(`[SoloStrike API v${state.version}] Listening on :${PORT} (privateMode=${state.privateMode})`);
-  });
+  // v3.9.4: LISTEN_HOST keeps the API on one address. StartOS sets 127.0.0.1,
+  // where only the dashboard (same package) reaches it; Umbrel sets nothing.
+  const LISTEN_HOST = String(process.env.LISTEN_HOST || '').trim();
+  const onListen = () => {
+    console.log(`[SoloStrike API v${state.version}] Listening on ${LISTEN_HOST || ''}:${PORT} (privateMode=${state.privateMode})`);
+  };
+  if (LISTEN_HOST) server.listen(PORT, LISTEN_HOST, onListen);
+  else server.listen(PORT, onListen);
 }
 
 main().catch(e => {

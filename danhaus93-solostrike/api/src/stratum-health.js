@@ -114,16 +114,26 @@ function checkTcpOnly(port, host) {
   });
 }
 
-async function runHealthCheck() {
-  // ckpool listens on ckpool:3333, ckpool:3334 and ckpool:4334 (NiceHash high-diff)
-  // stunnel listens on stunnel:4333
+function healthChecks(env = process.env) {
+  // On Umbrel ckpool listens on ckpool:3333, ckpool:3334 and ckpool:4334
+  // (NiceHash high-diff), and stunnel on stunnel:4333.
+  // v3.9.4: the hosts come from settings where the Docker names don't exist.
+  // On StartOS ckpool shares the API's loopback, and StartOS itself serves TLS.
+  const ck = env.STRATUM_CHECK_HOST || 'ckpool';
+  const tlsHost = env.STRATUM_TLS_CHECK_HOST || 'stunnel';
+  const tlsPort = env.STRATUM_TLS_CHECK_PORT || '4333';
   const checks = [
-    { port: '3333', host: 'ckpool',  tls: false, label: process.env.STRATUM_PORT          || '3333' },
-    { port: '3334', host: 'ckpool',  tls: false, label: process.env.STRATUM_PORT_HOBBY    || '3334' },
-    { port: '4334', host: 'ckpool',  tls: false, label: process.env.STRATUM_PORT_NICEHASH || '4334' },
-    { port: '4333', host: 'stunnel', tls: true,  label: process.env.STRATUM_PORT_TLS      || '4333' },
-    { port: '3336', host: 'ckpool',  tls: false, tcpOnly: true, label: process.env.STRATUM_PORT_SV2      || '3336' },
+    { port: '3333', host: ck,      tls: false, label: env.STRATUM_PORT          || '3333' },
+    { port: '3334', host: ck,      tls: false, label: env.STRATUM_PORT_HOBBY    || '3334' },
+    { port: '4334', host: ck,      tls: false, label: env.STRATUM_PORT_NICEHASH || '4334' },
+    { port: tlsPort, host: tlsHost, tls: true, label: env.STRATUM_PORT_TLS      || '4333' },
+    { port: '3336', host: ck,      tls: false, tcpOnly: true, label: env.STRATUM_PORT_SV2      || '3336' },
   ];
+  return checks;
+}
+
+async function runHealthCheck() {
+  const checks = healthChecks();
   const results = await Promise.all(
     checks.map(async (c) => {
       const result = c.tcpOnly
@@ -156,4 +166,4 @@ function getStratumHealth() {
 
 // The checks are exported for tests/ui/test_port_light.mjs, which runs them
 // against real sockets and feeds the result to the dashboard's port light.
-module.exports = { startStratumHealthPoller, getStratumHealth, checkPlainPort, checkTlsPort, checkTcpOnly };
+module.exports = { startStratumHealthPoller, getStratumHealth, healthChecks, checkPlainPort, checkTlsPort, checkTcpOnly };

@@ -8624,7 +8624,9 @@ function ApiKeySection({ tt = (x) => x }) {
       </div>
 
       <div style={group}>{tt('Add another device')}</div>
-      <div style={hint}>{tt('On Umbrel, a new device can unlock with the app password. Or reveal the key here and paste it on the new device under Settings \u2192 Privacy.')}</div>
+      <div style={hint}>{LS_PORTS.platform === 'startos'
+        ? tt('On StartOS, a new device can unlock with the dashboard password from the Dashboard Password action. Or reveal the key here and paste it on the new device under Settings \u2192 Privacy.')
+        : tt('On Umbrel, a new device can unlock with the app password. Or reveal the key here and paste it on the new device under Settings \u2192 Privacy.')}</div>
       {!revealed ? (
         <button onClick={reveal} style={btn}>{tt('Reveal key')}</button>
       ) : (
@@ -8713,6 +8715,8 @@ function PairGate({ tt = (x) => x }) {
   const [pw, setPw]       = useState('');
   const [busy, setBusy]   = useState(false);
   const [passwordMode, setPasswordMode] = useState(() => { try { return window.__lsLoginMode === 'password'; } catch (e) { return false; } });
+  // v3.9.4: StartOS has no app icon to long-press; its password comes from an action.
+  const onStartOS = LS_PORTS.platform === 'startos';
   // Reached after a 401 too (stale key), so ask the API which way it pairs.
   useEffect(() => {
     if (passwordMode) return;
@@ -8732,7 +8736,10 @@ function PairGate({ tt = (x) => x }) {
       const r = await _origFetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw.trim() }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j && j.key) { setApiKey(j.key); location.reload(); return; }
-      setErr(r.status === 401 ? tt("That password didn't work. Use the one umbrelOS shows for LoneStrike.") : tt('Could not reach the API.'));
+      setErr(r.status === 401
+        ? (onStartOS ? tt("That password didn't work. Run LoneStrike's Dashboard Password action in StartOS for a new one.")
+                     : tt("That password didn't work. Use the one umbrelOS shows for LoneStrike."))
+        : tt('Could not reach the API.'));
     } catch (e) { setErr(tt('Could not reach the API.')); }
     setBusy(false);
   };
@@ -8749,9 +8756,11 @@ function PairGate({ tt = (x) => x }) {
         </div>
         {passwordMode && (
           <div style={{marginBottom:16}}>
-            <div style={step}><span style={num}>1.</span><span style={txt}>{tt('Enter the app password. umbrelOS shows it as the Default password when you open LoneStrike; to see it again, right-click (or long-press) the LoneStrike icon on your Umbrel home screen.')}</span></div>
+            <div style={step}><span style={num}>1.</span><span style={txt}>{onStartOS
+              ? tt('Enter the dashboard password. In StartOS, open LoneStrike and run the Dashboard Password action. It shows a new password each time it runs.')
+              : tt('Enter the app password. umbrelOS shows it as the Default password when you open LoneStrike; to see it again, right-click (or long-press) the LoneStrike icon on your Umbrel home screen.')}</span></div>
             <div style={{display:'flex',gap:6,marginTop:8}}>
-              <input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>{ if (e.key === 'Enter') unlock(); }} placeholder={tt('App password\u2026')} autoFocus autoComplete="current-password"
+              <input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>{ if (e.key === 'Enter') unlock(); }} placeholder={onStartOS ? tt('Dashboard password\u2026') : tt('App password\u2026')} autoFocus autoComplete="current-password"
                 style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
               <button onClick={unlock} disabled={busy} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'#000',opacity:busy?0.6:1}}>{tt('Unlock')}</button>
             </div>
