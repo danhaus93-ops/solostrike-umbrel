@@ -439,6 +439,11 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
 export const APP_VERSION = '3.9.4'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
+// v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
+// user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
+// server's own .local name or LAN IP, which the package passes in.
+export const isStartOS = () => LS_PORTS.platform === 'startos';
+export const defaultStratumHost = () => LS_PORTS.host || 'umbrel.local';
 export async function loadPorts() {
   try {
     const r = await window.fetch('/api/ports');
@@ -1201,9 +1206,9 @@ function CopyablePort({ health, port, ssl }) {
     e.preventDefault();
     e.stopPropagation();
     // Read configured stratum host from localStorage (set in Stratum card),
-    // fall back to umbrel.local if not configured. Was previously
-    // window.location.hostname, which leaked Tailscale IPs to other users.
-    const host = loadStratumHost() || 'umbrel.local';
+    // fall back to the OS default (umbrel.local on Umbrel) if not configured.
+    // Was previously window.location.hostname, which leaked Tailscale IPs.
+    const host = loadStratumHost() || defaultStratumHost();
     const proto = ssl ? 'stratum+ssl' : 'stratum+tcp';
     const url = `${proto}://${host}:${port}`;
     if (lsCopyOrShow(url)) {
@@ -2741,7 +2746,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick }) {
       </div>
       {sorted.length === 0 ? (
         <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)',lineHeight:2}}>
-          No miners connected yet.<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://umbrel.local:{LS_PORTS.main}</span><br/><span style={{color:'var(--text-3)',fontSize:'0.65rem'}}>user: worker_name · pass: x</span>
+          No miners connected yet.<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/><span style={{color:'var(--text-3)',fontSize:'0.65rem'}}>user: worker_name · pass: x</span>
         </div>
       ) : (
         <div style={{display:'flex',flexDirection:'column',gap:'0.4rem',flex:1,minHeight:0,overflowY:'auto'}}>
@@ -6490,7 +6495,8 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 // Configurable connection details for any Stratum V1 miner. Three editable
 // fields with placeholder examples (tap any field to type, blur to save):
 //
-//   • HOST       — what the miner connects to (default: umbrel.local)
+//   • HOST       — what the miner connects to (default: umbrel.local, or the
+//                  StartOS server's own name)
 //   • WORKERNAME — suffix appended after the BTC address; shows in The Crew
 //   • PASS       — usually 'x'; or 'd=12345' to lock difficulty
 //
@@ -6507,7 +6513,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
   const [passInput, setPassInput]             = useState(() => loadStratumPass());
 
   // Effective values used to build URLs/strings. Empty user input = use defaults.
-  const host       = (hostInput.trim() || 'umbrel.local');
+  const host       = (hostInput.trim() || defaultStratumHost());
   const workername = (workernameInput.trim() || 'workername');
   const pass       = (passInput.trim() || 'x');
 
@@ -6605,7 +6611,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
           autoCorrect="off"
           spellCheck={false}
           value={hostInput}
-          placeholder="umbrel.local · 192.168.1.42 · my-rig.local"
+          placeholder={`${defaultStratumHost()} · 192.168.1.42 · my-rig.local`}
           onChange={(e) => setHostInput(e.target.value)}
           onBlur={() => saveStratumHost(hostInput.trim())}
           onFocus={(e) => { e.target.style.borderColor = 'var(--amber)'; }}
@@ -7979,7 +7985,7 @@ function BackupSection({ tt = (x) => x }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { setErr(tt('Import failed: ') + (j.error || r.status)); return; }
       setPreview(null); setPaste('');
-      setMsg(tt('Imported. Restart the app from Umbrel to load it.'));
+      setMsg(isStartOS() ? tt('Imported. Restart LoneStrike in StartOS to load it.') : tt('Imported. Restart the app from Umbrel to load it.'));
     } catch (e) { setErr(tt('Import failed.')); }
     finally { setBusy(false); }
   };
@@ -8685,7 +8691,9 @@ function DeviceApiSection({ tt = (x) => x }) {
   return (
     <div className="ls-device-api" style={{padding:'0.85rem 1rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginTop:14}}>
       <div style={eyebrow}>📟 {tt('Device API')}</div>
-      <div style={hint}>{tt('For gadgets that can’t log in to Umbrel, like a StackChan, an ESP32 screen or Home Assistant: one small JSON with your pool, each miner, alerts and a sentence ready to speak. Its key can only read that, and you can replace it any time.')}</div>
+      <div style={hint}>{isStartOS()
+        ? tt('For gadgets that can’t log in to LoneStrike, like a StackChan, an ESP32 screen or Home Assistant: one small JSON with your pool, each miner, alerts and a sentence ready to speak. Its key can only read that, and you can replace it any time.')
+        : tt('For gadgets that can’t log in to Umbrel, like a StackChan, an ESP32 screen or Home Assistant: one small JSON with your pool, each miner, alerts and a sentence ready to speak. Its key can only read that, and you can replace it any time.')}</div>
       {info && !info.enabled && (
         <button className="ls-device-on" disabled={busy} onClick={()=>act('create')} style={btn}>{tt('Turn on')}</button>
       )}
@@ -8698,7 +8706,9 @@ function DeviceApiSection({ tt = (x) => x }) {
             <button className="ls-device-new" disabled={busy} onClick={()=>act('regenerate')} style={btn}>{tt('New key')}</button>
             <button className="ls-device-off" disabled={busy} onClick={()=>act('off')} style={btn}>{tt('Turn off')}</button>
           </div>
-          <div style={{...hint, marginTop:8, marginBottom:0}}>{tt('If your device can’t find this address, put your Umbrel’s IP address in its place.')}</div>
+          <div style={{...hint, marginTop:8, marginBottom:0}}>{isStartOS()
+            ? tt('If your device can’t find this address, put your server’s IP address in its place.')
+            : tt('If your device can’t find this address, put your Umbrel’s IP address in its place.')}</div>
         </>
       )}
       {err && <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--red)',marginTop:6}}>⚠ {err}</div>}
@@ -8909,7 +8919,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
     try {
       const r = await fetch('/api/network-stats/regenerate', { method: 'POST' });
       if (!r.ok) throw new Error('Failed');
-      alert('Identity regenerated. Restart the API container (Umbrel app menu → restart) to apply.');
+      alert(isStartOS() ? 'Identity regenerated. Restart LoneStrike in StartOS to apply.' : 'Identity regenerated. Restart the API container (Umbrel app menu → restart) to apply.');
     } catch (e) { setErr(e.message); }
   };
 
@@ -8934,7 +8944,9 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
               <div style={{flex:1}}>
                 <div style={{fontFamily:'var(--fd)',fontSize:'0.72rem',fontWeight:700,color:'var(--text-1)',letterSpacing:'0.05em',marginBottom:3}}>{'🧅 '}{tt('Route via Tor')}</div>
                 <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',lineHeight:1.45}}>
-                  {tt('Send broadcasts through Tor so no relay learns your IP address. Adds latency. Requires Umbrel Tor service running.')}
+                  {isStartOS()
+                    ? tt('Send broadcasts through Tor so no relay learns your IP address. Adds latency. Requires the Tor service on StartOS.')
+                    : tt('Send broadcasts through Tor so no relay learns your IP address. Adds latency. Requires Umbrel Tor service running.')}
                 </div>
               </div>
               <button
@@ -8986,7 +8998,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
             })()}
             {torMode === 'unreachable' && (
               <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--amber)',padding:'0.4rem 0.55rem',background:'rgba(var(--amber-rgb),0.06)',border:'1px dashed rgba(var(--amber-rgb),0.4)',marginTop:6,lineHeight:1.5}}>
-                ⚠ {tt('Tor unreachable:')} <span style={{fontFamily:'var(--fm)',color:'var(--text-1)'}}>{torError || 'check Umbrel Tor service'}</span>. {tt('Pulse continues broadcasting direct.')}
+                ⚠ {tt('Tor unreachable:')} <span style={{fontFamily:'var(--fm)',color:'var(--text-1)'}}>{torError || (isStartOS() ? 'check the Tor service on StartOS' : 'check Umbrel Tor service')}</span>. {tt('Pulse continues broadcasting direct.')}
               </div>
             )}
           </div>
@@ -15355,7 +15367,7 @@ function TuningControls({ tt = (x) => x, worker }) {
   const [fan, setFan] = useState(70);
   const [auto, setAuto] = useState(true);
   const [level, setLevel] = useState(1);            // avalon power mode 0/1/2
-  const [pool, setPool] = useState({ url: 'umbrel.local', port: LS_PORTS.main, user: name || '', pass: 'x', tls: false });
+  const [pool, setPool] = useState({ url: defaultStratumHost(), port: LS_PORTS.main, user: name || '', pass: 'x', tls: false });
   const [checks, setChecks] = useState([false, false, false]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -15569,7 +15581,7 @@ function TuningControls({ tt = (x) => x, worker }) {
           ) : (
             <div style={{ padding: '4px 0' }}>
               <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                <button onClick={() => setPool(p => ({ ...p, url: 'umbrel.local', port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x' }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>⚡ {tt('Point at LoneStrike')}</button>
+                <button onClick={() => setPool(p => ({ ...p, url: defaultStratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x' }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>⚡ {tt('Point at LoneStrike')}</button>
                 <button onClick={() => setPool(p => ({ ...p, tls: !p.tls, port: !p.tls ? LS_PORTS.tls : LS_PORTS.main }))} style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 11px', borderRadius: 8, border: `1px solid ${pool.tls ? 'var(--cyan)' : 'var(--border)'}`, background: pool.tls ? 'rgba(0,255,209,0.1)' : 'var(--bg-raised)', color: pool.tls ? 'var(--cyan)' : 'var(--text-2)', cursor: 'pointer' }}>{pool.tls ? 'TLS · ' + LS_PORTS.tls : tt('TLS off')}</button>
               </div>
               {[['url', 'Stratum URL', 'text'], ['port', 'Port', 'numeric'], ['user', 'Worker · addr.name', 'text'], ['pass', 'Password', 'text']].map(([k, lbl, im]) => (
@@ -15739,7 +15751,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
     return `${tt('offline')} (${Math.floor(age/60000)}m)`;
   })();
 
-  const host = loadStratumHost() || 'umbrel.local';
+  const host = loadStratumHost() || defaultStratumHost();
   const stratumUrl      = `stratum+tcp://${host}:${LS_PORTS.main}`;
   const stratumUrlHobby = `stratum+tcp://${host}:${LS_PORTS.hobby}`;
   const stratumUrlNicehash = `stratum+tcp://${host}:${LS_PORTS.nicehash}`;

@@ -1000,6 +1000,11 @@ const STRATUM_PORTS = {
   nicehash: process.env.STRATUM_PORT_NICEHASH || '4334',
   sv2:      process.env.STRATUM_PORT_SV2      || '3336',
 };
+// v3.9.4: on StartOS the package passes the server's own LAN name (or IP) for
+// miners to connect to. The dashboard uses it where Umbrel's default is
+// umbrel.local. Only a plain host name or IP address gets through.
+const STRATUM_HOST = String(process.env.STRATUM_HOST || '').trim();
+if (/^[A-Za-z0-9.:\[\]-]{1,253}$/.test(STRATUM_HOST)) STRATUM_PORTS.host = STRATUM_HOST;
 // v3.8.0: the SV2 authority pubkey for the connect string host:port/<pubkey>,
 // derived from ckpool's key file (sv2-pubkey.js). Null until ckpool has made
 // its keys, so the dashboard shows SV2 once the engine is ready.

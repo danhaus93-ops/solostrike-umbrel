@@ -711,6 +711,8 @@ try:
                 env.append(f'APP_PASSWORD={password}')
             if platform:
                 env.append(f'LS_PLATFORM={platform}')
+            if platform == 'startos':
+                env.append('STRATUM_HOST=adjective-noun.local')
             if hooks:
                 # short timings so the alerts happen within the test
                 env += ['WEBHOOK_GRACE_SEC=2', 'WEBHOOK_OFFLINE_MIN_SEC=150', 'WEBHOOK_OFFLINE_MAX_SEC=150',
@@ -744,6 +746,7 @@ try:
         check('API: says it pairs with the app password', http(pw_port, 'GET', '/api/auth/mode') == (200, {'mode': 'password', 'platform': 'umbrel'}))
         code, ports = http(pw_port, 'GET', '/api/ports')
         check('API: with no platform set, the dashboard is told Umbrel', code == 200 and ports.get('platform') == 'umbrel', (code, ports))
+        check('API: and no stratum host, so it keeps umbrel.local', 'host' not in ports, ports)
         code, body = http(pw_port, 'GET', '/api/auth/claim')
         check('API: the first-come key claim is closed', code == 403 and body.get('error') == 'use-app-password', (code, body))
         t0 = time.time()
@@ -791,6 +794,7 @@ try:
         code, ports = http(tofu_port, 'GET', '/api/ports')
         check('API: LS_PLATFORM=startos reaches the dashboard', code == 200 and ports.get('platform') == 'startos'
               and ports.get('main') == '3333', (code, ports))
+        check('API: and so does the stratum host StartOS passes in', ports.get('host') == 'adjective-noun.local', ports)
         code, body = http(tofu_port, 'GET', '/api/auth/claim')
         check('API: the first claim gets the key', code == 200 and re.fullmatch(r'[0-9a-f]{64}', (body or {}).get('key', '')), (code, body))
         tofu_key = (body or {}).get('key', '')

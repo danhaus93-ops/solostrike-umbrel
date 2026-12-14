@@ -45,7 +45,8 @@ without "LoneStrike" (it's in the header), and nothing spills off the edge.
 
 And pairing (3.9.4): a browser without the key is asked for the password, and
 the screen names where it is: umbrelOS on Umbrel, the Dashboard Password action
-on StartOS, including after a wrong password.
+on StartOS, including after a wrong password. On StartOS the host miners are
+told to use is the server's own name from the API, not umbrel.local.
 """
 import argparse
 import functools
@@ -448,6 +449,29 @@ def main():
             page.set_viewport_size({'width': 390, 'height': 844})
         print('the footer')
         run(footer)
+
+        def startos_host():
+            # 3.9.4: on StartOS the API passes the server's own name, and the
+            # dashboard uses it wherever Umbrel's default is umbrel.local.
+            API['/api/ports'] = dict(PORTS, platform='startos', host='adjective-noun.local')
+            try:
+                open_card()
+                box = page.locator('input[inputmode=url]').first
+                check('StartOS: the host box suggests the server\'s own name',
+                      (box.get_attribute('placeholder') or '').startswith('adjective-noun.local \u00b7'), box.get_attribute('placeholder'))
+                page.wait_for_timeout(2200)  # any earlier COPIED flash is over
+                chip('32227').click()
+                check('  and tapping a port copies that name, not umbrel.local',
+                      clipboard() == f'stratum2+tcp://adjective-noun.local:32227/{KEY}', clipboard())
+                check('  umbrel.local shows nowhere on the page', 'umbrel.local' not in page.inner_text('body'))
+            finally:
+                API['/api/ports'] = PORTS
+            open_card()
+            box = page.locator('input[inputmode=url]').first
+            check('Umbrel: the host box still suggests umbrel.local',
+                  (box.get_attribute('placeholder') or '').startswith('umbrel.local \u00b7'), box.get_attribute('placeholder'))
+        print('the stratum host on each OS')
+        run(startos_host)
 
         def pairing():
             # 3.9.4: a browser without the key is asked for the password, and the
