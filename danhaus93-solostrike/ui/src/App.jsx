@@ -17,6 +17,7 @@ import DesktopPages from './components/DesktopPages.jsx';
 import { SUPPORTED, LANG_META, resolveLang, makeTT, dirFor } from './i18n.js';
 import RosterFlagPicker, { FlagNode } from './RosterFlagPicker.jsx';
 import { normalizeCode as normalizeRosterCode } from './rosterFlags.js';
+import { minerReadProblem, minerHasNoApi, NO_API_TEXT } from './minerRead.js';
 import {
   PoolHashrateWindows, SpsWindows, ConnectionStates, BlockEffortPanel,
   HashrateStability, RejectTrend, BestShareTrend, FleetEfficiency, PoolReliability,
@@ -2791,7 +2792,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick }) {
                       const m = poolAlignMeta(pa.status);
                       if (!m) return null;
                       return (
-                        <span title={m.label}
+                        <span title={(minerReadProblem(pa) || m).label}
                               style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.06em',color:m.color,
                                       border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',
                                       whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>
@@ -14951,6 +14952,17 @@ function PoolAlignmentBlock({ worker }) {
 
   const pa   = override || worker.poolAlignment;
   const meta = pa && pa.status ? poolAlignMeta(pa.status) : null;
+  const problem = minerReadProblem(pa);   // v3.9.4: why a read failed, by its code
+
+  // v3.9.4: firmware with no API (NerdMiner, NerdNOS) has nothing to fix, so
+  // a plain note instead of an error.
+  if (minerHasNoApi(pa)) {
+    return (
+      <div style={section}>
+        <div className="ls-no-api" style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-3)',lineHeight:1.5}}>{NO_API_TEXT}</div>
+      </div>
+    );
+  }
 
   // Hide the entire section when there's nothing meaningful to show:
   //   - no record at all (polling off / first poll pending)
@@ -14991,7 +15003,7 @@ function PoolAlignmentBlock({ worker }) {
           display:'flex', alignItems:'center', gap:'0.4rem',
         }}>
           <span style={{fontSize:'0.85rem'}}>{meta.glyph}</span>
-          <span>{meta.label}</span>
+          <span className="ls-align-label">{problem ? problem.label : meta.label}</span>
         </div>
         <button onClick={recheck} disabled={busy}
                 style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.1em',
@@ -15039,11 +15051,9 @@ function PoolAlignmentBlock({ worker }) {
         </div>
       )}
 
-      {(pa.status === 'unreachable' || pa.status === 'disabled') && (
-        <div style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-3)',padding:'0.4rem 0',lineHeight:1.5}}>
-          {pa.status === 'unreachable'
-            ? 'Couldn\u2019t reach the miner on TCP 4028. Check the miner is online and on the same LAN.'
-            : 'The miner\u2019s local API responded but didn\u2019t speak the cgminer JSON protocol. Some firmware ships the API disabled by default \u2014 enable it in the miner\u2019s settings.'}
+      {problem && (
+        <div className="ls-align-why" style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-3)',padding:'0.4rem 0',lineHeight:1.5}}>
+          {problem.text}
         </div>
       )}
 

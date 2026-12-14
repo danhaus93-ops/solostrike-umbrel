@@ -46,7 +46,10 @@ without "LoneStrike" (it's in the header), and nothing spills off the edge.
 And pairing (3.9.4): a browser without the key is asked for the password, and
 the screen names where it is: umbrelOS on Umbrel, the Dashboard Password action
 on StartOS, including after a wrong password. On StartOS the host miners are
-told to use is the server's own name from the API, not umbrel.local.
+told to use is the server's own name from the API, not umbrel.local. A miner
+LoneStrike can't read says why, by its code, instead of always blaming a
+disabled cgminer API; a NerdNOS, whose firmware has no API, gets a note and
+no NO API badge.
 """
 import argparse
 import functools
@@ -348,6 +351,76 @@ def main():
             API['/api/state'] = {'status': 'running'}
         print("a miner's hashrate averages")
         run(worker_averages)
+
+        def miner_reads():
+            # 3.9.4: a miner LoneStrike can't read says why, by its code, and
+            # firmware with no API (NerdNOS) gets a note instead of NO API.
+            now = int(time.time() * 1000)
+
+            def rig(name, pa):
+                return {'name': name, 'status': 'online', 'hashrate': 1e11, 'hashrate5m': 1e11, 'shares': 5,
+                        'rejected': 0, 'lastSeen': now - 5000, 'bestshare': 100,
+                        'poolAlignment': dict(pa, lastCheckedAt=now - 30000)}
+            API['/api/state'] = {'status': 'running', 'workers': [
+                rig('bc1qexample.nos', {'status': 'no-api', 'error': 'http_404'}),
+                rig('bc1qexample.web404', {'status': 'disabled', 'error': 'http_404'}),
+                rig('bc1qexample.tailnet', {'status': 'disabled', 'error': 'http_401'}),
+                rig('bc1qexample.apioff', {'status': 'disabled', 'error': 'ECONNREFUSED'})]}
+            page.goto(f'http://{HOST}:{port}/')
+            page.get_by_text('Stratum Connection').first.wait_for()
+            page.wait_for_timeout(1500)
+
+            def tile(name):
+                # the innermost clickable tile for this miner, as the averages check finds it
+                return page.evaluate("""(n) => {
+                    const tiles = [...document.querySelectorAll('div')].filter(d => d.style.cursor === 'pointer'
+                        && d.textContent.includes(n));
+                    const t = tiles.find(d => !tiles.some(o => o !== d && d.contains(o)));
+                    return t ? { text: t.textContent, badges: [...t.querySelectorAll('span[title]')].map(s => [s.title, s.textContent]) } : null;
+                }""", name)
+
+            def close_detail():
+                # the detail closes on a tap outside it (its backdrop)
+                page.evaluate("""() => {
+                    const o = [...document.querySelectorAll('div')].find(d => d.style.position === 'fixed'
+                        && d.style.zIndex === '250');
+                    if (o) o.click();
+                }""")
+                page.wait_for_timeout(300)
+
+            def open_detail(name):
+                close_detail()
+                page.evaluate("""(n) => {
+                    const tiles = [...document.querySelectorAll('div')].filter(d => d.style.cursor === 'pointer'
+                        && d.textContent.includes(n));
+                    tiles.find(d => !tiles.some(o => o !== d && d.contains(o))).click();
+                }""", name)
+                page.locator('.ls-worker-averages').wait_for()
+
+            nos = tile('.nos') or tile('nos')
+            check('a NerdNOS row shows no NO API badge', nos is not None and 'NO API' not in nos['text'], nos)
+            web = tile('web404')
+            check('a 404 row still shows NO API, titled by its code',
+                  web is not None and any(t == 'Can\u2019t read miner' and 'NO API' in x for t, x in web['badges']), web)
+
+            open_detail('nos')
+            note = page.locator('.ls-no-api')
+            check("the NerdNOS detail says its firmware has no API", note.count() == 1
+                  and 'what the pool sees' in note.text_content(), note.count())
+            check('  and shows no error title or Code line', page.locator('.ls-align-label').count() == 0)
+
+            for name, label, phrase in (('web404', 'Can\u2019t read miner', 'second router'),
+                                        ('tailnet', 'Miner refused LoneStrike', 'Tailscale'),
+                                        ('apioff', 'Miner API disabled', 'turn it on in the miner')):
+                open_detail(name)
+                got = page.locator('.ls-align-label').first.text_content()
+                why = page.locator('.ls-align-why').first.text_content()
+                check(f'{name}: the detail says "{label}" and why', got == label and phrase in why
+                      and 'cgminer JSON protocol' not in why, (got, why[:120]))
+            close_detail()
+            API['/api/state'] = {'status': 'running'}
+        print("a miner LoneStrike can't read")
+        run(miner_reads)
 
         def pulse_status():
             def ns(health):

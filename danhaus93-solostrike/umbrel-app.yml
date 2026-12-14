@@ -94,10 +94,16 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
-  v3.9.4 — Groundwork for StartOS
+  v3.9.4 — Clearer answers when a miner can't be read
 
 
-  🧱 Behind-the-scenes work so LoneStrike can also run on StartOS. Nothing changes on Umbrel.
+  🔎 When LoneStrike can't read a miner, its details now say why, by the code it got: no answer from the miner's address, a miner that turned LoneStrike away (AxeOS and Nerd firmware only answer home-network addresses), an API that's switched off, or an address that answers but isn't the miner's API, which usually means the miner sits behind an extender or a second router. Until now every one of these said the miner didn't speak cgminer's protocol and to turn its API on.
+
+
+  ◈ NerdNOS miners are now recognized. Their firmware, like NerdMiner's, has no API to read, so they no longer show NO API: their details say LoneStrike shows what the pool sees.
+
+
+  🧱 Behind the scenes: groundwork so LoneStrike can also run on StartOS.
 
 
   v3.9.3 — The whole version in the footer

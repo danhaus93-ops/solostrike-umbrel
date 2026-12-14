@@ -15,6 +15,8 @@ const UA_PATTERNS = [
   { match: /nerdqaxe\+\+|nerdqaxeplusplus/i,      type: 'NerdQaxe++',         icon: '◈', vendor: 'Shufps' },
   { match: /nerdqaxe/i,                           type: 'NerdQaxe',           icon: '◈', vendor: 'Shufps' },
   { match: /nerdaxe/i,                            type: 'NerdAxe',            icon: '◈', vendor: 'OSS' },
+  // v3.9.4: NerdNOS (a NerdMiner with a BM1397) subscribes as "NerdNOS/V2.0.2".
+  { match: /nerd[\s_.-]*nos/i,                    type: 'NerdNOS',            icon: '◈', vendor: 'OSS' },
   { match: /nerdminer/i,                          type: 'NerdMiner',          icon: '◈', vendor: 'OSS' },
   { match: /esp32.*miner|cpuminer.*esp32/i,       type: 'ESP32 Miner',        icon: '◈', vendor: 'OSS' },
 

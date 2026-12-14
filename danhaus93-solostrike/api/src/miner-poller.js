@@ -250,7 +250,7 @@ async function pollOne(workerName) {
     });
     return getRecordForWorker(workerName);
   }
-  await pollMiner(m.name, m.ip);
+  await pollMiner(m.name, m.ip, m.userAgent);
   return getRecordForWorker(workerName);
 }
 
@@ -289,7 +289,7 @@ async function pollAll() {
     const everyN = Math.min(10, Math.pow(2, Math.min(streak, 4))); // 2,4,8,10,10…
     return (pollCycleCount % everyN) === 0;        // backed-off retry
   });
-  await Promise.allSettled(targets.map(m => pollMiner(m.name, m.ip)));
+  await Promise.allSettled(targets.map(m => pollMiner(m.name, m.ip, m.userAgent)));
 }
 
 // v2.x: record poll outcome for backoff. ok=true resets the streak so a
@@ -340,7 +340,22 @@ function espIsRicherThanCgminer(esp, cg) {
   return espHas && cgLacks;
 }
 
-async function pollMiner(workerName, ip) {
+// v3.9.4: firmware that has no miner API at all. NerdMiner's firmware, and
+// NerdNOS's, which is built on it, serves nothing but its Wi-Fi setup page,
+// so a read there gets a 404 or a refused connection. That is expected, not a
+// problem to report: such a miner shows no NO API badge, and its detail says
+// the dashboard shows what the pool sees. Matched on the user agent the
+// firmware itself sends in mining.subscribe ("NerdNOS/V2.0.2").
+const NO_API_FIRMWARE = /^(?:nerdnos|nerdminerv2|han_solominer)\//i;
+
+function failedReadAlignment(result, userAgent) {
+  if (userAgent && NO_API_FIRMWARE.test(String(userAgent).trim())) {
+    return { status: 'no-api', error: result.error || null };
+  }
+  return { status: result.alignmentStatus || 'unreachable', error: result.error };
+}
+
+async function pollMiner(workerName, ip, userAgent) {
   const prev = records.get(workerName);
   let preferEsp = null;
   if (prev && prev.adapter === 'cgminer')   preferEsp = false;
@@ -403,7 +418,7 @@ async function pollMiner(workerName, ip) {
   if (!result.ok) {
     notePollOutcome(workerName, false);
     saveRecord(workerName, {
-      alignment: { status: result.alignmentStatus || 'unreachable', error: result.error },
+      alignment: failedReadAlignment(result, userAgent),
       live: null,
       adapter: prev ? prev.adapter : null,
       error: result.error,
@@ -1582,4 +1597,5 @@ module.exports = {
 // Exposed for gekko-test.js / fixture harnesses. Harmless in production: these
 // are pure functions with no side effects and the running server never calls them.
 module.exports.extractEspMinerLive = extractEspMinerLive;
+module.exports.failedReadAlignment = failedReadAlignment;
 module.exports.friendlyEspModel = friendlyEspModel;
