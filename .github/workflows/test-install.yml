@@ -50,6 +50,8 @@ jobs:
           yq --version
           docker version --format 'docker {{.Server.Version}}'
           docker compose version
+      - name: Share-log cleanup (the janitor from the compose, in the image it pins)
+        run: python3 tests/install/test_janitor.py --mode docker
       - name: The previous release (3.7.6) for comparison
         run: git worktree add /tmp/v376 156964d
       - name: Install test

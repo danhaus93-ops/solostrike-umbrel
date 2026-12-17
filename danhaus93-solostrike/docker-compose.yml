@@ -263,6 +263,16 @@ services:
   # mainnet node), and nothing reads them -- not the dashboard, not ckpool.
   # Kept 7 days they held ~7 GB. Hashrate windows come from pool/ and users/,
   # which this never touches.
+  # 3.9.5: every 15 minutes, files in block folders go by their own date:
+  # .workinfo after WORKINFO_MINUTES, share logs after KEEP_HOURS. A week of
+  # share logs was ~500 MB on a five-miner rig, and nothing reads them after
+  # 2 hours (the dashboard's share walk; block alerts look back 15 minutes).
+  # Folders are no longer judged by their own date: deleting files changes
+  # it, and when the 3.8.3 cleanup first ran that restarted the 7-day clock
+  # for days of folders. A block folder now goes only when it is empty,
+  # untouched for 2 hours and not the newest one: ckpool makes a block's
+  # folder once, when the block starts, so removing the current one would
+  # stop share logging until the next block.
   janitor:
     image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
     user: "1000:1000"
@@ -273,7 +283,8 @@ services:
       init-permissions:
         condition: service_completed_successfully
     environment:
-      - KEEP_DAYS=7
+      - KEEP_HOURS=24
+      - WORKINFO_MINUTES=15
       - LOG_MAX_MB=50
     volumes:
       - ${APP_DATA_DIR}/data/ckpool/logs:/var/log/ckpool
@@ -284,20 +295,24 @@ services:
         trap 'exit 0' TERM INT
         L=/var/log/ckpool
         B='[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'
-        echo "[janitor] keeping $$KEEP_DAYS days of share logs, an hour of workinfo files, ckpool.log up to $$LOG_MAX_MB MB"
+        echo "[janitor] keeping $$KEEP_HOURS hours of share logs, $$WORKINFO_MINUTES minutes of workinfo files, ckpool.log up to $$LOG_MAX_MB MB"
         while :; do
-          w=$$(find "$$L" -mindepth 2 -maxdepth 2 -path "$$L/$$B/*" -type f -name '*.workinfo' -mmin +60 -print -exec rm -f {} + | wc -l)
-          [ "$$w" -gt 0 ] && echo "[janitor] removed $$w workinfo files older than an hour"
+          w=$$(find "$$L" -mindepth 2 -maxdepth 2 -path "$$L/$$B/*" -type f -name '*.workinfo' -mmin +"$$WORKINFO_MINUTES" -print -exec rm -f {} + | wc -l)
+          [ "$$w" -gt 0 ] && echo "[janitor] removed $$w workinfo files older than $$WORKINFO_MINUTES minutes"
+          s=$$(find "$$L" -mindepth 2 -maxdepth 2 -path "$$L/$$B/*" -type f -mmin +$$((KEEP_HOURS * 60)) -print -exec rm -f {} + | wc -l)
+          [ "$$s" -gt 0 ] && echo "[janitor] removed $$s share log files older than $$KEEP_HOURS hours"
+          c=$$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" | sort | tail -n 1)
           n=0
-          for d in $$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" -mtime +"$$KEEP_DAYS"); do
-            find "$$d" -type f -exec rm -f {} + && rmdir "$$d" && n=$$((n + 1))
+          for d in $$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" -mmin +120); do
+            [ "$$d" = "$$c" ] && continue
+            rmdir "$$d" 2>/dev/null && n=$$((n + 1))
           done
-          [ "$$n" -gt 0 ] && echo "[janitor] removed $$n block folders older than $$KEEP_DAYS days"
+          [ "$$n" -gt 0 ] && echo "[janitor] removed $$n empty block folders"
           if [ -f "$$L/ckpool.log" ] && [ "$$(stat -c %s "$$L/ckpool.log")" -gt $$((LOG_MAX_MB * 1048576)) ]; then
             : > "$$L/ckpool.log"
             echo "[janitor] ckpool.log passed $$LOG_MAX_MB MB, emptied it"
           fi
-          sleep 3600 & wait $$!
+          sleep 900 & wait $$!
         done
 
   # TLS stratum terminator (v1.5.3+)
