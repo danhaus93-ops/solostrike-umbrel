@@ -501,73 +501,75 @@ export const THEMES = {
     },
   },
 
-  emerald: {
-    id: 'emerald',
-    label: 'Emerald',
-    description: 'Luxe green + gold',
+  sapphire: {
+    id: 'sapphire',
+    label: 'Sapphire',
+    description: 'Luxe navy + gold',
     css: {
-      '--bg-void':        '#051914',
-      '--bg-deep':        '#08221c',
-      '--bg-surface':     '#0a2e26',
-      '--bg-raised':      '#0d3a30',
-      '--bg-elevated':    '#11473b',
+      '--bg-void':        '#050b1a',
+      '--bg-deep':        '#081229',
+      '--bg-surface':     '#0b1834',
+      '--bg-raised':      '#0f2042',
+      '--bg-elevated':    '#142951',
       '--amber':          '#FCD34D',
       '--amber-hot':      '#FFFFFF',
-      '--amber-dim':      '#047857',
-      '--btc-orange':     '#10B981',
-      '--btc-orange-glow':'rgba(16,185,129,0.45)',
-      '--cyan':           '#34D399',
+      '--amber-dim':      '#1E40AF',
+      '--btc-orange':     '#3B82F6',
+      '--btc-orange-glow':'rgba(59,130,246,0.45)',
+      '--cyan':           '#60A5FA',
       '--red':            '#FB7185',
       '--green':          '#34D399',
     },
     bg: {
-      bgBase:    [0.020, 0.100, 0.080],
-      blockBase: [0.04, 0.18, 0.13],
+      bgBase:    [0.020, 0.043, 0.102],
+      blockBase: [0.04, 0.08, 0.20],
       blockPulse:[0.50, 0.42, 0.10],
-      blockBevel:[0.06, 0.18, 0.14],
-      topRadial: [0.08, 0.12, 0.08],
+      blockBevel:[0.06, 0.10, 0.24],
+      topRadial: [0.06, 0.08, 0.16],
     },
     lightning: {
       core:  [1.0, 1.0, 0.95],
       glow:  [0.99, 0.83, 0.30],
-      bloom: [0.06, 0.73, 0.51],
+      bloom: [0.23, 0.51, 0.96],
     },
     nonce: {
-      bg:    [0.02, 0.10, 0.08],
-      dim:   [0.04, 0.18, 0.13],
+      bg:    [0.02, 0.043, 0.10],
+      dim:   [0.04, 0.08, 0.20],
       mid:   [0.99, 0.83, 0.30],
-      dark:  [0.02, 0.47, 0.28],
+      dark:  [0.12, 0.25, 0.69],
       light: [1.0, 0.92, 0.55],
     },
     ticker: {
-      bg:    'rgba(8, 40, 33, 0.85)',
+      bg:    'rgba(8, 18, 41, 0.85)',
       head:  [252, 211, 77],
-      trail: [16, 140, 90],
+      trail: [59, 130, 246],
       gold:  [255, 255, 255],
     },
     constellation: {
       ownHalo:     'rgba(252,211,77,VAR)',
-      peerCube:    'rgba(16,185,129,VAR)',
+      peerCube:    'rgba(59,130,246,VAR)',
       peerHighlight: 'rgba(255,255,255,VAR)',
-      connect:     'rgba(16,185,129,VAR)',
+      connect:     'rgba(59,130,246,VAR)',
       connectHi:   'rgba(252,211,77,VAR)',
     },
     globe: {
-      ocean:    'rgb(5, 25, 20)',
-      land:     'rgb(16, 185, 129)',
-      landDeep: 'rgba(4,120,87,0.30)',
-      polar:    'rgb(245, 255, 250)',
+      ocean:    'rgb(5, 11, 26)',
+      land:     'rgb(59, 130, 246)',
+      coastline:'rgb(15, 35, 85)',
+      landDeep: 'rgba(30,64,175,0.30)',
+      polar:    'rgb(240, 246, 255)',
       cities:   'rgb(252, 211, 77)',
     },
-      constellationCube: {
-      own:  { top: [255,255,255], left: [252,211,77], right: [4,120,87], deep: [2,60,43] },
-      peer: { top: [18,212,148], left: [16,185,129], right: [10,120,83], deep: [6,74,51] },
+    constellationCube: {
+      own:  { top: [255,255,255], left: [252,211,77], right: [30,64,175], deep: [15,32,90] },
+      peer: { top: [96,165,250], left: [59,130,246], right: [37,99,235], deep: [23,52,140] },
       flash: { ringRgb: [252,211,77], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] },
     },
   },
 };
 
-export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald'];
+// 3.9.6: Emerald retired: green is LoneStrike Cash's color now. Sapphire takes its slot.
+export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'sapphire'];
 export const DEFAULT_THEME_ID = 'classic';
 export const LS_THEME_KEY = 'ss_theme_v1';
 
@@ -575,9 +577,16 @@ export function getThemeById(id) {
   return THEMES[id] || THEMES[DEFAULT_THEME_ID];
 }
 
+// Themes that were retired, and the theme each one's users move to.
+export const RETIRED_THEMES = { emerald: 'sapphire' };
+
 export function loadTheme() {
   try {
-    const v = localStorage.getItem(LS_THEME_KEY);
+    let v = localStorage.getItem(LS_THEME_KEY);
+    if (v && RETIRED_THEMES[v]) {
+      v = RETIRED_THEMES[v];
+      saveTheme(v);
+    }
     if (v && THEMES[v]) return v;
   } catch {}
   return DEFAULT_THEME_ID;

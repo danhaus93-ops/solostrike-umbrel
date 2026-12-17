@@ -54,6 +54,9 @@ no NO API badge.
 And Pulse by OS (3.9.5): each Strikers row is badged Umbrel or StartOS (none
 for a pool on a version before 3.9.5), and Settings → Pulse counts the pools on
 each, with no panel while every pool is on an older version.
+
+And themes (3.9.6): a saved Emerald opens in Sapphire and is saved as
+Sapphire, and Settings → Themes lists Sapphire where Emerald was.
 """
 import argparse
 import functools
@@ -521,6 +524,30 @@ def main():
                 API.pop('/api/network-stats', None)
         print('Pulse OS badges')
         run(platform_badges)
+
+        def themes():
+            # 3.9.6: Emerald is retired (green is LoneStrike Cash's color now).
+            # Someone who had it saved opens in Sapphire, which is saved in its
+            # place, and Settings → Themes lists Sapphire where Emerald was.
+            try:
+                page.goto(f'http://{HOST}:{port}/')
+                page.evaluate("localStorage.setItem('ss_theme_v1', 'emerald')")
+                page.goto(f'http://{HOST}:{port}/')
+                page.get_by_text('Stratum Connection').first.wait_for()
+                theme = page.evaluate("document.documentElement.getAttribute('data-theme')")
+                check('a saved Emerald opens in Sapphire', theme == 'sapphire', theme)
+                check('  and Sapphire is saved in its place', page.evaluate("localStorage.getItem('ss_theme_v1')") == 'sapphire')
+                void = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg-void').trim().toLowerCase()")
+                check('  in navy', void == '#050b1a', void)
+                page.locator('button', has_text='⚙').first.click()
+                page.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
+                page.get_by_text('Theme — Visual Style').wait_for()
+                text = page.locator('body').inner_text()
+                check('Settings → Themes lists Sapphire and no Emerald', 'Sapphire' in text and 'Emerald' not in text)
+            finally:
+                page.evaluate("localStorage.setItem('ss_theme_v1', 'classic')")
+        print('Themes')
+        run(themes)
 
         def device_api():
             POSTS.clear()
