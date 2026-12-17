@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { usePool } from './hooks/usePool.js';
 import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtBtc, fmtFiat, CURRENCIES, blockTimeAgo } from './utils.js';
-import { METRICS, METRIC_MAP, METRIC_CATEGORIES } from './metrics.js';
+import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metrics.js';
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
 import BestDiffTab from './components/BestDiffTab';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -14,6 +14,7 @@ import { createLightningWebGL } from './lightning-webgl.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor } from './holidays.js';
+import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
 import { createHolidayDecor } from './holiday-decor.js';
 import DesktopPages from './components/DesktopPages.jsx';
 import { SUPPORTED, LANG_META, resolveLang, makeTT, dirFor } from './i18n.js';
@@ -114,14 +115,24 @@ if (__btcGlyphImg) {
   __btcGlyphImg.decoding = 'async';
   __btcGlyphImg.onload = () => { __btcGlyphReady = true; };
   __btcGlyphImg.onerror = () => { __btcGlyphReady = false; };
-  __btcGlyphImg.src = '/btc-glyph.png';
+  // LoneStrike Cash rains little bills with the B in the middle
+  __btcGlyphImg.src = IS_CASH ? '/cash-bill.png' : '/btc-glyph.png';
 }
+// The coin's small glyph for page icons (the ₿ cube in the ticker and strip)
+const COIN_GLYPH_SRC = IS_CASH ? '/cash-glyph.png' : '/btc-glyph.png';
 // Draw the custom B glyph centered at (x, y) at the given size. Honors the
 // canvas's current textBaseline ('top' vs 'middle'), textAlign is assumed
 // 'center'. globalAlpha + shadowBlur/shadowColor still apply.
 function drawBtcGlyph(ctx, x, y, size) {
   if (!__btcGlyphReady) {
     ctx.fillText('\u20BF', x, y);
+    return;
+  }
+  if (IS_CASH) {
+    // a bill, so keep its shape (about 2:1)
+    const ar = (__btcGlyphImg.naturalWidth || 2) / (__btcGlyphImg.naturalHeight || 1);
+    const h = size * 1.05, w = h * ar;
+    ctx.drawImage(__btcGlyphImg, x - w / 2, ctx.textBaseline === 'top' ? y : y - h / 2, w, h);
     return;
   }
   const dx = x - size / 2;
@@ -161,7 +172,7 @@ if (__btcCelebrateImg) {
   __btcCelebrateImg.decoding = 'async';
   __btcCelebrateImg.onload = () => { __btcCelebrateReady = true; };
   __btcCelebrateImg.onerror = () => { __btcCelebrateReady = false; };
-  __btcCelebrateImg.src = '/btc-glyph-celebrate.png';
+  __btcCelebrateImg.src = IS_CASH ? '/cash-glyph-celebrate.png' : '/btc-glyph-celebrate.png';
 }
 // Draw the celebrate glyph at (cx, cy) at the given size. brightness > 1 adds
 // a 'lighter'-composite re-stamp on top to brighten the B (used during the
@@ -224,7 +235,9 @@ const card = {
     /* Hot amber edge along the top (centered, fading out at the sides) —
        v2.0.x: opacity now scales with --card-chrome so the decorative
        overlays fade out as the card approaches fully transparent. */
-    'linear-gradient(90deg, transparent 10%, rgba(var(--amber-rgb),calc(0.45 * var(--card-chrome,1))) 50%, transparent 90%) top center / 100% 1.5px no-repeat, ' +
+    (IS_CASH
+      ? 'linear-gradient(90deg, rgba(var(--amber-rgb),calc(0.30 * var(--card-chrome,1))) 0%, rgba(var(--amber-rgb),calc(0.95 * var(--card-chrome,1))) 50%, rgba(var(--amber-rgb),calc(0.30 * var(--card-chrome,1))) 100%) top center / 100% 1.5px no-repeat, '
+      : 'linear-gradient(90deg, transparent 10%, rgba(var(--amber-rgb),calc(0.45 * var(--card-chrome,1))) 50%, transparent 90%) top center / 100% 1.5px no-repeat, ') +
     /* Soft inner glow fading from the top edge into the card */
     'radial-gradient(ellipse 70% 90px at 50% 0%, rgba(var(--amber-rgb),calc(0.13 * var(--card-chrome,1))) 0%, transparent 70%), ' +
     /* Base vertical fill — v1.11.66: translucent fill driven by the
@@ -512,9 +525,15 @@ const LS_VISIBLE_CARDS   = 'ss_visible_cards_v1';
 const LS_DEBUG_SETTINGS  = 'ss_debug_settings_v1';
 
 const DEFAULT_TICKER_SPEED = 14;
-const DEFAULT_TICKER_METRICS = ['pool_hashrate', 'hashrate_trend', 'stability', 'accept_rate', 'shares_per_min', 'best_share_today', 'worker_health', 'workers_offline', 'avg_share_age', 'top_performer', 'per_day', 'per_week', 'per_month', 'pool_share', 'next_block_prize', 'btc_price', 'mempool_txs', 'priority_fee', 'congestion', 'halving', 'retarget_pct', 'latest_block', 'node_sync', 'node_peers', 'node_connected', 'private_mode', 'pool_uptime', 'blocks_found_total', 'pulse'];
+const DEFAULT_TICKER_METRICS_ALL = ['pool_hashrate', 'hashrate_trend', 'stability', 'accept_rate', 'shares_per_min', 'best_share_today', 'worker_health', 'workers_offline', 'avg_share_age', 'top_performer', 'per_day', 'per_week', 'per_month', 'pool_share', 'next_block_prize', 'btc_price', 'mempool_txs', 'priority_fee', 'congestion', 'halving', 'retarget_pct', 'latest_block', 'node_sync', 'node_peers', 'node_connected', 'private_mode', 'pool_uptime', 'blocks_found_total', 'pulse'];
+// LoneStrike Cash: the BTC-only four are out, and its three network numbers
+// sit where the fee and congestion were
+const DEFAULT_TICKER_METRICS = IS_CASH
+  ? DEFAULT_TICKER_METRICS_ALL.flatMap((id) => (id === 'priority_fee' ? ['mempool_size', 'next_block_fill']
+      : id === 'retarget_pct' ? ['difficulty_24h'] : BTC_ONLY_METRICS.has(id) ? [] : [id]))
+  : DEFAULT_TICKER_METRICS_ALL;
 
-const ALL_CARDS = [
+const ALL_CARDS_ALL = [
   { id:'hashrate',      label:'Firepower' },
   { id:'strikevel',     label:'Strike Velocity' },
   { id:'pulse',         label:'Solostrike Pulse' },
@@ -542,6 +561,11 @@ const ALL_CARDS = [
   { id:'fleeteff',      label:'Fleet Efficiency' },
   { id:'reliability',   label:'Reliability' },
 ];
+// LoneStrike Cash: no Difficulty Retarget (BCH retargets every block; its
+// 24-hour move is in the ticker), and the shared names in Cash's words
+const ALL_CARDS = ALL_CARDS_ALL
+  .filter((c) => !(IS_CASH && c.id === 'retarget'))
+  .map((c) => (IS_CASH ? { ...c, label: cashWords(c.label) } : c));
 const ALL_CARD_IDS    = ALL_CARDS.map(c => c.id);
 const MINIMAL_PRESET  = ['hashrate', 'pulse', 'workers', 'jumpers'];
 const DEFAULT_PRESET  = ['hashrate', 'strikevel', 'pulse', 'workers', 'stratum', 'hunt', 'network', 'shares', 'best', 'closestcalls', 'jumpers', 'health'];
@@ -1117,7 +1141,9 @@ function parseClient(subversion) {
 }
 
 const BTC_ADDR_RE = /^(bc1[a-z0-9]{6,87}|tb1[a-z0-9]{6,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/;
-function isValidBtcAddress(a){ if(!a||typeof a!=='string')return false; const t=a.trim(); return t.length>=26&&t.length<=90&&BTC_ADDR_RE.test(t); }
+function isValidBtcAddress(a){ if(!a||typeof a!=='string')return false; const t=a.trim(); if(IS_CASH)return isValidBchAddressUi(t); return t.length>=26&&t.length<=90&&BTC_ADDR_RE.test(t); }
+// LoneStrike Cash: same check as utils.js isValidBchAddress and the API
+function isValidBchAddressUi(t){ if(t.length>110)return false; if(/^(bitcoincash:|bchtest:|bchreg:)?[qp][0-9a-z]{41}$/i.test(t))return true; return /^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(t); }
 
 const STRIP_FULL_WIDTH = { width:'100%', boxSizing:'border-box', maxWidth:'100%', minWidth:0 };
 
@@ -1484,8 +1510,13 @@ function Header({ connected, status, onSettings, privateMode, minimalMode, perfo
   return (
     <header style={{ ...STRIP_FULL_WIDTH, display:'flex', alignItems:'center', justifyContent:'space-between', padding:'0 0.5rem', minHeight:58, borderBottom:'1px solid var(--border)', gap:'0.4rem' }}>
       <div style={{ display:'flex', alignItems:'center', gap:'0.4rem', minWidth:0, flex:1, flexWrap:'wrap' }}>
+        {IS_CASH ? (<>
+        <img src="/cash-logo.svg" alt="" draggable={false} style={{ width:26, height:26, objectFit:'contain', flexShrink:0, filter: (minimalMode||performanceMode)?'none':'drop-shadow(0 0 6px rgba(52,211,153,0.45))' }}/>
+        <span style={{ fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:800, letterSpacing:'0.06em', textTransform:'uppercase', flexShrink:0, background:'linear-gradient(180deg, #ECFDF5 0%, #6EE7B7 45%, #10B981 100%)', WebkitBackgroundClip:'text', backgroundClip:'text', WebkitTextFillColor:'transparent', filter:'drop-shadow(0 0 8px rgba(52,211,153,0.35))' }}>LoneStrike Cash</span>
+        </>) : (<>
         <img src="/pickaxe-icon.png" alt="⛏" draggable={false} style={{ width:18, height:18, objectFit:'contain', filter: (minimalMode||performanceMode)?'none':'drop-shadow(0 0 8px rgba(var(--amber-rgb),0.7))', animation: (minimalMode||performanceMode)?'none':'pulse 3s ease-in-out infinite', willChange: (minimalMode||performanceMode)?'auto':'opacity', flexShrink:0 }}/>
         <span style={{ fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:700, letterSpacing:'0.06em', color:'var(--amber)', textTransform:'uppercase', flexShrink:0 }}>LoneStrike</span>
+        </>)}
         {!minimalMode && (
           <>
             <div style={{ width:1, height:16, background:'var(--border)', flexShrink:0 }}/>
@@ -1580,7 +1611,7 @@ const Ticker = React.memo(function Ticker({ pillsSource, enabled, speedSec, lang
         const glyph = document.createElement('span');
         glyph.className = 'ss-marquee-pill-glyph';
         const img = document.createElement('img');
-        img.src = '/btc-glyph.png';
+        img.src = COIN_GLYPH_SRC;
         img.alt = '₿';
         img.width = 12;
         img.height = 12;
@@ -1715,7 +1746,7 @@ function LatestBlockStrip({ netBlocks, blockReward }) {
           boxShadow:'0 0 8px var(--btc-orange-glow)',
           flexShrink:0,
         }}>
-          <img src="/btc-glyph.png" alt="₿" width={12} height={12} style={{display:'block'}}/>
+          <img src={COIN_GLYPH_SRC} alt="₿" width={12} height={12} style={{display:'block', objectFit:'contain'}}/>
         </span>
         <span style={{color:'var(--amber)', fontWeight:700}}>LATEST BLOCK</span>
       </span>
@@ -2972,7 +3003,7 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
   const blkTxs    = lb.txCount || lb.txs || lb.tx_count || null;
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ Bitcoin Network</div>
+      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {cashWords('Bitcoin Network')}</div>
       {[['Block Height', fmtNum(network?.height), 'var(--text-1)'],
         ['Difficulty', fmtDiff(network?.difficulty), 'var(--text-1)'],
         ['Net Hashrate', fmtHr(network?.hashrate), 'var(--cyan)']].map(([l,v,c])=>(
@@ -3041,7 +3072,7 @@ function BitcoinNodePanel({ nodeInfo }) {
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, color:'var(--amber)', display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0}}>
-        <span>▸ Bitcoin Node</span>
+        <span>▸ {cashWords('Bitcoin Node')}</span>
         <span style={{display:'inline-flex', alignItems:'center', gap:5, color: connected?'var(--green)':'var(--red)', fontSize:'0.55rem', letterSpacing:'0.12em'}}>
           <span style={{width:6, height:6, borderRadius:'50%', background: connected?'var(--green)':'var(--red)', boxShadow: `0 0 6px ${connected?'var(--green)':'var(--red)'}`, animation: connected?'pulse 2s ease-in-out infinite':'none', willChange: connected?'opacity':'auto'}}/>
           {connected ? 'CONNECTED' : 'OFFLINE'}
@@ -4041,8 +4072,9 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
 
         {/* Block reward — COMPACT: 2-row inline layout to free up vertical space for the animation */}
         <div style={{
-          background:'linear-gradient(135deg, rgba(var(--amber-rgb),0.08) 0%, rgba(var(--amber-rgb),0.02) 100%)',
-          border:'1px solid var(--amber)',
+          /* LoneStrike Cash: green is the accent, so money stays gold */
+          background: IS_CASH ? 'linear-gradient(135deg, rgba(252,211,77,0.08) 0%, rgba(252,211,77,0.02) 100%)' : 'linear-gradient(135deg, rgba(var(--amber-rgb),0.08) 0%, rgba(var(--amber-rgb),0.02) 100%)',
+          border: IS_CASH ? '1px solid #FCD34D' : '1px solid var(--amber)',
           padding:'0.45rem 0.7rem',
           flexShrink:0,
         }}>
@@ -4058,12 +4090,12 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
                 /* rev62 premium pass — same metallic gold gradient as the
                    live hashrate. Block reward is the second-most stared-at
                    number; gradient unifies them as a hero pair. */
-                background:'linear-gradient(180deg, var(--amber-hot) 0%, var(--amber) 50%, var(--amber-dim) 100%)',
+                background: IS_CASH ? 'linear-gradient(180deg, #FFFBEB 0%, #FCD34D 50%, #B45309 100%)' : 'linear-gradient(180deg, var(--amber-hot) 0%, var(--amber) 50%, var(--amber-dim) 100%)',
                 WebkitBackgroundClip:'text', backgroundClip:'text',
                 WebkitTextFillColor:'transparent',
-                filter:'drop-shadow(0 0 8px rgba(var(--amber-rgb),0.4))',
+                filter: IS_CASH ? 'drop-shadow(0 0 8px rgba(252,211,77,0.4))' : 'drop-shadow(0 0 8px rgba(var(--amber-rgb),0.4))',
               }}>
-                {totalBtc > 0 ? totalBtc.toFixed(4) : '—'}<span style={{fontSize:'0.65rem', marginLeft:2, WebkitTextFillColor:'var(--amber-dim)'}}>BTC</span>
+                {totalBtc > 0 ? totalBtc.toFixed(4) : '—'}<span style={{fontSize:'0.65rem', marginLeft:2, WebkitTextFillColor: IS_CASH ? '#D97706' : 'var(--amber-dim)'}}>{TICKER}</span>
               </span>
             </div>
             {fiatPrice > 0 && totalBtc > 0 && (
@@ -4074,7 +4106,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
           </div>
           {/* Row 2: subsidy · fees (only if data present) */}
           {(subsidyBtc > 0 || feesBtc > 0) && (
-            <div style={{display:'flex', gap:10, justifyContent:'center', alignItems:'baseline', marginTop:5, paddingTop:5, borderTop:'1px dashed rgba(var(--amber-rgb),0.18)', fontSize:'0.65rem'}}>
+            <div style={{display:'flex', gap:10, justifyContent:'center', alignItems:'baseline', marginTop:5, paddingTop:5, borderTop: IS_CASH ? '1px dashed rgba(252,211,77,0.22)' : '1px dashed rgba(var(--amber-rgb),0.18)', fontSize:'0.65rem'}}>
               <span style={{color:'var(--text-2)', letterSpacing:'0.08em', textTransform:'uppercase'}}>Subsidy</span>
               <span style={{fontFamily:'var(--fm)', color:'var(--text-1)', fontWeight:600}}>{subsidyBtc.toFixed(3)}</span>
               <span style={{color:'var(--text-3)'}}>·</span>
@@ -4084,8 +4116,19 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
           )}
         </div>
 
+        {/* LoneStrike Cash: BCH has no fee market, so one line instead of Fast / Mid / Low */}
+        {IS_CASH && (
+          <div style={{display:'flex', justifyContent:'center', alignItems:'baseline', gap:7, flexShrink:0, padding:'0.5rem 0.35rem', whiteSpace:'nowrap'}}>
+            <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--text-2)'}}>{tt('Fee')}</span>
+            <span style={{fontFamily:'var(--fd)', fontSize:'0.8rem', color:'var(--text-1)', fontWeight:700}}>{feeFast != null ? feeFast : 1}<span style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginLeft:3}}>{FEE_UNIT}</span></span>
+            <span style={{color:'var(--text-3)'}}>·</span>
+            <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--text-2)'}}>{tt('Mempool')}</span>
+            <span style={{fontFamily:'var(--fd)', fontSize:'0.8rem', color:'var(--text-1)', fontWeight:700}}>{mempool?.count != null ? Number(mempool.count).toLocaleString() : '—'}<span style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginLeft:3}}>tx</span></span>
+            <span style={{fontFamily:'var(--fd)', fontSize:'0.8rem', color:'var(--text-1)', fontWeight:700}}>{mempool?.bytes != null ? Math.round(mempool.bytes / 1e3).toLocaleString() : '—'}<span style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginLeft:3}}>KB</span></span>
+          </div>
+        )}
         {/* Fee tier strip — Fast / Mid / Low (sat/vB) (UNCHANGED) */}
-        {(feeFast || feeMid || feeLow) && (
+        {!IS_CASH && (feeFast || feeMid || feeLow) && (
           <div style={{display:'flex', gap:6, flexShrink:0}}>
             <div style={{flex:1, background:'transparent', border:'1px solid transparent', padding:'0.4rem 0.35rem', textAlign:'center'}}>
               <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--green)', textTransform:'uppercase'}}>⚡ FAST</div>
@@ -6626,13 +6669,18 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         {/* Three port chips — tap to copy stratum URL */}
         <div style={{display:'flex', gap:6, marginTop:8}}>
           <PortChip port={LS_PORTS.main} accent="var(--amber)" />
-          <PortChip port={LS_PORTS.hobby} accent="var(--text-1)" />
-          <PortChip port={LS_PORTS.tls} accent="var(--cyan)" ssl />
-          {LS_PORTS.sv2Pubkey && (<PortChip port={LS_PORTS.sv2} accent="rgba(245,166,35,0.8)"
+          {/* LoneStrike Cash has one V1 port: no hobby or TLS port */}
+          {!IS_CASH && <PortChip port={LS_PORTS.hobby} accent="var(--text-1)" />}
+          {!IS_CASH && <PortChip port={LS_PORTS.tls} accent="var(--cyan)" ssl />}
+          {LS_PORTS.sv2Pubkey && (<PortChip port={LS_PORTS.sv2} accent={IS_CASH ? 'var(--cyan)' : 'rgba(245,166,35,0.8)'}
             urlOverride={`stratum2+tcp://${host}:${LS_PORTS.sv2}/${LS_PORTS.sv2Pubkey}`} />)}
         </div>
         <div style={{...helperStyle, marginTop:5, fontSize:'0.6rem'}}>
+          {IS_CASH
+            ? (<>{LS_PORTS.main} {tt('Stratum V1, any miner')}{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>(SV2 firmware)</span></span>)}</>)
+            : (<>
           {LS_PORTS.main} ASIC · {LS_PORTS.hobby} Hobby · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>(SV2 firmware)</span></span>)}
+            </>)}
         </div>
         {LS_PORTS.sv2Pubkey && (
           <div style={{display:'flex', alignItems:'center', gap:6, marginTop:6, minWidth:0}}>
@@ -6717,7 +6765,9 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         {/* ckpool ignores the password: difficulty is vardiff from startdiff (10K),
             or the miner's mining.suggest_difficulty, or the high-diff port's floor */}
         <div style={{...helperStyle, fontSize:'0.5rem'}}>
-          Any value works; the pool ignores it. Difficulty starts at 10K and adjusts to each miner · port <span style={{color:'var(--cyan)'}}>{LS_PORTS.nicehash}</span> = 500K minimum
+          {IS_CASH
+            ? tt('Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.')
+            : (<>Any value works; the pool ignores it. Difficulty starts at 10K and adjusts to each miner · port <span style={{color:'var(--cyan)'}}>{LS_PORTS.nicehash}</span> = 500K minimum</>)}
         </div>
 
         <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8, marginBottom:4}}>
@@ -7403,7 +7453,7 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
   const [err, setErr] = useState('');
   const submit = async () => {
     setErr('');
-    if (!isValidBtcAddress(a)) { setErr('Invalid BTC address'); return; }
+    if (!isValidBtcAddress(a)) { setErr(`Invalid ${TICKER} address`); return; }
     setLoading(true);
     try { await saveConfig({ payoutAddress: a.trim() }); } catch (e) { setErr(e.message || 'Failed'); }
     finally { setLoading(false); }
@@ -15979,8 +16029,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
           <div style={section}>
             <div style={secTitle}>{tt('▸ Connection')}</div>
             <div style={kvRow}><span style={kvLabel}>{tt('ASIC Port')}</span><span style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrl}</span></div>
-            <div style={kvRow}><span style={kvLabel}>{tt('Hobby Port')}</span><span style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrlHobby}</span></div>
-            <div style={kvRow}><span style={kvLabel}>{tt('NiceHash Port')}</span><span style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrlNicehash}</span></div>
+            {!IS_CASH && <div style={kvRow}><span style={kvLabel}>{tt('Hobby Port')}</span><span style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrlHobby}</span></div>}
+            {!IS_CASH && <div style={kvRow}><span style={kvLabel}>{tt('NiceHash Port')}</span><span style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrlNicehash}</span></div>}
             {stratumUrlSv2 && (<><div style={kvRow}><span style={kvLabel}>{tt('SV2 Port')}</span><span style={{...kvVal,fontSize:'0.54rem',color:'var(--amber)',wordBreak:'break-all'}}>{stratumUrlSv2}</span></div>
               <div style={{fontSize:'0.5rem',opacity:.55,textAlign:'right',margin:'-2px 0 4px'}}>{tt('for miners with Stratum V2 firmware')}</div></>)}
             <div style={kvRow}>
@@ -16022,8 +16072,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
             <div style={secTitle}>{tt('▸ Actions')}</div>
             <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
               <button onClick={()=>copy(stratumUrl,'asic')}       style={btn}>{copied==='asic' ?tt('✓ Copied'):tt('Copy ASIC URL')}</button>
-              <button onClick={()=>copy(stratumUrlHobby,'hobby')}  style={btn}>{copied==='hobby'?tt('✓ Copied'):tt('Copy Hobby URL')}</button>
-              <button onClick={()=>copy(stratumUrlNicehash,'nicehash')} style={btn}>{copied==='nicehash'?tt('✓ Copied'):tt('Copy NiceHash URL')}</button>
+              {!IS_CASH && <button onClick={()=>copy(stratumUrlHobby,'hobby')}  style={btn}>{copied==='hobby'?tt('✓ Copied'):tt('Copy Hobby URL')}</button>}
+              {!IS_CASH && <button onClick={()=>copy(stratumUrlNicehash,'nicehash')} style={btn}>{copied==='nicehash'?tt('✓ Copied'):tt('Copy NiceHash URL')}</button>}
               {w.ip && <button onClick={()=>copy(w.ip,'ip')}       style={btn}>{copied==='ip'   ?tt('✓ Copied'):tt('Copy Miner IP')}</button>}
               <button onClick={()=>copy(w.name,'name')}            style={btn}>{copied==='name' ?tt('✓ Copied'):tt('Copy Workername')}</button>
               <button onClick={exportCsv} style={btn}>⬇ {tt('Export CSV')}</button>
@@ -16945,7 +16995,8 @@ export default function App() {
   // null as the signal to restore Strike Velocity in its slot. Which workers
   // are rentals: rental.js (the V1 rental port, or an SV2 worker with a rental
   // name or a rental's hashrate), the same rule the card itself uses.
-  const _csActive = Array.isArray(workers) && workers.some(isRentalWorker);
+  // LoneStrike Cash has no rental port; Strike Force is LoneStrike's
+  const _csActive = !IS_CASH && Array.isArray(workers) && workers.some(isRentalWorker);
 
   const cardComponents = {
     // v2.1.0 Strike Force — rental ascent card (pinned to front when active).
@@ -16995,7 +17046,7 @@ export default function App() {
     stratum: <StratumPanel payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
     hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
     luck: <LuckGauge luck={poolState?.luck}/>,
-    retarget: <RetargetPanel retarget={poolState?.retarget}/>,
+    retarget: IS_CASH ? null : <RetargetPanel retarget={poolState?.retarget}/>,
     shares: <ShareStats tt={tt} shares={poolState?.shares} hashrate={poolState?.hashrate?.current} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} shareStatsStartedAt={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,
     best: <BestShareLeaderboard tt={tt} workers={workers} poolBest={poolState?.bestshare} aliases={aliases}/>,
     closestcalls: <ClosestCallsPanel tt={tt} closestCalls={poolState?.snapshots?.closestCalls} aliases={aliases} networkDifficulty={poolState?.network?.difficulty}/>,
@@ -17181,7 +17232,7 @@ export default function App() {
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
           </svg>
         </a>
-        <span style={{flexShrink:0}}>Ports <CopyablePort health={stratumHealth} port={LS_PORTS.main}/> · <CopyablePort health={stratumHealth} port={LS_PORTS.hobby}/> · <span title="TLS encryption via stunnel" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span><CopyablePort health={stratumHealth} port={LS_PORTS.tls} ssl/>{LS_PORTS.sv2Pubkey && (<span> · <span title="Stratum V2 (encrypted): for miners with SV2 firmware" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(245,166,35,0.45)', background:'rgba(245,166,35,0.05)', verticalAlign:'1px'}}>SV2</span><CopyablePort health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>
+        {IS_CASH ? (<span style={{flexShrink:0}}>Ports <CopyablePort health={stratumHealth} port={LS_PORTS.main}/>{LS_PORTS.sv2 && (<span> · <span title="Stratum V2" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(52,211,153,0.45)', background:'rgba(52,211,153,0.06)', verticalAlign:'1px', marginRight:4}}>SV2</span><CopyablePort health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>) : (<span style={{flexShrink:0}}>Ports <CopyablePort health={stratumHealth} port={LS_PORTS.main}/> · <CopyablePort health={stratumHealth} port={LS_PORTS.hobby}/> · <span title="TLS encryption via stunnel" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span><CopyablePort health={stratumHealth} port={LS_PORTS.tls} ssl/>{LS_PORTS.sv2Pubkey && (<span> · <span title="Stratum V2 (encrypted): for miners with SV2 firmware" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(245,166,35,0.45)', background:'rgba(245,166,35,0.05)', verticalAlign:'1px'}}>SV2</span><CopyablePort health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>)}
       </footer>
       )}
 

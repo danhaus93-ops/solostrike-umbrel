@@ -1,3 +1,4 @@
+import { IS_CASH } from './coin.js';
 // SoloStrike Block Constellation — 2D canvas renderer (v1.11.0).
 //
 // Same surface area as constellation-2d.js (createXxx returns
@@ -760,7 +761,8 @@ export function createConstellationCube(canvas, opts = {}) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         const haloR = cubeSize * 5;
-        const haloColor = isOwn ? [255, 220, 110] : [247, 147, 26];
+        // LoneStrike Cash: mint halos instead of gold and orange
+        const haloColor = IS_CASH ? (isOwn ? [167, 243, 208] : [52, 211, 153]) : (isOwn ? [255, 220, 110] : [247, 147, 26]);
         const g = ctx.createRadialGradient(item.x, item.y, 0, item.x, item.y, haloR);
         g.addColorStop(0, `rgba(${haloColor[0]},${haloColor[1]},${haloColor[2]},${0.30 * pulseBrightMult})`);
         g.addColorStop(0.5, `rgba(${haloColor[0]},${haloColor[1]},${haloColor[2]},${0.12 * pulseBrightMult})`);
@@ -829,9 +831,9 @@ export function createConstellationCube(canvas, opts = {}) {
             item.x - r * 0.4, item.y - r * 0.4, 0,
             item.x, item.y, r * 1.2
           );
-          sg.addColorStop(0,   'rgba(255,220,140,1)');
-          sg.addColorStop(0.4, 'rgba(240,175, 60,1)');
-          sg.addColorStop(1,   'rgba(120, 75, 15,1)');
+          sg.addColorStop(0,   IS_CASH ? 'rgba(209,250,229,1)' : 'rgba(255,220,140,1)');
+          sg.addColorStop(0.4, IS_CASH ? 'rgba( 52,211,153,1)' : 'rgba(240,175, 60,1)');
+          sg.addColorStop(1,   IS_CASH ? 'rgba(  4,120, 87,1)' : 'rgba(120, 75, 15,1)');
           ctx.fillStyle = sg;
           ctx.beginPath();
           ctx.arc(item.x, item.y, r, 0, Math.PI * 2);

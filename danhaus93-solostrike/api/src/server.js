@@ -436,6 +436,13 @@ async function pollBitcoind() {
       mempoolCount: mempool.size || 0,
       mempoolBytes: mempool.bytes || 0,
     };
+    if (isCash) {
+      // BCH has no fee market: the node's relay fee (1 sat/B) is the fee, and
+      // the mempool is counted from the node itself, not mempool.space
+      const satB = networkInfo && networkInfo.relayfee > 0 ? Math.max(1, Math.round(networkInfo.relayfee * 1e5)) : 1;
+      state.mempool = { ...state.mempool, feeRate: satB, feeFast: satB, feeMid: null, feeLow: null,
+                        count: mempool.size || 0, bytes: mempool.bytes || 0 };
+    }
 
     const headers = blockchain.headers || 0;
     const blocks = blockchain.blocks || 0;

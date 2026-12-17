@@ -1179,6 +1179,21 @@ body.ss-in-iframe .ss-app-header {
   --glow-a:0 0 24px rgba(252,211,77,0.30);
 }
 
+/* LoneStrike Cash's look (themes.js cash): green is the accent, gold only
+   for money (--gold, the Hunt card's block reward) */
+:root[data-theme="cash"] {
+  --bg-void:#051914;--bg-deep:#08221c;--bg-surface:#0a2e26;--bg-raised:#0d3a30;--bg-elevated:#11473b;
+  --amber:#34D399;--amber-hot:#ECFDF5;--amber-dim:#047857;
+  --amber-rgb:52,211,153;
+  --btc-orange:#10B981;--btc-orange-glow:rgba(16,185,129,0.45);
+  --cyan:#5EEAD4;--red:#FB7185;--green:#34D399;
+  --text-1:#ECFDF5;--text-2:#86C9AE;--text-3:#3E8C70;
+  --border:rgba(52,211,153,0.18);--border-hot:rgba(52,211,153,0.45);
+  --chart1:#34D399;--chart2:#FCD34D;
+  --glow-a:0 0 24px rgba(52,211,153,0.30);
+  --gold:#FCD34D;--gold-rgb:252,211,77;
+}
+
 :root[data-theme="sapphire"] {
   --bg-void:#050b1a;--bg-deep:#081229;--bg-surface:#0b1834;--bg-raised:#0f2042;--bg-elevated:#142951;
   --amber:#FCD34D;--amber-hot:#FFFFFF;--amber-dim:#1E40AF;

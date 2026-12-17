@@ -1,3 +1,4 @@
+import { IS_CASH, TICKER } from './coin.js';
 export function fmtHr(hps) {
   if(!hps)return'0 H/s';
   const u=['H/s','KH/s','MH/s','GH/s','TH/s','PH/s','EH/s'];
@@ -72,12 +73,12 @@ export function fmtDurationMs(ms){
 export function fmtSats(sats){
   if(sats==null)return'—';
   const btc=sats/1e8;
-  if(btc>=1)return`${btc.toFixed(3)} BTC`;
+  if(btc>=1)return`${btc.toFixed(3)} ${TICKER}`;
   return`${Math.round(sats).toLocaleString()} sat`;
 }
 export function fmtBtc(btc, digits=4){
   if(btc==null||isNaN(btc))return'—';
-  return`${btc.toFixed(digits)} BTC`;
+  return`${btc.toFixed(digits)} ${TICKER}`;
 }
 export function blockTimeAgo(unixTs){
   if(!unixTs)return'—';
@@ -98,5 +99,15 @@ const BTC_ADDR_RE = /^(bc1[a-z0-9]{6,87}|tb1[a-z0-9]{6,87}|[13][a-km-zA-HJ-NP-Z1
 export function isValidBtcAddress(a){
   if(!a||typeof a!=='string')return false;
   const t=a.trim();
+  if(IS_CASH)return isValidBchAddress(t);   // LoneStrike Cash pays to a Bitcoin Cash address
   return t.length>=26&&t.length<=90&&BTC_ADDR_RE.test(t);
+}
+// Bitcoin Cash, as Cash's API checks it (api/src/validators.js): cashaddr with
+// a 20-byte hash (42 characters after the optional prefix) or legacy 1.../3...
+export function isValidBchAddress(a){
+  if(!a||typeof a!=='string')return false;
+  const t=a.trim();
+  if(t.length>110)return false;
+  if(/^(bitcoincash:|bchtest:|bchreg:)?[qp][0-9a-z]{41}$/i.test(t))return true;
+  return /^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(t);
 }

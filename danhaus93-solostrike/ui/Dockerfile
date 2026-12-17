@@ -24,7 +24,11 @@ COPY --from=builder /app/dist /usr/share/nginx/html
 # API_HOST is supplied per-store by docker-compose (the container name differs
 # between the community app id and the official 'lonestrike' id).
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
-ENV NGINX_ENVSUBST_FILTER="^API_HOST$"
+# LS_COIN: btc (LoneStrike) unless the compose file says bch (LoneStrike Cash).
+# It must always be set: an unset name stays in the template as $LS_COIN, which
+# nginx would refuse as an unknown variable.
+ENV LS_COIN=btc
+ENV NGINX_ENVSUBST_FILTER="^(API_HOST|LS_COIN)$"
 
 # That render SKIPS SILENTLY (logs, returns 0) if the output dir isn't writable
 # by the runtime user — see docker-nginx-unprivileged#88. If that happened we'd

@@ -16,6 +16,7 @@ import '@fontsource/jetbrains-mono/700.css'
 import './styles/global.css'
 import { createAnimatedBackground } from './animated-bg-webgl.js'
 import { loadTheme, getThemeById, applyThemeCSS, applyThemeColorMeta } from './themes.js'
+import { IS_CASH, APP_NAME } from './coin.js'
 
 // v1.11.47: apply the persisted theme BEFORE the animated bg initializes,
 // so the bg sees the correct theme.special flag (Paper Light needs the
@@ -24,6 +25,13 @@ import { loadTheme, getThemeById, applyThemeCSS, applyThemeColorMeta } from './t
   if (typeof document === 'undefined') return;
   const themeId = loadTheme();
   applyThemeCSS(themeId);
+  // LoneStrike Cash: its own name in the tab and on the Home Screen
+  if (IS_CASH) {
+    document.title = APP_NAME;
+    document.documentElement.classList.add('ls-cash');
+    const t = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (t) t.setAttribute('content', APP_NAME);
+  }
   // v1.11.47: also sync the <meta name="theme-color"> on boot so the OS-level
   // chrome (status bar background, PWA splash, etc.) matches the active theme.
   // The static default in index.html (#F5A623 / Classic amber) covers the
@@ -43,7 +51,7 @@ import { loadTheme, getThemeById, applyThemeCSS, applyThemeColorMeta } from './t
   // v1.11.47: pass theme to bg renderer (handles Paper Light's blueprint branch)
   setTimeout(() => {
     const theme = getThemeById(window.__ssCurrentThemeId || 'classic');
-    const bgInstance = createAnimatedBackground(bgCanvas, { theme });
+    const bgInstance = createAnimatedBackground(bgCanvas, { theme, hex: IS_CASH });
     // Expose bg instance so App.jsx can call setTheme() on theme switch.
     // For Paper Light <-> dark theme transitions the bg needs full rebuild
     // (one is WebGL, the other is canvas 2D); App.jsx handles that via a

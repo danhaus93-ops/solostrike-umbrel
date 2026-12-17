@@ -1,3 +1,4 @@
+import { IS_CASH, cashWords } from './coin.js';
 // AUTO-GENERATED i18n dictionaries (19 languages) — keyed by English UI string.
 // Mining/BTC terms (hashrate, stratum, nonce, ckpool, share, difficulty, ASIC,
 // sat/vB, TH/s, TLS, TCP, ZMQ, BTC, RPC, SPS) intentionally stay English.
@@ -29,6 +30,18 @@ export function resolveLang(navs) {
 // makeTT(lang) -> tt(englishKey) returning the translation, falling back to the key itself.
 export function makeTT(lang) {
   const table = DICT[lang] || {};
+  // LoneStrike Cash: the shared text in Cash's words (coin.js cashWords)
+  if (IS_CASH) {
+    const memo = new Map();
+    return function tt(key) {
+      if (key == null) return key;
+      if (memo.has(key)) return memo.get(key);
+      const v = table[key];
+      const out = cashWords(v != null ? v : key);
+      memo.set(key, out);
+      return out;
+    };
+  }
   return function tt(key) {
     if (key == null) return key;
     const v = table[key];

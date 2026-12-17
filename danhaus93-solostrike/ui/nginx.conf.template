@@ -20,6 +20,20 @@ server {
     add_header X-Frame-Options        "SAMEORIGIN" always;
     add_header Referrer-Policy        "no-referrer" always;
 
+    # --- Which app this is --------------------------------------------------
+    # LS_COIN comes from docker-compose: bch for LoneStrike Cash. The image
+    # defaults it to btc (LoneStrike), so it is always set when this template
+    # is rendered. index.html loads this before the app (src/coin.js). A
+    # location with add_header drops the server's, so they are repeated here.
+    location = /coin.js {
+        default_type application/javascript;
+        add_header Cache-Control          "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options        "SAMEORIGIN" always;
+        add_header Referrer-Policy        "no-referrer" always;
+        return 200 "window.__LS_COIN='${LS_COIN}';\n";
+    }
+
     # --- REST API proxy ------------------------------------------------------
     # v3.2.0: API_HOST is injected per-store by docker-compose and substituted
     # at container start by nginx's envsubst template mechanism. Umbrel's

@@ -10,6 +10,8 @@
 export function createAnimatedBackground(canvas, options = {}) {
   if (!canvas) return null;
   const theme = options.theme || null;
+  // LoneStrike Cash draws hexagon tiles where LoneStrike draws square blocks
+  const hex = !!options.hex;
 
   // v1.11.65: Paper Light now runs the SAME drift-blocks shader as every other
   // theme, via a light-mode subtractive branch (uLight=1) — blocks darken the
@@ -55,7 +57,18 @@ export function createAnimatedBackground(canvas, options = {}) {
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     void main() {
       // shared structure: grid scan, drift, pulse, bevel, vignette coord
-      vec2 grid = vec2(20.0, 12.0);
+${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
+      vec2 hs = vec2(1.0, 1.7320508);
+      vec2 hp = vec2((uv.x + uT * 0.012) * uRes.x / uRes.y, uv.y) * 12.0;
+      vec4 hC = floor(vec4(hp, hp - vec2(0.5, 1.0)) / hs.xyxy) + 0.5;
+      vec4 hh = vec4(hp - hC.xy * hs, hp - (hC.zw + 0.5) * hs);
+      vec4 hx = dot(hh.xy, hh.xy) < dot(hh.zw, hh.zw) ? vec4(hh.xy, hC.xy) : vec4(hh.zw, hC.zw + 0.5);
+      vec2 cId = hx.zw;
+      vec2 fr  = hx.xy + 0.5;
+      vec2 ap = abs(hx.xy);
+      float dInside = max(dot(ap, hs * 0.5), ap.x);
+      float inBlock = smoothstep(0.5, 0.43, dInside);
+` : `      vec2 grid = vec2(20.0, 12.0);
       vec2 cuv = vec2(uv.x + uT * 0.012, uv.y);
       vec2 cId = floor(cuv * grid);
       vec2 fr  = fract(cuv * grid);
@@ -63,7 +76,7 @@ export function createAnimatedBackground(canvas, options = {}) {
       vec2 d = abs(fr - 0.5);
       float dInside = max(d.x, d.y);
       float inBlock = smoothstep(0.5, 0.45, dInside);
-
+`}
       float seed = hash(cId);
       float pulse = sin(uT * 0.4 + seed * 6.28) * 0.5 + 0.5;
       pulse = smoothstep(0.6, 0.95, pulse);

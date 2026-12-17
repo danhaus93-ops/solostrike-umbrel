@@ -18,6 +18,7 @@
 // remap each anchor while preserving every shader's structural math.
 // ============================================================================
 import { HOLIDAY_THEMES } from './holiday-themes.js';
+import { IS_CASH } from './coin.js';
 import { HOLIDAYS_ID, holidayFor } from './holidays.js';
 
 export { HOLIDAYS_ID };
@@ -634,6 +635,71 @@ export const THEMES = {
       flash: { ringRgb: [252,211,77], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] },
     },
   },
+  // LoneStrike Cash's own look: the only one Cash shows (coin.js)
+  cash: {
+    id: 'cash',
+    label: 'LoneStrike Cash',
+    description: 'Green, with gold for money',
+    css: {
+      '--bg-void':        '#051914',
+      '--bg-deep':        '#08221c',
+      '--bg-surface':     '#0a2e26',
+      '--bg-raised':      '#0d3a30',
+      '--bg-elevated':    '#11473b',
+      '--amber':          '#34D399',
+      '--amber-hot':      '#ECFDF5',
+      '--amber-dim':      '#047857',
+      '--btc-orange':     '#10B981',
+      '--btc-orange-glow':'rgba(16,185,129,0.45)',
+      '--cyan':           '#5EEAD4',
+      '--red':            '#FB7185',
+      '--green':          '#34D399',
+    },
+    bg: {
+      bgBase:    [0.020, 0.100, 0.080],
+      blockBase: [0.04, 0.18, 0.13],
+      blockPulse:[0.10, 0.48, 0.32],
+      blockBevel:[0.06, 0.18, 0.14],
+      topRadial: [0.08, 0.12, 0.08],
+    },
+    lightning: {
+      core:  [1.0, 1.0, 0.95],
+      glow:  [0.43, 0.91, 0.72],
+      bloom: [0.06, 0.73, 0.51],
+    },
+    nonce: {
+      bg:    [0.02, 0.10, 0.08],
+      dim:   [0.04, 0.18, 0.13],
+      mid:   [0.20, 0.83, 0.60],
+      dark:  [0.02, 0.47, 0.28],
+      light: [0.80, 1.0, 0.92],
+    },
+    ticker: {
+      bg:    'rgba(8, 40, 33, 0.85)',
+      head:  [110, 231, 183],
+      trail: [16, 140, 90],
+      gold:  [255, 255, 255],
+    },
+    constellation: {
+      ownHalo:     'rgba(110,231,183,VAR)',
+      peerCube:    'rgba(16,185,129,VAR)',
+      peerHighlight: 'rgba(255,255,255,VAR)',
+      connect:     'rgba(16,185,129,VAR)',
+      connectHi:   'rgba(110,231,183,VAR)',
+    },
+    globe: {
+      ocean:    'rgb(5, 25, 20)',
+      land:     'rgb(16, 185, 129)',
+      landDeep: 'rgba(4,120,87,0.30)',
+      polar:    'rgb(245, 255, 250)',
+      cities:   'rgb(167, 243, 208)',
+    },
+      constellationCube: {
+      own:  { top: [255,255,255], left: [52,211,153], right: [4,120,87], deep: [2,60,43] },
+      peer: { top: [18,212,148], left: [16,185,129], right: [10,120,83], deep: [6,74,51] },
+      flash: { ringRgb: [110,231,183], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] },
+    },
+  },
   // 3.9.7: the Holidays theme's looks (holiday-themes.js), shown through Holidays
   ...HOLIDAY_THEMES,
 };
@@ -647,6 +713,7 @@ export const LS_THEME_KEY = 'ss_theme_v1';
 // The look a saved choice shows right now: Holidays is this month's holiday
 // look (or June's and August's surprise); any other choice is itself.
 export function activeThemeId(id, date = new Date()) {
+  if (IS_CASH) return 'cash';   // LoneStrike Cash has one look, so it is never mistaken for LoneStrike
   return id === HOLIDAYS_ID ? holidayFor(date).themeId : id;
 }
 
@@ -655,6 +722,7 @@ export function getThemeById(id) {
 }
 
 export function loadTheme() {
+  if (IS_CASH) return 'cash';
   try {
     const v = localStorage.getItem(LS_THEME_KEY);
     if (v && (THEMES[v] || v === HOLIDAYS_ID)) return v;

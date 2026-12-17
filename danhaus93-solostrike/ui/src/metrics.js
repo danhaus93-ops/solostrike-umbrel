@@ -1,6 +1,7 @@
 // metrics.js — Customizable Top Strip metric registry
 // Each metric defines how to read it from state + how to render it
 import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtPct, fmtBtc, fmtFiat, fmtUptime, timeAgo, fmtAgoShort, fmtDurationMs } from './utils.js';
+import { IS_CASH } from './coin.js';
 
 // Helpers used by some metrics
 function workerHealthBreakdown(workers) {
@@ -70,7 +71,7 @@ function avgLastShareAge(workers) {
 // ── THE REGISTRY ─────────────────────────────────────────────────────────────
 // Each entry: { id, label, category, color, render(state, currency, uptime) }
 // render() returns { value: string, prefix?: string }
-export const METRICS = [
+const ALL_METRICS = [
   // ── PERFORMANCE ──
   { id: 'pool_hashrate', label: 'Pool Hashrate', category: 'Performance', color: 'var(--amber)',
     render: (s) => ({ prefix: 'POOL', value: fmtHr(s.hashrate?.current) }) },
@@ -266,6 +267,36 @@ export const METRICS = [
         glyph: true, valClass: 'cyan' };
     } },
 ];
+
+// ── LoneStrike Cash ──
+// BCH has no fee market, no 2016-block retarget and no price feed here, so
+// those four stay out of Cash's ticker; these three tell its network story.
+export const BTC_ONLY_METRICS = new Set(['btc_price', 'priority_fee', 'congestion', 'retarget_pct']);
+const fmtBytes = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(b >= 1e7 ? 0 : 1)} MB` : `${Math.max(0, Math.round(b / 1e3))} KB`);
+export const CASH_METRICS = [
+  // ASERT moves difficulty every block: how far it went over the last 144
+  { id: 'difficulty_24h', label: 'Difficulty 24h', category: 'Network', color: 'var(--cyan)',
+    render: (s) => {
+      const pct = s?.difficulty24h;
+      if (pct == null || !isFinite(pct)) return { prefix: 'DIFF 24H', value: '—' };
+      const sign = pct > 0 ? '+' : '';
+      return { prefix: 'DIFF 24H', value: `${sign}${pct.toFixed(2)}%`, valClass: pct > 0 ? 'red' : (pct < 0 ? 'green' : null) };
+    } },
+  // how full the next block is against the node's own size limit (adaptive since 2024)
+  { id: 'next_block_fill', label: 'Next Block Fill', category: 'Network', color: 'var(--cyan)',
+    render: (s) => {
+      const nb = s?.nextBlock;
+      if (!nb || !(nb.txs >= 0)) return { prefix: 'NEXT BLOCK', value: '—' };
+      const pct = nb.limit > 0 ? ` · ${((nb.bytes / nb.limit) * 100).toFixed(nb.bytes / nb.limit < 0.001 ? 3 : 2)}%` : '';
+      return { prefix: 'NEXT BLOCK', value: `${fmtNum(nb.txs)} TX · ${fmtBytes(nb.bytes || 0)}${pct}` };
+    } },
+  { id: 'mempool_size', label: 'Mempool Size', category: 'Network', color: 'var(--text-1)',
+    render: (s) => ({ prefix: 'MEMPOOL', value: s?.nodeInfo?.mempoolBytes != null ? fmtBytes(s.nodeInfo.mempoolBytes) : '—' }) },
+];
+
+export const METRICS = IS_CASH
+  ? [...ALL_METRICS.filter((m) => !BTC_ONLY_METRICS.has(m.id)), ...CASH_METRICS]
+  : ALL_METRICS;
 
 // Map for quick lookup by id
 export const METRIC_MAP = Object.fromEntries(METRICS.map(m => [m.id, m]));
