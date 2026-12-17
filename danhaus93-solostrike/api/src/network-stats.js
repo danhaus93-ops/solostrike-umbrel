@@ -3,7 +3,8 @@
 //   The SoloStrike Network — anonymous, opt-in census over nostr.
 //
 //   Publishes anonymous pool stats (hashrate, worker count, version,
-//   blocks found) to nostr relays. Subscribes to other SoloStrike
+//   blocks found, and since 3.9.5 whether it runs on Umbrel or StartOS)
+//   to nostr relays. Subscribes to other SoloStrike
 //   installs and aggregates live network totals locally.
 //
 //   THREAT MODEL & DEFENSE LAYERS:
@@ -55,6 +56,7 @@ try {
   } = require('nostr-tools'));
 }
 const aliasReg = require('./alias-registry');
+const { lsPlatform, platformFromBroadcast } = require('./platform');
 
 // ── Optional Tor support via socks-proxy-agent ──────────────────────────────
 // We require it inside a try so installs without socks-proxy-agent in their
@@ -277,6 +279,9 @@ const MAX_HASHRATE_HPS  = 10e15;                    // 10 PH/s
 const MAX_WORKERS       = 1000;
 const MAX_BLOCKS        = 1e6;                       // sanity cap
 const MAX_VERSION_LEN   = 16;                        // version strings are short
+// Peers drop a broadcast whose content is longer than this, so ours has to
+// fit (fitCensusContent).
+const MAX_CONTENT_CHARS = 2048;
 
 // Outlier filtering — Median Absolute Deviation, drop entries > 5×MAD from median.
 // v1.11.x: DISABLED. Pulse is an ambient, opt-in community visualization, not an
@@ -426,7 +431,7 @@ function validateAndExtractEvent(ev, ourPubkey) {
   }
 
   // Content — JSON, has the four fields with valid ranges
-  if (typeof ev.content !== 'string' || ev.content.length > 2048) {
+  if (typeof ev.content !== 'string' || ev.content.length > MAX_CONTENT_CHARS) {
     return { ok: false, reason: 'bad-content-size' };
   }
   let data;
@@ -557,6 +562,9 @@ function validateAndExtractEvent(ev, ourPubkey) {
     pubkey: ev.pubkey,
     created_at: ev.created_at,
     payload: { hashrate, workers, blocks, version: version || 'unknown', loc, rf, lastStrike, firstSeen, benchmarks, bd,
+      // v3.9.5: the OS the pool runs on, 'umbrel' or 'startos'; null from
+      // versions before 3.9.5 and for any value this version doesn't know.
+      os: platformFromBroadcast(data.os),
       alias: (typeof data.alias === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9 ._'\-]{0,22}[A-Za-z0-9])?$/.test(data.alias.trim().replace(/\s+/g,' ')) ? data.alias.trim().replace(/\s+/g,' ') : null) },
   };
 }
@@ -998,6 +1006,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       version: result.payload.version,
       loc: result.payload.loc,  // null if not broadcast by peer
       rf: result.payload.rf,    // self-declared region code, or null
+      os: result.payload.os,    // v3.9.5: 'umbrel' / 'startos', or null (older version)
       receivedAt: result.created_at,
       firstSeen: peerFirstSeen,
       // v1.12.x: most recent block this peer claims to have found
@@ -1124,11 +1133,14 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
 
     let hashrate = 0, workers = 0, blocks = 0;
     const versions = {};
+    // v3.9.5: counted pools by OS; 'unknown' is a version before 3.9.5
+    const platforms = { umbrel: 0, startos: 0, unknown: 0 };
     for (const [, e] of activeEntries) {
       hashrate += e.hashrate;
       workers += e.workers;
       blocks += e.blocks;
       versions[e.version] = (versions[e.version] || 0) + 1;
+      platforms[e.os || 'unknown']++;
     }
 
     // Build per-peer list for the Strikers modal. Marks outlier-filtered peers
@@ -1143,6 +1155,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       version: e.version,
       loc: e.loc || null,  // [lat, lon] on 5° grid, or null
       rf: e.rf || null,    // self-declared region code ("US"/"US-TX"), or null
+      os: e.os || null,    // v3.9.5: 'umbrel' / 'startos', or null (older version)
       lastSeenAgoSec: Math.max(0, Math.floor(Date.now() / 1000 - e.receivedAt)),
       filtered: !filteredPubkeys.has(pk),
       isOwn: pk === pubkey,
@@ -1156,6 +1169,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     state.networkStats.workers = workers;
     state.networkStats.blocks = blocks;
     state.networkStats.versions = versions;
+    state.networkStats.platforms = platforms;
     state.networkStats.peers = peers;
     // v2.x: benchmark aggregation is a display feature — it must NEVER be able
     // to crash the api (which feeds the whole pool dashboard). Isolate it: on
@@ -1240,11 +1254,15 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     const safeBlocks = Math.min(Math.max(0, Math.round(ourBlocks)), MAX_BLOCKS);
     const safeVersion = String(ourVersion).slice(0, MAX_VERSION_LEN);
 
-    const content = JSON.stringify({
+    // v3.9.5: fitCensusContent keeps the event within what peers accept.
+    const content = fitCensusContent({
       hashrate: safeHashrate,
       workers: safeWorkers,
       version: safeVersion,
       blocks: safeBlocks,
+      // v3.9.5: which OS this pool runs on, for the Strikers list's badge.
+      // Versions before 3.9.5 read only the fields they know and ignore it.
+      os: lsPlatform(),
       // Optional: only include if user has opted into broadcasting their
       // approximate pool location. Always re-snapped to 5° grid here as a
       // belt-and-suspenders against any UI bug that might submit finer
@@ -1289,6 +1307,10 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
         : {}),
       ...(cfg.pulseAlias ? { alias: cfg.pulseAlias } : {}),
     });
+    if (content === null) {
+      console.warn(`[network-stats] Broadcast skipped: longer than ${MAX_CONTENT_CHARS} characters even without benchmarks`);
+      return;
+    }
 
     const template = {
       kind: EVENT_KIND,
@@ -1651,4 +1673,26 @@ function ownCensusCounts(state) {
   return { hashrate, workers };
 }
 
-module.exports = { startNetworkStats, ownCensusCounts, pulseHealth, clockOffsetSec, medianOf, CLOCK_SKEW_LIMIT_SEC };
+// The broadcast's content as JSON, short enough for peers to accept, or null.
+//
+// 3.9.5: peers drop any broadcast longer than MAX_CONTENT_CHARS, and nothing
+// checked ours: a fleet with many miner models could send up to 12 benchmark
+// summaries and go over without anyone noticing. Benchmarks are the only part
+// that grows with the fleet, so the last ones go first; the census numbers and
+// everything else stay. null only if even that isn't enough.
+function fitCensusContent(body, limit = MAX_CONTENT_CHARS) {
+  let out = JSON.stringify(body);
+  if (out.length <= limit) return out;
+  const bench = Array.isArray(body.benchmarks) ? body.benchmarks.slice() : [];
+  const trimmed = { ...body };
+  while (out.length > limit && bench.length) {
+    bench.pop();
+    if (bench.length) trimmed.benchmarks = bench;
+    else delete trimmed.benchmarks;
+    out = JSON.stringify(trimmed);
+  }
+  return out.length <= limit ? out : null;
+}
+
+module.exports = { startNetworkStats, ownCensusCounts, pulseHealth, clockOffsetSec, medianOf, CLOCK_SKEW_LIMIT_SEC,
+  fitCensusContent, validateAndExtractEvent, MAX_CONTENT_CHARS };

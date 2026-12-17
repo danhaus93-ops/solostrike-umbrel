@@ -147,12 +147,14 @@ jobs:
       # 3.9.0: found and lost blocks, from every block message the engine writes.
       # 3.9.1: Pulse's real state, against relays and a Tor on the runner.
       # 3.9.2: the device API. 3.9.4: StartOS settings, and what a failed
-      # miner read records (NerdMiner-family firmware has no API).
-      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads
+      # miner read records (NerdMiner-family firmware has no API). 3.9.5: the
+      # OS each Pulse broadcast names, between two installs over a relay on
+      # the runner, and broadcasts that always fit what peers accept.
+      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
-          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js
+          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js
       # 3.8.6: the API's port checks feed the Stratum card's lights, the
       # copy buttons work over plain http and only say COPIED when they did,
       # and the Pulse mesh puts your own pool in the gold spot. 3.8.8: the
@@ -160,9 +162,10 @@ jobs:
       # badge's text for each state. 3.9.0: the lost-block alert, Solo
       # Strikes rows and the first block's celebration. 3.9.1: the Pulse badge.
       # 3.9.4: what a miner's detail says when LoneStrike can't read it.
-      - name: Port lights, copy buttons, Pulse mesh order, rentals, ZMQ badge, lost blocks, Pulse status and miner reads
+      # 3.9.5: the Umbrel / StartOS badges in Pulse.
+      - name: Port lights, copy buttons, Pulse mesh order, rentals, ZMQ badge, lost blocks, Pulse status, miner reads and OS badges
         working-directory: danhaus93-solostrike/api
-        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs
+        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs
   ui:
     # 3.8.6: the built dashboard in the runner's Chrome, opened over plain
     # http: port lights, the whole SV2 key, and what COPY really copies.

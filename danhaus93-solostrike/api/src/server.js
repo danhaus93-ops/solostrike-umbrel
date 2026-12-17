@@ -53,6 +53,7 @@ const { startBlockWatcher, makeLookupBlock } = require('./block-watcher');
 const { startShareWatcher, findShareByDiff } = require('./share-watcher');
 const { noteNodeTip, zmqStatus } = require('./zmq-status');
 const { startNetworkStats } = require('./network-stats');
+const { lsPlatform } = require('./platform');
 
 const PORT          = parseInt(process.env.PORT, 10) || 3001;
 const CKPOOL_LOG_DIR = process.env.CKPOOL_LOG_DIR || '/var/log/ckpool';
@@ -990,8 +991,8 @@ app.post('/api/auth/login', (req, res) => {
 // these are connection instructions, not secrets.
 // v3.9.4: which OS runs this install, so the dashboard names the right place
 // for the password and updates. LS_PLATFORM=startos on StartOS; Umbrel sets
-// nothing.
-const LS_PLATFORM = String(process.env.LS_PLATFORM || '').trim().toLowerCase() === 'startos' ? 'startos' : 'umbrel';
+// nothing. v3.9.5: read in platform.js, which Pulse shares.
+const LS_PLATFORM = lsPlatform();
 const STRATUM_PORTS = {
   platform: LS_PLATFORM,
   main:     process.env.STRATUM_PORT          || '3333',

@@ -29,6 +29,7 @@ import { isRentalWorker } from './rental.js';
 import { zmqBadge } from './zmqBadge.js';
 import { blockAlertFor, blockFeedRows, linkableHash, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
+import { platformName, platformSplit } from './platformBadge.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -9066,6 +9067,24 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
               </div>
             </div>
           )}
+
+          {/* v3.9.5: the pools by OS; versions before 3.9.5 don't say theirs */}
+          {(() => {
+            const split = platformSplit(ns.platforms);
+            return split && (
+              <div className="ls-os-split" style={{ padding: '0.55rem', background: 'var(--bg-deep)', border: '1px solid var(--border)', marginTop: 6 }}>
+                <div style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 5 }}>{tt('Platforms in network')}</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {split.map((r) => (
+                    <div key={r.key} data-os={r.key} style={{ fontFamily: 'var(--fm)', fontSize: '0.62rem', padding: '2px 6px', background: 'var(--bg-raised)', border: '1px solid var(--border)' }}>
+                      <span style={{ color: 'var(--text-2)' }}>{r.name || tt('Older versions')}</span>
+                      <span style={{ color: 'var(--amber)', marginLeft: 4 }}>×{r.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -13448,6 +13467,19 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose }) {
               const rf = p.rf ? normalizeRosterCode(p.rf) : null;
               if (rf && rf !== 'auto') return <FlagNode code={rf} size={14} />;
               return geo && <FlagGlyph geo={geo} size={14} emojiStyle={{fontSize:'0.85rem', lineHeight:1}} />;
+            })()}
+            {/* v3.9.5: the OS the pool runs on; versions before 3.9.5 don't say */}
+            {(() => {
+              const os = platformName(p, LS_PORTS.platform);
+              return os && (
+                <span className="ls-os-badge" data-os={os} style={{
+                  fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)',
+                  background:'rgba(255,255,255,0.05)', border:'1px solid var(--border)',
+                  padding:'1px 6px', letterSpacing:'0.06em', borderRadius:2,
+                }}>
+                  {os}
+                </span>
+              );
             })()}
             {ranked.length >= 2 && (
               <span style={{

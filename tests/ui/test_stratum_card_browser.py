@@ -50,6 +50,10 @@ told to use is the server's own name from the API, not umbrel.local. A miner
 LoneStrike can't read says why, by its code, instead of always blaming a
 disabled cgminer API; a NerdNOS, whose firmware has no API, gets a note and
 no NO API badge.
+
+And Pulse by OS (3.9.5): each Strikers row is badged Umbrel or StartOS (none
+for a pool on a version before 3.9.5), and Settings → Pulse counts the pools on
+each, with no panel while every pool is on an older version.
 """
 import argparse
 import functools
@@ -469,6 +473,54 @@ def main():
                 API.pop(k, None)
         print('Pulse status')
         run(pulse_status)
+
+        def platform_badges():
+            # 3.9.5: each Strikers row names the OS its pool runs on (none for
+            # a version before 3.9.5), and Settings → Pulse counts the pools
+            # on each next to the versions.
+            def peer(pk, hashrate, os, own=False):
+                return {'pubkey': pk * 64, 'hashrate': hashrate, 'workers': 2, 'blocks': 0,
+                        'version': '3.9.5' if os else '3.9.4', 'loc': None, 'rf': None, 'os': os,
+                        'lastSeenAgoSec': 30, 'filtered': False, 'isOwn': own, 'firstSeen': 1765000000, 'lastStrike': None}
+            ns = {'enabled': True, 'pools': 4, 'hashrate': 19e12, 'workers': 8, 'blocks': 0,
+                  'versions': {'3.9.5': 3, '3.9.4': 1}, 'platforms': {'umbrel': 2, 'startos': 1, 'unknown': 1},
+                  'peers': [peer('a', 9e12, 'umbrel'), peer('b', 5e12, 'startos', own=True),
+                            peer('c', 3e12, None), peer('d', 2e12, 'umbrel')],
+                  'relayStatus': {f'wss://relay{i}.example': 'connected' for i in range(8)},
+                  'health': {'status': 'live', 'relaysConfigured': 8, 'relaysConnected': 8, 'clockSkewSec': 0, 'tor': None}}
+            API['/api/state'] = {'status': 'running', 'networkStats': ns}
+            API['/api/network-stats'] = ns
+            try:
+                page.goto(f'http://{HOST}:{port}/')
+                page.locator('[title="Tap to view all Strikers"]').first.click()
+                page.locator('.ls-os-badge').first.wait_for()
+                rows = page.evaluate("[...document.querySelectorAll('.ls-os-badge')]"
+                                     ".map(b => [b.textContent.trim(), /YOU/.test(b.parentElement.textContent)])")
+                check('Strikers: the pools on 3.9.5 are badged with their OS, the older one with none',
+                      sorted(r[0] for r in rows) == ['StartOS', 'Umbrel', 'Umbrel'], rows)
+                check('  and yours says StartOS', [r[0] for r in rows if r[1]] == ['StartOS'], rows)
+                page.goto(f'http://{HOST}:{port}/')
+                page.locator('.ls-pulse-badge').first.wait_for()
+                page.locator('button', has_text='⚙').first.click()
+                page.locator('button', has_text=re.compile(r'^\s*pulse\s*$', re.I)).first.click()
+                page.locator('.ls-os-split').wait_for()
+                chips = page.evaluate("[...document.querySelectorAll('.ls-os-split [data-os]')].map(c => c.textContent.trim())")
+                check('Settings → Pulse: the pools by OS, most first, older versions last',
+                      chips == ['Umbrel×2', 'StartOS×1', 'Older versions×1'], chips)
+                ns_old = dict(ns, platforms={'umbrel': 0, 'startos': 0, 'unknown': 4})
+                API['/api/state'] = {'status': 'running', 'networkStats': ns_old}
+                API['/api/network-stats'] = ns_old
+                page.goto(f'http://{HOST}:{port}/')
+                page.locator('.ls-pulse-badge').first.wait_for()
+                page.locator('button', has_text='⚙').first.click()
+                page.locator('button', has_text=re.compile(r'^\s*pulse\s*$', re.I)).first.click()
+                page.get_by_text('Versions in network').wait_for()
+                check('  and no OS panel while every pool is on an older version', page.locator('.ls-os-split').count() == 0)
+            finally:
+                API['/api/state'] = {'status': 'running'}
+                API.pop('/api/network-stats', None)
+        print('Pulse OS badges')
+        run(platform_badges)
 
         def device_api():
             POSTS.clear()

@@ -1,0 +1,53 @@
+// One Pulse install for tests/api/test_pulse_platform.js (3.9.5).
+//
+//   LS_PLATFORM=startos node tests/api/pulse_platform_rig.js '<scenario json>'
+//
+// Runs the real network-stats.js against the relay the test started, with one
+// miner online so the census has something to broadcast. Once the relay is
+// connected it joins Pulse, which broadcasts at once, then waits until it has
+// heard from `expect` pools (itself included) and prints one JSON line with
+// what its Pulse holds. Each install runs in its own process: network-stats.js
+// keeps timers going for as long as the API runs.
+//
+// Scenario:
+//   relay    the relay's ws:// URL
+//   expect   how many pools to wait for
+//   waitMs   the most to wait (default 10000)
+//   apiDir   another copy of the API to run (to check an older version);
+//            default this repository's
+'use strict';
+
+const path = require('path');
+
+const sc = JSON.parse(process.argv[2] || '{}');
+const API = sc.apiDir || path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const { startNetworkStats } = require(path.join(API, 'src', 'network-stats.js'));
+  const state = {
+    workers: [{ name: 'bitaxe', status: 'online' }],
+    hashrate: { current: 1.2e12 },
+    blocks: [], network: {}, shares: {},
+  };
+  const cfg = { networkStatsEnabled: false, privateMode: false, pulseTorEnabled: false, privacy: { registry: false } };
+  const ctl = startNetworkStats({
+    state, cfg, savePersist: () => {}, getLive: () => ({}),
+    relays: [sc.relay],
+    timings: { grace: 400, reconnect: 500, health: 100, handshake: 1500 },
+  });
+
+  const deadline = Date.now() + (sc.waitMs || 10000);
+  while (Date.now() < deadline && state.networkStats.relayStatus[sc.relay] !== 'connected') await sleep(20);
+  const connected = state.networkStats.relayStatus[sc.relay] === 'connected';
+  if (connected) ctl.enable();
+  while (Date.now() < deadline && ((state.networkStats.peers || []).length < (sc.expect || 1))) await sleep(50);
+
+  console.log(JSON.stringify({
+    connected,
+    pools: state.networkStats.pools,
+    platforms: state.networkStats.platforms,
+    peers: (state.networkStats.peers || []).map((p) => ({ isOwn: p.isOwn, os: p.os, workers: p.workers, version: p.version })),
+  }));
+  process.exit(0);
+})().catch((e) => { console.log(JSON.stringify({ error: e.stack || String(e) })); process.exit(1); });
