@@ -1,3 +1,4 @@
+const { parsePoolStatus, workerBestEver } = require('./pool-status');
 const fs = require('fs-extra');
 const path = require('path');
 const { transformState } = require('./state-transform');
@@ -151,12 +152,12 @@ function startStatusPoller(state, broadcast, logDir, onPoll) {
     try {
       if (await fs.pathExists(poolStatus)) {
         const content = await fs.readFile(poolStatus, 'utf8');
-        const lines = content.trim().split('\n').filter(Boolean);
-        if (lines.length >= 3) {
+        // ckpool writes 3 lines, asicseer-pool (Cash) 4: see pool-status.js
+        const parsed = (() => { try { return parsePoolStatus(content); } catch (e) { return { error: e }; } })();
+        if (parsed) {
           try {
-            const summary = JSON.parse(lines[0]);
-            const rates   = JSON.parse(lines[1]);
-            const shares  = JSON.parse(lines[2]);
+            if (parsed.error) throw parsed.error;
+            const { summary, rates, shares } = parsed;
             const hr      = parseHashrate(rates.hashrate1m);
             state.hashrate.current = hr;
             updateAvgHashrate(hr);
@@ -341,7 +342,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll) {
               // v1.12.0: bestever — ckpool's per-worker lifetime best diff.
               // Fall back to tracking the running max of bestshare if ckpool
               // doesn't emit a separate bestever field on this build.
-              wk.bestever       = Math.max(wk.bestever || 0, w.bestever || 0, wk.bestshare || 0);
+              wk.bestever       = Math.max(wk.bestever || 0, workerBestEver(w), wk.bestshare || 0);
               wk.diff           = w.lastdiff       || w.diff || wk.diff || 0;
               wk.lastSeen       = (w.lastshare || Math.floor(Date.now()/1000)) * 1000;
               const age = Date.now() - wk.lastSeen;
