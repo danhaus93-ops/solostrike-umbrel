@@ -22,8 +22,9 @@ function parseRate(s) {           // "6.21 TH/s" -> 6.21e12
   return m ? (parseFloat(m[1]) || 0) * (SUFFIX[m[2]] || 1) : 0;
 }
 
-function createEngineBridge({ url, timeoutMs = 4000, fetchImpl = (...a) => fetch(...a) } = {}) {
+function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a) => fetch(...a) } = {}) {
   let snap = null, at = 0, lastError = null, okSince = 0;
+  const names = new Map();   // shared worker key -> the engine's name for that SV2 worker
 
   async function poll() {
     try {
@@ -73,6 +74,7 @@ function createEngineBridge({ url, timeoutMs = 4000, fetchImpl = (...a) => fetch
       // a miner on SV1 under the same name: keep both rows apart
       if (state.workers[key] && state.workers[key].protocol !== 'sv2') key += ' (SV2)';
       keep.add(key);
+      names.set(key, short);
       const hs = r.hs || {};
       const lastMs = (Number(r.last) || 0) * 1000;
       const prev = state.workers[key] || { statusHistory: [], minerIcon: '▪', minerSource: 'unknown' };
@@ -98,13 +100,14 @@ function createEngineBridge({ url, timeoutMs = 4000, fetchImpl = (...a) => fetch
       state.shareCounters[key] = Object.assign(c, {
         protocol: 'sv2', accepted: Number(r.accepted) || 0, rejected: Number(r.rejected) || 0,
         rejectReasons: r.rejectReasons || c.rejectReasons || {}, bestSdiff: Number(r.best) || 0,
+        bestSinceReset: Number(r.best) || 0,
         lastShareAt: lastMs || c.lastShareAt || 0, firstSeen: (Number(r.firstSeen) || 0) * 1000 || c.firstSeen || nowMs,
         stale: c.stale || 0,
       });
     }
     // SV2 workers the engine no longer lists
     for (const [k, w] of Object.entries(state.workers)) {
-      if (w && w.protocol === 'sv2' && !keep.has(k)) { delete state.workers[k]; delete state.shareCounters[k]; }
+      if (w && w.protocol === 'sv2' && !keep.has(k)) { delete state.workers[k]; delete state.shareCounters[k]; names.delete(k); }
     }
     // Effort: the round since our last block, SV1 and SV2 together (asicseer
     // restarts its own count at every solve; the engine service tracks the rest)
@@ -128,7 +131,24 @@ function createEngineBridge({ url, timeoutMs = 4000, fetchImpl = (...a) => fetch
 
   function health() { return { ok: !!fresh(), at, error: lastError, okSince }; }
 
-  return { poll, apply, blocks, sv2Hashrate, health, toSharedBlock, _snap: () => snap };
+  // The engine's name for an SV2 worker in the shared state, or null for SV1.
+  const nameFor = (k) => names.get(k) || null;
+
+  // Settings and resets go to the engine with the app password, as Cash's own
+  // page sent them (it refuses any change without it); reads are open there.
+  async function request(method, p, body) {
+    const headers = { accept: 'application/json, text/plain' };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (key) headers['x-api-key'] = key;
+    const r = await fetchImpl(url.replace(/\/$/, '') + p, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
+    });
+    const type = r.headers.get('content-type') || '';
+    const data = type.includes('json') ? await r.json().catch(() => null) : await r.text();
+    return { status: r.status, ok: r.ok, type, data, disposition: r.headers.get('content-disposition') || '' };
+  }
+
+  return { poll, apply, blocks, sv2Hashrate, health, nameFor, request, toSharedBlock, _snap: () => snap };
 }
 
 module.exports = { createEngineBridge, parseRate };

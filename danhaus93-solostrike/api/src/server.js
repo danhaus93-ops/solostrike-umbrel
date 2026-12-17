@@ -37,7 +37,7 @@ const { startMinerPoller, setEnabled: setMinerPollerEnabled,
         getAllRecords, pollOne: pollOneMiner, getLiveForWorker } = require('./miner-poller');
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState }                = require('./state-transform');
-const { isValidPayoutAddress }          = require('./validators');
+const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
 const {
   loadSnapshots,
@@ -90,6 +90,7 @@ let networkStatsController = null;
 const state = {
   status: 'starting',
   payoutAddress: null,
+  coin: COIN.id,   // 'btc' or 'bch' (LoneStrike Cash), fixed per install
   poolName: 'SoloStrike',
   privateMode: false,
   tempOverrides: {}, // v3.1.1: per-miner temp alert thresholds { name: { amber, red } }
@@ -1007,7 +1008,7 @@ app.get('/api/auth/claim', (req, res) => {
 // Authenticated reveal — lets a claimed device show the key for pairing others.
 app.get('/api/auth/key', (req, res) => res.json({ key: apiKey }));
 
-app.get('/api/auth/mode', (req, res) => res.json({ mode: passwordMode ? 'password' : 'tofu', platform: LS_PLATFORM }));
+app.get('/api/auth/mode', (req, res) => res.json({ mode: passwordMode ? 'password' : 'tofu', platform: LS_PLATFORM, coin: COIN.id }));
 
 // v3.7.7: the app password (shown by umbrelOS) buys this browser the key.
 app.post('/api/auth/login', (req, res) => {
@@ -1032,8 +1033,14 @@ app.post('/api/auth/login', (req, res) => {
 // for the password and updates. LS_PLATFORM=startos on StartOS; Umbrel sets
 // nothing. v3.9.5: read in platform.js, which Pulse shares.
 const LS_PLATFORM = lsPlatform();
-const STRATUM_PORTS = {
-  platform: LS_PLATFORM,
+const STRATUM_PORTS = isCash ? {
+  // LoneStrike Cash has one V1 port and its SV2 pool's port: no hobby, TLS
+  // or rental port.
+  platform: LS_PLATFORM, coin: 'bch',
+  main:     process.env.STRATUM_PORT          || '3335',
+  sv2:      process.env.STRATUM_PORT_SV2      || '33333',
+} : {
+  platform: LS_PLATFORM, coin: 'btc',
   main:     process.env.STRATUM_PORT          || '3333',
   hobby:    process.env.STRATUM_PORT_HOBBY    || '3334',
   tls:      process.env.STRATUM_PORT_TLS      || '4333',
@@ -1049,7 +1056,9 @@ if (/^[A-Za-z0-9.:\[\]-]{1,253}$/.test(STRATUM_HOST)) STRATUM_PORTS.host = STRAT
 // derived from ckpool's key file (sv2-pubkey.js). Null until ckpool has made
 // its keys, so the dashboard shows SV2 once the engine is ready.
 app.get('/api/ports', (req, res) => {
-  const pk = getSv2Pubkey(CKPOOL_CONFIG_DIR);
+  // Cash: its SV2 pool's own authority key, and only while SV2 is on (it is
+  // on once it has a payout address, as in Cash 1.4.x)
+  const pk = isCash ? require('./cash/engine-config').sv2PubkeyIfOn() : getSv2Pubkey(CKPOOL_CONFIG_DIR);
   res.json(pk ? { ...STRATUM_PORTS, sv2Pubkey: pk } : STRATUM_PORTS);
 });
 app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }));
@@ -1395,7 +1404,17 @@ app.post('/api/block-issues/ack', (req, res) => {
   }
 });
 
-app.post('/api/reset-best-diff', (req, res) => {
+// LoneStrike Cash: SV2 workers' bests and counters are kept by Cash's engine
+// service, so their resets happen there too. `kind` keeps a best reset from
+// zeroing counts and the reverse, and keeps 'all' from restarting the pool
+// (which the engine's own page did). Null when there is nothing to send.
+async function cashEngineReset(scope, kind) {
+  if (!cashBridge || !scope) return null;
+  try { return (await cashBridge.request('POST', '/api/reset', { scope, kind })).ok; }
+  catch (e) { console.warn('[cash] engine reset:', e.message); return false; }
+}
+
+app.post('/api/reset-best-diff', async (req, res) => {
   try {
     const worker = (req.body && typeof req.body.worker === 'string' && req.body.worker.trim())
       ? req.body.worker.trim() : null;
@@ -1427,14 +1446,15 @@ app.post('/api/reset-best-diff', (req, res) => {
       snapshots: state.snapshots,
       closestCalls: state.closestCalls,
     });
-    res.json({ ok: true, scope: worker || 'all' });
+    const engine = isCash ? await cashEngineReset(worker ? cashBridge && cashBridge.nameFor(worker) : 'all', 'best') : null;
+    res.json({ ok: true, scope: worker || 'all', ...(engine == null ? {} : { engine }) });
   } catch (e) {
     console.error("[api error]", req.method, req.path, e && (e.stack || e.message));
     res.status(500).json({ error: "Internal server error" });
   }
 });
 
-app.post('/api/reset-share-stats', (req, res) => {
+app.post('/api/reset-share-stats', async (req, res) => {
   try {
     if (state.shareCounters) {
       for (const name of Object.keys(state.shareCounters)) {
@@ -1455,12 +1475,77 @@ app.post('/api/reset-share-stats', (req, res) => {
       shareCounters: state.shareCounters,
       shareStatsStartedAt: state.shareStatsStartedAt,
     });
-    res.json({ ok: true, resetAt: state.shareStatsStartedAt });
+    const engine = isCash ? await cashEngineReset('all', 'counts') : null;
+    res.json({ ok: true, resetAt: state.shareStatsStartedAt, ...(engine == null ? {} : { engine }) });
   } catch (e) {
     console.error("[api error]", req.method, req.path, e && (e.stack || e.message));
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+// LoneStrike Cash's own settings: the difficulty range its pool hands out, and
+// its SV2 pool (payout address, share rate, idle-worker timeout, extranonce),
+// plus the SV2 log for support. Only in Cash; BTC answers 404.
+if (isCash) {
+  const engineCfg = require('./cash/engine-config');
+  const engineDown = (res, e) => {
+    console.warn('[cash] engine request:', e && e.message);
+    res.status(502).json({ error: 'engine-unreachable' });
+  };
+  const engine = () => { if (!cashBridge) throw new Error('engine bridge not started'); return cashBridge; };
+  const relay = (res, r) => (r.type.includes('json') ? res.status(r.status).json(r.data) : res.status(r.status).type(r.type || 'text/plain').send(r.data));
+
+  app.get('/api/cash/diff', (req, res) => res.json({ ok: true, ...engineCfg.readDiff() }));
+  app.post('/api/cash/diff', (req, res) => {
+    const b = req.body || {};
+    const bad = ['min', 'start', 'max'].find((k) => b[k] != null && !(Number.isInteger(Number(b[k])) && Number(b[k]) >= 0 && Number(b[k]) <= 1e15));
+    if (bad) return res.status(400).json({ error: `${bad} must be a whole number` });
+    try {
+      // the pool restarts when the range changes (and only then)
+      const d = engineCfg.writeDiff(b);
+      res.json({ ok: true, ...d });
+    } catch (e) {
+      console.error('[cash] diff:', e.message);
+      res.status(500).json({ error: 'could not save' });
+    }
+  });
+
+  app.get('/api/cash/sv2', async (req, res) => {
+    try { relay(res, await engine().request('GET', '/api/sv2')); } catch (e) { engineDown(res, e); }
+  });
+  app.post('/api/cash/sv2', async (req, res) => {
+    const b = req.body || {};
+    const out = { address: String(b.address == null ? '' : b.address).trim() };
+    if (out.address && !isValidBchAddress(out.address)) return res.status(400).json({ error: 'Invalid BCH address' });
+    if (b.sharesPerMinute != null && b.sharesPerMinute !== '') {
+      const v = Number(b.sharesPerMinute);
+      if (!(v >= 0.5 && v <= 600)) return res.status(400).json({ error: 'shares per minute must be from 0.5 to 600' });
+      out.sharesPerMinute = v;
+    }
+    if (b.workerTtlMin != null && b.workerTtlMin !== '') {
+      const v = Number(b.workerTtlMin);
+      if (!(Number.isInteger(v) && v >= 5 && v <= 1440)) return res.status(400).json({ error: 'idle worker timeout must be a whole number of minutes from 5 to 1440' });
+      out.workerTtlMin = v;
+    }
+    if (b.extranonce2Bytes != null && b.extranonce2Bytes !== '') {
+      const v = Number(b.extranonce2Bytes);
+      if (!(Number.isInteger(v) && v >= 4 && v <= 32)) return res.status(400).json({ error: 'extranonce2 bytes must be a whole number from 4 to 32' });
+      out.extranonce2Bytes = v;
+    }
+    try { relay(res, await engine().request('POST', '/api/sv2', out)); } catch (e) { engineDown(res, e); }
+  });
+  // Redacted unless raw=1 (payout address, worker names and miner IPs)
+  app.get('/api/cash/sv2/log', async (req, res) => {
+    const q = new URLSearchParams();
+    if (String(req.query.raw) === '1') q.set('raw', '1');
+    if (req.query.tail) q.set('tail', String(parseInt(req.query.tail, 10) || 4000));
+    try {
+      const r = await engine().request('GET', '/api/sv2/log' + (q.toString() ? '?' + q : ''));
+      if (r.disposition) res.set('Content-Disposition', r.disposition);
+      relay(res, r);
+    } catch (e) { engineDown(res, e); }
+  });
+}
 
 app.get('/api/stratum-health', (req, res) => {
   res.json(getStratumHealth());
@@ -1879,7 +1964,7 @@ let cashBridge = null;
 function startCashEngineBridge() {
   const { createEngineBridge } = require('./cash/engine-bridge');
   const { toSharedBlock, createBlockAnnouncer } = require('./cash/blocks');
-  cashBridge = createEngineBridge({ url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000' });
+  cashBridge = createEngineBridge({ url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000', key: APP_PASSWORD });
   const announce = createBlockAnnouncer();
   const tick = async () => {
     await cashBridge.poll();

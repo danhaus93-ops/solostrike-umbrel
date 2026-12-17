@@ -14,6 +14,7 @@ const FILES = {
   diff: path.join(POOL_DIR, 'config', 'diff'),
   logshares: path.join(POOL_DIR, 'config', 'logshares'),
   sv2Address: path.join(SV2_DIR, 'payout_address'),
+  sv2Pub: path.join(SV2_DIR, 'keys', 'authority.pub'),
 };
 
 const readText = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch (_) { return ''; } };
@@ -42,6 +43,16 @@ function readSv2Address() {
   return isValidBchAddress(a) ? a : '';
 }
 
+// The SV2 pool's authority key, for the stratum2+tcp://host:33333/<key>
+// address SV2 miners need: made by the SV2 pool's helper on its first start
+// (sv2/pool/sv2-helpers in umbrel-bch-apps). Only while SV2 is on, which it is
+// once it has a payout address, as Cash 1.4.x showed it.
+function sv2PubkeyIfOn() {
+  if (!readSv2Address()) return null;
+  const k = readText(FILES.sv2Pub);
+  return /^[1-9A-HJ-NP-Za-km-z]{40,120}$/.test(k) ? k : null;
+}
+
 // "min start max", as the supervisor reads it; 0 max means none.
 function readDiff() {
   const [mi, st, mx] = readText(FILES.diff).split(/\s+/).map(Number);
@@ -58,11 +69,13 @@ function writeDiff({ min, start, max } = {}) {
 
 function logSharesOn() { return fs.existsSync(FILES.logshares); }
 // The shared dashboard reads miners' IPs, Near Strikes and reject reasons from
-// the share logs, so Cash keeps them on; the janitor keeps them to a day.
+// the share logs, so Cash keeps them on. They never pile up: Cash's engine
+// service deletes each one two minutes after its last write, and the share
+// watcher reads new ones every few seconds.
 function ensureLogShares() {
   if (logSharesOn()) return false;
   writeText(FILES.logshares, '1');
   return true;
 }
 
-module.exports = { FILES, readAddress, writeAddress, readSv2Address, readDiff, writeDiff, logSharesOn, ensureLogShares };
+module.exports = { FILES, readAddress, writeAddress, readSv2Address, sv2PubkeyIfOn, readDiff, writeDiff, logSharesOn, ensureLogShares };

@@ -379,3 +379,187 @@ test('the SV2 pool\'s hashrate is added to every pool window', async () => {
     global.setInterval = realSetInterval;
   }
 });
+
+test('Cash\'s port checks: its one V1 port and its SV2 pool', () => {
+  const { healthChecks } = require(path.join(SRC, 'stratum-health.js'));
+  const cash = healthChecks({ LS_COIN: 'bch' });
+  assert.deepEqual(cash.map((c) => [c.host, c.port, c.label, !!c.tcpOnly]), [
+    ['sslabs-solostrike-cash_pool_1', '3333', '3335', false],
+    ['sslabs-solostrike-cash_sv2-pool_1', '33333', '33333', true],
+  ]);
+  assert.equal(healthChecks({}).length, 5, 'LoneStrike keeps its five');
+});
+
+test('Cash\'s SV2 key is shown only while SV2 is on', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-sv2-'));
+  const keyfile = path.join(root, 'keys', 'authority.pub');
+  const env = { ...process.env, CASH_POOL_DIR: path.join(root, 'pool'), CASH_SV2_DIR: root };
+  const read = () => JSON.parse(require('child_process').execFileSync(process.execPath,
+    ['-e', `console.log(JSON.stringify(require(${JSON.stringify(path.join(SRC, 'cash', 'engine-config.js'))}).sv2PubkeyIfOn()))`], { env }).toString());
+  const pub = '9bZBweHhn6px2Quf1hADVUTrWxX65vtRBweWHP66kfkKGFTQRHs';
+  assert.equal(read(), null, 'nothing yet');
+  fs.mkdirSync(path.dirname(keyfile), { recursive: true });
+  fs.writeFileSync(keyfile, pub + '\n');
+  assert.equal(read(), null, 'a key, but SV2 is off (no payout address)');
+  fs.writeFileSync(path.join(root, 'payout_address'), 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt');
+  assert.equal(read(), pub);
+  fs.writeFileSync(keyfile, 'not a key\n');
+  assert.equal(read(), null, 'a damaged key file shows nothing');
+});
+
+// The shared API in Cash mode, end to end: a fake of Cash's engine service
+// that records what it is sent, and the real server.
+test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings', async () => {
+  const http = require('http');
+  const net = require('net');
+  const { spawn } = require('child_process');
+  const PASSWORD = 'cash-app-password-' + 'x'.repeat(24);
+  const ADDR = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt';
+  const PUB = '9bZBweHhn6px2Quf1hADVUTrWxX65vtRBweWHP66kfkKGFTQRHs';
+  const got = [];
+  const SV2 = { ok: true, enabled: true, address: ADDR, authorityPub: PUB, savedSpm: 6, activeSpm: 6, savedXn: 8, activeXn: 8, workerTtlMin: 30, endpoint: 'umbrel.local:33333' };
+  const engine = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const url = new URL(req.url, 'http://x');
+      if (req.method === 'GET' && url.pathname === '/api/status') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(cashStatus())); }
+      got.push({ method: req.method, path: url.pathname, query: url.search, key: req.headers['x-api-key'] || null, body: body ? JSON.parse(body) : null });
+      if (req.method !== 'GET' && req.headers['x-api-key'] !== PASSWORD) { res.statusCode = 401; return res.end('{"ok":false}'); }
+      if (url.pathname === '/api/sv2/log') {
+        res.setHeader('content-type', 'text/plain; charset=utf-8');
+        res.setHeader('content-disposition', 'attachment; filename="sv2-log-redacted.txt"');
+        return res.end('# LoneStrike Cash SV2 log (redacted)\n');
+      }
+      res.setHeader('content-type', 'application/json');
+      if (url.pathname === '/api/sv2') return res.end(JSON.stringify(req.method === 'GET' ? SV2 : { ok: true, enabled: true, address: ADDR }));
+      res.end(JSON.stringify({ ok: true }));
+    });
+  });
+  await new Promise((r) => engine.listen(0, '127.0.0.1', r));
+  const free = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const tmp = (n) => fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-e2e-' + n + '-'));
+  const cfg = tmp('cfg'), logs = tmp('logs'), poolDir = tmp('pool'), sv2Dir = tmp('sv2');
+  fs.writeFileSync(path.join(cfg, 'config.json'), '{"privacy":{"pulse":false,"registry":false}}');
+  fs.mkdirSync(path.join(logs, 'pool'), { recursive: true });
+  fs.mkdirSync(path.join(logs, 'users'), { recursive: true });
+  fs.writeFileSync(path.join(logs, 'pool', 'pool.status'), ASICSEER_STATUS);
+  const now = Math.floor(Date.now() / 1000);
+  fs.writeFileSync(path.join(logs, 'users', ADDR), JSON.stringify({ hashrate1m: '134T', lastshare: now, workers: 1, shares: 4000000,
+    worker: [{ workername: ADDR + '.S19XP', hashrate1m: '134T', hashrate5m: '133T', hashrate1hr: '132T', hashrate1d: '131T', hashrate7d: '130T',
+      lastshare: now, shares: 4000000, bestshare: 9840000000, bestshare_alltime: 14700000000 }] }, null, 2));
+  fs.mkdirSync(path.join(poolDir, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(poolDir, 'config', 'bch_address'), ADDR);
+  fs.mkdirSync(path.join(sv2Dir, 'keys'), { recursive: true });
+  fs.writeFileSync(path.join(sv2Dir, 'keys', 'authority.pub'), PUB + '\n');
+  fs.writeFileSync(path.join(sv2Dir, 'payout_address'), ADDR);
+  const start = async (env) => {
+    const port = await free();
+    const proc = spawn(process.execPath, [path.join(SRC, 'server.js')], {
+      stdio: 'ignore',
+      env: { ...process.env, PORT: String(port), CONFIG_DIR: env.cfg, CKPOOL_LOG_DIR: logs, CKPOOL_CONFIG_DIR: logs,
+             BITCOIN_RPC_HOST: '127.0.0.1', BITCOIN_RPC_PORT: '1', NODE_ENV: 'production',
+             STRATUM_CHECK_HOST: '127.0.0.1', STRATUM_SV2_CHECK_HOST: '127.0.0.1', ...env.extra },
+    });
+    for (let i = 0; i < 100; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      try { const r = await fetch(`http://127.0.0.1:${port}/api/health`); if (r.ok) return { proc, port }; } catch (_) {}
+    }
+    proc.kill();
+    throw new Error('API did not start');
+  };
+  const { proc, port } = await start({ cfg, extra: { LS_COIN: 'bch', APP_PASSWORD: PASSWORD,
+    CASH_ENGINE_URL: `http://127.0.0.1:${engine.address().port}`, CASH_POOL_DIR: poolDir, CASH_SV2_DIR: sv2Dir } });
+  const base = `http://127.0.0.1:${port}`;
+  let btc = null;
+  try {
+    const mode = await (await fetch(base + '/api/auth/mode')).json();
+    assert.deepEqual([mode.mode, mode.coin], ['password', 'bch'], 'app-password pairing, like Cash 1.4.x');
+    const { key } = await (await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: PASSWORD }) })).json();
+    assert.ok(key);
+    const call = (method, p, body) => fetch(base + p, { method, headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+
+    const ports = await (await fetch(base + '/api/ports')).json();
+    assert.equal(ports.coin, 'bch');
+    assert.equal(ports.main, '3335');
+    assert.equal(ports.sv2, '33333');
+    assert.equal(ports.sv2Pubkey, PUB, 'the SV2 pool\'s own key');
+    for (const k of ['hobby', 'tls', 'nicehash']) assert.equal(ports[k], undefined, 'Cash has no ' + k + ' port');
+
+    let st = null;
+    for (let i = 0; i < 80; i++) {
+      st = await (await call('GET', '/api/state')).json();
+      if (st.workers && st.workers.some((w) => w.name === ADDR + '.nano3s') && st.workers.some((w) => w.name === ADDR + '.S19XP')) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    assert.equal(st.coin, 'bch');
+    const nano = st.workers.find((w) => w.name === ADDR + '.nano3s');
+    assert.ok(nano, 'the SV2 worker from the engine, under the payout address adopted from the pool\'s file');
+    assert.equal(nano.protocol, 'sv2');
+    assert.ok(st.workers.find((w) => w.name === ADDR + '.S19XP'), 'the SV1 worker from asicseer-pool\'s own file');
+    assert.deepEqual(st.blocks.map((b) => b.height), [982901, 982899, 982897, 954947], 'the engine\'s block record');
+
+    got.length = 0;
+    let r = await (await call('POST', '/api/reset-best-diff', {})).json();
+    assert.equal(r.engine, true);
+    assert.deepEqual(got.map((g) => [g.method, g.path, g.key, g.body]), [['POST', '/api/reset', PASSWORD, { scope: 'all', kind: 'best' }]],
+      'a best reset of everyone also resets the SV2 workers, with the app password, and without restarting the pool');
+    got.length = 0;
+    r = await (await call('POST', '/api/reset-best-diff', { worker: ADDR + '.nano3s' })).json();
+    assert.deepEqual(got.map((g) => g.body), [{ scope: 'nano3s', kind: 'best' }], 'the engine knows the worker by its own name');
+    got.length = 0;
+    r = await (await call('POST', '/api/reset-best-diff', { worker: ADDR + '.S19XP' })).json();
+    assert.deepEqual(got, [], 'an SV1 worker\'s best is the shared API\'s own');
+    assert.equal(r.engine, undefined);
+    got.length = 0;
+    r = await (await call('POST', '/api/reset-share-stats', {})).json();
+    assert.deepEqual(got.map((g) => g.body), [{ scope: 'all', kind: 'counts' }]);
+
+    assert.deepEqual(await (await call('GET', '/api/cash/sv2')).json(), SV2, 'SV2 settings as the engine has them');
+    got.length = 0;
+    let res = await call('POST', '/api/cash/sv2', { address: 'bitcoincash:nope' });
+    assert.equal(res.status, 400);
+    res = await call('POST', '/api/cash/sv2', { address: ADDR, workerTtlMin: 3 });
+    assert.equal(res.status, 400);
+    res = await call('POST', '/api/cash/sv2', { address: ADDR, sharesPerMinute: 700 });
+    assert.equal(res.status, 400);
+    assert.deepEqual(got, [], 'nothing bad reaches the engine');
+    res = await call('POST', '/api/cash/sv2', { address: ADDR, sharesPerMinute: '6', workerTtlMin: 30, extranonce2Bytes: 8, extra: 'dropped' });
+    assert.equal(res.status, 200);
+    assert.deepEqual(got.map((g) => [g.path, g.key, g.body]), [['/api/sv2', PASSWORD, { address: ADDR, sharesPerMinute: 6, workerTtlMin: 30, extranonce2Bytes: 8 }]]);
+    got.length = 0;
+    res = await call('POST', '/api/cash/sv2', { address: '' });
+    assert.deepEqual(got.map((g) => g.body), [{ address: '' }], 'an empty address turns SV2 off, as in Cash 1.4.x');
+
+    assert.deepEqual(await (await call('GET', '/api/cash/diff')).json(), { ok: true, min: 1, start: 42, max: 0 });
+    assert.equal((await call('POST', '/api/cash/diff', { min: 'lots' })).status, 400);
+    assert.deepEqual(await (await call('POST', '/api/cash/diff', { min: 4, start: 64, max: 0 })).json(), { ok: true, min: 4, start: 64, max: 0 });
+    assert.equal(fs.readFileSync(path.join(poolDir, 'config', 'diff'), 'utf8'), '4 64 0', 'the file the pool supervisor watches');
+
+    got.length = 0;
+    res = await call('GET', '/api/cash/sv2/log?raw=1&tail=200');
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-disposition') || '', /attachment/);
+    assert.match(await res.text(), /SV2 log/);
+    assert.equal(got[0].query, '?raw=1&tail=200');
+
+    assert.equal((await fetch(base + '/api/cash/sv2', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401,
+      'Cash\'s settings need the key like every other change');
+
+    // LoneStrike on the same code: its own ports, and none of Cash's routes
+    const cfg2 = tmp('cfg-btc');
+    fs.writeFileSync(path.join(cfg2, 'config.json'), '{"privacy":{"pulse":false,"registry":false}}');
+    btc = await start({ cfg: cfg2, extra: {} });
+    const bports = await (await fetch(`http://127.0.0.1:${btc.port}/api/ports`)).json();
+    assert.equal(bports.coin, 'btc');
+    assert.equal(bports.hobby, '3334');
+    const bkey = fs.readFileSync(path.join(cfg2, 'api-key'), 'utf8').trim();
+    assert.equal((await fetch(`http://127.0.0.1:${btc.port}/api/cash/diff`, { headers: { 'x-api-key': bkey } })).status, 404);
+  } finally {
+    proc.kill();
+    if (btc) btc.proc.kill();
+    engine.close();
+  }
+});

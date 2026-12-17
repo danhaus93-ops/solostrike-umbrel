@@ -115,6 +115,15 @@ function checkTcpOnly(port, host) {
 }
 
 function healthChecks(env = process.env) {
+  // LoneStrike Cash: asicseer-pool's one V1 port (3333 in its container,
+  // published as STRATUM_PORT) and the SV2 pool's port.
+  if (require('./coin').coinId(env) === 'bch') {
+    return [
+      { port: '3333', host: env.STRATUM_CHECK_HOST || 'sslabs-solostrike-cash_pool_1', tls: false, label: env.STRATUM_PORT || '3335' },
+      { port: env.STRATUM_SV2_CHECK_PORT || '33333', host: env.STRATUM_SV2_CHECK_HOST || 'sslabs-solostrike-cash_sv2-pool_1',
+        tls: false, tcpOnly: true, label: env.STRATUM_PORT_SV2 || '33333' },
+    ];
+  }
   // On Umbrel ckpool listens on ckpool:3333, ckpool:3334 and ckpool:4334
   // (NiceHash high-diff), and stunnel on stunnel:4333.
   // v3.9.4: the hosts come from settings where the Docker names don't exist.
