@@ -54,6 +54,7 @@ const { startShareWatcher, findShareByDiff } = require('./share-watcher');
 const { noteNodeTip, zmqStatus } = require('./zmq-status');
 const { startNetworkStats } = require('./network-stats');
 const { lsPlatform } = require('./platform');
+const { COIN, isCash } = require('./coin');
 
 const PORT          = parseInt(process.env.PORT, 10) || 3001;
 const CKPOOL_LOG_DIR = process.env.CKPOOL_LOG_DIR || '/var/log/ckpool';
@@ -444,6 +445,17 @@ async function pollBitcoind() {
         base: blockSubsidy / 1e8,
         fees: totalFees / 1e8,
       };
+      if (isCash) {
+        // BCH has no fee market and no segwit weight: what says something is
+        // how full the next block is against the node's current size limit
+        // (adaptive since May 2024, so read it from the template).
+        const txs = tmpl.transactions || [];
+        state.nextBlock = {
+          txs: txs.length,
+          bytes: txs.reduce((s, t) => s + (typeof t.data === 'string' ? t.data.length / 2 : 0), 0),
+          limit: Number(tmpl.sizelimit) || null,
+        };
+      }
     } catch (e) {
       // v1.8.3-rev29: was silently swallowed. getblocktemplate fails during
       // IBD or right after BTC restart — without logging, state.blockReward
@@ -494,6 +506,22 @@ async function pollBitcoind() {
       };
     }
 
+    if (isCash) {
+      // BCH adjusts difficulty every block (ASERT), so there is no epoch to
+      // count down to. Instead: how far it moved over the last day of blocks.
+      state.retarget = null;
+      try {
+        if (blocks > 144 && state._diff24h?.height !== blocks) {
+          const h = await rpc('getblockhash', [blocks - 144]);
+          const then = await rpc('getblockheader', [h, true]);   // headers survive pruning
+          if (then?.difficulty > 0 && info.difficulty > 0) {
+            state._diff24h = { height: blocks, value: ((info.difficulty / then.difficulty) - 1) * 100 };
+          }
+        }
+        state.difficulty24h = state._diff24h ? state._diff24h.value : null;
+      } catch (_) {}
+      return;
+    }
     const retargetBlock = Math.floor(blocks / 2016) * 2016 + 2016;
     const remainingBlocks = retargetBlock - blocks;
     const retargetEpochStart = retargetBlock - 2016;
@@ -1915,16 +1943,21 @@ async function main() {
       }
     } catch (_) { /* proxy absent - silent no-op */ }
   }
-  pollSv2Bridge();
-  setInterval(pollSv2Bridge, 30000);
   setInterval(pollBitcoind, 15000);
-  setInterval(pollMempool,  60000);
-  setInterval(pollBlocks,   120000);
-  setInterval(pollPrices,   300000);
-  // v3.1.0: oracle cadence -- first attempt 3min after boot (node RPC warm),
-  // then every 30min (cheap no-op via header check until the UTC day rolls).
-  setTimeout(maybeRunOracle, 3 * 60 * 1000);
-  setInterval(maybeRunOracle, 30 * 60 * 1000);
+  if (!isCash) {
+    // LoneStrike only: the SRI translator's telemetry, mempool.space (fees,
+    // recent blocks, prices) and UTXOracle are all Bitcoin-only. LoneStrike
+    // Cash reads its recent blocks from its own node (cash/net-blocks.js).
+    pollSv2Bridge();
+    setInterval(pollSv2Bridge, 30000);
+    setInterval(pollMempool,  60000);
+    setInterval(pollBlocks,   120000);
+    setInterval(pollPrices,   300000);
+    // v3.1.0: oracle cadence -- first attempt 3min after boot (node RPC warm),
+    // then every 30min (cheap no-op via header check until the UTC day rolls).
+    setTimeout(maybeRunOracle, 3 * 60 * 1000);
+    setInterval(maybeRunOracle, 30 * 60 * 1000);
+  }
 
   // v1.11.58: fire-and-forget the initial polls instead of awaiting them.
   // These were previously awaited before server.listen(), so a slow or
@@ -1934,9 +1967,24 @@ async function main() {
   // populate state ASAP in the background, and the UI renders each value
   // as it resolves. .catch guards prevent unhandled rejections.
   pollBitcoind().catch(() => {});
-  pollMempool().catch(() => {});
-  pollBlocks().catch(() => {});
-  pollPrices().catch(() => {});
+  if (isCash) {
+    // LoneStrike Cash: the latest blocks and their finders, from the node
+    const cashNetBlocks = require('./cash/net-blocks').createNetBlocks({ rpc });
+    const pollCashBlocks = async () => {
+      try {
+        const r = await cashNetBlocks.poll();
+        state.netBlocks = r.netBlocks;
+        state.topFinders = r.topFinders;
+      } catch (e) { console.warn('[cash] recent blocks:', e.message); }
+    };
+    pollCashBlocks();
+    setInterval(pollCashBlocks, 60000);
+  }
+  if (!isCash) {
+    pollMempool().catch(() => {});
+    pollBlocks().catch(() => {});
+    pollPrices().catch(() => {});
+  }
 
   if (!cfg.payoutAddress) {
     state.status = 'no_address';

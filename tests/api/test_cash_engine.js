@@ -171,3 +171,47 @@ test('Pulse: each app accepts only its own coin\'s broadcasts', () => {
   assert.deepEqual(run(null), { 'solostrike-stats': true, 'lonestrike-cash-stats': false }, 'LoneStrike: its own network only, as before');
   assert.deepEqual(run('bch'), { 'solostrike-stats': false, 'lonestrike-cash-stats': true }, 'LoneStrike Cash: its own network only');
 });
+
+// The Latest Block pill, Claim Jumpers and Top Finders read the recent blocks.
+// LoneStrike gets them from mempool.space; Cash reads them from its own node.
+test('recent blocks and their finders come from the node, naming each pool by its coinbase tag', async () => {
+  const { createNetBlocks, poolFor, isSoloPool } = require(path.join(SRC, 'cash', 'net-blocks.js'));
+  const hex = (s) => Buffer.from(s, 'latin1').toString('hex');
+  const chain = [];
+  const tags = ['\x03\x12\x34\x0f/ViaBTC/Mined by bob/', '\x03/LoneStrike Cash/', 'no tag here', '\x03Mining-Dutch/', '/ViaBTC/'];
+  for (let i = 0; i < 20; i++) {
+    chain.push({ height: 982900 + i, hash: (982900 + i).toString(16).padStart(64, '0'), time: 1765990000 + i * 600,
+      nTx: 100 + i, size: 4000 + i, coinbase: hex(tags[i % tags.length]) });
+  }
+  let calls = 0;
+  const rpc = async (m, p) => {
+    calls++;
+    if (m === 'getblockcount') return chain[chain.length - 1].height;
+    if (m === 'getblockhash') return chain.find((b) => b.height === p[0]).hash;
+    const b = chain.find((x) => x.hash === (m === 'getblock' ? p[0] : p[2]));
+    if (m === 'getblock') return { hash: b.hash, height: b.height, time: b.time, nTx: b.nTx, size: b.size, tx: ['cb' + b.height] };
+    if (m === 'getrawtransaction') return { vin: [{ coinbase: b.coinbase }],
+      vout: [{ value: 3.125, scriptPubKey: { addresses: ['bitcoincash:qtest'] } }, { value: 0.00212, scriptPubKey: {} }] };
+    throw new Error('unexpected ' + m);
+  };
+  const nb = createNetBlocks({ rpc, count: 15 });
+  const r = await nb.poll();
+  assert.equal(r.netBlocks.length, 15);
+  assert.equal(r.netBlocks[0].height, 982919, 'newest first');
+  assert.equal(r.netBlocks[14].height, 982905, 'the latest 15 only');
+  const b = r.netBlocks.find((x) => x.height === 982906);
+  assert.deepEqual(b, { id: chain[6].hash, height: 982906, timestamp: chain[6].time, pool: 'LoneStrike Cash', isSolo: true,
+    tx_count: 106, size: 4006, reward: 312712000 }, 'one of ours: a solo strike, with the coinbase total in sats');
+  assert.equal(r.netBlocks.find((x) => x.height === 982905).pool, 'ViaBTC');
+  assert.equal(r.netBlocks.find((x) => x.height === 982907).pool, 'unknown');
+  assert.equal(r.topFinders[0].name, 'ViaBTC', 'most blocks first');
+  assert.ok(r.topFinders.find((f) => f.name === 'LoneStrike Cash').isSolo);
+  // a new block: only it is read again (hash, block, coinbase), plus the tip and the hashes
+  chain.push({ height: 982920, hash: (982920).toString(16).padStart(64, '0'), time: 1766002000, nTx: 5, size: 900, coinbase: hex('/ViaBTC/') });
+  calls = 0;
+  const r2 = await nb.poll();
+  assert.equal(r2.netBlocks[0].height, 982920);
+  assert.equal(calls, 1 + 15 + 2, 'tip + 15 hashes + the new block\'s header and coinbase');
+  assert.equal(poolFor(hex('/solo.ckpool.org/')), 'Solo CK');
+  assert.ok(isSoloPool('Solo CK') && !isSoloPool('ViaBTC'));
+});
