@@ -145,3 +145,29 @@ test('a miner\'s IP and software come from its shares when the engine logs neith
   assert.deepEqual(m.bitaxe1, { ip: '192.168.50.128', ua: 'bitaxe/BM1370/v2.14.0' }, 'an IPv4-mapped address reads as plain IPv4');
   assert.equal(m.sv2rig.ip, '192.168.50.140', 'the bridge\'s device IP is kept, not the proxy\'s');
 });
+
+// Pulse: two networks on the same relays. Each app only listens for, and only
+// accepts, its own coin's broadcasts, so Cash pools never show up in
+// LoneStrike's Pulse or the other way round.
+test('Pulse: each app accepts only its own coin\'s broadcasts', () => {
+  const { spawnSync } = require('child_process');
+  const API = path.join(SRC, '..');
+  const script = `
+    const { finalizeEvent, generateSecretKey } = require(require.resolve('nostr-tools/pure', { paths: [${JSON.stringify(API)}] }));
+    const { validateAndExtractEvent } = require(${JSON.stringify(path.join(SRC, 'network-stats.js'))});
+    const ev = (tag) => finalizeEvent({ kind: 30078, created_at: Math.floor(Date.now() / 1000),
+      tags: [['t', tag], ['d', 'x' + Math.random().toString(16).slice(2)]],
+      content: JSON.stringify({ hashrate: 1.2e12, workers: 1, version: '3.10.0', blocks: 0 }) }, generateSecretKey());
+    const r = {};
+    for (const tag of ['solostrike-stats', 'lonestrike-cash-stats']) r[tag] = validateAndExtractEvent(ev(tag), 'f'.repeat(64)).ok;
+    console.log('RESULT ' + JSON.stringify(r));`;
+  const run = (coin) => {
+    const env = { ...process.env }; delete env.LS_COIN; if (coin) env.LS_COIN = coin;
+    const r = spawnSync(process.execPath, ['-e', script], { env, encoding: 'utf8', timeout: 30000 });
+    const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+    assert.ok(line, `no result: ${r.stdout}\n${r.stderr}`);
+    return JSON.parse(line.slice(7));
+  };
+  assert.deepEqual(run(null), { 'solostrike-stats': true, 'lonestrike-cash-stats': false }, 'LoneStrike: its own network only, as before');
+  assert.deepEqual(run('bch'), { 'solostrike-stats': false, 'lonestrike-cash-stats': true }, 'LoneStrike Cash: its own network only');
+});

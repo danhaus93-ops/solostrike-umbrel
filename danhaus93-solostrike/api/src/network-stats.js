@@ -136,7 +136,9 @@ function pulseHealth({ blockedBy = null, relaysConfigured = 0, relaysConnected =
   return { status: 'live', ...out };
 }
 const EVENT_KIND          = 30078;                  // parameterized replaceable
-const TAG_NAME            = 'solostrike-stats';
+// Each app has its own Pulse network: LoneStrike keeps solostrike-stats, every
+// pool's tag since 1.11; LoneStrike Cash broadcasts and listens on its own.
+const TAG_NAME            = require('./coin').COIN.pulseTag;
 
 // ── v2.x: Benchmark broadcast whitelist (FAIL-CLOSED) ────────────────────────
 // The crowdsourced tuning benchmark will broadcast per-model aggregates. This
