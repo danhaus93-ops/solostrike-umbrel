@@ -215,3 +215,36 @@ test('recent blocks and their finders come from the node, naming each pool by it
   assert.equal(poolFor(hex('/solo.ckpool.org/')), 'Solo CK');
   assert.ok(isSoloPool('Solo CK') && !isSoloPool('ViaBTC'));
 });
+
+test('Bitcoin Cash payout addresses, checked the way Cash 1.4.x checked them', () => {
+  const { isValidBchAddress, isValidBtcAddress } = require(path.join(SRC, 'validators.js'));
+  const good = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt';
+  assert.ok(isValidBchAddress(good));
+  assert.ok(isValidBchAddress(good.slice('bitcoincash:'.length)), 'without the prefix');
+  assert.ok(isValidBchAddress(good.toUpperCase()), 'cashaddr is case-insensitive');
+  assert.ok(isValidBchAddress('1BpEi6DfDAUFd7GtittLSdBeYJvcoaVggu'), 'legacy');
+  assert.ok(!isValidBchAddress('bitcoincash:pvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'), 'a P2SH32 the pool cannot pay to');
+  assert.ok(!isValidBchAddress('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'), 'a Bitcoin address');
+  assert.ok(!isValidBtcAddress(good), 'and LoneStrike still refuses a Cash one');
+});
+
+test('Cash\'s engine settings files: same names and formats as Cash 1.4.x', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-pool-'));
+  process.env.CASH_POOL_DIR = path.join(root, 'pool');
+  process.env.CASH_SV2_DIR = path.join(root, 'sv2');
+  const ec = require(path.join(SRC, 'cash', 'engine-config.js'));
+  const addr = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt';
+  assert.equal(ec.readAddress(), '', 'none yet');
+  assert.equal(ec.writeAddress(addr), true);
+  assert.equal(fs.readFileSync(path.join(root, 'pool', 'config', 'bch_address'), 'utf8'), addr, 'the file the pool supervisor reads');
+  assert.equal(ec.writeAddress(' ' + addr + ' '), false, 'unchanged: no write, so the pool is not restarted for nothing');
+  assert.throws(() => ec.writeAddress('bc1qnope'), /invalid/);
+  assert.equal(ec.readAddress(), addr);
+  assert.deepEqual(ec.readDiff(), { min: 1, start: 42, max: 0 }, 'Cash\'s defaults');
+  assert.deepEqual(ec.writeDiff({ min: 8, start: 4, max: 2 }), { min: 8, start: 8, max: 0 }, 'start never below min; a max below start means none');
+  assert.equal(fs.readFileSync(path.join(root, 'pool', 'config', 'diff'), 'utf8'), '8 8 0');
+  assert.equal(ec.logSharesOn(), false);
+  assert.equal(ec.ensureLogShares(), true);
+  assert.equal(ec.ensureLogShares(), false, 'once');
+  assert.ok(fs.existsSync(path.join(root, 'pool', 'config', 'logshares')), 'the flag the supervisor turns into -L');
+});

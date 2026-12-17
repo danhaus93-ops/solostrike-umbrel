@@ -37,7 +37,7 @@ const { startMinerPoller, setEnabled: setMinerPollerEnabled,
         getAllRecords, pollOne: pollOneMiner, getLiveForWorker } = require('./miner-poller');
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState }                = require('./state-transform');
-const { isValidBtcAddress }             = require('./validators');
+const { isValidPayoutAddress }          = require('./validators');
 const minerControl                      = require('./miner-control');
 const {
   loadSnapshots,
@@ -207,6 +207,17 @@ async function saveConfig() {
 // /etc/ckpool mounted read-write (see docker-compose) and runs as the same
 // UID (1000) that owns the file, so the write itself always succeeds.
 async function writeCkpoolConf() {
+  if (isCash) {
+    // LoneStrike Cash: asicseer-pool's container rebuilds its own config from
+    // files it watches (cash/engine-config.js); the address is the only one
+    // this API owns, and the pool restarts when it changes.
+    try {
+      if (cfg.payoutAddress && require('./cash/engine-config').writeAddress(cfg.payoutAddress)) {
+        console.log(`[cash] payout address set to ${cfg.payoutAddress}; the pool restarts with it`);
+      }
+    } catch (e) { console.error('[cash] could not save the payout address for the pool:', e.message); }
+    return;
+  }
   try {
     if (!cfg.payoutAddress) return; // nothing to write yet
     // v3.8.0: start from the existing conf so keys this function does not
@@ -1202,7 +1213,7 @@ app.post('/api/setup', async (req, res) => {
     const { payoutAddress } = req.body || {};
     if (!payoutAddress) return res.status(400).json({ error: 'payoutAddress required' });
     const t = String(payoutAddress).trim();
-    if (!isValidBtcAddress(t)) return res.status(400).json({ error: 'Invalid BTC address' });
+    if (!isValidPayoutAddress(t)) return res.status(400).json({ error: `Invalid ${COIN.ticker} address` });
     cfg.payoutAddress = t;
     await saveConfig();
     await writeCkpoolConf();
@@ -1223,7 +1234,7 @@ app.post('/api/config', async (req, res) => {
     let addressChanged = false;
     if (payoutAddress != null) {
       const t = String(payoutAddress).trim();
-      if (!isValidBtcAddress(t)) return res.status(400).json({ error: 'Invalid BTC address' });
+      if (!isValidPayoutAddress(t)) return res.status(400).json({ error: `Invalid ${COIN.ticker} address` });
       if (t !== cfg.payoutAddress) addressChanged = true;
       cfg.payoutAddress = t;
       state.payoutAddress = t;
@@ -1914,6 +1925,16 @@ async function main() {
         state.workers[name].statusHistory = filtered;
       }
     }
+  }
+  if (isCash) {
+    const ec = require('./cash/engine-config');
+    // updated from Cash 1.4.x: the pool's address file already holds the payout address
+    if (!cfg.payoutAddress) {
+      const a = ec.readAddress();
+      if (a) { cfg.payoutAddress = a; await saveConfig(); console.log('[cash] kept the payout address this install already had'); }
+    }
+    try { if (ec.ensureLogShares()) console.log('[cash] share logs on (the dashboard reads miners and near strikes from them)'); }
+    catch (e) { console.warn('[cash] could not turn share logs on:', e.message); }
   }
   state.privateMode = !!cfg.privateMode;
   state.privacy = { ...(cfg.privacy || {}) };

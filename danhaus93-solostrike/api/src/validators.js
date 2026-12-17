@@ -11,6 +11,23 @@ function isValidBtcAddress(addr) {
   return ADDRESS_RE.test(a);
 }
 
+// Bitcoin Cash payout addresses (LoneStrike Cash), as Cash 1.4.x checks them:
+// cashaddr with a 20-byte hash (exactly 42 characters after the prefix) or a
+// legacy 1.../3... address. A longer cashaddr is a bigger hash (P2SH32), which
+// the pool cannot pay to: accepting one used to crash-loop the SV2 pool.
+function isValidBchAddress(addr) {
+  if (!addr || typeof addr !== 'string') return false;
+  const a = addr.trim();
+  if (a.length > 110) return false;
+  if (/^(bitcoincash:|bchtest:|bchreg:)?[qp][0-9a-z]{41}$/i.test(a)) return true;
+  return /^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(a);
+}
+
+// The address this app's coin can pay to.
+function isValidPayoutAddress(addr) {
+  return require('./coin').isCash ? isValidBchAddress(addr) : isValidBtcAddress(addr);
+}
+
 // CSV-injection guard: if a field starts with =, +, -, @, or tab,
 // Excel/Sheets can interpret it as a formula. Prefix a single quote
 // to neutralize the formula while keeping the value human-readable.
@@ -27,4 +44,4 @@ function rowsToCsv(rows) {
   return rows.map(r => r.map(csvEscape).join(',')).join('\n');
 }
 
-module.exports = { isValidBtcAddress, csvEscape, rowsToCsv };
+module.exports = { isValidBtcAddress, isValidBchAddress, isValidPayoutAddress, csvEscape, rowsToCsv };
