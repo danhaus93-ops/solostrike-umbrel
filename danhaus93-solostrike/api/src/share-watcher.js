@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isRental } = require('./rental');
+const { getMetaForWorker, upsertMetaForWorker } = require('./ua-tailer');
 
 const STALE_RE = /stale|invalid.?jobid|old.?job|expired/i;
 const POLL_MS = 2000;
@@ -312,10 +313,26 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
     return state.shareCounters[name];
   }
 
+  // LoneStrike Cash's engine (asicseer-pool) never logs a miner's IP or
+  // software when it connects; it writes both into every share ("address",
+  // "agent"). Fill them in from here when nothing else has: ckpool's connect
+  // line and the SV2 bridge's device IP are left as they are.
+  function fillMeta(name, obj) {
+    const ip = typeof obj.address === 'string' ? obj.address.trim().replace(/^::ffff:/, '') : '';
+    const agent = typeof obj.agent === 'string' ? obj.agent.trim() : '';
+    if (!ip && !agent) return;
+    const prev = getMetaForWorker(name) || {};
+    const fields = {};
+    if (ip && !prev.ip && /^[0-9a-fA-F.:]{3,45}$/.test(ip)) fields.ip = ip;
+    if (agent && !prev.userAgent) fields.userAgent = agent.slice(0, 200);
+    if (Object.keys(fields).length) upsertMetaForWorker(name, fields);
+  }
+
   function processShare(obj) {
     if (!obj || !obj.workername) return;
     const name = obj.workername;
     const c = ensureCounter(name);
+    try { fillMeta(name, obj); } catch (_) {}
     // v3.7.7: engines from ckpool's yyjson rewrite (the v1.2.0-216 engine
     // 3.7.7 ships) no longer write "reject-reason" into the share log; the same
     // text ("Stale", "Above target", ...) is in "error". Read either, so stale

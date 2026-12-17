@@ -105,3 +105,43 @@ test('the status poller reads a live asicseer-pool logdir', async () => {
     global.setInterval = realSetInterval;
   }
 });
+
+// asicseer-pool logs no IP or miner software when a miner connects (only its
+// numeric client id), so the miner poller would never find Cash's miners. Both
+// are in every share the engine writes. Same share-log fields as ckpool.
+test('a miner\'s IP and software come from its shares when the engine logs neither', () => {
+  const { spawnSync } = require('child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-meta-'));
+  const logs = path.join(root, 'logs'), cfg = path.join(root, 'config');
+  fs.mkdirSync(path.join(logs, '000eff12'), { recursive: true });
+  fs.mkdirSync(cfg);
+  const addr = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt';
+  const share = (worker, ip, agent) => ({
+    workinfoid: 77, clientid: 3, enonce1: '1a2b3c4d', nonce2: '0000000000000001', nonce: 'aa71a105', ntime: '6916f29c',
+    diff: 65536, sdiff: 81234, hash: '00'.repeat(32), result: true, 'reject-reason': null, error: null, errn: 0,
+    createdate: `${Math.floor(Date.now() / 1000)},0`, createby: 'code', createcode: 'parse_submit', createinet: '0.0.0.0:3333',
+    workername: worker, username: addr, address: ip, agent });
+  fs.writeFileSync(path.join(logs, '000eff12', '0000000000000077.sharelog'), [
+    share(addr + '.S19XP', '192.168.50.100', 'cgminer/4.12.1'),
+    share(addr + '.bitaxe1', '::ffff:192.168.50.128', 'bitaxe/BM1370/v2.14.0'),
+    share(addr + '.sv2rig', '172.18.0.9', 'translator'),
+  ].map((l) => JSON.stringify(l)).join('\n') + '\n');
+  const script = `
+    const ua = require(${JSON.stringify(path.join(SRC, 'ua-tailer.js'))});
+    // what the SV2 bridge already knows about one miner: its real device IP
+    ua.upsertMetaForWorker(${JSON.stringify(addr + '.sv2rig')}, { ip: '192.168.50.140' });
+    const { startShareWatcher } = require(${JSON.stringify(path.join(SRC, 'share-watcher.js'))});
+    startShareWatcher({ state: {}, logDir: ${JSON.stringify(logs)}, savePersist: () => {}, broadcast: () => {} });
+    setTimeout(() => {
+      const out = {};
+      for (const w of ['S19XP', 'bitaxe1', 'sv2rig']) { const m = ua.getMetaForWorker(${JSON.stringify(addr + '.')} + w) || {}; out[w] = { ip: m.ip, ua: m.userAgent }; }
+      console.log('RESULT ' + JSON.stringify(out)); process.exit(0);
+    }, 3500);`;
+  const r = spawnSync(process.execPath, ['-e', script], { env: { ...process.env, CONFIG_DIR: cfg }, encoding: 'utf8', timeout: 30000 });
+  const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+  assert.ok(line, `no result: ${r.stdout}\n${r.stderr}`);
+  const m = JSON.parse(line.slice(7));
+  assert.deepEqual(m.S19XP, { ip: '192.168.50.100', ua: 'cgminer/4.12.1' });
+  assert.deepEqual(m.bitaxe1, { ip: '192.168.50.128', ua: 'bitaxe/BM1370/v2.14.0' }, 'an IPv4-mapped address reads as plain IPv4');
+  assert.equal(m.sv2rig.ip, '192.168.50.140', 'the bridge\'s device IP is kept, not the proxy\'s');
+});
