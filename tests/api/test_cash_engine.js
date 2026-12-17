@@ -248,3 +248,68 @@ test('Cash\'s engine settings files: same names and formats as Cash 1.4.x', () =
   assert.equal(ec.ensureLogShares(), false, 'once');
   assert.ok(fs.existsSync(path.join(root, 'pool', 'config', 'logshares')), 'the flag the supervisor turns into -L');
 });
+
+// Cash's block finding, ported from Cash 1.4.82 with every fix in it: the
+// chain scan, the engine's solve files, the SV2 bridge's records, and the
+// engine's effort declarations. Same store, so an update keeps every block.
+test('Cash blocks: kept from 1.4.x, found three ways, and a block that only paid us is external', async () => {
+  const { createCashBlocks, toSharedBlock } = require(path.join(SRC, 'cash', 'blocks.js'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-blocks-'));
+  const poolDir = path.join(root, 'pool'), logs = path.join(poolDir, 'logs'), sv2Dir = path.join(root, 'sv2');
+  fs.mkdirSync(path.join(poolDir, 'config'), { recursive: true });
+  fs.mkdirSync(path.join(logs, 'pool', 'blocks'), { recursive: true });
+  fs.mkdirSync(sv2Dir, { recursive: true });
+  const addr = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt';
+  const legacy = '1BpEi6DfDAUFd7GtittLSdBeYJvcoaVggu';   // the same destination, as a user might have pasted it
+  // what Cash 1.4.x already found
+  fs.writeFileSync(path.join(poolDir, 'config', 'blocks.json'), JSON.stringify({ lastScanned: 982890, blocks: [
+    { height: 954947, hash: 'aa'.repeat(32), time: 1760000000, best: 1972695353385, solveDiff: 1972695353385, netdiff: 4.1e11, worker: 'S19XP', effort: 48.2, effortSrc: 'pool' }] }));
+  // the engine's solve file for a block the chain scan hasn't reached
+  fs.writeFileSync(path.join(logs, 'pool', 'blocks', '982899.confirmed'), JSON.stringify({ hash: 'bb'.repeat(32),
+    solution_difficulty: 512345678901, solvedby: addr + '.nerdqaxe1', time: Date.now(), network_difficulty: 4.3e11 }));
+  // the SV2 bridge's record of an accepted block
+  fs.writeFileSync(path.join(sv2Dir, 'sv2_blocks.jsonl'), JSON.stringify({ height: 982901, hash: 'cc'.repeat(32), time: 1766000000, result: 'accepted' }) + '\n');
+  // the engine's declaration for the block at 982895 (log time in UTC)
+  const t895 = 1765999000;
+  const iso = new Date(t895 * 1000).toISOString().replace('T', ' ').slice(0, 19);
+  fs.writeFileSync(path.join(logs, 'pool', 'pool.log'), `[${iso}.123] Block solved after 47520286401 shares at 11.1% effort\n`);
+  const chain = {};
+  const add = (h, payTo, time) => { chain[h] = { hash: h.toString(16).padStart(64, '0'), time, payTo }; };
+  for (let h = 982891; h <= 982905; h++) add(h, 'bitcoincash:qother000000000000000000000000000000000000', 1765990000 + (h - 982891) * 600);
+  add(982895, addr, t895 + 2);                 // ours, the engine declared it
+  add(982897, addr, 1766001000);               // paid us, but no local evidence: another pool mining to our address
+  const rpc = async (m, p) => {
+    if (m === 'validateaddress') return { isvalid: true, address: p[0] === legacy ? addr : p[0] };
+    if (m === 'getblockcount') return 982905;
+    if (m === 'getblockchaininfo') return { initialblockdownload: false, pruned: false };
+    if (m === 'getblockhash') return chain[p[0]].hash;
+    const h = Object.keys(chain).find((k) => chain[k].hash === (m === 'getblock' ? p[0] : p[2]));
+    if (m === 'getblock') return { hash: chain[h].hash, height: Number(h), time: chain[h].time, difficulty: 4.33e11, tx: ['cb' + h] };
+    if (m === 'getrawtransaction') return { vout: [{ value: 3.12712, scriptPubKey: { addresses: [chain[h].payTo] } }] };
+    throw new Error(m);
+  };
+  const cb = createCashBlocks({ rpc, poolLogDir: logs, poolDir, sv2Dir, getAddress: () => legacy, getSv2Address: () => '', log: () => {} });
+  cb.sv1DeclScan();
+  await cb.scanBlocks();
+  const byH = Object.fromEntries(cb.blocks().map((b) => [b.height, b]));
+  assert.ok(byH[954947], 'Cash 1.4.x\'s block is kept');
+  assert.equal(byH[982895].external, undefined, 'ours: the engine declared the solve');
+  assert.equal(byH[982895].effort, 11.1, 'with the engine\'s own effort');
+  assert.equal(byH[982895].reward, 312712000);
+  assert.equal(byH[982897].external, true, 'paid our address with no local evidence: not ours to celebrate');
+  assert.equal(byH[982899].worker, 'nerdqaxe1', 'from the engine\'s solve file');
+  assert.equal(byH[982899].solveDiff, 512345678901);
+  assert.equal(byH[982901].worker, 'SV2', 'from the SV2 bridge');
+  assert.equal(Object.keys(byH).length, 5);
+  // the next start reads the same store
+  const again = createCashBlocks({ rpc, poolLogDir: logs, poolDir, sv2Dir, getAddress: () => addr, getSv2Address: () => '', log: () => {} });
+  assert.equal(again.blocks().length, 5);
+  const s = toSharedBlock(byH[982899]);
+  assert.equal(s.finder, 'nerdqaxe1');
+  assert.equal(s.protocol, 'sv1');
+  assert.equal(s.shareDiff, 512345678901);
+  assert.equal(toSharedBlock(byH[982901]).protocol, 'sv2');
+  assert.equal(toSharedBlock(byH[982895]).effortPct, 11.1);
+  assert.equal(toSharedBlock(byH[982895]).reward, 3.12712);
+  assert.equal(toSharedBlock(byH[982897]).external, true);
+});

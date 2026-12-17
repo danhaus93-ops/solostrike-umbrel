@@ -1872,6 +1872,48 @@ function startSnapshotScheduler() {
 }
 
 // ── Boot sequence ─────────────────────────────────────────────────────────
+// LoneStrike Cash: its blocks come from cash/blocks.js (the chain scan, the
+// engine's solve files and the SV2 bridge's records), kept in the same store
+// Cash 1.4.x used. New local blocks are announced the way LoneStrike's are.
+function startCashBlocks() {
+  const { createCashBlocks, toSharedBlock } = require('./cash/blocks');
+  const ec = require('./cash/engine-config');
+  const cb = createCashBlocks({
+    rpc, poolLogDir: CKPOOL_LOG_DIR,
+    poolDir: process.env.CASH_POOL_DIR || '/pool', sv2Dir: process.env.CASH_SV2_DIR || '/sv2',
+    getAddress: () => cfg.payoutAddress || ec.readAddress(), getSv2Address: () => ec.readSv2Address(),
+  });
+  let seen = null;
+  const sync = () => {
+    const list = cb.blocks().slice().sort((a, b) => b.height - a.height);
+    state.blocks = list.map(toSharedBlock);
+    const key = (b) => b.hash || ('h' + b.height);
+    if (seen === null) {
+      // what was already found before this start isn't news; a block from the
+      // last 90 seconds still is (an update right after a solve)
+      const nowS = Math.floor(Date.now() / 1000);
+      seen = new Set(list.filter((b) => nowS - (b.time || 0) >= 90).map(key));
+    }
+    for (const b of list) {
+      const k = key(b);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      if (b.external) continue;   // paid us, found elsewhere: no party
+      const block = toSharedBlock(b);
+      console.log('[cash] 🎉 BLOCK FOUND:', block.height, block.hash || '(no hash)', 'by', block.finder || '(unknown)');
+      state._sharesAtLastBlock = 0;
+      try { broadcast({ type: 'BLOCK_FOUND', data: block }); } catch {}
+      try { fireHooks('block_found', { block }); } catch {}
+    }
+  };
+  const run = (fn) => Promise.resolve().then(fn).then(sync).catch((e) => console.warn('[cash] blocks:', e && e.message));
+  setTimeout(() => run(cb.scanBlocks), 8000);
+  setInterval(() => run(cb.scanBlocks), 60000);
+  setInterval(() => run(cb.quickMerge), 5000);
+  run(cb.sv1DeclScan);
+  setInterval(() => run(cb.sv1DeclScan), 30000);
+}
+
 async function main() {
   await fs.ensureDir(CONFIG_DIR);
   cfg = await loadConfig();
@@ -2040,7 +2082,8 @@ async function main() {
   });
   startSnapshotScheduler();
   startStratumHealthPoller();
-  startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,
+  if (isCash) startCashBlocks();
+  else startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,
     lookupBlock: makeLookupBlock(rpc, process.env.POOL_SIGNATURE || 'LoneStrike on Umbrel/'),
     findFinder: (diff) => findShareByDiff(diff) });
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast });
