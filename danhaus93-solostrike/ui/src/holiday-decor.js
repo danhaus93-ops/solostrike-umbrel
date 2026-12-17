@@ -86,47 +86,6 @@ function poppy(ctx, s, color, flower) {
   ctx.fill();
 }
 
-function pizzaSlice(ctx, s) {
-  ctx.fillStyle = '#FFC93C';
-  ctx.beginPath();
-  ctx.moveTo(0, s * 0.5);
-  ctx.lineTo(-s * 0.42, -s * 0.38);
-  ctx.quadraticCurveTo(0, -s * 0.52, s * 0.42, -s * 0.38);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#D9A05B';
-  ctx.lineWidth = s * 0.15;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-s * 0.42, -s * 0.38);
-  ctx.quadraticCurveTo(0, -s * 0.54, s * 0.42, -s * 0.38);
-  ctx.stroke();
-  ctx.fillStyle = '#B91C1C';
-  ctx.beginPath();
-  for (const [x, y] of [[-s * 0.13, -s * 0.16], [s * 0.14, -s * 0.1], [0, s * 0.14]]) {
-    ctx.moveTo(x + s * 0.085, y);
-    ctx.arc(x, y, s * 0.085, 0, TAU);
-  }
-  ctx.fill();
-}
-
-function coin(ctx, s) {
-  ctx.fillStyle = '#F7931A';
-  ctx.beginPath();
-  ctx.arc(0, 0, s * 0.42, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = Math.max(1, s * 0.05);
-  ctx.beginPath();
-  ctx.arc(0, 0, s * 0.33, 0, TAU);
-  ctx.stroke();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 ${Math.round(s * 0.5)}px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('₿', 0, s * 0.03);
-}
-
 function leaf(ctx, s, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -435,10 +394,6 @@ export const DECOR = {
   poppies: drifting({
     area: 22000, min: 9, max: 32, size: [13, 22], speed: [14, 30], sway: [10, 24],
     spin: 1.0, alpha: [0.45, 0.7], shape: (ctx, p) => poppy(ctx, p.s, p.color, p.extra < 0.55),
-  }),
-  pizza: drifting({
-    area: 30000, min: 7, max: 24, size: [14, 22], speed: [22, 46], sway: [8, 20],
-    spin: 1.2, alpha: [0.55, 0.8], shape: (ctx, p) => (p.extra < 0.22 ? coin(ctx, p.s * 0.8) : pizzaSlice(ctx, p.s)),
   }),
   leaves: drifting({
     area: 24000, min: 8, max: 30, size: [12, 20], speed: [20, 44], sway: [18, 40],

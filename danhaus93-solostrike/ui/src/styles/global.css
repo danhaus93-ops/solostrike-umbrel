@@ -1252,18 +1252,6 @@ body.ss-in-iframe .ss-app-header {
   --glow-a:0 0 24px rgba(226,194,117,0.30);
 }
 
-:root[data-theme="pizza"] {
-  --bg-void:#120904;--bg-deep:#1a0e06;--bg-surface:#241409;--bg-raised:#2f1a0c;--bg-elevated:#3c2211;
-  --amber:#FFC93C;--amber-hot:#FFF8DC;--amber-dim:#8A4B0F;
-  --amber-rgb:255,201,60;
-  --btc-orange:#E4572E;--btc-orange-glow:rgba(228,87,46,0.45);
-  --cyan:#A3D65C;--red:#F87171;--green:#84CC16;
-  --text-1:#FFF7E8;--text-2:#F2D199;--text-3:#94714D;
-  --border:rgba(255,201,60,0.18);--border-hot:rgba(255,201,60,0.45);
-  --chart1:#A3D65C;--chart2:#FFC93C;
-  --glow-a:0 0 24px rgba(255,201,60,0.30);
-}
-
 :root[data-theme="july4"] {
   --bg-void:#040a1e;--bg-deep:#07112f;--bg-surface:#0a183f;--bg-raised:#0e204f;--bg-elevated:#132a63;
   --amber:#F8FAFC;--amber-hot:#FFFFFF;--amber-dim:#1E3A8A;
