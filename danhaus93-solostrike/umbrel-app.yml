@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.5"
+version: "3.9.6"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.6 — Sapphire takes Emerald's place
+
+
+  🎨 New theme: Sapphire, deep navy with gold. It takes Emerald's place in Settings → Themes, because green is now LoneStrike Cash's color and the two apps shouldn't be mistaken for each other. If you used Emerald, LoneStrike opens in Sapphire, with the same gold highlights.
+
+
   v3.9.5 — Pulse shows Umbrel and StartOS pools, and share logs take far less space
 
 
