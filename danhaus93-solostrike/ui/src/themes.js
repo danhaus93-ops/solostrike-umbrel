@@ -17,6 +17,10 @@
 // it produces ZERO behavior change from the deployed dark theme. Other themes
 // remap each anchor while preserving every shader's structural math.
 // ============================================================================
+import { HOLIDAY_THEMES } from './holiday-themes.js';
+import { HOLIDAYS_ID, holidayFor } from './holidays.js';
+
+export { HOLIDAYS_ID };
 
 export const THEMES = {
   classic: {
@@ -501,6 +505,70 @@ export const THEMES = {
     },
   },
 
+  emerald: {
+    id: 'emerald',
+    label: 'Emerald',
+    description: 'Luxe green + gold',
+    css: {
+      '--bg-void':        '#051914',
+      '--bg-deep':        '#08221c',
+      '--bg-surface':     '#0a2e26',
+      '--bg-raised':      '#0d3a30',
+      '--bg-elevated':    '#11473b',
+      '--amber':          '#FCD34D',
+      '--amber-hot':      '#FFFFFF',
+      '--amber-dim':      '#047857',
+      '--btc-orange':     '#10B981',
+      '--btc-orange-glow':'rgba(16,185,129,0.45)',
+      '--cyan':           '#34D399',
+      '--red':            '#FB7185',
+      '--green':          '#34D399',
+    },
+    bg: {
+      bgBase:    [0.020, 0.100, 0.080],
+      blockBase: [0.04, 0.18, 0.13],
+      blockPulse:[0.50, 0.42, 0.10],
+      blockBevel:[0.06, 0.18, 0.14],
+      topRadial: [0.08, 0.12, 0.08],
+    },
+    lightning: {
+      core:  [1.0, 1.0, 0.95],
+      glow:  [0.99, 0.83, 0.30],
+      bloom: [0.06, 0.73, 0.51],
+    },
+    nonce: {
+      bg:    [0.02, 0.10, 0.08],
+      dim:   [0.04, 0.18, 0.13],
+      mid:   [0.99, 0.83, 0.30],
+      dark:  [0.02, 0.47, 0.28],
+      light: [1.0, 0.92, 0.55],
+    },
+    ticker: {
+      bg:    'rgba(8, 40, 33, 0.85)',
+      head:  [252, 211, 77],
+      trail: [16, 140, 90],
+      gold:  [255, 255, 255],
+    },
+    constellation: {
+      ownHalo:     'rgba(252,211,77,VAR)',
+      peerCube:    'rgba(16,185,129,VAR)',
+      peerHighlight: 'rgba(255,255,255,VAR)',
+      connect:     'rgba(16,185,129,VAR)',
+      connectHi:   'rgba(252,211,77,VAR)',
+    },
+    globe: {
+      ocean:    'rgb(5, 25, 20)',
+      land:     'rgb(16, 185, 129)',
+      landDeep: 'rgba(4,120,87,0.30)',
+      polar:    'rgb(245, 255, 250)',
+      cities:   'rgb(252, 211, 77)',
+    },
+      constellationCube: {
+      own:  { top: [255,255,255], left: [252,211,77], right: [4,120,87], deep: [2,60,43] },
+      peer: { top: [18,212,148], left: [16,185,129], right: [10,120,83], deep: [6,74,51] },
+      flash: { ringRgb: [252,211,77], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] },
+    },
+  },
   sapphire: {
     id: 'sapphire',
     label: 'Sapphire',
@@ -566,28 +634,30 @@ export const THEMES = {
       flash: { ringRgb: [252,211,77], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] },
     },
   },
+  // 3.9.7: the Holidays theme's looks (holiday-themes.js), shown through Holidays
+  ...HOLIDAY_THEMES,
 };
 
-// 3.9.6: Emerald retired: green is LoneStrike Cash's color now. Sapphire takes its slot.
-export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'sapphire'];
+// 3.9.7: Emerald is back, next to Sapphire (3.9.6), and Holidays changes its
+// look with the month (holidays.js).
+export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', HOLIDAYS_ID];
 export const DEFAULT_THEME_ID = 'classic';
 export const LS_THEME_KEY = 'ss_theme_v1';
 
-export function getThemeById(id) {
-  return THEMES[id] || THEMES[DEFAULT_THEME_ID];
+// The look a saved choice shows right now: Holidays is this month's holiday
+// look (or June's and August's surprise); any other choice is itself.
+export function activeThemeId(id, date = new Date()) {
+  return id === HOLIDAYS_ID ? holidayFor(date).themeId : id;
 }
 
-// Themes that were retired, and the theme each one's users move to.
-export const RETIRED_THEMES = { emerald: 'sapphire' };
+export function getThemeById(id) {
+  return THEMES[activeThemeId(id)] || THEMES[DEFAULT_THEME_ID];
+}
 
 export function loadTheme() {
   try {
-    let v = localStorage.getItem(LS_THEME_KEY);
-    if (v && RETIRED_THEMES[v]) {
-      v = RETIRED_THEMES[v];
-      saveTheme(v);
-    }
-    if (v && THEMES[v]) return v;
+    const v = localStorage.getItem(LS_THEME_KEY);
+    if (v && (THEMES[v] || v === HOLIDAYS_ID)) return v;
   } catch {}
   return DEFAULT_THEME_ID;
 }

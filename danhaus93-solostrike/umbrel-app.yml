@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.6"
+version: "3.9.7"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.7 — Emerald is back, and a Holidays theme
+
+
+  🎨 Emerald is back in Settings → Themes, next to Sapphire. If 3.9.6 moved you to Sapphire, pick Emerald there to get it back.
+
+
+  🎄 New theme: Holidays. It changes with the month: New Year in January, Valentine's Day in February, St. Patrick's Day in March, Easter in April, Memorial Day in May, the Fourth of July in July, Labor Day in September, Halloween in October, Thanksgiving in November and Christmas in December. Each has its own colors and a light decoration, such as snow, hearts, fireworks or bats, that drifts across the page without getting in the way. June and August are a surprise: one of the other themes, a different one each time. Decorations stay off in Performance Mode and Minimal Mode, and when your device is set to reduce motion.
+
+
   v3.9.6 — Sapphire takes Emerald's place
 
 

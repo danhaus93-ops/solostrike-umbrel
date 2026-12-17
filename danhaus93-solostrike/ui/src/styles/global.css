@@ -36,6 +36,16 @@ body{font-family:var(--fm);background:transparent;color:var(--text-1);min-height
    body is transparent so the z-index:-1 animated canvas shows through;
    html keeps a solid color for browsers without WebGL (canvas renders nothing). */
 html{background:var(--bg-void)}
+/* 3.9.7: the Holidays theme's decorations: over the page and its header,
+   under alerts (240+) and every dialog (250+), never catching a tap */
+#ss-holiday-decor{
+  position:fixed;
+  inset:0;
+  width:100vw;
+  height:100vh;
+  z-index:60;
+  pointer-events:none;
+}
 #ss-animated-bg{
   position:fixed;
   inset:0;
@@ -1157,6 +1167,18 @@ body.ss-in-iframe .ss-app-header {
   --glow-a:0 0 24px rgba(30,92,158,0.20);
 }
 
+:root[data-theme="emerald"] {
+  --bg-void:#051914;--bg-deep:#08221c;--bg-surface:#0a2e26;--bg-raised:#0d3a30;--bg-elevated:#11473b;
+  --amber:#FCD34D;--amber-hot:#FFFFFF;--amber-dim:#047857;
+  --amber-rgb:252,211,77;
+  --btc-orange:#10B981;--btc-orange-glow:rgba(16,185,129,0.45);
+  --cyan:#34D399;--red:#FB7185;--green:#34D399;
+  --text-1:#FEF3C7;--text-2:#34D399;--text-3:#047857;
+  --border:rgba(252,211,77,0.18);--border-hot:rgba(252,211,77,0.45);
+  --chart1:#34D399;--chart2:#FCD34D;
+  --glow-a:0 0 24px rgba(252,211,77,0.30);
+}
+
 :root[data-theme="sapphire"] {
   --bg-void:#050b1a;--bg-deep:#081229;--bg-surface:#0b1834;--bg-raised:#0f2042;--bg-elevated:#142951;
   --amber:#FCD34D;--amber-hot:#FFFFFF;--amber-dim:#1E40AF;
@@ -1168,6 +1190,129 @@ body.ss-in-iframe .ss-app-header {
   --chart1:#60A5FA;--chart2:#FCD34D;
   --glow-a:0 0 24px rgba(252,211,77,0.30);
 }
+
+/* 3.9.7: the Holidays theme's looks, one per holiday month (holiday-themes.js) */
+:root[data-theme="newyear"] {
+  --bg-void:#07060c;--bg-deep:#0c0a14;--bg-surface:#13101e;--bg-raised:#1a1628;--bg-elevated:#231e35;
+  --amber:#F7C948;--amber-hot:#FFFFFF;--amber-dim:#7A5B12;
+  --amber-rgb:247,201,72;
+  --btc-orange:#C9CED8;--btc-orange-glow:rgba(201,206,216,0.45);
+  --cyan:#FDE7A3;--red:#FB7185;--green:#34D399;
+  --text-1:#FFF9EB;--text-2:#E9D8A6;--text-3:#8F8262;
+  --border:rgba(247,201,72,0.18);--border-hot:rgba(247,201,72,0.45);
+  --chart1:#FDE7A3;--chart2:#F7C948;
+  --glow-a:0 0 24px rgba(247,201,72,0.30);
+}
+
+:root[data-theme="valentines"] {
+  --bg-void:#13050b;--bg-deep:#1b0811;--bg-surface:#250b17;--bg-raised:#300f1f;--bg-elevated:#3d1429;
+  --amber:#FBA7C4;--amber-hot:#FFFFFF;--amber-dim:#9D174D;
+  --amber-rgb:251,167,196;
+  --btc-orange:#F43F5E;--btc-orange-glow:rgba(244,63,94,0.45);
+  --cyan:#FDA4AF;--red:#EF4444;--green:#34D399;
+  --text-1:#FFF1F6;--text-2:#F5B5CC;--text-3:#A8627F;
+  --border:rgba(251,167,196,0.18);--border-hot:rgba(251,167,196,0.45);
+  --chart1:#FDA4AF;--chart2:#FBA7C4;
+  --glow-a:0 0 24px rgba(251,167,196,0.30);
+}
+
+:root[data-theme="stpatricks"] {
+  --bg-void:#03130a;--bg-deep:#051b0e;--bg-surface:#072414;--bg-raised:#0a2f1a;--bg-elevated:#0e3b21;
+  --amber:#FFD54A;--amber-hot:#FFFFFF;--amber-dim:#166534;
+  --amber-rgb:255,213,74;
+  --btc-orange:#22C55E;--btc-orange-glow:rgba(34,197,94,0.45);
+  --cyan:#A7F3B5;--red:#FB7185;--green:#4ADE80;
+  --text-1:#F5FFF0;--text-2:#B8F0C4;--text-3:#55916A;
+  --border:rgba(255,213,74,0.18);--border-hot:rgba(255,213,74,0.45);
+  --chart1:#A7F3B5;--chart2:#FFD54A;
+  --glow-a:0 0 24px rgba(255,213,74,0.30);
+}
+
+:root[data-theme="easter"] {
+  --bg-void:#0d0a18;--bg-deep:#130f23;--bg-surface:#1a152f;--bg-raised:#221b3d;--bg-elevated:#2c234e;
+  --amber:#FDE68A;--amber-hot:#FFFFFF;--amber-dim:#6D28D9;
+  --amber-rgb:253,230,138;
+  --btc-orange:#C4B5FD;--btc-orange-glow:rgba(196,181,253,0.45);
+  --cyan:#99F6E4;--red:#FB7185;--green:#6EE7B7;
+  --text-1:#FDFBFF;--text-2:#DCD3FE;--text-3:#8478AE;
+  --border:rgba(253,230,138,0.18);--border-hot:rgba(253,230,138,0.45);
+  --chart1:#99F6E4;--chart2:#FDE68A;
+  --glow-a:0 0 24px rgba(253,230,138,0.30);
+}
+
+:root[data-theme="memorial"] {
+  --bg-void:#070a10;--bg-deep:#0b0f18;--bg-surface:#101622;--bg-raised:#151d2d;--bg-elevated:#1c263a;
+  --amber:#E2C275;--amber-hot:#FFFFFF;--amber-dim:#6B5320;
+  --amber-rgb:226,194,117;
+  --btc-orange:#C0262D;--btc-orange-glow:rgba(192,38,45,0.45);
+  --cyan:#A3B3C9;--red:#F87171;--green:#34D399;
+  --text-1:#F3F5F9;--text-2:#CFC3A0;--text-3:#737D90;
+  --border:rgba(226,194,117,0.18);--border-hot:rgba(226,194,117,0.45);
+  --chart1:#A3B3C9;--chart2:#E2C275;
+  --glow-a:0 0 24px rgba(226,194,117,0.30);
+}
+
+:root[data-theme="july4"] {
+  --bg-void:#040a1e;--bg-deep:#07112f;--bg-surface:#0a183f;--bg-raised:#0e204f;--bg-elevated:#132a63;
+  --amber:#F8FAFC;--amber-hot:#FFFFFF;--amber-dim:#1E3A8A;
+  --amber-rgb:248,250,252;
+  --btc-orange:#EF4444;--btc-orange-glow:rgba(239,68,68,0.45);
+  --cyan:#60A5FA;--red:#FB7185;--green:#34D399;
+  --text-1:#FFFFFF;--text-2:#BFD3F6;--text-3:#6676A3;
+  --border:rgba(248,250,252,0.18);--border-hot:rgba(248,250,252,0.45);
+  --chart1:#60A5FA;--chart2:#F8FAFC;
+  --glow-a:0 0 24px rgba(248,250,252,0.30);
+}
+
+:root[data-theme="laborday"] {
+  --bg-void:#0a0b0d;--bg-deep:#101216;--bg-surface:#171a1f;--bg-raised:#1e2228;--bg-elevated:#272c34;
+  --amber:#FACC15;--amber-hot:#FFFFFF;--amber-dim:#854D0E;
+  --amber-rgb:250,204,21;
+  --btc-orange:#9CA3AF;--btc-orange-glow:rgba(156,163,175,0.45);
+  --cyan:#FB923C;--red:#F87171;--green:#4ADE80;
+  --text-1:#FAFAF9;--text-2:#D9D4C7;--text-3:#827C72;
+  --border:rgba(250,204,21,0.18);--border-hot:rgba(250,204,21,0.45);
+  --chart1:#FB923C;--chart2:#FACC15;
+  --glow-a:0 0 24px rgba(250,204,21,0.30);
+}
+
+:root[data-theme="halloween"] {
+  --bg-void:#09050f;--bg-deep:#0f0918;--bg-surface:#160d23;--bg-raised:#1e122f;--bg-elevated:#28183e;
+  --amber:#FB923C;--amber-hot:#FFEDD5;--amber-dim:#6B21A8;
+  --amber-rgb:251,146,60;
+  --btc-orange:#A855F7;--btc-orange-glow:rgba(168,85,247,0.45);
+  --cyan:#A3E635;--red:#F87171;--green:#A3E635;
+  --text-1:#FFF7ED;--text-2:#FDBA74;--text-3:#83659D;
+  --border:rgba(251,146,60,0.18);--border-hot:rgba(251,146,60,0.45);
+  --chart1:#A3E635;--chart2:#FB923C;
+  --glow-a:0 0 24px rgba(251,146,60,0.30);
+}
+
+:root[data-theme="thanksgiving"] {
+  --bg-void:#110904;--bg-deep:#190e06;--bg-surface:#22140a;--bg-raised:#2c1a0d;--bg-elevated:#382212;
+  --amber:#F5B342;--amber-hot:#FFF3D6;--amber-dim:#7C2D12;
+  --amber-rgb:245,179,66;
+  --btc-orange:#C2410C;--btc-orange-glow:rgba(194,65,12,0.45);
+  --cyan:#E9B872;--red:#F87171;--green:#A3E635;
+  --text-1:#FFF6EA;--text-2:#F0CFA0;--text-3:#927255;
+  --border:rgba(245,179,66,0.18);--border-hot:rgba(245,179,66,0.45);
+  --chart1:#E9B872;--chart2:#F5B342;
+  --glow-a:0 0 24px rgba(245,179,66,0.30);
+}
+
+:root[data-theme="christmas"] {
+  --bg-void:#050e0a;--bg-deep:#08150f;--bg-surface:#0b1d15;--bg-raised:#0f271c;--bg-elevated:#143224;
+  --amber:#FCD34D;--amber-hot:#FFFFFF;--amber-dim:#14532D;
+  --amber-rgb:252,211,77;
+  --btc-orange:#DC2626;--btc-orange-glow:rgba(220,38,38,0.45);
+  --cyan:#86EFAC;--red:#F87171;--green:#4ADE80;
+  --text-1:#FFFBF0;--text-2:#CDEBD3;--text-3:#5E8A72;
+  --border:rgba(252,211,77,0.18);--border-hot:rgba(252,211,77,0.45);
+  --chart1:#86EFAC;--chart2:#FCD34D;
+  --glow-a:0 0 24px rgba(252,211,77,0.30);
+}
+/* end holiday looks */
+
 
 
 /* v1.11.47: Static Pulse Globe styles — themed via CSS vars on the class.
