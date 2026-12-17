@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.4"
+version: "3.9.5"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.5 — Pulse shows Umbrel and StartOS pools, and share logs take far less space
+
+
+  🧭 Pulse now shows which OS each pool runs on. In the Strikers list, every pool on 3.9.5 or later carries an Umbrel or StartOS badge, and Settings → Pulse counts the pools on each, next to the versions. Pools on older versions show no badge until they update.
+
+
+  🧹 Share logs take far less space. LoneStrike kept a week of them, about 500 MB on a five-miner rig, though nothing reads them after 2 hours. It now keeps one day, judges each file by its own date, and tidies up every 15 minutes. Deleting old files also no longer restarts the clock on whole folders of them, which had kept some for much longer than a week.
+
+
+  📡 A Pulse broadcast from a pool with many miner models could grow past what other pools accept, and they dropped it without a word. Broadcasts now always fit, with the last tuning benchmarks left out first.
+
+
   v3.9.4 — Clearer answers when a miner can't be read
 
 
