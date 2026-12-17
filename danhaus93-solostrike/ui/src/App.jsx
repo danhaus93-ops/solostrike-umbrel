@@ -12,7 +12,9 @@ import { createGlobeWebGL, bakeWorldMapTexture } from './globe-webgl.js';
 import { createConstellationCube } from './constellation-cube.js';
 import { createLightningWebGL } from './lightning-webgl.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
-import { THEMES, THEME_IDS, getThemeById, loadTheme, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
+import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
+import { holidayFor } from './holidays.js';
+import { createHolidayDecor } from './holiday-decor.js';
 import DesktopPages from './components/DesktopPages.jsx';
 import { SUPPORTED, LANG_META, resolveLang, makeTT, dirFor } from './i18n.js';
 import RosterFlagPicker, { FlagNode } from './RosterFlagPicker.jsx';
@@ -439,7 +441,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.6'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.7'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -8438,8 +8440,10 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange }) {
         gap: '0.5rem',
       }}>
         {THEME_IDS.map(id => {
-          const t = THEMES[id];
+          const t = getThemeById(id);
           const selected = themeId === id;
+          // 3.9.7: Holidays shows this month's look, named under its own
+          const hol = id === HOLIDAYS_ID ? holidayFor() : null;
           const swatches = [
             t.css['--amber'],
             t.css['--btc-orange'],
@@ -8473,7 +8477,13 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange }) {
                 <div style={{
                   fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '0.85rem',
                   color: t.css['--amber'], letterSpacing: '0.08em',
-                }}>{tt(t.label)}</div>
+                }}>{hol ? <>{tt('Holidays')} {t.holiday ? t.holiday.emoji : '🎁'}</> : tt(t.label)}</div>
+                {hol && (
+                  <div style={{
+                    fontFamily: 'var(--fm)', fontSize: '0.58rem', letterSpacing: '0.03em',
+                    color: t.css['--cyan'], marginTop: 3, paddingRight: 18,
+                  }}>{hol.surprise ? tt('Surprise') + ': ' + tt(t.label) : tt('This month') + ': ' + tt(t.label)}</div>
+                )}
                 {selected && (
                   <span style={{
                     position: 'absolute', top: 4, right: 6,
@@ -16364,7 +16374,7 @@ export default function App() {
   }, [lang]);
 
   const onThemeChange = useCallback((id) => {
-    if (!THEMES[id]) return;
+    if (!THEMES[id] && id !== HOLIDAYS_ID) return;
     saveTheme(id);
     setThemeId(id);
     applyThemeCSS(id);
@@ -16379,6 +16389,38 @@ export default function App() {
     // (saveTheme above) so main.jsx applies it before any renderer runs.
     setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 80);
   }, []);
+
+  // 3.9.7: Holidays changes its look on the 1st of the month. A dashboard left
+  // open across the change reloads into the new look, the same way picking a
+  // theme does (every renderer is rebuilt for the new colours).
+  useEffect(() => {
+    if (themeId !== HOLIDAYS_ID) return undefined;
+    const iv = setInterval(() => {
+      const want = getThemeById(HOLIDAYS_ID).id;
+      if (document.documentElement.getAttribute('data-theme') !== want) {
+        try { window.location.reload(); } catch (e) {}
+      }
+    }, 5 * 60 * 1000);
+    return () => clearInterval(iv);
+  }, [themeId]);
+
+  // 3.9.7: the holiday looks' light decorations (snow, hearts, fireworks...),
+  // drifting over the page, see-through and never in the way of a tap. Off in
+  // Performance and Minimal Mode, and when the device asks for reduced motion.
+  // The canvas is rendered with the dashboard (inside #root, whose own layer
+  // the dialogs share), so every dialog and alert stays on top of it.
+  const holidayDecor = useMemo(() => {
+    const t = getThemeById(themeId);
+    if (!t.holiday || performanceMode || minimalMode) return null;
+    try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null; } catch (e) {}
+    return t.holiday;
+  }, [themeId, performanceMode, minimalMode]);
+  const decorStopRef = useRef(null);
+  const decorCanvasRef = useCallback((el) => {
+    if (decorStopRef.current) { decorStopRef.current.stop(); decorStopRef.current = null; }
+    if (el && holidayDecor) decorStopRef.current = createHolidayDecor(el, holidayDecor);
+  }, [holidayDecor]);
+
   // Pool pin location — user's approximate location on the Pulse globe.
   // localStorage is the source of truth; updates also POST to the API so
   // the next nostr broadcast includes it.
@@ -16996,6 +17038,7 @@ export default function App() {
 
   return (
     <>
+     {holidayDecor && <canvas id="ss-holiday-decor" ref={decorCanvasRef} aria-hidden="true"/>}
      {/* v3.7.7: solid, no backdrop blur. iOS 27 draws its own blur over the top
          of Home Screen web apps unless a solid, full-width fixed/sticky bar sits
          there for WebKit to extend into the status bar; a backdrop-filter makes

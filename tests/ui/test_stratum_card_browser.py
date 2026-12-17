@@ -55,8 +55,11 @@ And Pulse by OS (3.9.5): each Strikers row is badged Umbrel or StartOS (none
 for a pool on a version before 3.9.5), and Settings → Pulse counts the pools on
 each, with no panel while every pool is on an older version.
 
-And themes (3.9.6): a saved Emerald opens in Sapphire and is saved as
-Sapphire, and Settings → Themes lists Sapphire where Emerald was.
+And themes (3.9.7): a saved Emerald or Sapphire opens as it was saved, and
+Settings → Themes lists both, with Holidays last; picking Holidays shows the
+month's look. Holidays on a clock set to November 30: Thanksgiving with its
+leaves, which never catch a tap; at midnight an open dashboard reloads into
+Christmas with snow. A device asking for reduced motion gets no decorations.
 """
 import argparse
 import functools
@@ -68,6 +71,7 @@ import socketserver
 import sys
 import threading
 import time
+import datetime
 
 from playwright.sync_api import sync_playwright
 
@@ -526,28 +530,88 @@ def main():
         run(platform_badges)
 
         def themes():
-            # 3.9.6: Emerald is retired (green is LoneStrike Cash's color now).
-            # Someone who had it saved opens in Sapphire, which is saved in its
-            # place, and Settings → Themes lists Sapphire where Emerald was.
+            # 3.9.7: Emerald is back next to Sapphire (3.9.6). A saved theme
+            # opens as it was saved, and Settings → Themes lists both, with
+            # Holidays last. Picking Holidays shows this month's look.
             try:
-                page.goto(f'http://{HOST}:{port}/')
-                page.evaluate("localStorage.setItem('ss_theme_v1', 'emerald')")
-                page.goto(f'http://{HOST}:{port}/')
-                page.get_by_text('Stratum Connection').first.wait_for()
-                theme = page.evaluate("document.documentElement.getAttribute('data-theme')")
-                check('a saved Emerald opens in Sapphire', theme == 'sapphire', theme)
-                check('  and Sapphire is saved in its place', page.evaluate("localStorage.getItem('ss_theme_v1')") == 'sapphire')
-                void = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg-void').trim().toLowerCase()")
-                check('  in navy', void == '#050b1a', void)
+                for saved, void in (('emerald', '#051914'), ('sapphire', '#050b1a')):
+                    page.goto(f'http://{HOST}:{port}/')
+                    page.evaluate(f"localStorage.setItem('ss_theme_v1', '{saved}')")
+                    page.goto(f'http://{HOST}:{port}/')
+                    page.get_by_text('Stratum Connection').first.wait_for()
+                    theme = page.evaluate("document.documentElement.getAttribute('data-theme')")
+                    check(f'a saved {saved.title()} opens in {saved.title()}', theme == saved, theme)
+                    check('  and stays saved', page.evaluate("localStorage.getItem('ss_theme_v1')") == saved)
+                    v = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg-void').trim().toLowerCase()")
+                    check('  in its own colours', v == void, v)
                 page.locator('button', has_text='⚙').first.click()
                 page.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
                 page.get_by_text('Theme — Visual Style').wait_for()
                 text = page.locator('body').inner_text()
-                check('Settings → Themes lists Sapphire and no Emerald', 'Sapphire' in text and 'Emerald' not in text)
+                check('Settings → Themes lists Emerald, Sapphire and Holidays',
+                      all(n in text for n in ('Emerald', 'Sapphire', 'Holidays')), text[:400])
+                check('  Holidays says what this month shows', 'This month:' in text or 'Surprise:' in text)
+                with page.expect_navigation():
+                    page.locator('button', has_text='Holidays').first.click()
+                page.get_by_text('Stratum Connection').first.wait_for()
+                check('picking Holidays saves it', page.evaluate("localStorage.getItem('ss_theme_v1')") == 'holidays')
+                shown = page.evaluate("document.documentElement.getAttribute('data-theme')")
+                check('  and shows a month\'s look, not Holidays itself', shown not in (None, '', 'holidays', 'classic'), shown)
             finally:
                 page.evaluate("localStorage.setItem('ss_theme_v1', 'classic')")
         print('Themes')
         run(themes)
+
+        def holidays():
+            # 3.9.7: Holidays on a clock set to the evening of November 30:
+            # Thanksgiving, with falling leaves over the page that never catch
+            # a tap. At midnight a dashboard left open reloads itself into
+            # Christmas, with snow. No decorations for a device that asks for
+            # reduced motion.
+            def open_ctx(**kw):
+                c = browser.new_context(viewport={'width': 390, 'height': 844}, **kw)
+                c.add_init_script(INIT + "localStorage.setItem('ss_theme_v1','holidays');")
+                c.route('**/api/**', route)
+                c.route('https://cdn.jsdelivr.net/**', lambda r: r.abort())
+                pg = c.new_page()
+                pg.on('pageerror', lambda e: errors.append(str(e)[:160]))
+                return c, pg
+            painted = ("(() => { const c = document.getElementById('ss-holiday-decor'); if (!c) return -1;"
+                       " const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;"
+                       " for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()")
+            hctx, pg = open_ctx()
+            try:
+                pg.clock.install(time=datetime.datetime(2027, 11, 30, 23, 57, 0))
+                pg.goto(f'http://{HOST}:{port}/')
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                theme = pg.evaluate("document.documentElement.getAttribute('data-theme')")
+                check('Holidays on November 30 shows Thanksgiving', theme == 'thanksgiving', theme)
+                pg.wait_for_timeout(1500)
+                n = pg.evaluate(painted)
+                check('  with leaves drawn over the page', n > 200, n)
+                check('  that never catch a tap', pg.evaluate("getComputedStyle(document.getElementById('ss-holiday-decor')).pointerEvents") == 'none')
+                with pg.expect_navigation(timeout=20000):
+                    pg.clock.fast_forward('06:00')       # past midnight and the next 5-minute check
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                theme = pg.evaluate("document.documentElement.getAttribute('data-theme')")
+                check('at midnight on December 1 it reloads itself into Christmas', theme == 'christmas', theme)
+                pg.wait_for_timeout(1500)
+                n = pg.evaluate(painted)
+                check('  with snow', n > 50, n)
+            finally:
+                hctx.close()
+            rctx, pg = open_ctx(reduced_motion='reduce')
+            try:
+                pg.goto(f'http://{HOST}:{port}/')
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                pg.wait_for_timeout(500)
+                check('reduced motion: the month\'s colours, no decorations',
+                      pg.evaluate("document.documentElement.getAttribute('data-theme')") not in ('classic', 'holidays')
+                      and pg.locator('#ss-holiday-decor').count() == 0)
+            finally:
+                rctx.close()
+        print('Holidays')
+        run(holidays)
 
         def device_api():
             POSTS.clear()
