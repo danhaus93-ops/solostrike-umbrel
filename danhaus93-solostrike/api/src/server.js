@@ -1872,46 +1872,29 @@ function startSnapshotScheduler() {
 }
 
 // ── Boot sequence ─────────────────────────────────────────────────────────
-// LoneStrike Cash: its blocks come from cash/blocks.js (the chain scan, the
-// engine's solve files and the SV2 bridge's records), kept in the same store
-// Cash 1.4.x used. New local blocks are announced the way LoneStrike's are.
-function startCashBlocks() {
-  const { createCashBlocks, toSharedBlock } = require('./cash/blocks');
-  const ec = require('./cash/engine-config');
-  const cb = createCashBlocks({
-    rpc, poolLogDir: CKPOOL_LOG_DIR,
-    poolDir: process.env.CASH_POOL_DIR || '/pool', sv2Dir: process.env.CASH_SV2_DIR || '/sv2',
-    getAddress: () => cfg.payoutAddress || ec.readAddress(), getSv2Address: () => ec.readSv2Address(),
-  });
-  let seen = null;
-  const sync = () => {
-    const list = cb.blocks().slice().sort((a, b) => b.height - a.height);
+// LoneStrike Cash: Cash's engine service (umbrel-bch-apps) owns its SV2
+// accounting and its block record; the bridge reads it every 5 seconds. New
+// local blocks are announced the way LoneStrike's are.
+let cashBridge = null;
+function startCashEngineBridge() {
+  const { createEngineBridge } = require('./cash/engine-bridge');
+  const { toSharedBlock, createBlockAnnouncer } = require('./cash/blocks');
+  cashBridge = createEngineBridge({ url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000' });
+  const announce = createBlockAnnouncer();
+  const tick = async () => {
+    await cashBridge.poll();
+    const list = cashBridge.blocks();
+    if (!list) return;
     state.blocks = list.map(toSharedBlock);
-    const key = (b) => b.hash || ('h' + b.height);
-    if (seen === null) {
-      // what was already found before this start isn't news; a block from the
-      // last 90 seconds still is (an update right after a solve)
-      const nowS = Math.floor(Date.now() / 1000);
-      seen = new Set(list.filter((b) => nowS - (b.time || 0) >= 90).map(key));
-    }
-    for (const b of list) {
-      const k = key(b);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      if (b.external) continue;   // paid us, found elsewhere: no party
+    for (const b of announce(list)) {
       const block = toSharedBlock(b);
       console.log('[cash] 🎉 BLOCK FOUND:', block.height, block.hash || '(no hash)', 'by', block.finder || '(unknown)');
-      state._sharesAtLastBlock = 0;
       try { broadcast({ type: 'BLOCK_FOUND', data: block }); } catch {}
       try { fireHooks('block_found', { block }); } catch {}
     }
   };
-  const run = (fn) => Promise.resolve().then(fn).then(sync).catch((e) => console.warn('[cash] blocks:', e && e.message));
-  setTimeout(() => run(cb.scanBlocks), 8000);
-  setInterval(() => run(cb.scanBlocks), 60000);
-  setInterval(() => run(cb.quickMerge), 5000);
-  run(cb.sv1DeclScan);
-  setInterval(() => run(cb.sv1DeclScan), 30000);
+  tick().catch(() => {});
+  setInterval(() => { tick().catch(() => {}); }, 5000);
 }
 
 async function main() {
@@ -2077,13 +2060,16 @@ async function main() {
   // v3.7.10: worker online/offline and new-best-share webhooks, from the
   // poller's view of the workers. Until now nothing sent the worker events.
   const workerAlerts = webhooks.createWorkerAlerts({ fire: fireHooks });
+  if (isCash) startCashEngineBridge();
   startStatusPoller(state, broadcast, CKPOOL_LOG_DIR, (st) => {
+    // Cash: SV2 workers, the round's work and the engine's settings, on top of
+    // what the engine's own files gave this poll
+    if (cashBridge) { try { cashBridge.apply(st, { address: cfg.payoutAddress }); } catch (e) { console.warn('[cash] bridge:', e.message); } }
     try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
-  });
+  }, { extraHashrate: () => (cashBridge ? cashBridge.sv2Hashrate() : null) });
   startSnapshotScheduler();
   startStratumHealthPoller();
-  if (isCash) startCashBlocks();
-  else startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,
+  if (!isCash) startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,
     lookupBlock: makeLookupBlock(rpc, process.env.POOL_SIGNATURE || 'LoneStrike on Umbrel/'),
     findFinder: (diff) => findShareByDiff(diff) });
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast });

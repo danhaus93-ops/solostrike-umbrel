@@ -249,67 +249,133 @@ test('Cash\'s engine settings files: same names and formats as Cash 1.4.x', () =
   assert.ok(fs.existsSync(path.join(root, 'pool', 'config', 'logshares')), 'the flag the supervisor turns into -L');
 });
 
-// Cash's block finding, ported from Cash 1.4.82 with every fix in it: the
-// chain scan, the engine's solve files, the SV2 bridge's records, and the
-// engine's effort declarations. Same store, so an update keeps every block.
-test('Cash blocks: kept from 1.4.x, found three ways, and a block that only paid us is external', async () => {
-  const { createCashBlocks, toSharedBlock } = require(path.join(SRC, 'cash', 'blocks.js'));
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-blocks-'));
-  const poolDir = path.join(root, 'pool'), logs = path.join(poolDir, 'logs'), sv2Dir = path.join(root, 'sv2');
-  fs.mkdirSync(path.join(poolDir, 'config'), { recursive: true });
-  fs.mkdirSync(path.join(logs, 'pool', 'blocks'), { recursive: true });
-  fs.mkdirSync(sv2Dir, { recursive: true });
-  const addr = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt';
-  const legacy = '1BpEi6DfDAUFd7GtittLSdBeYJvcoaVggu';   // the same destination, as a user might have pasted it
-  // what Cash 1.4.x already found
-  fs.writeFileSync(path.join(poolDir, 'config', 'blocks.json'), JSON.stringify({ lastScanned: 982890, blocks: [
-    { height: 954947, hash: 'aa'.repeat(32), time: 1760000000, best: 1972695353385, solveDiff: 1972695353385, netdiff: 4.1e11, worker: 'S19XP', effort: 48.2, effortSrc: 'pool' }] }));
-  // the engine's solve file for a block the chain scan hasn't reached
-  fs.writeFileSync(path.join(logs, 'pool', 'blocks', '982899.confirmed'), JSON.stringify({ hash: 'bb'.repeat(32),
-    solution_difficulty: 512345678901, solvedby: addr + '.nerdqaxe1', time: Date.now(), network_difficulty: 4.3e11 }));
-  // the SV2 bridge's record of an accepted block
-  fs.writeFileSync(path.join(sv2Dir, 'sv2_blocks.jsonl'), JSON.stringify({ height: 982901, hash: 'cc'.repeat(32), time: 1766000000, result: 'accepted' }) + '\n');
-  // the engine's declaration for the block at 982895 (log time in UTC)
-  const t895 = 1765999000;
-  const iso = new Date(t895 * 1000).toISOString().replace('T', ' ').slice(0, 19);
-  fs.writeFileSync(path.join(logs, 'pool', 'pool.log'), `[${iso}.123] Block solved after 47520286401 shares at 11.1% effort\n`);
-  const chain = {};
-  const add = (h, payTo, time) => { chain[h] = { hash: h.toString(16).padStart(64, '0'), time, payTo }; };
-  for (let h = 982891; h <= 982905; h++) add(h, 'bitcoincash:qother000000000000000000000000000000000000', 1765990000 + (h - 982891) * 600);
-  add(982895, addr, t895 + 2);                 // ours, the engine declared it
-  add(982897, addr, 1766001000);               // paid us, but no local evidence: another pool mining to our address
-  const rpc = async (m, p) => {
-    if (m === 'validateaddress') return { isvalid: true, address: p[0] === legacy ? addr : p[0] };
-    if (m === 'getblockcount') return 982905;
-    if (m === 'getblockchaininfo') return { initialblockdownload: false, pruned: false };
-    if (m === 'getblockhash') return chain[p[0]].hash;
-    const h = Object.keys(chain).find((k) => chain[k].hash === (m === 'getblock' ? p[0] : p[2]));
-    if (m === 'getblock') return { hash: chain[h].hash, height: Number(h), time: chain[h].time, difficulty: 4.33e11, tx: ['cb' + h] };
-    if (m === 'getrawtransaction') return { vout: [{ value: 3.12712, scriptPubKey: { addresses: [chain[h].payTo] } }] };
-    throw new Error(m);
+// Cash's engine service (the 1.4.x dashboard server) stays the one owner of
+// the SV2 accounting and the block record; the shared API reads its status.
+// The snapshot below has the exact field set of Cash 1.4.82's /api/status.
+function cashStatus(extra = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    poolUp: true, nodeUp: true, hashrate: { val: '157.41', unit: 'TH/s' }, workers: 4, users: 2,
+    accepted: 5120000, rejected: 2048, bestShare: 9840000000, blocks: 3, netDiff: 4.33e11, height: 982914, chain: 'main',
+    stratum: 'stratum+tcp://umbrel.local:3335', version: 'v1.4.82', address: 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt',
+    diff: { min: 1, start: 42, max: 0 }, roundShares: 812000000, poolHs: 157.4e12, poolHs1h: 156e12, logShares: true,
+    sv2: { enabled: true, workers: 2, xn: 16, hashrate: '6.21 TH/s', accepted: 9120, rejected: 3, best: 2310000000 },
+    workerList: [
+      { name: 'S19XP', proto: 'SV1', conns: 1, accepted: 4000000, rejected: null, hashrate: '134.0 TH/s',
+        hs: { '1m': 134e12, '5m': 133e12, '1h': 132e12, '1d': 131e12 }, trend: [1, 2, 3, 4, 5], best: 9840000000, last: now - 4, firstSeen: 0, idle: false },
+      { name: 'nano3s', proto: 'SV2', conns: 1, accepted: 6100, rejected: 2, rejectReasons: { 'stale-share': 2 }, hashrate: '6.10 TH/s',
+        hs: { '1m': 6.1e12, '5m': 6.0e12, '1h': 5.9e12, '1d': 5.8e12 }, trend: [1, 2, 3, 4, 5], best: 2310000000, last: now - 3, firstSeen: now - 3600, idle: false },
+      { name: 'rental', proto: 'SV2', conns: 132, accepted: 3020, rejected: 1, hashrate: '110.0 GH/s',
+        best: 410000000, last: now - 600, firstSeen: now - 7200, idle: true },
+    ],
+    blockList: [
+      { height: 982899, hash: 'bb'.repeat(32), time: now - 40, best: 512345678901, solveDiff: 512345678901, netdiff: 4.3e11, worker: 'nerdqaxe1', effort: 21.4, effortSrc: 'pool', state: 'confirmed' },
+      { height: 954947, hash: 'aa'.repeat(32), time: 1760000000, best: 1972695353385, solveDiff: 1972695353385, netdiff: 4.1e11, worker: 'S19XP', effort: 48.2, effortSrc: 'pool' },
+      { height: 982901, hash: 'cc'.repeat(32), time: now - 20, best: 0, solveDiff: null, netdiff: null, worker: 'SV2', state: 'confirmed', healed: true, source: 'sv2-bridge' },
+      { height: 982897, hash: 'dd'.repeat(32), time: now - 900, best: 0, solveDiff: null, netdiff: 4.33e11, worker: null, reward: 312712000, external: true },
+    ],
+    ...extra,
   };
-  const cb = createCashBlocks({ rpc, poolLogDir: logs, poolDir, sv2Dir, getAddress: () => legacy, getSv2Address: () => '', log: () => {} });
-  cb.sv1DeclScan();
-  await cb.scanBlocks();
-  const byH = Object.fromEntries(cb.blocks().map((b) => [b.height, b]));
-  assert.ok(byH[954947], 'Cash 1.4.x\'s block is kept');
-  assert.equal(byH[982895].external, undefined, 'ours: the engine declared the solve');
-  assert.equal(byH[982895].effort, 11.1, 'with the engine\'s own effort');
-  assert.equal(byH[982895].reward, 312712000);
-  assert.equal(byH[982897].external, true, 'paid our address with no local evidence: not ours to celebrate');
-  assert.equal(byH[982899].worker, 'nerdqaxe1', 'from the engine\'s solve file');
-  assert.equal(byH[982899].solveDiff, 512345678901);
-  assert.equal(byH[982901].worker, 'SV2', 'from the SV2 bridge');
-  assert.equal(Object.keys(byH).length, 5);
-  // the next start reads the same store
-  const again = createCashBlocks({ rpc, poolLogDir: logs, poolDir, sv2Dir, getAddress: () => addr, getSv2Address: () => '', log: () => {} });
-  assert.equal(again.blocks().length, 5);
-  const s = toSharedBlock(byH[982899]);
+}
+
+test('the engine bridge folds SV2 workers, effort and blocks into the shared state', async () => {
+  const http = require('http');
+  let body = cashStatus();
+  const srv = http.createServer((req, res) => {
+    if (req.url !== '/api/status') { res.statusCode = 404; return res.end(); }
+    res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const { createEngineBridge } = require(path.join(SRC, 'cash', 'engine-bridge.js'));
+    const bridge = createEngineBridge({ url: `http://127.0.0.1:${srv.address().port}` });
+    assert.equal(bridge.blocks(), null, 'nothing before the first read');
+    await bridge.poll();
+    assert.equal(bridge.health().ok, true);
+    const addr = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt';
+    const state = { workers: { [addr + '.S19XP']: { name: addr + '.S19XP', hashrate: 134e12, status: 'online' } }, shares: { accepted: 5120000 }, _sharesAtLastBlock: 77 };
+    assert.equal(bridge.apply(state, { address: addr }), true);
+    const nano = state.workers[addr + '.nano3s'];
+    assert.ok(nano, 'an SV2 worker joins the crew under the payout address, like SV1 workers');
+    assert.equal(nano.protocol, 'sv2');
+    assert.equal(nano.hashrate5m, 6.0e12);
+    assert.equal(nano.hashrate24h, 5.8e12);
+    assert.equal(nano.sharesCount, 6100);
+    assert.equal(nano.status, 'online');
+    assert.equal(state.shareCounters[addr + '.nano3s'].protocol, 'sv2', 'the crew card\'s SV2 tag');
+    assert.deepEqual(state.shareCounters[addr + '.nano3s'].rejectReasons, { 'stale-share': 2 });
+    const rental = state.workers[addr + '.rental'];
+    assert.equal(rental.status, 'offline', 'idle for 10 minutes');
+    assert.equal(rental.connections, 132);
+    assert.equal(rental.hashrate5m, 110e9, 'no windows: its rate string');
+    assert.equal(state.workers[addr + '.S19XP'].protocol, undefined, 'SV1 rows stay the engine files\' own');
+    assert.equal(state.shares.accepted, 812000000, 'effort: the round since our last block, SV1 and SV2');
+    assert.equal(state._sharesAtLastBlock, 0);
+    assert.equal(state.cashEngine.sv2.workers, 2);
+    const ex = bridge.sv2Hashrate();
+    assert.equal(ex.hr5m, 6.0e12 + 110e9, 'the SV2 part of the pool hashrate');
+    assert.equal(ex.hr1h, 5.9e12);
+    // a miner on SV1 under the same name keeps its own row
+    body = cashStatus({ workerList: [...cashStatus().workerList, { name: 'S19XP', proto: 'SV2', accepted: 5, best: 1, last: Math.floor(Date.now() / 1000), hs: { '5m': 1e9 } }] });
+    await bridge.poll();
+    bridge.apply(state, { address: addr });
+    assert.ok(state.workers[addr + '.S19XP (SV2)'], 'SV2 twin of an SV1 name');
+    assert.equal(state.workers[addr + '.S19XP'].hashrate, 134e12, 'the SV1 row is untouched');
+    // an SV2 worker the engine stops listing leaves the crew
+    body = cashStatus({ workerList: cashStatus().workerList.filter((w) => w.name !== 'rental') });
+    await bridge.poll();
+    bridge.apply(state, { address: addr });
+    assert.equal(state.workers[addr + '.rental'], undefined);
+    assert.equal(state.shareCounters[addr + '.rental'], undefined);
+    const blocks = bridge.blocks();
+    assert.deepEqual(blocks.map((b) => b.height), [982901, 982899, 982897, 954947], 'newest first');
+  } finally {
+    srv.close();
+  }
+});
+
+test('Cash blocks in the shared shape, and which ones get a celebration', () => {
+  const { toSharedBlock, createBlockAnnouncer } = require(path.join(SRC, 'cash', 'blocks.js'));
+  const [recent, old, sv2, ext] = cashStatus().blockList;
+  const s = toSharedBlock(recent);
+  assert.equal(s.miner, 'LoneStrike Cash');
   assert.equal(s.finder, 'nerdqaxe1');
   assert.equal(s.protocol, 'sv1');
   assert.equal(s.shareDiff, 512345678901);
-  assert.equal(toSharedBlock(byH[982901]).protocol, 'sv2');
-  assert.equal(toSharedBlock(byH[982895]).effortPct, 11.1);
-  assert.equal(toSharedBlock(byH[982895]).reward, 3.12712);
-  assert.equal(toSharedBlock(byH[982897]).external, true);
+  assert.equal(s.effortPct, 21.4);
+  assert.equal(s.timestamp, recent.time * 1000);
+  assert.equal(toSharedBlock(sv2).protocol, 'sv2');
+  assert.equal(toSharedBlock(sv2).finder, null);
+  assert.equal(toSharedBlock(ext).external, true);
+  assert.equal(toSharedBlock(ext).reward, 3.12712);
+  const announce = createBlockAnnouncer();
+  const first = announce([recent, old, sv2, ext]);
+  assert.deepEqual(first.map((b) => b.height).sort(), [982899, 982901], 'found in the last 90 s: announced even right after a start');
+  assert.deepEqual(announce([recent, old, sv2, ext]), [], 'once');
+  const next = { height: 982915, hash: 'ee'.repeat(32), time: Math.floor(Date.now() / 1000), worker: 'bitaxe1' };
+  const paid = { height: 982916, hash: 'ff'.repeat(32), time: Math.floor(Date.now() / 1000), external: true };
+  assert.deepEqual(announce([next, paid, recent, old]).map((b) => b.height), [982915], 'a block that only paid us gets no party');
+});
+
+test('the SV2 pool\'s hashrate is added to every pool window', async () => {
+  const realSetInterval = global.setInterval;
+  global.setInterval = (fn, ms) => { const t = realSetInterval(fn, ms); t.unref(); return t; };
+  try {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-extra-'));
+    fs.mkdirSync(path.join(dir, 'pool'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'pool', 'pool.status'), ASICSEER_STATUS);
+    delete require.cache[require.resolve(path.join(SRC, 'status-poller.js'))];
+    const { startStatusPoller } = require(path.join(SRC, 'status-poller.js'));
+    const state = { hashrate: { current: 0, history: [], week: [], averages: {} }, workers: {}, pool: {},
+      shares: { accepted: 0, rejected: 0, spsHistory: [] }, bestshare: 0, bestHistory: [] };
+    let polled = 0;
+    startStatusPoller(state, () => {}, dir, () => { polled++; }, { extraHashrate: () => ({ hr1m: 6e12, hr5m: 6e12, hr1h: 5e12, hr1d: 4e12 }) });
+    for (let i = 0; i < 40 && !polled; i++) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(state.hashrate.current, 151e12 + 6e12);
+    assert.equal(state.pool.hashrateWindows.hr5m, 149e12 + 6e12);
+    assert.equal(state.pool.hashrateWindows.hr1h, 148e12 + 5e12);
+    assert.equal(state.pool.hashrateWindows.hr7d, 145e12 + 4e12);
+  } finally {
+    global.setInterval = realSetInterval;
+  }
 });

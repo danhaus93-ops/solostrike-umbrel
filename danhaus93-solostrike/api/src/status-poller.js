@@ -57,7 +57,10 @@ function parseRuntimeSeconds(summary) {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
-function startStatusPoller(state, broadcast, logDir, onPoll) {
+// opts.extraHashrate: hashrate the engine's own files don't see (LoneStrike
+// Cash's SV2 pool), added to every pool window: { hr1m, hr5m, hr1h, hr1d }.
+function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
+  const extra = () => { try { return (typeof opts.extraHashrate === 'function' && opts.extraHashrate()) || {}; } catch (_) { return {}; } };
   const poolStatus = path.join(logDir, 'pool/pool.status');
   const usersDir   = path.join(logDir, 'users');
   const STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
@@ -158,7 +161,8 @@ function startStatusPoller(state, broadcast, logDir, onPoll) {
           try {
             if (parsed.error) throw parsed.error;
             const { summary, rates, shares } = parsed;
-            const hr      = parseHashrate(rates.hashrate1m);
+            const ex      = extra();
+            const hr      = parseHashrate(rates.hashrate1m) + (ex.hr1m || 0);
             state.hashrate.current = hr;
             updateAvgHashrate(hr);
 
@@ -191,13 +195,13 @@ function startStatusPoller(state, broadcast, logDir, onPoll) {
             // for the Pool Internals page (Page 2). These are the pool's OWN
             // numbers, distinct from the history-derived averages above.
             state.pool.hashrateWindows = {
-              hr1m:  parseHashrate(rates.hashrate1m),
-              hr5m:  parseHashrate(rates.hashrate5m),
-              hr15m: parseHashrate(rates.hashrate15m),
-              hr1h:  parseHashrate(rates.hashrate1hr),
-              hr6h:  parseHashrate(rates.hashrate6hr),
-              hr1d:  parseHashrate(rates.hashrate1d),
-              hr7d:  parseHashrate(rates.hashrate7d),
+              hr1m:  parseHashrate(rates.hashrate1m)  + (ex.hr1m || 0),
+              hr5m:  parseHashrate(rates.hashrate5m)  + (ex.hr5m || 0),
+              hr15m: parseHashrate(rates.hashrate15m) + (ex.hr5m || 0),
+              hr1h:  parseHashrate(rates.hashrate1hr) + (ex.hr1h || 0),
+              hr6h:  parseHashrate(rates.hashrate6hr) + (ex.hr1h || 0),
+              hr1d:  parseHashrate(rates.hashrate1d)  + (ex.hr1d || 0),
+              hr7d:  parseHashrate(rates.hashrate7d)  + (ex.hr1d || 0),
             };
             // % of pool peak — the highest of the windows is the reference.
             {
