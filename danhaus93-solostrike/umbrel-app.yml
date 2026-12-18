@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.11"
+version: "3.9.12"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.12 — Holidays around the world
+
+
+  🌍 Holidays has a Region choice now, under Settings → Themes: Automatic, United States or Worldwide. Worldwide keeps the holidays celebrated around the world (New Year, Valentine's, St. Patrick's, Easter, Halloween, Christmas) and adds Lunar New Year, Diwali and Día de Muertos in place of the US-only ones. Automatic picks by your device's region.
+
+
+  🍕 Bitcoin Pizza Day (May 22, 2010: 10,000 BTC for two pizzas) gets its own look: the week around it in the United States calendar, all of May worldwide.
+
+
+  🎨 More painted art: the Easter Bunny with his basket, Valentine's hearts, shamrocks and gold coins, Memorial Day poppies, palm trees and tropical flowers, a beach ball, starfish, shells and gulls, red lanterns and a lion dance, diyas, rangoli and marigold strings, papel picado, candles, marigolds and sugar skulls.
+
+
+  🎄 The Christmas lights are bigger, on a painted pine garland that hangs in arches with red bows, and the snow piles up from the bottom of the screen, over the footer, before it melts.
+
+
   v3.9.11 — A fix for LoneStrike Cash
 
 

@@ -13,7 +13,7 @@ import { createConstellationCube } from './constellation-cube.js';
 import { createLightningWebGL } from './lightning-webgl.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
-import { holidayFor } from './holidays.js';
+import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS } from './holidays.js';
 import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
 import { createHolidayDecor } from './holiday-decor.js';
 import DesktopPages from './components/DesktopPages.jsx';
@@ -478,7 +478,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.11'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.12'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -8713,6 +8713,16 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
 // ── Hunt tab — animation chooser for The Hunt card ────────────────────────────
 // ── Themes tab — v1.11.47 theme picker ────────────────────────────────────────
 function ThemesTab({ tt=(x)=>x, themeId, onThemeChange }) {
+  // 3.9.11: which calendar Holidays follows. Picking another one while Holidays
+  // is on reloads into its look, the same way picking a theme does.
+  const [holRegion, setHolRegion] = useState(() => loadHolidayRegion());
+  const onHolRegion = (v) => {
+    saveHolidayRegion(v);
+    setHolRegion(v);
+    if (themeId === HOLIDAYS_ID && holidayFor().themeId !== document.documentElement.getAttribute('data-theme')) {
+      onThemeChange(HOLIDAYS_ID);
+    }
+  };
   return (
     <>
       <div style={{
@@ -8769,7 +8779,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange }) {
                   <div style={{
                     fontFamily: 'var(--fm)', fontSize: '0.58rem', letterSpacing: '0.03em',
                     color: t.css['--cyan'], marginTop: 3, paddingRight: 18,
-                  }}>{hol.surprise ? tt('Surprise') + ': ' + tt(t.label) : tt('This month') + ': ' + tt(t.label)}</div>
+                  }}>{(hol.surprise ? tt('Surprise') : hol.dated ? tt('Now') : tt('This month')) + ': ' + tt(t.label)}</div>
                 )}
                 {selected && (
                   <span style={{
@@ -8793,6 +8803,30 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange }) {
             </button>
           );
         })}
+      </div>
+      <div style={{
+        fontFamily: 'var(--fd)', fontSize: '0.6rem', letterSpacing: '0.12em',
+        color: 'var(--text-2)', marginTop: '1rem', marginBottom: 8, textTransform: 'uppercase',
+      }}>
+        {tt('Holidays')} · {tt('Region')}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+        {['auto', ...HOLIDAY_REGIONS].map(v => (
+          <button
+            key={v}
+            onClick={() => onHolRegion(v)}
+            style={{
+              background: holRegion === v ? 'rgba(var(--amber-rgb),0.18)' : 'transparent',
+              border: `1px solid ${holRegion === v ? 'var(--amber)' : 'var(--border)'}`,
+              color: holRegion === v ? 'var(--amber)' : 'var(--text-2)',
+              fontFamily: 'var(--fm)', fontSize: '0.68rem',
+              padding: '0.35rem 0.6rem', borderRadius: 4, cursor: 'pointer',
+            }}
+          >
+            {v === 'auto' ? tt('Automatic') + ' (' + (detectRegion() === 'us' ? tt('United States') : tt('Worldwide')) + ')'
+              : v === 'us' ? tt('United States') : tt('Worldwide')}
+          </button>
+        ))}
       </div>
       <div style={{
         fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',

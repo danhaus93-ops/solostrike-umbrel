@@ -985,6 +985,398 @@ export const HOLIDAY_THEMES = {
       blocks: ["#2BE36B", "#E8202A"]
     }
   },
+  lunarnewyear: {
+    id: "lunarnewyear",
+    label: "Lunar New Year",
+    description: "Lantern red, gold and fireworks",
+    css: {
+      "--bg-void": "#1a0406",
+      "--bg-deep": "#240709",
+      "--bg-surface": "#320b0e",
+      "--bg-raised": "#431015",
+      "--bg-elevated": "#55151c",
+      "--amber": "#FFC83D",
+      "--amber-hot": "#FFFFFF",
+      "--amber-dim": "#8E1B1B",
+      "--btc-orange": "#E8202A",
+      "--btc-orange-glow": "rgba(232,32,42,0.45)",
+      "--cyan": "#FFD98A",
+      "--red": "#FF9A9A",
+      "--green": "#4ADE80"
+    },
+    bg: {
+      bgBase: [0.102, 0.016, 0.024],
+      blockBase: [0.282, 0.053, 0.068],
+      blockPulse: [0.455, 0.063, 0.082],
+      blockBevel: [0.36, 0.072, 0.095],
+      topRadial: [0.184, 0.065, 0.045],
+      alt: {
+        base: [0.117, 0.092, 0.028],
+        pulse: [0.5, 0.392, 0.12],
+        bevel: [0.338, 0.265, 0.081],
+        share: 0.5
+      }
+    },
+    lightning: {
+      core: [1.0, 1.0, 0.95],
+      glow: [1.0, 0.784, 0.239],
+      bloom: [0.91, 0.125, 0.165]
+    },
+    nonce: {
+      bg: [0.102, 0.016, 0.024],
+      dim: [0.196, 0.043, 0.055],
+      mid: [1.0, 0.784, 0.239],
+      dark: [0.557, 0.106, 0.106],
+      light: [1.0, 0.871, 0.544],
+      alt: {
+        dim: [0.209, 0.029, 0.038],
+        mid: [0.91, 0.125, 0.165],
+        dark: [0.409, 0.056, 0.074],
+        light: [0.946, 0.475, 0.499],
+        share: 0.5
+      }
+    },
+    ticker: {
+      bg: "rgba(36, 7, 9, 0.85)",
+      head: [255, 200, 61],
+      trail: [232, 32, 42],
+      gold: [255, 255, 255]
+    },
+    constellation: {
+      ownHalo: "rgba(255,200,61,VAR)",
+      peerCube: "rgba(232,32,42,VAR)",
+      peerHighlight: "rgba(255,255,255,VAR)",
+      connect: "rgba(232,32,42,VAR)",
+      connectHi: "rgba(255,200,61,VAR)"
+    },
+    globe: {
+      ocean: "rgb(26, 4, 6)",
+      land: "rgb(232, 32, 42)",
+      coastline: "rgb(98, 14, 19)",
+      landDeep: "rgba(142,27,27,0.30)",
+      polar: "rgb(255, 248, 236)",
+      cities: "rgb(255, 200, 61)"
+    },
+    constellationCube: {
+      own: {
+        top: [255, 255, 255],
+        left: [255, 200, 61],
+        right: [142, 27, 27],
+        deep: [71, 14, 14]
+      },
+      peer: {
+        top: [255, 217, 138],
+        left: [232, 32, 42],
+        right: [174, 24, 32],
+        deep: [93, 13, 17]
+      },
+      flash: {
+        ringRgb: [255, 200, 61],
+        sparkInnerRgb: [255, 255, 255],
+        idleRingRgb: [71, 82, 97]
+      }
+    },
+    holiday: {
+      decor: "lunarnewyear",
+      colors: ["#E8202A", "#FFC83D", "#FF5A36", "#FFE08A"],
+      emoji: "🧧",
+      blocks: ["#E8202A", "#FFC83D"]
+    }
+  },
+  pizzaday: {
+    id: "pizzaday",
+    label: "Bitcoin Pizza Day",
+    description: "Bitcoin orange, tomato red and melted cheese",
+    css: {
+      "--bg-void": "#140b05",
+      "--bg-deep": "#1c1008",
+      "--bg-surface": "#27170b",
+      "--bg-raised": "#331e0f",
+      "--bg-elevated": "#412714",
+      "--amber": "#F7931A",
+      "--amber-hot": "#FFFFFF",
+      "--amber-dim": "#8A4B08",
+      "--btc-orange": "#E2412B",
+      "--btc-orange-glow": "rgba(226,65,43,0.45)",
+      "--cyan": "#FFD45A",
+      "--red": "#FF8A7A",
+      "--green": "#7BD389"
+    },
+    bg: {
+      bgBase: [0.078, 0.043, 0.02],
+      blockBase: [0.241, 0.11, 0.058],
+      blockPulse: [0.443, 0.127, 0.084],
+      blockBevel: [0.303, 0.138, 0.075],
+      topRadial: [0.153, 0.088, 0.035],
+      alt: {
+        base: [0.121, 0.1, 0.043],
+        pulse: [0.5, 0.416, 0.176],
+        bevel: [0.341, 0.283, 0.12],
+        share: 0.5
+      }
+    },
+    lightning: {
+      core: [1.0, 1.0, 0.95],
+      glow: [0.969, 0.576, 0.102],
+      bloom: [0.886, 0.255, 0.169]
+    },
+    nonce: {
+      bg: [0.078, 0.043, 0.02],
+      dim: [0.153, 0.09, 0.043],
+      mid: [0.969, 0.576, 0.102],
+      dark: [0.541, 0.294, 0.031],
+      light: [0.981, 0.746, 0.461],
+      alt: {
+        dim: [0.201, 0.058, 0.038],
+        mid: [0.886, 0.255, 0.169],
+        dark: [0.399, 0.115, 0.076],
+        light: [0.932, 0.553, 0.501],
+        share: 0.5
+      }
+    },
+    ticker: {
+      bg: "rgba(28, 16, 8, 0.85)",
+      head: [247, 147, 26],
+      trail: [226, 65, 43],
+      gold: [255, 255, 255]
+    },
+    constellation: {
+      ownHalo: "rgba(247,147,26,VAR)",
+      peerCube: "rgba(226,65,43,VAR)",
+      peerHighlight: "rgba(255,255,255,VAR)",
+      connect: "rgba(226,65,43,VAR)",
+      connectHi: "rgba(247,147,26,VAR)"
+    },
+    globe: {
+      ocean: "rgb(20, 11, 5)",
+      land: "rgb(226, 65, 43)",
+      coastline: "rgb(92, 30, 18)",
+      landDeep: "rgba(138,75,8,0.30)",
+      polar: "rgb(255, 247, 236)",
+      cities: "rgb(247, 147, 26)"
+    },
+    constellationCube: {
+      own: {
+        top: [255, 255, 255],
+        left: [247, 147, 26],
+        right: [138, 75, 8],
+        deep: [69, 38, 4]
+      },
+      peer: {
+        top: [255, 212, 90],
+        left: [226, 65, 43],
+        right: [170, 49, 32],
+        deep: [90, 26, 17]
+      },
+      flash: {
+        ringRgb: [247, 147, 26],
+        sparkInnerRgb: [255, 255, 255],
+        idleRingRgb: [71, 82, 97]
+      }
+    },
+    holiday: {
+      decor: "pizzaday",
+      colors: ["#F7931A", "#E2412B", "#FFD45A", "#7BD389"],
+      emoji: "🍕",
+      blocks: ["#E2412B", "#FFD45A"]
+    }
+  },
+  diwali: {
+    id: "diwali",
+    label: "Diwali",
+    description: "Lamp gold and marigold on a festival night",
+    css: {
+      "--bg-void": "#0c0718",
+      "--bg-deep": "#140b24",
+      "--bg-surface": "#1d1033",
+      "--bg-raised": "#271543",
+      "--bg-elevated": "#321b55",
+      "--amber": "#FFB020",
+      "--amber-hot": "#FFFFFF",
+      "--amber-dim": "#9A5B00",
+      "--btc-orange": "#FF6A13",
+      "--btc-orange-glow": "rgba(255,106,19,0.45)",
+      "--cyan": "#FFD166",
+      "--red": "#FF8A8A",
+      "--green": "#4ADE80"
+    },
+    bg: {
+      bgBase: [0.047, 0.027, 0.094],
+      blockBase: [0.22, 0.105, 0.185],
+      blockPulse: [0.5, 0.208, 0.037],
+      blockBevel: [0.28, 0.132, 0.235],
+      topRadial: [0.125, 0.075, 0.14],
+      alt: {
+        base: [0.121, 0.083, 0.015],
+        pulse: [0.5, 0.345, 0.063],
+        bevel: [0.34, 0.235, 0.043],
+        share: 0.5
+      }
+    },
+    lightning: {
+      core: [1.0, 1.0, 0.95],
+      glow: [1.0, 0.69, 0.125],
+      bloom: [1.0, 0.416, 0.075]
+    },
+    nonce: {
+      bg: [0.047, 0.027, 0.094],
+      dim: [0.114, 0.063, 0.2],
+      mid: [1.0, 0.69, 0.125],
+      dark: [0.604, 0.357, 0.0],
+      light: [1.0, 0.814, 0.475],
+      alt: {
+        dim: [0.16, 0.066, 0.012],
+        mid: [1.0, 0.416, 0.075],
+        dark: [0.45, 0.187, 0.034],
+        light: [1.0, 0.649, 0.445],
+        share: 0.5
+      }
+    },
+    ticker: {
+      bg: "rgba(20, 11, 36, 0.85)",
+      head: [255, 176, 32],
+      trail: [255, 106, 19],
+      gold: [255, 255, 255]
+    },
+    constellation: {
+      ownHalo: "rgba(255,176,32,VAR)",
+      peerCube: "rgba(255,106,19,VAR)",
+      peerHighlight: "rgba(255,255,255,VAR)",
+      connect: "rgba(255,106,19,VAR)",
+      connectHi: "rgba(255,176,32,VAR)"
+    },
+    globe: {
+      ocean: "rgb(12, 7, 24)",
+      land: "rgb(255, 106, 19)",
+      coastline: "rgb(97, 42, 22)",
+      landDeep: "rgba(154,91,0,0.30)",
+      polar: "rgb(255, 248, 236)",
+      cities: "rgb(255, 176, 32)"
+    },
+    constellationCube: {
+      own: {
+        top: [255, 255, 255],
+        left: [255, 176, 32],
+        right: [154, 91, 0],
+        deep: [77, 46, 0]
+      },
+      peer: {
+        top: [255, 209, 102],
+        left: [255, 106, 19],
+        right: [191, 80, 14],
+        deep: [102, 42, 8]
+      },
+      flash: {
+        ringRgb: [255, 176, 32],
+        sparkInnerRgb: [255, 255, 255],
+        idleRingRgb: [71, 82, 97]
+      }
+    },
+    holiday: {
+      decor: "diwali",
+      colors: ["#FFB020", "#FF7A00", "#E0218A", "#FFD166"],
+      emoji: "🪔",
+      blocks: ["#FF6A13", "#FFB020"]
+    }
+  },
+  muertos: {
+    id: "muertos",
+    label: "Día de Muertos",
+    description: "Marigold orange, papel picado pink and candlelight",
+    css: {
+      "--bg-void": "#0e0612",
+      "--bg-deep": "#170a1d",
+      "--bg-surface": "#210f2a",
+      "--bg-raised": "#2c1438",
+      "--bg-elevated": "#381a48",
+      "--amber": "#FF9E1B",
+      "--amber-hot": "#FFFFFF",
+      "--amber-dim": "#8C4A00",
+      "--btc-orange": "#FF3FA4",
+      "--btc-orange-glow": "rgba(255,63,164,0.45)",
+      "--cyan": "#FFD166",
+      "--red": "#FF8A8A",
+      "--green": "#5CE1A8"
+    },
+    bg: {
+      bgBase: [0.055, 0.024, 0.071],
+      blockBase: [0.234, 0.081, 0.222],
+      blockPulse: [0.5, 0.124, 0.322],
+      blockBevel: [0.297, 0.104, 0.283],
+      topRadial: [0.136, 0.068, 0.113],
+      alt: {
+        base: [0.123, 0.076, 0.013],
+        pulse: [0.5, 0.31, 0.053],
+        bevel: [0.343, 0.212, 0.036],
+        share: 0.5
+      }
+    },
+    lightning: {
+      core: [1.0, 1.0, 0.95],
+      glow: [1.0, 0.62, 0.106],
+      bloom: [1.0, 0.247, 0.643]
+    },
+    nonce: {
+      bg: [0.055, 0.024, 0.071],
+      dim: [0.129, 0.059, 0.165],
+      mid: [1.0, 0.62, 0.106],
+      dark: [0.549, 0.29, 0.0],
+      light: [1.0, 0.772, 0.464],
+      alt: {
+        dim: [0.169, 0.042, 0.109],
+        mid: [1.0, 0.247, 0.643],
+        dark: [0.45, 0.111, 0.289],
+        light: [1.0, 0.548, 0.786],
+        share: 0.5
+      }
+    },
+    ticker: {
+      bg: "rgba(23, 10, 29, 0.85)",
+      head: [255, 158, 27],
+      trail: [255, 63, 164],
+      gold: [255, 255, 255]
+    },
+    constellation: {
+      ownHalo: "rgba(255,158,27,VAR)",
+      peerCube: "rgba(255,63,164,VAR)",
+      peerHighlight: "rgba(255,255,255,VAR)",
+      connect: "rgba(255,63,164,VAR)",
+      connectHi: "rgba(255,158,27,VAR)"
+    },
+    globe: {
+      ocean: "rgb(14, 6, 18)",
+      land: "rgb(255, 63, 164)",
+      coastline: "rgb(98, 26, 69)",
+      landDeep: "rgba(140,74,0,0.30)",
+      polar: "rgb(255, 247, 238)",
+      cities: "rgb(255, 158, 27)"
+    },
+    constellationCube: {
+      own: {
+        top: [255, 255, 255],
+        left: [255, 158, 27],
+        right: [140, 74, 0],
+        deep: [70, 37, 0]
+      },
+      peer: {
+        top: [255, 209, 102],
+        left: [255, 63, 164],
+        right: [191, 47, 123],
+        deep: [102, 25, 66]
+      },
+      flash: {
+        ringRgb: [255, 158, 27],
+        sparkInnerRgb: [255, 255, 255],
+        idleRingRgb: [71, 82, 97]
+      }
+    },
+    holiday: {
+      decor: "muertos",
+      colors: ["#FF9E1B", "#FF3FA4", "#9B5CFF", "#2EC4FF", "#5CE1A8"],
+      emoji: "🌼",
+      blocks: ["#FF3FA4", "#FF9E1B"]
+    }
+  },
   beach: {
     id: "beach",
     label: "Beach Day",

@@ -104,6 +104,174 @@ export function paintSpider(ctx, w) {
   return piece(ctx, 'spider', 0, w, 0.5, 0.08);
 }
 
+// ── the worldwide holidays (3.9.11) ─────────────────────────────────────
+// a picture picked by seed, only once its sheet has loaded
+function pieceOf(ctx, name, seed, size, ax, ay) {
+  if (!sheet(name)) return false;
+  return piece(ctx, name, pickOf(name, seed), size, ax, ay);
+}
+// Lunar New Year: lantern i hanging from the origin, h tall with its tassel
+export function paintLantern(ctx, i, h) {
+  return piece(ctx, 'lanterns', i, h, 0.5, 0);
+}
+// a red envelope, falling
+export function paintEnvelope(ctx, s, seed) {
+  return pieceOf(ctx, 'envelopes', seed, s);
+}
+// a gold coin with a square hole; flip: 1 face on, 0 edge on
+export function paintHoleCoin(ctx, s, flip) {
+  if (!sheet('holecoins')) return false;
+  ctx.save();
+  ctx.scale(Math.max(0.15, Math.abs(flip)), 1);
+  piece(ctx, 'holecoins', 0, s);
+  ctx.restore();
+  return true;
+}
+// Bitcoin Pizza Day: a slice, falling
+export function paintSlice(ctx, s, seed) {
+  return pieceOf(ctx, 'slices', seed, s);
+}
+// Diwali: diya i standing on the origin, w wide; rangoli i centred, w across
+export function paintDiya(ctx, i, w) {
+  return piece(ctx, 'diyas', i, w, 0.5, 1);
+}
+export function paintRangoli(ctx, i, w) {
+  return piece(ctx, 'rangoli', i, w);
+}
+// Día de Muertos: papel picado flag i hanging from the origin, h tall; a
+// marigold, falling; candle i standing on the origin, h tall; sugar skull i
+// standing on the origin, w wide
+export function paintPicado(ctx, i, h) {
+  return piece(ctx, 'picado', i, h, 0.5, 0);
+}
+export function paintMarigold(ctx, s, seed) {
+  return pieceOf(ctx, 'marigolds', seed, s);
+}
+export function paintCandle(ctx, i, h) {
+  return piece(ctx, 'candles', i, h, 0.5, 1);
+}
+export function paintSkull(ctx, i, w) {
+  return piece(ctx, 'skulls', i, w, 0.5, 1);
+}
+
+// ── the rest of the year, painted (3.9.12) ───────────────────────────────
+// whether a sheet has loaded (the decorations rebuild what they cached without it)
+export function painted(name) {
+  return !!sheet(name);
+}
+// Valentine's hearts, St. Patrick's shamrocks, Memorial Day's poppies and the
+// tropical flowers, falling; seed picks which
+export function paintHeart(ctx, s, seed) {
+  return pieceOf(ctx, 'hearts', seed, s * 1.15);
+}
+export function paintShamrock(ctx, s, seed) {
+  return pieceOf(ctx, 'shamrocks', seed, s * 1.1);
+}
+// a gold coin turning: flip 1 face on, 0 edge on (its own picture)
+export function paintCoin(ctx, s, flip) {
+  if (!sheet('coins')) return false;
+  const f = Math.abs(flip);
+  if (f < 0.22) return piece(ctx, 'coins', 3, s);
+  ctx.save();
+  ctx.scale(f, 1);
+  piece(ctx, 'coins', 0, s);
+  ctx.restore();
+  return true;
+}
+// the open poppies and a loose petal (not the ones on stems)
+const POPPIES_FALLING = [0, 1, 4, 0, 1, 4, 7];
+export function paintPoppy(ctx, s, seed) {
+  if (!sheet('poppies')) return false;
+  return piece(ctx, 'poppies', POPPIES_FALLING[Math.floor((((seed % 1) + 1) % 1) * POPPIES_FALLING.length)], s * 1.1);
+}
+export function paintHibiscus(ctx, s, seed) {
+  return pieceOf(ctx, 'hibiscus', seed, s * 1.1);
+}
+// palm tree i (0 leans left, 1 right) standing on the origin, h tall, its
+// trunk's foot at the origin
+const PALM_FOOT = [0.39, 0.6];
+export function paintPalm(ctx, i, h) {
+  return piece(ctx, 'palms', i, h, PALM_FOOT[i % 2], 1);
+}
+// the beach ball, d across; starfish i and shell i lying on the origin, w wide
+export function paintBall(ctx, d) {
+  return piece(ctx, 'ball', 0, d);
+}
+export function paintStarfish(ctx, i, w) {
+  return piece(ctx, 'starfish', i, w, 0.5, 1);
+}
+export function paintShell(ctx, i, w) {
+  return piece(ctx, 'shells', i, w, 0.5, 1);
+}
+// a gull w wide, flying right, wings up while flap > 0
+export function paintGull(ctx, w, flap) {
+  return piece(ctx, 'gull', flap > 0 ? 0 : 1, w);
+}
+// the red bow on a garland's hook, w wide, its knot on the origin
+export function paintBow(ctx, w) {
+  return piece(ctx, 'bow', 0, w, 0.5, 0.3);
+}
+// Diwali's marigold string, w wide, hanging from the origin at its middle
+export function paintToran(ctx, w) {
+  return piece(ctx, 'toran', 0, w, 0.5, 0.08);
+}
+// The Christmas garland, straightened: its swag between the shoulders (the
+// tails hang lower and are left out), cut column by column along its own
+// middle line into a straight band, T px high. Built once per size; null until
+// the picture has loaded, or where a canvas can't be read back.
+const bands = new Map();
+export function garlandBand(T, dpr = 1) {
+  const sp = sheet('garland');
+  if (!sp || typeof document === 'undefined') return null;
+  const key = T + 'x' + dpr;
+  if (bands.has(key)) return bands.get(key);
+  let band = null;
+  try {
+    const r = SHEETS.garland.r[0], W = r[2], H = r[3];
+    const src = document.createElement('canvas');
+    src.width = W;
+    src.height = H;
+    const g = src.getContext('2d');
+    g.drawImage(sp.img, r[0], r[1], W, H, 0, 0, W, H);
+    const a = g.getImageData(0, 0, W, H).data;
+    const top = new Array(W).fill(-1), bot = new Array(W).fill(-1);
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < H; y++) {
+        if (a[(y * W + x) * 4 + 3] > 96) { if (top[x] < 0) top[x] = y; bot[x] = y; }
+      }
+    }
+    const th = top.map((t, x) => (t < 0 ? 0 : bot[x] - t));
+    const mid = th.slice(Math.floor(W * 0.4), Math.ceil(W * 0.6)).filter((v) => v > 0).sort((p, q) => p - q);
+    const thick = mid[mid.length >> 1] || 1;
+    let x0 = W >> 1, x1 = W >> 1;
+    while (x0 > 0 && th[x0 - 1] > 0 && th[x0 - 1] < thick * 1.35) x0--;
+    while (x1 < W - 1 && th[x1 + 1] > 0 && th[x1 + 1] < thick * 1.35) x1++;
+    const half = Math.min(H / 2, thick * 0.55);
+    const k = (T * dpr) / (half * 2);
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round((x1 - x0 + 1) * k));
+    out.height = Math.max(1, Math.round(T * dpr));
+    const o = out.getContext('2d');
+    for (let x = x0; x <= x1; x++) {
+      let sum = 0, n = 0;
+      for (let d = -8; d <= 8; d++) {
+        const xx = x + d;
+        if (xx >= x0 && xx <= x1) { sum += (top[xx] + bot[xx]) / 2; n++; }
+      }
+      const sy = clampTo(sum / n - half, 0, H - half * 2);
+      o.drawImage(src, x, sy, 1, half * 2, (x - x0) * k, 0, k + 0.6, out.height);
+    }
+    band = { canvas: out, len: out.width / dpr, T };
+  } catch (e) {
+    band = null;
+  }
+  bands.set(key, band);
+  return band;
+}
+function clampTo(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
 // ── visitors: (ctx, s, t) like the drawn ones, facing right ──────────────
 
 function shadow(ctx, rx) {
@@ -129,6 +297,17 @@ export function paintTurkey(ctx, s, t) {
 
 export function paintLeprechaun(ctx, s, t) {
   return walker(ctx, 'leprechaun', s * 1.08, t, 2.8, 0.3);
+}
+// the Easter Bunny with his basket (3.9.12)
+export function paintBunny(ctx, s, t) {
+  return walker(ctx, 'bunny', s * 1.1, t, 3, 0.3);
+}
+// the lion dance and the pizza delivery guy (3.9.11)
+export function paintLion(ctx, s, t) {
+  return walker(ctx, 'lion', s * 1.1, t, 2.6, 0.36);
+}
+export function paintPizzaGuy(ctx, s, t) {
+  return walker(ctx, 'pizzaguy', s * 1.08, t, 2.8, 0.3);
 }
 
 // the witch on her broom, centred on the origin, her cape flapping

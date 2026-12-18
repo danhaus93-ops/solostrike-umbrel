@@ -14,7 +14,11 @@
 // Minimal Mode, or when the device asks for reduced motion.
 import { turkey as turkeyArt, santaSleigh, leprechaun } from './holiday-art.js';
 import { preload, paintFlake, paintLeaf, paintEgg, paintBulb, paintPumpkin, paintFlower, paintBat, paintSpider,
-         paintWitch, paintTurkey, paintSleigh, paintLeprechaun } from './holiday-sprites.js';
+         paintWitch, paintTurkey, paintSleigh, paintLeprechaun,
+         paintLantern, paintEnvelope, paintHoleCoin, paintLion, paintSlice, paintPizzaGuy,
+         paintDiya, paintRangoli, paintPicado, paintMarigold, paintCandle, paintSkull,
+         painted, paintBunny, paintHeart, paintShamrock, paintCoin, paintPoppy, paintHibiscus, paintPalm, paintBall,
+         paintStarfish, paintShell, paintGull, paintBow, paintToran, garlandBand } from './holiday-sprites.js';
 
 
 const TAU = Math.PI * 2;
@@ -341,45 +345,173 @@ function drawString(ctx, env, color, width = 1.4, sag = SAG) {
   ctx.stroke();
 }
 
-// Christmas lights: a wire along the bottom of the ticker, bulbs twinkling,
-// now and then chasing in turn. A painted bulb, socket and all, is BULB_H tall.
-const BULB_H = 12.5;
+// Christmas lights: a pine garland draped in arches from hooks along the
+// bottom edge of the ticker, with big bulbs hanging from it, twinkling and now
+// and then chasing in turn. They fill the room down to the cards' titles
+// (env.room) without reaching them.
+function bulbSize(env) {
+  return clamp((env.room || 21) - 10, 11, 25);
+}
+
+// The arches: whole ones across the screen, deeper where there's more room
+function swag(env) {
+  const n = Math.max(2, Math.round(env.W / clamp(env.W / 4, 84, 130)));
+  const w = env.W / n;
+  const depth = clamp((env.room || 21) * 0.34, 7, 12);
+  const y0 = env.top - 7;
+  return { n, w, depth, y0, y: (x) => y0 + depth * Math.sin(Math.PI * ((((x % w) + w) % w) / w)) };
+}
+
+// A red bow on each hook
+function bow(c, x, y, k = 1) {
+  c.save();
+  c.translate(x, y);
+  c.scale(k, k);
+  c.fillStyle = '#A50E24';
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.quadraticCurveTo(d * 2, 9, d * 4.5, 10);
+    c.lineTo(d * 2.2, 10.5);
+    c.closePath();
+    c.fill();
+  }
+  c.fillStyle = '#D4153A';
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(d * 4, -0.5, 4.2, 2.6, d * 0.35, 0, TAU);
+    c.fill();
+  }
+  c.fillStyle = '#7E0A1B';
+  for (const d of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(d * 4, -0.5, 2, 1.1, d * 0.35, 0, TAU);
+    c.fill();
+  }
+  c.fillStyle = '#E8203F';
+  c.beginPath();
+  c.arc(0, 0, 1.9, 0, TAU);
+  c.fill();
+  c.restore();
+}
+
+// The garland, drawn once for a size into a strip: needles in several greens,
+// the darker ones underneath, a few red berries, and the bows; the same every time
+function garlandStrip(env, sw) {
+  if (!hasDom) return null;
+  const pad = 11, H = sw.depth + pad * 2;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(env.W * dpr));
+  cv.height = Math.round(H * dpr);
+  const c = cv.getContext && cv.getContext('2d');
+  if (!c) return null;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let seed = 7;
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const yAt = (x) => sw.y(x) - sw.y0 + pad;
+  c.lineCap = 'round';
+  // 3.9.12: the painted garland, straightened and laid along the arches
+  const T = clamp((env.room || 21) * 0.55, 10, 16);
+  const band = garlandBand(T, dpr);
+  if (band) {
+    for (let x = -2; x <= env.W + 2; x++) {
+      const u = ((x % band.len) + band.len) % band.len;
+      c.drawImage(band.canvas, Math.min(band.canvas.width - dpr, u * dpr), 0, dpr, band.canvas.height, x, yAt(x) - T / 2, 1.05, T);
+    }
+  }
+  for (const [greens, per, len] of (band ? [] : [[['#08301A', '#0B3A1B', '#0E4A22'], 3, [4, 7.5]],
+                                    [['#14602B', '#1B7A35', '#16692F'], 2, [3.5, 6.5]],
+                                    [['#2E9B4C', '#3DB25A'], 1, [3, 5]]])) {
+    for (let x = -6; x <= env.W + 6; x += 1.5) {
+      const y = yAt(x);
+      for (let k = 0; k < per; k++) {
+        const ang = r() * Math.PI * 2, l = len[0] + r() * (len[1] - len[0]);
+        c.strokeStyle = greens[(r() * greens.length) | 0];
+        c.lineWidth = 1 + r() * 0.5;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + Math.cos(ang) * l, y + Math.sin(ang) * l * 0.75);
+        c.stroke();
+      }
+    }
+  }
+  for (let x = 14 + r() * 20; !band && x < env.W; x += 34 + r() * 26) {
+    for (let k = 0; k < 3; k++) {
+      c.fillStyle = k ? '#C8102E' : '#8E0B21';
+      c.beginPath();
+      c.arc(x + (k - 1) * 2.4, yAt(x) - 1.5 + (k === 1 ? -1.6 : 0), 1.7, 0, TAU);
+      c.fill();
+    }
+  }
+  const bw = clamp((env.room || 21) * 0.6, 12, 18);
+  for (let i = 0; i <= sw.n; i++) {
+    c.save();
+    c.translate(i * sw.w, pad - 1);
+    if (!paintBow(c, bw)) bow(c, 0, 0);
+    c.restore();
+  }
+  return { canvas: cv, H, pad, key: stripKey(env, sw) };
+}
+
+// the strip is drawn again when the screen changes and once the pictures load
+function stripKey(env, sw) {
+  return env.W + 'x' + env.top + 'x' + sw.depth + 'x' + (env.room || 21) + (painted('garland') ? 'g' : '') + (painted('bow') ? 'b' : '');
+}
 function lights(env, colors) {
-  let t = 0;
+  let t = 0, strip = null;
   // the pictures are these six bulbs, in this order
   const painted = colors.length === 6;
   return {
     step(dt) { t += dt; },
     draw(ctx) {
-      drawString(ctx, env, '#0f2a16', 1.6);
-      const gap = 22;
-      const chase = Math.floor(t / 7) % 3 === 2;
-      for (let i = 0, x = gap / 2; x < env.W; i++, x += gap) {
-        const y = sagY(env, x) + 0.5;
-        const c = colors[i % colors.length];
-        const tw = chase ? (Math.floor(t * 4) % 3 === i % 3 ? 1 : 0.25) : 0.6 + 0.4 * Math.sin(t * 2.1 + i * 1.9);
-        if (painted) {
-          glow(ctx, x, y + 8.5, 13, c, 0.8 * tw);
-          ctx.globalAlpha = 0.72 + 0.28 * tw;
-          ctx.save();
-          ctx.translate(x, y - 0.5);
-          const done = paintBulb(ctx, i % 6, BULB_H);
-          ctx.restore();
-          if (done) continue;
-        }
-        glow(ctx, x, y + 6, 12, c, 0.75 * tw);
-        ctx.globalAlpha = 0.55 + 0.45 * tw;
-        ctx.fillStyle = c;
-        ctx.beginPath();
-        ctx.ellipse(x, y + 6, 3, 4.3, 0, 0, TAU);
-        ctx.fill();
+      const sw = swag(env);
+      const key = stripKey(env, sw);
+      if (!strip || strip.key !== key) strip = garlandStrip(env, sw) || { key };
+      if (strip.canvas) {
+        ctx.globalAlpha = 1;
+        ctx.drawImage(strip.canvas, 0, sw.y0 - strip.pad, env.W, strip.H);
+      } else {
         ctx.globalAlpha = 0.9;
-        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.strokeStyle = '#14602B';
+        ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.ellipse(x - 0.9, y + 4.8, 0.8, 1.4, 0, 0, TAU);
-        ctx.fill();
-        ctx.fillStyle = '#1c3322';
-        ctx.fillRect(x - 2, y, 4, 2.8);
+        for (let x = 0; x <= env.W + 3; x += 3) { if (x) ctx.lineTo(x, sw.y(x)); else ctx.moveTo(x, sw.y(x)); }
+        ctx.stroke();
+      }
+      const h = bulbSize(env);
+      // a few bulbs on each arch, between its hooks
+      const per = Math.max(2, Math.round(sw.w / (h * 1.1 + 6)));
+      const chase = Math.floor(t / 7) % 3 === 2;
+      for (let i = 0, a = 0; a < sw.n; a++) {
+        for (let j = 1; j < per; j++, i++) {
+          const x = a * sw.w + (sw.w * j) / per;
+          const y = sw.y(x) - 1;
+          const c = colors[i % colors.length];
+          const tw = chase ? (Math.floor(t * 4) % 3 === i % 3 ? 1 : 0.25) : 0.6 + 0.4 * Math.sin(t * 2.1 + i * 1.9);
+          glow(ctx, x, y + h * 0.68, h * 1.05, c, 0.8 * tw);
+          if (painted) {
+            ctx.globalAlpha = 0.75 + 0.25 * tw;
+            ctx.save();
+            ctx.translate(x, y - h * 0.06);
+            const done = paintBulb(ctx, i % 6, h);
+            ctx.restore();
+            if (done) continue;
+          }
+          const k = h / 12.5;                              // the drawn bulb, at the same size
+          ctx.globalAlpha = 0.55 + 0.45 * tw;
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.ellipse(x, y + 6 * k, 3 * k, 4.3 * k, 0, 0, TAU);
+          ctx.fill();
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = 'rgba(255,255,255,0.7)';
+          ctx.beginPath();
+          ctx.ellipse(x - 0.9 * k, y + 4.8 * k, 0.8 * k, 1.4 * k, 0, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#1c3322';
+          ctx.fillRect(x - 2 * k, y, 4 * k, 2.8 * k);
+        }
       }
       ctx.globalAlpha = 1;
     },
@@ -423,7 +555,7 @@ function garland(env, kind, colors) {
           ctx.lineTo(0, 4);
           ctx.stroke();
           ctx.translate(0, 9);
-          heart(ctx, 11);
+          if (!paintHeart(ctx, 12, (i * 0.137) % 1)) heart(ctx, 11);
         } else {
           // a curly streamer
           ctx.strokeStyle = c;
@@ -447,6 +579,9 @@ function garland(env, kind, colors) {
 // ── things that drift down (or up) ─────────────────────────────────────────
 // onLand(p) lets a scene keep what falls: Christmas piles its snow.
 function drifting(env, cfg) {
+  // where pieces land and leave: the footer, or (cfg.base) lower, the snow
+  // bank's foot at the bottom of the screen
+  const base = () => (cfg.base ? cfg.base() : env.ground);
   const make = (anywhere) => {
     const p = {
       s: rnd(cfg.size[0], cfg.size[1]),
@@ -458,7 +593,7 @@ function drifting(env, cfg) {
     };
     if (cfg.big && Math.random() < cfg.big[0]) p.s = rnd(cfg.big[1], cfg.big[2]);
     const pad = p.s + 20;
-    p.y = anywhere ? rnd(env.top, env.ground) : (cfg.rise ? env.ground + pad : env.top - pad);
+    p.y = anywhere ? rnd(env.top, base()) : (cfg.rise ? env.ground + pad : env.top - pad);
     return p;
   };
   const n = Math.round(clamp((env.W * env.H) / cfg.area, cfg.min, cfg.max));
@@ -472,9 +607,9 @@ function drifting(env, cfg) {
         p.x += Math.cos(p.phase) * p.amp * dt;
         p.rot += p.vrot * dt;
         const pad = p.s + 24;
-        const floor = env.ground - (cfg.floor ? cfg.floor(p.x) : 0);
+        const floor = base() - (cfg.floor ? cfg.floor(p.x) : 0);
         if (!cfg.rise && cfg.onLand && p.y >= floor - p.s * 0.3) { cfg.onLand(p); ps[i] = make(false); continue; }
-        if (p.y > env.ground + pad || p.y < env.top - pad * 2 || p.x < -pad * 2 || p.x > env.W + pad * 2) ps[i] = make(false);
+        if (p.y > base() + pad || p.y < env.top - pad * 2 || p.x < -pad * 2 || p.x > env.W + pad * 2) ps[i] = make(false);
       }
     },
     draw(ctx) {
@@ -490,8 +625,12 @@ function drifting(env, cfg) {
   };
 }
 
-// Snow piling up along the bottom; once it's deep it melts away and starts again
-function snowPile(env, max = 44) {
+// Snow piling up from the bottom of the screen, over the footer until it is
+// buried; then it melts away and starts again
+function snowPile(env) {
+  const base = () => env.H;
+  // deep enough to bury the footer, and a little more
+  const limit = () => Math.max(30, env.H - env.ground) + 18;
   const STEP = 4;
   let cols = [], melting = false;
   const ensure = () => {
@@ -515,7 +654,7 @@ function snowPile(env, max = 44) {
   // the flakes that have landed sit on the bank, glinting, until they settle into it
   let rest = [];
   return {
-    add, level,
+    add, level, base,
     rest(p) { rest.push({ x: p.x, s: Math.min(p.s, 7.5), color: p.color, seed: p.extra, life: 1, tw: rnd(0, TAU) }); if (rest.length > 280) rest.shift(); },
     resting: () => rest.length,
     depth: () => cols.reduce((m, v) => Math.max(m, v), 0),
@@ -527,7 +666,7 @@ function snowPile(env, max = 44) {
       for (let i = 1; i < cols.length - 1; i++) cols[i] += (cols[i - 1] + cols[i + 1] - 2 * cols[i]) * k * 0.5;
       let mx = 0;
       for (const v of cols) if (v > mx) mx = v;
-      if (!melting && mx > max) melting = true;
+      if (!melting && mx > limit()) melting = true;
       if (melting) {
         const f = Math.exp(-dt * 0.5);   // about six seconds to melt
         for (let i = 0; i < cols.length; i++) cols[i] *= f;
@@ -535,7 +674,7 @@ function snowPile(env, max = 44) {
       }
     },
     draw(ctx) {
-      const g = env.ground;
+      const g = base(), max = limit();
       ctx.globalAlpha = 0.96;
       ctx.beginPath();
       ctx.moveTo(-2, g + 2);
@@ -869,6 +1008,16 @@ function witch(ctx, s, t) {
 }
 
 function gulls(ctx, s, t) {
+  // 3.9.12: painted gulls, flapping, in the same V
+  if (painted('gull')) {
+    for (const [dx, dy, ph] of [[0, 0, 0], [-s * 0.9, s * 0.3, 1.3], [-s * 1.6, -s * 0.2, 2.1]]) {
+      ctx.save();
+      ctx.translate(dx, dy);
+      paintGull(ctx, s * 1.7, Math.sin(t * 7 + ph));
+      ctx.restore();
+    }
+    return;
+  }
   ctx.strokeStyle = 'rgba(255,255,255,0.9)';
   ctx.lineWidth = Math.max(1.4, s * 0.06);
   ctx.lineCap = 'round';
@@ -1328,12 +1477,22 @@ function beach(env, colors) {
         if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y);
       }
       ctx.stroke();
+      // starfish and shells washed up along the edges
+      ctx.globalAlpha = 1;
+      standAt(env, [['f', 0.04, 0], ['s', 0.1, 0], ['s', 0.17, 1], ['s', 0.83, 2], ['f', 0.9, 1], ['s', 0.96, 1]],
+                   [['f', 0.06, 0], ['s', 0.15, 0], ['s', 0.85, 2], ['f', 0.94, 1]]).forEach(([kind, fx, i]) => {
+        ctx.save();
+        ctx.translate(env.W * fx, env.ground + 2);
+        if (kind === 'f') paintStarfish(ctx, i, 26); else paintShell(ctx, i, 22);
+        ctx.restore();
+      });
       const r = 13, h = Math.abs(Math.sin(ball.phase)) * 46;
       const bx = ball.x, by = env.ground - 18 - r - h;
       ctx.save();
       ctx.translate(bx, by);
       ctx.rotate(ball.x / r);
       ctx.globalAlpha = 1;
+      if (paintBall(ctx, r * 2.1)) { ctx.restore(); ctx.globalAlpha = 1; return; }
       ['#FF3B3B', '#FFFFFF', '#FFD23F', '#FFFFFF', '#3B82F6', '#FFFFFF'].forEach((c, i) => {
         ctx.fillStyle = c;
         ctx.beginPath();
@@ -1354,6 +1513,20 @@ function palms(env) {
   return {
     step(dt) { t += dt; },
     draw(ctx) {
+      // 3.9.12: two painted palms on the footer at the edges, leaning out
+      if (painted('palms')) {
+        const h = clamp(env.H * 0.2, 110, 200);
+        for (const side of [0, 1]) {
+          ctx.save();
+          ctx.translate(side ? env.W - 8 : 8, env.ground + 2);
+          ctx.rotate(Math.sin(t * 0.7 + side * 1.7) * 0.02);
+          ctx.globalAlpha = 0.95;
+          paintPalm(ctx, side, h);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+        return;
+      }
       for (const side of [0, 1]) {
         const ox = side ? env.W + 6 : -6, oy = env.top - 4, dir = side ? -1 : 1;
         for (let f = 0; f < 5; f++) {
@@ -1384,6 +1557,482 @@ function palms(env) {
             ctx.stroke();
           }
         }
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+// ── the worldwide holidays (3.9.11) ────────────────────────────────────────
+// Things standing on the footer at these places across the screen
+const standAt = (env, wide, narrow) => (env.W > 700 ? wide : narrow);
+
+// A flame on the origin (its foot), h tall, leaning with the flicker
+function flame(ctx, h, flick, lean = 0) {
+  ctx.save();
+  ctx.rotate(lean * 0.12);
+  const k = 0.85 + 0.15 * flick;
+  ctx.fillStyle = '#FF8A1E';
+  ctx.beginPath();
+  ctx.moveTo(0, -h * k);
+  ctx.bezierCurveTo(h * 0.34, -h * 0.5, h * 0.3, 0, 0, 0);
+  ctx.bezierCurveTo(-h * 0.3, 0, -h * 0.34, -h * 0.5, 0, -h * k);
+  ctx.fill();
+  ctx.fillStyle = '#FFE38A';
+  ctx.beginPath();
+  ctx.moveTo(0, -h * k * 0.7);
+  ctx.bezierCurveTo(h * 0.17, -h * 0.35, h * 0.15, -h * 0.04, 0, -h * 0.04);
+  ctx.bezierCurveTo(-h * 0.15, -h * 0.04, -h * 0.17, -h * 0.35, 0, -h * k * 0.7);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Lunar New Year: a gold coin with a square hole, and a red envelope
+function holeCoin(ctx, s, flip) {
+  ctx.save();
+  ctx.scale(Math.max(0.15, Math.abs(flip)), 1);
+  ctx.fillStyle = '#A8740A';
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.5, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#FFCF3A';
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.42, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#7A4F00';
+  ctx.fillRect(-s * 0.11, -s * 0.11, s * 0.22, s * 0.22);
+  ctx.restore();
+}
+function envelope(ctx, s) {
+  const w = s * 0.64, h = s;
+  ctx.fillStyle = '#C8102E';
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.fillStyle = '#A50E24';
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, -h / 2);
+  ctx.lineTo(0, -h * 0.18);
+  ctx.lineTo(w / 2, -h / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#FFC83D';
+  ctx.beginPath();
+  ctx.arc(0, -h * 0.14, s * 0.1, 0, TAU);
+  ctx.fill();
+}
+
+// Red lanterns hanging from a cord under the header, each swaying a little,
+// sized to the room above the cards' titles like the Christmas lights
+function lanterns(env) {
+  let t = 0;
+  return {
+    step(dt) { t += dt; },
+    draw(ctx) {
+      drawString(ctx, env, 'rgba(200,16,46,0.85)', 1.3);
+      // as long as the room allows where the cord sags lowest
+      const h = clamp((env.room || 21) - 4 - SAG, 12, 30);
+      const n = Math.max(3, Math.round(env.W / clamp(env.W / 6, 64, 120)));
+      for (let i = 0; i < n; i++) {
+        const x = (env.W * (i + 0.5)) / n, y = sagY(env, x);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.sin(t * 1.3 + i * 1.7) * 0.07);
+        glow(ctx, 0, h * 0.42, h * 0.75, '#FF4A2E', 0.38 + 0.08 * Math.sin(t * 2 + i));
+        ctx.globalAlpha = 1;
+        if (!paintLantern(ctx, i % 3, h)) {
+          const bw = h * 0.36, top = h * 0.12, bh = h * 0.52;
+          ctx.strokeStyle = '#C9A227';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, top);
+          ctx.stroke();
+          ctx.fillStyle = '#C9A227';
+          ctx.fillRect(-bw * 0.45, top - h * 0.03, bw * 0.9, h * 0.07);
+          ctx.fillRect(-bw * 0.45, top + bh - h * 0.03, bw * 0.9, h * 0.07);
+          ctx.fillStyle = '#D7192C';
+          ctx.beginPath();
+          ctx.ellipse(0, top + bh / 2, bw, bh / 2, 0, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(110,0,12,0.5)';
+          ctx.lineWidth = Math.max(0.7, h * 0.03);
+          for (const k of [-0.55, 0, 0.55]) {
+            ctx.beginPath();
+            ctx.moveTo(k * bw * 0.6, top + h * 0.02);
+            ctx.quadraticCurveTo(k * bw * 1.35, top + bh / 2, k * bw * 0.6, top + bh - h * 0.02);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = '#FFC83D';
+          ctx.lineWidth = 1;
+          for (const dx of [-1.2, 0, 1.2]) {
+            ctx.beginPath();
+            ctx.moveTo(dx * h * 0.03, top + bh + h * 0.04);
+            ctx.lineTo(dx * h * 0.05, h);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+// Bitcoin Pizza Day: a slice of pepperoni, and an orange coin with a ₿
+function pizzaSlice(ctx, s) {
+  ctx.fillStyle = '#D98B2B';
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.42, -s * 0.34);
+  ctx.quadraticCurveTo(0, -s * 0.52, s * 0.42, -s * 0.34);
+  ctx.lineTo(0, s * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#FFD45A';
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.34, -s * 0.27);
+  ctx.quadraticCurveTo(0, -s * 0.38, s * 0.34, -s * 0.27);
+  ctx.lineTo(0, s * 0.44);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#C8331F';
+  for (const [x, y] of [[-0.14, -0.14], [0.14, -0.12], [0, 0.1]]) {
+    ctx.beginPath();
+    ctx.arc(x * s, y * s, s * 0.075, 0, TAU);
+    ctx.fill();
+  }
+}
+function btcCoin(ctx, s, flip) {
+  ctx.save();
+  ctx.scale(Math.max(0.15, Math.abs(flip)), 1);
+  ctx.fillStyle = '#B85F00';
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.5, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#F7931A';
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.43, 0, TAU);
+  ctx.fill();
+  if (Math.abs(flip) > 0.35) {
+    // the ₿: a B leaning a little, two short strokes through its top and bottom
+    ctx.rotate(0.24);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = Math.max(1, s * 0.075);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.1, -s * 0.2);
+    ctx.lineTo(-s * 0.1, s * 0.2);
+    ctx.moveTo(-s * 0.12, -s * 0.2);
+    ctx.lineTo(s * 0.04, -s * 0.2);
+    ctx.arc(s * 0.04, -s * 0.1, s * 0.1, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(-s * 0.1, 0);
+    ctx.moveTo(-s * 0.1, 0);
+    ctx.lineTo(s * 0.06, 0);
+    ctx.arc(s * 0.06, s * 0.1, s * 0.1, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(-s * 0.12, s * 0.2);
+    for (const dx of [-0.04, 0.04]) {
+      ctx.moveTo(dx * s, -s * 0.28);
+      ctx.lineTo(dx * s, -s * 0.2);
+      ctx.moveTo(dx * s, s * 0.2);
+      ctx.lineTo(dx * s, s * 0.28);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Diwali: a string of marigolds draped in arches under the header, with a
+// short string hanging from each hook
+function toran(env) {
+  let t = 0;
+  return {
+    step(dt) { t += dt; },
+    draw(ctx) {
+      const sw = swag(env);
+      const r = clamp((env.room || 21) * 0.2, 3.4, 6);
+      const ball = (x, y, i) => {
+        ctx.fillStyle = i % 3 === 2 ? '#FFC20E' : '#FF8C00';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(160,60,0,0.35)';
+        ctx.beginPath();
+        ctx.arc(x + r * 0.2, y + r * 0.25, r * 0.45, 0, TAU);
+        ctx.fill();
+      };
+      ctx.globalAlpha = 1;
+      if (painted('toran')) {
+        for (let a = 0; a < sw.n; a++) {
+          ctx.save();
+          ctx.translate((a + 0.5) * sw.w, sw.y0 - 2);
+          paintToran(ctx, sw.w * 1.05);
+          ctx.restore();
+        }
+        return;
+      }
+      for (let i = 0, x = 0; x <= env.W + r; i++, x += r * 1.55) ball(x, sw.y(x), i);
+      // the strings from the hooks end, leaf and all, short of the cards' titles
+      const drops = clamp(Math.floor(((env.room || 21) + 3 - r * 2.7) / (r * 1.7)), 1, 3);
+      for (let a = 0; a <= sw.n; a++) {
+        const x = a * sw.w, sway = Math.sin(t * 1.4 + a) * 1.5;
+        for (let k = 1; k <= drops; k++) ball(x + (sway * k) / drops, sw.y0 + k * r * 1.7, k + a);
+        ctx.fillStyle = '#2E8B3A';
+        ctx.beginPath();
+        ctx.ellipse(x + sway, sw.y0 + drops * r * 1.7 + r * 1.6, r * 0.55, r * 1.1, 0, 0, TAU);
+        ctx.fill();
+      }
+    },
+  };
+}
+
+// Diwali lamps along the footer, each on a rangoli, their flames flickering
+function diyas(env) {
+  let t = 0;
+  const flick = [1, 1, 1, 1, 1, 1];
+  return {
+    step(dt) {
+      t += dt;
+      for (let i = 0; i < flick.length; i++) flick[i] = clamp(flick[i] + rnd(-1, 1) * dt * 7, 0.5, 1);
+    },
+    draw(ctx) {
+      standAt(env, [0.06, 0.28, 0.5, 0.72, 0.94], [0.08, 0.5, 0.92]).forEach((fx, i) => {
+        const w = env.W > 700 ? 40 : 32;
+        const x = env.W * fx, y = env.ground, f = flick[i % flick.length];
+        // the rangoli under it, lying on the ground
+        ctx.save();
+        ctx.translate(x, y - 1);
+        ctx.scale(1, 0.3);
+        ctx.globalAlpha = 0.9;
+        if (!paintRangoli(ctx, i % 2, w * 2.1)) {
+          for (const [rr, c] of [[1.0, '#FF8C00'], [0.78, '#FFD166'], [0.56, '#E8202A'], [0.34, '#3B7BFF'], [0.14, '#FFFFFF']]) {
+            ctx.fillStyle = c;
+            ctx.beginPath();
+            for (let k = 0; k < 12; k++) {
+              const a = (k / 12) * TAU;
+              ctx.moveTo(Math.cos(a) * w * rr, Math.sin(a) * w * rr);
+              ctx.arc(Math.cos(a) * w * rr * 0.86, Math.sin(a) * w * rr * 0.86, w * rr * 0.14, a, a + TAU);
+            }
+            ctx.arc(0, 0, w * rr * 0.86, 0, TAU);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        glow(ctx, x + w * 0.3, y - w * 0.55, w * 0.95, '#FFB020', 0.42 * f);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = 1;
+        if (paintDiya(ctx, i % 4, w)) {
+          // the painted flame breathes with a glow of its own
+          ctx.globalCompositeOperation = 'lighter';
+          glow(ctx, w * 0.3, -w * 0.62, w * 0.3, '#FFD166', 0.3 * f);
+          ctx.globalCompositeOperation = 'source-over';
+        } else {
+          ctx.fillStyle = '#9A4316';
+          ctx.beginPath();
+          ctx.ellipse(0, -w * 0.2, w * 0.5, w * 0.2, 0, 0, Math.PI);
+          ctx.quadraticCurveTo(w * 0.7, -w * 0.24, w * 0.62, -w * 0.3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#5E2A0C';
+          ctx.beginPath();
+          ctx.ellipse(0, -w * 0.2, w * 0.46, w * 0.07, 0, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#FFC83D';
+          for (let k = -2; k <= 2; k++) {
+            ctx.beginPath();
+            ctx.arc(k * w * 0.16, -w * 0.1 + Math.abs(k) * w * 0.012, w * 0.03, 0, TAU);
+            ctx.fill();
+          }
+          ctx.translate(w * 0.56, -w * 0.28);
+          flame(ctx, w * 0.42, f, Math.sin(t * 3 + i));
+        }
+        ctx.restore();
+      });
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+// Día de Muertos: papel picado, cut-paper flags on a string under the header,
+// fluttering; the cut-outs are holes you see the page through
+const picadoCache = new Map();
+function picadoFlag(color, w, h) {
+  if (!hasDom) return null;
+  const key = color + ':' + w + 'x' + h;
+  if (picadoCache.has(key)) return picadoCache.get(key);
+  const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(w * dpr);
+  cv.height = Math.ceil(h * dpr);
+  const c = cv.getContext && cv.getContext('2d');
+  if (!c) { picadoCache.set(key, null); return null; }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(w, 0);
+  c.lineTo(w, h * 0.86);
+  const teeth = 4;
+  for (let k = teeth; k >= 0; k--) c.lineTo((w * k) / teeth, k % 2 ? h : h * 0.86);
+  c.closePath();
+  c.fill();
+  c.globalCompositeOperation = 'destination-out';
+  const cx = w / 2, cy = h * 0.44, pr = Math.min(w, h) * 0.13;
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU;
+    c.beginPath();
+    c.ellipse(cx + Math.cos(a) * pr * 1.25, cy + Math.sin(a) * pr * 1.25, pr * 0.55, pr * 0.32, a, 0, TAU);
+    c.fill();
+  }
+  c.beginPath();
+  c.arc(cx, cy, pr * 0.45, 0, TAU);
+  c.fill();
+  for (const [fx, fy] of [[0.18, 0.14], [0.82, 0.14], [0.18, 0.74], [0.82, 0.74]]) {
+    c.beginPath();
+    c.moveTo(w * fx, h * fy - pr * 0.5);
+    c.lineTo(w * fx + pr * 0.35, h * fy);
+    c.lineTo(w * fx, h * fy + pr * 0.5);
+    c.lineTo(w * fx - pr * 0.35, h * fy);
+    c.closePath();
+    c.fill();
+  }
+  picadoCache.set(key, cv);
+  return cv;
+}
+function picado(env) {
+  let t = 0;
+  const colors = ['#FF3FA4', '#9B5CFF', '#FF9E1B', '#2EC4FF', '#FFD166'];
+  return {
+    step(dt) { t += dt; },
+    draw(ctx) {
+      drawString(ctx, env, 'rgba(255,255,255,0.7)', 1);
+      const h = clamp((env.room || 21) - 4 - SAG, 12, 28), w = Math.round(h * 0.78);
+      const gap = w + 4;
+      for (let i = 0, x = gap / 2; x < env.W; i++, x += gap) {
+        const y = sagY(env, x);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.sin(t * 1.7 + i * 0.8) * 0.06);
+        ctx.transform(1, 0, Math.sin(t * 2.3 + i * 1.3) * 0.12, 1, 0, 0);
+        ctx.globalAlpha = 0.95;
+        if (!paintPicado(ctx, i % 4, h)) {
+          const f = picadoFlag(colors[i % colors.length], w, h);
+          if (f) ctx.drawImage(f, -w / 2, 0, w, h);
+          else {
+            ctx.fillStyle = colors[i % colors.length];
+            ctx.beginPath();
+            ctx.moveTo(-w / 2, 0);
+            ctx.lineTo(w / 2, 0);
+            ctx.lineTo(w / 2, h);
+            ctx.lineTo(-w / 2, h);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+// a marigold flower head, and one of its petals
+function marigold(ctx, s, color) {
+  for (const [rr, c] of [[0.5, '#E86A00'], [0.38, color], [0.24, '#FFB000']]) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * TAU;
+      ctx.moveTo(0, 0);
+      ctx.arc(Math.cos(a) * s * rr * 0.6, Math.sin(a) * s * rr * 0.6, s * rr * 0.42, 0, TAU);
+    }
+    ctx.fill();
+  }
+}
+function petal(ctx, s, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, s * 0.5, s * 0.3, 0, 0, TAU);
+  ctx.fill();
+}
+
+// candles and sugar skulls along the footer, an ofrenda on each side
+function ofrenda(env) {
+  let t = 0;
+  const flick = [1, 1, 1, 1];
+  const skull = (ctx, w) => {
+    ctx.fillStyle = '#FFF7EE';
+    ctx.beginPath();
+    ctx.arc(0, -w * 0.6, w * 0.42, 0, TAU);
+    ctx.fill();
+    ctx.fillRect(-w * 0.24, -w * 0.36, w * 0.48, w * 0.3);
+    for (const [dx, c] of [[-0.17, '#2EC4FF'], [0.17, '#FF3FA4']]) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(dx * w, -w * 0.58, w * 0.12, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#1C0F22';
+      ctx.beginPath();
+      ctx.arc(dx * w, -w * 0.58, w * 0.06, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#FF9E1B';
+    ctx.beginPath();
+    ctx.arc(0, -w * 0.86, w * 0.06, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#1C0F22';
+    ctx.lineWidth = Math.max(0.8, w * 0.03);
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.18, -w * 0.2);
+    ctx.quadraticCurveTo(0, -w * 0.12, w * 0.18, -w * 0.2);
+    for (let k = -2; k <= 2; k++) {
+      ctx.moveTo(k * w * 0.07, -w * 0.22);
+      ctx.lineTo(k * w * 0.07, -w * 0.13);
+    }
+    ctx.stroke();
+  };
+  return {
+    step(dt) {
+      t += dt;
+      for (let i = 0; i < flick.length; i++) flick[i] = clamp(flick[i] + rnd(-1, 1) * dt * 7, 0.5, 1);
+    },
+    draw(ctx) {
+      const wide = env.W > 700;
+      const k = wide ? 1 : 0.85;
+      const set = wide ? [['c', 0.035], ['s', 0.085], ['c', 0.13], ['c', 0.87], ['s', 0.915], ['c', 0.965]]
+                       : [['c', 0.05], ['s', 0.13], ['s', 0.87], ['c', 0.95]];
+      let ci = 0, si = 0;
+      for (const [kind, fx] of set) {
+        const x = env.W * fx, y = env.ground;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = 1;
+        if (kind === 'c') {
+          const h = 30 * k * (ci % 2 ? 0.8 : 1), f = flick[ci % flick.length];
+          glow(ctx, 0, -h - h * 0.2, h * 0.7, '#FFB347', 0.4 * f);
+          ctx.globalAlpha = 1;
+          if (!paintCandle(ctx, ci % 2, h * 1.35)) {
+            const w = h * 0.36;
+            ctx.fillStyle = '#F4E9D8';
+            ctx.fillRect(-w / 2, -h, w, h);
+            ctx.fillStyle = '#FFFDF7';
+            ctx.beginPath();
+            ctx.ellipse(0, -h, w / 2, w * 0.16, 0, 0, TAU);
+            ctx.fill();
+            ctx.strokeStyle = '#3B2A1E';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, -h);
+            ctx.lineTo(0, -h - 3);
+            ctx.stroke();
+            ctx.translate(0, -h - 2);
+            flame(ctx, h * 0.38, f, Math.sin(t * 3 + ci));
+          }
+          ci++;
+        } else {
+          const w = 34 * k;
+          if (!paintSkull(ctx, si % 2, w)) skull(ctx, w);
+          si++;
+        }
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
     },
@@ -1421,22 +2070,29 @@ export const SCENES = {
     return scene(
       garland(env, 'hearts', ['#FF2E57', '#FFFFFF', '#FF6FB5']),
       drifting(env, { area: 16000, min: 10, max: 44, size: [11, 22], speed: [16, 38], sway: [8, 20], rise: true, upright: true,
-                      spin: 0.4, alpha: [0.4, 0.7], shape: (ctx, p) => { ctx.fillStyle = p.color; heart(ctx, p.s); } }),
+                      spin: 0.4, alpha: [0.5, 0.8],
+                      shape: (ctx, p) => { if (!paintHeart(ctx, p.s, p.extra)) { ctx.fillStyle = p.color; heart(ctx, p.s); } } }),
       drifting(env, { area: 30000, min: 6, max: 24, size: [5, 8], speed: [6, 14], sway: [4, 10], rise: true, colors: ['#FFFFFF', '#FFC2DC'],
                       spin: 1, alpha: [0.3, 0.8], shape: (ctx, p) => { ctx.fillStyle = p.color; star(ctx, p.s / 2, 4, 0.35); } }),
     );
   },
   stpatricks(env) {
-    const pile = heap(env, { max: 38, most: 420, bump: 0.34, spread: 0.8, draw: (ctx, it) => shamrock(ctx, it.s, it.color) });
+    const pile = heap(env, { max: 38, most: 420, bump: 0.34, spread: 0.8,
+                             draw: (ctx, it) => paintShamrock(ctx, it.s, it.extra) || shamrock(ctx, it.s, it.color) });
     // a coin lands flat: seen from the side, a gold sliver
-    const coinDown = (ctx, it) => { ctx.rotate(-it.rot + Math.PI / 2 + (it.extra - 0.5) * 0.5); goldCoin(ctx, it.s, 0.42); };
+    const coinDown = (ctx, it) => {
+      ctx.rotate(-it.rot + Math.PI / 2 + (it.extra - 0.5) * 0.5);
+      if (!paintCoin(ctx, it.s, 0)) goldCoin(ctx, it.s, 0.42);
+    };
     return scene(
       rainbowGold(env),
       drifting(env, { area: 20000, min: 9, max: 34, size: [12, 20], speed: [18, 40], sway: [10, 24],
-                      spin: 0.8, alpha: [0.45, 0.75], colors: env.colors.filter((c) => c !== '#FFD700'), shape: (ctx, p) => shamrock(ctx, p.s, p.color),
+                      spin: 0.8, alpha: [0.6, 0.85], colors: env.colors.filter((c) => c !== '#FFD700'),
+                      shape: (ctx, p) => paintShamrock(ctx, p.s, p.extra) || shamrock(ctx, p.s, p.color),
                       floor: pile.level, onLand: (p) => pile.add(p) }),
       drifting(env, { area: 70000, min: 3, max: 12, size: [10, 14], speed: [40, 70], sway: [4, 10],
-                      spin: 0, alpha: [0.85, 1], shape: (ctx, p) => goldCoin(ctx, p.s, Math.cos(p.phase * 4)),
+                      spin: 0, alpha: [0.85, 1],
+                      shape: (ctx, p) => paintCoin(ctx, p.s, Math.cos(p.phase * 4)) || goldCoin(ctx, p.s, Math.cos(p.phase * 4)),
                       floor: pile.level, onLand: (p) => pile.add(p, coinDown) }),
       pile,
       visitor(env, { every: [18, 30], speed: 38, ground: true, size: () => rnd(50, 56), firstIn: 1.5,
@@ -1452,15 +2108,18 @@ export const SCENES = {
                       floor: pile.level, onLand: (p) => pile.add(p) }),
       pile,
       flowers(env, env.colors),
-      visitor(env, { every: [16, 26], speed: 70, ground: true, size: () => rnd(30, 38), draw: bunny, firstIn: 1.5 }),
+      visitor(env, { every: [16, 26], speed: 42, ground: true, size: () => rnd(48, 54), firstIn: 1.5,
+                     draw: (ctx, s, t) => paintBunny(ctx, s, t) || bunny(ctx, s * 0.7, t) }),
     );
   },
   memorial(env) {
-    const poppies = heap(env, { max: 36, most: 340, bump: 0.4, spread: 0.8, draw: (ctx, it) => poppy(ctx, it.s, it.color, it.extra < 0.55) });
+    const poppies = heap(env, { max: 36, most: 340, bump: 0.4, spread: 0.8,
+                                draw: (ctx, it) => paintPoppy(ctx, it.s, it.extra) || poppy(ctx, it.s, it.color, it.extra < 0.55) });
     return scene(
       garland(env, 'pennants', ['#E0283F', '#FFFFFF', '#2F5BD3']),
       drifting(env, { area: 22000, min: 9, max: 32, size: [13, 22], speed: [14, 30], sway: [10, 24], colors: ['#E0283F', '#C81E33', '#B91C1C'],
-                      spin: 1.0, alpha: [0.55, 0.85], shape: (ctx, p) => poppy(ctx, p.s, p.color, p.extra < 0.55),
+                      spin: 1.0, alpha: [0.7, 0.95],
+                      shape: (ctx, p) => paintPoppy(ctx, p.s, p.extra) || poppy(ctx, p.s, p.color, p.extra < 0.55),
                       floor: poppies.level, onLand: (p) => poppies.add(p) }),
       poppies,
       drifting(env, { area: 40000, min: 5, max: 18, size: [5, 9], speed: [8, 16], sway: [4, 10], colors: ['#FFFFFF'],
@@ -1517,7 +2176,8 @@ export const SCENES = {
       drifting(env, { area: 7000, min: 22, max: 110, size: [1.8, 4.8], big: [0.18, 8, 13], speed: [18, 52], sway: [10, 28],
                       spin: 0.4, alpha: [0.55, 0.95], colors: env.colors, shape: (ctx, p) => flakeArt(ctx, p.s, p.color, p.extra),
                       // each flake adds a little: about three minutes to a deep bank
-                      floor: pile.level, onLand: (p) => { pile.add(p.x, Math.min(2, p.s * 0.37), p.s * 4); pile.rest(p); } }),
+                      base: pile.base, floor: pile.level,
+                      onLand: (p) => { pile.add(p.x, Math.min(2, p.s * 0.37), p.s * 4); pile.rest(p); } }),
       pile,
     );
   },
@@ -1528,11 +2188,13 @@ export const SCENES = {
     );
   },
   tropical(env) {
-    const pile = heap(env, { max: 36, most: 280, bump: 0.38, spread: 0.85, draw: (ctx, it) => hibiscus(ctx, it.s, it.color) });
+    const pile = heap(env, { max: 36, most: 280, bump: 0.38, spread: 0.85,
+                             draw: (ctx, it) => paintHibiscus(ctx, it.s, it.extra) || hibiscus(ctx, it.s, it.color) });
     return scene(
       palms(env),
       drifting(env, { area: 24000, min: 8, max: 28, size: [14, 22], speed: [14, 30], sway: [10, 26],
-                      spin: 0.7, alpha: [0.6, 0.9], shape: (ctx, p) => hibiscus(ctx, p.s, p.color),
+                      spin: 0.7, alpha: [0.75, 0.95],
+                      shape: (ctx, p) => paintHibiscus(ctx, p.s, p.extra) || hibiscus(ctx, p.s, p.color),
                       floor: pile.level, onLand: (p) => pile.add(p) }),
       pile,
     );
@@ -1540,16 +2202,110 @@ export const SCENES = {
   fireflies(env) {
     return scene(grass(env), fireflies(env, env.colors));
   },
+  // 3.9.11, the worldwide calendar
+  lunarnewyear(env) {
+    // a coin lands flat: seen from the side, a gold sliver
+    const coinDown = (ctx, it) => {
+      ctx.rotate(-it.rot + Math.PI / 2 + (it.extra - 0.5) * 0.5);
+      if (!paintHoleCoin(ctx, it.s, 0.42)) holeCoin(ctx, it.s, 0.42);
+    };
+    const pile = heap(env, { max: 36, most: 420, bump: 0.36, spread: 0.8,
+                             draw: (ctx, it) => paintEnvelope(ctx, it.s, it.extra) || envelope(ctx, it.s),
+                             lie: (p) => (p.extra < 0.5 ? 1 : -1) * (Math.PI / 2 + rnd(-0.3, 0.3)) });
+    return scene(
+      lanterns(env),
+      fireworks(env, ['#FFC83D', '#FF5A36', '#E8202A', '#FFE08A']),
+      drifting(env, { area: 26000, min: 7, max: 26, size: [14, 20], speed: [16, 34], sway: [10, 24],
+                      spin: 0.8, alpha: [0.85, 1], shape: (ctx, p) => paintEnvelope(ctx, p.s, p.extra) || envelope(ctx, p.s),
+                      floor: pile.level, onLand: (p) => pile.add(p) }),
+      drifting(env, { area: 70000, min: 3, max: 12, size: [10, 14], speed: [40, 70], sway: [4, 10],
+                      spin: 0, alpha: [0.85, 1],
+                      shape: (ctx, p) => paintHoleCoin(ctx, p.s, Math.cos(p.phase * 4)) || holeCoin(ctx, p.s, Math.cos(p.phase * 4)),
+                      floor: pile.level, onLand: (p) => pile.add(p, coinDown) }),
+      pile,
+      // the lion dance comes with its painted pictures; until they load, no one walks by
+      visitor(env, { every: [20, 32], speed: 40, ground: true, size: () => rnd(56, 64), firstIn: 1.5,
+                     draw: (ctx, s, t) => { paintLion(ctx, s, t); } }),
+    );
+  },
+  pizzaday(env) {
+    const coinDown = (ctx, it) => { ctx.rotate(-it.rot + Math.PI / 2 + (it.extra - 0.5) * 0.5); btcCoin(ctx, it.s, 0.42); };
+    const pile = heap(env, { max: 38, most: 380, bump: 0.34, spread: 0.8,
+                             draw: (ctx, it) => paintSlice(ctx, it.s, it.extra) || pizzaSlice(ctx, it.s) });
+    return scene(
+      garland(env, 'pennants', ['#F7931A', '#FFFFFF', '#E2412B']),
+      drifting(env, { area: 22000, min: 8, max: 30, size: [16, 24], speed: [18, 40], sway: [8, 22],
+                      spin: 1.1, alpha: [0.85, 1], shape: (ctx, p) => paintSlice(ctx, p.s, p.extra) || pizzaSlice(ctx, p.s),
+                      floor: pile.level, onLand: (p) => pile.add(p) }),
+      drifting(env, { area: 60000, min: 3, max: 14, size: [11, 15], speed: [40, 70], sway: [4, 10],
+                      spin: 0, alpha: [0.9, 1], shape: (ctx, p) => btcCoin(ctx, p.s, Math.cos(p.phase * 4)),
+                      floor: pile.level, onLand: (p) => pile.add(p, coinDown) }),
+      pile,
+      visitor(env, { every: [18, 30], speed: 44, ground: true, size: () => rnd(52, 58), firstIn: 1.5,
+                     draw: (ctx, s, t) => { paintPizzaGuy(ctx, s, t); } }),
+    );
+  },
+  diwali(env) {
+    return scene(
+      toran(env),
+      fireworks(env, ['#FFB020', '#FF7A00', '#FFD166', '#E0218A']),
+      drifting(env, { area: 24000, min: 8, max: 34, size: [4, 7], speed: [10, 22], sway: [4, 12], rise: true,
+                      colors: ['#FFD166', '#FFB020', '#FFF3C4'], spin: 1, alpha: [0.35, 0.85],
+                      shape: (ctx, p) => { ctx.fillStyle = p.color; star(ctx, p.s / 2, 4, 0.35); } }),
+      diyas(env),
+    );
+  },
+  muertos(env) {
+    // mostly loose petals, now and then a whole flower
+    const bloom = (ctx, it) => (it.extra < 0.25
+      ? (paintMarigold(ctx, it.s, it.extra) || marigold(ctx, it.s, it.color))
+      : petal(ctx, it.s * 0.5, it.color));
+    const pile = heap(env, { max: 36, most: 520, bump: 0.3, spread: 0.85, draw: bloom });
+    return scene(
+      picado(env),
+      drifting(env, { area: 9000, min: 16, max: 70, size: [8, 16], speed: [16, 34], sway: [10, 26], spin: 2,
+                      colors: ['#FF9E1B', '#FFB000', '#FF7A00', '#FFC83D'], alpha: [0.75, 0.95], shape: bloom,
+                      floor: pile.level, onLand: (p) => pile.add(p) }),
+      pile,
+      ofrenda(env),
+    );
+  },
 };
 
 // The painted pictures each scene uses (holiday-sprites.js)
 const PAINTED = {
-  christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer'],
+  christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer', 'garland', 'bow'],
   thanksgiving: ['leaves', 'turkey'],
   halloween: ['pumpkins', 'bat', 'spider', 'witch'],
-  easter: ['eggs', 'flowers'],
-  stpatricks: ['leprechaun'],
+  easter: ['eggs', 'flowers', 'bunny'],
+  stpatricks: ['leprechaun', 'shamrocks', 'coins'],
+  valentines: ['hearts'],
+  memorial: ['poppies'],
+  tropical: ['palms', 'hibiscus'],
+  beach: ['ball', 'starfish', 'shells', 'gull'],
+  lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lion'],
+  pizzaday: ['slices', 'pizzaguy'],
+  diwali: ['diyas', 'rangoli', 'toran'],
+  muertos: ['picado', 'marigolds', 'candles', 'skulls'],
 };
+
+// How far below the header the first line of the cards (their titles) starts:
+// the room the lights may hang into. Without a page to measure, a tight 21 px.
+function roomBelow(env) {
+  if (!hasDom || !document.createTreeWalker || !document.createRange) return 21;
+  const box = document.querySelector('.ssdesk .pages') || document.querySelector('.ss-carousel') || document.querySelector('main');
+  if (!box) return 21;
+  const walk = document.createTreeWalker(box, 4 /* NodeFilter.SHOW_TEXT */);
+  const range = document.createRange();
+  for (let n = 0; n < 400 && walk.nextNode(); n++) {
+    const node = walk.currentNode;
+    if (!/[A-Za-z0-9]{2}/.test(node.textContent)) continue;      // a title, not an icon such as ≡
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    if (r.height > 0 && r.top > env.top - 2) return clamp(r.top - env.top, 12, 60);
+  }
+  return 21;
+}
 
 // Where the header ends and the footer begins, so lights hang under the
 // header and props stand on the footer
@@ -1564,6 +2320,7 @@ function measure(env) {
     if (r && r.height > 0 && r.bottom > 0) { top = r.bottom; break; }
   }
   env.top = clamp(top, 0, env.H * 0.4);
+  env.room = roomBelow(env);
   // the footer that's on screen (a hidden one measures 0 tall)
   env.ground = env.H;
   for (const f of document.querySelectorAll('footer')) {

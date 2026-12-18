@@ -133,20 +133,22 @@ test('Emerald, Sapphire, Holidays and every holiday have a name in every languag
 
 const at = (y, m, d = 15) => new Date(y, m, d, 12, 0, 0);
 
-test('Holidays shows each holiday for its whole month, from the 1st', () => {
+test('Holidays shows each holiday for its whole month, from the 1st (United States)', () => {
   const want = { 0: 'newyear', 1: 'valentines', 2: 'stpatricks', 3: 'easter', 4: 'memorial', 6: 'july4',
                  8: 'laborday', 9: 'halloween', 10: 'thanksgiving', 11: 'christmas' };
+  globalThis.localStorage = storage({ [HOL.LS_HOLIDAY_REGION]: 'us' });
   for (const [m, id] of Object.entries(want)) {
     for (const day of [1, 15, 28]) {
-      assert.deepEqual(HOL.holidayFor(at(2027, Number(m), day)), { themeId: id, surprise: false }, `month ${m} day ${day}`);
+      assert.deepEqual(HOL.holidayFor(at(2027, Number(m), day), 'us'), { themeId: id, surprise: false, region: 'us', dated: false },
+                       `month ${m} day ${day}`);
     }
     assert.equal(T.activeThemeId('holidays', at(2027, Number(m))), id);
   }
   // the very first and last minutes of a month
-  assert.equal(HOL.holidayFor(new Date(2027, 11, 1, 0, 0, 0)).themeId, 'christmas');
-  assert.equal(HOL.holidayFor(new Date(2027, 10, 30, 23, 59, 59)).themeId, 'thanksgiving');
-  assert.equal(HOL.holidayFor(new Date(2028, 0, 1, 0, 0, 0)).themeId, 'newyear');
-  for (const id of Object.values(HOL.HOLIDAY_MONTHS)) assert.ok(HOLIDAY_THEMES[id], id + ' has a look');
+  assert.equal(HOL.holidayFor(new Date(2027, 11, 1, 0, 0, 0), 'us').themeId, 'christmas');
+  assert.equal(HOL.holidayFor(new Date(2027, 10, 30, 23, 59, 59), 'us').themeId, 'thanksgiving');
+  assert.equal(HOL.holidayFor(new Date(2028, 0, 1, 0, 0, 0), 'us').themeId, 'newyear');
+  globalThis.localStorage = storage();
 });
 
 test('June and August are a surprise: a summer look of their own, never the same twice in a row', () => {
@@ -155,20 +157,145 @@ test('June and August are a surprise: a summer look of their own, never the same
     assert.ok(HOLIDAY_THEMES[id], id + ' is a look of its own');
     assert.ok(!T.THEME_IDS.includes(id), id + ' is not one of the app\'s other themes');
   }
-  const seen = new Set();
-  let prev = null;
-  for (let y = 2026; y <= 2034; y++) {
-    for (const m of [5, 7]) {
-      const h = HOL.holidayFor(at(y, m));
-      assert.equal(h.surprise, true);
-      assert.ok(HOL.SURPRISE_POOL.includes(h.themeId));
-      assert.notEqual(h.themeId, prev, `${y}-${m + 1} differs from the surprise before it`);
-      assert.equal(HOL.holidayFor(at(y, m, 1)).themeId, h.themeId, 'the same all month');
-      prev = h.themeId;
-      seen.add(h.themeId);
+  for (const [region, months] of [['us', [5, 7]], ['world', [5, 6, 7, 8]]]) {
+    const seen = new Set();
+    let prev = null;
+    for (let y = 2026; y <= 2034; y++) {
+      for (const m of months) {
+        const h = HOL.holidayFor(at(y, m), region);
+        assert.equal(h.surprise, true, `${region} ${y}-${m + 1}`);
+        assert.ok(HOL.SURPRISE_POOL.includes(h.themeId));
+        assert.notEqual(h.themeId, prev, `${region} ${y}-${m + 1} differs from the surprise before it`);
+        assert.equal(HOL.holidayFor(at(y, m, 1), region).themeId, h.themeId, 'the same all month');
+        prev = h.themeId;
+        seen.add(h.themeId);
+      }
+    }
+    assert.equal(seen.size, HOL.SURPRISE_POOL.length, region + ': every surprise turns up over the years');
+  }
+});
+
+test('every look either calendar shows is a look of its own, with its scene', () => {
+  for (const region of HOL.HOLIDAY_REGIONS) {
+    const ids = [...Object.values(HOL.HOLIDAY_MONTHS[region]), ...HOL.HOLIDAY_DATES[region].map(([id]) => id), ...HOL.SURPRISE_POOL];
+    for (const id of ids) {
+      assert.ok(HOLIDAY_THEMES[id], `${region}: ${id} has a look`);
+      assert.ok(SCENES[HOLIDAY_THEMES[id].holiday.decor], `${region}: ${id} has a scene`);
     }
   }
-  assert.equal(seen.size, HOL.SURPRISE_POOL.length, 'every surprise turns up over the years');
+  // and every look is shown by one calendar or the other
+  const shown = new Set(HOL.HOLIDAY_REGIONS.flatMap((r) => [...Object.values(HOL.HOLIDAY_MONTHS[r]), ...HOL.HOLIDAY_DATES[r].map(([id]) => id)]));
+  for (const id of HOLIDAY_IDS) assert.ok(shown.has(id) || HOL.SURPRISE_POOL.includes(id), id + ' turns up');
+});
+
+test('Worldwide: the holidays shared around the world, with its own in place of the US ones', () => {
+  // the month's look on days no holiday of its own has (Lunar New Year's
+  // Lantern Festival can be as late as March 6th)
+  const want = { 2: 'stpatricks', 3: 'easter', 4: 'pizzaday', 11: 'christmas' };
+  for (let y = 2026; y <= 2036; y++) {
+    for (const [m, id] of Object.entries(want)) {
+      for (const day of [10, 17, 28]) {
+        assert.deepEqual(HOL.holidayFor(at(y, Number(m), day), 'world'), { themeId: id, surprise: false, region: 'world', dated: false },
+                         `${y}-${Number(m) + 1}-${day}`);
+      }
+    }
+    // January's New Year and February's Valentine's around Lunar New Year
+    assert.equal(HOL.holidayFor(at(y, 0, 1), 'world').themeId, 'newyear');
+    assert.equal(HOL.holidayFor(at(y, 1, 14), 'world').themeId === 'valentines' ||
+                 HOL.holidayFor(at(y, 1, 14), 'world').themeId === 'lunarnewyear', true, `${y}: Feb 14`);
+    // Halloween in October, Día de Muertos for its own two days
+    assert.equal(HOL.holidayFor(at(y, 9, 5), 'world').themeId, 'halloween', `${y}: early October`);
+  }
+  for (const id of ['memorial', 'july4', 'laborday', 'thanksgiving']) {
+    for (let y = 2026; y <= 2036; y++) {
+      for (let m = 0; m < 12; m++) {
+        for (const day of [1, 8, 15, 22, 28]) assert.notEqual(HOL.holidayFor(at(y, m, day), 'world').themeId, id);
+      }
+    }
+  }
+});
+
+test('Lunar New Year: from its eve to the Lantern Festival, the 15th day', () => {
+  for (const [y, [m, d]] of Object.entries(HOL.LUNAR_NEW_YEAR)) {
+    const Y = Number(y);
+    // its date falls between Jan 21 and Feb 20, as it always does
+    assert.ok((m === 0 && d >= 21) || (m === 1 && d <= 20), `${y}: ${m + 1}/${d}`);
+    for (const k of [-1, 0, 7, 14]) {
+      assert.deepEqual(HOL.holidayFor(new Date(Y, m, d + k, 12), 'world'), { themeId: 'lunarnewyear', surprise: false, region: 'world', dated: true },
+                       `${y}: day ${k}`);
+    }
+    assert.notEqual(HOL.holidayFor(new Date(Y, m, d - 2, 12), 'world').themeId, 'lunarnewyear', `${y}: two days before`);
+    assert.notEqual(HOL.holidayFor(new Date(Y, m, d + 15, 12), 'world').themeId, 'lunarnewyear', `${y}: the day after`);
+    // the first and last minutes
+    assert.equal(HOL.holidayFor(new Date(Y, m, d - 1, 0, 0, 0), 'world').themeId, 'lunarnewyear');
+    assert.equal(HOL.holidayFor(new Date(Y, m, d + 14, 23, 59, 59), 'world').themeId, 'lunarnewyear');
+    // not in the United States' calendar
+    assert.notEqual(HOL.holidayFor(new Date(Y, m, d, 12), 'us').themeId, 'lunarnewyear');
+  }
+});
+
+test('Diwali: its five days, and all of November when it falls in November after Día de Muertos', () => {
+  for (const [y, [m, d]] of Object.entries(HOL.DIWALI)) {
+    const Y = Number(y);
+    assert.ok((m === 9 && d >= 15) || (m === 10 && d <= 16), `${y}: ${m + 1}/${d}`);
+    for (const k of [-2, 0, 2]) assert.equal(HOL.holidayFor(new Date(Y, m, d + k, 12), 'world').themeId, 'diwali', `${y}: day ${k}`);
+    const nov = (day) => HOL.holidayFor(new Date(Y, 10, day, 12), 'world').themeId;
+    const inWindow = (date) => date >= new Date(Y, m, d - 2) && date <= new Date(Y, m, d + 2, 23, 59);
+    if (m === 10) {
+      for (const day of [3, 15, 30]) assert.equal(nov(day), 'diwali', `${y}: Nov ${day}`);
+    } else {
+      assert.equal(HOL.holidayFor(new Date(Y, m, d - 3, 12), 'world').themeId, 'halloween', `${y}: before Diwali`);
+      for (const day of [3, 15, 30]) assert.equal(nov(day), 'muertos', `${y}: Nov ${day}`);
+    }
+    // Día de Muertos keeps November 1st and 2nd unless Diwali's own days are on them
+    for (const day of [1, 2]) {
+      const date = new Date(Y, 10, day, 12);
+      assert.equal(nov(day), inWindow(date) ? 'diwali' : 'muertos', `${y}: Nov ${day}`);
+      assert.equal(HOL.holidayFor(date, 'world').dated, inWindow(date));
+    }
+    assert.notEqual(HOL.holidayFor(new Date(Y, m, d, 12), 'us').themeId, 'diwali');
+  }
+});
+
+test('Bitcoin Pizza Day: May 22, its week in the United States\' calendar and all May worldwide', () => {
+  for (let y = 2026; y <= 2036; y++) {
+    for (const d of [18, 22, 24]) {
+      assert.deepEqual(HOL.holidayFor(new Date(y, 4, d, 12), 'us'), { themeId: 'pizzaday', surprise: false, region: 'us', dated: true }, `${y}-05-${d}`);
+    }
+    for (const d of [1, 17, 25, 31]) assert.equal(HOL.holidayFor(new Date(y, 4, d, 12), 'us').themeId, 'memorial', `${y}-05-${d}`);
+    // Memorial Day itself (the last Monday of May) is always after the week
+    const last = new Date(y, 4, 31);
+    const memorial = 31 - ((last.getDay() + 6) % 7);
+    assert.ok(memorial >= 25 && HOL.holidayFor(new Date(y, 4, memorial, 12), 'us').themeId === 'memorial', `${y}: Memorial Day`);
+    for (const d of [1, 22, 31]) assert.equal(HOL.holidayFor(new Date(y, 4, d, 12), 'world').themeId, 'pizzaday');
+  }
+});
+
+test('the region: the saved one, or by itself from the browser', () => {
+  assert.equal(HOL.detectRegion({ languages: ['en-US'] }), 'us');
+  assert.equal(HOL.detectRegion({ languages: ['es-US', 'en'] }), 'us');
+  assert.equal(HOL.detectRegion({ languages: ['en-GB'] }), 'world');
+  assert.equal(HOL.detectRegion({ languages: ['es-MX', 'en-US'] }), 'world', 'the first language with a region decides');
+  assert.equal(HOL.detectRegion({ language: 'zh-CN' }), 'world');
+  // a language with no region: by the time zone
+  assert.equal(HOL.detectRegion({ languages: ['en'] }, 'America/Chicago'), 'us');
+  assert.equal(HOL.detectRegion({ languages: ['en'] }, 'America/Indiana/Indianapolis'), 'us');
+  assert.equal(HOL.detectRegion({ languages: ['en'] }, 'Pacific/Honolulu'), 'us');
+  assert.equal(HOL.detectRegion({ languages: ['en'] }, 'America/Toronto'), 'world');
+  assert.equal(HOL.detectRegion({ languages: ['en'] }, 'Europe/London'), 'world');
+  assert.equal(HOL.detectRegion(null, 'Asia/Kolkata'), 'world');
+  globalThis.localStorage = storage();
+  assert.equal(HOL.loadHolidayRegion(), 'auto');
+  HOL.saveHolidayRegion('world');
+  assert.equal(HOL.loadHolidayRegion(), 'world');
+  assert.equal(HOL.holidayRegion(), 'world');
+  assert.equal(HOL.holidayFor(new Date(2027, 1, 8, 12)).themeId, 'lunarnewyear', 'the saved region is the one used');
+  HOL.saveHolidayRegion('us');
+  assert.equal(HOL.holidayFor(new Date(2027, 1, 8, 12)).themeId, 'valentines');
+  HOL.saveHolidayRegion('somewhere');
+  assert.equal(HOL.loadHolidayRegion(), 'auto', 'anything else is automatic');
+  assert.ok(HOL.HOLIDAY_REGIONS.includes(HOL.holidayRegion()));
+  globalThis.localStorage = storage();
 });
 
 test('a saved Holidays stays Holidays and shows the month\'s look', () => {
@@ -236,7 +363,7 @@ test('landed snowflakes sit on the snow bank, on its surface', () => {
 });
 
 test('whatever falls piles up where it lands, grows, then starts over', () => {
-  for (const id of ['newyear', 'stpatricks', 'easter', 'memorial', 'july4', 'thanksgiving', 'tropical']) {
+  for (const id of ['newyear', 'stpatricks', 'easter', 'memorial', 'july4', 'thanksgiving', 'tropical', 'lunarnewyear', 'pizzaday', 'muertos']) {
     const h = HOLIDAY_THEMES[id].holiday;
     const env = { W: 390, H: 844, top: 90, ground: 814, colors: h.colors, lights: h.lights || null };
     const scene = SCENES[h.decor](env);
@@ -282,7 +409,11 @@ test('Christmas snow piles up along the bottom over minutes, then melts and star
   const px = (v) => (v == null ? '—' : v.toFixed(0));
   assert.ok(after[30] > start && after[60] > after[30], `it grows: ${px(start)} → ${px(after[30])} → ${px(after[60])} px`);
   assert.ok(deepAt > 45 && deepAt < 300, `deep after a minute or two, not seconds (${deepAt && Math.round(deepAt)} s)`);
-  assert.ok(peak < 50, `never much deeper than the limit (${peak.toFixed(0)} px)`);
+  // 3.9.11: the bank rises from the bottom of the screen until it buries the
+  // footer (30 px here), and a little more
+  assert.ok(pile.base() === env.H, 'the bank starts at the bottom of the screen');
+  assert.ok(peak > env.H - env.ground, `deep enough to bury the footer (${peak.toFixed(0)} px)`);
+  assert.ok(peak < 56, `never much deeper than that (${peak.toFixed(0)} px)`);
   assert.ok(meltedAt != null && meltedAt - peakAt < 40, `then it melts away within half a minute (${meltedAt && (meltedAt - peakAt).toFixed(1)} s)`);
   for (let i = 0; i < 600; i++) scene.step(0.05);
   assert.ok(pile.depth() > 0.5, 'and snow starts gathering again');
@@ -302,6 +433,9 @@ function placingCtx() {
       if (k === 'translate') return (x, y) => { m = [m[0] + x * m[2], m[1] + y * m[3], m[2], m[3]]; };
       if (k === 'scale') return (x, y) => { m = [m[0], m[1], m[2] * x, m[3] * y]; };
       if (k === 'ellipse') return (x, y, rx, ry) => { out.bottom = Math.max(out.bottom, m[1] + (y + ry) * m[3]); };
+      if (k === 'arc') return (x, y, r) => { out.bottom = Math.max(out.bottom, m[1] + (y + r) * m[3]); };
+      if (k === 'fillRect') return (x, y, w, h) => { out.bottom = Math.max(out.bottom, m[1] + (y + h) * m[3]); };
+      if (k === 'lineTo' || k === 'moveTo') return (x, y) => { out.bottom = Math.max(out.bottom, m[1] + y * m[3]); };
       if (k === 'drawImage') return (img, sx, sy, sw, sh, dx, dy, dw, dh) => {
         out.images.push({ src: img.src, sx, sy, sw, sh });
         out.bottom = Math.max(out.bottom, m[1] + (dy + dh) * m[3]);
@@ -313,12 +447,33 @@ function placingCtx() {
   return ctx;
 }
 
-test('Christmas lights hang from the bottom edge of the ticker, clear of the cards below', () => {
-  const env = { W: 390, H: 844, top: 120, ground: 814, colors: HOLIDAY_THEMES.christmas.holiday.colors, lights: HOLIDAY_THEMES.christmas.holiday.lights };
-  const lights = SCENES.christmas(env).layers[0];
-  const ctx = placingCtx();
-  for (let f = 0; f < 300; f++) { lights.step(1 / 30); if (f % 10 === 0) lights.draw(ctx); }
-  assert.ok(ctx.out.bottom > env.top && ctx.out.bottom <= env.top + 18, `bulbs end ${(ctx.out.bottom - env.top).toFixed(1)} px under the ticker`);
+test('Christmas lights hang from the bottom edge of the ticker, as big as the room above the cards allows', () => {
+  const bottoms = {};
+  for (const room of [21, 36]) {
+    const env = { W: 390, H: 844, top: 120, room, ground: 814, colors: HOLIDAY_THEMES.christmas.holiday.colors, lights: HOLIDAY_THEMES.christmas.holiday.lights };
+    const lights = SCENES.christmas(env).layers[0];
+    const ctx = placingCtx();
+    for (let f = 0; f < 300; f++) { lights.step(1 / 30); if (f % 10 === 0) lights.draw(ctx); }
+    bottoms[room] = ctx.out.bottom - env.top;
+    assert.ok(bottoms[room] > 0 && bottoms[room] <= room - 4, `with ${room} px to the titles, bulbs end ${bottoms[room].toFixed(1)} px under the ticker`);
+  }
+  assert.ok(bottoms[36] > bottoms[21] * 1.6, `more room, bigger bulbs (${bottoms[21].toFixed(1)} → ${bottoms[36].toFixed(1)} px)`);
+});
+
+test('lanterns, marigold strings and papel picado hang under the ticker, clear of the cards\' titles', () => {
+  for (const id of ['lunarnewyear', 'diwali', 'muertos']) {
+    const bottoms = {};
+    for (const room of [21, 36]) {
+      const h = HOLIDAY_THEMES[id].holiday;
+      const env = { W: 390, H: 844, top: 120, room, ground: 814, colors: h.colors };
+      const layer = SCENES[id](env).layers[0];
+      const ctx = placingCtx();
+      for (let f = 0; f < 300; f++) { layer.step(1 / 30); if (f % 10 === 0) layer.draw(ctx); }
+      bottoms[room] = ctx.out.bottom - env.top;
+      assert.ok(bottoms[room] > 6 && bottoms[room] <= room - 4, `${id}: with ${room} px to the titles, it ends ${bottoms[room].toFixed(1)} px under the ticker`);
+    }
+    assert.ok(bottoms[36] > bottoms[21], `${id}: more room, longer (${bottoms[21].toFixed(1)} → ${bottoms[36].toFixed(1)} px)`);
+  }
 });
 
 test('the decorations are drawn at the size of the screen they are on', () => {
@@ -427,7 +582,11 @@ test('scenes draw their painted pictures once loaded, and the drawn ones before'
     return ctx.out.images;
   };
   const want = { christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer'], thanksgiving: ['leaves', 'turkey'],
-                 halloween: ['pumpkins', 'bat', 'spider', 'witch'], easter: ['eggs', 'flowers'], stpatricks: ['leprechaun'] };
+                 halloween: ['pumpkins', 'bat', 'spider', 'witch'], easter: ['eggs', 'flowers', 'bunny'],
+                 stpatricks: ['leprechaun', 'shamrocks', 'coins'], valentines: ['hearts'], memorial: ['poppies'],
+                 tropical: ['palms', 'hibiscus'], beach: ['ball', 'starfish', 'shells', 'gull'],
+                 lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lion'], diwali: ['diyas', 'rangoli', 'toran'],
+                 muertos: ['picado', 'marigolds', 'candles', 'skulls'] };
   // no pictures here (as on a page where they can't load): only drawn art
   for (const id of Object.keys(want)) assert.equal(run(id).length, 0, id + ' draws without pictures');
   // pictures that load at once
