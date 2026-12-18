@@ -2637,9 +2637,11 @@ function sheetCell(name, i, k) {
 export const TREE_PRESENTS = [[1, -0.62, 0.24], [3, -0.4, 0.3], [2, -0.2, 0.21], [6, 0.12, 0.2], [5, 0.3, 0.3], [0, 0.52, 0.24], [4, 0.72, 0.2]];
 // At Christmas the room at the bottom of the Firepower card, below its
 // averages, has a tree with presents under it (Gavin: "The first card
-// firepower has room at the bottom"). It takes the card's spare height, and
-// shows only when there's room for a tree at least 64 px tall, with the
-// decorations on; never in the way of a tap.
+// firepower has room at the bottom"). It takes the card's spare height, down
+// into the card's own bottom padding (3.9.20: "can move down a little bit more
+// ... would allow it to be bigger"), and shows only when there's room for a
+// tree at least 64 px tall, with the decorations on; never in the way of a tap.
+const TREE_DOWN = 14;                // px into the card's 1.3rem bottom padding
 function CardTree({ on }) {
   const ref = useRef(null);
   const [room, setRoom] = useState(0);
@@ -2650,7 +2652,7 @@ function CardTree({ on }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [on]);
-  const h = Math.min(150, room - 12);
+  const h = Math.min(190, room + TREE_DOWN - 6);
   const tree = HOLIDAY_SHEETS.tree, pr = HOLIDAY_SHEETS.presents;
   const show = on && tree && pr && h >= 64;
   return (
@@ -2659,7 +2661,7 @@ function CardTree({ on }) {
         const k = h / tree.r[0][3];
         const tw = tree.r[0][2] * k;
         return (
-          <div data-card-tree="" style={{ position: 'absolute', left: '50%', bottom: 6, width: tw, height: h, transform: 'translateX(-50%)' }}>
+          <div data-card-tree="" style={{ position: 'absolute', left: '50%', bottom: 2 - TREE_DOWN, width: tw, height: h, transform: 'translateX(-50%)' }}>
             <div style={{ position: 'absolute', left: tw / 2 - h * 0.09, top: -h * 0.02, width: h * 0.18, height: h * 0.18, borderRadius: '50%',
                           background: 'radial-gradient(circle, rgba(255,226,120,0.85) 0%, rgba(255,200,60,0.25) 45%, rgba(255,200,60,0) 70%)',
                           animation: 'pulse 2.4s ease-in-out infinite' }}/>

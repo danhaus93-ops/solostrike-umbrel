@@ -312,8 +312,49 @@ function shadow(ctx, rx) {
   ctx.fill();
 }
 
+// 3.9.20: a walker that walks. Its rig (holiday-sheets.js, name + 'rig'): the
+// body, and the legs cut out below the crotch, each with its hip, length and
+// angle. The legs of a pair scissor past each other from the hips, `rate` steps
+// a second; the body rises a little as they pass under it, and the lowest foot
+// stays on the ground. The lion dance's two dancers step a little apart.
+// Standing on the origin, h tall, facing right.
+function rigWalker(ctx, name, h, t, rate, shadowW) {
+  const sp = sheet(name + 'rig');
+  if (!sp) return false;
+  const m = SHEETS[name + 'rig'], body = m.r[0], k = h / m.n;
+  const legs = m.rig, phi = t * rate * Math.PI;
+  const swing = [];
+  let low = -Infinity;
+  for (let i = 0; i < legs.length; i++) {
+    const p0 = i - (i % 2), mate = legs[p0 + 1] ? [legs[p0], legs[p0 + 1]] : [legs[p0]];
+    // a pair swings the same way each, as far as its two legs lean on average
+    const amp = Math.min(0.55, Math.max(0.3, mate.reduce((n, l) => n + Math.abs(l[5]), 0) / mate.length));
+    const lag = legs.length > 2 && i < 2 ? 0.7 : 0;
+    const a = legs[i][7] * amp * Math.cos(phi - lag);
+    swing.push(a);
+    low = Math.max(low, legs[i][4] + legs[i][6] * Math.cos(a));
+  }
+  shadow(ctx, body[2] * k * shadowW);
+  ctx.save();
+  ctx.scale(k, k);
+  ctx.translate(-body[2] / 2, -low);
+  for (let i = 0; i < legs.length; i++) {
+    const [c, ox, oy, px, py, th] = legs[i], r = m.r[c];
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(swing[i] - th);
+    cell(ctx, sp, r, ox - px, oy - py, 1);
+    ctx.restore();
+  }
+  cell(ctx, sp, body, 0, 0, 1);
+  ctx.restore();
+  return true;
+}
+
 // a two-frame walker, standing on the origin, h tall, `rate` steps a second
+// (until its rig has loaded)
 function walker(ctx, name, h, t, rate, shadowW) {
+  if (rigWalker(ctx, name, h, t, rate, shadowW)) return true;
   const sp = sheet(name);
   if (!sp) return false;
   const m = SHEETS[name], step = t * rate, r = m.r[Math.floor(step) % 2], k = h / m.n;

@@ -1132,9 +1132,81 @@ function tinsel(env) {
 // it, into a puddle with his hat, scarf and nose in it, which goes with the
 // last of the snow; the next bank gets a new one. Drawn once his pictures have
 // loaded (until then he's built and melts unseen).
-// build: how deep the bank is when he's built, of the depth it melts at; at
-// 0.85 that's 19 s to well over a minute before the melt, he takes 9.4 s
-const SNOWMAN = { build: 0.85, base: 2.6, mid: 2.2, head: 2, dress: 2.6, melt: 3.5, puddle: 7 };
+// build: how deep the bank is when he's built, of the depth it melts at:
+// 3.9.20, a third of the way ("the snowman should appear sooner"): about 40 s
+// into the snowfall on a phone, two to three minutes before the melt; he
+// takes 9.4 s
+const SNOWMAN = { build: 0.33, base: 2.6, mid: 2.2, head: 2, dress: 2.6, melt: 3.5, puddle: 7 };
+
+// 3.9.20: his scarf, knitted in red and green stripes and wrapped round his
+// neck: a band across the front where his head sits on his middle, curving
+// round with him, a knot at his side and a tail hanging from it, swaying (the
+// picture of a scarf on its own, laid over him, didn't wrap: "it dont wrap
+// around his neck!"). (x, y): the middle of the band; w: across his neck.
+function snowScarf(ctx, x, y, w, t) {
+  const th = w * 0.26, sag = w * 0.09, left = x - w / 2, right = x + w / 2;
+  const RED = '#C42A36', GREEN = '#1E7C3F';
+  const band = () => {
+    ctx.beginPath();
+    ctx.moveTo(left, y - th / 2);
+    ctx.quadraticCurveTo(x, y - th / 2 + sag * 2, right, y - th / 2);
+    ctx.lineTo(right, y + th / 2);
+    ctx.quadraticCurveTo(x, y + th / 2 + sag * 2, left, y + th / 2);
+    ctx.closePath();
+  };
+  ctx.save();
+  band();
+  ctx.clip();
+  ctx.fillStyle = RED;
+  ctx.fillRect(left - 2, y - th, w + 4, th * 2 + sag * 2);
+  ctx.fillStyle = GREEN;
+  for (let k = -3; k <= 3; k++) ctx.fillRect(x + k * w * 0.17 - w * 0.045, y - th, w * 0.09, th * 2 + sag * 2);
+  if (ctx.createLinearGradient) {
+    // round with him: darker where it goes round to the back
+    const g = ctx.createLinearGradient(left, 0, right, 0);
+    if (g && g.addColorStop) {
+      g.addColorStop(0, 'rgba(0,0,0,0.42)'); g.addColorStop(0.3, 'rgba(0,0,0,0)');
+      g.addColorStop(0.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.42)');
+      ctx.fillStyle = g;
+      ctx.fillRect(left - 2, y - th, w + 4, th * 2 + sag * 2);
+    }
+  }
+  ctx.restore();
+  band();
+  ctx.strokeStyle = 'rgba(70,10,16,0.55)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  // the knot at his side, and the tail hanging from it
+  const kx = x + w * 0.3, ky = y + th * 0.35 + sag * 0.9, tl = w * 0.66, tw = th * 0.95;
+  ctx.save();
+  ctx.translate(kx, ky);
+  ctx.rotate(0.14 + Math.sin(t * 1.3) * 0.05);
+  const n = 5, seg = tl / n;
+  for (let k = 0; k < n; k++) {
+    ctx.fillStyle = k % 2 ? GREEN : RED;
+    ctx.fillRect(-tw / 2, k * seg, tw, seg + 0.5);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fillRect(tw * 0.18, 0, tw * 0.32, tl);
+  ctx.strokeStyle = RED;
+  ctx.lineWidth = 0.9;
+  for (let k = 0; k <= 4; k++) {
+    const fx = -tw / 2 + (tw * k) / 4;
+    ctx.beginPath();
+    ctx.moveTo(fx, tl);
+    ctx.lineTo(fx + 0.4, tl + tw * 0.38);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.fillStyle = RED;
+  ctx.beginPath();
+  ctx.ellipse(kx, ky, th * 0.42, th * 0.36, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(kx + th * 0.1, ky + th * 0.08, th * 0.22, th * 0.18, 0, 0, TAU);
+  ctx.fill();
+}
 const SNOWMAN_BUILT = SNOWMAN.base + SNOWMAN.mid + SNOWMAN.head + SNOWMAN.dress;
 function snowman(env, pile) {
   let phase = 'wait', t = 0, x = 0;
@@ -1176,6 +1248,8 @@ function snowman(env, pile) {
         ctx.scale(1 + melt * 0.35, 1 - melt * 0.8);
         ctx.translate(-x, -ground);
       }
+      // the scarf is drawn, not a picture: only on him once his pictures are in
+      const pictured = painted('snowballs');
       if (melt < 1) {
         const a0 = ctx.globalAlpha;
         // the big ball
@@ -1202,9 +1276,9 @@ function snowman(env, pile) {
           if (t3 > 0) { ctx.globalAlpha = a0 * ease(t3 / 0.5); paintSnowball(ctx, 3, d2); ctx.globalAlpha = a0; }
           ctx.restore();
         }
-        if (t3 > 1) {
+        if (t3 > 1 && pictured) {
           ctx.globalAlpha = a0 * ease((t3 - 1) / 0.4);
-          ctx.save(); ctx.translate(x, midC - d1 * 0.36); paintSnowPart(ctx, 1, d1 * 0.92, 0.5, 0.2); ctx.restore();
+          snowScarf(ctx, x, headC + d2 * 0.43, d1 * 0.8, t);
           ctx.globalAlpha = a0;
         }
         if (t3 > 1.5) {
@@ -2620,16 +2694,16 @@ const PAINTED = {
   christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer', 'garland', 'bow', 'snowballs', 'snowparts'],
   july4: ['bunting', 'fan', 'bulbs', 'eagle'],
   newyear: ['tinsel', 'discoball'],
-  thanksgiving: ['leaves', 'turkey'],
+  thanksgiving: ['leaves', 'turkey', 'turkeyrig'],
   halloween: ['pumpkins', 'bat', 'spider', 'witch'],
-  easter: ['eggs', 'flowers', 'bunny'],
-  stpatricks: ['leprechaun', 'shamrocks', 'coins'],
+  easter: ['eggs', 'flowers', 'bunny', 'bunnyrig'],
+  stpatricks: ['leprechaun', 'shamrocks', 'coins', 'leprechaunrig'],
   valentines: ['hearts'],
   memorial: ['poppies'],
   tropical: ['palms', 'hibiscus'],
   beach: ['ball', 'starfish', 'shells', 'gull'],
-  lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lion'],
-  pizzaday: ['slices', 'pizzaguy', 'pizzabox'],
+  lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lion', 'lionrig'],
+  pizzaday: ['slices', 'pizzaguy', 'pizzabox', 'pizzaguyrig'],
   diwali: ['diyas', 'rangoli', 'toran'],
   muertos: ['picado', 'marigolds', 'candles', 'skulls'],
 };

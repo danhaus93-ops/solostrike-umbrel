@@ -575,7 +575,8 @@ test('the painted pictures are laid out in their sheets, one row of cells', () =
     for (const r of m.r) {
       assert.ok(r[0] >= x && r[1] === 0 && r[2] > 0 && r[3] > 0, `${name} cells in a row`);
       const side = { w: r[2], h: r[3], max: Math.max(r[2], r[3]) }[m.by];
-      assert.ok(Math.abs(side - m.n) <= 1 || m.r.length === 2, `${name}: each piece ${m.by} = ${m.n} (${side})`);
+      // (a rig's legs are cut to their own size: only its body is n tall)
+      if (!m.rig || r === m.r[0]) assert.ok(Math.abs(side - m.n) <= 1 || m.r.length === 2, `${name}: each piece ${m.by} = ${m.n} (${side})`);
       x = r[0] + r[2];
     }
   }
@@ -597,14 +598,14 @@ test('scenes draw their painted pictures once loaded, and the drawn ones before'
     for (let f = 0; f < 240; f++) { scene.step(1 / 30); if (f % 8 === 0) scene.draw(ctx); }
     return ctx.out.images;
   };
-  const want = { christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer'], thanksgiving: ['leaves', 'turkey'],
-                 halloween: ['pumpkins', 'bat', 'spider', 'witch'], easter: ['eggs', 'flowers', 'bunny'],
-                 stpatricks: ['leprechaun', 'shamrocks', 'coins'], valentines: ['hearts'], memorial: ['poppies'],
+  const want = { christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer'], thanksgiving: ['leaves', 'turkeyrig'],
+                 halloween: ['pumpkins', 'bat', 'spider', 'witch'], easter: ['eggs', 'flowers', 'bunnyrig'],
+                 stpatricks: ['leprechaunrig', 'shamrocks', 'coins'], valentines: ['hearts'], memorial: ['poppies'],
                  tropical: ['palms', 'hibiscus'], beach: ['ball', 'starfish', 'shells', 'gull'],
-                 lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lion'], diwali: ['diyas', 'rangoli', 'toran'],
+                 lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lionrig'], diwali: ['diyas', 'rangoli', 'toran'],
                  muertos: ['picado', 'marigolds', 'candles', 'skulls'],
                  // 3.9.18
-                 july4: ['bulbs', 'eagle'], newyear: ['discoball'], pizzaday: ['slices', 'pizzaguy'] };
+                 july4: ['bulbs', 'eagle'], newyear: ['discoball'], pizzaday: ['slices', 'pizzaguyrig'] };
   // no pictures here (as on a page where they can't load): only drawn art
   for (const id of Object.keys(want)) assert.equal(run(id).length, 0, id + ' draws without pictures');
   // pictures that load at once
@@ -805,7 +806,7 @@ test('the snowman is built on the bank just before it melts, and melts with it',
       const p = man.phase();
       if (p !== prev) {
         seen.push({ phase: p, t, fill: pile.fill(), melting: pile.melting() });
-        if (p === 'build') { assert.ok(pile.fill() >= 0.85 && !pile.melting(), `${W}x${H}: built once the bank is deep (${pile.fill().toFixed(2)})`); builtAt = t; }
+        if (p === 'build') { assert.ok(pile.fill() >= 0.33 && !pile.melting(), `${W}x${H}: built once the bank is a third deep (${pile.fill().toFixed(2)})`); builtAt = t; }
         if (p === 'stand') assert.ok(!pile.melting(), `${W}x${H}: finished before the melt`);
         if (p === 'melt') { assert.ok(pile.melting(), `${W}x${H}: melts when the bank does`); assert.ok(t - builtAt >= 9.4, 'once he\'s finished'); }
         prev = p;
@@ -813,7 +814,9 @@ test('the snowman is built on the bank just before it melts, and melts with it',
     }
     assert.deepEqual(seen.map((s) => s.phase).slice(0, 5), ['build', 'stand', 'melt', 'puddle', 'wait'], `${W}x${H}: ${JSON.stringify(seen.map((s) => s.phase))}`);
     const stand = seen[2].t - seen[1].t;
-    assert.ok(stand > 3 && stand < 120, `${W}x${H}: stands ${stand.toFixed(0)} s before melting, not minutes`);
+    // 3.9.20: "the snowman should appear sooner": up well before the melt
+    assert.ok(stand > 60 && stand < 400, `${W}x${H}: stands ${stand.toFixed(0)} s before melting`);
+    assert.ok(seen[0].t < (W > 1000 ? 120 : 70), `${W}x${H}: built ${seen[0].t.toFixed(0)} s into the first snowfall`);
     assert.ok(seen[4].t - seen[2].t <= 11, 'gone with the last of the snow');
   }
 }));
@@ -869,4 +872,57 @@ test('a firework star starts white-hot, takes its colour and dies down to an emb
   assert.ok(fw.includes('if (f < 0.12) { const u = f / 0.12; R = 255 + (R - 255) * u;'), 'white at first');
   assert.ok(fw.includes("ctx.globalCompositeOperation = 'lighter';"), 'glowing where they cross');
   assert.ok(/R \+= \(255 - R\) \* u; Gr \+= \(110 - Gr\) \* u; B \+= \(40 - B\) \* u;/.test(fw), 'a warm ember at the end');
+});
+
+// ── 3.9.20: walkers that walk, the snowman's scarf ───────────────────
+
+test('the walkers are rigged: legs cut from the body, each swinging from its hip', () => {
+  for (const [name, legs] of [['turkey', 2], ['leprechaun', 2], ['bunny', 2], ['lion', 4], ['pizzaguy', 2]]) {
+    const m = SHEETS[name + 'rig'];
+    assert.ok(m && Array.isArray(m.rig), name + ' has a rig');
+    assert.equal(m.rig.length, legs, `${name}: ${legs} legs`);
+    assert.equal(m.r.length, legs + 1, 'the body and its legs');
+    const body = m.r[0];
+    assert.ok(Math.abs(body[3] - m.n) <= 1, 'the body is the walker\'s height');
+    for (let p = 0; p < legs; p += 2) {
+      assert.deepEqual([m.rig[p][7], m.rig[p + 1][7]].sort(), [-1, 1], `${name}: the two legs of a pair start opposite ways`);
+    }
+    for (const [c, ox, oy, px, py, th, L] of m.rig) {
+      assert.ok(c >= 1 && c <= legs, 'its own cell');
+      assert.ok(px >= ox && px <= ox + m.r[c][2] && py >= oy && py <= oy + m.r[c][3], 'its hip is on the leg');
+      assert.ok(py > body[3] * 0.4 && py < body[3], `${name}: hips below the middle (${py})`);
+      assert.ok(L > body[3] * 0.08 && L < body[3] * 0.6 && Math.abs(th) < 1.2, `${name}: a leg's length and lean (${L}, ${th})`);
+    }
+  }
+});
+
+test('a rigged walker scissors its legs with its feet on the ground', () => {
+  // the drawing calls, read back: each leg's rotation, and where the lowest foot lands
+  const m = SHEETS.pizzaguyrig;
+  globalThis.Image = class { set src(v) { this._src = v; this.naturalWidth = 100; queueMicrotask(() => this.onload && this.onload()); } get src() { return this._src; } };
+  return (async () => {
+    const sprites = await import(pathToFileURL(path.join(UI, 'src', 'holiday-sprites.js')).href + '?rig');
+    sprites.preload(['pizzaguyrig']);
+    await new Promise((r) => setTimeout(r, 0));
+    const turns = [];
+    for (const t of [0, 0.18, 0.36, 0.54, 0.72]) {
+      const rot = [];
+      const ctx = { save() {}, restore() {}, scale() {}, translate() {}, beginPath() {}, ellipse() {}, fill() {},
+                    rotate(a) { rot.push(a); }, drawImage() {}, set fillStyle(v) {}, set globalAlpha(v) {} };
+      assert.ok(sprites.paintPizzaGuy(ctx, 56, t), 'drawn from its rig');
+      turns.push(rot.map((a, i) => a + m.rig[i][5]));                 // each leg's angle now
+    }
+    const spread = (i) => Math.max(...turns.map((r) => r[i])) - Math.min(...turns.map((r) => r[i]));
+    assert.ok(spread(0) > 0.5 && spread(1) > 0.5, `both legs swing (${spread(0).toFixed(2)}, ${spread(1).toFixed(2)} rad)`);
+    for (const r of turns) assert.ok(Math.abs(r[0] + r[1]) < 1e-9, 'one leg forward as the other goes back');
+  })().finally(() => { delete globalThis.Image; });
+});
+
+test('the snowman\'s scarf is drawn round his neck, not the picture of a scarf laid over him', () => {
+  const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
+  assert.ok(decor.includes('snowScarf(ctx, x, headC + d2 * 0.43, d1 * 0.8, t);'), 'a band where his head sits on his middle');
+  assert.ok(!decor.includes('paintSnowPart(ctx, 1,'), 'no longer the scarf picture');
+  const app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
+  assert.ok(app.includes('const TREE_DOWN = 14;') && app.includes('bottom: 2 - TREE_DOWN'), 'the tree down into the card\'s padding');
+  assert.ok(app.includes('const h = Math.min(190, room + TREE_DOWN - 6);'), 'and bigger with it');
 });
