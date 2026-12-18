@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.8"
+version: "3.9.9"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.9 — Painted holidays
+
+
+  🎨 Santa's sleigh and reindeer, the Thanksgiving turkey and the Halloween witch are now painted in full detail, and on St. Patrick's Day a leprechaun walks by with his pot of gold. The Christmas lights, snowflakes, autumn leaves, jack-o'-lanterns, bats, spider, Easter eggs and spring flowers are painted too.
+
+
+  🎄 The Christmas lights hang from the bottom of the ticker, clear of the card titles. On iPhones the snow now piles up at the bottom of the screen, where you can see it.
+
+
+  🎁 Every holiday's background blocks now come in two colors: red and green at Christmas, purple and orange at Halloween.
+
+
+  🧱 Groundwork for LoneStrike Cash. Nothing else changes in LoneStrike.
+
+
   v3.9.8 — Holidays, brighter and fuller
 
 
