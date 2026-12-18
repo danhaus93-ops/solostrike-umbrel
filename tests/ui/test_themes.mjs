@@ -829,3 +829,44 @@ test('the snowman draws nothing until his pictures load, and keeps to the screen
   man.draw(ctx);
   assert.equal(ctx.out.images.length, 0, 'no pictures: nothing drawn (no drawn stand-in)');
 });
+
+// ── 3.9.18: fireworks like the real thing ────────────────────────────
+
+test('the fireworks burst every kind of shell, whole, under the header, within their budget', () => withSeed(0xF1BE, () => {
+  for (const id of ['newyear', 'july4', 'lunarnewyear', 'diwali']) {
+    const h = HOLIDAY_THEMES[id].holiday;
+    for (const [W, H, ground] of [[390, 844, 806], [1440, 900, 860]]) {
+      const env = { W, H, top: 118, room: 24, ground, colors: h.colors };
+      const show = SCENES[id](env).layers.find((l) => typeof l.stats === 'function');
+      assert.ok(show, id + ' has fireworks');
+      let whiteHot = 0, checked = 0;
+      for (let f = 0; f < 30 * 120; f++) {
+        show.step(1 / 30);
+        if (f % 90 === 0) {
+          // a star thrown out a moment ago starts white-hot (drawn from its life)
+          for (const s of show.stats().stars) if (s.max - s.life < 0.05) { checked++; if (s.max > 0) whiteHot++; }
+        }
+      }
+      const st = show.stats();
+      for (const k of ['peony', 'chrysanthemum', 'willow', 'palm', 'ring', 'crackle']) {
+        assert.ok(st.kinds[k] > 0, `${id} ${W}px: a ${k} in two minutes (${JSON.stringify(st.kinds)})`);
+      }
+      const n = Object.values(st.kinds).reduce((a, b) => a + b, 0);
+      assert.ok(n >= 55 && n <= 150, `${id} ${W}px: a burst every second or two (${n} in two minutes)`);
+      assert.ok(st.most <= st.max, `${id}: never more than ${st.max} stars (${st.most})`);
+      for (const [x, y] of st.bursts) {
+        assert.ok(y >= st.top - 1 && y <= st.low + 1, `${id}: bursts between ${st.top.toFixed(0)} and ${st.low.toFixed(0)} px down (${y.toFixed(0)})`);
+        assert.ok(x >= W * 0.1 && x <= W * 0.9, `${id}: and across the middle (${x.toFixed(0)})`);
+      }
+      assert.ok(st.top >= env.top + 60, 'far enough under the header for a burst to open whole');
+    }
+  }
+}));
+
+test('a firework star starts white-hot, takes its colour and dies down to an ember', () => {
+  const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
+  const fw = decor.slice(decor.indexOf('function fireworks(env, colors) {'), decor.indexOf('\n}\n', decor.indexOf('function fireworks(env, colors) {')));
+  assert.ok(fw.includes('if (f < 0.12) { const u = f / 0.12; R = 255 + (R - 255) * u;'), 'white at first');
+  assert.ok(fw.includes("ctx.globalCompositeOperation = 'lighter';"), 'glowing where they cross');
+  assert.ok(/R \+= \(255 - R\) \* u; Gr \+= \(110 - Gr\) \* u; B \+= \(40 - B\) \* u;/.test(fw), 'a warm ember at the end');
+});

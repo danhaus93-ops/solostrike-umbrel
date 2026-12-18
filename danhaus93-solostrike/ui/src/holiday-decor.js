@@ -842,77 +842,225 @@ function heap(env, { max = 40, most = 300, bump = 0.3, spread = 0.8, draw: drawI
 }
 
 // ── fireworks: rockets that rise and burst ─────────────────────────────────
+// Fireworks (3.9.19), made to look like the real thing: shells of the kinds
+// display shells come in, launched from below the screen with a sparking
+// tail. Each burst throws out stars that start white-hot, take their colour
+// and die down to warm embers, slowed by the air and pulled down, glowing
+// where they cross:
+//   peony          a round burst of coloured stars
+//   chrysanthemum  the same, each star leaving a trail of sparks
+//   willow         gold stars that hang in the air and droop, long trails
+//   palm           a few thick arms shedding sparks as they go
+//   ring           a ring seen at an angle
+//   crackle        glitter that twinkles and pops at the end
+// The stars of a burst are thrown out over a sphere, so a burst seen flat is
+// fuller in the middle, as a real one is.
+const SHELLS = [['peony', 3], ['chrysanthemum', 3], ['willow', 2], ['palm', 1.5], ['ring', 1.2], ['crackle', 1.6]];
+const SHELL_WEIGHT = SHELLS.reduce((n, [, w]) => n + w, 0);
+const WILLOW = '#FFC46B';
+const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 function fireworks(env, colors) {
-  const rockets = [], sparks = [];
-  const scale = clamp(Math.min(env.W, env.H) / 600, 0.9, 1.4);
-  let wait = 0.25;
-  const advance = (s, dt) => {
-    s.px = s.x; s.py = s.y;
-    const drag = Math.exp(-1.5 * dt);
-    s.vx *= drag; s.vy = s.vy * drag + 60 * scale * dt;
-    s.x += s.vx * dt; s.y += s.vy * dt;
-    s.life -= dt;
+  const rockets = [], stars = [], flashes = [];
+  // what the show has done, for the tests: the kinds burst, where, how many stars
+  const seen = { kinds: {}, bursts: [], most: 0 };
+  // bursts about 200 px across on a phone, bigger on a big screen
+  const scale = clamp(Math.min(env.W, env.H) / 520, 0.85, 1.5);
+  const G = 72 * scale;                                      // gravity, px/s²
+  const MAX = 750;                                           // stars on screen at most
+  let wait = 0.35, second = 0;                               // second: now and then a pair, a moment apart
+  const shellKind = () => {
+    let r = Math.random() * SHELL_WEIGHT;
+    for (const [k, w] of SHELLS) if ((r -= w) <= 0) return k;
+    return 'peony';
   };
-  const burst = (x, y, age = 0) => {
-    const c1 = pick(colors), c2 = Math.random() < 0.5 ? c1 : pick(colors);
-    const n = Math.round(rnd(52, 72));
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rnd(-0.05, 0.05);
-      const v = rnd(95, 205) * scale;
-      const life = rnd(1.1, 1.8);
-      const s = { x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, color: i % 2 ? c1 : c2 };
-      for (let t = 0; t < age; t += 0.03) advance(s, 0.03);
-      sparks.push(s);
+  const star = (o) => {
+    if (stars.length >= MAX) return null;
+    const s = { drag: 1.6, grav: 1, size: 1.8, trail: null, tl: 0, tk: 0, glitter: false, pop: false, emit: 0, et: 0, a: 1, ...o };
+    s.max = s.life;
+    s.rgb = hexRgb(s.color);
+    if (s.tl) s.trail = [];
+    stars.push(s);
+    return s;
+  };
+  const advance = (s, dt) => {
+    const k = Math.exp(-s.drag * dt);
+    s.vx *= k;
+    s.vy = s.vy * k + G * s.grav * dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.life -= dt;
+    if (s.trail) {
+      s.tk -= dt;
+      if (s.tk <= 0) { s.tk = 0.035; s.trail.push(s.x, s.y); if (s.trail.length > s.tl * 2) s.trail.splice(0, 2); }
+    }
+    if (s.emit) {
+      s.et -= dt;
+      if (s.et <= 0 && s.life > 0.25) {
+        s.et = s.emit;
+        star({ x: s.x, y: s.y, vx: s.vx * 0.15 + rnd(-14, 14) * scale, vy: s.vy * 0.15 + rnd(-6, 18) * scale,
+               life: rnd(0.35, 0.7), color: s.spark || '#FFD27A', size: 0.9, drag: 2.2, glitter: true });
+      }
     }
   };
-  const top = () => env.top + 20;
-  burst(rnd(env.W * 0.2, env.W * 0.45), rnd(top(), env.top + env.H * 0.3), 0.35);
-  burst(rnd(env.W * 0.55, env.W * 0.85), rnd(top(), env.top + env.H * 0.35), 0.8);
+  // a direction over a sphere, seen flat: (x, y) of a random point on it
+  const sphere = () => {
+    const z = rnd(-1, 1), a = rnd(0, TAU), r = Math.sqrt(1 - z * z);
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  };
+  const burst = (x, y, age = 0) => {
+    const kind = shellKind();
+    seen.kinds[kind] = (seen.kinds[kind] || 0) + 1;
+    seen.bursts.push([x, y]);
+    if (seen.bursts.length > 50) seen.bursts.shift();
+    const c1 = pick(colors), c2 = Math.random() < 0.4 ? pick(colors) : c1;
+    const v = rnd(175, 245) * scale;
+    const made = [];
+    const add = (o) => { const s = star(o); if (s) made.push(s); };
+    if (kind === 'peony' || kind === 'chrysanthemum') {
+      const n = Math.round(kind === 'peony' ? rnd(95, 130) : rnd(80, 110));
+      for (let i = 0; i < n; i++) {
+        const [dx, dy] = sphere(), sp = v * rnd(0.92, 1.04);
+        add({ x, y, vx: dx * sp, vy: dy * sp, life: kind === 'peony' ? rnd(1.3, 1.9) : rnd(1.8, 2.4),
+              color: i % 2 ? c1 : c2, size: rnd(1.6, 2.2), tl: kind === 'chrysanthemum' ? 6 : 0 });
+      }
+    } else if (kind === 'willow') {
+      const n = Math.round(rnd(75, 95));
+      for (let i = 0; i < n; i++) {
+        const [dx, dy] = sphere(), sp = v * rnd(0.85, 1.0);
+        add({ x, y, vx: dx * sp, vy: dy * sp, life: rnd(3.2, 4.4), color: WILLOW, size: rnd(1.3, 1.7),
+              drag: 2.6, grav: 1.2, tl: 10, a: 0.8 });
+      }
+    } else if (kind === 'palm') {
+      const n = Math.round(rnd(7, 10)), a0 = rnd(0, TAU);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * TAU + rnd(-0.12, 0.12), sp = v * rnd(1.05, 1.2);
+        add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - v * 0.15, life: rnd(1.7, 2.2), color: c1,
+              size: 3.2, drag: 1.3, tl: 8, emit: 0.04, spark: WILLOW });
+      }
+    } else if (kind === 'ring') {
+      const n = Math.round(rnd(40, 56)), tilt = rnd(0.25, 0.75), rot = rnd(0, TAU);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU, rx = Math.cos(a), ry = Math.sin(a) * tilt;
+        const dx = rx * Math.cos(rot) - ry * Math.sin(rot), dy = rx * Math.sin(rot) + ry * Math.cos(rot);
+        add({ x, y, vx: dx * v, vy: dy * v, life: rnd(1.4, 1.8), color: c1, size: 2 });
+      }
+      // and a few in the middle
+      for (let i = 0; i < 10; i++) { const [dx, dy] = sphere(); add({ x, y, vx: dx * v * 0.3, vy: dy * v * 0.3, life: rnd(1, 1.4), color: c2, size: 1.6 }); }
+    } else {
+      const n = Math.round(rnd(105, 140));
+      for (let i = 0; i < n; i++) {
+        const [dx, dy] = sphere(), sp = v * rnd(0.6, 0.95);
+        add({ x, y, vx: dx * sp, vy: dy * sp, life: rnd(1, 1.5), color: Math.random() < 0.7 ? '#FFF2C8' : c1,
+              size: 1.3, glitter: true, pop: Math.random() < 0.4 });
+      }
+    }
+    flashes.push({ x, y, life: 0.2, max: 0.2, r: 46 * scale, color: c1 });
+    // a burst that has already been going (the first ones, so the sky isn't empty)
+    for (let t = 0; t < age; t += 1 / 30) for (const s of made) advance(s, 1 / 30);
+  };
+  // bursts high on the screen, far enough under the header to open whole
+  const top = env.top + 80 * scale, low = env.top + (env.ground - env.top) * 0.45;
+  const launch = () => {
+    const x = rnd(env.W * 0.15, env.W * 0.85);
+    const stop = rnd(top, Math.max(top + 20, low));
+    // fast enough to coast up to `stop` (and a little more, so it bursts there
+    // still rising), slowing as it goes: about 2.7 s on a phone
+    const h = env.H + 8 - stop;
+    rockets.push({ x, y: env.H + 8, vx: rnd(-12, 12) * scale, vy: -Math.sqrt(2 * G * 2.6 * h) * rnd(1.01, 1.04), stop, et: 0, t: 0 });
+  };
+  burst(rnd(env.W * 0.25, env.W * 0.45), rnd(top, low), 0.4);
+  burst(rnd(env.W * 0.55, env.W * 0.75), rnd(top, low), 0.9);
+  const sprite = (c, r) => glowSprite(c, Math.max(2, Math.round(r)));
   return {
     step(dt) {
       wait -= dt;
-      if (wait <= 0 && rockets.length + sparks.length / 50 < 4) {
-        rockets.push({ x: rnd(env.W * 0.15, env.W * 0.85), y: env.ground, vy: -rnd(300, 420) * scale,
-                       stop: rnd(top(), env.top + env.H * 0.4), color: pick(colors) });
-        wait = rnd(0.9, 1.9);
+      if (wait <= 0 && rockets.length < 3 && stars.length < MAX * 0.7) {
+        launch();
+        if (Math.random() < 0.15) second = rnd(0.15, 0.35);
+        wait = rnd(0.7, 1.7);
       }
+      if (second > 0 && (second -= dt) <= 0) launch();
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
+        r.t += dt;
+        r.vy += G * 2.6 * dt;
+        r.x += (r.vx + Math.sin(r.t * 9) * 6 * scale) * dt;
         r.y += r.vy * dt;
-        if (r.y <= r.stop) { burst(r.x, r.y); rockets.splice(i, 1); }
+        r.et -= dt;
+        if (r.et <= 0) {
+          r.et = 0.018;
+          star({ x: r.x, y: r.y + 2, vx: rnd(-10, 10) * scale, vy: rnd(10, 40) * scale, life: rnd(0.25, 0.55),
+                 color: '#FFD9A0', size: 0.9, drag: 2.5, glitter: true });
+        }
+        if (r.y <= r.stop || r.vy >= -12) { burst(r.x, Math.max(r.y, r.stop)); rockets.splice(i, 1); }
       }
-      for (let i = sparks.length - 1; i >= 0; i--) {
-        advance(sparks[i], dt);
-        if (sparks[i].life <= 0) sparks.splice(i, 1);
+      for (let i = stars.length - 1; i >= 0; i--) {
+        const s = stars[i];
+        advance(s, dt);
+        if (s.life <= 0) {
+          stars.splice(i, 1);
+          if (s.pop) {
+            flashes.push({ x: s.x, y: s.y, life: 0.08, max: 0.08, r: 9 * scale, color: '#FFFFFF' });
+            for (let k = 0; k < 3; k++) {
+              const a = rnd(0, TAU), sp = rnd(40, 80) * scale;
+              star({ x: s.x, y: s.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.08, 0.16), color: '#FFFFFF', size: 1 });
+            }
+          }
+        }
       }
+      for (let i = flashes.length - 1; i >= 0; i--) { flashes[i].life -= dt; if (flashes[i].life <= 0) flashes.splice(i, 1); }
+      if (stars.length > seen.most) seen.most = stars.length;
     },
+    stats: () => ({ ...seen, top, low, max: MAX, stars }),
     draw(ctx) {
-      ctx.lineCap = 'round';
       const prev = ctx.globalCompositeOperation;
       ctx.globalCompositeOperation = 'lighter';
-      for (const r of rockets) {
-        ctx.strokeStyle = r.color;
-        ctx.globalAlpha = 0.45;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(r.x, r.y);
-        ctx.lineTo(r.x, r.y + 22);
-        ctx.stroke();
-        ctx.globalAlpha = 0.95;
-        ctx.fillStyle = r.color;
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, 1.8, 0, TAU);
-        ctx.fill();
+      ctx.lineCap = 'round';
+      for (const f of flashes) {
+        const a = f.life / f.max;
+        const g = sprite(f.color, f.r);
+        if (g) { ctx.globalAlpha = 0.5 * a; ctx.drawImage(g, f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); }
+        const w = sprite('#FFFFFF', f.r * 0.4);
+        if (w) { ctx.globalAlpha = 0.8 * a; ctx.drawImage(w, f.x - f.r * 0.4, f.y - f.r * 0.4, f.r * 0.8, f.r * 0.8); }
       }
-      for (const s of sparks) {
-        const a = Math.max(0, s.life / s.max);
-        ctx.globalAlpha = a * 0.85;
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = 1.4 + a * 1.6;
-        ctx.beginPath();
-        ctx.moveTo(s.px - (s.x - s.px) * 2, s.py - (s.y - s.py) * 2);
-        ctx.lineTo(s.x, s.y);
-        ctx.stroke();
+      for (const r of rockets) {
+        const g = sprite('#FFD9A0', 7);
+        if (g) { ctx.globalAlpha = 0.9; ctx.drawImage(g, r.x - 7, r.y - 7, 14, 14); }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#FFF6E0';
+        ctx.fillRect(r.x - 1.1, r.y - 1.1, 2.2, 2.2);
+      }
+      for (const s of stars) {
+        const f = 1 - s.life / s.max;
+        // white-hot, its colour, then down to a warm ember
+        let [R, Gr, B] = s.rgb;
+        if (f < 0.12) { const u = f / 0.12; R = 255 + (R - 255) * u; Gr = 255 + (Gr - 255) * u; B = 255 + (B - 255) * u; }
+        else if (f > 0.7) { const u = ((f - 0.7) / 0.3) * 0.6; R += (255 - R) * u; Gr += (110 - Gr) * u; B += (40 - B) * u; }
+        let a = s.a * (f < 0.7 ? 1 : Math.max(0, 1 - (f - 0.7) / 0.3));
+        if (s.glitter) a *= Math.random() < 0.55 ? 1 : 0.15;
+        if (a <= 0.02) continue;
+        const col = `rgb(${R | 0},${Gr | 0},${B | 0})`;
+        if (s.trail && s.trail.length >= 4) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(0.8, s.size * 0.8);
+          const n = s.trail.length / 2;
+          let px = s.x, py = s.y;
+          for (let k = n - 1; k >= 0; k--) {
+            const tx = s.trail[k * 2], ty = s.trail[k * 2 + 1];
+            ctx.globalAlpha = a * 0.6 * ((k + 1) / n);
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(tx, ty);
+            ctx.stroke();
+            px = tx; py = ty;
+          }
+        }
+        const g = sprite(s.color, s.size * 4.2);
+        if (g) { ctx.globalAlpha = a * 0.7; ctx.drawImage(g, s.x - s.size * 4.2, s.y - s.size * 4.2, s.size * 8.4, s.size * 8.4); }
+        ctx.globalAlpha = a;
+        ctx.fillStyle = col;
+        const c = s.size * 0.8;
+        ctx.fillRect(s.x - c / 2, s.y - c / 2, c, c);
       }
       ctx.globalCompositeOperation = prev;
       ctx.globalAlpha = 1;
