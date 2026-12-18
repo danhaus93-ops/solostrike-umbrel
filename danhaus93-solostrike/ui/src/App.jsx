@@ -478,7 +478,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.10'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.11'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -6594,7 +6594,7 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 // useStratumHost() so the footer ports and any other stratum URL builder
 // uses the same configured value.
 // v1.11.41: memoized to skip re-renders when props unchanged across WS broadcasts
-const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stratumHealth, startedAt }) {
+const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stratumHealth, startedAt, tt = (x) => x }) {
   const [copied, setCopied] = useState('');
 
   // Persistent fields — load from localStorage, save on blur.
@@ -17290,7 +17290,7 @@ export default function App() {
     workers: <WorkerGrid workers={workers} aliases={aliases} onWorkerClick={setSelectedWorker}/>,
     network: <NetworkStats network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock}/>,
     node: <BitcoinNodePanel nodeInfo={poolState?.nodeInfo}/>,
-    stratum: <StratumPanel payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
+    stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
     hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
     luck: <LuckGauge luck={poolState?.luck}/>,
     retarget: IS_CASH ? null : <RetargetPanel retarget={poolState?.retarget}/>,

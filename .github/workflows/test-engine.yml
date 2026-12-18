@@ -183,10 +183,16 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      # 3.9.11: no name the code uses goes undefined (Cash's Stratum card
+      # called the translator in lines only Cash draws, and never got it)
+      - name: Every name the dashboard uses is defined
+        working-directory: danhaus93-solostrike/ui
+        run: node --test ../../tests/ui/test_undefined_names.mjs
       - run: pip install playwright
       - name: Port lights, SV2 key and copy, lost blocks, averages, Pulse status and device API, in Chrome
         run: python3 tests/ui/test_stratum_card_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
       # The same build as LoneStrike Cash (/coin.js says bch): its loading
-      # screen, Pool settings, celebration, wizard and translations
+      # screen, every card drawing, Pool settings, celebration, wizard and
+      # translations
       - name: LoneStrike Cash, in Chrome
         run: python3 tests/ui/test_cash_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"

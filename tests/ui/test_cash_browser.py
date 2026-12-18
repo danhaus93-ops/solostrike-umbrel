@@ -7,7 +7,8 @@ with /coin.js saying "bch", as the Cash dashboard container serves it.
 What it checks, on a phone-sized window against a stand-in API:
   - the loading screen: the green cube, the pickaxe and the bills
   - the dashboard says LoneStrike Cash, shows Cash's own version and its two
-    ports (Stratum V1 and SV2), and nothing BTC-only
+    ports (Stratum V1 and SV2), and nothing BTC-only; every card draws, none
+    with the error box in its place (3.9.11)
   - Settings: a Pool tab and no Themes tab; Main asks for a Bitcoin Cash
     address and has no currency; Privacy lists no mempool.space services
   - the Pool tab: reads the difficulty range and saves it; shows SV2 and saves
@@ -172,6 +173,15 @@ def main():
             foot = page.locator('footer').first.inner_text()
             check('its two ports, Stratum V1 and SV2', '3335' in foot and '33333' in foot, foot[-120:])
             check('no hobby or TLS port', 'TLS' not in foot and '4333' not in foot, foot[-120:])
+            # 3.9.11: every card draws, none with the error box in its place
+            # (Cash's own lines in the Stratum card called a translation the
+            # card didn't have; the error box caught it, so no page error)
+            page.wait_for_timeout(1000)
+            cards = page.evaluate("[...document.querySelectorAll('.ss-carousel > *')].map(el => el.textContent)")
+            broken = [c[:90] for c in cards if 'rendering error was caught' in c]
+            check('every card draws, none with an error box', cards and not broken, broken[:2])
+            check('the Stratum card shows Cash\'s one V1 port, for any miner',
+                  any('Stratum V1, any miner' in c for c in cards), len(cards))
         print('the dashboard')
         run(the_dashboard)
 
@@ -184,7 +194,8 @@ def main():
             body = page.locator('[style*="z-index: 300"]').first.inner_text()
             check('Main asks for a Bitcoin Cash address', 'BITCOIN CASH PAYOUT ADDRESS' in body.upper(), body[:200])
             check('and has no currency', 'CURRENCY' not in body.upper())
-            ph = page.locator('input[type=text]').first.get_attribute('placeholder')
+            # in the Settings window: the Stratum card behind it has text boxes too
+            ph = page.locator('[style*="z-index: 300"]').first.locator('input[type=text]').first.get_attribute('placeholder')
             check('with a cashaddr placeholder', ph and ph.startswith('bitcoincash:'), ph)
         print('Settings')
         run(settings_tabs)
