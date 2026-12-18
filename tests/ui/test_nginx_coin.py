@@ -14,10 +14,21 @@ the dashboard with it, once per app, and checks what a phone gets:
   - /coin.js, the built files (still cached for good) and a deep link
   - every file in public/bch/ is one the rules serve in Cash's place
 
+3.9.14: Safari asks for a Home Screen icon without cookies, and browsers ask
+for the manifest without them, so behind Umbrel's login they got its sign-in
+page. Every icon and manifest address the page and the manifest name must:
+  - pass Umbrel's login rule without a login: its path is an exact entry of
+    PROXY_AUTH_WHITELIST in docker-compose.yml, and the whitelist is only
+    those files plus /metrics and /api/device
+  - carry ?v=, an address no phone kept from before 3.9.13, when these files
+    were sent as unchanging for 30 days
+  - be one the service worker caches, at that same address
+
     sudo apt-get install -y nginx-light
     python3 tests/ui/test_nginx_coin.py --dist <vite build> --template danhaus93-solostrike/ui/nginx.conf.template
 """
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 fails = []
@@ -73,10 +84,51 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
+class Links(HTMLParser):
+    """the icon and manifest addresses a page names"""
+    def __init__(self):
+        super().__init__()
+        self.found = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == 'link' and set((a.get('rel') or '').lower().split()) & {'icon', 'apple-touch-icon', 'manifest'}:
+            self.found.append(a.get('href') or '')
+        if tag == 'meta' and a.get('property') == 'og:image':
+            self.found.append(a.get('content') or '')
+
+
+def page_addresses(page):
+    p = Links()
+    p.feed(page)
+    return p.found
+
+
+def manifest_addresses(manifest):
+    out = [i.get('src', '') for i in manifest.get('icons', [])]
+    for sc in manifest.get('shortcuts', []):
+        out += [i.get('src', '') for i in sc.get('icons', [])]
+    return out
+
+
+def whitelist(compose):
+    """PROXY_AUTH_WHITELIST of the app_proxy, as Umbrel splits it"""
+    m = re.search(r'PROXY_AUTH_WHITELIST:\s*"([^"]*)"', open(compose).read())
+    return [x for x in re.split(r'[, ]+', m.group(1)) if x] if m else []
+
+
+def passes_login(address, rules):
+    """Umbrel reads the rule without the query string. An exact entry is let
+    through by every umbrelOS: 2.x's app gateway and 1.7's app-proxy match it
+    exactly, 1.2-1.4's as the path and its subpaths."""
+    return address.split('?')[0] in rules
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', required=True)
     ap.add_argument('--template', default=os.path.join(ROOT, 'danhaus93-solostrike', 'ui', 'nginx.conf.template'))
+    ap.add_argument('--compose', default=os.path.join(ROOT, 'danhaus93-solostrike', 'docker-compose.yml'))
     args = ap.parse_args()
     if not shutil.which('nginx'):
         sys.exit('nginx is needed: sudo apt-get install -y nginx-light')
@@ -90,6 +142,11 @@ def main():
     check('the rules serve every file of public/bch/ in its place, and only those', served == bch, (served, bch))
     for n in bch:
         check(f'{n}: LoneStrike has its own at the same address', os.path.exists(os.path.join(dist, n)))
+
+    rules = whitelist(args.compose)
+    sw = open(os.path.join(dist, 'sw.js')).read()
+    shell = re.findall(r"'(/[^']*)'", sw[sw.find('SHELL_ASSETS'):sw.find('];', sw.find('SHELL_ASSETS'))])
+    named = set()
 
     want = {
         'bch': dict(name='LoneStrike Cash', theme='#08221c', files='bch'),
@@ -114,6 +171,29 @@ def main():
                 check(f'{coin} /{n}: not cached for good', h.get('cache-control') == 'no-cache', h.get('cache-control'))
             code, h, body = get(port, '/manifest.webmanifest')
             check(f'{coin}: the manifest names {w["name"]}', json.loads(body).get('name') == w['name'], body[:200])
+
+            # 3.9.14: what a phone asks for without a login
+            page = get(port, '/')[2].decode('utf-8', 'replace')
+            addresses = page_addresses(page)
+            mf = [a for a in addresses if 'manifest' in a]
+            check(f'{coin}: the page names one manifest', len(mf) == 1, addresses)
+            if mf:
+                code, h, body = get(port, mf[0])
+                manifest = json.loads(body)
+                check(f'{coin} {mf[0]}: names {w["name"]}', code == 200 and manifest.get('name') == w['name'], body[:200])
+                check(f'{coin} {mf[0]}: not cached for good', h.get('cache-control') == 'no-cache', h.get('cache-control'))
+                addresses += manifest_addresses(manifest)
+            check(f'{coin}: the page and manifest name the Home Screen icons', len(addresses) >= 6, addresses)
+            for a in sorted(set(addresses)):
+                named.add(a.split('?')[0])
+                check(f'{coin} {a}: gets past Umbrel\'s login without one', passes_login(a, rules), rules)
+                check(f'{coin} {a}: a new address (?v=), not one a phone kept', '?v=' in a)
+                check(f'{coin} {a}: the service worker caches it there', a in shell, shell)
+                if a.split('?')[0].endswith('.png'):
+                    code, h, body = get(port, a)
+                    own = open(os.path.join(dist, w['files'], a.split('?')[0].lstrip('/')), 'rb').read()
+                    check(f'{coin} {a}: {w["name"]}\'s own', code == 200 and sha(body) == sha(own))
+                    check(f'{coin} {a}: not cached for good', h.get('cache-control') == 'no-cache', h.get('cache-control'))
             code, h, body = get(port, '/coin.js')
             check(f'{coin}: /coin.js says {coin}', f"window.__LS_COIN='{coin}'" in body.decode(), body)
             assets = [f for f in os.listdir(os.path.join(dist, 'assets')) if f.endswith('.js')]
@@ -121,6 +201,11 @@ def main():
             check(f'{coin}: built files are still cached for good', 'immutable' in h.get('cache-control', ''), h.get('cache-control'))
         finally:
             subprocess.run(['nginx', '-s', 'stop', '-c', f'{d}/nginx.conf'], capture_output=True)
+
+    # nothing else gets past the login: the whitelist is these files and the
+    # two it had (/metrics, /api/device)
+    check('the login whitelist is the icons and manifest, /metrics and /api/device, nothing more',
+          sorted(rules) == sorted(named | {'/metrics', '/api/device'}), (sorted(rules), sorted(named)))
 
     print(f'\n{"all checks passed" if not fails else str(len(fails)) + " FAILED: " + ", ".join(fails)}')
     sys.exit(1 if fails else 0)

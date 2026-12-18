@@ -14,13 +14,14 @@
 //  - A new worker takes over at once; nothing in the page waits for it.
 
 const CACHE_NAME = 'lonestrike-__LS_BUILD__';
+// v3.9.14: the icons and manifest at the addresses the page names (?v=2)
 const SHELL_ASSETS = [
   '/',
-  '/manifest.webmanifest',
-  '/favicon-32.png',
-  '/apple-touch-icon.png',
-  '/icon-192.png',
-  '/icon-512.png',
+  '/manifest.webmanifest?v=2',
+  '/favicon-32.png?v=2',
+  '/apple-touch-icon.png?v=2',
+  '/icon-192.png?v=2',
+  '/icon-512.png?v=2',
   '/pickaxe-icon.png',
   '/btc-glyph.png',
   '/btc-glyph-celebrate.png',

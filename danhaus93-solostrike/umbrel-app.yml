@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.13"
+version: "3.9.14"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.14 — Home Screen icons that load
+
+
+  🛠 Adding LoneStrike or LoneStrike Cash to an iPhone's Home Screen could show an old or wrong icon. Safari asks for the icon without your Umbrel login, so Umbrel answered with its sign-in page instead of the picture. The icons and the app's name file now load without a login (nothing else does), and they have new addresses so an old saved copy can't stand in. If your Home Screen icon looks wrong, remove it and add it again.
+
+
   v3.9.13 — LoneStrike Cash's own Home Screen icon
 
 

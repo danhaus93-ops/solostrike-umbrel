@@ -166,12 +166,18 @@ const RULES = (compose.match(/^\s*PROXY_AUTH_WHITELIST:\s*"?([^"\n]*)"?\s*$/m) |
 const SRC = process.env.UMBREL_SRC;
 const noSrc = !SRC && !process.env.CI && 'UMBREL_SRC not set (CI fetches Umbrel\'s code)';
 
-const THROUGH = ['/api/device?key=0123abcd', '/api/device', '/metrics'];
+// 3.9.14: the app's icons and manifest, which Safari and browsers ask for
+// without cookies (a Home Screen icon, the web app manifest)
+const ICONS = ['/manifest.webmanifest', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/favicon-32.png'];
+const THROUGH = ['/api/device?key=0123abcd', '/api/device', '/metrics',
+                 ...ICONS, ...ICONS.map((p) => `${p}?v=2`)];
 const LOGIN = ['/api/state', '/api/state?key=0123abcd', '/api/keys/device', '/api/keys/device?key=x', '/api/device-key',
-               '/api/devices', '/api/webhooks', '/api/auth/key', '/', '/index.html', '/metricsx'];
+               '/api/devices', '/api/webhooks', '/api/auth/key', '/', '/index.html', '/metricsx',
+               '/icon-192.pngx', '/apple-touch-icon.png.bak', '/manifest.json', '/sw.js', '/coin.js', '/settings',
+               '/assets/index.js', '/bch/icon-192.png', '/pickaxe-icon.png'];
 
-test('the compose file lets /metrics and /api/device through, nothing else', () => {
-  assert.deepEqual(RULES.split(/[, ]+/).filter(Boolean), ['/metrics', '/api/device']);
+test('the compose file lets /metrics, /api/device and the icons and manifest through, nothing else', () => {
+  assert.deepEqual(RULES.split(/[, ]+/).filter(Boolean), ['/metrics', '/api/device', ...ICONS]);
 });
 
 // A function (or const) out of Umbrel's source, by name, types removed.
@@ -226,6 +232,9 @@ test('umbrelOS 1.2-1.4 (app-proxy, Express mounts): the paths and their subpaths
     // A mount covers its subpaths; the API has none under /api/device, and
     // anything else still needs LoneStrike's API key (only /api/device is exempt)
     assert.equal(await get('/api/device/x'), 'through');
+    // the same for an icon's: nginx answers one with the page's public shell,
+    // and every /api/ call from it still needs LoneStrike's API key
+    assert.equal(await get('/icon-192.png/x'), 'through');
   } finally {
     srv.close();
   }
@@ -244,4 +253,5 @@ test('umbrelOS 2.x (app gateway): only those paths, the query string ignored', {
   for (const u of THROUGH) assert.equal(through(u), true, u);
   for (const u of LOGIN) assert.equal(through(u), false, u);
   assert.equal(through('/api/device/../state'), false, 'a dot segment needs the login');
+  assert.equal(through('/icon-192.png/../api/state'), false, 'a dot segment needs the login');
 });

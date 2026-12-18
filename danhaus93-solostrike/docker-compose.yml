@@ -37,7 +37,13 @@ services:
       # its subpaths (1.2-1.4: an Express mount, none exist), 2.x's app gateway
       # as an exact path. The key's own settings live at /api/keys/device,
       # under the dashboard's API key, outside this prefix.
-      PROXY_AUTH_WHITELIST: "/metrics,/api/device"
+      # v3.9.14: the app's icons and manifest, five public static files, each
+      # an exact path. Safari asks for Home Screen icons without cookies
+      # (WebKit's IconLoader omits credentials), and browsers ask for the
+      # manifest without them too. Behind the login they got Umbrel's sign-in
+      # page, so an iPhone only had the icon the service worker had cached, or
+      # an old one. The ?v=2 the page adds is read off before matching.
+      PROXY_AUTH_WHITELIST: "/metrics,/api/device,/manifest.webmanifest,/apple-touch-icon.png,/icon-192.png,/icon-512.png,/favicon-32.png"
 
   # ═════════════════════════════════════════════════════════════════════
   # init-permissions — one-shot install bootstrap (v1.11.55 chown, v1.11.56 conf-gen)

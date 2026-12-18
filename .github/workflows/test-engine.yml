@@ -190,7 +190,10 @@ jobs:
         run: node --test ../../tests/ui/test_undefined_names.mjs
       # 3.9.13: the page, icons and manifest a phone gets from the dashboard's
       # own nginx rules, as LoneStrike and as LoneStrike Cash (its green icon
-      # and name on the Home Screen)
+      # and name on the Home Screen). 3.9.14: every icon and manifest address
+      # the page and manifest name gets past Umbrel's login without one (Safari
+      # asks for Home Screen icons without cookies), is new (?v=), and is one
+      # the service worker caches.
       - name: The Home Screen icon and name, per app
         run: |
           sudo apt-get update -q > /dev/null
