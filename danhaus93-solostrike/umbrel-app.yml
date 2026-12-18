@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.7"
+version: "3.9.8"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.8 — Holidays, brighter and fuller
+
+
+  🎄 Every holiday in the Holidays theme now has colors of its own instead of looking like another theme: Christmas is bright red on pine green, Valentine's Day hot pink, St. Patrick's Day Irish green and gold, the Fourth of July royal blue and red.
+
+
+  ✨ More decorations. Christmas has colored lights under the header, Santa's sleigh flying by, and snow that piles up along the bottom, then melts away and starts again. Halloween has jack-o'-lanterns, a spider and a witch; Thanksgiving a turkey strutting through fallen leaves; Easter tulips and a hopping bunny; St. Patrick's Day a rainbow with a pot of gold; New Year, Memorial Day and the Fourth streamers and flag pennants; Labor Day caution tape and pickaxe strikes.
+
+
+  🏖️ June and August's surprise is now one of three new summer looks: Beach Day, Tropical or Summer Nights.
+
+
+  ❄️ Whatever falls piles up where it lands. Snowflakes settle on a snow bank that grows along the bottom; leaves, confetti, eggs, gold coins, poppies and flowers heap up the same way. When a pile gets deep it clears and starts again.
+
+
+  🎅 Santa's sleigh and its reindeer, and the Thanksgiving turkey, are drawn in full detail, and the falling leaves are shaped like real leaves.
+
+
   v3.9.7 — Emerald is back, and a Holidays theme
 
 
