@@ -2700,8 +2700,8 @@ function ClosestStrike({ best, netDiff, tt = (x) => x, bare = false }) {
   const frac = Math.min(1, Math.max(ok ? best / netDiff : 0, 0.004));
   const pct = ok ? (best / netDiff) * 100 : 0;
   const pctText = ok ? fmtPctToBlock(pct) : '0%';
-  // a 160 px ring; its inside (124 px across) keeps every line clear of the arc
-  const R = 67, C = 2 * Math.PI * R;
+  // a 168 px ring; its inside (132 px across) keeps every line clear of the arc
+  const R = 71, C = 2 * Math.PI * R;
   const [p0, p1] = splitAt(tt('{p} of a block'), '{p}');
   const [n0, n1] = splitAt(tt('network needs {d} to mine a block'), '{d}');
   const reset = (
@@ -2723,8 +2723,8 @@ function ClosestStrike({ best, netDiff, tt = (x) => x, bare = false }) {
           {reset}
         </div>
       )}
-      <div style={{ position: 'relative', width: 160, height: 160, margin: '0.6rem auto 0' }}>
-        <svg viewBox="0 0 160 160" width="160" height="160" role="img"
+      <div style={{ position: 'relative', width: 168, height: 168, margin: '0.6rem auto 0' }}>
+        <svg viewBox="0 0 168 168" width="168" height="168" role="img"
           aria-label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`}>
           <defs>
             <linearGradient id="lsCloseStrikeG" x1="0" y1="0" x2="1" y2="1">
@@ -2732,15 +2732,15 @@ function ClosestStrike({ best, netDiff, tt = (x) => x, bare = false }) {
               <stop offset="1" stopColor="#FCD34D"/>
             </linearGradient>
           </defs>
-          <circle cx="80" cy="80" r={R} fill="none" stroke="rgba(var(--amber-rgb),0.14)" strokeWidth="10"/>
-          <circle data-closest-arc="" cx="80" cy="80" r={R} fill="none" stroke="url(#lsCloseStrikeG)" strokeWidth="10"
-            strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} transform="rotate(-90 80 80)"
+          <circle cx="84" cy="84" r={R} fill="none" stroke="rgba(var(--amber-rgb),0.14)" strokeWidth="10"/>
+          <circle data-closest-arc="" cx="84" cy="84" r={R} fill="none" stroke="url(#lsCloseStrikeG)" strokeWidth="10"
+            strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} transform="rotate(-90 84 84)"
             style={{ filter: 'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.55))', transition: 'stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)' }}/>
         </svg>
         {/* a fixed column (the dashboard caps max-width at the screen's, so a max-width here is lost): long words wrap inside the ring */}
-        <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 104,
+        <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 114,
                       display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-          <div data-closest-pct="" style={{ color: '#FCD34D', fontFamily: 'var(--fm)', fontSize: 'min(0.6rem, 9.6px)', letterSpacing: '0.02em', width: '100%', lineHeight: 1.2 }}>
+          <div data-closest-pct="" style={{ color: '#FCD34D', fontFamily: 'var(--fm)', fontSize: 'min(0.58rem, 9.2px)', letterSpacing: 0, width: '100%', lineHeight: 1.2 }}>
             {p0}{pctText}{p1}
           </div>
           <div data-closest-best="" style={{ fontFamily: 'var(--fd)', fontSize: '1.95rem', fontWeight: 700, lineHeight: 1.05, color: 'var(--text-1, #fff)', margin: '0.15rem 0' }}>
@@ -2835,7 +2835,7 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
           Averages strip below the chart now covers all those windows
           numerically, making the toggle redundant. Chart now stays locked
           to 1H view by default. */}
-      <div style={{width:'100%', maxWidth:'100%', overflow:'hidden', minWidth:0}}>
+      <div style={{width:'100%', maxWidth:'100%', overflow:'hidden', minWidth:0, ...(strike ? { flexShrink: 0 } : null)}}>
         <ResponsiveContainer width="100%" height={chartHeight}>
           <AreaChart data={data} margin={{top:18, right:22, left:8, bottom:4}}>
             <defs>
@@ -2870,7 +2870,10 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
   if (compact) return inner;
 
   return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
+    // 3.9.21: with Closest Strike (Cash) the card may grow past its slot (the
+    // carousel slot scrolls, as for any tall card) instead of squeezing the
+    // chart out on a short phone; BTC's card keeps its exact height
+    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', ...(strike ? { minHeight:'100%' } : { height:'100%' })}} className="fade-in ss-card-chrome">
       {inner}
       <CardTree on={tree}/>
       {strike && <ClosestStrike {...strike}/>}
