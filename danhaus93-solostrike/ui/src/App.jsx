@@ -14,9 +14,11 @@ import { createLightningWebGL } from './lightning-webgl.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor } from './holidays.js';
-import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
+import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
 import { createHolidayDecor } from './holiday-decor.js';
 import DesktopPages from './components/DesktopPages.jsx';
+import CashSplash from './components/CashSplash.jsx';
+import CashCelebration from './components/CashCelebration.jsx';
 import { SUPPORTED, LANG_META, resolveLang, makeTT, dirFor } from './i18n.js';
 import RosterFlagPicker, { FlagNode } from './RosterFlagPicker.jsx';
 import { normalizeCode as normalizeRosterCode } from './rosterFlags.js';
@@ -455,6 +457,8 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
 export const APP_VERSION = '3.9.7'; // single source of truth - both footers render this
+// LoneStrike Cash shows its own release's version (coin.js) when it has one
+export const SHOWN_VERSION = CASH_APP_VERSION || APP_VERSION;
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -1431,7 +1435,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
               </div>
               <div style={{ marginBottom: '0.2rem' }}>1. Open Umbrel on any device</div>
               <div style={{ marginBottom: '0.2rem' }}>2. Go to App Store → Community Store</div>
-              <div style={{ marginBottom: '0.2rem' }}>3. Find LoneStrike → tap <span style={{ color:'var(--amber)' }}>Update</span></div>
+              <div style={{ marginBottom: '0.2rem' }}>3. Find {APP_NAME} → tap <span style={{ color:'var(--amber)' }}>Update</span></div>
               <div>4. Mining keeps hashing through the update</div>
             </div>
           )}
@@ -1762,7 +1766,7 @@ function LatestBlockStrip({ netBlocks, blockReward }) {
         <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
         <span style={{color:'var(--green)', fontFamily:'var(--fm)', flexShrink:0}}>{rewardBtc.toFixed(3)} BTC</span>
       </>)}
-      <a href={`https://mempool.space/block/${latest.id}`} target="_blank" rel="noopener noreferrer" style={{marginLeft:'auto', color:'var(--text-2)', fontSize:13, fontFamily:'var(--fm)', flexShrink:0}}>↗</a>
+      <a href={explorerBlockUrl(latest.id)} target="_blank" rel="noopener noreferrer" style={{marginLeft:'auto', color:'var(--text-2)', fontSize:13, fontFamily:'var(--fm)', flexShrink:0}}>↗</a>
     </div>
   );
 }
@@ -2999,7 +3003,10 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
   // iter26: latest block weight + tx count (data from mempool.space netBlocks).
   // Subsidy/fees breakdown and fee tiers live in the Hunt card — not duplicated here.
   const lb = latestBlock || {};
-  const blkWeight = lb.weight || lb.blockWeight || null;
+  // LoneStrike Cash: BCH has no block weight, so the latest block's size
+  // (from its own node, cash/net-blocks.js) stands in for it
+  const blkWeight = IS_CASH ? null : (lb.weight || lb.blockWeight || null);
+  const blkSize   = IS_CASH ? (lb.size || null) : null;
   const blkTxs    = lb.txCount || lb.txs || lb.tx_count || null;
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
@@ -3013,8 +3020,14 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
         </div>
       ))}
       {/* iter26: latest block weight + tx count */}
-      {(blkWeight || blkTxs) && (
+      {(blkWeight || blkSize || blkTxs) && (
         <>
+          {blkSize && (
+            <div style={statRow}>
+              <span style={label}>Block Size</span>
+              <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtBytes(blkSize)}</span>
+            </div>
+          )}
           {blkWeight && (
             <div style={statRow}>
               <span style={label}>Block Weight</span>
@@ -3051,7 +3064,7 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
           <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{fmtBtc(mempool.totalFeesBtc, 2)}</span>
         </div>
       )}
-      {(privateMode || prices?._oracle) && (
+      {!IS_CASH && (privateMode || prices?._oracle) && (
         <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',color:'var(--cyan)',marginTop:'0.5rem',textAlign:'center',letterSpacing:'0.1em'}}>
           {prices?._oracle && price!=null
             ? '\u26d3 ON-CHAIN PRICE \u2014 UTXORACLE (PREV UTC DAY)'
@@ -3068,7 +3081,7 @@ function BitcoinNodePanel({ nodeInfo }) {
   const ni = nodeInfo || {};
   const client = parseClient(ni.subversion);
   const connected = ni.connected;
-  const relayStr = ni.relayFee != null ? `${(ni.relayFee * 1e5).toFixed(2)} sat/vB` : '—';
+  const relayStr = ni.relayFee != null ? `${(ni.relayFee * 1e5).toFixed(2)} ${FEE_UNIT}` : '—';
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, color:'var(--amber)', display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0}}>
@@ -3122,6 +3135,10 @@ function BitcoinNodePanel({ nodeInfo }) {
 // with hashrate. It's not a literal 1:1 cell-per-hash mapping (we'd need
 // 4 billion cells, not 120) — it's a representative visualization where
 // brightness ∝ work being done.
+// LoneStrike Cash draws the 2D nonce field in its green; LoneStrike keeps its orange
+const NF_RGB = IS_CASH ? '52, 211, 153' : '245, 166, 35';
+const NF_HOT = IS_CASH ? '167, 243, 208' : '245, 200, 110';
+const NF_DIM = IS_CASH ? 'rgba(20, 90, 60, 0.18)' : 'rgba(120, 90, 30, 0.18)';
 function NonceField({ hashrate, huntAnim, performanceMode }) {
   const canvasRef = useRef(null);
   const lightningGLCanvasRef = useRef(null);   // rev54: WebGL canvas for lightning mode
@@ -3256,12 +3273,12 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           const scanBoost = distToScan < cellW * 1.5 ? (1 - distToScan / (cellW * 1.5)) * 0.25 : 0;
           const lit = Math.min(1, v + scanBoost);
           if (lit < 0.05) {
-            ctx.fillStyle = 'rgba(120, 90, 30, 0.18)';
+            ctx.fillStyle = NF_DIM;
             ctx.beginPath(); ctx.arc(x, y, dotMaxR * 0.35, 0, Math.PI * 2); ctx.fill();
           } else {
             const alpha = 0.25 + lit * 0.75;
-            ctx.fillStyle = `rgba(245, 166, 35, ${alpha})`;
-            ctx.shadowColor = 'rgba(245, 166, 35, 0.6)';
+            ctx.fillStyle = `rgba(${NF_RGB}, ${alpha})`;
+            ctx.shadowColor = `rgba(${NF_RGB}, 0.6)`;
             ctx.shadowBlur = lit > 0.7 ? 8 : 4;
             ctx.beginPath(); ctx.arc(x, y, dotMaxR * (0.45 + lit * 0.55), 0, Math.PI * 2); ctx.fill();
             ctx.shadowBlur = 0;
@@ -3304,9 +3321,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       }
       // Scan line itself
       const scanGrad = ctx.createLinearGradient(scanX - 4, 0, scanX + 4, 0);
-      scanGrad.addColorStop(0, 'rgba(245, 166, 35, 0)');
-      scanGrad.addColorStop(0.5, 'rgba(245, 166, 35, 0.18)');
-      scanGrad.addColorStop(1, 'rgba(245, 166, 35, 0)');
+      scanGrad.addColorStop(0, `rgba(${NF_RGB}, 0)`);
+      scanGrad.addColorStop(0.5, `rgba(${NF_RGB}, 0.18)`);
+      scanGrad.addColorStop(1, `rgba(${NF_RGB}, 0)`);
       ctx.fillStyle = scanGrad;
       ctx.fillRect(scanX - 4, 0, 8, H);
     };
@@ -3384,8 +3401,8 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           ctx.shadowBlur = 14;
           ctx.lineWidth = 2.0;
         } else {
-          ctx.strokeStyle = `rgba(245, 200, 110, ${alpha * 0.85})`;
-          ctx.shadowColor = 'rgba(245, 166, 35, 0.6)';
+          ctx.strokeStyle = `rgba(${NF_HOT}, ${alpha * 0.85})`;
+          ctx.shadowColor = `rgba(${NF_RGB}, 0.6)`;
           ctx.shadowBlur = 6;
           ctx.lineWidth = 1.1;
         }
@@ -6566,10 +6583,10 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
 
   const addrShort = payoutAddress
     ? (payoutAddress.length > 16 ? `${payoutAddress.slice(0,8)}…${payoutAddress.slice(-6)}` : payoutAddress)
-    : 'YOUR_BTC_ADDRESS';
+    : `YOUR_${TICKER}_ADDRESS`;
   const fullUser  = payoutAddress
     ? `${payoutAddress}.${workername}`
-    : `bc1q...your_address.${workername}`;
+    : `${IS_CASH ? 'bitcoincash:q' : 'bc1q'}...your_address.${workername}`;
 
   const copy = (val, lbl) => {
     if (lsCopyOrShow(val)) { setCopied(lbl); setTimeout(() => setCopied(''), 2000); }
@@ -6684,7 +6701,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         </div>
         {LS_PORTS.sv2Pubkey && (
           <div style={{display:'flex', alignItems:'center', gap:6, marginTop:6, minWidth:0}}>
-            <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:'rgba(245,166,35,0.8)',
+            <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:IS_CASH ? 'var(--cyan)' : 'rgba(245,166,35,0.8)',
               textTransform:'uppercase', flexShrink:0}}>SV2 key</span>
             {/* 3.8.6: the whole key, wrapped, as the setup wizard shows it. Cut
                 off with an ellipsis, a key selected by hand from here came out
@@ -7352,7 +7369,7 @@ function BlockFeed({ tt = (x) => x, blocks, issues, aliases, blockAlert, compact
                   <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{linkableHash(b.hash) ? `${b.hash.slice(0,24)}…` : tt('hash unknown')}</div>
                 </div>
                 <span style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',flexShrink:0}}>{r.ts ? timeAgo(r.ts) : ''}</span>
-                {linkableHash(b.hash) && <a href={`https://mempool.space/block/${b.hash}`} target="_blank" rel="noopener noreferrer" style={{color:'var(--text-2)',fontSize:12, flexShrink:0}}>↗</a>}
+                {linkableHash(b.hash) && <a href={explorerBlockUrl(b.hash)} target="_blank" rel="noopener noreferrer" style={{color:'var(--text-2)',fontSize:12, flexShrink:0}}>↗</a>}
               </div>
             );
           })}
@@ -7407,7 +7424,7 @@ function RecentBlocksPanel({ tt = (x) => x, netBlocks, privateMode }) {
                 {b.reward!=null && <> · <span style={{color:'var(--cyan)'}}>{fmtSats(b.reward)}</span></>}
               </div>
             </div>
-            <a href={`https://mempool.space/block/${b.id}`} target="_blank" rel="noopener noreferrer" style={{color:'var(--text-2)',fontSize:12,flexShrink:0}}>↗</a>
+            <a href={explorerBlockUrl(b.id)} target="_blank" rel="noopener noreferrer" style={{color:'var(--text-2)',fontSize:12,flexShrink:0}}>↗</a>
           </div>
         ))}
       </div>
@@ -7463,11 +7480,11 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
       <div style={{maxWidth:500, width:'100%', background:'var(--bg-surface)', border:'1px solid var(--amber)', padding:'1.8rem'}}>
         <h2 style={{fontFamily:'var(--fd)', color:'var(--amber)', letterSpacing:'0.1em', fontSize:'1.1rem', display:'flex', alignItems:'center', gap:'0.5rem'}}>
           <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1.2rem', height:'1.2rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
-          LoneStrike Setup
+          {APP_NAME} Setup
         </h2>
         <p style={{color:'var(--text-2)', fontSize:'0.78rem', marginTop:8, lineHeight:1.5}}>{tt("Set your Bitcoin payout address to begin mining. You're 100% solo — if you find a block, you keep all of it.")}</p>
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginTop:18, marginBottom:6}}>{tt('Bitcoin Payout Address')}</label>
-        <input type="text" value={a} onChange={e=>setA(e.target.value)} placeholder={tt("bc1q...")}
+        <input type="text" value={a} onChange={e=>setA(e.target.value)} placeholder={IS_CASH ? 'bitcoincash:q…' : tt("bc1q...")}
           style={{width:'100%',padding:'0.7rem',background:'var(--bg-deep)',border:`1px solid ${err?'var(--red)':'var(--border)'}`,color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.85rem',outline:'none',boxSizing:'border-box'}}/>
         {err && <div style={{color:'var(--red)', fontSize:'0.7rem', marginTop:6, fontFamily:'var(--fm)'}}>⚠ {err}</div>}
         <button onClick={submit} disabled={loading} style={{width:'100%',padding:'0.85rem',marginTop:18,background:'var(--amber)',color:'#000',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.85rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',opacity:loading?0.6:1}}>
@@ -7908,12 +7925,14 @@ function SettingsModal({ onClose, saveConfig, currentConfig, currency, onCurrenc
         <div style={{display:'flex',gap:0,borderBottom:'1px solid var(--border)',marginBottom:14, flexWrap:'wrap'}}>
           {[
             ['main','Main'],
+            // LoneStrike Cash: its pool's own settings, and one look (no Themes)
+            ...(IS_CASH ? [['pool','Pool']] : []),
             ['display','Display'],
             ['language','Language'],
             ['privacy','Privacy'],
             ['pulse','Pulse'],
             ['hunt','Hunt'],
-            ['themes','Themes'],
+            ...(IS_CASH ? [] : [['themes','Themes']]),
             ['aliases','Aliases'],
             ['webhooks','Webhooks'],
             ['debug','Debug'],
@@ -7959,7 +7978,10 @@ function SettingsModal({ onClose, saveConfig, currentConfig, currency, onCurrenc
         {tab==='hunt' && (
           <HuntTab tt={tt} huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange} onPreviewCelebration={onPreviewCelebration}/>
         )}
-        {tab==='themes' && (
+        {tab==='pool' && IS_CASH && (
+          <CashPoolTab tt={tt}/>
+        )}
+        {tab==='themes' && !IS_CASH && (
           <ThemesTab tt={tt} themeId={themeId} onThemeChange={onThemeChange}/>
         )}
         {tab==='aliases' && (
@@ -8109,17 +8131,17 @@ function MainTab({tt=(x)=>x,addr,setAddr,currency,onCurrencyChange,onResetLayout
     <>
       <div style={{marginBottom:14}}>
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Bitcoin Payout Address')}</label>
-        <input type="text" value={addr} onChange={e=>setAddr(e.target.value)} placeholder={tt("bc1q...")}
+        <input type="text" value={addr} onChange={e=>setAddr(e.target.value)} placeholder={IS_CASH ? 'bitcoincash:q…' : tt("bc1q...")}
           style={{width:'100%',padding:'0.55rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.78rem',outline:'none',boxSizing:'border-box'}}/>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-3)', marginTop:5}}>{tt('Where block rewards go. Use a fresh, dedicated address from your own wallet.')}</div>
       </div>
-      <div style={{marginBottom:14}}>
+      {!IS_CASH && <div style={{marginBottom:14}}>
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Currency')}</label>
         <select value={currency} onChange={e=>onCurrencyChange(e.target.value)}
           style={{width:'100%',padding:'0.55rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.78rem',outline:'none',boxSizing:'border-box'}}>
           {CURRENCIES.map(c=><option key={c} value={c}>{c}</option>)}
         </select>
-      </div>
+      </div>}
       <div style={{display:'flex',gap:8, marginTop:18}}>
         <button onClick={submit} disabled={loading}
           style={{flex:1, padding:'0.7rem', background:saved?'var(--green)':'var(--amber)', color:'#000', border:'none', fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.1em', fontSize:'0.7rem', cursor:loading?'wait':'pointer', textTransform:'uppercase', opacity:loading?0.6:1}}>
@@ -8132,6 +8154,195 @@ function MainTab({tt=(x)=>x,addr,setAddr,currency,onCurrencyChange,onResetLayout
       </div>
       <BackupSection tt={tt}/>
     </>
+  );
+}
+
+// ── Pool tab (LoneStrike Cash) ───────────────────────────────────────────────
+// Cash's pool settings, as Cash 1.4.x had them: the difficulty range its V1
+// pool hands out, and its Stratum V2 pool (payout address, share rate,
+// extranonce2 size, idle-worker timeout) with the SV2 log for support. The API
+// relays them to Cash's engine service (api/src/server.js /api/cash/*).
+function CashPoolTab({ tt = (x) => x }) {
+  const [diff, setDiff] = useState({ min: '', start: '', max: '' });
+  const [diffMsg, setDiffMsg] = useState(null);      // { ok, text }
+  const [diffBusy, setDiffBusy] = useState(false);
+  const [sv2, setSv2] = useState(null);              // the engine's GET /api/sv2
+  const [sv2Down, setSv2Down] = useState(false);
+  const [form, setForm] = useState({ address: '', spm: '', xn: '', ttl: '' });
+  const [sv2Msg, setSv2Msg] = useState(null);
+  const [sv2Busy, setSv2Busy] = useState(false);
+  const [logMsg, setLogMsg] = useState(null);
+  const [copied, setCopied] = useState('');
+  const touched = useRef({});                        // fields the user has typed in
+
+  const loadDiff = useCallback(async () => {
+    try {
+      const r = await fetch('/api/cash/diff');
+      const j = await r.json();
+      if (r.ok) setDiff({ min: String(j.min ?? ''), start: String(j.start ?? ''), max: String(j.max ?? 0) });
+    } catch (e) { /* keep what is shown */ }
+  }, []);
+  const loadSv2 = useCallback(async () => {
+    try {
+      const r = await fetch('/api/cash/sv2');
+      if (!r.ok) { setSv2Down(true); return; }
+      const j = await r.json();
+      setSv2(j); setSv2Down(false);
+      setForm((f) => ({
+        address: touched.current.address ? f.address : (j.address || ''),
+        spm: touched.current.spm ? f.spm : String(j.savedSpm || ''),
+        xn: touched.current.xn ? f.xn : String(j.savedXn || ''),
+        ttl: touched.current.ttl ? f.ttl : String(j.workerTtlMin || ''),
+      }));
+    } catch (e) { setSv2Down(true); }
+  }, []);
+  useEffect(() => {
+    loadDiff(); loadSv2();
+    const id = setInterval(loadSv2, 15000);
+    return () => clearInterval(id);
+  }, [loadDiff, loadSv2]);
+
+  const saveDiff = async () => {
+    setDiffBusy(true); setDiffMsg(null);
+    try {
+      const r = await fetch('/api/cash/diff', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ min: diff.min, start: diff.start, max: diff.max === '' ? 0 : diff.max }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || tt('Could not save'));
+      setDiff({ min: String(j.min), start: String(j.start), max: String(j.max) });
+      setDiffMsg({ ok: true, text: tt('Saved. The pool restarts with it (about 5 seconds); miners reconnect on their own.') });
+    } catch (e) { setDiffMsg({ ok: false, text: e.message }); }
+    finally { setDiffBusy(false); }
+  };
+
+  const saveSv2 = async () => {
+    const address = form.address.trim();
+    if (address && !isValidBtcAddress(address)) { setSv2Msg({ ok: false, text: tt('Invalid BCH address') }); return; }
+    setSv2Busy(true); setSv2Msg(null);
+    try {
+      const r = await fetch('/api/cash/sv2', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address, sharesPerMinute: form.spm, extranonce2Bytes: form.xn, workerTtlMin: form.ttl }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.ok === false) throw new Error(j.error === 'engine-unreachable' ? tt("Cash's engine is not answering. Try again in a minute.") : (j.error || tt('Could not save')));
+      touched.current = {};
+      setSv2Msg({ ok: true, text: j.enabled
+        ? tt('SV2 is on. Its port answers in about 10 seconds.')
+        : tt('SV2 is off. Restart the app to stop its pool.') });
+      loadSv2();
+    } catch (e) { setSv2Msg({ ok: false, text: e.message }); }
+    finally { setSv2Busy(false); }
+  };
+
+  // The log comes through the API, which needs this browser's key, so it is
+  // fetched and handed over as a file rather than linked
+  const downloadLog = async (raw) => {
+    setLogMsg(null);
+    try {
+      const r = await fetch('/api/cash/sv2/log?tail=4000' + (raw ? '&raw=1' : ''));
+      if (!r.ok) throw new Error(r.status === 502 ? tt("Cash's engine is not answering. Try again in a minute.") : 'HTTP ' + r.status);
+      const text = await r.text();
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'lonestrike-cash-sv2' + (raw ? '-raw' : '') + '-' + new Date().toISOString().slice(0, 10) + '.log';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) { setLogMsg(e.message); }
+  };
+
+  const host = loadStratumHost() || defaultStratumHost();
+  const sv2On = !!sv2?.enabled;
+  const sv2Url = sv2On ? `stratum2+tcp://${host}:${LS_PORTS.sv2}${sv2.authorityPub ? '/' + sv2.authorityPub : ''}` : '';
+  const copy = (val, lbl) => { if (val && lsCopyOrShow(val)) { setCopied(lbl); setTimeout(() => setCopied(''), 1500); } };
+  const pending = [];
+  if (sv2?.activeSpm && sv2?.savedSpm && sv2.activeSpm !== sv2.savedSpm) pending.push(tt('Shares per minute') + `: ${tt('saved')} ${sv2.savedSpm}, ${tt('running')} ${sv2.activeSpm}.`);
+  if (sv2?.activeXn && sv2?.savedXn && sv2.activeXn !== sv2.savedXn) pending.push(tt('Extranonce2 bytes') + `: ${tt('saved')} ${sv2.savedXn}, ${tt('running')} ${sv2.activeXn}.`);
+
+  const sec = { fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.15em', textTransform:'uppercase', color:'var(--amber)', marginBottom:'0.5rem' };
+  const panel = { padding:'0.75rem 0.8rem', background:'var(--bg-raised)', border:'1px solid var(--border)', marginBottom:'0.9rem' };
+  const lbl = { display:'block', fontFamily:'var(--fd)', fontSize:'0.56rem', letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--text-2)', marginBottom:4 };
+  const input = { width:'100%', padding:'0.5rem', background:'var(--bg-deep)', border:'1px solid var(--border)', color:'var(--text-1)', fontFamily:'var(--fm)', fontSize:'0.78rem', outline:'none', boxSizing:'border-box' };
+  const hint = { fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-3)', marginTop:6, lineHeight:1.5 };
+  const btn = (busy) => ({ padding:'0.6rem 1rem', background:'var(--amber)', color:'#000', border:'none', fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.1em', fontSize:'0.66rem', cursor:busy?'wait':'pointer', textTransform:'uppercase' });
+  const ghost = { padding:'0.6rem 0.9rem', background:'transparent', color:'var(--text-1)', border:'1px solid var(--border)', fontFamily:'var(--fd)', fontWeight:600, letterSpacing:'0.1em', fontSize:'0.62rem', cursor:'pointer', textTransform:'uppercase' };
+  const msg = (m) => m && <div style={{ fontFamily:'var(--fm)', fontSize:'0.64rem', marginTop:8, color: m.ok ? 'var(--green)' : 'var(--red)' }}>{m.ok ? '✓ ' : '⚠ '}{m.text}</div>;
+  const setF = (k) => (e) => { touched.current[k] = true; setForm({ ...form, [k]: e.target.value }); };
+  const row = (label, value, key) => (
+    <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:6, minWidth:0 }}>
+      <span style={{ ...lbl, marginBottom:0, width:'5.6rem', flexShrink:0 }}>{label}</span>
+      <span style={{ fontFamily:'var(--fm)', fontSize:'0.64rem', color:'var(--cyan)', wordBreak:'break-all', flex:1, minWidth:0 }}>{value}</span>
+      <button onClick={() => copy(value, key)} style={{ ...ghost, padding:'0.25rem 0.6rem', fontSize:'0.55rem', flexShrink:0,
+        background: copied === key ? 'var(--green)' : 'transparent', color: copied === key ? '#000' : 'var(--amber)' }}>{copied === key ? '✓' : tt('Copy')}</button>
+    </div>
+  );
+
+  return (
+    <div className="ls-cash-pool">
+      <div style={sec}>▸ {tt('Pool difficulty')} · SV1</div>
+      <div style={panel}>
+        <div style={{ display:'flex', gap:10, flexWrap:'wrap' }}>
+          {[['min', tt('Min'), 1], ['start', tt('Start'), 1], ['max', tt('Max (0 = none)'), 0]].map(([k, label, floor]) => (
+            <label key={k} style={{ flex:'1 1 6rem', minWidth:0 }}>
+              <span style={lbl}>{label}</span>
+              <input type="number" inputMode="numeric" min={floor} value={diff[k]} style={input}
+                onChange={(e) => setDiff({ ...diff, [k]: e.target.value })}/>
+            </label>
+          ))}
+        </div>
+        <div style={hint}>{tt('Where vardiff starts each miner, and the range it keeps it in. Saving restarts the pool (about 5 seconds); miners reconnect on their own.')}</div>
+        <div style={{ display:'flex', gap:8, marginTop:10 }}>
+          <button onClick={saveDiff} disabled={diffBusy} style={btn(diffBusy)}>{diffBusy ? tt('SAVING…') : tt('SAVE')}</button>
+        </div>
+        {msg(diffMsg)}
+      </div>
+
+      <div style={sec}>▸ Stratum V2</div>
+      <div style={panel}>
+        <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+          <span style={{ width:8, height:8, borderRadius:'50%', flexShrink:0, background: sv2Down ? 'var(--red)' : sv2On ? 'var(--green)' : 'var(--text-3)',
+            boxShadow: sv2On && !sv2Down ? '0 0 8px var(--green)' : 'none' }}/>
+          <span style={{ fontFamily:'var(--fd)', fontSize:'0.68rem', fontWeight:700, color: sv2On && !sv2Down ? 'var(--text-1)' : 'var(--text-2)' }}>
+            {sv2Down ? tt("Cash's engine is not answering. Try again in a minute.") : sv2 == null ? tt('Loading…') : sv2On ? tt('On') : tt('Off: save a payout address to turn it on')}
+          </span>
+        </div>
+        {sv2On && row(tt('SV2 URL'), sv2Url, 'sv2url')}
+        {sv2On && sv2.authorityPub && row(tt('Pool key'), sv2.authorityPub, 'sv2key')}
+
+        <label style={{ display:'block', marginTop:12 }}>
+          <span style={lbl}>{tt('SV2 payout address')}</span>
+          <input type="text" value={form.address} onChange={setF('address')} placeholder="bitcoincash:q…"
+            autoCapitalize="off" autoCorrect="off" spellCheck={false} style={input}/>
+        </label>
+        <div style={{ display:'flex', gap:10, flexWrap:'wrap', marginTop:10 }}>
+          {[['spm', tt('Shares per minute'), '18'], ['xn', tt('Extranonce2 bytes'), '16'], ['ttl', tt('Idle worker timeout (min)'), '']].map(([k, label, ph]) => (
+            <label key={k} style={{ flex:'1 1 7rem', minWidth:0 }}>
+              <span style={lbl}>{label}</span>
+              <input type="text" inputMode={k === 'spm' ? 'decimal' : 'numeric'} value={form[k]} placeholder={ph} onChange={setF(k)} style={input}/>
+            </label>
+          ))}
+        </div>
+        <div style={hint}>{tt('Shares per minute and extranonce2 bytes apply when the pool restarts; the idle worker timeout applies right away.')}</div>
+        {pending.length > 0 && (
+          <div style={{ marginTop:8, padding:'0.5rem 0.6rem', fontFamily:'var(--fm)', fontSize:'0.62rem', lineHeight:1.5,
+            color:'var(--gold, var(--amber))', border:'1px solid rgba(var(--gold-rgb, var(--amber-rgb)),0.35)', background:'rgba(var(--gold-rgb, var(--amber-rgb)),0.06)' }}>
+            {pending.join(' ')} {tt('Restart the app to apply.')}
+          </div>
+        )}
+        <div style={{ display:'flex', gap:8, marginTop:10, flexWrap:'wrap', alignItems:'center' }}>
+          <button onClick={saveSv2} disabled={sv2Busy} style={btn(sv2Busy)}>{sv2Busy ? tt('SAVING…') : tt('SAVE')}</button>
+          <button onClick={() => downloadLog(false)} style={ghost} title={tt('The last 4000 lines, with your payout address, worker names and miner IPs taken out: safe to share.')}>{tt('Download log')}</button>
+          <button onClick={() => downloadLog(true)} style={{ ...ghost, border:'none', textDecoration:'underline', padding:'0.6rem 0.3rem', color:'var(--text-3)' }}
+            title={tt('Not redacted: has your payout address, worker names and miner IPs. Share it only privately.')}>{tt('raw')}</button>
+        </div>
+        {msg(sv2Msg)}
+        {logMsg && <div style={{ fontFamily:'var(--fm)', fontSize:'0.64rem', marginTop:8, color:'var(--red)' }}>⚠ {logMsg}</div>}
+        <div style={hint}>{tt('Saving an address turns SV2 on within about 10 seconds; its pool key is made the first time. To change it or turn it off, save again and restart the app. Stratum V1 mining is not affected.')}</div>
+      </div>
+    </div>
   );
 }
 
@@ -8637,7 +8848,7 @@ function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration }
             fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',
             marginTop: 6, lineHeight: 1.5,
           }}>
-            {tt('Replays the fullscreen celebration that fires on a real block discovery, using the animation theme selected above.')}
+            {IS_CASH ? tt('Replays the fullscreen celebration that fires on a real block discovery.') : tt('Replays the fullscreen celebration that fires on a real block discovery, using the animation theme selected above.')}
           </div>
         </>
       )}
@@ -8870,6 +9081,9 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
     { k:'webhooks', name:tt('Webhooks'),                 dest:tt('your configured endpoints · block/miner alerts'),                       off:tt('off — no alert deliveries, even to LAN endpoints') },
     { k:'mapData',  name:tt('World map data'),           dest:tt('cdn.jsdelivr.net · coastline geometry, only if the bundled copy is missing'), off:tt('off — globe and map cards render without landmass outlines') },
   ];
+  // LoneStrike Cash reads its fee and the network's blocks from its own node,
+  // and shows no fiat price, so those three never reach mempool.space
+  if (IS_CASH) for (let i = services.length - 1; i >= 0; i--) if (['fees', 'blocks', 'price'].includes(services[i].k)) services.splice(i, 1);
   const isOn = (k) => !(privacy && privacy[k] === false);
   const flip = (k) => setPrivacy({ ...(privacy || {}), [k]: !isOn(k) });
   return (
@@ -8879,7 +9093,9 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
         <div style={{flex:1}}>
           <div style={{fontFamily:'var(--fd)',fontSize:'0.74rem',fontWeight:700,color:'var(--cyan)',letterSpacing:'0.05em'}}>🔒 {tt('Complete Privacy')}</div>
           <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',marginTop:3,lineHeight:1.5}}>
-            {tt('Nothing leaves your node. All external connections below are cut immediately — live sockets closed, not just future ones. Fees, network blocks and fiat price switch to local sources where available.')}
+            {IS_CASH
+              ? tt('Nothing leaves your node. All external connections below are cut immediately — live sockets closed, not just future ones.')
+              : tt('Nothing leaves your node. All external connections below are cut immediately — live sockets closed, not just future ones. Fees, network blocks and fiat price switch to local sources where available.')}
           </div>
           <div style={{fontFamily:'var(--fd)',fontSize:'0.56rem',letterSpacing:'0.1em',textTransform:'uppercase',marginTop:8,color:privateMode?'var(--cyan)':'var(--text-3)'}}>
             {privateMode ? tt('LOCKDOWN — all services cut, live connections closed') : tt('Lockdown off — services below are individually controlled')}
@@ -8981,7 +9197,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
     try {
       const r = await fetch('/api/network-stats/regenerate', { method: 'POST' });
       if (!r.ok) throw new Error('Failed');
-      alert(isStartOS() ? 'Identity regenerated. Restart LoneStrike in StartOS to apply.' : 'Identity regenerated. Restart the API container (Umbrel app menu → restart) to apply.');
+      alert(isStartOS() ? `Identity regenerated. Restart ${APP_NAME} in StartOS to apply.` : 'Identity regenerated. Restart the API container (Umbrel app menu → restart) to apply.');
     } catch (e) { setErr(e.message); }
   };
 
@@ -10199,7 +10415,7 @@ function PulseBadge({ st, size = 6 }) {
 function PulseNote({ st }) {
   if (!st.note) return null;
   return (
-    <div className="ls-pulse-note" data-status={st.status} style={{fontFamily:'var(--fm)', fontSize:'0.62rem', lineHeight:1.5, color:st.noteColor || 'var(--text-2)', border:`1px solid ${st.status === 'live' ? 'rgba(245,166,35,0.35)' : st.color === 'var(--red)' ? 'rgba(255,59,59,0.4)' : 'var(--border)'}`, background:'var(--bg-raised)', padding:'0.45rem 0.6rem', marginBottom:'0.55rem'}}>
+    <div className="ls-pulse-note" data-status={st.status} style={{fontFamily:'var(--fm)', fontSize:'0.62rem', lineHeight:1.5, color:st.noteColor || 'var(--text-2)', border:`1px solid ${st.status === 'live' ? (IS_CASH ? 'rgba(var(--amber-rgb),0.35)' : 'rgba(245,166,35,0.35)') : st.color === 'var(--red)' ? 'rgba(255,59,59,0.4)' : 'var(--border)'}`, background:'var(--bg-raised)', padding:'0.45rem 0.6rem', marginBottom:'0.55rem'}}>
       {st.note}
     </div>
   );
@@ -12888,7 +13104,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
           <button key={i} onClick={() => setSel(i)} style={{
             fontFamily:'var(--fd)', fontSize:'0.52rem', padding:'5px 10px', borderRadius:18,
             border:'1px solid ' + (i === sel ? 'var(--amber)' : 'var(--border)'),
-            background: i === sel ? 'rgba(245,166,35,0.08)' : 'var(--bg-deep)',
+            background: i === sel ? (IS_CASH ? 'rgba(var(--amber-rgb),0.08)' : 'rgba(245,166,35,0.08)') : 'var(--bg-deep)',
             color: i === sel ? 'var(--amber)' : 'var(--text-3)', cursor:'pointer' }}>
             {bucketLabel(b)} <span style={{ opacity:0.7 }}>· {b.sampleCount}</span>
           </button>
@@ -12915,18 +13131,18 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
           <span><span style={{ display:'inline-block', width:7, height:7, borderRadius:2, background:'var(--cyan)', marginRight:4, verticalAlign:'middle' }} />{tt('cyan = measured result')}</span>
         </div>
         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:6, marginBottom:11 }}>
-          <div style={{ background:'rgba(245,166,35,0.06)', border:'1px solid var(--border-hot)', borderRadius:7, padding:'6px 8px' }}>
+          <div style={{ background:(IS_CASH ? 'rgba(var(--amber-rgb),0.06)' : 'rgba(245,166,35,0.06)'), border:'1px solid var(--border-hot)', borderRadius:7, padding:'6px 8px' }}>
             <div style={lbl}>{tt('Frequency')}</div>
             <div style={{ ...val, color:'var(--amber)' }}>{champ.freq} MHz</div>
           </div>
-          <div style={{ background:'rgba(245,166,35,0.06)', border:'1px solid var(--border-hot)', borderRadius:7, padding:'6px 8px' }}>
+          <div style={{ background:(IS_CASH ? 'rgba(var(--amber-rgb),0.06)' : 'rgba(245,166,35,0.06)'), border:'1px solid var(--border-hot)', borderRadius:7, padding:'6px 8px' }}>
             <div style={lbl}>{tt('Core Voltage')}</div>
             <div style={{ ...val, color:'var(--amber)' }}>{isAvalon && champ.coreVoltage != null ? '~' + champ.coreVoltage + ' mV' : (champ.coreVoltage != null ? champ.coreVoltage + ' mV' : '—')}</div>
           </div>
           {/* Fan — a MEASURED reading (usually auto), not a set knob: cyan value
               (the app's measured color) distinguishes it from the amber set-values.
               "—" when a rig reports no fan (fanless / passive). */}
-          <div style={{ background:'rgba(245,166,35,0.06)', border:'1px solid var(--border-hot)', borderRadius:7, padding:'6px 8px' }}>
+          <div style={{ background:(IS_CASH ? 'rgba(var(--amber-rgb),0.06)' : 'rgba(245,166,35,0.06)'), border:'1px solid var(--border-hot)', borderRadius:7, padding:'6px 8px' }}>
             <div style={lbl}>{tt('Fan')}</div>
             <div style={{ ...val, color:'var(--cyan)' }}>{champ.fanPct != null ? champ.fanPct + '%' : (champ.fanRpm != null ? fmtNum(champ.fanRpm) + ' rpm' : '—')}</div>
             <div style={{ fontFamily:'var(--fm)', fontSize:'0.4rem', color:'var(--text-3)', marginTop:1 }}>{(champ.fanPct != null && champ.fanRpm != null) ? fmtNum(champ.fanRpm) + ' rpm' : '\u00A0'}</div>
@@ -12963,7 +13179,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
       )}
 
       {/* collapsible: averaging method + privacy + risk detail (tap to expand) */}
-      <div style={{ marginTop:14, background:'rgba(245,166,35,0.05)', border:'1px solid var(--border)', borderRadius:8, overflow:'hidden' }}>
+      <div style={{ marginTop:14, background:(IS_CASH ? 'rgba(var(--amber-rgb),0.05)' : 'rgba(245,166,35,0.05)'), border:'1px solid var(--border)', borderRadius:8, overflow:'hidden' }}>
         <div onClick={() => setShowInfo(v => !v)} style={{ cursor:'pointer', display:'flex', alignItems:'center', gap:8, padding:'9px 11px', fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)' }}>
           <span style={{ color:'var(--amber)' }}>ⓘ</span>{tt('How these numbers work and what gets shared')}<span style={{ marginLeft:'auto', color:'var(--text-3)', transform: showInfo ? 'rotate(90deg)' : 'none', transition:'transform 0.2s' }}>›</span>
         </div>
@@ -14887,7 +15103,7 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
     try {
       const snap = (typeof window !== 'undefined' && window._ssDebugSnapshot) || {};
       const lines = [
-        `# LoneStrike debug snapshot — ${new Date().toISOString()}`,
+        `# ${APP_NAME} debug snapshot — ${new Date().toISOString()}`,
         `# UA: ${navigator.userAgent}`,
         `# href: ${window.location.href}`,
         '',
@@ -15121,15 +15337,15 @@ function PoolAlignmentBlock({ worker }) {
 
       {pa.status === 'misaligned' && (
         <div style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--red)',padding:'0.4rem 0',lineHeight:1.5}}>
-          This miner is not configured to point at LoneStrike. Open the
-          miner web UI and add LoneStrike as a pool to bring it home.
+          This miner is not configured to point at {APP_NAME}. Open the
+          miner web UI and add {APP_NAME} as a pool to bring it home.
         </div>
       )}
 
       {pa.status === 'backup' && (
         <div style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--amber)',padding:'0.4rem 0',lineHeight:1.5}}>
-          LoneStrike is configured but a different pool is currently
-          active. The miner will switch to LoneStrike if its primary
+          {APP_NAME} is configured but a different pool is currently
+          active. The miner will switch to {APP_NAME} if its primary
           fails — or you can promote it to primary in the miner UI.
         </div>
       )}
@@ -15138,7 +15354,7 @@ function PoolAlignmentBlock({ worker }) {
         <div style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-3)',padding:'0.4rem 0',lineHeight:1.5}}>
           This miner&rsquo;s firmware reports its configured pool URLs but
           redacts the username, so we can&rsquo;t prove which one is
-          LoneStrike. If shares are landing in your dashboard, the miner
+          {APP_NAME}. If shares are landing in your dashboard, the miner
           is fine — just not auto-verifiable.
         </div>
       )}
@@ -16507,6 +16723,8 @@ export default function App() {
     lastBlockHeightRef.current = step.lastHeight;
     const newest = step.celebrate;
     if (!newest) return;
+    // LoneStrike Cash: a block solved elsewhere that paid us gets no party (as in Cash 1.4.x)
+    if (IS_CASH && newest.external) return;
     const height = newest.height;
     // Refresh-protection: don't re-trigger for same block height
     try {
@@ -16525,6 +16743,7 @@ export default function App() {
       reward: poolState?.blockReward?.totalBtc || 3.13024891,
       ts: new Date().toISOString(),
       hash: '0000000000000000000pre00view0celebrationdataonlyaaaaaaaaaaaa',
+      ...(IS_CASH ? { shareDiff: 88416, protocol: 'sv1' } : {}),
     };
     setBlockFoundCelebration({ animType: huntAnim, block: mock });
   }, [poolState, huntAnim]);
@@ -16739,6 +16958,8 @@ export default function App() {
   }, []);
 
   if (!poolState._loaded || !minSplashElapsed) {
+    // LoneStrike Cash: the pickaxe strikes the green block and bills pour out
+    if (IS_CASH) return <CashSplash label={tt('Connecting to pool')}/>;
     return (
       <div style={{
         height:'100vh', width:'100vw',
@@ -17041,7 +17262,7 @@ export default function App() {
       showStamp={false}
     />,
     workers: <WorkerGrid workers={workers} aliases={aliases} onWorkerClick={setSelectedWorker}/>,
-    network: <NetworkStats network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={poolState?.latestBlock}/>,
+    network: <NetworkStats network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock}/>,
     node: <BitcoinNodePanel nodeInfo={poolState?.nodeInfo}/>,
     stratum: <StratumPanel payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
     hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
@@ -17219,7 +17440,7 @@ export default function App() {
             and on a phone it pushed the version out ("LONESTRIKE V3.8.…").
             ckpool-solo shows where there's room; Private and MIN always. */}
         <span className="ls-footer-left" style={{display:'flex',alignItems:'baseline',gap:'0.45em',minWidth:0,flexShrink:1}}>
-          <span className="ls-footer-version" style={{flexShrink:0}}>v{APP_VERSION}</span>
+          <span className="ls-footer-version" style={{flexShrink:0}}>v{SHOWN_VERSION}</span>
           {(() => {
             const rest = [!isMobile && 'ckpool-solo', poolState?.privateMode && '🔒 PRIVATE', minimalMode && 'MIN'].filter(Boolean);
             return rest.length > 0 && (
@@ -17295,7 +17516,10 @@ export default function App() {
             themeId={themeId} onThemeChange={onThemeChange}
         />
       )}
-      {blockFoundCelebration && (
+      {blockFoundCelebration && IS_CASH && (
+        <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
+      )}
+      {blockFoundCelebration && !IS_CASH && (
         <BlockFoundModal
           animType={blockFoundCelebration.animType}
           block={blockFoundCelebration.block}

@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""LoneStrike Cash in a real browser: the shared dashboard built once, served
+with /coin.js saying "bch", as the Cash dashboard container serves it.
+
+    python3 tests/ui/test_cash_browser.py --dist /tmp/ls-ui-dist [--chrome PATH]
+
+What it checks, on a phone-sized window against a stand-in API:
+  - the loading screen: the green cube, the pickaxe and the bills
+  - the dashboard says LoneStrike Cash, shows Cash's own version and its two
+    ports (Stratum V1 and SV2), and nothing BTC-only
+  - Settings: a Pool tab and no Themes tab; Main asks for a Bitcoin Cash
+    address and has no currency; Privacy lists no mempool.space services
+  - the Pool tab: reads the difficulty range and saves it; shows SV2 and saves
+    it; refuses a bad address without sending it; says when the pool runs a
+    setting other than the saved one; downloads the SV2 log with the key
+  - the celebration: the preview, and a real SV2 block; a block that only paid
+    us (solved elsewhere) gets none
+  - the setup wizard: Cash's name, a cashaddr placeholder, one V1 port, no
+    NiceHash, and the payout address as the miner's user
+  - Spanish: the Pool tab's own words translated
+"""
+import argparse
+import functools
+import http.server
+import json
+import re
+import socketserver
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+HOST = 'cash.lonestrike.test'
+ADDR = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt'
+KEY = '9bZBweHhn6px2Quf1hADVUTrWxX65vtRBweWHP66kfkKGFTQRHs'
+PORTS = {'main': '3335', 'sv2': '33333', 'sv2Pubkey': KEY, 'platform': 'umbrel', 'host': 'umbrel.local'}
+HEALTH = {'lastCheckAt': 1, 'ports': {p: {'status': 'healthy', 'latencyMs': 3, 'error': None} for p in ('3335', '33333')}}
+NET_BLOCK = {'id': '00' * 32, 'height': 960200, 'timestamp': 1797535196, 'pool': 'ViaBTC', 'isSolo': False,
+             'tx_count': 58, 'size': 31642, 'reward': 312690109}
+STATE = {'status': 'running', 'network': {'height': 960200, 'difficulty': 6.1e11, 'hashrate': 4.1e18},
+         'prices': {}, 'netBlocks': [NET_BLOCK], 'blocks': [], 'workers': [], 'hashrate': {'current': 1.5e14}}
+CONFIG = {'payoutAddress': ADDR, 'privateMode': False}
+DIFF = {'ok': True, 'min': 1, 'start': 42, 'max': 0}
+SV2 = {'ok': True, 'enabled': True, 'address': ADDR, 'authorityPub': KEY, 'savedSpm': 18, 'activeSpm': 12,
+       'savedXn': 16, 'activeXn': 16, 'workerTtlMin': 30, 'endpoint': 'umbrel.local:33333'}
+SV2_LOG = '2026-12-17T00:00:00Z pool started (redacted)\n'
+COIN_JS = "window.__LS_COIN='bch';window.__LS_APP_VERSION='1.5.0';"
+
+failures = []
+POSTS = []          # (path, body) of every POST the page sends
+LOG_KEYS = []       # the X-Api-Key each SV2 log request carried
+HOLD_STATE = {'on': False}   # keep /api/state unanswered: the loading screen stays up
+SOCKETS = {}                 # the page's latest live-update socket, to push new states down
+
+
+def check(name, ok, detail=''):
+    print(('  ok   ' if ok else '  FAIL ') + name + ('' if ok else f'  [{detail}]'))
+    if not ok:
+        failures.append(name)
+
+
+def run(fn):
+    try:
+        fn()
+    except Exception as e:  # a missing element ends that section, not the run
+        check(fn.__name__ + ' ran to the end', False, str(e).splitlines()[0][:160])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dist', default='/tmp/ls-ui-dist')
+    ap.add_argument('--chrome', default='/usr/bin/google-chrome')
+    args = ap.parse_args()
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    srv = socketserver.TCPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=args.dist))
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://{HOST}:{port}/'
+
+    def api(r):
+        path = r.request.url.split(f':{port}', 1)[-1].split('?')[0]
+        if r.request.method == 'POST':
+            body = json.loads(r.request.post_data or 'null')
+            POSTS.append((path, body))
+            if path == '/api/cash/diff':
+                return r.fulfill(status=200, content_type='application/json',
+                                 body=json.dumps({'ok': True, 'min': int(body['min']), 'start': int(body['start']), 'max': int(body['max'] or 0)}))
+            if path == '/api/cash/sv2':
+                return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'enabled': bool(body.get('address')), 'address': body.get('address')}))
+            return r.fulfill(status=200, content_type='application/json', body='{"ok":true}')
+        if path == '/api/state' and HOLD_STATE['on']:
+            return   # never answered
+        if path == '/api/cash/sv2/log':
+            LOG_KEYS.append(r.request.headers.get('x-api-key'))
+            return r.fulfill(status=200, content_type='text/plain', body=SV2_LOG)
+        body = {'/api/state': STATE, '/api/config': CONFIG, '/api/ports': PORTS, '/api/stratum-health': HEALTH,
+                '/api/cash/diff': DIFF, '/api/cash/sv2': SV2, '/api/auth/mode': {'mode': 'tofu', 'platform': 'umbrel'}}.get(path, {})
+        r.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+
+    def ws(w):
+        SOCKETS['last'] = w
+        if not HOLD_STATE['on']:
+            w.send(json.dumps({'type': 'STATE_UPDATE', 'data': STATE}))
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=args.chrome, headless=True, args=[
+            f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking',
+            '--disable-component-update', '--disable-sync', '--no-first-run'])
+        errors = []
+
+        def new_page(lang='en', wizard_done=True):
+            ctx = browser.new_context(viewport={'width': 390, 'height': 844}, accept_downloads=True)
+            ctx.add_init_script(
+                f"localStorage.setItem('ss_wizard_completed_v1','{'true' if wizard_done else 'false'}');"
+                f"localStorage.setItem('ss_lang_v1','{lang}');localStorage.setItem('ss_api_key_v1','test-key');"
+                "localStorage.setItem('ss_pulse_onboard_seen_v1','1');localStorage.setItem('ss_carousel_enabled_v1','true');")
+            ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=COIN_JS))
+            ctx.route('**/api/**', api)
+            ctx.route('https://**', lambda r: r.abort())
+            page = ctx.new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+            page.route_web_socket(re.compile(r'.*/api/ws.*'), ws)
+            return ctx, page
+
+        def dashboard(page):
+            page.goto(base)
+            page.wait_for_selector('.ss-carousel > *', timeout=20000)
+
+        def open_settings(page, tab=None):
+            page.locator('button', has_text='⚙').first.click()
+            page.get_by_text('Settings').first.wait_for()
+            if tab:
+                page.locator('button', has_text=re.compile(rf'^\s*{tab}\s*$', re.I)).first.click()
+                page.wait_for_timeout(300)
+
+        # ── the loading screen ──────────────────────────────────────────────
+        def loading_screen():
+            HOLD_STATE['on'] = True
+            ctx, page = new_page()
+            try:
+                page.goto(base)
+                page.wait_for_selector('.lsc-splash', timeout=15000)
+                check('the loading screen is Cash\'s', page.locator('.lsc-word').inner_text().strip() == 'LONESTRIKE CASH',
+                      page.locator('.lsc-word').inner_text())
+                check('with the green cube and its Cash mark', page.locator('.lsc-cube .lsc-face').count() == 6 and
+                      page.locator('.lsc-front img[src="/cash-mark.svg"]').count() == 1)
+                check('the pickaxe', page.locator('img.lsc-pick[src="/splash-pickaxe.png"]').count() == 1)
+                bills = page.locator('img.lsc-bill[src="/cash-bill.png"]').count()
+                check('and bills to pour out', bills >= 20, bills)
+                moving = page.evaluate("document.getAnimations().filter(a => a.animationName && a.animationName.startsWith('lscb')).length")
+                check('the bills fly', moving >= 20, moving)
+                check('no BTC loading screen', page.locator('img[src="/splash-btc.png"]').count() == 0)
+            finally:
+                HOLD_STATE['on'] = False
+                ctx.close()
+        print('the loading screen')
+        run(loading_screen)
+
+        # ── the dashboard ───────────────────────────────────────────────────
+        ctx, page = new_page()
+        dashboard(page)
+
+        def the_dashboard():
+            check('the title says LoneStrike Cash', page.locator('text=LoneStrike Cash').count() > 0 or
+                  'LONESTRIKE CASH' in page.inner_text('body').upper())
+            check('the page title too', 'LoneStrike Cash' in page.title(), page.title())
+            ver = page.locator('.ls-footer-version').first.inner_text().strip()
+            check("the footer shows Cash's own version", ver.lower() == 'v1.5.0', ver)
+            foot = page.locator('footer').first.inner_text()
+            check('its two ports, Stratum V1 and SV2', '3335' in foot and '33333' in foot, foot[-120:])
+            check('no hobby or TLS port', 'TLS' not in foot and '4333' not in foot, foot[-120:])
+        print('the dashboard')
+        run(the_dashboard)
+
+        # ── Settings ────────────────────────────────────────────────────────
+        def settings_tabs():
+            open_settings(page)
+            tabs = [t.strip().upper() for t in page.locator('div:has(> button)').filter(has_text='MAIN').first.locator('button').all_inner_texts()]
+            check('a Pool tab', 'POOL' in tabs, tabs)
+            check('no Themes tab', 'THEMES' not in tabs, tabs)
+            body = page.locator('[style*="z-index: 300"]').first.inner_text()
+            check('Main asks for a Bitcoin Cash address', 'BITCOIN CASH PAYOUT ADDRESS' in body.upper(), body[:200])
+            check('and has no currency', 'CURRENCY' not in body.upper())
+            ph = page.locator('input[type=text]').first.get_attribute('placeholder')
+            check('with a cashaddr placeholder', ph and ph.startswith('bitcoincash:'), ph)
+        print('Settings')
+        run(settings_tabs)
+
+        def privacy_tab():
+            page.locator('button', has_text=re.compile(r'^\s*privacy\s*$', re.I)).first.click()
+            page.wait_for_timeout(300)
+            body = page.locator('[style*="z-index: 300"]').first.inner_text()
+            for name in ('Network fee rates', 'Network blocks', 'Fiat price'):
+                check(f'no "{name}" (Cash reads its own node)', name not in body)
+            check('Pulse and webhooks still listed', 'Pulse network' in body and 'Webhooks' in body)
+            check('the lockdown note says nothing about prices', 'fiat price' not in body.lower())
+        print('Privacy')
+        run(privacy_tab)
+
+        def pool_tab():
+            page.locator('button', has_text=re.compile(r'^\s*pool\s*$', re.I)).first.click()
+            page.wait_for_selector('.ls-cash-pool')
+            pool = page.locator('.ls-cash-pool')
+            nums = pool.locator('input[type=number]')
+            check('the difficulty range is read', [nums.nth(i).input_value() for i in range(3)] == ['1', '42', '0'],
+                  [nums.nth(i).input_value() for i in range(3)])
+            nums.nth(1).fill('64')
+            pool.locator('button', has_text=re.compile(r'^\s*SAVE\s*$')).first.click()
+            page.wait_for_timeout(400)
+            sent = [b for pth, b in POSTS if pth == '/api/cash/diff']
+            check('saving sends the range', sent and str(sent[-1].get('start')) == '64' and str(sent[-1].get('min')) == '1', sent[-1:])
+            check('and says the pool restarts', 'pool restarts' in pool.inner_text())
+            text = pool.inner_text()
+            check('SV2 shows on, with its address', 'On' in text and f'stratum2+tcp://umbrel.local:33333/{KEY}' in text)
+            check('the pool running another share rate than saved is said', 'saved 18' in text and 'running 12' in text, text[-300:])
+            addr = pool.locator('input[type=text]').first
+            check('the SV2 payout address is filled in', addr.input_value() == ADDR, addr.input_value())
+            before = len([1 for pth, _ in POSTS if pth == '/api/cash/sv2'])
+            addr.fill('bc1qnotabchaddressatall')
+            pool.locator('button', has_text=re.compile(r'^\s*SAVE\s*$')).nth(1).click()
+            page.wait_for_timeout(300)
+            check('a bad address is refused here', 'Invalid BCH address' in pool.inner_text())
+            check('and never sent', len([1 for pth, _ in POSTS if pth == '/api/cash/sv2']) == before)
+            addr.fill(ADDR)
+            spm = pool.locator('input[type=text]').nth(1)
+            spm.fill('24')
+            pool.locator('button', has_text=re.compile(r'^\s*SAVE\s*$')).nth(1).click()
+            page.wait_for_timeout(400)
+            sent = [b for pth, b in POSTS if pth == '/api/cash/sv2']
+            check('saving SV2 sends the address and the share rate', sent and sent[-1].get('address') == ADDR and str(sent[-1].get('sharesPerMinute')) == '24', sent[-1:])
+            with page.expect_download() as dl:
+                pool.locator('button', has_text='Download log').click()
+            d = dl.value
+            check('the SV2 log downloads', d.suggested_filename.startswith('lonestrike-cash-sv2') and d.suggested_filename.endswith('.log'), d.suggested_filename)
+            check('fetched with this browser\'s key', LOG_KEYS and LOG_KEYS[-1] == 'test-key', LOG_KEYS[-1:])
+        print('the Pool tab')
+        run(pool_tab)
+
+        def celebration_preview():
+            page.locator('button', has_text=re.compile(r'^\s*hunt\s*$', re.I)).first.click()
+            page.locator('button', has_text='Preview Celebration').first.click()
+            page.wait_for_selector('.lscc', timeout=5000)
+            page.wait_for_timeout(1200)
+            check('Cash\'s own celebration plays', page.locator('.lscc.struck').count() == 1)
+            text = page.locator('.lscc').inner_text()
+            check('BLOCK FOUND, with the height and the solve difficulty', 'BLOCK FOUND' in text and 'solve diff' in text, text)
+            check('the cube with its mark', page.locator('.lscc-front img[src="/cash-mark.svg"]').count() == 1)
+            page.locator('.lscc').click(position={'x': 30, 'y': 30})
+            page.wait_for_timeout(300)
+            check('a tap closes it', page.locator('.lscc').count() == 0)
+        print('the celebration preview')
+        run(celebration_preview)
+        ctx.close()
+
+        # ── a real block: SV2 gets the party; one that only paid us doesn't ──
+        def real_blocks():
+            STATE['blocks'] = []
+            c, pg = new_page()
+            try:
+                dashboard(pg)
+                pg.wait_for_timeout(800)
+                push = lambda: SOCKETS['last'].send(json.dumps({'type': 'STATE_UPDATE', 'data': STATE}))
+                paid = {'height': 960201, 'hash': 'cd' * 32, 'ts': 1797535300000, 'timestamp': 1797535300000,
+                        'protocol': 'sv1', 'shareDiff': None, 'external': True}
+                STATE['blocks'] = [paid]
+                push()
+                pg.wait_for_timeout(1500)
+                check('a block that only paid us gets no celebration', pg.locator('.lscc').count() == 0)
+                mined = {'height': 960202, 'hash': 'ab' * 32, 'ts': 1797535900000, 'timestamp': 1797535900000,
+                         'protocol': 'sv2', 'shareDiff': 7.2e11, 'external': False}
+                STATE['blocks'] = [mined, paid]
+                push()
+                ok = True
+                try:
+                    pg.wait_for_selector('.lscc', timeout=8000)
+                except Exception:
+                    ok = False
+                check('a block our miners found gets it', ok)
+                if ok:
+                    pg.wait_for_timeout(900)
+                    text = pg.locator('.lscc').inner_text()
+                    check('it says Stratum V2, with the height', 'stratum v2' in text.lower() and '960,202' in text, text)
+            finally:
+                STATE['blocks'] = []
+                c.close()
+        print('a real block')
+        run(real_blocks)
+
+        # ── the setup wizard ────────────────────────────────────────────────
+        def wizard():
+            CONFIG['payoutAddress'] = None
+            STATE['status'] = 'no_address'
+            c, pg = new_page(wizard_done=False)
+            try:
+                pg.goto(base)
+                pg.wait_for_timeout(2500)
+                nxt = lambda: [b for b in pg.locator('button').all() if b.is_visible() and '→' in (b.inner_text() or '')][-1].click()
+                nxt(); pg.wait_for_timeout(500)
+                body = pg.inner_text('body')
+                check('the wizard welcomes you to LoneStrike Cash', 'Welcome to LoneStrike Cash' in body, body[:200])
+                check('a solo Bitcoin Cash pool', 'Bitcoin Cash pool'.lower() in body.lower())
+                check('no Braiins rentals', 'Braiins' not in body)
+                nxt(); pg.wait_for_timeout(500)
+                inp = pg.locator('input[type=text]').first
+                check('the address step shows a cashaddr', (inp.get_attribute('placeholder') or '').startswith('bitcoincash:'), inp.get_attribute('placeholder'))
+                check('and recommends CashAddr', 'CashAddr' in pg.inner_text('body'))
+                inp.fill(ADDR); pg.wait_for_timeout(200)
+                nxt(); pg.wait_for_timeout(900)
+                body = pg.inner_text('body')
+                check('one V1 port for any miner', 'stratum v1, any miner' in body.lower(), body[:300])
+                check('no hobby or NiceHash port', 'NiceHash' not in body and 'Hobby' not in body)
+                check('the payout address is the user', f'{ADDR}.worker_name' in body)
+                check('not "anything"', 'anything.worker_name' not in body)
+            finally:
+                CONFIG['payoutAddress'] = ADDR
+                STATE['status'] = 'running'
+                c.close()
+        print('the setup wizard')
+        run(wizard)
+
+        # ── in Spanish ──────────────────────────────────────────────────────
+        def spanish():
+            c, pg = new_page(lang='es')
+            try:
+                dashboard(pg)
+                open_settings(pg)
+                pg.locator('button', has_text=re.compile(r'^\s*pool\s*$', re.I)).first.click()
+                pg.wait_for_selector('.ls-cash-pool')
+                text = pg.locator('.ls-cash-pool').inner_text()
+                check('the Pool tab speaks Spanish', 'dificultad del pool' in text.lower() and 'shares por minuto' in text.lower(), text[:200])
+            finally:
+                c.close()
+        print('in Spanish')
+        run(spanish)
+
+        check('no errors on the page', not errors, errors[:3])
+        browser.close()
+    srv.shutdown()
+    print('\n' + ('all checks passed' if not failures else f'{len(failures)} FAILED: ' + '; '.join(failures)))
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == '__main__':
+    main()

@@ -17,6 +17,7 @@
 // ============================================================================
 
 import React, { useRef, useEffect, useState, useMemo } from 'react';
+import { IS_CASH } from '../coin.js';
 
 // ── shared style tokens (mirror App.jsx) ───────────────────────────────────
 const cardTitle = {
@@ -401,12 +402,16 @@ export function BestShareTrend({ tt = (x) => x, snapshots, bestHistory, themeKey
   const series = Array.isArray(snapshots?.bestTrend) && snapshots.bestTrend.length >= 2
     ? snapshots.bestTrend
     : (Array.isArray(bestHistory) ? bestHistory : []);
-  const pts = series.map(p => (p.best || 0) / 1e15); // → P (peta) units
+  // LoneStrike shows peta. LoneStrike Cash picks the unit from the biggest
+  // value, so a small miner's best reads 84.2 G, not 0.00 P.
+  const top = IS_CASH ? Math.max(0, ...series.map(p => p.best || 0)) : 1e15;
+  const [div, unit] = [[1e18, 'E'], [1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'K']].find(([d]) => top >= d) || [1, ''];
+  const pts = series.map(p => (p.best || 0) / div);
   return (
       <Shell>
     <div>
       <div style={cardTitle}>{tt('▸ Best Share — Trend')}</div>
-      <TrendChart tt={tt} points={pts} colorVar="var(--chart1)" fmt={(v)=>v.toFixed(2)} unit="P" height={62} themeKey={themeKey} />
+      <TrendChart tt={tt} points={pts} colorVar="var(--chart1)" fmt={(v)=>v.toFixed(2)} unit={unit} height={62} themeKey={themeKey} />
     </div>
       </Shell>
     );

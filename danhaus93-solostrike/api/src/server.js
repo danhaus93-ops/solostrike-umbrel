@@ -151,6 +151,11 @@ const state = {
     "• Desktop view unchanged — keeps the existing multi-column grid",
 };
 
+// LoneStrike Cash is released on its own: its compose file passes its version
+if (isCash && /^\d+(\.\d+){1,3}$/.test(String(process.env.LS_APP_VERSION || '').trim())) {
+  state.version = String(process.env.LS_APP_VERSION).trim();
+}
+
 let cfg = {};
 let wsClients = 0;
 

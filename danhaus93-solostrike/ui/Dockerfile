@@ -28,7 +28,11 @@ COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 # It must always be set: an unset name stays in the template as $LS_COIN, which
 # nginx would refuse as an unknown variable.
 ENV LS_COIN=btc
-ENV NGINX_ENVSUBST_FILTER="^(API_HOST|LS_COIN)$"
+# LS_APP_VERSION: LoneStrike Cash's own version, from its compose file; empty in
+# LoneStrike (the dashboard then shows its built-in version). Set here for the
+# same reason as LS_COIN.
+ENV LS_APP_VERSION=""
+ENV NGINX_ENVSUBST_FILTER="^(API_HOST|LS_COIN|LS_APP_VERSION)$"
 
 # That render SKIPS SILENTLY (logs, returns 0) if the output dir isn't writable
 # by the runtime user — see docker-nginx-unprivileged#88. If that happened we'd

@@ -2,6 +2,7 @@ import { LS_PORTS } from '../App';
 import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { isValidBtcAddress } from '../utils.js';
+import { IS_CASH, APP_NAME } from '../coin.js';
 import { lsCopyOrShow } from '../clipboard.js';
 import { SUPPORTED, LANG_META } from '../i18n.js';
 
@@ -42,7 +43,7 @@ const layoutCard = {
 const heading = {
   fontFamily:'var(--fd)', fontSize:'1.4rem', fontWeight:700,
   letterSpacing:'0.04em', color:'var(--amber)',
-  textShadow:'0 0 12px rgba(245,166,35,0.25)',
+  textShadow: IS_CASH ? '0 0 12px rgba(var(--amber-rgb),0.25)' : '0 0 12px rgba(245,166,35,0.25)',
   marginBottom:'0.4rem',
 };
 const subheading = {
@@ -130,13 +131,13 @@ function StepWelcome({ tt = (x)=>x, onNext, onBack, onSkip }) {
   const features = [
     ['💰', tt('Full block reward'), tt('Every satoshi of every block your pool finds goes directly to your address.')],
     ['🔒', tt('True self-custody'), tt('Your node, your rules. Optional Private Mode blocks all outbound API calls.')],
-    ['⚡', tt('Works with any miner'), tt('ASICs, BitAxe, NerdQaxe, Braiins rentals — all supported out of the box.')],
+    ['⚡', tt('Works with any miner'), IS_CASH ? tt('ASICs, BitAxe, NerdQaxe — all supported out of the box.') : tt('ASICs, BitAxe, NerdQaxe, Braiins rentals — all supported out of the box.')],
   ];
   return (
     <>
       <div style={{textAlign:'center', marginBottom:'1.5rem'}}>
         <div style={{marginBottom:'0.5rem', display:'flex', justifyContent:'center'}}>
-          <img src="/pickaxe-icon.png" alt="⛏" draggable={false} style={{width:56, height:56, objectFit:'contain', filter:'drop-shadow(0 0 14px rgba(245,166,35,0.55)) drop-shadow(0 1px 2px rgba(0,0,0,0.4))'}}/>
+          <img src="/pickaxe-icon.png" alt="⛏" draggable={false} style={{width:56, height:56, objectFit:'contain', filter:(IS_CASH ? 'drop-shadow(0 0 14px rgba(var(--amber-rgb),0.55))' : 'drop-shadow(0 0 14px rgba(245,166,35,0.55))') + ' drop-shadow(0 1px 2px rgba(0,0,0,0.4))'}}/>
         </div>
         <div style={heading}>{tt('Welcome to LoneStrike')}</div>
         <div style={subheading}>{tt('Your zero-fee solo Bitcoin pool')}</div>
@@ -181,7 +182,9 @@ function StepAddress({ tt = (x)=>x, addr, setAddr, onNext, onBack, onSkip, loadi
         <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.12em',
           textTransform:'uppercase', color:'var(--cyan)', marginBottom:4}}>💡 {tt('Tip')}</div>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-1)', lineHeight:1.5}}>
-          {tt('Use a fresh, dedicated address from your own wallet — not an exchange. Bech32 (starts with bc1…) is cheapest and works best.')}
+          {IS_CASH
+            ? tt('Use a fresh, dedicated address from your own wallet — not an exchange. A CashAddr address (starts with bitcoincash:q…) works best.')
+            : tt('Use a fresh, dedicated address from your own wallet — not an exchange. Bech32 (starts with bc1…) is cheapest and works best.')}
         </div>
       </div>
       <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem',
@@ -192,7 +195,7 @@ function StepAddress({ tt = (x)=>x, addr, setAddr, onNext, onBack, onSkip, loadi
         type="text" value={addr}
         onChange={e=>setAddr(e.target.value)}
         onKeyDown={e=>e.key==='Enter' && valid && onNext()}
-        placeholder="bc1q… / 1… / 3…"
+        placeholder={IS_CASH ? 'bitcoincash:q… / q… / 1…' : 'bc1q… / 1… / 3…'}
         spellCheck={false} autoCorrect="off" autoCapitalize="off"
         style={{
           width:'100%', boxSizing:'border-box',
@@ -232,7 +235,7 @@ function StepAddress({ tt = (x)=>x, addr, setAddr, onNext, onBack, onSkip, loadi
 }
 
 // ── STEP 4: Connect Your Miners ───────────────────────────────────────────
-function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip }) {
+function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }) {
   const host = typeof window !== 'undefined' ? window.location.hostname : 'umbrel.local';
   const urlAsic  = `stratum+tcp://${host}:${LS_PORTS.main}`;
   const urlHobby = `stratum+tcp://${host}:${LS_PORTS.hobby}`;
@@ -283,16 +286,18 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip }) {
       <div style={heading}>{tt('Connect Your Miners')}</div>
       <div style={subheading}>{tt('Stratum Configuration')}</div>
       <div style={{...body, marginBottom:'1.25rem'}}>
-        {tt('Point your miners at one of these URLs. Ports 3333 and 3334 work the same way: difficulty starts at 10,000 and adjusts to each miner automatically. A Bitaxe asks for its own starting difficulty (Suggested Difficulty in AxeOS).').replace(/3333/g,LS_PORTS.main).replace(/3334/g,LS_PORTS.hobby)}
+        {IS_CASH
+          ? tt('Point your miners at this URL. Difficulty adjusts to each miner automatically, within the range set in Settings → Pool.')
+          : tt('Point your miners at one of these URLs. Ports 3333 and 3334 work the same way: difficulty starts at 10,000 and adjusts to each miner automatically. A Bitaxe asks for its own starting difficulty (Suggested Difficulty in AxeOS).').replace(/3333/g,LS_PORTS.main).replace(/3334/g,LS_PORTS.hobby)}
       </div>
       <div style={{display:'grid', gridTemplateColumns:'repeat(2, minmax(0, 1fr))', gap:'0.75rem', marginBottom:'1.25rem'}}>
-        {minerCard(tt('ASIC Port'), urlAsic, LS_PORTS.main, 'asic')}
-        {minerCard(tt('Hobby Port'), urlHobby, LS_PORTS.hobby, 'hobby')}
-        {minerCard(tt('NiceHash Port'), urlNicehash, LS_PORTS.nicehash, 'nicehash')}
+        {minerCard(IS_CASH ? tt('Stratum V1, any miner') : tt('ASIC Port'), urlAsic, LS_PORTS.main, 'asic')}
+        {!IS_CASH && minerCard(tt('Hobby Port'), urlHobby, LS_PORTS.hobby, 'hobby')}
+        {!IS_CASH && minerCard(tt('NiceHash Port'), urlNicehash, LS_PORTS.nicehash, 'nicehash')}
         {urlSv2 && minerCard(tt('SV2 Port'), urlSv2, LS_PORTS.sv2, 'sv2')}
       </div>
       {urlSv2 && (
-        <div style={{background:'var(--bg-deep)', border:'1px solid rgba(245,166,35,0.35)',
+        <div style={{background:'var(--bg-deep)', border: IS_CASH ? '1px solid rgba(var(--amber-rgb),0.35)' : '1px solid rgba(245,166,35,0.35)',
           padding:'0.75rem', marginBottom:'1.25rem'}}>
           <div style={{color:'var(--amber)', fontSize:'0.72rem', letterSpacing:'0.08em',
             marginBottom:'0.4rem'}}>{tt('Stratum V2 (encrypted)')}</div>
@@ -306,7 +311,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip }) {
               <span style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--cyan)', wordBreak:'break-all',
                 flex:1, minWidth:0}}>{val}</span>
               <button onClick={()=>copy(val, lbl)} style={{background:copied===lbl?'var(--green)':'transparent',
-                color:copied===lbl?'#000':'var(--amber)', border:'1px solid rgba(245,166,35,0.45)',
+                color:copied===lbl?'#000':'var(--amber)', border: IS_CASH ? '1px solid rgba(var(--amber-rgb),0.45)' : '1px solid rgba(245,166,35,0.45)',
                 padding:'0.25rem 0.6rem', fontFamily:'inherit', fontSize:'0.6rem', cursor:'pointer',
                 letterSpacing:'0.06em', flexShrink:0}}>
                 {copied===lbl ? '✓' : tt('Copy')}
@@ -315,23 +320,25 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip }) {
           ))}
         </div>
       )}
-      <div style={{background:'var(--bg-deep)', border:'1px solid var(--border)',
+      {!IS_CASH && <div style={{background:'var(--bg-deep)', border:'1px solid var(--border)',
         padding:'0.75rem', marginBottom:'1.25rem'}}>
         <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em',
           textTransform:'uppercase', color:'var(--amber)', marginBottom:6}}>{tt('Renting hashrate from NiceHash?')}</div>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.68rem', color:'var(--text-1)', lineHeight:1.6}}>
           {tt('Use port 4334 for NiceHash, not 3333/3334. In NiceHash, add a SHA-256 pool with this URL; Username = your BTC payout address (a worker suffix like .nh is optional); Password = x. Port 4334 is a high-difficulty port that starts every connection at 500,000 difficulty — sized for large rented hashrate, so NiceHash will not flood the pool. Your block stays 100% yours.').replace(/4334/g,LS_PORTS.nicehash).replace(/3333/g,LS_PORTS.main).replace(/3334/g,LS_PORTS.hobby)}
         </div>
-      </div>
+      </div>}
       <div style={{background:'var(--bg-deep)', border:'1px solid var(--border)',
         padding:'0.75rem', marginBottom:'1.25rem'}}>
         <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em',
           textTransform:'uppercase', color:'var(--text-2)', marginBottom:6}}>{tt('Miner Credentials')}</div>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)', lineHeight:1.6}}>
-          <div><span style={{color:'var(--text-3)'}}>{tt('User')}:</span> <span style={{color:'var(--cyan)'}}>anything.worker_name</span></div>
+          <div><span style={{color:'var(--text-3)'}}>{tt('User')}:</span> <span style={{color:'var(--cyan)', wordBreak:'break-all'}}>{IS_CASH ? (payoutAddress || 'bitcoincash:q…') + '.worker_name' : 'anything.worker_name'}</span></div>
           <div><span style={{color:'var(--text-3)'}}>{tt('Password')}:</span> <span style={{color:'var(--cyan)'}}>x</span></div>
           <div style={{color:'var(--text-3)', fontSize:'0.62rem', marginTop:6, lineHeight:1.5}}>
-            {tt('The "user" field can be anything — LoneStrike doesn\'t check it. The part after the dot is the worker label shown on your dashboard.')}
+            {IS_CASH
+              ? tt('Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.')
+              : tt('The "user" field can be anything — LoneStrike doesn\'t check it. The part after the dot is the worker label shown on your dashboard.')}
           </div>
         </div>
       </div>
@@ -510,8 +517,8 @@ export default function OnboardingWizard({ onComplete, onSkip: onSkipProp, tt = 
           <span style={{fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:700,
             letterSpacing:'0.08em', color:'var(--amber)', textTransform:'uppercase',
             display:'inline-flex', alignItems:'center', gap:'0.4rem'}}>
-            <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1rem', height:'1rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(245,166,35,0.5))'}}/>
-            LoneStrike
+            <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1rem', height:'1rem', objectFit:'contain', filter: IS_CASH ? 'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))' : 'drop-shadow(0 0 6px rgba(245,166,35,0.5))'}}/>
+            {APP_NAME}
           </span>
         </div>
         <ProgressDots current={step - 1} total={totalSteps}/>
@@ -525,7 +532,7 @@ export default function OnboardingWizard({ onComplete, onSkip: onSkipProp, tt = 
           onNext={submitAddress} onBack={()=>setStep(2)} onSkip={skip}
           loading={loading} error={error}
         />}
-        {step === 4 && <StepConnect tt={tt} onNext={()=>setStep(5)} onBack={()=>setStep(3)} onSkip={skip}/>}
+        {step === 4 && <StepConnect tt={tt} payoutAddress={addr.trim()} onNext={()=>setStep(5)} onBack={()=>setStep(3)} onSkip={skip}/>}
         {step === 5 && <StepWaiting tt={tt} onNext={()=>setStep(6)} onBack={()=>setStep(4)} onSkip={skip}/>}
         {step === 6 && <StepTour tt={tt} onDone={finish} onBack={()=>setStep(5)}/>}
       </div>

@@ -10,6 +10,12 @@ export const COIN = String(raw).trim().toLowerCase() === 'bch' ? 'bch' : 'btc';
 export const IS_CASH = COIN === 'bch';
 
 export const TICKER = IS_CASH ? 'BCH' : 'BTC';
+
+// LoneStrike Cash is released on its own, with its own version number: the
+// Cash compose file passes it in (LS_APP_VERSION), and /coin.js hands it over.
+// Null in LoneStrike, or when it is missing or not a version.
+const rawVersion = (typeof window !== 'undefined' && window.__LS_APP_VERSION) || '';
+export const CASH_APP_VERSION = IS_CASH && /^\d+(\.\d+){1,3}$/.test(String(rawVersion).trim()) ? String(rawVersion).trim() : null;
 export const APP_NAME = IS_CASH ? 'LoneStrike Cash' : 'LoneStrike';
 export const NODE_NAME = IS_CASH ? 'Bitcoin Cash Node' : 'Bitcoin Core';
 export const FEE_UNIT = IS_CASH ? 'sat/B' : 'sat/vB';
@@ -30,10 +36,12 @@ export function explorerAddressUrl(address) {
 }
 
 // Cash wording for a string written for Bitcoin, in any of the dashboard's
-// languages: Bitcoin Core → Bitcoin Cash Node, Bitcoin → Bitcoin Cash, BTC →
-// BCH, sat/vB → sat/B. Applied to every translated string in Cash (i18n.js
-// makeTT), so the shared text reads right in both apps. A no-op in LoneStrike.
+// languages: LoneStrike → LoneStrike Cash, Bitcoin Core → Bitcoin Cash Node,
+// Bitcoin → Bitcoin Cash, BTC → BCH, sat/vB → sat/B. Applied to every
+// translated string in Cash (i18n.js makeTT), so the shared text reads right
+// in both apps. A no-op in LoneStrike.
 const CASH_WORDS = [
+  [/\bLoneStrike\b(?! Cash)/g, 'LoneStrike Cash'],
   [/Bitcoin Core/g, 'Bitcoin Cash Node'],
   [/\bBitcoin(?![ -]?Cash)/g, 'Bitcoin Cash'],
   [/\bbitcoin(?![ -]?cash)/g, 'bitcoin cash'],

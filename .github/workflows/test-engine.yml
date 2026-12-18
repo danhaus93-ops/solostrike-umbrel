@@ -186,3 +186,7 @@ jobs:
       - run: pip install playwright
       - name: Port lights, SV2 key and copy, lost blocks, averages, Pulse status and device API, in Chrome
         run: python3 tests/ui/test_stratum_card_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
+      # The same build as LoneStrike Cash (/coin.js says bch): its loading
+      # screen, Pool settings, celebration, wizard and translations
+      - name: LoneStrike Cash, in Chrome
+        run: python3 tests/ui/test_cash_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
