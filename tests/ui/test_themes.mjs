@@ -904,17 +904,35 @@ test('a rigged walker scissors its legs with its feet on the ground', () => {
     const sprites = await import(pathToFileURL(path.join(UI, 'src', 'holiday-sprites.js')).href + '?rig');
     sprites.preload(['pizzaguyrig']);
     await new Promise((r) => setTimeout(r, 0));
-    const turns = [];
-    for (const t of [0, 0.18, 0.36, 0.54, 0.72]) {
-      const rot = [];
-      const ctx = { save() {}, restore() {}, scale() {}, translate() {}, beginPath() {}, ellipse() {}, fill() {},
-                    rotate(a) { rot.push(a); }, drawImage() {}, set fillStyle(v) {}, set globalAlpha(v) {} };
+    // the far leg (forward in the picture, s = -1) is drawn first, the near one over it
+    const order = m.rig.map((l, i) => i).sort((x, y) => (m.rig[x][7] - m.rig[y][7]) || (x - y));
+    assert.deepEqual(order.map((i) => m.rig[i][7]), [-1, 1]);
+    const turns = [], lifts = [];
+    for (const t of [0, 0.09, 0.18, 0.27, 0.36, 0.45, 0.54, 0.63]) {
+      const rot = [], sc = [], drawn = [];
+      const ctx = { save() {}, restore() {}, translate() {}, beginPath() {}, ellipse() {}, fill() {},
+                    scale(x, y) { sc.push(y); }, rotate(a) { rot.push(a); }, drawImage(img, sx) { drawn.push(sx); },
+                    set fillStyle(v) {}, set globalAlpha(v) {} };
       assert.ok(sprites.paintPizzaGuy(ctx, 56, t), 'drawn from its rig');
-      turns.push(rot.map((a, i) => a + m.rig[i][5]));                 // each leg's angle now
+      const legCell = (i) => m.r[m.rig[i][0]][0];
+      assert.deepEqual(drawn, [legCell(order[0]), legCell(order[1]), m.r[0][0]], 'far leg, near leg, then the body');
+      const angle = [], bend = [];
+      order.forEach((i, j) => { angle[i] = rot[j] + m.rig[i][5]; bend[i] = 1 - sc[j + 1]; });   // sc[0]: the whole walker's size
+      turns.push(angle);
+      lifts.push(bend);
     }
     const spread = (i) => Math.max(...turns.map((r) => r[i])) - Math.min(...turns.map((r) => r[i]));
     assert.ok(spread(0) > 0.5 && spread(1) > 0.5, `both legs swing (${spread(0).toFixed(2)}, ${spread(1).toFixed(2)} rad)`);
     for (const r of turns) assert.ok(Math.abs(r[0] + r[1]) < 1e-9, 'one leg forward as the other goes back');
+    // the leg coming forward lifts its foot; the one going back stays down
+    for (let k = 1; k < turns.length; k++) {
+      for (const i of [0, 1]) {
+        const forward = turns[k][i] < turns[k - 1][i] - 1e-6;
+        if (lifts[k][i] > 0.02) assert.ok(forward || lifts[k - 1][i] > 0.02, `leg ${i} lifts only as it comes forward`);
+      }
+    }
+    assert.ok(Math.max(...lifts.map((b) => Math.max(...b))) > 0.1, 'a foot lifts visibly at mid-swing');
+    assert.ok(lifts.every((b) => Math.min(...b) === 0), 'and the other is always on the ground');
   })().finally(() => { delete globalThis.Image; });
 });
 

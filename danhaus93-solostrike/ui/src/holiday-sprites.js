@@ -315,34 +315,43 @@ function shadow(ctx, rx) {
 // 3.9.20: a walker that walks. Its rig (holiday-sheets.js, name + 'rig'): the
 // body, and the legs cut out below the crotch, each with its hip, length and
 // angle. The legs of a pair scissor past each other from the hips, `rate` steps
-// a second; the body rises a little as they pass under it, and the lowest foot
-// stays on the ground. The lion dance's two dancers step a little apart.
-// Standing on the origin, h tall, facing right.
+// a second: the one going back stays on the ground and carries the body, the
+// one coming forward lifts its foot (shorter, as if bending at the knee), and
+// the body rises a little as they pass. The near leg stays in front of the far
+// one all the way round: for a walker facing right, the one trailing in its
+// picture ("The opposite is passing in front of the other leg"). The lion
+// dance's two dancers step a little apart. Standing on the origin, h tall.
 function rigWalker(ctx, name, h, t, rate, shadowW) {
   const sp = sheet(name + 'rig');
   if (!sp) return false;
   const m = SHEETS[name + 'rig'], body = m.r[0], k = h / m.n;
   const legs = m.rig, phi = t * rate * Math.PI;
-  const swing = [];
+  const pose = [];
   let low = -Infinity;
   for (let i = 0; i < legs.length; i++) {
     const p0 = i - (i % 2), mate = legs[p0 + 1] ? [legs[p0], legs[p0 + 1]] : [legs[p0]];
     // a pair swings the same way each, as far as its two legs lean on average
     const amp = Math.min(0.55, Math.max(0.3, mate.reduce((n, l) => n + Math.abs(l[5]), 0) / mate.length));
     const lag = legs.length > 2 && i < 2 ? 0.7 : 0;
-    const a = legs[i][7] * amp * Math.cos(phi - lag);
-    swing.push(a);
-    low = Math.max(low, legs[i][4] + legs[i][6] * Math.cos(a));
+    const s = legs[i][7];
+    const a = s * amp * Math.cos(phi - lag);
+    // coming forward (its angle falling): the foot off the ground, most at mid-swing
+    const bend = 0.16 * Math.max(0, s * Math.sin(phi - lag));
+    pose.push([a, bend]);
+    low = Math.max(low, legs[i][4] + legs[i][6] * (1 - bend) * Math.cos(a));
   }
   shadow(ctx, body[2] * k * shadowW);
   ctx.save();
   ctx.scale(k, k);
   ctx.translate(-body[2] / 2, -low);
-  for (let i = 0; i < legs.length; i++) {
+  // far legs first (s = -1: forward in the picture), the near ones over them
+  const order = legs.map((l, i) => i).sort((x, y) => (legs[x][7] - legs[y][7]) || (x - y));
+  for (const i of order) {
     const [c, ox, oy, px, py, th] = legs[i], r = m.r[c];
     ctx.save();
     ctx.translate(px, py);
-    ctx.rotate(swing[i] - th);
+    ctx.rotate(pose[i][0] - th);
+    ctx.scale(1, 1 - pose[i][1]);
     cell(ctx, sp, r, ox - px, oy - py, 1);
     ctx.restore();
   }
