@@ -132,7 +132,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.18',
+  version: '3.9.19',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -2168,7 +2168,7 @@ async function main() {
     // what the engine's own files gave this poll
     if (cashBridge) { try { cashBridge.apply(st, { address: cfg.payoutAddress }); } catch (e) { console.warn('[cash] bridge:', e.message); } }
     try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
-  }, { extraHashrate: () => (cashBridge ? cashBridge.sv2Hashrate() : null) });
+  }, { extraHashrate: () => (cashBridge ? { ...cashBridge.sv2Hashrate(), ...cashBridge.sv2Sps() } : null) });
   startSnapshotScheduler();
   startStratumHealthPoller();
   if (!isCash) startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,

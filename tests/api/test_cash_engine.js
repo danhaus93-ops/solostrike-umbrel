@@ -606,3 +606,66 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
     engine.close();
   }
 });
+
+// 3.9.19: a miner on Cash's SV2 pool sends asicseer-pool (the V1 pool) no
+// shares, so its SPS1m was 0: every Strike Velocity bar sat at 0, and the
+// headline fell back to an estimate from hashrate (Gavin's 1521.8 shares/s).
+test('the SV2 pool\'s shares a second, from the engine\'s counts', async () => {
+  const realNow = Date.now;
+  let T = 1_800_000_000_000;
+  Date.now = () => T;
+  let rows = [];
+  const body = () => cashStatus({ workerList: rows });
+  try {
+    const { createEngineBridge } = require(path.join(SRC, 'cash', 'engine-bridge.js'));
+    const bridge = createEngineBridge({ url: 'http://engine.test', fetchImpl: async () => ({ ok: true, json: async () => body() }) });
+    const sv2 = (name, accepted) => ({ name, proto: 'SV2', accepted, hs: { '1m': 1e12 }, last: Math.floor(T / 1000) });
+    assert.deepEqual(bridge.sv2Sps(), { sps1m: 0, sps5m: 0, sps15m: 0, sps1h: 0 }, 'nothing before the first reads');
+    // two miners, polled every 5 s: white1 sends 3 shares a second, white2 1
+    for (let i = 0; i <= 24; i++) {
+      rows = [sv2('white1', 1000 + 15 * i), sv2('white2', 50 + 5 * i), { name: 'S19XP', proto: 'SV1', accepted: 9e6 + 999 * i }];
+      await bridge.poll();
+      T += 5000;
+    }
+    T -= 5000;
+    const s = bridge.sv2Sps();
+    assert.ok(Math.abs(s.sps1m - 4) < 1e-9, `4 shares a second over the last minute (${s.sps1m})`);
+    assert.ok(Math.abs(s.sps5m - 4) < 1e-9 && Math.abs(s.sps1h - 4) < 1e-9, 'and over the time it has seen of longer windows');
+    // a reset (the counts start over) and a new miner add nothing for that read
+    T += 5000;
+    rows = [sv2('white1', 0), sv2('white2', 50 + 5 * 25), sv2('nerd', 777)];
+    await bridge.poll();
+    const r = bridge.sv2Sps();
+    assert.ok(r.sps1m > 0 && r.sps1m < 4, `a reset doesn't count as a burst of shares (${r.sps1m.toFixed(2)})`);
+    // the engine stops answering: no SV2 rate after a minute
+    T += 61000;
+    assert.deepEqual(bridge.sv2Sps(), { sps1m: 0, sps5m: 0, sps15m: 0, sps1h: 0 });
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('the Strike Velocity bars count the SV2 pool\'s shares too', async () => {
+  const realSetInterval = global.setInterval;
+  global.setInterval = (fn, ms) => { const t = realSetInterval(fn, ms); t.unref(); return t; };
+  try {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-sps-'));
+    fs.mkdirSync(path.join(dir, 'pool'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'users'), { recursive: true });
+    // the V1 pool idle (SV2 miners only), as on Gavin's dashboard
+    fs.writeFileSync(path.join(dir, 'pool', 'pool.status'),
+      ASICSEER_STATUS.replace(/"SPS1m":[0-9.]+,"SPS5m":[0-9.]+,"SPS15m":[0-9.]+,"SPS1h":[0-9.]+/, '"SPS1m":0.0,"SPS5m":0.0,"SPS15m":0.0,"SPS1h":0.0'));
+    const { startStatusPoller } = require(path.join(SRC, 'status-poller.js'));
+    const state = { hashrate: { current: 0, history: [], week: [], averages: {} }, workers: {}, pool: {},
+      shares: { accepted: 0, rejected: 0, spsHistory: [] }, bestshare: 0, bestHistory: [] };
+    startStatusPoller(state, () => {}, dir, () => {}, {
+      extraHashrate: () => ({ hr1m: 6.5e12, hr5m: 6.5e12, hr1h: 6.4e12, hr1d: 6.3e12, sps1m: 0.35, sps5m: 0.34, sps15m: 0.33, sps1h: 0.32 }) });
+    for (let i = 0; i < 40 && !state.shares.spsHistory.length; i++) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(state.shares.sps1m, 0.35, 'the headline: the SV2 pool\'s rate');
+    const last = state.shares.spsHistory[state.shares.spsHistory.length - 1];
+    assert.ok(last && last.sps === 0.35, `and each bar (${JSON.stringify(last)})`);
+    assert.deepEqual(state.pool.spsWindows, { sps1m: 0.35, sps5m: 0.34, sps15m: 0.33, sps1h: 0.32 });
+  } finally {
+    global.setInterval = realSetInterval;
+  }
+});

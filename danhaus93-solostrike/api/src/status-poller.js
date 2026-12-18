@@ -58,7 +58,9 @@ function parseRuntimeSeconds(summary) {
 }
 
 // opts.extraHashrate: hashrate the engine's own files don't see (LoneStrike
-// Cash's SV2 pool), added to every pool window: { hr1m, hr5m, hr1h, hr1d }.
+// Cash's SV2 pool), added to every pool window: { hr1m, hr5m, hr1h, hr1d }; and
+// since 3.9.19 its shares a second, added to the engine's own SPS (the Strike
+// Velocity card): { sps1m, sps5m, sps15m, sps1h }.
 function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
   const extra = () => { try { return (typeof opts.extraHashrate === 'function' && opts.extraHashrate()) || {}; } catch (_) { return {}; } };
   const poolStatus = path.join(logDir, 'pool/pool.status');
@@ -220,10 +222,10 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             }
             // SPS windows — ckpool exposes all four; we previously kept only 1m.
             state.pool.spsWindows = {
-              sps1m:  shares.SPS1m  || 0,
-              sps5m:  shares.SPS5m  || 0,
-              sps15m: shares.SPS15m || 0,
-              sps1h:  shares.SPS1h  || shares.SPS1hr || 0,
+              sps1m:  (shares.SPS1m  || 0) + (ex.sps1m || 0),
+              sps5m:  (shares.SPS5m  || 0) + (ex.sps5m || 0),
+              sps15m: (shares.SPS15m || 0) + (ex.sps15m || 0),
+              sps1h:  (shares.SPS1h  || shares.SPS1hr || 0) + (ex.sps1h || 0),
             };
             // Connection states + runtime from the summary line.
             state.pool.users        = summary.Users        || 0;
@@ -251,13 +253,17 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             // work-weighted accepted/rejected from ckpool's pool.status.
             state.shares.accepted = shares.accepted || 0;
             state.shares.rejected = shares.rejected || 0;
-            state.shares.sps1m    = shares.SPS1m    || 0;
+            // 3.9.19: plus what the engine's own files don't see (LoneStrike
+            // Cash's SV2 pool, from the engine bridge): an SV2 miner's shares
+            // left every bar at 0
+            const sps1m = (shares.SPS1m || 0) + (ex.sps1m || 0);
+            state.shares.sps1m    = sps1m;
             // iter28-fix-F: spsHistory ring buffer for Strike Velocity card.
             // Sample once per ~60s (poller fires every 5s, so we throttle).
             // Cap at 1440 points = 24h.
             (() => {
               if (!Array.isArray(state.shares.spsHistory)) state.shares.spsHistory = [];
-              const sps = shares.SPS1m || 0;
+              const sps = sps1m;
               const last = state.shares.spsHistory[state.shares.spsHistory.length - 1];
               if (last && (now - last.ts) < 50000) return;
               state.shares.spsHistory.push({ ts: now, sps });

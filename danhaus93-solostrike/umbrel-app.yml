@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.18"
+version: "3.9.19"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.19 — Strike Velocity counts Stratum V2 shares on LoneStrike Cash
+
+
+  🛠 For LoneStrike Cash only: a miner on Stratum V2 sends its shares to Cash's SV2 pool, and Strike Velocity only counted the shares of Cash's other pool, so with SV2 miners every bar sat flat at 0 and the headline was an estimate from hashrate. It now counts both pools' shares, in the headline and in every bar. Nothing changes in LoneStrike, whose Stratum V2 shares were already counted.
+
+
   v3.9.18 — New painted holiday art
 
 

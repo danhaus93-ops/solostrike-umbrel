@@ -43,6 +43,9 @@ function minerIp(ip) {
 function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a) => fetch(...a), onIp = null } = {}) {
   let snap = null, at = 0, lastError = null, okSince = 0;
   const names = new Map();   // shared worker key -> the engine's name for that SV2 worker
+  // 3.9.19: the SV2 pool's accepted shares, poll by poll: [time, shares since
+  // the poll before], an hour of them, and each SV2 worker's last count
+  const shareLog = [], lastAccepted = new Map();
 
   async function poll() {
     try {
@@ -52,11 +55,43 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       if (!j || typeof j !== 'object') throw new Error('no status');
       snap = j; at = Date.now(); lastError = null;
       if (!okSince) okSince = at;
+      countShares(j, at);
     } catch (e) {
       lastError = (e && e.message) || String(e);
       okSince = 0;
     }
     return snap;
+  }
+
+  // Shares the SV2 pool accepted since the last poll, from each SV2 worker's
+  // count: a worker seen for the first time adds nothing yet, and a count that
+  // went down (a reset, the engine restarting) starts that worker over
+  function countShares(j, now) {
+    let n = 0;
+    const seen = new Set();
+    for (const w of Array.isArray(j.workerList) ? j.workerList : []) {
+      if (!w || w.proto !== 'SV2' || !w.name) continue;
+      const acc = Number(w.accepted) || 0, prev = lastAccepted.get(w.name);
+      seen.add(w.name);
+      if (prev != null && acc > prev) n += acc - prev;
+      lastAccepted.set(w.name, acc);
+    }
+    for (const k of [...lastAccepted.keys()]) if (!seen.has(k)) lastAccepted.delete(k);
+    shareLog.push([now, n]);
+    while (shareLog.length && now - shareLog[0][0] > 3600000) shareLog.shift();
+  }
+  // The SV2 pool's shares a second over the last minute, 5 and 15 minutes and
+  // hour, as asicseer-pool's SPS1m.. are for its own (V1) shares: the Strike
+  // Velocity card adds them up. A window counts only the time it has seen.
+  function sv2Sps(now = Date.now()) {
+    const out = { sps1m: 0, sps5m: 0, sps15m: 0, sps1h: 0 };
+    if (!fresh() || shareLog.length < 2) return out;
+    for (const [k, span] of [['sps1m', 60000], ['sps5m', 300000], ['sps15m', 900000], ['sps1h', 3600000]]) {
+      let n = 0, from = now;
+      for (let i = shareLog.length - 1; i > 0 && now - shareLog[i - 1][0] <= span; i--) { n += shareLog[i][1]; from = shareLog[i - 1][0]; }
+      out[k] = now > from ? n / ((now - from) / 1000) : 0;
+    }
+    return out;
   }
 
   const fresh = () => snap && Date.now() - at < 60000;
@@ -170,7 +205,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
     return { status: r.status, ok: r.ok, type, data, disposition: r.headers.get('content-disposition') || '' };
   }
 
-  return { poll, apply, blocks, sv2Hashrate, health, nameFor, request, toSharedBlock, _snap: () => snap };
+  return { poll, apply, blocks, sv2Hashrate, sv2Sps, health, nameFor, request, toSharedBlock, _snap: () => snap };
 }
 
 module.exports = { createEngineBridge, parseRate, minerIp };
