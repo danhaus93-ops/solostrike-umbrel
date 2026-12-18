@@ -8,8 +8,10 @@
 //
 // 3.9.7 also adds Holidays (holidays.js): one choice in the picker that shows
 // each holiday's look (holiday-themes.js) for the whole month the holiday is
-// in, with a light decoration (holiday-decor.js), and a surprise in June and
-// August.
+// in, with its decorations (holiday-decor.js). 3.9.8 gives every holiday colors
+// of its own, fuller scenes (lights, garlands, props on the footer, visitors,
+// snow that piles up), and June and August a surprise among three summer looks
+// instead of the app's other themes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,7 +30,7 @@ globalThis.localStorage = storage();
 const T = await import(pathToFileURL(path.join(UI, 'src', 'themes.js')).href);
 const HOL = await import(pathToFileURL(path.join(UI, 'src', 'holidays.js')).href);
 const { HOLIDAY_THEMES } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-themes.js')).href);
-const { DECOR } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-decor.js')).href);
+const { SCENES } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-decor.js')).href);
 const HOLIDAY_IDS = Object.keys(HOLIDAY_THEMES);
 const PICKER_THEMES = T.THEME_IDS.filter((id) => id !== T.HOLIDAYS_ID);
 
@@ -142,10 +144,11 @@ test('Holidays shows each holiday for its whole month, from the 1st', () => {
   for (const id of Object.values(HOL.HOLIDAY_MONTHS)) assert.ok(HOLIDAY_THEMES[id], id + ' has a look');
 });
 
-test('June and August are a surprise: a dark theme, never the same twice in a row', () => {
+test('June and August are a surprise: a summer look of their own, never the same twice in a row', () => {
+  assert.equal(HOL.SURPRISE_POOL.length, 3);
   for (const id of HOL.SURPRISE_POOL) {
-    assert.ok(PICKER_THEMES.includes(id), id + ' is a theme in the picker');
-    assert.ok(!['classic', 'paper'].includes(id), 'not Classic, and never the light Paper');
+    assert.ok(HOLIDAY_THEMES[id], id + ' is a look of its own');
+    assert.ok(!T.THEME_IDS.includes(id), id + ' is not one of the app\'s other themes');
   }
   const seen = new Set();
   let prev = null;
@@ -200,14 +203,15 @@ function fakeCtx() {
   return ctx;
 }
 
-test('every holiday decoration runs for a minute of frames on a phone and a desktop', () => {
+test('every holiday scene runs for a minute of frames on a phone and a desktop', () => {
   for (const id of HOLIDAY_IDS) {
     const h = HOLIDAY_THEMES[id].holiday;
-    assert.ok(DECOR[h.decor], `${id}: decoration "${h.decor}" exists`);
+    assert.ok(SCENES[h.decor], `${id}: scene "${h.decor}" exists`);
     assert.ok(Array.isArray(h.colors) && h.colors.length && h.colors.every((c) => /^#[0-9A-F]{6}$/i.test(c)), id + ' colours');
     assert.ok(h.emoji, id + ' emoji');
     for (const [W, H] of [[390, 844], [1920, 1080]]) {
-      const scene = DECOR[h.decor](W, H, h.colors);
+      const env = { W, H, top: 90, ground: H - 30, colors: h.colors, lights: h.lights || null };
+      const scene = SCENES[h.decor](env);
       const ctx = fakeCtx();
       for (let f = 0; f < 1800; f++) {
         scene.step(1 / 30);
@@ -216,4 +220,62 @@ test('every holiday decoration runs for a minute of frames on a phone and a desk
       assert.ok(ctx.calls.n > 50, `${id} ${W}x${H} draws (${ctx.calls.n} calls)`);
     }
   }
+});
+
+test('landed snowflakes sit on the snow bank, on its surface', () => {
+  const env = { W: 390, H: 844, top: 90, ground: 814, colors: HOLIDAY_THEMES.christmas.holiday.colors, lights: HOLIDAY_THEMES.christmas.holiday.lights };
+  const scene = SCENES.christmas(env);
+  const pile = scene.layers.find((l) => typeof l.depth === 'function');
+  for (let t = 0; t < 30; t += 0.05) scene.step(0.05);
+  assert.ok(pile.resting() > 20, `flakes that landed are still there (${pile.resting()})`);
+});
+
+test('whatever falls piles up where it lands, grows, then starts over', () => {
+  for (const id of ['newyear', 'stpatricks', 'easter', 'memorial', 'july4', 'thanksgiving', 'tropical']) {
+    const h = HOLIDAY_THEMES[id].holiday;
+    const env = { W: 390, H: 844, top: 90, ground: 814, colors: h.colors, lights: h.lights || null };
+    const scene = SCENES[h.decor](env);
+    const pile = scene.layers.find((l) => typeof l.count === 'function' && typeof l.level === 'function');
+    assert.ok(pile, id + ' has a heap');
+    let t = 0, most = 0, deepest = 0, reset = null;
+    const at = {};
+    while (t < 420 && reset == null) {
+      scene.step(1 / 30); t += 1 / 30;
+      const n = pile.count();
+      if (n > most) most = n;
+      deepest = Math.max(deepest, pile.depth());
+      if (most > 5 && n === 0) reset = t;
+      for (const m of [20, 60]) if (at[m] == null && t >= m) at[m] = { n, mean: pile.mean() };
+    }
+    assert.ok(at[20].n >= 3, `${id}: pieces stay where they land (${at[20].n} after 20 s)`);
+    assert.ok(at[60].n > at[20].n && at[60].mean > at[20].mean, `${id}: the heap grows (${at[20].mean.toFixed(1)} → ${at[60].mean.toFixed(1)} px)`);
+    assert.ok(reset != null && reset > 90 && reset < 360, `${id}: it fills in a few minutes, then starts over (${reset && Math.round(reset)} s)`);
+    assert.ok(deepest < 52, `${id}: never much deeper than its limit (${deepest.toFixed(0)} px)`);
+  }
+});
+
+test('Christmas snow piles up along the bottom over minutes, then melts and starts again', () => {
+  const env = { W: 390, H: 844, top: 90, ground: 814, colors: HOLIDAY_THEMES.christmas.holiday.colors, lights: HOLIDAY_THEMES.christmas.holiday.lights };
+  const scene = SCENES.christmas(env);
+  const pile = scene.layers.find((l) => typeof l.depth === 'function');
+  assert.ok(pile, 'Christmas has a snow pile');
+  const start = pile.depth();
+  assert.ok(start > 3 && start < 16, `a shallow bank from the start (${start.toFixed(1)} px)`);
+  let t = 0, peak = start, peakAt = 0, meltedAt = null, deepAt = null;
+  const after = {};
+  while (t < 900 && meltedAt == null) {
+    scene.step(0.05);
+    t += 0.05;
+    const d = pile.depth();
+    if (d > peak) { peak = d; peakAt = t; }
+    if (deepAt == null && d > 40) deepAt = t;
+    if (deepAt != null && d < 5) meltedAt = t;
+    for (const m of [60, 120]) if (after[m] == null && t >= m) after[m] = d;
+  }
+  assert.ok(after[60] > start && after[120] > after[60], `it grows: ${start.toFixed(0)} → ${after[60].toFixed(0)} → ${after[120].toFixed(0)} px`);
+  assert.ok(deepAt > 60 && deepAt < 300, `deep after a couple of minutes, not seconds (${Math.round(deepAt)} s)`);
+  assert.ok(peak < 50, `never much deeper than the limit (${peak.toFixed(0)} px)`);
+  assert.ok(meltedAt != null && meltedAt - peakAt < 12, `then it melts away within seconds (${meltedAt && (meltedAt - peakAt).toFixed(1)} s)`);
+  for (let i = 0; i < 600; i++) scene.step(0.05);
+  assert.ok(pile.depth() > 0.5, 'and snow starts gathering again');
 });
