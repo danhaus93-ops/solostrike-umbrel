@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.9"
+version: "3.9.10"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.10 — 3.9.9, delivered
+
+
+  📦 The same as 3.9.9. Some Umbrels picked up 3.9.9 in the two minutes before its new images were published and kept running 3.9.8; this version makes sure they get them.
+
+
   v3.9.9 — Painted holidays
 
 
