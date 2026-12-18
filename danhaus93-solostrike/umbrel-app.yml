@@ -97,7 +97,7 @@ releaseNotes: >-
   v3.9.19 — Strike Velocity counts Stratum V2 shares on LoneStrike Cash
 
 
-  🛠 For LoneStrike Cash only: a miner on Stratum V2 sends its shares to Cash's SV2 pool, and Strike Velocity only counted the shares of Cash's other pool, so with SV2 miners every bar sat flat at 0 and the headline was an estimate from hashrate. It now counts both pools' shares, in the headline and in every bar. Nothing changes in LoneStrike, whose Stratum V2 shares were already counted.
+  🛠 For LoneStrike Cash only: a miner on Stratum V2 sends its shares to Cash's SV2 pool, and Strike Velocity only counted the shares of Cash's other pool, so with SV2 miners every bar sat flat at 0 and the headline was an estimate from hashrate. It now counts both pools' shares, in the headline and in every bar. In The Crew, a Stratum V2 miner's 24-hour uptime strip and accepted-shares bar now fill in, as a Stratum V1 miner's do, and its accept rate shows in its details. Nothing changes in LoneStrike, whose Stratum V2 shares were already counted.
 
 
   v3.9.18 — New painted holiday art

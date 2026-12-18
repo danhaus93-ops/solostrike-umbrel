@@ -130,7 +130,11 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       names.set(key, short);
       const hs = r.hs || {};
       const lastMs = (Number(r.last) || 0) * 1000;
-      const prev = state.workers[key] || { statusHistory: [], minerIcon: '▪', minerSource: 'unknown' };
+      // 3.9.19: a worker new to the shared state gets back its uptime
+      // sparkline from before a restart (server.js keeps SV2 workers' apart)
+      const saved = state.sv2StatusHistory && state.sv2StatusHistory[key];
+      if (saved) delete state.sv2StatusHistory[key];
+      const prev = state.workers[key] || { statusHistory: Array.isArray(saved) ? saved.slice(-96) : [], minerIcon: '▪', minerSource: 'unknown' };
       const online = lastMs > 0 && nowMs - lastMs < 120000 && !r.idle;
       // the miner's own address: the Miner IP link, and its telemetry
       const ip = minerIp(r.ip) || prev.ip || null;
@@ -144,6 +148,10 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
         hashrate7d: Number(hs['1d']) || 0,
         sharesCount: Number(r.accepted) || 0,
         rejectedCount: Number(r.rejected) || 0,
+        // 3.9.19: the Crew's accepted-work bar reads these (it sat empty on SV2):
+        // the SV2 pool counts shares, so its counts stand in for work
+        shares: Number(r.accepted) || 0,
+        rejected: Number(r.rejected) || 0,
         bestshare: Number(r.best) || 0,
         bestever: Math.max(Number(prev.bestever) || 0, Number(r.rawBest ?? r.best) || 0),
         lastSeen: lastMs || prev.lastSeen || 0,
@@ -152,6 +160,14 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
         connections: Number(r.conns) || 1,
         ip,
       });
+      // 3.9.19: the Crew's 24 h uptime sparkline, one sample every 15 minutes,
+      // as the status poller keeps for SV1 workers (it was always empty on SV2)
+      const sh = Array.isArray(prev.statusHistory) ? prev.statusHistory : (prev.statusHistory = []);
+      const lastSample = sh[sh.length - 1];
+      if (!lastSample || nowMs - lastSample.ts >= 15 * 60 * 1000 - 60000) {
+        sh.push({ ts: nowMs, status: online ? 'online' : 'offline' });
+        if (sh.length > 96) sh.splice(0, sh.length - 96);
+      }
       // the crew card's SV2 tag and counters read these
       const c = state.shareCounters[key] || {};
       state.shareCounters[key] = Object.assign(c, {

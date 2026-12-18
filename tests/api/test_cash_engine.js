@@ -669,3 +669,47 @@ test('the Strike Velocity bars count the SV2 pool\'s shares too', async () => {
     global.setInterval = realSetInterval;
   }
 });
+
+// 3.9.19: the Crew's 24 h uptime sparkline was always empty for an SV2 worker:
+// the status poller samples SV1 workers every 15 minutes, the bridge didn't.
+test('an SV2 worker keeps its uptime sparkline, across a restart too', async () => {
+  const realNow = Date.now;
+  let T = 1_800_000_000_000;
+  Date.now = () => T;
+  const addr = 'bitcoincash:qqfms97qs68c4aeqsynaakzgv678r9866vcxtjmzsm';
+  const row = () => ({ name: 'white1', proto: 'SV2', accepted: 10, hs: { '1m': 1e12, '5m': 1e12 }, last: Math.floor(T / 1000) - 2, idle: false });
+  try {
+    const { createEngineBridge } = require(path.join(SRC, 'cash', 'engine-bridge.js'));
+    const bridge = createEngineBridge({ url: 'http://engine.test', fetchImpl: async () => ({ ok: true, json: async () => cashStatus({ workerList: [row()] }) }) });
+    // what server.js restored from before a restart: SV2 workers' histories apart
+    const before = [{ ts: T - 30 * 60000, status: 'online' }, { ts: T - 15 * 60000, status: 'offline' }];
+    const state = { workers: {}, sv2StatusHistory: { [addr + '.white1']: before } };
+    await bridge.poll();
+    bridge.apply(state, { address: addr });
+    const w = state.workers[addr + '.white1'];
+    assert.ok(w && !state.workers[addr + '.white1 (SV2)'], 'one row for the worker');
+    assert.deepEqual(w.statusHistory.slice(0, 2), before, 'its sparkline from before the restart');
+    assert.equal(w.statusHistory.length, 3, 'and a sample now');
+    assert.equal(w.statusHistory[2].status, 'online');
+    assert.ok(w.shares === 10 && w.rejected === 0, 'the Crew\'s accepted-work bar has something to show (it read 0 on SV2)');
+    assert.equal(state.sv2StatusHistory[addr + '.white1'], undefined, 'handed over once');
+    // every 5 s for 13 minutes: no new sample; by 15 minutes, one (the status
+    // poller's slack: a sample once 14 minutes have gone by)
+    for (let i = 0; i < 156; i++) { T += 5000; await bridge.poll(); bridge.apply(state, { address: addr }); }
+    assert.equal(w.statusHistory.length, 3, 'one sample per 15 minutes');
+    T += 120000; await bridge.poll(); bridge.apply(state, { address: addr });
+    assert.equal(w.statusHistory.length, 4);
+    // a day of samples at most
+    for (let i = 0; i < 120; i++) { T += 15 * 60000; await bridge.poll(); bridge.apply(state, { address: addr }); }
+    assert.equal(w.statusHistory.length, 96, '24 h of 15-minute samples');
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('server.js saves SV2 workers\' sparklines apart and gives them to the bridge', () => {
+  const server = fs.readFileSync(path.join(SRC, 'server.js'), 'utf8');
+  assert.ok(server.includes("(w.protocol === 'sv2' ? sv2StatusHistory : workersStatusHistory)[name] = w.statusHistory;"),
+    'an SV2 worker\'s history is not restored as an SV1 stub (which would make the bridge add a second "(SV2)" row)');
+  assert.ok(server.includes('state.sv2StatusHistory = {};'), 'restored for the bridge');
+});

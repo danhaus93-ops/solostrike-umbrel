@@ -2030,6 +2030,14 @@ async function main() {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     state.shares.spsHistory = persist.spsHistory.filter(p => p && p.ts > cutoff);
   }
+  // 3.9.19: SV2 workers' sparklines wait for the Cash engine bridge to list them
+  if (persist.sv2StatusHistory && typeof persist.sv2StatusHistory === 'object') {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    state.sv2StatusHistory = {};
+    for (const [name, hist] of Object.entries(persist.sv2StatusHistory)) {
+      if (Array.isArray(hist)) state.sv2StatusHistory[name] = hist.filter(p => p && p.ts > cutoff);
+    }
+  }
   if (persist.workersStatusHistory && typeof persist.workersStatusHistory === 'object') {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     for (const [name, hist] of Object.entries(persist.workersStatusHistory)) {
@@ -2183,15 +2191,19 @@ async function main() {
   // acceptable trade vs the alternative (full data loss).
   async function saveHistoryBuffers() {
     try {
-      const workersStatusHistory = {};
+      const workersStatusHistory = {}, sv2StatusHistory = {};
       for (const [name, w] of Object.entries(state.workers || {})) {
         if (Array.isArray(w.statusHistory) && w.statusHistory.length > 0) {
-          workersStatusHistory[name] = w.statusHistory;
+          // 3.9.19: LoneStrike Cash's SV2 workers on their own, for the engine
+          // bridge to give back (a stub made for them here would read as an SV1
+          // worker of the same name)
+          (w.protocol === 'sv2' ? sv2StatusHistory : workersStatusHistory)[name] = w.statusHistory;
         }
       }
       await savePersist({
         spsHistory: Array.isArray(state.shares?.spsHistory) ? state.shares.spsHistory : [],
         workersStatusHistory,
+        sv2StatusHistory,
       });
     } catch (e) {
       console.error('[persist] saveHistoryBuffers failed:', e.message);
