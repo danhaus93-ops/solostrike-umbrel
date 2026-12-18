@@ -1,8 +1,11 @@
-// The Holidays theme's detailed visitors: Santa's sleigh and its reindeer
-// (Christmas) and the strutting turkey (Thanksgiving). Each is drawn in a
-// 100-unit design space scaled to `s` pixels, in layers with gradients and
-// shading, and animated by `t` (seconds): legs, wings, head and hat move.
-// Both face right; holiday-decor.js mirrors them for the other direction.
+// The Holidays theme's visitors drawn in code: Santa's sleigh and its
+// reindeer (Christmas), the strutting turkey (Thanksgiving) and the
+// leprechaun (St. Patrick's Day). The painted versions in holiday-sprites.js
+// are shown once their pictures load; these stand in until then, or if a
+// picture can't load. Each is drawn in a 100-unit design space scaled to `s`
+// pixels, in layers with gradients and shading, and animated by `t`
+// (seconds): legs, wings, head and hat move. All face right;
+// holiday-decor.js mirrors them for the other direction.
 
 const TAU = Math.PI * 2;
 
@@ -633,4 +636,105 @@ export function santaSleigh(ctx, s, t) {
   blob(ctx, -20, fy - 0.6 + tip, 3.6, 3.6, rad(ctx, -20, fy - 0.6 + tip, 3.8, [[0, '#FFFFFF'], [1, '#D3D9E0']], -21, fy - 1.8 + tip));
   ctx.restore();
   ctx.restore();
+}
+
+// ── the leprechaun ─────────────────────────────────────────────────────────
+// St. Patrick's Day: walks along the footer carrying his pot of gold. Feet on
+// y = 0, about 108 units tall to the top of his hat.
+function shoe(ctx, x, y, a) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  blob(ctx, 3.2, -1.6, 6.6, 3.4, '#5A3416');
+  blob(ctx, 4.2, -2.6, 3.6, 1.5, 'rgba(255,220,170,0.25)');
+  ctx.fillStyle = '#E9B93A';
+  ctx.fillRect(0.6, -4.6, 3.4, 2.6);
+  ctx.fillStyle = '#5A3416';
+  ctx.fillRect(1.5, -3.9, 1.6, 1.2);
+  ctx.restore();
+}
+function leprechaunLeg(ctx, hx, hy, swing, near) {
+  const lift = Math.max(0, Math.sin(swing)) * 0.5;
+  const [kx, ky, fx, fy] = limb(hx, hy, Math.sin(swing) * 0.42, 15, Math.sin(swing) * 0.42 - lift * 0.9, 15);
+  stroke(ctx, near ? '#1E7F37' : '#17652B', 9, [hx, hy, kx, ky]);
+  stroke(ctx, near ? '#F3F1E8' : '#D9D6CB', 6, [kx, ky, fx, fy - 3]);
+  shoe(ctx, fx - 1.5, fy, -lift * 0.35);
+}
+export function leprechaun(ctx, s, t) {
+  const phase = t * 2.6 * Math.PI;                  // a step and a half a second
+  const bob = Math.abs(Math.cos(phase)) * 1.8;
+  ctx.save();
+  ctx.scale(s / 100, s / 100);
+  blob(ctx, 0, 0.5, 22, 2.8, 'rgba(0,0,0,0.3)');
+  ctx.translate(0, -bob);
+  leprechaunLeg(ctx, -2, -31, phase + Math.PI, false);
+  // the coat, its tails flying back as he walks
+  ctx.fillStyle = lin(ctx, -18, -70, 16, -30, [[0, '#2BA24A'], [0.6, '#1E7F37'], [1, '#14602A']]);
+  ctx.beginPath();
+  ctx.moveTo(-9, -72);
+  ctx.quadraticCurveTo(7, -76, 13, -66);
+  ctx.lineTo(14, -40);
+  ctx.quadraticCurveTo(4, -33, -6, -34);
+  ctx.quadraticCurveTo(-16 - Math.sin(phase) * 2, -28, -22 - Math.sin(phase) * 2, -26);
+  ctx.quadraticCurveTo(-18, -48, -14, -62);
+  ctx.closePath();
+  ctx.fill();
+  // waistcoat and buttons
+  ctx.fillStyle = '#7CC65A';
+  ctx.beginPath();
+  ctx.moveTo(6, -68);
+  ctx.quadraticCurveTo(13, -60, 13, -44);
+  ctx.lineTo(6, -41);
+  ctx.closePath();
+  ctx.fill();
+  for (const y of [-60, -53, -46]) blob(ctx, 9.5, y, 1.3, 1.3, '#E9B93A');
+  stroke(ctx, '#145A26', 1.2, [6, -68, 5, -40]);
+  leprechaunLeg(ctx, 3, -31, phase, true);
+  // the pot of gold, held in front in both hands
+  const px = 20, py = -48 + Math.sin(phase * 2) * 0.8;
+  for (let i = 0; i < 7; i++) blob(ctx, px - 7 + i * 2.4, py - 9 - Math.abs(Math.sin(i * 1.7)) * 2.6, 2.6, 1.6, i % 2 ? '#FFD84A' : '#F2B81E');
+  blob(ctx, px, py, 11, 9.5, rad(ctx, px - 3, py - 3, 12, [[0, '#4A4A4A'], [1, '#141414']]));
+  blob(ctx, px, py - 8, 10, 2.6, '#2A2A2A');
+  stroke(ctx, '#3A3A3A', 1.4, [px - 9, py - 8, px + 9, py - 8]);
+  // arm and hand around the pot
+  stroke(ctx, '#1E7F37', 7, [3, -64, 10, -52, 15, -50]);
+  blob(ctx, 16, -50, 3.6, 3.2, '#F2C7A5');
+  // head: face, pointed ear, ginger beard, eye and nose
+  blob(ctx, 4, -79, 10.5, 10, '#F4C9A6');
+  ctx.fillStyle = '#F4C9A6';
+  ctx.beginPath();
+  ctx.moveTo(-5, -82);
+  ctx.lineTo(-11, -89);
+  ctx.lineTo(-3, -77);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = lin(ctx, 0, -80, 0, -58, [[0, '#E2762A'], [1, '#B8521A']]);
+  ctx.beginPath();
+  ctx.moveTo(-5, -80);
+  ctx.quadraticCurveTo(-7, -62, 6, -60);
+  ctx.quadraticCurveTo(15, -61, 14, -74);
+  ctx.quadraticCurveTo(9, -71, 5, -72);
+  ctx.quadraticCurveTo(0, -72, -2, -79);
+  ctx.closePath();
+  ctx.fill();
+  blob(ctx, 9.5, -82, 1.5, 1.8, '#2A1A10');
+  blob(ctx, 14, -77.5, 3, 2.6, '#E99A86');
+  stroke(ctx, '#7A3A16', 1, [7.5, -72, 10, -71, 12, -72.5]);
+  // the tall hat, with its band and buckle
+  blob(ctx, 3, -88, 15, 3.4, '#14602A', -0.08);
+  ctx.fillStyle = lin(ctx, -8, 0, 13, 0, [[0, '#2BA24A'], [1, '#14602A']]);
+  ctx.beginPath();
+  ctx.moveTo(-7, -89);
+  ctx.lineTo(-5, -110);
+  ctx.lineTo(12, -111);
+  ctx.lineTo(13, -90);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#16120E';
+  ctx.fillRect(-6.6, -95, 19.4, 4.2);
+  ctx.strokeStyle = '#E9B93A';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(1.4, -96, 5.2, 6);
+  ctx.restore();
+  ctx.globalAlpha = 1;
 }

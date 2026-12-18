@@ -12,7 +12,9 @@
 // dialogs, never catching a tap), redrawn about 30 times a second and not at
 // all while the tab is hidden. App.jsx doesn't start it in Performance or
 // Minimal Mode, or when the device asks for reduced motion.
-import { turkey as turkeyArt, santaSleigh } from './holiday-art.js';
+import { turkey as turkeyArt, santaSleigh, leprechaun } from './holiday-art.js';
+import { preload, paintFlake, paintLeaf, paintEgg, paintBulb, paintPumpkin, paintFlower, paintBat, paintSpider,
+         paintWitch, paintTurkey, paintSleigh, paintLeprechaun } from './holiday-sprites.js';
 
 
 const TAU = Math.PI * 2;
@@ -251,6 +253,12 @@ function flake(ctx, s, color) {
   ctx.stroke();
 }
 
+// the bigger flakes are painted crystals, once their picture has loaded
+function flakeArt(ctx, s, color, seed) {
+  if (s >= 6 && paintFlake(ctx, s, seed)) return;
+  flake(ctx, s, color);
+}
+
 function goldCoin(ctx, s, flip) {
   ctx.save();
   ctx.scale(Math.max(0.15, Math.abs(flip)), 1);
@@ -314,11 +322,14 @@ function bat(ctx, s, flap) {
 }
 
 // ── a string hung just under the header, sagging between hooks ─────────────
-function sagY(env, x, sag = 10) {
+// Strings hang from the bottom edge of the ticker, with a shallow droop, so
+// what hangs from them stays clear of the cards' titles
+const SAG = 5;
+function sagY(env, x, sag = SAG) {
   const span = clamp(env.W / 5, 70, 120);
-  return env.top + 3 + sag * Math.sin(Math.PI * ((((x % span) + span) % span) / span));
+  return env.top - 1 + sag * Math.sin(Math.PI * ((((x % span) + span) % span) / span));
 }
-function drawString(ctx, env, color, width = 1.4, sag = 10) {
+function drawString(ctx, env, color, width = 1.4, sag = SAG) {
   ctx.globalAlpha = 0.9;
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
@@ -330,33 +341,45 @@ function drawString(ctx, env, color, width = 1.4, sag = 10) {
   ctx.stroke();
 }
 
-// Christmas lights: a wire under the header, bulbs twinkling, now and then
-// chasing in turn
+// Christmas lights: a wire along the bottom of the ticker, bulbs twinkling,
+// now and then chasing in turn. A painted bulb, socket and all, is BULB_H tall.
+const BULB_H = 12.5;
 function lights(env, colors) {
   let t = 0;
+  // the pictures are these six bulbs, in this order
+  const painted = colors.length === 6;
   return {
     step(dt) { t += dt; },
     draw(ctx) {
       drawString(ctx, env, '#0f2a16', 1.6);
-      const gap = 24;
+      const gap = 22;
       const chase = Math.floor(t / 7) % 3 === 2;
       for (let i = 0, x = gap / 2; x < env.W; i++, x += gap) {
-        const y = sagY(env, x) + 1;
+        const y = sagY(env, x) + 0.5;
         const c = colors[i % colors.length];
         const tw = chase ? (Math.floor(t * 4) % 3 === i % 3 ? 1 : 0.25) : 0.6 + 0.4 * Math.sin(t * 2.1 + i * 1.9);
-        glow(ctx, x, y + 7, 15, c, 0.75 * tw);
+        if (painted) {
+          glow(ctx, x, y + 8.5, 13, c, 0.8 * tw);
+          ctx.globalAlpha = 0.72 + 0.28 * tw;
+          ctx.save();
+          ctx.translate(x, y - 0.5);
+          const done = paintBulb(ctx, i % 6, BULB_H);
+          ctx.restore();
+          if (done) continue;
+        }
+        glow(ctx, x, y + 6, 12, c, 0.75 * tw);
         ctx.globalAlpha = 0.55 + 0.45 * tw;
         ctx.fillStyle = c;
         ctx.beginPath();
-        ctx.ellipse(x, y + 7, 3.4, 5, 0, 0, TAU);
+        ctx.ellipse(x, y + 6, 3, 4.3, 0, 0, TAU);
         ctx.fill();
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = 'rgba(255,255,255,0.7)';
         ctx.beginPath();
-        ctx.ellipse(x - 1, y + 5.5, 0.9, 1.6, 0, 0, TAU);
+        ctx.ellipse(x - 0.9, y + 4.8, 0.8, 1.4, 0, 0, TAU);
         ctx.fill();
         ctx.fillStyle = '#1c3322';
-        ctx.fillRect(x - 2.2, y, 4.4, 3.4);
+        ctx.fillRect(x - 2, y, 4, 2.8);
       }
       ctx.globalAlpha = 1;
     },
@@ -369,10 +392,10 @@ function garland(env, kind, colors) {
   return {
     step(dt) { t += dt; },
     draw(ctx) {
-      drawString(ctx, env, kind === 'streamers' ? 'rgba(255,215,71,0.9)' : 'rgba(255,255,255,0.75)', 1.2, 8);
-      const gap = kind === 'pennants' ? 20 : kind === 'hearts' ? 28 : 34;
+      drawString(ctx, env, kind === 'streamers' ? 'rgba(255,215,71,0.9)' : 'rgba(255,255,255,0.75)', 1.2);
+      const gap = kind === 'pennants' ? 18 : kind === 'hearts' ? 26 : 34;
       for (let i = 0, x = gap / 2; x < env.W; i++, x += gap) {
-        const y = sagY(env, x, 8);
+        const y = sagY(env, x);
         const c = colors[i % colors.length];
         const sway = Math.sin(t * 1.6 + i * 0.9) * 0.12;
         ctx.save();
@@ -382,32 +405,32 @@ function garland(env, kind, colors) {
         ctx.fillStyle = c;
         if (kind === 'pennants') {
           ctx.beginPath();
-          ctx.moveTo(-8, 0);
-          ctx.lineTo(8, 0);
-          ctx.lineTo(0, 17);
+          ctx.moveTo(-7, 0);
+          ctx.lineTo(7, 0);
+          ctx.lineTo(0, 13);
           ctx.closePath();
           ctx.fill();
           if (c === '#2F5BD3' || c === '#3B7BFF') {
             ctx.fillStyle = '#FFFFFF';
-            ctx.translate(0, 6);
-            star(ctx, 3.2);
+            ctx.translate(0, 4.6);
+            star(ctx, 2.6);
           }
         } else if (kind === 'hearts') {
           ctx.strokeStyle = 'rgba(255,255,255,0.6)';
           ctx.lineWidth = 0.8;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(0, 7);
+          ctx.lineTo(0, 4);
           ctx.stroke();
-          ctx.translate(0, 13);
-          heart(ctx, 13);
+          ctx.translate(0, 9);
+          heart(ctx, 11);
         } else {
           // a curly streamer
           ctx.strokeStyle = c;
           ctx.lineWidth = 3;
           ctx.lineCap = 'round';
           ctx.beginPath();
-          const len = 28 + (i % 3) * 12;
+          const len = 16 + (i % 3) * 5;
           for (let k = 0; k <= len; k += 2) {
             const xx = Math.sin(k * 0.35 + t * 2 + i) * 4;
             if (k) ctx.lineTo(xx, k); else ctx.moveTo(xx, k);
@@ -493,7 +516,7 @@ function snowPile(env, max = 44) {
   let rest = [];
   return {
     add, level,
-    rest(p) { rest.push({ x: p.x, s: Math.min(p.s, 7.5), color: p.color, life: 1, tw: rnd(0, TAU) }); if (rest.length > 280) rest.shift(); },
+    rest(p) { rest.push({ x: p.x, s: Math.min(p.s, 7.5), color: p.color, seed: p.extra, life: 1, tw: rnd(0, TAU) }); if (rest.length > 280) rest.shift(); },
     resting: () => rest.length,
     depth: () => cols.reduce((m, v) => Math.max(m, v), 0),
     step(dt) {
@@ -540,7 +563,7 @@ function snowPile(env, max = 44) {
         ctx.globalAlpha = Math.min(1, f.life * 2.5) * (0.78 + 0.22 * Math.sin(f.tw));
         ctx.save();
         ctx.translate(f.x, g - level(f.x) - f.s * 0.12);
-        flake(ctx, f.s, f.color);
+        flakeArt(ctx, f.s, f.color, f.seed);
         ctx.restore();
       }
       ctx.globalAlpha = 1;
@@ -873,6 +896,14 @@ function pumpkins(env) {
         ctx.save();
         ctx.translate(x, y);
         ctx.globalAlpha = 1;
+        if (paintPumpkin(ctx, i, s * 1.15)) {
+          // the candle inside flickers
+          ctx.globalCompositeOperation = 'lighter';
+          glow(ctx, 0, -s * 0.36, s * 0.42, '#FF9A2E', 0.22 * flick);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.restore();
+          return;
+        }
         for (const [ox, rx, c] of [[-0.26, 0.3, '#D35400'], [0.26, 0.3, '#D35400'], [0, 0.34, '#F07C00']]) {
           ctx.fillStyle = c;
           ctx.beginPath();
@@ -921,6 +952,12 @@ function spider(env) {
       ctx.lineTo(x, y - 6);
       ctx.stroke();
       ctx.globalAlpha = 1;
+      ctx.save();
+      ctx.translate(x, y - 7);
+      ctx.rotate(Math.sin(t * 1.1) * 0.08);
+      const done = paintSpider(ctx, 30);
+      ctx.restore();
+      if (done) return;
       ctx.strokeStyle = '#1A1025';
       ctx.lineWidth = 1.6;
       for (const d of [-1, 1]) {
@@ -952,7 +989,7 @@ function spider(env) {
 function flowers(env, colors) {
   let t = 0;
   const gap = 22;
-  const kinds = Array.from({ length: 120 }, () => ({ h: rnd(16, 30), c: pick(colors), ph: rnd(0, TAU) }));
+  const kinds = Array.from({ length: 120 }, () => ({ h: rnd(16, 30), c: pick(colors), ph: rnd(0, TAU), f: Math.floor(rnd(0, 6)) }));
   return {
     step(dt) { t += dt; },
     draw(ctx) {
@@ -961,6 +998,11 @@ function flowers(env, colors) {
         const sway = Math.sin(t * 1.3 + k.ph) * 3;
         const g = env.ground;
         ctx.globalAlpha = 0.95;
+        ctx.save();
+        ctx.translate(x, g);
+        const done = paintFlower(ctx, k.f, k.h + 10, sway / (k.h + 10));
+        ctx.restore();
+        if (done) continue;
         ctx.strokeStyle = '#3FA34D';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -1167,7 +1209,8 @@ function bats(env, colors) {
         ctx.save();
         ctx.translate(b.x, b.y0 + Math.sin((b.phase * b.bobF * TAU) / 2) * b.bob);
         ctx.globalAlpha = b.alpha;
-        bat(ctx, b.s, Math.sin((b.phase * b.flapF * TAU) / 2));
+        const flap = Math.sin((b.phase * b.flapF * TAU) / 2);
+        if (!paintBat(ctx, b.s * 1.2, flap)) bat(ctx, b.s, flap);
         ctx.restore();
       }
       ctx.globalAlpha = 1;
@@ -1396,14 +1439,16 @@ export const SCENES = {
                       spin: 0, alpha: [0.85, 1], shape: (ctx, p) => goldCoin(ctx, p.s, Math.cos(p.phase * 4)),
                       floor: pile.level, onLand: (p) => pile.add(p, coinDown) }),
       pile,
+      visitor(env, { every: [18, 30], speed: 38, ground: true, size: () => rnd(50, 56), firstIn: 1.5,
+                     draw: (ctx, s, t) => paintLeprechaun(ctx, s, t) || leprechaun(ctx, s, t) }),
     );
   },
   easter(env) {
-    const pile = heap(env, { max: 40, most: 240, bump: 0.42, spread: 0.6, draw: (ctx, it) => egg(ctx, it.s, it.color),
+    const pile = heap(env, { max: 40, most: 240, bump: 0.42, spread: 0.6, draw: (ctx, it) => paintEgg(ctx, it.s, it.extra) || egg(ctx, it.s, it.color),
                              lie: (p) => (p.extra < 0.5 ? 1 : -1) * (Math.PI / 2 + rnd(-0.35, 0.35)) });
     return scene(
       drifting(env, { area: 22000, min: 8, max: 30, size: [15, 24], speed: [16, 34], sway: [8, 18], upright: true,
-                      spin: 0.5, alpha: [0.55, 0.85], shape: (ctx, p) => egg(ctx, p.s, p.color),
+                      spin: 0.5, alpha: [0.8, 0.95], shape: (ctx, p) => paintEgg(ctx, p.s, p.extra) || egg(ctx, p.s, p.color),
                       floor: pile.level, onLand: (p) => pile.add(p) }),
       pile,
       flowers(env, env.colors),
@@ -1441,30 +1486,36 @@ export const SCENES = {
       bats(env, env.colors),
       spider(env),
       pumpkins(env),
-      visitor(env, { every: [22, 36], speed: 95, ground: false, size: () => rnd(44, 56), draw: witch, firstIn: 3, yBand: [0.1, 0.24] }),
+      visitor(env, { every: [22, 36], speed: 95, ground: false, size: () => rnd(44, 56), firstIn: 3, yBand: [0.1, 0.24],
+                     draw: (ctx, s, t) => paintWitch(ctx, s, t) || witch(ctx, s, t) }),
     );
   },
   thanksgiving(env) {
-    // landed leaves lie on their sides, any which way
     // landed leaves lie on their sides, any which way, on top of the ones before
-    const pile = heap(env, { max: 40, most: 340, bump: 0.32, spread: 0.85, draw: (ctx, it) => leaf(ctx, it.s * 0.9, it.color, (it.extra * 7) % 1),
+    const pile = heap(env, { max: 40, most: 340, bump: 0.32, spread: 0.85,
+                             draw: (ctx, it) => paintLeaf(ctx, it.s * 0.9, it.extra) || leaf(ctx, it.s * 0.9, it.color, (it.extra * 7) % 1),
                              lie: (p) => (p.extra < 0.5 ? 1.25 : -1.25) + rnd(-0.5, 0.5) });
     return scene(
       drifting(env, { area: 20000, min: 9, max: 34, size: [13, 21], speed: [20, 44], sway: [18, 40],
-                      spin: 1.5, alpha: [0.6, 0.9], floor: pile.level, onLand: (p) => pile.add(p),
+                      spin: 1.5, alpha: [0.8, 0.95], floor: pile.level, onLand: (p) => pile.add(p),
                       // each leaf tumbles over as it falls, at its own pace
-                      shape: (ctx, p) => leaf(ctx, p.s, p.color, (p.extra * 7) % 1, Math.cos(p.phase * 1.6 + p.extra * TAU)) }),
+                      shape: (ctx, p) => {
+                        const turn = Math.cos(p.phase * 1.6 + p.extra * TAU);
+                        if (!paintLeaf(ctx, p.s, p.extra, turn)) leaf(ctx, p.s, p.color, (p.extra * 7) % 1, turn);
+                      } }),
       pile,
-      visitor(env, { every: [14, 24], speed: 42, ground: true, size: () => rnd(54, 62), draw: turkeyArt, firstIn: 1.2 }),
+      visitor(env, { every: [14, 24], speed: 42, ground: true, size: () => rnd(54, 62), firstIn: 1.2,
+                     draw: (ctx, s, t) => paintTurkey(ctx, s, t) || turkeyArt(ctx, s, t) }),
     );
   },
   christmas(env) {
     const pile = snowPile(env);
     return scene(
       lights(env, env.lights || ['#FF3B3B', '#2BE36B', '#FFD54A', '#4DA6FF', '#FF8C1A', '#FFFFFF']),
-      visitor(env, { every: [26, 40], speed: 85, ground: false, size: () => rnd(46, 52), draw: santaSleigh, firstIn: 2, yBand: [0.12, 0.24], lead: 4 }),
+      visitor(env, { every: [26, 40], speed: 85, ground: false, size: () => rnd(46, 52), firstIn: 2, yBand: [0.12, 0.24], lead: 4.5,
+                     draw: (ctx, s, t) => paintSleigh(ctx, s, t) || santaSleigh(ctx, s, t) }),
       drifting(env, { area: 7000, min: 22, max: 110, size: [1.8, 4.8], big: [0.18, 8, 13], speed: [18, 52], sway: [10, 28],
-                      spin: 0.4, alpha: [0.55, 0.95], colors: env.colors, shape: (ctx, p) => flake(ctx, p.s, p.color),
+                      spin: 0.4, alpha: [0.55, 0.95], colors: env.colors, shape: (ctx, p) => flakeArt(ctx, p.s, p.color, p.extra),
                       // each flake adds a little: about three minutes to a deep bank
                       floor: pile.level, onLand: (p) => { pile.add(p.x, Math.min(2, p.s * 0.37), p.s * 4); pile.rest(p); } }),
       pile,
@@ -1491,23 +1542,36 @@ export const SCENES = {
   },
 };
 
+// The painted pictures each scene uses (holiday-sprites.js)
+const PAINTED = {
+  christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer'],
+  thanksgiving: ['leaves', 'turkey'],
+  halloween: ['pumpkins', 'bat', 'spider', 'witch'],
+  easter: ['eggs', 'flowers'],
+  stpatricks: ['leprechaun'],
+};
+
 // Where the header ends and the footer begins, so lights hang under the
 // header and props stand on the footer
 function measure(env) {
   env.W = window.innerWidth;
   env.H = window.innerHeight;
   const h = document.querySelector('.ss-app-header');
-  const f = document.querySelector('footer');
   const top = h ? h.getBoundingClientRect().bottom : 0;
-  const fTop = f ? f.getBoundingClientRect().top : env.H;
   env.top = clamp(top, 0, env.H * 0.4);
-  env.ground = fTop > env.H * 0.5 && fTop <= env.H ? fTop : env.H;
+  // the footer that's on screen (a hidden one measures 0 tall)
+  env.ground = env.H;
+  for (const f of document.querySelectorAll('footer')) {
+    const r = f.getBoundingClientRect();
+    if (r.height > 0 && r.top > env.H * 0.5 && r.top <= env.H) { env.ground = r.top; break; }
+  }
 }
 
 export function createHolidayDecor(canvas, holiday) {
   const ctx = canvas.getContext('2d');
   const make = SCENES[holiday && holiday.decor];
   if (!ctx || !make) return { stop() {} };
+  preload(PAINTED[holiday.decor] || []);
   const env = { W: 0, H: 0, top: 0, ground: 0,
                 colors: (holiday.colors && holiday.colors.length) ? holiday.colors : ['#FFFFFF'], lights: holiday.lights || null };
   let current = null, raf = 0, last = 0, stopped = false, since = 0;
@@ -1516,6 +1580,13 @@ export function createHolidayDecor(canvas, holiday) {
     measure(env);
     canvas.width = Math.round(env.W * dpr);
     canvas.height = Math.round(env.H * dpr);
+    // shown at exactly the size it's drawn for: on an iPhone, 100vh is taller
+    // than the screen while Safari's bars show, and the picture was stretched
+    // down to fit it, which pushed the snow bank off the bottom of the screen
+    if (canvas.style) {
+      canvas.style.width = env.W + 'px';
+      canvas.style.height = env.H + 'px';
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   size();
@@ -1527,7 +1598,12 @@ export function createHolidayDecor(canvas, holiday) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     since += dt;
-    if (since > 2) { since = 0; measure(env); }     // the header and footer can change size
+    if (since > 2) {                                // the header, footer and screen can change size
+      since = 0;
+      const w = env.W, h = env.H;
+      measure(env);
+      if (env.W !== w || env.H !== h) size();
+    }
     current.step(dt);
     ctx.clearRect(0, 0, env.W, env.H);
     current.draw(ctx);

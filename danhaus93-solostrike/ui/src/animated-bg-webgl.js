@@ -54,6 +54,10 @@ export function createAnimatedBackground(canvas, options = {}) {
     uniform vec3 uBlockPulse;   // pulse heat add (dark only)
     uniform vec3 uBlockBevel;   // bevel highlight (dark only)
     uniform vec3 uTopRadial;    // top-edge radial (dark) / top darken tint (light)
+    uniform vec3 uAltBase;      // holidays: a second block colour, as it shows at rest (dark only)
+    uniform vec3 uAltPulse;     // its pulse heat add
+    uniform vec3 uAltBevel;     // its bevel highlight
+    uniform float uAltShare;    // the share of blocks in the second colour; 0 = none
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     void main() {
       // shared structure: grid scan, drift, pulse, bevel, vignette coord
@@ -102,7 +106,11 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
         vec3 blockBase = uBlockBase;
         blockBase += uBlockPulse * pulse;
         blockBase += uBlockBevel * bevT;
-        col += blockBase * inBlock * 0.35;
+        // holidays: some blocks are a second colour (red among the green at
+        // Christmas); with no second colour every block is the first
+        float alt = step(1.0 - uAltShare, hash(cId + vec2(17.31, 5.17)));
+        vec3 altBlock = (uAltBase - uBgBase) + (uAltPulse * pulse + uAltBevel * bevT) * 0.35;
+        col += mix(blockBase * 0.35, altBlock, alt) * inBlock;
         col *= 1.0 - smoothstep(0.3, 0.85, length(vp)) * 0.5;
         col += uTopRadial * exp(-pow((1.0 - uv.y) * 1.5, 2.0));
       }
@@ -144,6 +152,11 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
   const uBlockBevel = gl.getUniformLocation(prog, 'uBlockBevel');
   const uTopRadial  = gl.getUniformLocation(prog, 'uTopRadial');
   const uLight      = gl.getUniformLocation(prog, 'uLight');
+  const uAltBase    = gl.getUniformLocation(prog, 'uAltBase');
+  const uAltPulse   = gl.getUniformLocation(prog, 'uAltPulse');
+  const uAltBevel   = gl.getUniformLocation(prog, 'uAltBevel');
+  const uAltShare   = gl.getUniformLocation(prog, 'uAltShare');
+  const NONE = [0, 0, 0];
 
   // Default to Classic theme (deployed hardcoded values)
   let currentColors = {
@@ -198,6 +211,11 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
     gl.uniform3fv(uBlockPulse, currentColors.blockPulse);
     gl.uniform3fv(uBlockBevel, currentColors.blockBevel);
     gl.uniform3fv(uTopRadial,  currentColors.topRadial);
+    const alt = currentColors.alt;
+    gl.uniform3fv(uAltBase,  alt ? alt.base : NONE);
+    gl.uniform3fv(uAltPulse, alt ? alt.pulse : NONE);
+    gl.uniform3fv(uAltBevel, alt ? alt.bevel : NONE);
+    gl.uniform1f(uAltShare,  alt ? alt.share : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     rafId = requestAnimationFrame(draw);
   }

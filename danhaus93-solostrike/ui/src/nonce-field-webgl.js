@@ -62,6 +62,11 @@ uniform vec3 uBtcDim;
 uniform vec3 uBtcMid;
 uniform vec3 uBtcDark;
 uniform vec3 uBtcLight;
+uniform vec3 uAltDim;       // holidays: a second colour for some of the blocks
+uniform vec3 uAltMid;
+uniform vec3 uAltDark;
+uniform vec3 uAltLight;
+uniform float uAltShare;    // the share of blocks in it; 0 = none
 uniform float uStrike;
 uniform float uStrikeGold;
 uniform float uEnabled;
@@ -84,16 +89,18 @@ float cellAct(vec2 cId, float t, float hr) {
 }
 
 void main() {
-  // v1.11.47: theme-driven palette (was hardcoded Bitcoin #FB940D).
-  vec3 BTC_BG    = uBtcBg;
-  vec3 BTC_DIM   = uBtcDim;
-  vec3 BTC_MID   = uBtcMid;
-  vec3 BTC_DARK  = uBtcDark;
-  vec3 BTC_LIGHT = uBtcLight;
-
   vec2 p = uv;
   vec2 cId = floor(p * uGrid);
   vec2 cuv = fract(p * uGrid);
+
+  // v1.11.47: theme-driven palette (was hardcoded Bitcoin #FB940D). Holidays:
+  // some blocks take a second colour; with none, every block is the first.
+  float alt = step(1.0 - uAltShare, hash(cId + vec2(17.31, 5.17)));
+  vec3 BTC_BG    = uBtcBg;
+  vec3 BTC_DIM   = mix(uBtcDim, uAltDim, alt);
+  vec3 BTC_MID   = mix(uBtcMid, uAltMid, alt);
+  vec3 BTC_DARK  = mix(uBtcDark, uAltDark, alt);
+  vec3 BTC_LIGHT = mix(uBtcLight, uAltLight, alt);
   float a = cellAct(cId, uT, uHashTHS) * uEnabled;
 
   // Block-found wave: forward strike pulses the whole grid radially
@@ -322,6 +329,11 @@ export function createNonceFieldWebGL(canvas, options) {
   const uBtcMid   = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBtcMid')   : null;
   const uBtcDark  = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBtcDark')  : null;
   const uBtcLight = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBtcLight') : null;
+  const uAltDim   = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltDim')   : null;
+  const uAltMid   = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltMid')   : null;
+  const uAltDark  = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltDark')  : null;
+  const uAltLight = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltLight') : null;
+  const uAltShare = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltShare') : null;
   const aLoc = gl.getAttribLocation(prog, 'a');
 
   // Internal state (hunt mode)
@@ -392,6 +404,12 @@ export function createNonceFieldWebGL(canvas, options) {
       gl.uniform3fv(uBtcMid,   currentNonce.mid);
       gl.uniform3fv(uBtcDark,  currentNonce.dark);
       gl.uniform3fv(uBtcLight, currentNonce.light);
+      const alt = currentNonce.alt;
+      gl.uniform3fv(uAltDim,   alt ? alt.dim : currentNonce.dim);
+      gl.uniform3fv(uAltMid,   alt ? alt.mid : currentNonce.mid);
+      gl.uniform3fv(uAltDark,  alt ? alt.dark : currentNonce.dark);
+      gl.uniform3fv(uAltLight, alt ? alt.light : currentNonce.light);
+      gl.uniform1f(uAltShare,  alt ? alt.share : 0);
     }
 
     gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -418,7 +436,7 @@ export function createNonceFieldWebGL(canvas, options) {
   // v1.11.47: live theme palette update
   function setTheme(newTheme) {
     if (newTheme && newTheme.nonce) {
-      currentNonce = { ...currentNonce, ...newTheme.nonce };
+      currentNonce = { ...currentNonce, alt: null, ...newTheme.nonce };
     }
   }
 

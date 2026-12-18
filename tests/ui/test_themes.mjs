@@ -11,7 +11,11 @@
 // in, with its decorations (holiday-decor.js). 3.9.8 gives every holiday colors
 // of its own, fuller scenes (lights, garlands, props on the footer, visitors,
 // snow that piles up), and June and August a surprise among three summer looks
-// instead of the app's other themes.
+// instead of the app's other themes. 3.9.9 paints the visitors and props
+// (holiday-sprites.js, pictures in public/holiday/), adds the leprechaun,
+// hangs the lights from the ticker's edge, sizes the decorations to the screen
+// they are on (an iPhone's 100vh is taller than its screen), and gives every
+// look's background blocks a second colour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,7 +34,8 @@ globalThis.localStorage = storage();
 const T = await import(pathToFileURL(path.join(UI, 'src', 'themes.js')).href);
 const HOL = await import(pathToFileURL(path.join(UI, 'src', 'holidays.js')).href);
 const { HOLIDAY_THEMES } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-themes.js')).href);
-const { SCENES } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-decor.js')).href);
+const { SCENES, createHolidayDecor } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-decor.js')).href);
+const { SHEETS } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-sheets.js')).href);
 const HOLIDAY_IDS = Object.keys(HOLIDAY_THEMES);
 const PICKER_THEMES = T.THEME_IDS.filter((id) => id !== T.HOLIDAYS_ID);
 
@@ -278,4 +283,129 @@ test('Christmas snow piles up along the bottom over minutes, then melts and star
   assert.ok(meltedAt != null && meltedAt - peakAt < 12, `then it melts away within seconds (${meltedAt && (meltedAt - peakAt).toFixed(1)} s)`);
   for (let i = 0; i < 600; i++) scene.step(0.05);
   assert.ok(pile.depth() > 0.5, 'and snow starts gathering again');
+});
+
+// A 2D context that keeps track of where things land: translate and scale
+// (no turns), and the lowest point of every bulb or picture drawn
+function placingCtx() {
+  let m = [0, 0, 1, 1];
+  const stack = [];
+  const out = { bottom: -Infinity, images: [] };
+  const ctx = new Proxy({}, {
+    get: (t, k) => {
+      if (k === 'out') return out;
+      if (k === 'save') return () => stack.push([...m]);
+      if (k === 'restore') return () => { m = stack.pop() || [0, 0, 1, 1]; };
+      if (k === 'translate') return (x, y) => { m = [m[0] + x * m[2], m[1] + y * m[3], m[2], m[3]]; };
+      if (k === 'scale') return (x, y) => { m = [m[0], m[1], m[2] * x, m[3] * y]; };
+      if (k === 'ellipse') return (x, y, rx, ry) => { out.bottom = Math.max(out.bottom, m[1] + (y + ry) * m[3]); };
+      if (k === 'drawImage') return (img, sx, sy, sw, sh, dx, dy, dw, dh) => {
+        out.images.push({ src: img.src, sx, sy, sw, sh });
+        out.bottom = Math.max(out.bottom, m[1] + (dy + dh) * m[3]);
+      };
+      return k in t ? t[k] : () => {};
+    },
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  return ctx;
+}
+
+test('Christmas lights hang from the bottom edge of the ticker, clear of the cards below', () => {
+  const env = { W: 390, H: 844, top: 120, ground: 814, colors: HOLIDAY_THEMES.christmas.holiday.colors, lights: HOLIDAY_THEMES.christmas.holiday.lights };
+  const lights = SCENES.christmas(env).layers[0];
+  const ctx = placingCtx();
+  for (let f = 0; f < 300; f++) { lights.step(1 / 30); if (f % 10 === 0) lights.draw(ctx); }
+  assert.ok(ctx.out.bottom > env.top && ctx.out.bottom <= env.top + 18, `bulbs end ${(ctx.out.bottom - env.top).toFixed(1)} px under the ticker`);
+});
+
+test('the decorations are drawn at the size of the screen they are on', () => {
+  const was = { window: globalThis.window, document: globalThis.document };
+  const listeners = () => ({ addEventListener() {}, removeEventListener() {} });
+  // an iPhone in Safari with its bars showing: 664 px of screen
+  globalThis.window = { innerWidth: 390, innerHeight: 664, devicePixelRatio: 3, ...listeners() };
+  globalThis.document = { hidden: false, querySelector: () => null, querySelectorAll: () => [], ...listeners() };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    const canvas = { style: {}, getContext: () => fakeCtx() };
+    const decor = createHolidayDecor(canvas, HOLIDAY_THEMES.christmas.holiday);
+    assert.equal(canvas.style.height, '664px', 'as tall as the screen, not 100vh');
+    assert.equal(canvas.style.width, '390px');
+    assert.equal(canvas.height, 664 * 2, 'and drawn at that size, so nothing is stretched');
+    decor.stop();
+  } finally {
+    globalThis.window = was.window;
+    globalThis.document = was.document;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  }
+});
+
+test('every look\'s background blocks come in two colours, red and green at Christmas', () => {
+  for (const id of HOLIDAY_IDS) {
+    const { bg, nonce } = HOLIDAY_THEMES[id];
+    for (const [part, keys] of [[bg.alt, ['base', 'pulse', 'bevel']], [nonce.alt, ['dim', 'mid', 'dark', 'light']]]) {
+      assert.ok(part && part.share > 0 && part.share < 1, id + ' has a second colour for some blocks');
+      for (const k of keys) assert.ok(part[k].length === 3 && part[k].every((v) => v >= 0 && v <= 1), `${id} ${k}`);
+    }
+  }
+  const { bg, nonce } = HOLIDAY_THEMES.christmas;
+  const green = (c) => c[1] > c[0] * 2 && c[1] > c[2];
+  const red = (c) => c[0] > c[1] * 2.5 && c[0] > c[2] * 2.5;
+  assert.ok(green(bg.blockBase) && green(bg.blockPulse), 'Christmas blocks: green');
+  assert.ok(red(bg.alt.base) && red(bg.alt.pulse), 'and red');
+  assert.ok(red(nonce.mid) && green(nonce.alt.mid), 'the Hunt card\'s blocks light up red and green');
+});
+
+test('the painted pictures are laid out in their sheets, one row of cells', () => {
+  for (const [name, m] of Object.entries(SHEETS)) {
+    assert.ok(fs.existsSync(path.join(UI, 'public', 'holiday', name + '.webp')), name + '.webp is in public/holiday');
+    assert.match(m.v, /^[0-9a-f]{8}$/, name + ' has a version');
+    assert.ok(m.n > 0 && ['w', 'h', 'max'].includes(m.by) && m.r.length >= 1, name);
+    let x = 0;
+    for (const r of m.r) {
+      assert.ok(r[0] >= x && r[1] === 0 && r[2] > 0 && r[3] > 0, `${name} cells in a row`);
+      const side = { w: r[2], h: r[3], max: Math.max(r[2], r[3]) }[m.by];
+      assert.ok(Math.abs(side - m.n) <= 1 || m.r.length === 2, `${name}: each piece ${m.by} = ${m.n} (${side})`);
+      x = r[0] + r[2];
+    }
+  }
+  assert.equal(SHEETS.bulbs.r.length, 6, 'one picture per light colour');
+  assert.ok(SHEETS.sleigh.reins.length === 2 && SHEETS.reindeer.hitch.length === 2, 'the team hitches to the reins');
+});
+
+test('scenes draw their painted pictures once loaded, and the drawn ones before', () => {
+  const visitorsUp = (id, env) => {
+    const scene = SCENES[id](env);
+    for (const l of scene.layers) if (typeof l.place === 'function') l.place(env.W / 2);
+    return scene;
+  };
+  const run = (id) => {
+    const h = HOLIDAY_THEMES[id].holiday;
+    const env = { W: 390, H: 844, top: 120, ground: 814, colors: h.colors, lights: h.lights || null };
+    const scene = visitorsUp(id, env);
+    const ctx = placingCtx();
+    for (let f = 0; f < 240; f++) { scene.step(1 / 30); if (f % 8 === 0) scene.draw(ctx); }
+    return ctx.out.images;
+  };
+  const want = { christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer'], thanksgiving: ['leaves', 'turkey'],
+                 halloween: ['pumpkins', 'bat', 'spider', 'witch'], easter: ['eggs', 'flowers'], stpatricks: ['leprechaun'] };
+  // no pictures here (as on a page where they can't load): only drawn art
+  for (const id of Object.keys(want)) assert.equal(run(id).length, 0, id + ' draws without pictures');
+  // pictures that load at once
+  globalThis.Image = class { set src(v) { this._src = v; this.naturalWidth = 100; queueMicrotask(() => this.onload && this.onload()); } get src() { return this._src; } };
+  try {
+    return (async () => {
+      for (const id of Object.keys(want)) run(id);                 // asks for them
+      await new Promise((r) => setTimeout(r, 0));                    // they load
+      for (const [id, names] of Object.entries(want)) {
+        const used = new Set(run(id).map((d) => d.src.match(/holiday\/([a-z]+)\.webp\?v=[0-9a-f]{8}$/)[1]));
+        for (const n of names) assert.ok(used.has(n), `${id} paints its ${n}`);
+        for (const d of run(id)) {
+          const m = SHEETS[d.src.match(/holiday\/([a-z]+)\.webp/)[1]];
+          assert.ok(m.r.some((r) => r[0] === d.sx && r[1] === d.sy && r[2] === d.sw && r[3] === d.sh), 'one whole cell at a time');
+        }
+      }
+    })().finally(() => { delete globalThis.Image; });
+  } catch (e) { delete globalThis.Image; throw e; }
 });

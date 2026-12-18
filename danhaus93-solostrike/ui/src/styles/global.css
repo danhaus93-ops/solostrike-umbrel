@@ -40,9 +40,10 @@ html{background:var(--bg-void)}
    under alerts (240+) and every dialog (250+), never catching a tap */
 #ss-holiday-decor{
   position:fixed;
-  inset:0;
-  width:100vw;
-  height:100vh;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
   z-index:60;
   pointer-events:none;
 }
