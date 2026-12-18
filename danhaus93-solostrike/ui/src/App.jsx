@@ -456,15 +456,16 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.7'; // single source of truth - both footers render this
-// LoneStrike Cash shows its own release's version (coin.js) when it has one
-export const SHOWN_VERSION = CASH_APP_VERSION || APP_VERSION;
+export const APP_VERSION = '3.9.8'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
 // server's own .local name or LAN IP, which the package passes in.
 export const isStartOS = () => LS_PORTS.platform === 'startos';
 export const defaultStratumHost = () => LS_PORTS.host || 'umbrel.local';
+// LoneStrike Cash shows its own release's version (coin.js) when it has one.
+// Kept away from the APP_VERSION line, which every release rewrites.
+export const SHOWN_VERSION = CASH_APP_VERSION || APP_VERSION;
 export async function loadPorts() {
   try {
     const r = await window.fetch('/api/ports');
