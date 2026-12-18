@@ -713,3 +713,76 @@ test('server.js saves SV2 workers\' sparklines apart and gives them to the bridg
     'an SV2 worker\'s history is not restored as an SV1 stub (which would make the bridge add a second "(SV2)" row)');
   assert.ok(server.includes('state.sv2StatusHistory = {};'), 'restored for the bridge');
 });
+
+// 3.9.21: the port light's probe of Cash's SV2 port. The SV2 pool logs every
+// connection that closes before its Noise handshake as a new miner and an
+// ERROR; a probe every 30 s filled its log (Gavin's Umbrel: 58 in 29 minutes).
+// While the port answers it's probed every 5 minutes; down, every 30 s.
+test("Cash's SV2 port: probed every 5 minutes while it answers, every 30 s once it doesn't", async () => {
+  const net = require('net');
+  const health = require(path.join(SRC, 'stratum-health.js'));
+  let conns = 0;
+  const srv = net.createServer((c) => { conns++; c.on('error', () => {}); c.end(); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const env = { LS_COIN: 'bch', STRATUM_CHECK_HOST: '127.0.0.1', STRATUM_SV2_CHECK_HOST: '127.0.0.1',
+                STRATUM_SV2_CHECK_PORT: String(port), STRATUM_PORT_SV2: '33333' };
+  health._forgetProbes();
+  const t0 = 1e12, S = 1000;
+  const sv2 = async (t) => { await health.runHealthCheck(t0 + t * S, env); return health.getStratumHealth().ports['33333'].status; };
+  try {
+    assert.equal(await sv2(0), 'healthy');
+    assert.equal(conns, 1);
+    for (let t = 30; t < 300; t += 30) assert.equal(await sv2(t), 'healthy');
+    assert.equal(conns, 1, 'no new probe inside 5 minutes');
+    assert.equal(await sv2(300), 'healthy');
+    assert.equal(conns, 2, 'probed again after 5 minutes');
+    await new Promise((r) => srv.close(r));            // the SV2 pool goes away
+    assert.equal(await sv2(600), 'down', 'seen at the next 5-minute probe');
+    assert.equal(await sv2(630), 'down');              // down: every 30 s, not quiet
+    const reopened = net.createServer((c) => { conns++; c.on('error', () => {}); c.end(); });
+    await new Promise((r) => reopened.listen(port, '127.0.0.1', r));
+    try {
+      assert.equal(await sv2(660), 'healthy', 'back within 30 s of returning');
+      assert.equal(conns, 3);
+    } finally { await new Promise((r) => reopened.close(r)); }
+  } finally {
+    if (srv.listening) await new Promise((r) => srv.close(r));
+    health._forgetProbes();
+  }
+  // BTC's checks have no quiet period
+  assert.ok(health.healthChecks({}).every((c) => !c.quietMs));
+  assert.ok(health.healthChecks(env).some((c) => c.label === '33333' && c.quietMs === health.SV2_QUIET_MS));
+});
+
+// 3.9.21: the pool's last share counts SV2 ones. The diagnostics' pool check
+// (and the device API) read state.shares.lastShareAt, which only the SV1 share
+// watcher set: with SV2 miners only, "No shares yet" and DEGRADED (Gavin,
+// 2026-12-18) while they mined.
+test("an SV2 miner's share is the pool's last share", async () => {
+  const realNow = Date.now;
+  let T = 1_800_000_000_000;
+  Date.now = () => T;
+  let rows = [];
+  try {
+    const { createEngineBridge } = require(path.join(SRC, 'cash', 'engine-bridge.js'));
+    const bridge = createEngineBridge({ url: 'http://engine.test', fetchImpl: async () => ({ ok: true, json: async () => cashStatus({ workerList: rows }) }) });
+    const state = { workers: {}, shareCounters: {}, shares: { lastShareAt: null } };
+    rows = [{ name: 'bitaxe', proto: 'SV2', accepted: 10, hs: { '1m': 1e12 }, last: Math.floor((T - 7000) / 1000) }];
+    await bridge.poll();
+    assert.ok(bridge.apply(state, { address: 'bitcoincash:qtest' }));
+    assert.equal(state.shares.lastShareAt, Math.floor((T - 7000) / 1000) * 1000, 'the SV2 share, 7 s ago');
+    // a newer SV1 share stays (the bridge never moves it back)
+    state.shares.lastShareAt = T - 1000;
+    await bridge.poll();
+    bridge.apply(state, { address: 'bitcoincash:qtest' });
+    assert.equal(state.shares.lastShareAt, T - 1000);
+    // a miner whose clock is ahead can't put the last share in the future
+    rows = [{ name: 'bitaxe', proto: 'SV2', accepted: 11, hs: { '1m': 1e12 }, last: Math.floor((T + 60000) / 1000) }];
+    await bridge.poll();
+    bridge.apply(state, { address: 'bitcoincash:qtest' });
+    assert.equal(state.shares.lastShareAt, T);
+  } finally {
+    Date.now = realNow;
+  }
+});

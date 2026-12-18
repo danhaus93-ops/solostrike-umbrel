@@ -14,6 +14,7 @@ const net = require('net');
 const tls = require('tls');
 
 const CHECK_INTERVAL_MS = 30000; // 30 seconds
+const SV2_QUIET_MS = 5 * 60 * 1000; // Cash's SV2 port, while it answers (3.9.21)
 const CONNECT_TIMEOUT_MS = 4000; // 4 seconds per port
 
 // In-memory cache, updated by the background poller.
@@ -120,8 +121,13 @@ function healthChecks(env = process.env) {
   if (require('./coin').coinId(env) === 'bch') {
     return [
       { port: '3333', host: env.STRATUM_CHECK_HOST || 'sslabs-solostrike-cash_pool_1', tls: false, label: env.STRATUM_PORT || '3335' },
+      // 3.9.21: quietMs. The SV2 pool logs every connection that closes before
+      // its Noise handshake as a new miner and an ERROR ("Noise handshake failed
+      // error=SocketClosed"): a probe every 30 s filled its log, which the
+      // engine reads and the SV2 log download hands out. Once the port answers,
+      // it's probed every 5 minutes; while it's down or unknown, every 30 s.
       { port: env.STRATUM_SV2_CHECK_PORT || '33333', host: env.STRATUM_SV2_CHECK_HOST || 'sslabs-solostrike-cash_sv2-pool_1',
-        tls: false, tcpOnly: true, label: env.STRATUM_PORT_SV2 || '33333' },
+        tls: false, tcpOnly: true, label: env.STRATUM_PORT_SV2 || '33333', quietMs: SV2_QUIET_MS },
     ];
   }
   // On Umbrel ckpool listens on ckpool:3333, ckpool:3334 and ckpool:4334
@@ -141,15 +147,20 @@ function healthChecks(env = process.env) {
   return checks;
 }
 
-async function runHealthCheck() {
-  const checks = healthChecks();
+// a check with quietMs keeps its last healthy result that long: label -> { at, result }
+const lastProbe = new Map();
+async function runHealthCheck(at = now(), env = process.env) {
+  const checks = healthChecks(env);
   const results = await Promise.all(
     checks.map(async (c) => {
+      const last = c.quietMs ? lastProbe.get(c.label) : null;
+      if (last && last.result.status === 'healthy' && at - last.at < c.quietMs) return [c.label, last.result];
       const result = c.tcpOnly
         ? await checkTcpOnly(Number(c.port), c.host)
         : c.tls
         ? await checkTlsPort(Number(c.port), c.host)
         : await checkPlainPort(Number(c.port), c.host);
+      if (c.quietMs) lastProbe.set(c.label, { at, result });
       return [c.label, result];
     })
   );
@@ -175,4 +186,5 @@ function getStratumHealth() {
 
 // The checks are exported for tests/ui/test_port_light.mjs, which runs them
 // against real sockets and feeds the result to the dashboard's port light.
-module.exports = { startStratumHealthPoller, getStratumHealth, healthChecks, checkPlainPort, checkTlsPort, checkTcpOnly };
+module.exports = { startStratumHealthPoller, getStratumHealth, healthChecks, checkPlainPort, checkTlsPort, checkTcpOnly,
+                   runHealthCheck, SV2_QUIET_MS, _forgetProbes: () => lastProbe.clear() };

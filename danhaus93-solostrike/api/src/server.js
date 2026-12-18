@@ -132,7 +132,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.20',
+  version: '3.9.21',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -1098,10 +1098,12 @@ app.get('/api/health/detailed', (req, res) => {
       && state.shares?.lastShareAt
       && (now - state.shares.lastShareAt) < 600000; // 10min
 
+    // 3.9.21: Cash's pool is asicseer-pool; the check keeps its 'ckpool' key, the words follow the coin
+    const poolName = isCash ? 'pool' : 'ckpool';
     const containers = ckpoolHealthy
-      ? { status: 'green', value: 'API + ckpool OK' }
+      ? { status: 'green', value: `API + ${poolName} OK` }
       : (state.status === 'running'
-          ? { status: 'amber', value: 'API OK · ckpool quiet' }
+          ? { status: 'amber', value: `API OK · ${poolName} quiet` }
           : { status: 'red',   value: `API up · status: ${state.status}` });
 
     // ── api ────────────────────────────────────────────────────────────

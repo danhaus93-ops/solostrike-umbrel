@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.20"
+version: "3.9.21"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.21 — Quieter logs, and LoneStrike Cash's Closest Strike
+
+
+  📡 Pulse: a relay that keeps failing (some refuse connections through Tor) is retried less and less often, from every 30 seconds up to every 15 minutes, and logged once instead of on every try.
+
+
+  🩺 System Diagnostics on LoneStrike Cash: Stratum V2 shares count as the pool's latest share, so a Cash pool with SV2 miners no longer reads "No shares yet" and DEGRADED while it mines. The check is named after Cash's pool, not ckpool.
+
+
+  🎯 LoneStrike Cash: the Closest Strike gauge is back, at the bottom of the Firepower card, with the best share as a percent of a block, what the network needs, and Reset best. On the desktop layout it takes the Difficulty Retarget panel's place (Bitcoin Cash sets its difficulty every block), and the desktop pages lose the Bitcoin-only bits they showed on Cash (ckpool, stunnel, a TLS port).
+
+
+  🔌 LoneStrike Cash: the port light checks the SV2 port every 5 minutes once it answers (every 30 seconds while it doesn't), instead of filling the SV2 pool's log with a failed handshake every 30 seconds.
+
+
   v3.9.20 — Holiday walkers that walk
 
 

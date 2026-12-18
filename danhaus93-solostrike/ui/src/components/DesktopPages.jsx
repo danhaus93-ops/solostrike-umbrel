@@ -431,7 +431,7 @@ const CSS = `
 /* ---------- AppHead (real ticker in marquee slot) ---------- */
 function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
   const statusTxt = page===1?_tt('The Field'):page===2?_tt('Intel'):page===3?_tt('Pool Internals'):page===4?_tt('Luck & Analytics'):_tt(status);
-  const zmqTxt = page===1?'census':page===2?'node':page===3?'ckpool':page===4?'stats':`ZMQ ${zmqOk?'●':'○'}`;
+  const zmqTxt = page===1?'census':page===2?'node':page===3?(IS_CASH?'asicseer':'ckpool'):page===4?'stats':`ZMQ ${zmqOk?'●':'○'}`;
   return (
     <div className="apphead">
       <div className="ah-left">
@@ -701,7 +701,12 @@ export default function DesktopPages({
 
   // health flags
   const H=stratumHealth||{};
-  const healthItems=[[_tt('API'),true],['ckpool',H.ckpool!==false],['stunnel',H.tls!==false],['TLS :'+LS_PORTS.tls,H.tls!==false],['node RPC',poolState?.nodeInfo?.connected!==false],[_tt('ZMQ synced'),zmqOk]];
+  // 3.9.21: Cash's services are asicseer-pool and its SV2 pool (it showed ckpool, stunnel and 'TLS :undefined');
+  // a port the health check found down counts as down
+  const portUp=(p)=>!(H.ports&&H.ports[p]&&H.ports[p].status==='down');
+  const healthItems=IS_CASH
+    ?[[_tt('API'),true],['asicseer-pool',portUp(LS_PORTS.main)],...(LS_PORTS.sv2Pubkey?[[_tt('SV2 pool'),portUp(LS_PORTS.sv2)]]:[]),['node RPC',poolState?.nodeInfo?.connected!==false],[_tt('ZMQ synced'),zmqOk]]
+    :[[_tt('API'),true],['ckpool',H.ckpool!==false],['stunnel',H.tls!==false],['TLS :'+LS_PORTS.tls,H.tls!==false],['node RPC',poolState?.nodeInfo?.connected!==false],[_tt('ZMQ synced'),zmqOk]];
 
   // top miners
   const topMiners=[...(workers||[])].filter(w=>(w.bestshare||0)>0).sort((a,b)=>(b.bestshare||0)-(a.bestshare||0)).slice(0,3);
@@ -781,7 +786,7 @@ export default function DesktopPages({
 
             {/* BAND 3 — 7 data cols (Stratum removed — ports live in the footer) */}
             <div className="band b-data b-data-7">
-              <div className="col"><div className="ch">{tt('Bitcoin Network')}</div>{DL(_tt('Difficulty'),net.difficulty?hrShort(net.difficulty):'—')}{DL(_tt('Hashrate'),net.hashrate?hrShort(net.hashrate):'—')}{DL(_tt('Mempool'),poolState?.nodeInfo?.mempoolCount!=null?fmtNum(poolState.nodeInfo.mempoolCount):'—')}{DL(_tt('Retarget'),retarget.difficultyChange!=null?(retarget.difficultyChange>=0?'+':'')+retarget.difficultyChange.toFixed(1)+'%':'—',retarget.difficultyChange>=0?'red':'green')}</div>
+              <div className="col"><div className="ch">{tt('Bitcoin Network')}</div>{DL(_tt('Difficulty'),net.difficulty?hrShort(net.difficulty):'—')}{DL(_tt('Hashrate'),net.hashrate?hrShort(net.hashrate):'—')}{DL(_tt('Mempool'),poolState?.nodeInfo?.mempoolCount!=null?fmtNum(poolState.nodeInfo.mempoolCount):'—')}{!IS_CASH&&DL(_tt('Retarget'),retarget.difficultyChange!=null?(retarget.difficultyChange>=0?'+':'')+retarget.difficultyChange.toFixed(1)+'%':'—',retarget.difficultyChange>=0?'red':'green')}</div>
               <div className="col"><div className="ch">{tt('Bitcoin Node')}</div>{DL(_tt('Status'),poolState?.nodeInfo?.connected?'LIVE':'—',poolState?.nodeInfo?.connected?'green':'')}{DL(_tt('Height'),net.height!=null?fmtNum(net.height):'—')}{DL(_tt('Peers'),poolState?.nodeInfo?.peers!=null?fmtNum(poolState.nodeInfo.peers):'—')}{DL(_tt('ZMQ'),zmqOk?'● sync':'○',zmqOk?'green':'')}</div>
               <div className="col"><div className="ch">{tt('Strikes')}</div>{DL(_tt('Closest'),cc[0]?.pct!=null?cc[0].pct.toFixed(4)+'%':'—','cyan')}{DL(_tt('Near-misses'),cc.length||0)}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Yours'),ns.totalStrikesEver??snap.totalStrikes??0,'amber')}</div>
               <div className="col"><div className="ch">{tt('Near Strikes')}</div>{cc.length?(()=>{const netDiff=net.difficulty>0?net.difficulty:null;const top=Math.max(...cc.slice(0,4).map(c=>c.diff||0),1);return cc.slice(0,4).map((c,i)=>{const pct=netDiff?(c.diff/netDiff)*100:null;const w=Math.max(5,Math.min(100,((c.diff||0)/top)*100));const nm=((displayName?displayName(c.workerName,aliases):c.workerName)||'—').slice(0,7);return <div className="dbar" key={i}><span className="dnm">{nm}</span><span className="dtrack"><i className={i===0?'hot':''} style={{width:w+'%'}}/></span><span className="dval">{pct!=null?pct.toFixed(3)+'%':hrShort(c.diff)}</span></div>;});})():<div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('No near-misses yet.')}</div>}</div>
@@ -807,7 +812,9 @@ export default function DesktopPages({
                   {DL(_tt('Pool uptime'),poolState?.pool?.runtimeSec?fmtUptime(poolState.pool.runtimeSec):'—','green')}
                   {DL(_tt('Node height'),net.height!=null?fmtNum(net.height):'—')}
                   {DL(_tt('Node peers'),poolState?.nodeInfo?.peers!=null?`${fmtNum(poolState.nodeInfo.peers)}${poolState?.nodeInfo?.peersOut!=null?` (${poolState.nodeInfo.peersIn||0}↓ ${poolState.nodeInfo.peersOut||0}↑)`:''}`:'—')}
-                  {DL(_tt('TLS :4333').replace('4333',LS_PORTS.tls),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'● secure':(H.tls!==false?'● up':'○'),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'green':'')}
+                  {IS_CASH
+                    ? (LS_PORTS.sv2Pubkey ? DL(_tt('SV2')+' :'+LS_PORTS.sv2,H.ports&&H.ports[LS_PORTS.sv2]?.status==='healthy'?'● up':(portUp(LS_PORTS.sv2)?'…':'○ down'),H.ports&&H.ports[LS_PORTS.sv2]?.status==='healthy'?'green':'') : null)
+                    : DL(_tt('TLS :4333').replace('4333',LS_PORTS.tls),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'● secure':(H.tls!==false?'● up':'○'),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'green':'')}
                   {DL(_tt('ZMQ'),zmqOk?'● synced':'○',zmqOk?'green':'red')}
                   {DL(_tt('Workers live'),`${liveW}/${totW}`,liveW>0?'green':'')}
                 </div>
@@ -831,7 +838,7 @@ export default function DesktopPages({
               <FleetTable workers={workers} aliases={aliases} displayName={displayName} onWorkerClick={onWorkerClick}/>
             </div>
             <div className="band b-data" style={{gridTemplateColumns:'1fr 1fr 1fr 1fr',minHeight:0,alignSelf:'end'}}>
-              <div className="col" style={{paddingLeft:0,borderLeft:0}}><div className="ch">{tt('General Info')}</div>{DL(_tt('Pool runtime'),pool.runtimeSec?fmtUptime(pool.runtimeSec):'—')}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Accept'),acc,accCls)}{DL(_tt('ckpool'),'solo 2.x')}</div>
+              <div className="col" style={{paddingLeft:0,borderLeft:0}}><div className="ch">{tt('General Info')}</div>{DL(_tt('Pool runtime'),pool.runtimeSec?fmtUptime(pool.runtimeSec):'—')}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Accept'),acc,accCls)}{IS_CASH?DL(_tt('Pool'),'asicseer-pool'):DL(_tt('ckpool'),'solo 2.x')}</div>
               <div className="col"><div className="ch">{tt('Shares Since Last Block')}</div>{DL(_tt('Accepted'),shares.acceptedCount?(shares.acceptedCount/1e6).toFixed(2)+' M':'—','green')}{DL(_tt('Rejected'),fmtNum(shares.rejectedCount))}{DL(_tt('Accept'),acc,accCls)}{DL(_tt('Reject'),rej,rejCls)}</div>
               <div className="col"><div className="ch">{tt('Best Share — Trend')}</div><TsLine data={(()=>{const a=Array.isArray(shares.bestHistory)?shares.bestHistory:(Array.isArray(shares.bestHistoryTail)?shares.bestHistoryTail:[]);return a.map(b=>b.best).filter(Number.isFinite);})()} color="var(--chart1)" fmt={v=>hrShort(v)}/></div>
               <div className="col"><div className="ch">{tt('Users + Workers History')}</div><TsLine data={(()=>{const a=Array.isArray(pool.workersHistory)?pool.workersHistory:(Array.isArray(pool.workersHistoryTail)?pool.workersHistoryTail:[]);return a.map(p=>p.workers).filter(Number.isFinite);})()} color="var(--chart2)" fmt={v=>Math.round(v)} unit="wkrs"/></div>
@@ -888,6 +895,12 @@ export default function DesktopPages({
                     </div></>;})()}
                 </div>
               </div>
+              {/* 3.9.21: Cash has no difficulty retarget (BCH sets it every block): its Closest Strike instead */}
+              {IS_CASH ? (
+              <div className="panel"><div className="zlabel">{tt('Closest strike')}</div>
+                <div style={{display:'flex',flexDirection:'column',justifyContent:'center',flex:1}}>{cardComponents['closeststrike']||null}</div>
+              </div>
+              ) : (
               <div className="panel"><div className="zlabel">{tt('Difficulty Retarget')}</div>
                 <div style={{display:'flex',flexDirection:'column',justifyContent:'center',gap:9,flex:1}}>
                   <div style={{textAlign:'center'}}><div style={{fontFamily:'var(--fd)',fontSize:'1.7rem',fontWeight:700,color:retarget.difficultyChange>=0?'var(--red)':'var(--green)',lineHeight:1}}>{retarget.difficultyChange!=null?(retarget.difficultyChange>=0?'+':'')+retarget.difficultyChange.toFixed(2)+'%':'—'}</div><div style={{fontSize:'.55rem',letterSpacing:'.15em',textTransform:'uppercase',color:'var(--text-2)',marginTop:3}}>{_tt('estimated change')}</div>{retarget.prevDifficultyChange!=null&&<div style={{fontFamily:'var(--fm)',fontSize:'.62rem',color:'var(--text-2)',marginTop:4}}>Last epoch: <span style={{color:retarget.prevDifficultyChange>=0?'var(--red)':'var(--green)',fontWeight:600}}>{(retarget.prevDifficultyChange>=0?'+':'')+retarget.prevDifficultyChange.toFixed(2)+'%'}</span></div>}</div>
@@ -896,6 +909,7 @@ export default function DesktopPages({
                   {retarget.remainingTime!=null&&retarget.remainingTime>0&&<div style={{display:'flex',justifyContent:'space-between',fontSize:'.6rem',fontFamily:'var(--fm)'}}><span style={{color:'var(--text-2)'}}>{_tt('ETA')}</span><b style={{color:'var(--amber)',fontWeight:600}}>{fmtDurationMs(retarget.remainingTime)}</b></div>}
                 </div>
               </div>
+              )}
             </div>
             <div className="band b-data" style={{gridTemplateColumns:'1fr 1fr 1fr',minHeight:0,alignSelf:'end'}}>
               <div className="col" style={{paddingLeft:0,borderLeft:0}}><div className="ch">{tt('Lifetime Records')}</div>{DL(_tt('Best ever (fleet)'),poolState?.bestshare?hrShort(poolState.bestshare):'—','amber')}{DL(_tt('Best worker'),topMiners[0]?(displayName?displayName(topMiners[0].name,aliases):topMiners[0].name):'—')}{DL(_tt('Closest to block'),cc[0]?.pct!=null?cc[0].pct.toFixed(4)+'%':'—','cyan')}{DL(_tt('Peak hashrate'),fmtTH(peak)+' T')}</div>
@@ -914,7 +928,9 @@ export default function DesktopPages({
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
         </a>
         <span className="ff-r">Ports
-          {[[LS_PORTS.main,LS_PORTS.main],[LS_PORTS.hobby,LS_PORTS.hobby],[LS_PORTS.tls,LS_PORTS.tls],...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,LS_PORTS.sv2]]:[])].map(([p,lbl],i)=>{const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--amber)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(i===2?<span className="tls">{_tt('TLS')}</span>:i===3?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(245,166,35,0.45)'}}>{_tt('SV2')}</span>:<span style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${window.location.hostname}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${window.location.hostname}:${p}`);}} title={st?`Port ${p} — ${st}`:`Port ${p} — checking…`}>{lbl}</b></React.Fragment>;})}
+          {/* 3.9.21: each port with its own tag. The tags went by position (the third was TLS), so Cash, with no hobby
+              or TLS port, showed an empty port and a TLS tag before SV2 (and two React keys of undefined). */}
+          {[[LS_PORTS.main,null],...(IS_CASH?[]:[[LS_PORTS.hobby,null],[LS_PORTS.tls,'TLS']]),...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,'SV2']]:[])].filter(([p])=>p).map(([p,tag],i)=>{const lbl=p;const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--amber)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(tag==='TLS'?<span className="tls">{_tt('TLS')}</span>:tag==='SV2'?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(245,166,35,0.45)'}}>{_tt('SV2')}</span>:<span style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${window.location.hostname}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${window.location.hostname}:${p}`);}} title={st?`Port ${p} — ${st}`:`Port ${p} — checking…`}>{lbl}</b></React.Fragment>;})}
         </span>
       </footer>
 

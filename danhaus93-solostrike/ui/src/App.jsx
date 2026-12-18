@@ -482,7 +482,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.20'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.21'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2677,7 +2677,89 @@ function CardTree({ on }) {
   );
 }
 
-function HashrateChart({ history, week, current, averages, compact = false, tree = false }) {
+// 3.9.21 (Cash): the Closest Strike gauge from Cash's own 1.4.x page, back at
+// the bottom of the Firepower card (Gavin: "Should we include it at the bottom
+// of the firepower card? Only on BCH for now."), in the room the card had
+// spare there. The best share since the last reset (SV1 and SV2) against the
+// network's difficulty: the arc is that fraction, never less than a dot, as on
+// the old page, with the percent of a block, the best share, and what the
+// network needs. Reset best is the dashboard's own (Best Shares, Near Strikes
+// and the trend start over too, and the engine's SV2 bests).
+export function fmtDiffShort(d) {
+  const v = Number(d) || 0;
+  if (v < 1000) return String(Math.round(v));
+  const [div, u] = v >= 1e15 ? [1e15, 'P'] : v >= 1e12 ? [1e12, 'T'] : v >= 1e9 ? [1e9, 'G'] : v >= 1e6 ? [1e6, 'M'] : [1e3, 'K'];
+  const x = v / div;
+  return (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1') + u;
+}
+// "{p} of a block" -> [before, after], so a language can put the value anywhere
+const splitAt = (s, key) => { const i = s.indexOf(key); return i < 0 ? [s + ' ', ''] : [s.slice(0, i), s.slice(i + key.length)]; };
+// bare: inside a panel that has its own title (the desktop Luck page), Reset best goes under the ring
+function ClosestStrike({ best, netDiff, tt = (x) => x, bare = false }) {
+  const ok = netDiff > 0 && best > 0;
+  const frac = Math.min(1, Math.max(ok ? best / netDiff : 0, 0.004));
+  const pct = ok ? (best / netDiff) * 100 : 0;
+  const pctText = ok ? fmtPctToBlock(pct) : '0%';
+  // a 160 px ring; its inside (124 px across) keeps every line clear of the arc
+  const R = 67, C = 2 * Math.PI * R;
+  const [p0, p1] = splitAt(tt('{p} of a block'), '{p}');
+  const [n0, n1] = splitAt(tt('network needs {d} to mine a block'), '{d}');
+  const reset = (
+    <button type="button" data-closest-reset="" onClick={() => resetBestDiff(null)}
+      style={{ background: 'transparent', border: '1px solid rgba(var(--amber-rgb),0.45)', color: 'var(--amber)', cursor: 'pointer',
+               fontFamily: 'var(--fm)', fontSize: '0.58rem', letterSpacing: '0.14em', textTransform: 'uppercase',
+               padding: '0.3rem 0.65rem', borderRadius: 4 }}>
+      {tt('Reset best')}
+    </button>
+  );
+  return (
+    <div data-closest-strike="" style={bare ? { display: 'flex', flexDirection: 'column', alignItems: 'center' } : { marginTop: 'auto', paddingTop: '0.9rem' }}>
+      {!bare && (
+        <div style={{ borderTop: '1px dashed var(--border, rgba(var(--amber-rgb),0.18))', paddingTop: '0.75rem',
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontFamily: 'var(--fd)', fontSize: '0.62rem', letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--text-2)' }}>
+            ▸ {tt('Closest strike')}
+          </span>
+          {reset}
+        </div>
+      )}
+      <div style={{ position: 'relative', width: 160, height: 160, margin: '0.6rem auto 0' }}>
+        <svg viewBox="0 0 160 160" width="160" height="160" role="img"
+          aria-label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`}>
+          <defs>
+            <linearGradient id="lsCloseStrikeG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="var(--amber)"/>
+              <stop offset="1" stopColor="#FCD34D"/>
+            </linearGradient>
+          </defs>
+          <circle cx="80" cy="80" r={R} fill="none" stroke="rgba(var(--amber-rgb),0.14)" strokeWidth="10"/>
+          <circle data-closest-arc="" cx="80" cy="80" r={R} fill="none" stroke="url(#lsCloseStrikeG)" strokeWidth="10"
+            strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} transform="rotate(-90 80 80)"
+            style={{ filter: 'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.55))', transition: 'stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1)' }}/>
+        </svg>
+        {/* a fixed column (the dashboard caps max-width at the screen's, so a max-width here is lost): long words wrap inside the ring */}
+        <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 104,
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+          <div data-closest-pct="" style={{ color: '#FCD34D', fontFamily: 'var(--fm)', fontSize: 'min(0.6rem, 9.6px)', letterSpacing: '0.02em', width: '100%', lineHeight: 1.2 }}>
+            {p0}{pctText}{p1}
+          </div>
+          <div data-closest-best="" style={{ fontFamily: 'var(--fd)', fontSize: '1.95rem', fontWeight: 700, lineHeight: 1.05, color: 'var(--text-1, #fff)', margin: '0.15rem 0' }}>
+            {fmtDiffShort(best)}
+          </div>
+          <div data-closest-label="" style={{ fontFamily: 'var(--fm)', fontSize: 'min(0.46rem, 7.4px)', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--text-2)', width: 96, lineHeight: 1.3 }}>
+            {tt('best share diff')}
+          </div>
+        </div>
+      </div>
+      <div data-closest-net="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', marginTop: '0.55rem' }}>
+        {n0}<b style={{ color: '#FCD34D', fontWeight: 600 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}
+      </div>
+      {bare && <div style={{ marginTop: '0.7rem' }}>{reset}</div>}
+    </div>
+  );
+}
+
+function HashrateChart({ history, week, current, averages, compact = false, tree = false, strike = null }) {
   // iter27b: range now controlled by clicking labels inside the
   // HashrateAverages strip below the chart. Default = 1h.
   const [range, setRange] = useState('1h');
@@ -2791,6 +2873,7 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       {inner}
       <CardTree on={tree}/>
+      {strike && <ClosestStrike {...strike}/>}
     </div>
   );
 }
@@ -7695,7 +7778,7 @@ function HealthStatusCard({ tt = (x) => x, onOpen }) {
     { key:'containers',  label:'CONTAINERS' },
     { key:'api',         label:'API' },
     { key:'persistence', label:'PERSISTENCE' },
-    { key:'ckpool',      label:'CKPOOL' },
+    { key:'ckpool',      label: IS_CASH ? 'POOL' : 'CKPOOL' },   // 3.9.21: Cash runs asicseer-pool
     { key:'zmq',         label:'ZMQ' },
     { key:'disk',        label:'DISK' },
   ];
@@ -7838,7 +7921,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
     { key:'containers',  label:'CONTAINERS' },
     { key:'api',         label:'API' },
     { key:'persistence', label:'PERSISTENCE' },
-    { key:'ckpool',      label:'CKPOOL' },
+    { key:'ckpool',      label: IS_CASH ? 'POOL' : 'CKPOOL' },   // 3.9.21: Cash runs asicseer-pool
     { key:'zmq',         label:'ZMQ' },
     { key:'disk',        label:'DISK' },
   ];
@@ -17476,7 +17559,10 @@ export default function App() {
       current={poolState?.hashrate?.current||0}
       averages={poolState?.hashrate?.averages}
       tree={holidayDecor?.decor === 'christmas'}
+      strike={IS_CASH ? { best: Number(poolState?.bestshare) || 0, netDiff: Number(poolState?.network?.difficulty) || 0, tt } : null}
     />,
+    // 3.9.21: Closest Strike for the desktop Luck page (Cash has no difficulty retarget to show there)
+    closeststrike: IS_CASH ? <ClosestStrike best={Number(poolState?.bestshare) || 0} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} bare/> : null,
     strikevel: <StrikeVelocityChart
       spsHistory={poolState?.shares?.spsHistory}
       currentSps={poolState?.shares?.sps1m}

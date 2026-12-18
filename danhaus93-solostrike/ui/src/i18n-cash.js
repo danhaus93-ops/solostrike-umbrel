@@ -3,6 +3,12 @@
 // two apps' translations never collide; makeTT reads this one second.
 export const CASH_DICT = {
  "es": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Strike más cercano",
+  "{p} of a block": "{p} de un bloque",
+  "best share diff": "dif. del mejor share",
+  "network needs {d} to mine a block": "la red necesita {d} para minar un bloque",
+  "Reset best": "Restablecer mejor",
   "Fee": "Comisión",
   "Stratum V1, any miner": "Stratum V1, cualquier minero",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Cualquier valor sirve; el pool lo ignora. La dificultad se ajusta a cada minero dentro del rango de Ajustes → Pool.",
@@ -44,6 +50,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Usa tu dirección de pago BCH como usuario, seguida de un punto y un nombre de trabajador. La parte después del punto es la etiqueta del trabajador mostrada en tu panel."
  },
  "zh": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "最接近的 Strike",
+  "{p} of a block": "一个区块的 {p}",
+  "best share diff": "最佳份额难度",
+  "network needs {d} to mine a block": "网络需要 {d} 才能挖出一个区块",
+  "Reset best": "重置最佳",
   "Fee": "手续费",
   "Stratum V1, any miner": "Stratum V1，任何矿机",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "填什么都行；矿池会忽略它。难度会在「设置 → 矿池」中的范围内自动适配每台矿机。",
@@ -85,6 +97,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "用户名填你的 BCH 收款地址，后面加一个点和矿机名称。点号后面的部分是显示在你仪表板上的矿机标签。"
  },
  "hi": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "सबसे नज़दीकी Strike",
+  "{p} of a block": "एक ब्लॉक का {p}",
+  "best share diff": "सर्वश्रेष्ठ शेयर की difficulty",
+  "network needs {d} to mine a block": "ब्लॉक माइन करने के लिए नेटवर्क को {d} चाहिए",
+  "Reset best": "सर्वश्रेष्ठ रीसेट करें",
   "Fee": "शुल्क",
   "Stratum V1, any miner": "Stratum V1, कोई भी माइनर",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "कोई भी मान चलेगा; पूल इसे अनदेखा करता है। कठिनाई सेटिंग्स → पूल की सीमा के भीतर हर माइनर के हिसाब से ढलती है।",
@@ -126,6 +144,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "उपयोगकर्ता में अपना BCH भुगतान पता डालें, फिर एक डॉट और वर्कर का नाम। डॉट के बाद का हिस्सा आपके डैशबोर्ड पर दिखने वाला वर्कर लेबल है।"
  },
  "ar": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "أقرب Strike",
+  "{p} of a block": "{p} من كتلة",
+  "best share diff": "صعوبة أفضل حصة",
+  "network needs {d} to mine a block": "تحتاج الشبكة إلى {d} لتعدين كتلة",
+  "Reset best": "إعادة تعيين الأفضل",
   "Fee": "الرسوم",
   "Stratum V1, any miner": "Stratum V1، أي مُعدِّن",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "أي قيمة تصلح؛ يتجاهلها المجمّع. تتكيّف الصعوبة مع كل مُعدِّن ضمن النطاق في الإعدادات ← المجمّع.",
@@ -167,6 +191,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "استخدم عنوان دفع BCH الخاص بك كاسم مستخدم، ثم نقطة واسم العامل. الجزء بعد النقطة هو اسم العامل الظاهر على لوحتك."
  },
  "pt": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Strike mais próximo",
+  "{p} of a block": "{p} de um bloco",
+  "best share diff": "dif. do melhor share",
+  "network needs {d} to mine a block": "a rede precisa de {d} para minerar um bloco",
+  "Reset best": "Redefinir melhor",
   "Fee": "Taxa",
   "Stratum V1, any miner": "Stratum V1, qualquer minerador",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Qualquer valor serve; o pool o ignora. A dificuldade se ajusta a cada minerador dentro da faixa em Ajustes → Pool.",
@@ -208,6 +238,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Use seu endereço de pagamento BCH como usuário, depois um ponto e um nome de trabalhador. A parte após o ponto é o rótulo do trabalhador mostrado no seu painel."
  },
  "fr": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Strike le plus proche",
+  "{p} of a block": "{p} d'un bloc",
+  "best share diff": "diff. de la meilleure part",
+  "network needs {d} to mine a block": "le réseau exige {d} pour miner un bloc",
+  "Reset best": "Réinitialiser le meilleur",
   "Fee": "Frais",
   "Stratum V1, any miner": "Stratum V1, tout mineur",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "N'importe quelle valeur convient ; le pool l'ignore. La difficulté s'ajuste à chaque mineur dans la plage définie dans Réglages → Pool.",
@@ -249,6 +285,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Utilisez votre adresse de paiement BCH comme utilisateur, puis un point et un nom de travailleur. La partie après le point est le libellé du travailleur affiché sur votre tableau de bord."
  },
  "de": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Nächster Strike",
+  "{p} of a block": "{p} eines Blocks",
+  "best share diff": "Diff des besten Shares",
+  "network needs {d} to mine a block": "das Netzwerk braucht {d}, um einen Block zu minen",
+  "Reset best": "Bestwert zurücksetzen",
   "Fee": "Gebühr",
   "Stratum V1, any miner": "Stratum V1, jeder Miner",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Jeder Wert geht; der Pool ignoriert ihn. Die Schwierigkeit passt sich jedem Miner im Bereich unter Einstellungen → Pool an.",
@@ -290,6 +332,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Nimm deine BCH-Auszahlungsadresse als Benutzer, dann einen Punkt und einen Arbeiter-Namen. Der Teil nach dem Punkt ist die Arbeiter-Bezeichnung in deinem Dashboard."
  },
  "ja": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "最接近 Strike",
+  "{p} of a block": "ブロックの {p}",
+  "best share diff": "ベストシェア難易度",
+  "network needs {d} to mine a block": "ブロック採掘にはネットワークで {d} が必要",
+  "Reset best": "ベストをリセット",
   "Fee": "手数料",
   "Stratum V1, any miner": "Stratum V1、どのマイナーでも",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "値は何でも構いません。プールは無視します。難易度は「設定 → プール」の範囲内で各マイナーに合わせて調整されます。",
@@ -331,6 +379,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "ユーザー欄には BCH の支払いアドレスを入れ、続けてドットとワーカー名を入れてください。ドットの後ろの部分が、ダッシュボードに表示されるワーカーのラベルです。"
  },
  "ru": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Ближайший Strike",
+  "{p} of a block": "{p} блока",
+  "best share diff": "сложность лучшей шары",
+  "network needs {d} to mine a block": "сети нужно {d}, чтобы добыть блок",
+  "Reset best": "Сбросить лучший",
   "Fee": "Комиссия",
   "Stratum V1, any miner": "Stratum V1, любой майнер",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Подойдёт любое значение; пул его игнорирует. Сложность подстраивается под каждый майнер в диапазоне из Настройки → Пул.",
@@ -372,6 +426,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Укажите свой адрес выплат BCH как пользователя, затем точку и имя воркера. Часть после точки — это метка воркера на дашборде."
  },
  "it": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Strike più vicino",
+  "{p} of a block": "{p} di un blocco",
+  "best share diff": "diff. della share migliore",
+  "network needs {d} to mine a block": "la rete richiede {d} per minare un blocco",
+  "Reset best": "Reimposta migliore",
   "Fee": "Commissione",
   "Stratum V1, any miner": "Stratum V1, qualsiasi miner",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Va bene qualsiasi valore; il pool lo ignora. La difficoltà si adatta a ogni miner entro l'intervallo in Impostazioni → Pool.",
@@ -413,6 +473,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Usa il tuo indirizzo di pagamento BCH come utente, poi un punto e un nome del lavoratore. La parte dopo il punto è l'etichetta del lavoratore mostrata nella tua dashboard."
  },
  "ko": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "가장 근접한 Strike",
+  "{p} of a block": "블록의 {p}",
+  "best share diff": "최고 셰어 난이도",
+  "network needs {d} to mine a block": "블록을 채굴하려면 네트워크에 {d}이(가) 필요합니다",
+  "Reset best": "최고 기록 재설정",
   "Fee": "수수료",
   "Stratum V1, any miner": "Stratum V1, 모든 채굴기",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "어떤 값이든 됩니다. 풀은 이 값을 무시합니다. 난이도는 설정 → 풀의 범위 안에서 채굴기마다 맞춰집니다.",
@@ -454,6 +520,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "사용자에는 BCH 지급 주소를 넣고, 이어서 점과 worker 이름을 넣으세요. 점 뒤의 부분이 대시보드에 표시되는 worker 라벨입니다."
  },
  "id": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Strike terdekat",
+  "{p} of a block": "{p} dari satu blok",
+  "best share diff": "difficulty share terbaik",
+  "network needs {d} to mine a block": "jaringan butuh {d} untuk menambang satu blok",
+  "Reset best": "Atur ulang terbaik",
   "Fee": "Biaya",
   "Stratum V1, any miner": "Stratum V1, penambang apa pun",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Nilai apa pun bisa; pool mengabaikannya. Kesulitan menyesuaikan setiap penambang dalam rentang di Pengaturan → Pool.",
@@ -495,6 +567,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Gunakan alamat pembayaran BCH-mu sebagai pengguna, lalu titik dan nama pekerja. Bagian setelah titik adalah label pekerja yang tampil di dasbormu."
  },
  "vi": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Strike gần nhất",
+  "{p} of a block": "{p} của một khối",
+  "best share diff": "độ khó share tốt nhất",
+  "network needs {d} to mine a block": "mạng cần {d} để đào một khối",
+  "Reset best": "Đặt lại tốt nhất",
   "Fee": "Phí",
   "Stratum V1, any miner": "Stratum V1, máy đào bất kỳ",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Giá trị nào cũng được; pool bỏ qua nó. Độ khó tự điều chỉnh theo từng máy đào trong khoảng ở Cài đặt → Pool.",
@@ -536,6 +614,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Dùng địa chỉ nhận thưởng BCH của bạn làm người dùng, sau đó là dấu chấm và tên thợ. Phần sau dấu chấm là nhãn thợ hiển thị trên bảng điều khiển của bạn."
  },
  "tr": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "En yakın Strike",
+  "{p} of a block": "bir bloğun {p} kadarı",
+  "best share diff": "en iyi share zorluğu",
+  "network needs {d} to mine a block": "ağ bir blok kazmak için {d} gerektirir",
+  "Reset best": "En iyiyi sıfırla",
   "Fee": "Ücret",
   "Stratum V1, any miner": "Stratum V1, her madenci",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Her değer olur; havuz bunu yok sayar. Zorluk, Ayarlar → Havuz'daki aralık içinde her madenciye uyum sağlar.",
@@ -577,6 +661,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Kullanıcı olarak BCH ödeme adresinizi, ardından bir nokta ve bir işçi adı kullanın. Noktadan sonraki kısım, panonuzda görünen işçi etiketidir."
  },
  "th": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Strike ที่ใกล้ที่สุด",
+  "{p} of a block": "{p} ของหนึ่งบล็อก",
+  "best share diff": "ความยากของแชร์ที่ดีที่สุด",
+  "network needs {d} to mine a block": "เครือข่ายต้องการ {d} เพื่อขุดหนึ่งบล็อก",
+  "Reset best": "รีเซ็ตค่าที่ดีที่สุด",
   "Fee": "ค่าธรรมเนียม",
   "Stratum V1, any miner": "Stratum V1 เครื่องขุดใดก็ได้",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "ใส่ค่าอะไรก็ได้ พูลไม่ได้ใช้ค่านี้ ความยากจะปรับให้เข้ากับเครื่องขุดแต่ละเครื่องภายในช่วงใน การตั้งค่า → พูล",
@@ -618,6 +708,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "ใช้ที่อยู่รับเงิน BCH ของคุณเป็นชื่อผู้ใช้ ตามด้วยจุดและชื่อเวิร์กเกอร์ ส่วนหลังจุดคือป้ายชื่อเวิร์กเกอร์ที่แสดงบนแดชบอร์ดของคุณ"
  },
  "pl": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Najbliższy Strike",
+  "{p} of a block": "{p} bloku",
+  "best share diff": "trudność najlepszego share",
+  "network needs {d} to mine a block": "sieć potrzebuje {d}, by wydobyć blok",
+  "Reset best": "Resetuj najlepszy",
   "Fee": "Opłata",
   "Stratum V1, any miner": "Stratum V1, dowolna koparka",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Każda wartość działa; pula ją ignoruje. Trudność dopasowuje się do każdej koparki w zakresie z Ustawienia → Pula.",
@@ -659,6 +755,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Użyj adresu wypłat BCH jako użytkownika, potem kropki i nazwy pracownika. Część po kropce to etykieta pracownika pokazywana na pulpicie."
  },
  "nl": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Dichtstbijzijnde Strike",
+  "{p} of a block": "{p} van een blok",
+  "best share diff": "diff van beste share",
+  "network needs {d} to mine a block": "het netwerk vraagt {d} om een blok te minen",
+  "Reset best": "Beste resetten",
   "Fee": "Vergoeding",
   "Stratum V1, any miner": "Stratum V1, elke miner",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Elke waarde werkt; de pool negeert hem. De moeilijkheid past zich aan elke miner aan binnen het bereik in Instellingen → Pool.",
@@ -700,6 +802,12 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Gebruik je BCH-uitbetalingsadres als gebruiker, dan een punt en een werkernaam. Het deel na de punt is het werker-label op je dashboard."
  },
  "uk": {
+  // 3.9.21: Closest Strike, at the bottom of the Firepower card
+  "Closest strike": "Найближчий Strike",
+  "{p} of a block": "{p} блоку",
+  "best share diff": "складність найкращої шари",
+  "network needs {d} to mine a block": "мережі потрібно {d}, щоб видобути блок",
+  "Reset best": "Скинути найкращий",
   "Fee": "Комісія",
   "Stratum V1, any miner": "Stratum V1, будь-який майнер",
   "Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.": "Підійде будь-яке значення; пул його ігнорує. Складність підлаштовується під кожен майнер у діапазоні з Налаштування → Пул.",

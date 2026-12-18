@@ -39,7 +39,8 @@ HEALTH = {'lastCheckAt': 1, 'ports': {p: {'status': 'healthy', 'latencyMs': 3, '
 NET_BLOCK = {'id': '00' * 32, 'height': 960200, 'timestamp': 1797535196, 'pool': 'ViaBTC', 'isSolo': False,
              'tx_count': 58, 'size': 31642, 'reward': 312690109}
 STATE = {'status': 'running', 'network': {'height': 960200, 'difficulty': 6.1e11, 'hashrate': 4.1e18},
-         'prices': {}, 'netBlocks': [NET_BLOCK], 'blocks': [], 'workers': [], 'hashrate': {'current': 1.5e14}}
+         'prices': {}, 'netBlocks': [NET_BLOCK], 'blocks': [], 'workers': [], 'hashrate': {'current': 1.5e14},
+         'bestshare': 306000}
 CONFIG = {'payoutAddress': ADDR, 'privateMode': False}
 DIFF = {'ok': True, 'min': 1, 'start': 42, 'max': 0}
 SV2 = {'ok': True, 'enabled': True, 'address': ADDR, 'authorityPub': KEY, 'savedSpm': 18, 'activeSpm': 12,
@@ -190,6 +191,63 @@ def main():
             check('not a bare worker name', crew and 'user: worker_name' not in crew[0], crew[:1])
         print('the dashboard')
         run(the_dashboard)
+
+        # ── 3.9.21: Closest Strike, at the bottom of the Firepower card ─────
+        def closest_strike():
+            fp = page.locator('.ss-carousel > *').first
+            cs = fp.locator('[data-closest-strike]')
+            check('the Firepower card has Closest Strike', cs.count() == 1, fp.inner_text()[:120])
+            pct = cs.locator('[data-closest-pct]').inner_text().strip()
+            check('the best share as a percent of a block', pct == '0.000050% of a block', pct)
+            best = cs.locator('[data-closest-best]').inner_text().strip()
+            check('the best share since the last reset', best == '306K', best)
+            net = cs.locator('[data-closest-net]').inner_text().strip()
+            check('what the network needs', net == 'network needs 610G to mine a block', net)
+            # the arc: never less than a dot (0.4% of the ring)
+            arc = cs.locator('[data-closest-arc]')
+            da, do = float(arc.get_attribute('stroke-dasharray')), float(arc.get_attribute('stroke-dashoffset'))
+            check('the arc shows its dot', abs(do / da - 0.996) < 1e-6, (da, do))
+            box, card = cs.bounding_box(), fp.bounding_box()
+            check('inside the card, at its bottom', box and card and box['y'] + box['height'] <= card['y'] + card['height'] + 1
+                  and box['y'] > card['y'] + card['height'] * 0.5, (box, card))
+            n = len(POSTS)
+            page.once('dialog', lambda d: d.accept())
+            cs.locator('[data-closest-reset]').click()
+            page.wait_for_timeout(500)
+            check('Reset best asks, then resets every miner', ('/api/reset-best-diff', {}) in POSTS[n:], POSTS[n:])
+        print('Closest Strike')
+        run(closest_strike)
+
+        # ── 3.9.21: the desktop pages, on Cash ──────────────────────────────
+        def desktop():
+            dctx = browser.new_context(viewport={'width': 1280, 'height': 900})
+            try:
+                dctx.add_init_script(
+                    "localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_lang_v1','en');"
+                    "localStorage.setItem('ss_api_key_v1','test-key');localStorage.setItem('ss_pulse_onboard_seen_v1','1');"
+                    "localStorage.setItem('ss_carousel_enabled_v1','false');")
+                dctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=COIN_JS))
+                dctx.route('**/api/**', api)
+                dctx.route('https://**', lambda r: r.abort())
+                dp = dctx.new_page()
+                dp.on('pageerror', lambda e: errors.append(str(e)[:200]))
+                dp.route_web_socket(re.compile(r'.*/api/ws.*'), ws)
+                dp.goto(base)
+                dp.wait_for_selector('.ss-foot', timeout=20000)
+                dp.wait_for_timeout(800)
+                foot = dp.locator('.ss-foot .ff-r').inner_text()
+                check('the desktop footer: the V1 port and SV2, no TLS tag', '3335' in foot and '33333' in foot and 'TLS' not in foot, foot)
+                body = dp.inner_text('body')
+                for word in ('ckpool', 'stunnel', 'TLS :', 'Difficulty Retarget'):
+                    check(f'the desktop pages show no {word!r} on Cash', word not in body)
+                check('System Health lists asicseer-pool', 'asicseer-pool' in body)
+                cs = dp.locator('[data-closest-strike]')
+                check('the Luck page has Closest Strike (in the retarget panel\'s place)', cs.count() == 1 and
+                      cs.locator('[data-closest-best]').inner_text().strip() == '306K', cs.count())
+            finally:
+                dctx.close()
+        print('desktop pages')
+        run(desktop)
 
         # ── Settings ────────────────────────────────────────────────────────
         def settings_tabs():

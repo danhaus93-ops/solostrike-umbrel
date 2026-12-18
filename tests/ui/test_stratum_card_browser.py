@@ -188,6 +188,11 @@ def main():
         print('port lights')
         run(port_lights)
 
+        # 3.9.21: Closest Strike is Cash's (its 1.4.x page had it); BTC's Firepower card stays as it was
+        def no_closest_strike():
+            check('no Closest Strike on BTC', page.locator('[data-closest-strike]').count() == 0)
+        run(no_closest_strike)
+
         def down_and_degraded():
             HEALTH['ports']['32223'] = {'status': 'down', 'latencyMs': 4000, 'error': 'ECONNREFUSED'}
             HEALTH['ports']['32224'] = {'status': 'degraded', 'latencyMs': 12, 'error': 'unexpected_response'}

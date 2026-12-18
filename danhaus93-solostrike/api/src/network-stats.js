@@ -88,6 +88,12 @@ const PUBLISH_INTERVAL_MS = 5 * 60 * 1000;          // 5 minutes baseline
 const PUBLISH_JITTER_MS   = 90 * 1000;              // ±90s random offset
 const SUBSCRIBE_WINDOW_MS = 15 * 60 * 1000;         // count events from last 15 min
 const RECONNECT_DELAY_MS  = 30 * 1000;              // 30s between reconnect attempts
+// 3.9.21: a relay that keeps failing waits longer each time, 30 s doubling up to
+// 15 min, and starts over at 30 s once a connection to it has stayed up a
+// minute. Through Tor some relays refuse every time: on Gavin's Umbrel four of
+// the eight logged an error every 30 s, all day (about 140 lines an hour).
+const RECONNECT_MAX_MS    = 15 * 60 * 1000;
+const RELAY_STEADY_MS     = 60 * 1000;
 
 // ── v3.9.1: is Pulse actually working? ──────────────────────────────────────
 // Until 3.9.1 the Pulse card said LIVE whenever the pool had joined, even with
@@ -575,12 +581,20 @@ function validateAndExtractEvent(ev, ourPubkey) {
 function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_RELAYS, timings = {} }) {
   const T = { grace: CONNECT_GRACE_MS, torWatchdog: TOR_WATCHDOG_MS, torRelayProbe: TOR_RELAY_PROBE_MS,
               torRecovery: 5 * 60 * 1000, reconnect: RECONNECT_DELAY_MS, health: 5000, handshake: 30 * 1000,
+              reconnectMax: RECONNECT_MAX_MS, steady: RELAY_STEADY_MS,
               ...timings };
   // ── Identity bootstrap ─────────────────────────────────────────────────
   // First boot: generate and encrypt. Existing install: decrypt. Plaintext
   // legacy keys get re-encrypted on first save.
   const sockets = new Map();        // url -> WebSocket
   const reconnectTimers = new Map(); // url -> Timer
+  // 3.9.21: failures in a row per relay (the backoff), and when each socket opened
+  const relayFails = new Map();      // url -> count
+  const openedAt = new WeakMap();    // ws -> ms
+  // the wait before the next try: T.reconnect, doubled per failure, up to T.reconnectMax
+  const backoffMs = (n) => Math.min(T.reconnectMax, T.reconnect * Math.pow(2, Math.min(n, 16)));
+  // log a failure only as a streak starts, and once more when it has reached the slowest retry
+  const logFailure = (n) => n === 0 || (backoffMs(n) >= T.reconnectMax && backoffMs(n - 1) < T.reconnectMax);
   const subId = 'solostrike-' + crypto.randomBytes(4).toString('hex');
 
   function saveIdentity() {
@@ -878,6 +892,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     });
 
     ws.on('open', () => {
+      openedAt.set(ws, Date.now());
       state.networkStats.relayStatus[url] = 'connected';
       console.log(`[network-stats] Connected to ${url} (mode=${mode})`);
       // v3.9.1: a relay reached through Tor proves Tor works
@@ -921,7 +936,12 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     });
 
     ws.on('error', (e) => {
-      console.log(`[network-stats] Relay ${url} error: ${e.message}`);
+      const n = relayFails.get(url) || 0;
+      if (logFailure(n)) {
+        const next = backoffMs(n);
+        console.log(`[network-stats] Relay ${url} error: ${e.message}` +
+          (n === 0 ? '' : ` (still failing; retrying every ${next >= 60000 ? Math.round(next / 60000) + ' min' : Math.round(next / 1000) + ' s'})`));
+      }
     });
 
     ws.on('close', () => {
@@ -931,6 +951,10 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       sockets.delete(url);
       state.networkStats.relayStatus[url] = 'disconnected';
       relayClock.delete(url);
+      // a connection that held a minute means the relay works: start over
+      const up = openedAt.has(ws) ? Date.now() - openedAt.get(ws) : -1;
+      if (up >= T.steady) relayFails.delete(url);
+      else if (!ws._pulseClosedByUs) relayFails.set(url, (relayFails.get(url) || 0) + 1);
       scheduleReconnect(url);
       updateHealth();
     });
@@ -938,18 +962,21 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
 
   function scheduleReconnect(url) {
     if (reconnectTimers.has(url)) return;
+    // relayFails counts this failure already (close); the first wait is T.reconnect
     const t = setTimeout(() => {
       reconnectTimers.delete(url);
       connectRelay(url);
-    }, T.reconnect);
+    }, backoffMs(Math.max(0, (relayFails.get(url) || 1) - 1)));
     reconnectTimers.set(url, t);
   }
 
   function closeAllSockets(reason) {
     for (const [url, ws] of sockets.entries()) {
+      ws._pulseClosedByUs = true;   // 3.9.21: not the relay's failure
       try { ws.close(); } catch {}
       sockets.delete(url);
     }
+    relayFails.clear();             // a new route (Tor or direct): every relay starts over
     for (const [url, t] of reconnectTimers.entries()) {
       clearTimeout(t);
       reconnectTimers.delete(url);

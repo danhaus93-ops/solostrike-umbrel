@@ -136,6 +136,15 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       if (saved) delete state.sv2StatusHistory[key];
       const prev = state.workers[key] || { statusHistory: Array.isArray(saved) ? saved.slice(-96) : [], minerIcon: '▪', minerSource: 'unknown' };
       const online = lastMs > 0 && nowMs - lastMs < 120000 && !r.idle;
+      // 3.9.21: the pool's last share counts SV2 ones (the diagnostics' pool
+      // check and the device API read it; with SV2 miners only it said "No
+      // shares yet" and the diagnostics DEGRADED while they mined). Never ahead
+      // of now: a miner's clock can be off.
+      if (lastMs > 0) {
+        state.shares = state.shares || {};
+        const t = Math.min(lastMs, nowMs);
+        if (!(state.shares.lastShareAt >= t)) state.shares.lastShareAt = t;
+      }
       // the miner's own address: the Miner IP link, and its telemetry
       const ip = minerIp(r.ip) || prev.ip || null;
       if (ip && typeof onIp === 'function') { try { onIp(key, ip); } catch (_) {} }

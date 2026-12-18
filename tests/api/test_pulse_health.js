@@ -157,3 +157,20 @@ test('after falling back, Tor is tried again but only taken once a relay answers
   assert.ok(!/Tor recovered/.test(r.log), 'no switch back to a Tor that still gets nowhere');
   assert.deepEqual(r.statuses, ['connecting', 'live'], 'and the relays stayed up throughout');
 });
+
+// 3.9.21: a relay that keeps failing is retried less and less often (doubling
+// from T.reconnect to T.reconnectMax), and logged once as it starts failing and
+// once more at the slowest rate, not on every try. Gavin's Umbrel logged four
+// relays failing through Tor every 30 s, all day.
+test('a relay that keeps failing backs off, and its errors are logged twice, not every time', () => {
+  const out = rig({ relays: [{ kind: 'hang' }, { kind: 'ok' }], tor: null, waitMs: 1, settleMs: 4000,
+                    timings: { handshake: 100, reconnect: 100, reconnectMax: 800, steady: 60000 } });
+  const tries = out.relayConns[0];
+  // without the backoff: a try every 200 ms (100 ms handshake + 100 ms wait), about 20;
+  // with it the waits run 100, 200, 400, 800, 800 ms ...: about 7
+  assert.ok(tries >= 4 && tries <= 10, `tries at the failing relay: ${tries}`);
+  const lines = out.log.split('\n').filter((l) => /Relay ws:\/\/127\.0\.0\.1:\d+ error/.test(l));
+  assert.ok(lines.length >= 1 && lines.length <= 2, `error lines: ${lines.length}\n${lines.join('\n')}`);
+  assert.ok(lines.length < 2 || /still failing; retrying every/.test(lines[1]), lines[1]);
+  assert.equal(out.health.relaysConnected, 1, 'the working relay is still connected');
+});
