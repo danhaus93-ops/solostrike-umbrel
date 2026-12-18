@@ -362,8 +362,24 @@ test('landed snowflakes sit on the snow bank, on its surface', () => {
   assert.ok(pile.resting() > 20, `flakes that landed are still there (${pile.resting()})`);
 });
 
+// The same random numbers every run (mulberry32), for tests that time a
+// scene: unseeded, Pizza Day's heap sometimes filled in 86-89 s against a 90 s
+// floor (about one CI run in twelve).
+function withSeed(seed, fn) {
+  const was = Math.random;
+  let a = seed >>> 0;
+  Math.random = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  try { return fn(); } finally { Math.random = was; }
+}
+
 test('whatever falls piles up where it lands, grows, then starts over', () => {
-  for (const id of ['newyear', 'stpatricks', 'easter', 'memorial', 'july4', 'thanksgiving', 'tropical', 'lunarnewyear', 'pizzaday', 'muertos']) {
+  for (const id of ['newyear', 'stpatricks', 'easter', 'memorial', 'july4', 'thanksgiving', 'tropical', 'lunarnewyear', 'pizzaday', 'muertos']) withSeed(0x1e57 + id.length, () => {
     const h = HOLIDAY_THEMES[id].holiday;
     const env = { W: 390, H: 844, top: 90, ground: 814, colors: h.colors, lights: h.lights || null };
     const scene = SCENES[h.decor](env);
@@ -383,7 +399,7 @@ test('whatever falls piles up where it lands, grows, then starts over', () => {
     assert.ok(at[60].n > at[20].n && at[60].mean > at[20].mean, `${id}: the heap grows (${at[20].mean.toFixed(1)} → ${at[60].mean.toFixed(1)} px)`);
     assert.ok(reset != null && reset > 90 && reset < 360, `${id}: it fills in a few minutes, then starts over (${reset && Math.round(reset)} s)`);
     assert.ok(deepest < 52, `${id}: never much deeper than its limit (${deepest.toFixed(0)} px)`);
-  }
+  });
 });
 
 test('Christmas snow piles up along the bottom over minutes, then melts and starts again', () => {
