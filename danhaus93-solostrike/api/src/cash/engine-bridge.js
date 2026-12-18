@@ -22,7 +22,25 @@ function parseRate(s) {           // "6.21 TH/s" -> 6.21e12
   return m ? (parseFloat(m[1]) || 0) * (SUFFIX[m[2]] || 1) : 0;
 }
 
-function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a) => fetch(...a) } = {}) {
+// An SV2 miner's IP as the engine reports it (Cash 1.5.6+: from the SV2 pool's
+// "downstream address" line). Only a LAN, Tailscale or link-local address is a
+// miner page the dashboard may open or the miner poller may read.
+function minerIp(ip) {
+  const s = String(ip || '').trim();
+  const v4 = s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    if (v4.slice(1).some((o) => Number(o) > 255)) return null;
+    if (a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)) return s;
+    if (a === 100 && b >= 64 && b <= 127) return s;              // Tailscale / CGNAT
+    return null;
+  }
+  if (/^(f[cd][0-9a-f]{2}|fe80):[0-9a-f:]*$/i.test(s) && s.length <= 45) return s;
+  return null;
+}
+
+// onIp(key, ip): called with each SV2 miner's IP, for the miner poller
+function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a) => fetch(...a), onIp = null } = {}) {
   let snap = null, at = 0, lastError = null, okSince = 0;
   const names = new Map();   // shared worker key -> the engine's name for that SV2 worker
 
@@ -79,6 +97,9 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       const lastMs = (Number(r.last) || 0) * 1000;
       const prev = state.workers[key] || { statusHistory: [], minerIcon: '▪', minerSource: 'unknown' };
       const online = lastMs > 0 && nowMs - lastMs < 120000 && !r.idle;
+      // the miner's own address: the Miner IP link, and its telemetry
+      const ip = minerIp(r.ip) || prev.ip || null;
+      if (ip && typeof onIp === 'function') { try { onIp(key, ip); } catch (_) {} }
       state.workers[key] = Object.assign(prev, {
         name: key, protocol: 'sv2',
         hashrate: Number(hs['1m']) || parseRate(r.hashrate),
@@ -94,6 +115,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
         status: online ? 'online' : 'offline',
         health: online ? 'green' : 'red',
         connections: Number(r.conns) || 1,
+        ip,
       });
       // the crew card's SV2 tag and counters read these
       const c = state.shareCounters[key] || {};
@@ -151,4 +173,4 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
   return { poll, apply, blocks, sv2Hashrate, health, nameFor, request, toSharedBlock, _snap: () => snap };
 }
 
-module.exports = { createEngineBridge, parseRate };
+module.exports = { createEngineBridge, parseRate, minerIp };

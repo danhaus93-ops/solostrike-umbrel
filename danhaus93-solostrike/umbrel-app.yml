@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.15"
+version: "3.9.16"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.16 — Stratum V2 miners' IP and telemetry on LoneStrike Cash
+
+
+  🛠 For LoneStrike Cash only (with Cash 1.5.6): a miner on Stratum V2 showed "waiting for auth" under Miner IP, so its temperature, fans, power and other readings never came in. Its IP now shows, links to the miner's own page, and its readings are read the same way as a Stratum V1 miner's. Nothing changes in LoneStrike, whose Stratum V2 miners already had theirs.
+
+
   v3.9.15 — The right miner username for LoneStrike Cash
 
 

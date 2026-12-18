@@ -334,6 +334,49 @@ test('the engine bridge folds SV2 workers, effort and blocks into the shared sta
   }
 });
 
+test('an SV2 miner\'s IP reaches its Miner IP and the miner poller (Cash 1.5.6)', async () => {
+  const http = require('http');
+  const now = () => Math.floor(Date.now() / 1000);
+  const row = (name, ip) => ({ name, proto: 'SV2', ip, conns: 1, accepted: 10, rejected: 0, hashrate: '1.20 TH/s',
+    hs: { '1m': 1.2e12, '5m': 1.2e12 }, best: 1000, last: now() - 2, firstSeen: now() - 60, idle: false });
+  let list = [row('white1', '192.168.50.41'), row('wan', '203.0.113.9'), row('tail', '100.101.102.103'), row('odd', '192.168.1.999'), row('old', undefined)];
+  let body = () => cashStatus({ workerList: list });
+  const srv = http.createServer((req, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body())); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const { createEngineBridge, minerIp } = require(path.join(SRC, 'cash', 'engine-bridge.js'));
+    const seen = {};
+    const bridge = createEngineBridge({ url: `http://127.0.0.1:${srv.address().port}`, onIp: (k, ip) => { seen[k] = ip; } });
+    await bridge.poll();
+    const addr = 'bitcoincash:qqfms97qs68c4aeqsynaakzgv678r9866vcxtjmzsm';
+    const state = { workers: {} };
+    bridge.apply(state, { address: addr });
+    assert.equal(state.workers[addr + '.white1'].ip, '192.168.50.41', 'the Miner IP row shows it, not "waiting for auth"');
+    assert.equal(seen[addr + '.white1'], '192.168.50.41', 'the miner poller gets it under the worker\'s own name');
+    assert.equal(state.workers[addr + '.wan'].ip, null, 'a public address is no miner page');
+    assert.equal(seen[addr + '.wan'], undefined);
+    assert.equal(state.workers[addr + '.tail'].ip, '100.101.102.103', 'Tailscale');
+    assert.equal(state.workers[addr + '.odd'].ip, null, 'not an address');
+    assert.equal(state.workers[addr + '.old'].ip, null, 'an engine before 1.5.6 sends none');
+    // the engine stops sending it for a while (its log rotated): keep the last one
+    list = [row('white1', null)];
+    await bridge.poll();
+    bridge.apply(state, { address: addr });
+    assert.equal(state.workers[addr + '.white1'].ip, '192.168.50.41');
+    // a new address (DHCP) replaces it
+    list = [row('white1', '192.168.50.52')];
+    await bridge.poll();
+    bridge.apply(state, { address: addr });
+    assert.equal(state.workers[addr + '.white1'].ip, '192.168.50.52');
+    assert.equal(seen[addr + '.white1'], '192.168.50.52');
+    assert.equal(minerIp('::ffff:10.0.0.1'), null, 'the engine sends IPv4 plainly');
+    assert.equal(minerIp('fd7a:115c:a1e0::1'), 'fd7a:115c:a1e0::1', 'Tailscale IPv6');
+    assert.equal(minerIp('127.0.0.1'), null);
+  } finally {
+    srv.close();
+  }
+});
+
 test('Cash blocks in the shared shape, and which ones get a celebration', () => {
   const { toSharedBlock, createBlockAnnouncer } = require(path.join(SRC, 'cash', 'blocks.js'));
   const [recent, old, sv2, ext] = cashStatus().blockList;

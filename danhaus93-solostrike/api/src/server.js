@@ -132,7 +132,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.15',
+  version: '3.9.16',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -1976,7 +1976,12 @@ let cashBridge = null;
 function startCashEngineBridge() {
   const { createEngineBridge } = require('./cash/engine-bridge');
   const { toSharedBlock, createBlockAnnouncer } = require('./cash/blocks');
-  cashBridge = createEngineBridge({ url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000', key: APP_PASSWORD });
+  cashBridge = createEngineBridge({
+    url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000', key: APP_PASSWORD,
+    // 3.9.16: an SV2 miner's IP (Cash 1.5.6+) goes to the miner poller, as an
+    // SV1 miner's does from its shares, so its telemetry is read too
+    onIp: (worker, ip) => upsertMetaForWorker(worker, { ip }),
+  });
   const announce = createBlockAnnouncer();
   const tick = async () => {
     await cashBridge.poll();
