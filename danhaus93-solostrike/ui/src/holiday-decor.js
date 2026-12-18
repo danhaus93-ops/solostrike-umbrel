@@ -18,7 +18,8 @@ import { preload, paintFlake, paintLeaf, paintEgg, paintBulb, paintPumpkin, pain
          paintLantern, paintEnvelope, paintHoleCoin, paintLion, paintSlice, paintPizzaGuy,
          paintDiya, paintRangoli, paintPicado, paintMarigold, paintCandle, paintSkull,
          painted, paintBunny, paintHeart, paintShamrock, paintCoin, paintPoppy, paintHibiscus, paintPalm, paintBall,
-         paintStarfish, paintShell, paintGull, paintBow, paintToran, garlandBand } from './holiday-sprites.js';
+         paintStarfish, paintShell, paintGull, paintBow, paintToran, garlandBand,
+         paintFan, paintEagle, paintDiscoBall, paintPizza, paintSnowball, paintSnowPart } from './holiday-sprites.js';
 
 
 const TAU = Math.PI * 2;
@@ -395,11 +396,22 @@ function bow(c, x, y, k = 1) {
   c.restore();
 }
 
+// What hangs along the arches (3.9.18): the Christmas garland with a bow on
+// each hook, July 4th's bunting with a fan on each, New Year's tinsel. band:
+// the picture straightened along the arches, T px thick for the room under the
+// header; hook: what each hook gets, w px wide; drawn: what's drawn instead
+// until the picture has loaded.
+const GARLANDS = {
+  christmas: { band: 'garland', T: (room) => clamp(room * 0.55, 10, 16), hook: 'bow', hookW: (room) => clamp(room * 0.6, 12, 18), drawn: 'needles' },
+  bunting: { band: 'bunting', T: (room) => clamp(room * 0.75, 12, 20), hook: 'fan', hookW: (room) => clamp(room * 1.25, 22, 34), drawn: 'stripes' },
+  tinsel: { band: 'tinsel', T: (room) => clamp(room * 0.65, 11, 18), hook: null, drawn: 'gold' },
+};
+
 // The garland, drawn once for a size into a strip: needles in several greens,
 // the darker ones underneath, a few red berries, and the bows; the same every time
-function garlandStrip(env, sw) {
+function garlandStrip(env, sw, look = GARLANDS.christmas) {
   if (!hasDom) return null;
-  const pad = 11, H = sw.depth + pad * 2;
+  const pad = 11 + (look.hook === 'fan' ? 10 : 0), H = sw.depth + pad * 2;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cv = document.createElement('canvas');
   cv.width = Math.max(1, Math.round(env.W * dpr));
@@ -412,15 +424,27 @@ function garlandStrip(env, sw) {
   const yAt = (x) => sw.y(x) - sw.y0 + pad;
   c.lineCap = 'round';
   // 3.9.12: the painted garland, straightened and laid along the arches
-  const T = clamp((env.room || 21) * 0.55, 10, 16);
-  const band = garlandBand(T, dpr);
+  const T = look.T(env.room || 21);
+  const band = garlandBand(T, dpr, look.band);
   if (band) {
     for (let x = -2; x <= env.W + 2; x++) {
       const u = ((x % band.len) + band.len) % band.len;
       c.drawImage(band.canvas, Math.min(band.canvas.width - dpr, u * dpr), 0, dpr, band.canvas.height, x, yAt(x) - T / 2, 1.05, T);
     }
+  } else if (look.drawn !== 'needles') {
+    // until the picture loads: the bunting's stripes, or a gold line for the tinsel
+    const lines = look.drawn === 'stripes'
+      ? [['#2F4FA8', -T * 0.3, T * 0.36], ['#F4F1EA', 0, T * 0.3], ['#D6283B', T * 0.3, T * 0.36]]
+      : [['#E8B83A', 0, T * 0.6]];
+    for (const [col, dy, w] of lines) {
+      c.strokeStyle = col;
+      c.lineWidth = w;
+      c.beginPath();
+      for (let x = -2; x <= env.W + 2; x += 2) { if (x > -2) c.lineTo(x, yAt(x) + dy); else c.moveTo(x, yAt(x) + dy); }
+      c.stroke();
+    }
   }
-  for (const [greens, per, len] of (band ? [] : [[['#08301A', '#0B3A1B', '#0E4A22'], 3, [4, 7.5]],
+  for (const [greens, per, len] of (band || look.drawn !== 'needles' ? [] : [[['#08301A', '#0B3A1B', '#0E4A22'], 3, [4, 7.5]],
                                     [['#14602B', '#1B7A35', '#16692F'], 2, [3.5, 6.5]],
                                     [['#2E9B4C', '#3DB25A'], 1, [3, 5]]])) {
     for (let x = -6; x <= env.W + 6; x += 1.5) {
@@ -436,7 +460,7 @@ function garlandStrip(env, sw) {
       }
     }
   }
-  for (let x = 14 + r() * 20; !band && x < env.W; x += 34 + r() * 26) {
+  for (let x = 14 + r() * 20; !band && look.drawn === 'needles' && x < env.W; x += 34 + r() * 26) {
     for (let k = 0; k < 3; k++) {
       c.fillStyle = k ? '#C8102E' : '#8E0B21';
       c.beginPath();
@@ -444,30 +468,34 @@ function garlandStrip(env, sw) {
       c.fill();
     }
   }
-  const bw = clamp((env.room || 21) * 0.6, 12, 18);
-  for (let i = 0; i <= sw.n; i++) {
+  const bw = look.hook ? look.hookW(env.room || 21) : 0;
+  for (let i = 0; look.hook && i <= sw.n; i++) {
     c.save();
     c.translate(i * sw.w, pad - 1);
-    if (!paintBow(c, bw)) bow(c, 0, 0);
+    if (look.hook === 'bow') { if (!paintBow(c, bw)) bow(c, 0, 0); } else paintFan(c, bw);
     c.restore();
   }
-  return { canvas: cv, H, pad, key: stripKey(env, sw) };
+  return { canvas: cv, H, pad, key: stripKey(env, sw, look) };
 }
 
 // the strip is drawn again when the screen changes and once the pictures load
-function stripKey(env, sw) {
-  return env.W + 'x' + env.top + 'x' + sw.depth + 'x' + (env.room || 21) + (painted('garland') ? 'g' : '') + (painted('bow') ? 'b' : '');
+function stripKey(env, sw, look = GARLANDS.christmas) {
+  return env.W + 'x' + env.top + 'x' + sw.depth + 'x' + (env.room || 21) + look.band
+    + (painted(look.band) ? 'g' : '') + (look.hook && painted(look.hook) ? 'b' : '');
 }
-function lights(env, colors) {
+// opts.look: what the lights hang from (GARLANDS); opts.bulbs: the painted bulb
+// for each colour (the pictures are six bulbs: red, green, yellow, blue,
+// orange, white), by default the six in that order
+function lights(env, colors, opts = {}) {
   let t = 0, strip = null;
-  // the pictures are these six bulbs, in this order
-  const painted = colors.length === 6;
+  const look = GARLANDS[opts.look || 'christmas'];
+  const bulbs = opts.bulbs || (colors.length === 6 ? [0, 1, 2, 3, 4, 5] : null);
   return {
     step(dt) { t += dt; },
     draw(ctx) {
       const sw = swag(env);
-      const key = stripKey(env, sw);
-      if (!strip || strip.key !== key) strip = garlandStrip(env, sw) || { key };
+      const key = stripKey(env, sw, look);
+      if (!strip || strip.key !== key) strip = garlandStrip(env, sw, look) || { key };
       if (strip.canvas) {
         ctx.globalAlpha = 1;
         ctx.drawImage(strip.canvas, 0, sw.y0 - strip.pad, env.W, strip.H);
@@ -490,11 +518,11 @@ function lights(env, colors) {
           const c = colors[i % colors.length];
           const tw = chase ? (Math.floor(t * 4) % 3 === i % 3 ? 1 : 0.25) : 0.6 + 0.4 * Math.sin(t * 2.1 + i * 1.9);
           glow(ctx, x, y + h * 0.68, h * 1.05, c, 0.8 * tw);
-          if (painted) {
+          if (bulbs) {
             ctx.globalAlpha = 0.75 + 0.25 * tw;
             ctx.save();
             ctx.translate(x, y - h * 0.06);
-            const done = paintBulb(ctx, i % 6, h);
+            const done = paintBulb(ctx, bulbs[i % colors.length], h);
             ctx.restore();
             if (done) continue;
           }
@@ -658,6 +686,10 @@ function snowPile(env) {
     rest(p) { rest.push({ x: p.x, s: Math.min(p.s, 7.5), color: p.color, seed: p.extra, life: 1, tw: rnd(0, TAU) }); if (rest.length > 280) rest.shift(); },
     resting: () => rest.length,
     depth: () => cols.reduce((m, v) => Math.max(m, v), 0),
+    // 3.9.18, for the snowman: how deep it is, 0 to 1 of the depth it melts
+    // at, and whether it's melting now
+    fill: () => cols.reduce((m, v) => Math.max(m, v), 0) / limit(),
+    melting: () => melting,
     step(dt) {
       ensure();
       for (const f of rest) { f.life -= dt * (melting ? 0.6 : 1 / 26); f.tw += dt * 3; }
@@ -892,6 +924,163 @@ function fireworks(env, colors) {
 // on the footer (turkey, bunny) or across the sky (sleigh, witch, gulls); the
 // first one shows up soon after the page opens
 // lead: how far ahead of its middle a visitor reaches (the sleigh's reindeer)
+// New Year (3.9.18): tinsel along the arches, glinting here and there, and the
+// disco ball turning on the middle hook
+function tinsel(env) {
+  let t = 0, strip = null;
+  const look = GARLANDS.tinsel;
+  const glints = Array.from({ length: 24 }, () => ({ u: Math.random(), ph: rnd(0, TAU), sp: rnd(1.2, 2.6) }));
+  return {
+    step(dt) { t += dt; },
+    draw(ctx) {
+      const sw = swag(env);
+      const key = stripKey(env, sw, look);
+      if (!strip || strip.key !== key) strip = garlandStrip(env, sw, look) || { key };
+      if (strip.canvas) {
+        ctx.globalAlpha = 1;
+        ctx.drawImage(strip.canvas, 0, sw.y0 - strip.pad, env.W, strip.H);
+      }
+      ctx.fillStyle = '#FFF7D6';
+      for (const g of glints) {
+        const a = Math.max(0, Math.sin(t * g.sp + g.ph)) ** 8;
+        if (a < 0.05) continue;
+        const x = g.u * env.W;
+        ctx.globalAlpha = a;
+        ctx.save();
+        ctx.translate(x, sw.y(x));
+        star(ctx, 1.6 + 2.6 * a, 4, 0.22);
+        ctx.restore();
+      }
+      // the disco ball, swaying a little on the middle hook; as it turns, a
+      // few of its mirrors catch the light, crossing its face
+      const h = clamp((env.room || 21) * 1.4, 24, 40);
+      ctx.save();
+      ctx.translate(Math.round(sw.n / 2) * sw.w, sw.y0 + 1);
+      ctx.rotate(Math.sin(t * 0.9) * 0.05);
+      ctx.globalAlpha = 1;
+      if (paintDiscoBall(ctx, h)) {
+        const r = h * 0.36, cy = h * 0.6;
+        for (let k = 0; k < 6; k++) {
+          const ang = t * 0.7 + (k * TAU) / 6;
+          const face = Math.cos(ang);
+          if (face <= 0.15) continue;
+          ctx.globalAlpha = 0.9 * face;
+          ctx.save();
+          ctx.translate(Math.sin(ang) * r * 0.85, cy + ((k % 3) - 1) * r * 0.45);
+          star(ctx, 1.2 + 2 * face, 4, 0.25);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+// Christmas's snowman (3.9.18). The snow piles up with nobody about; when the
+// bank is most of the way to melting, he's built on it: the big ball rolls in,
+// the middle one and the small one roll up and hop on, his buttons and face
+// show, then his arms, scarf, nose and hat. When the bank melts he melts with
+// it, into a puddle with his hat, scarf and nose in it, which goes with the
+// last of the snow; the next bank gets a new one. Drawn once his pictures have
+// loaded (until then he's built and melts unseen).
+// build: how deep the bank is when he's built, of the depth it melts at; at
+// 0.85 that's 19 s to well over a minute before the melt, he takes 9.4 s
+const SNOWMAN = { build: 0.85, base: 2.6, mid: 2.2, head: 2, dress: 2.6, melt: 3.5, puddle: 7 };
+const SNOWMAN_BUILT = SNOWMAN.base + SNOWMAN.mid + SNOWMAN.head + SNOWMAN.dress;
+function snowman(env, pile) {
+  let phase = 'wait', t = 0, x = 0;
+  const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+  const sizes = () => { const d0 = clamp(env.W * 0.1, 30, 46); return [d0, d0 * 0.76, d0 * 0.58]; };
+  // a ball rolling in from the left edge to `to`, then hopping up onto `top`
+  const rollIn = (u, d, to, ground, top) => {
+    const roll = ease(u / 0.7), hop = ease((u - 0.7) / 0.3);
+    const rx = -d + (to - d * 1.05 - -d) * roll;
+    if (u < 0.7 || top == null) return { x: rx, y: ground - d / 2 - Math.abs(Math.sin(rx / (d * 0.5))) * 1.2 };
+    return { x: rx + (to - rx) * hop, y: (ground - d / 2) + (top - (ground - d / 2)) * hop - Math.sin(Math.PI * hop) * d * 0.7 };
+  };
+  return {
+    phase: () => phase,
+    step(dt) {
+      t += dt;
+      if (phase === 'wait') {
+        if (!pile.melting() && pile.fill() >= SNOWMAN.build) { phase = 'build'; t = 0; x = clamp(env.W * 0.2, 56, 170); }
+      } else if (phase === 'build' || phase === 'stand') {
+        if (pile.melting()) { phase = 'melt'; t = 0; } else if (phase === 'build' && t >= SNOWMAN_BUILT) { phase = 'stand'; t = 0; }
+      } else if (phase === 'melt') {
+        if (t >= SNOWMAN.melt) { phase = 'puddle'; t = 0; }
+      } else if (phase === 'puddle' && t >= SNOWMAN.puddle) {
+        phase = 'wait'; t = 0;
+      }
+    },
+    draw(ctx) {
+      if (phase === 'wait') return;
+      const [d0, d1, d2] = sizes();
+      const ground = pile.base() - pile.level(x);
+      const baseC = ground - d0 * 0.46, midC = baseC - d0 * 0.42 - d1 * 0.4, headC = midC - d1 * 0.4 - d2 * 0.4;
+      const u = phase === 'build' ? t : SNOWMAN_BUILT;
+      const melt = phase === 'melt' ? ease(t / SNOWMAN.melt) : phase === 'puddle' ? 1 : 0;
+      ctx.save();
+      // melting: he slumps into the snow and fades as the puddle comes up
+      if (melt > 0) {
+        ctx.globalAlpha = 1 - melt;
+        ctx.translate(x, ground);
+        ctx.scale(1 + melt * 0.35, 1 - melt * 0.8);
+        ctx.translate(-x, -ground);
+      }
+      if (melt < 1) {
+        const a0 = ctx.globalAlpha;
+        // the big ball
+        const b = u < SNOWMAN.base ? rollIn(u / SNOWMAN.base, d0, x + d0 * 1.05, ground, null) : { x, y: baseC };
+        ctx.save(); ctx.translate(b.x, b.y); paintSnowball(ctx, 0, d0); ctx.restore();
+        // the middle one, then the small one
+        const t1 = u - SNOWMAN.base, t2 = t1 - SNOWMAN.mid, t3 = t2 - SNOWMAN.head;
+        if (t1 > 0) {
+          const m = t1 < SNOWMAN.mid ? rollIn(t1 / SNOWMAN.mid, d1, x, ground, midC) : { x, y: midC };
+          ctx.save(); ctx.translate(m.x, m.y); paintSnowball(ctx, 1, d1);
+          // his buttons show once he's dressed
+          if (t3 > 0) { ctx.globalAlpha = a0 * ease(t3 / 0.5); paintSnowball(ctx, 4, d1); ctx.globalAlpha = a0; }
+          ctx.restore();
+        }
+        // arms first, behind his scarf
+        if (t3 > 0.5) {
+          const k = ease((t3 - 0.5) / 0.5);
+          ctx.save(); ctx.translate(x - d1 * 0.4, midC - d1 * 0.08); ctx.scale(k, k); paintSnowPart(ctx, 3, d1 * 0.95, 0.93, 0.88); ctx.restore();
+          ctx.save(); ctx.translate(x + d1 * 0.4, midC - d1 * 0.08); ctx.scale(k, k); paintSnowPart(ctx, 4, d1 * 0.95, 0.07, 0.88); ctx.restore();
+        }
+        if (t2 > 0) {
+          const h = t2 < SNOWMAN.head ? rollIn(t2 / SNOWMAN.head, d2, x, ground, headC) : { x, y: headC };
+          ctx.save(); ctx.translate(h.x, h.y); paintSnowball(ctx, 2, d2);
+          if (t3 > 0) { ctx.globalAlpha = a0 * ease(t3 / 0.5); paintSnowball(ctx, 3, d2); ctx.globalAlpha = a0; }
+          ctx.restore();
+        }
+        if (t3 > 1) {
+          ctx.globalAlpha = a0 * ease((t3 - 1) / 0.4);
+          ctx.save(); ctx.translate(x, midC - d1 * 0.36); paintSnowPart(ctx, 1, d1 * 0.92, 0.5, 0.2); ctx.restore();
+          ctx.globalAlpha = a0;
+        }
+        if (t3 > 1.5) {
+          const k = ease((t3 - 1.5) / 0.4);
+          ctx.save(); ctx.translate(x + d2 * 0.02, headC + d2 * 0.04); ctx.scale(k, k); paintSnowPart(ctx, 2, d2 * 0.55, 0.1, 0.5); ctx.restore();
+        }
+        if (t3 > 1.9) {
+          // the hat drops on
+          const k = ease((t3 - 1.9) / 0.6);
+          ctx.save(); ctx.translate(x + d2 * 0.04, headC - d2 * 0.34 - (1 - k) * d2 * 1.4); ctx.globalAlpha = a0 * Math.min(1, k * 2);
+          paintSnowPart(ctx, 0, d2 * 1.05, 0.48, 0.92); ctx.restore();
+          ctx.globalAlpha = a0;
+        }
+      }
+      ctx.restore();
+      if (melt > 0) {
+        ctx.globalAlpha = phase === 'puddle' ? 1 - ease(t / SNOWMAN.puddle) : ease(melt * 1.4);
+        ctx.save(); ctx.translate(x, ground + 2); paintSnowPart(ctx, 5, d0 * 1.9, 0.5, 0.85); ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
 function visitor(env, { every, speed, ground, draw, size, firstIn = 2.5, yBand = [0.12, 0.3], lead = 1.2 }) {
   let v = null, wait = firstIn;
   const start = () => {
@@ -2059,7 +2248,7 @@ export const SCENES = {
     const pile = heap(env, { max: 34, most: 1100, bump: 0.5, spread: 0.7,
                              draw: (ctx, it) => { ctx.fillStyle = it.color; ctx.fillRect(-it.s * 0.4, -it.s * 0.15, it.s * 0.8, it.s * 0.3); } });
     return scene(
-      garland(env, 'streamers', ['#FFD447', '#E6E9F0', '#FF7AC8', '#7AB8FF']),
+      tinsel(env),
       fireworks(env, env.colors),
       drifting(env, { area: 9000, min: 18, max: 80, size: [6, 10], speed: [30, 60], sway: [10, 30], spin: 3, alpha: [0.75, 0.95],
                       shape: confettiShape, floor: pile.level, onLand: (p) => pile.add(p) }),
@@ -2129,12 +2318,15 @@ export const SCENES = {
   july4(env) {
     const stars = heap(env, { max: 34, most: 800, bump: 0.9, spread: 0.8, draw: (ctx, it) => { ctx.fillStyle = it.color; star(ctx, it.s / 2); } });
     return scene(
-      garland(env, 'pennants', ['#FF3341', '#FFFFFF', '#3B7BFF']),
+      lights(env, ['#FF3B3B', '#FFFFFF', '#4DA6FF'], { look: 'bunting', bulbs: [0, 5, 3] }),
       fireworks(env, env.colors),
       drifting(env, { area: 26000, min: 8, max: 30, size: [6, 11], speed: [26, 50], sway: [8, 20], colors: ['#FF3341', '#FFFFFF', '#3B7BFF'],
                       spin: 2, alpha: [0.6, 0.9], shape: (ctx, p) => { ctx.fillStyle = p.color; star(ctx, p.s / 2); },
                       floor: stars.level, onLand: (p) => stars.add(p) }),
       stars,
+      // the bald eagle, wings beating slowly; with its painted picture only
+      visitor(env, { every: [24, 38], speed: 80, ground: false, size: () => rnd(44, 54), firstIn: 4, yBand: [0.1, 0.24],
+                     draw: (ctx, s, t) => { paintEagle(ctx, s * 1.5, Math.sin(t * 5)); } }),
     );
   },
   laborday(env) {
@@ -2179,6 +2371,7 @@ export const SCENES = {
                       base: pile.base, floor: pile.level,
                       onLand: (p) => { pile.add(p.x, Math.min(2, p.s * 0.37), p.s * 4); pile.rest(p); } }),
       pile,
+      snowman(env, pile),
     );
   },
   beach(env) {
@@ -2230,12 +2423,14 @@ export const SCENES = {
   },
   pizzaday(env) {
     const coinDown = (ctx, it) => { ctx.rotate(-it.rot + Math.PI / 2 + (it.extra - 0.5) * 0.5); btcCoin(ctx, it.s, 0.42); };
+    // one piece in twelve is a whole pizza (3.9.18)
+    const pizza = (ctx, s, seed) => (seed > 11 / 12 ? paintPizza(ctx, s * 1.2) : paintSlice(ctx, s, seed * 12 / 11)) || pizzaSlice(ctx, s);
     const pile = heap(env, { max: 38, most: 380, bump: 0.34, spread: 0.8,
-                             draw: (ctx, it) => paintSlice(ctx, it.s, it.extra) || pizzaSlice(ctx, it.s) });
+                             draw: (ctx, it) => pizza(ctx, it.s, it.extra) });
     return scene(
       garland(env, 'pennants', ['#F7931A', '#FFFFFF', '#E2412B']),
       drifting(env, { area: 22000, min: 8, max: 30, size: [16, 24], speed: [18, 40], sway: [8, 22],
-                      spin: 1.1, alpha: [0.85, 1], shape: (ctx, p) => paintSlice(ctx, p.s, p.extra) || pizzaSlice(ctx, p.s),
+                      spin: 1.1, alpha: [0.85, 1], shape: (ctx, p) => pizza(ctx, p.s, p.extra),
                       floor: pile.level, onLand: (p) => pile.add(p) }),
       drifting(env, { area: 60000, min: 3, max: 14, size: [11, 15], speed: [40, 70], sway: [4, 10],
                       spin: 0, alpha: [0.9, 1], shape: (ctx, p) => btcCoin(ctx, p.s, Math.cos(p.phase * 4)),
@@ -2274,7 +2469,9 @@ export const SCENES = {
 
 // The painted pictures each scene uses (holiday-sprites.js)
 const PAINTED = {
-  christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer', 'garland', 'bow'],
+  christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer', 'garland', 'bow', 'snowballs', 'snowparts'],
+  july4: ['bunting', 'fan', 'bulbs', 'eagle'],
+  newyear: ['tinsel', 'discoball'],
   thanksgiving: ['leaves', 'turkey'],
   halloween: ['pumpkins', 'bat', 'spider', 'witch'],
   easter: ['eggs', 'flowers', 'bunny'],
@@ -2284,7 +2481,7 @@ const PAINTED = {
   tropical: ['palms', 'hibiscus'],
   beach: ['ball', 'starfish', 'shells', 'gull'],
   lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lion'],
-  pizzaday: ['slices', 'pizzaguy'],
+  pizzaday: ['slices', 'pizzaguy', 'pizzabox'],
   diwali: ['diyas', 'rangoli', 'toran'],
   muertos: ['picado', 'marigolds', 'candles', 'skulls'],
 };

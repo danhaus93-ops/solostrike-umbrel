@@ -66,6 +66,9 @@ every holiday look; picking one shows it in this tab under a bar in the header,
 without changing the saved theme. ‹ and › step through the looks,
 fast-forward stays on between them, a new tab has no preview, and Stop (or
 picking a theme) ends it.
+
+And the painted art of 3.9.18: at Christmas, a tree with presents fills the room
+at the bottom of the Firepower card (and no other look has one).
 """
 import argparse
 import functools
@@ -656,12 +659,21 @@ def main():
                 check('  inside the sticky header, on screen', all(hb), hb)
                 pg.wait_for_timeout(1200)
                 check('  with its snow', pg.evaluate(painted) > 50)
+                # 3.9.18: a tree with presents in the room at the bottom of the Firepower card
+                tree = pg.evaluate("(() => { const t = document.querySelector('[data-card-tree]'); if (!t) return null;"
+                                   " const card = t.closest('.ss-card-chrome'); const r = t.getBoundingClientRect(), c = card && card.getBoundingClientRect();"
+                                   " return { inFirepower: !!card && /firepower/i.test(card.textContent), inside: !!c && r.left >= c.left && r.right <= c.right && r.bottom <= c.bottom,"
+                                   " h: r.height, taps: getComputedStyle(t.parentElement).pointerEvents,"
+                                   " loaded: [...t.querySelectorAll('div')].filter((d) => /holiday\\/(tree|presents)\\.webp/.test(d.style.backgroundImage)).length }; })()")
+                check('  a tree with presents in the Firepower card, inside it', bool(tree) and tree['inFirepower'] and tree['inside'] and tree['h'] >= 64, tree)
+                check('  the tree and all seven presents drawn, never catching a tap', bool(tree) and tree['loaded'] == 8 and tree['taps'] == 'none', tree)
                 bar.get_by_role('button', name=re.compile('Fast-forward')).click()
                 check('fast-forward turns on', bar.get_by_role('button', name=re.compile('Fast-forward')).get_attribute('aria-pressed') == 'true')
                 with pg.expect_navigation():
                     bar.get_by_role('button', name='Next look').click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 check('› goes to the next look (Beach Day)', theme() == 'beach', theme())
+                check('  which has no tree in the Firepower card', pg.locator('[data-card-tree]').count() == 0)
                 check('  and fast-forward stays on', pg.locator('[data-holiday-preview]').get_by_role('button', name=re.compile('Fast-forward')).get_attribute('aria-pressed') == 'true')
                 with pg.expect_navigation():
                     pg.locator('[data-holiday-preview]').get_by_role('button', name='Previous look').click()

@@ -19,6 +19,7 @@ import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY
 import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
 import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
+import { SHEETS as HOLIDAY_SHEETS } from './holiday-sheets.js';
 import DesktopPages from './components/DesktopPages.jsx';
 import CashSplash from './components/CashSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
@@ -2619,7 +2620,62 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
   );
 }
 
-function HashrateChart({ history, week, current, averages, compact = false }) {
+// ── 3.9.18: the Christmas tree in the Firepower card ──────────────────────────
+// Cell i of a holiday sprite sheet (holiday-sheets.js) as a CSS background, k
+// times its size in the sheet
+function sheetCell(name, i, k) {
+  const m = HOLIDAY_SHEETS[name];
+  const r = m.r[i];
+  const W = Math.max(...m.r.map((c) => c[0] + c[2])), H = Math.max(...m.r.map((c) => c[1] + c[3]));
+  return {
+    width: r[2] * k, height: r[3] * k, backgroundImage: `url(/holiday/${name}.webp?v=${m.v})`, backgroundRepeat: 'no-repeat',
+    backgroundSize: `${W * k}px ${H * k}px`, backgroundPosition: `${-r[0] * k}px ${-r[1] * k}px`,
+  };
+}
+// Where the presents go around the tree, as fractions of the tree's height:
+// [present, x from the trunk, size], three to the left and four to the right
+export const TREE_PRESENTS = [[1, -0.62, 0.24], [3, -0.4, 0.3], [2, -0.2, 0.21], [6, 0.12, 0.2], [5, 0.3, 0.3], [0, 0.52, 0.24], [4, 0.72, 0.2]];
+// At Christmas the room at the bottom of the Firepower card, below its
+// averages, has a tree with presents under it (Gavin: "The first card
+// firepower has room at the bottom"). It takes the card's spare height, and
+// shows only when there's room for a tree at least 64 px tall, with the
+// decorations on; never in the way of a tap.
+function CardTree({ on }) {
+  const ref = useRef(null);
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver((es) => { for (const e of es) setRoom(Math.floor(e.contentRect.height)); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [on]);
+  const h = Math.min(150, room - 12);
+  const tree = HOLIDAY_SHEETS.tree, pr = HOLIDAY_SHEETS.presents;
+  const show = on && tree && pr && h >= 64;
+  return (
+    <div ref={ref} aria-hidden="true" style={{ flex: 1, minHeight: 0, position: 'relative', pointerEvents: 'none' }}>
+      {show && (() => {
+        const k = h / tree.r[0][3];
+        const tw = tree.r[0][2] * k;
+        return (
+          <div data-card-tree="" style={{ position: 'absolute', left: '50%', bottom: 6, width: tw, height: h, transform: 'translateX(-50%)' }}>
+            <div style={{ position: 'absolute', left: tw / 2 - h * 0.09, top: -h * 0.02, width: h * 0.18, height: h * 0.18, borderRadius: '50%',
+                          background: 'radial-gradient(circle, rgba(255,226,120,0.85) 0%, rgba(255,200,60,0.25) 45%, rgba(255,200,60,0) 70%)',
+                          animation: 'pulse 2.4s ease-in-out infinite' }}/>
+            <div style={{ ...sheetCell('tree', 0, k), position: 'absolute', left: 0, bottom: 0 }}/>
+            {TREE_PRESENTS.map(([i, dx, sz]) => {
+              const c = pr.r[i], pk = (h * sz) / Math.max(c[2], c[3]);
+              return <div key={i} style={{ ...sheetCell('presents', i, pk), position: 'absolute', left: tw / 2 + dx * h - (c[2] * pk) / 2, bottom: -2 }}/>;
+            })}
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+
+function HashrateChart({ history, week, current, averages, compact = false, tree = false }) {
   // iter27b: range now controlled by clicking labels inside the
   // HashrateAverages strip below the chart. Default = 1h.
   const [range, setRange] = useState('1h');
@@ -2732,7 +2788,7 @@ function HashrateChart({ history, week, current, averages, compact = false }) {
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       {inner}
-      <div style={{flex:1,minHeight:0}}/>
+      <CardTree on={tree}/>
     </div>
   );
 }
@@ -17417,6 +17473,7 @@ export default function App() {
       week={poolState?.hashrate?.week}
       current={poolState?.hashrate?.current||0}
       averages={poolState?.hashrate?.averages}
+      tree={holidayDecor?.decor === 'christmas'}
     />,
     strikevel: <StrikeVelocityChart
       spsHistory={poolState?.shares?.spsHistory}

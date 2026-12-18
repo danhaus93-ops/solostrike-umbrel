@@ -602,7 +602,9 @@ test('scenes draw their painted pictures once loaded, and the drawn ones before'
                  stpatricks: ['leprechaun', 'shamrocks', 'coins'], valentines: ['hearts'], memorial: ['poppies'],
                  tropical: ['palms', 'hibiscus'], beach: ['ball', 'starfish', 'shells', 'gull'],
                  lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lion'], diwali: ['diyas', 'rangoli', 'toran'],
-                 muertos: ['picado', 'marigolds', 'candles', 'skulls'] };
+                 muertos: ['picado', 'marigolds', 'candles', 'skulls'],
+                 // 3.9.18
+                 july4: ['bulbs', 'eagle'], newyear: ['discoball'], pizzaday: ['slices', 'pizzaguy'] };
   // no pictures here (as on a page where they can't load): only drawn art
   for (const id of Object.keys(want)) assert.equal(run(id).length, 0, id + ' draws without pictures');
   // pictures that load at once
@@ -758,4 +760,72 @@ test('the preview\'s words are in every language', () => {
   for (const [lang, d] of Object.entries(dict)) {
     for (const k of want) assert.ok(typeof d[k] === 'string' && d[k].trim(), `${lang}: ${k}`);
   }
+});
+
+// ── 3.9.18: the new painted art ──────────────────────────────────────
+
+test('the new pictures are cut: Pizza Day, July 4th, New Year, the snowman, the tree', () => {
+  const cells = { slices: 6, pizzaguy: 2, pizzabox: 2, bunting: 1, fan: 1, eagle: 2, tinsel: 1, discoball: 1,
+                  snowballs: 5, snowparts: 6, tree: 1, presents: 7 };
+  for (const [name, n] of Object.entries(cells)) {
+    assert.ok(SHEETS[name], name + ' is listed');
+    assert.equal(SHEETS[name].r.length, n, `${name}: ${n} pictures`);
+  }
+  const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
+  for (const [id, names] of Object.entries({ christmas: ['snowballs', 'snowparts'], july4: ['bunting', 'fan', 'bulbs', 'eagle'],
+                                             newyear: ['tinsel', 'discoball'], pizzaday: ['slices', 'pizzaguy', 'pizzabox'] })) {
+    const line = decor.split('\n').find((l) => l.startsWith(`  ${id}: [`) && l.includes("'"));
+    for (const n of names) assert.ok(line && line.includes(`'${n}'`), `${id} loads its ${n} with the scene`);
+  }
+});
+
+test('July 4th hangs bunting with fans and red, white and blue lights; New Year, tinsel and a disco ball', () => {
+  const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
+  const july4 = decor.slice(decor.indexOf('  july4(env) {'), decor.indexOf('  laborday(env) {'));
+  // the bulbs sheet is the six lights in this order: red, green, yellow, blue, orange, white
+  assert.ok(july4.includes("lights(env, ['#FF3B3B', '#FFFFFF', '#4DA6FF'], { look: 'bunting', bulbs: [0, 5, 3] })"), 'red, white and blue bulbs on the bunting');
+  assert.ok(!july4.includes("'pennants'"), 'no drawn pennants');
+  const ny = decor.slice(decor.indexOf('  newyear(env) {'), decor.indexOf('  valentines(env) {'));
+  assert.ok(ny.includes('tinsel(env)') && !ny.includes("'streamers'"), 'tinsel, not drawn streamers');
+  assert.ok(/bunting: \{ band: 'bunting'[^}]*hook: 'fan'/.test(decor), 'a fan on each of the bunting\'s hooks');
+  assert.ok(/christmas: \{ band: 'garland'[^}]*hook: 'bow'/.test(decor), 'Christmas keeps its garland and bows');
+});
+
+test('the snowman is built on the bank just before it melts, and melts with it', () => withSeed(0x5170, () => {
+  const h = HOLIDAY_THEMES.christmas.holiday;
+  for (const [W, H, ground] of [[390, 844, 806], [390, 664, 620], [1440, 900, 860]]) {
+    const scene = SCENES.christmas({ W, H, top: 118, room: 24, ground, colors: h.colors });
+    const pile = scene.layers.find((l) => typeof l.fill === 'function');
+    const man = scene.layers.find((l) => typeof l.phase === 'function');
+    assert.ok(pile && man, 'a bank and a snowman');
+    const seen = [];
+    let t = 0, prev = 'wait', builtAt = null;
+    while (t < 1500 && seen.filter((p) => p.phase === 'wait').length < 2) {
+      scene.step(1 / 30); t += 1 / 30;
+      const p = man.phase();
+      if (p !== prev) {
+        seen.push({ phase: p, t, fill: pile.fill(), melting: pile.melting() });
+        if (p === 'build') { assert.ok(pile.fill() >= 0.85 && !pile.melting(), `${W}x${H}: built once the bank is deep (${pile.fill().toFixed(2)})`); builtAt = t; }
+        if (p === 'stand') assert.ok(!pile.melting(), `${W}x${H}: finished before the melt`);
+        if (p === 'melt') { assert.ok(pile.melting(), `${W}x${H}: melts when the bank does`); assert.ok(t - builtAt >= 9.4, 'once he\'s finished'); }
+        prev = p;
+      }
+    }
+    assert.deepEqual(seen.map((s) => s.phase).slice(0, 5), ['build', 'stand', 'melt', 'puddle', 'wait'], `${W}x${H}: ${JSON.stringify(seen.map((s) => s.phase))}`);
+    const stand = seen[2].t - seen[1].t;
+    assert.ok(stand > 3 && stand < 120, `${W}x${H}: stands ${stand.toFixed(0)} s before melting, not minutes`);
+    assert.ok(seen[4].t - seen[2].t <= 11, 'gone with the last of the snow');
+  }
+}));
+
+test('the snowman draws nothing until his pictures load, and keeps to the screen', () => {
+  const h = HOLIDAY_THEMES.christmas.holiday;
+  const env = { W: 390, H: 844, top: 118, room: 24, ground: 806, colors: h.colors };
+  const scene = withSeed(7, () => SCENES.christmas(env));
+  const man = scene.layers.find((l) => typeof l.phase === 'function');
+  withSeed(8, () => { let n = 0; while (man.phase() !== 'stand' && n++ < 30 * 600) scene.step(1 / 30); });
+  assert.equal(man.phase(), 'stand');
+  const ctx = placingCtx();
+  man.draw(ctx);
+  assert.equal(ctx.out.images.length, 0, 'no pictures: nothing drawn (no drawn stand-in)');
 });

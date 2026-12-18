@@ -211,23 +211,54 @@ export function paintGull(ctx, w, flap) {
 export function paintBow(ctx, w) {
   return piece(ctx, 'bow', 0, w, 0.5, 0.3);
 }
+
+// ── 3.9.18 ───────────────────────────────────────────────────────────────
+// July 4th: the bunting fan on the bunting's hook, w wide, its top on the origin
+export function paintFan(ctx, w) {
+  return piece(ctx, 'fan', 0, w, 0.5, 0.06);
+}
+// the bald eagle, w wide, flying right: wings up while flap > 0
+export function paintEagle(ctx, w, flap) {
+  return piece(ctx, 'eagle', flap > 0 ? 0 : 1, w);
+}
+// New Year's disco ball, h tall, hanging from the origin by its loop
+export function paintDiscoBall(ctx, h) {
+  return piece(ctx, 'discoball', 0, h, 0.5, 0);
+}
+// Bitcoin Pizza Day: now and then a whole pizza falls with the slices
+export function paintPizza(ctx, s) {
+  return piece(ctx, 'pizzabox', 1, s);
+}
+// Christmas: the snowman's balls, d across, centred on the origin: 0 the big
+// one, 1 the middle, 2 the small, 3 his head (with his face), 4 his middle
+// (with its buttons)
+export function paintSnowball(ctx, i, d) {
+  return piece(ctx, 'snowballs', i, d);
+}
+// and his things, size on their longer side, (ax, ay) of each on the origin:
+// 0 the hat, 1 the scarf, 2 the carrot, 3 his left arm, 4 his right arm,
+// 5 the puddle he melts into, with his hat, scarf and nose in it
+export function paintSnowPart(ctx, i, size, ax = 0.5, ay = 0.5) {
+  return piece(ctx, 'snowparts', i, size, ax, ay);
+}
 // Diwali's marigold string, w wide, hanging from the origin at its middle
 export function paintToran(ctx, w) {
   return piece(ctx, 'toran', 0, w, 0.5, 0.08);
 }
-// The Christmas garland, straightened: its swag between the shoulders (the
-// tails hang lower and are left out), cut column by column along its own
-// middle line into a straight band, T px high. Built once per size; null until
-// the picture has loaded, or where a canvas can't be read back.
+// A garland picture straightened: its swag between the shoulders (the tails
+// hang lower and are left out), cut column by column along its own middle line
+// into a straight band, T px high. The Christmas garland, and since 3.9.18 July
+// 4th's bunting and New Year's tinsel. Built once per size; null until the
+// picture has loaded, or where a canvas can't be read back.
 const bands = new Map();
-export function garlandBand(T, dpr = 1) {
-  const sp = sheet('garland');
+export function garlandBand(T, dpr = 1, name = 'garland') {
+  const sp = sheet(name);
   if (!sp || typeof document === 'undefined') return null;
-  const key = T + 'x' + dpr;
+  const key = name + ':' + T + 'x' + dpr;
   if (bands.has(key)) return bands.get(key);
   let band = null;
   try {
-    const r = SHEETS.garland.r[0], W = r[2], H = r[3];
+    const r = SHEETS[name].r[0], W = r[2], H = r[3];
     const src = document.createElement('canvas');
     src.width = W;
     src.height = H;
