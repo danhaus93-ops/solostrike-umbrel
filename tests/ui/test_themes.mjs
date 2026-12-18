@@ -341,6 +341,35 @@ test('the decorations are drawn at the size of the screen they are on', () => {
   }
 });
 
+test('on the desktop pages, the lights hang from the top bar, not the hidden mobile header', () => {
+  const was = { window: globalThis.window, document: globalThis.document };
+  const listeners = () => ({ addEventListener() {}, removeEventListener() {} });
+  const rect = (top, height) => ({ getBoundingClientRect: () => ({ top, bottom: top + height, height }) });
+  const els = { '.ssdesk .apphead': rect(0, 56), '.ss-app-header': rect(0, 0) };
+  globalThis.window = { innerWidth: 1440, innerHeight: 900, devicePixelRatio: 2, ...listeners() };
+  globalThis.document = { hidden: false, querySelector: (sel) => els[sel] || null, querySelectorAll: () => [rect(870, 30)], ...listeners() };
+  let frame = null;
+  globalThis.requestAnimationFrame = (f) => { frame = f; return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    const ctx = placingCtx();
+    let lowest = -Infinity;
+    const ellipse = ctx.ellipse;
+    const canvas = { style: {}, getContext: () => new Proxy(ctx, { get: (t, k) => (k === 'ellipse'
+      ? (x, y, rx, ry) => { if (y < 300) lowest = Math.max(lowest, y + ry); ellipse(x, y, rx, ry); } : t[k]) }) };
+    const decor = createHolidayDecor(canvas, HOLIDAY_THEMES.christmas.holiday);
+    frame(1000);
+    frame(1040);
+    assert.ok(lowest > 56 && lowest <= 56 + 18, `bulbs end ${lowest.toFixed(1)} px down, under a 56 px top bar`);
+    decor.stop();
+  } finally {
+    globalThis.window = was.window;
+    globalThis.document = was.document;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  }
+});
+
 test('every look\'s background blocks come in two colours, red and green at Christmas', () => {
   for (const id of HOLIDAY_IDS) {
     const { bg, nonce } = HOLIDAY_THEMES[id];

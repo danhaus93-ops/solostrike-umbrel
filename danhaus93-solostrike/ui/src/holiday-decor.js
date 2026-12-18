@@ -1556,8 +1556,13 @@ const PAINTED = {
 function measure(env) {
   env.W = window.innerWidth;
   env.H = window.innerHeight;
-  const h = document.querySelector('.ss-app-header');
-  const top = h ? h.getBoundingClientRect().bottom : 0;
+  // the header on screen: the desktop pages' top bar, or the app's (with the
+  // ticker); one that's hidden measures 0 tall
+  let top = 0;
+  for (const sel of ['.ssdesk .apphead', '.ss-app-header', 'header']) {
+    const r = document.querySelector(sel)?.getBoundingClientRect();
+    if (r && r.height > 0 && r.bottom > 0) { top = r.bottom; break; }
+  }
   env.top = clamp(top, 0, env.H * 0.4);
   // the footer that's on screen (a hidden one measures 0 tall)
   env.ground = env.H;
