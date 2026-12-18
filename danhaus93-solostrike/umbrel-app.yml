@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.17"
+version: "3.9.18"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.18 — New painted holiday art
+
+
+  🎄 Christmas: a snowman is built on the snow bank just before it melts, and melts with it into a puddle, and the Firepower card has a tree with presents in the room below its averages.
+
+
+  🎆 New Year: gold tinsel at the top and a disco ball turning on it.
+
+
+  🎇 Fourth of July: red, white and blue bunting with fans and lights, and a bald eagle flying by.
+
+
+  🍕 Bitcoin Pizza Day: painted slices, now and then a whole pizza, and the delivery guy walking by.
+
+
+  Try any of them now in Settings → Themes → Holidays · Preview.
+
+
   v3.9.17 — Preview any holiday's look
 
 
