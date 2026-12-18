@@ -606,3 +606,140 @@ test('scenes draw their painted pictures once loaded, and the drawn ones before'
     })().finally(() => { delete globalThis.Image; });
   } catch (e) { delete globalThis.Image; throw e; }
 });
+
+// ── 3.9.17: Holidays · Preview ───────────────────────────────────────
+
+function session(initial = {}) {
+  const m = new Map(Object.entries(initial));
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), _m: m };
+}
+
+test('the preview lists every holiday look once, in the calendar\'s order, then the surprises', () => {
+  assert.deepEqual([...HOL.HOLIDAY_PREVIEW_ORDER].sort(), [...HOLIDAY_IDS].sort(), 'every look, and only looks');
+  assert.equal(new Set(HOL.HOLIDAY_PREVIEW_ORDER).size, HOL.HOLIDAY_PREVIEW_ORDER.length, 'none twice');
+  assert.equal(HOL.HOLIDAY_PREVIEW_ORDER[0], 'newyear');
+  assert.deepEqual(HOL.HOLIDAY_PREVIEW_ORDER.slice(-3), HOL.SURPRISE_POOL, 'the surprises last');
+  assert.equal(HOL.HOLIDAY_PREVIEW_ORDER.indexOf('christmas'), HOL.HOLIDAY_PREVIEW_ORDER.length - 4);
+});
+
+test('a preview is kept for this tab only, and only a real look', () => {
+  const was = globalThis.sessionStorage;
+  try {
+    globalThis.sessionStorage = session();
+    assert.equal(HOL.loadHolidayPreview(), null, 'none to start with');
+    HOL.saveHolidayPreview('christmas');
+    assert.equal(HOL.loadHolidayPreview(), 'christmas');
+    assert.equal(globalThis.localStorage.getItem(HOL.SS_HOLIDAY_PREVIEW), null, 'nothing saved for good');
+    HOL.saveHolidayFastForward(true);
+    assert.equal(HOL.loadHolidayFastForward(), true);
+    HOL.saveHolidayPreview(null);
+    assert.equal(HOL.loadHolidayPreview(), null, 'Stop ends it');
+    assert.equal(HOL.loadHolidayFastForward(), false, 'and its fast-forward');
+    globalThis.sessionStorage = session({ [HOL.SS_HOLIDAY_PREVIEW]: 'classic' });
+    assert.equal(HOL.loadHolidayPreview(), null, 'one of the other themes is no holiday look');
+    globalThis.sessionStorage = session({ [HOL.SS_HOLIDAY_PREVIEW]: '<img>' });
+    assert.equal(HOL.loadHolidayPreview(), null);
+    globalThis.sessionStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() {} };
+    assert.equal(HOL.loadHolidayPreview(), null, 'storage refused: no preview, no crash');
+    HOL.saveHolidayPreview('easter');
+  } finally {
+    globalThis.sessionStorage = was;
+  }
+});
+
+test('‹ and › step through the looks, round the ends', () => {
+  const O = HOL.HOLIDAY_PREVIEW_ORDER;
+  assert.equal(HOL.stepHolidayPreview('christmas', 1), 'beach');
+  assert.equal(HOL.stepHolidayPreview('christmas', -1), 'thanksgiving');
+  assert.equal(HOL.stepHolidayPreview(O[O.length - 1], 1), O[0]);
+  assert.equal(HOL.stepHolidayPreview(O[0], -1), O[O.length - 1]);
+  const seen = new Set();
+  let id = O[0];
+  for (let i = 0; i < O.length; i++) { seen.add(id); id = HOL.stepHolidayPreview(id, 1); }
+  assert.equal(seen.size, O.length, '› visits every look');
+});
+
+test('the previewed look is on screen; the saved theme and the picker stay as they are', () => {
+  const was = { s: globalThis.sessionStorage, l: globalThis.localStorage };
+  try {
+    globalThis.localStorage = storage({ [T.LS_THEME_KEY]: 'sapphire' });
+    globalThis.sessionStorage = session();
+    assert.equal(T.shownThemeId(), 'sapphire');
+    HOL.saveHolidayPreview('halloween');
+    assert.equal(T.shownThemeId(), 'halloween');
+    assert.equal(T.loadTheme(), 'sapphire', 'the saved choice');
+    assert.equal(T.getThemeById('sapphire').id, 'sapphire', 'the picker\'s swatches are their own themes');
+    assert.equal(T.getThemeById('classic').id, 'classic');
+    globalThis.localStorage = storage({ [T.LS_THEME_KEY]: 'holidays' });
+    assert.equal(T.shownThemeId(), 'halloween', 'over Holidays too');
+    HOL.saveHolidayPreview(null);
+    assert.equal(T.shownThemeId(), 'holidays');
+  } finally {
+    globalThis.sessionStorage = was.s;
+    globalThis.localStorage = was.l;
+  }
+});
+
+test('the app puts the previewed look on screen, and never reloads into a loop', () => {
+  const app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
+  const main = fs.readFileSync(path.join(UI, 'src', 'main.jsx'), 'utf8');
+  assert.ok(main.includes('const themeId = shownThemeId();'), 'the boot paints the look on screen');
+  assert.ok(app.includes('const shownId = holPreview || themeId;'));
+  assert.ok(app.includes('if (themeId !== HOLIDAYS_ID || holPreview) return undefined;'),
+    'the 1st-of-the-month check stays off during a preview (it would reload every 5 minutes)');
+  assert.ok(app.includes('saveHolidayPreview(null);   // 3.9.17: picking a theme ends a preview'));
+  assert.ok(app.includes('getThemeById(shownThemeId())?.holiday?.blocks'), 'The Hunt\'s blocks follow it too');
+  assert.ok(app.includes('<HolidayPreviewBar '), 'the bar');
+  assert.ok(/className="ss-app-header"[\s\S]{0,1600}<HolidayPreviewBar /.test(app), 'inside the sticky header, so the lights hang below it');
+});
+
+test('fast-forward runs the scene that many small steps a frame, up to 16', () => {
+  const was = { window: globalThis.window, document: globalThis.document };
+  const listeners = () => ({ addEventListener() {}, removeEventListener() {} });
+  globalThis.window = { innerWidth: 390, innerHeight: 844, devicePixelRatio: 2, ...listeners() };
+  globalThis.document = { hidden: false, querySelector: () => null, querySelectorAll: () => [], ...listeners() };
+  let frame = null;
+  globalThis.requestAnimationFrame = (f) => { frame = f; return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  const dts = [];
+  SCENES.__probe = () => ({ step: (dt) => dts.push(dt), draw() {} });
+  try {
+    const canvas = { style: {}, getContext: () => fakeCtx() };
+    const decor = createHolidayDecor(canvas, { decor: '__probe' }, { speed: HOL.HOLIDAY_FF_SPEED });
+    let t = 1000;
+    const run = (n) => { dts.length = 0; for (let i = 0; i < n; i++) { t += 40; frame(t); } return dts.length; };
+    run(1);
+    assert.equal(run(10), 10 * HOL.HOLIDAY_FF_SPEED, `×${HOL.HOLIDAY_FF_SPEED}`);
+    assert.ok(dts.every((d) => d > 0 && d <= 0.1), 'each step as small as a normal frame\'s');
+    decor.setSpeed(1);
+    assert.equal(run(10), 10, 'back to normal');
+    decor.setSpeed(500);
+    assert.equal(run(2), 32, 'never more than 16 a frame');
+    decor.stop();
+    const plain = createHolidayDecor(canvas, { decor: '__probe' });
+    t += 1000; frame(t);
+    assert.equal(run(5), 5, 'no speed given: one step a frame, as before');
+    plain.stop();
+  } finally {
+    delete SCENES.__probe;
+    globalThis.window = was.window;
+    globalThis.document = was.document;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  }
+});
+
+test('the preview\'s words are in every language', () => {
+  const src = fs.readFileSync(path.join(UI, 'src', 'i18n.js'), 'utf8');
+  const line = src.split('\n').find((l) => l.startsWith('const DICT = '));
+  const dict = JSON.parse(line.slice('const DICT = '.length, -1));
+  const want = ['Preview', "See any holiday's look in this tab until you close it. Your saved theme stays as it is.",
+    'Previewing', 'Previous look', 'Next look', 'Fast-forward', 'Stop',
+    'Decorations are off in Minimal Mode', 'Decorations are off in Performance Mode',
+    'Decorations are off: this device asks for less motion'];
+  const app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
+  for (const k of want) assert.ok(app.includes(`'${k.replace(/'/g, "\\'")}'`), `App.jsx uses "${k}"`);
+  for (const [lang, d] of Object.entries(dict)) {
+    for (const k of want) assert.ok(typeof d[k] === 'string' && d[k].trim(), `${lang}: ${k}`);
+  }
+});

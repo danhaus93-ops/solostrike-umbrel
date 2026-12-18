@@ -2329,10 +2329,15 @@ function measure(env) {
   }
 }
 
-export function createHolidayDecor(canvas, holiday) {
+// opts.speed (3.9.17): the preview's fast-forward, a whole number of steps of
+// the scene per frame, so snow piles up and melts, and visitors come round,
+// that many times as fast (the same small steps: nothing jumps or tunnels)
+export function createHolidayDecor(canvas, holiday, opts = {}) {
   const ctx = canvas.getContext('2d');
   const make = SCENES[holiday && holiday.decor];
-  if (!ctx || !make) return { stop() {} };
+  if (!ctx || !make) return { stop() {}, setSpeed() {} };
+  const steps = (v) => Math.max(1, Math.min(16, Math.round(Number(v) || 1)));
+  let speed = steps(opts.speed);
   preload(PAINTED[holiday.decor] || []);
   const env = { W: 0, H: 0, top: 0, ground: 0,
                 colors: (holiday.colors && holiday.colors.length) ? holiday.colors : ['#FFFFFF'], lights: holiday.lights || null };
@@ -2366,7 +2371,7 @@ export function createHolidayDecor(canvas, holiday) {
       measure(env);
       if (env.W !== w || env.H !== h) size();
     }
-    current.step(dt);
+    for (let i = 0; i < speed; i++) current.step(dt);
     ctx.clearRect(0, 0, env.W, env.H);
     current.draw(ctx);
     ctx.globalAlpha = 1;
@@ -2389,5 +2394,6 @@ export function createHolidayDecor(canvas, holiday) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('resize', onResize);
     },
+    setSpeed(v) { speed = steps(v); },
   };
 }

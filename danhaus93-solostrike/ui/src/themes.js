@@ -19,7 +19,7 @@
 // ============================================================================
 import { HOLIDAY_THEMES } from './holiday-themes.js';
 import { IS_CASH } from './coin.js';
-import { HOLIDAYS_ID, holidayFor } from './holidays.js';
+import { HOLIDAYS_ID, holidayFor, loadHolidayPreview } from './holidays.js';
 
 export { HOLIDAYS_ID };
 
@@ -728,6 +728,13 @@ export function loadTheme() {
     if (v && (THEMES[v] || v === HOLIDAYS_ID)) return v;
   } catch {}
   return DEFAULT_THEME_ID;
+}
+
+// 3.9.17: the look in use in this tab: a holiday's look being previewed
+// (Settings → Themes → Holidays · Preview), or the saved choice
+export function shownThemeId() {
+  if (IS_CASH) return 'cash';
+  return loadHolidayPreview() || loadTheme();
 }
 
 export function saveTheme(id) {

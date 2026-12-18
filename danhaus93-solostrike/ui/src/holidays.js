@@ -75,6 +75,46 @@ export const HOLIDAY_DATES = {
   ],
 };
 
+// 3.9.17: Settings → Themes → Holidays · Preview. Any holiday's look, tried in
+// this tab only (sessionStorage: it survives the reload a new look needs, and
+// ends when the tab or app is closed); the saved theme doesn't change. In the
+// calendar's order, then the three summer surprises.
+export const HOLIDAY_PREVIEW_ORDER = [
+  'newyear', 'lunarnewyear', 'valentines', 'stpatricks', 'easter', 'pizzaday', 'memorial',
+  'july4', 'laborday', 'halloween', 'muertos', 'diwali', 'thanksgiving', 'christmas',
+  'beach', 'tropical', 'fireflies',
+];
+export const SS_HOLIDAY_PREVIEW = 'ss_holiday_preview_v1';
+export const SS_HOLIDAY_FF = 'ss_holiday_ff_v1';           // the preview's fast-forward
+export const HOLIDAY_FF_SPEED = 8;
+const session = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+export function loadHolidayPreview() {
+  try {
+    const v = session()?.getItem(SS_HOLIDAY_PREVIEW);
+    return HOLIDAY_PREVIEW_ORDER.includes(v) ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+export function saveHolidayPreview(id) {
+  try {
+    if (HOLIDAY_PREVIEW_ORDER.includes(id)) session()?.setItem(SS_HOLIDAY_PREVIEW, id);
+    else { session()?.removeItem(SS_HOLIDAY_PREVIEW); session()?.removeItem(SS_HOLIDAY_FF); }
+  } catch (e) {}
+}
+// the look before or after this one in the preview's order, round the ends
+export function stepHolidayPreview(id, by) {
+  const n = HOLIDAY_PREVIEW_ORDER.length;
+  const i = HOLIDAY_PREVIEW_ORDER.indexOf(id);
+  return HOLIDAY_PREVIEW_ORDER[(((i < 0 ? 0 : i + by) % n) + n) % n];
+}
+export function loadHolidayFastForward() {
+  try { return session()?.getItem(SS_HOLIDAY_FF) === '1'; } catch (e) { return false; }
+}
+export function saveHolidayFastForward(on) {
+  try { if (on) session()?.setItem(SS_HOLIDAY_FF, '1'); else session()?.removeItem(SS_HOLIDAY_FF); } catch (e) {}
+}
+
 // Months with a surprise, by region, in order: they take turns through the pool
 const SURPRISE_MONTHS = { us: [5, 7], world: [5, 6, 7, 8] };
 // June and August's surprises (and July's and September's worldwide)

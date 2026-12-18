@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.16"
+version: "3.9.17"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.17 — Preview any holiday's look
+
+
+  🎨 Settings → Themes → Holidays · Preview: try any holiday's look, from New Year to Christmas and the three summer surprises, without waiting for its month. It lasts until you close the tab, and your saved theme doesn't change. A bar at the top names the look, steps to the one before or after it, fast-forwards the decorations (snow piling up and melting, visitors coming round) and stops the preview.
+
+
   v3.9.16 — Stratum V2 miners' IP and telemetry on LoneStrike Cash
 
 

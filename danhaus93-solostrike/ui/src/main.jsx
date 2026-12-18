@@ -15,7 +15,7 @@ import '@fontsource/jetbrains-mono/500.css'
 import '@fontsource/jetbrains-mono/700.css'
 import './styles/global.css'
 import { createAnimatedBackground } from './animated-bg-webgl.js'
-import { loadTheme, getThemeById, applyThemeCSS, applyThemeColorMeta } from './themes.js'
+import { shownThemeId, getThemeById, applyThemeCSS, applyThemeColorMeta } from './themes.js'
 import { IS_CASH, APP_NAME } from './coin.js'
 
 // v1.11.47: apply the persisted theme BEFORE the animated bg initializes,
@@ -23,7 +23,8 @@ import { IS_CASH, APP_NAME } from './coin.js'
 // 2D blueprint branch instead of WebGL).
 ;(() => {
   if (typeof document === 'undefined') return;
-  const themeId = loadTheme();
+  // 3.9.17: a holiday look being previewed in this tab, else the saved theme
+  const themeId = shownThemeId();
   applyThemeCSS(themeId);
   // LoneStrike Cash: its own name in the tab and on the Home Screen
   if (IS_CASH) {

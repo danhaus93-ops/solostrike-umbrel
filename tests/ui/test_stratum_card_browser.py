@@ -60,6 +60,12 @@ Settings → Themes lists both, with Holidays last; picking Holidays shows the
 month's look. Holidays on a clock set to November 30: Thanksgiving with its
 leaves, which never catch a tap; at midnight an open dashboard reloads into
 Christmas with snow. A device asking for reduced motion gets no decorations.
+
+And the holiday preview (3.9.17): Settings → Themes → Holidays · Preview lists
+every holiday look; picking one shows it in this tab under a bar in the header,
+without changing the saved theme. ‹ and › step through the looks,
+fast-forward stays on between them, a new tab has no preview, and Stop (or
+picking a theme) ends it.
 """
 import argparse
 import functools
@@ -562,6 +568,10 @@ def main():
         print('Themes')
         run(themes)
 
+        painted = ("(() => { const c = document.getElementById('ss-holiday-decor'); if (!c) return -1;"
+                   " const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;"
+                   " for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()")
+
         def holidays():
             # 3.9.7: Holidays on a clock set to the evening of November 30:
             # Thanksgiving, with falling leaves over the page that never catch
@@ -576,9 +586,6 @@ def main():
                 pg = c.new_page()
                 pg.on('pageerror', lambda e: errors.append(str(e)[:160]))
                 return c, pg
-            painted = ("(() => { const c = document.getElementById('ss-holiday-decor'); if (!c) return -1;"
-                       " const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;"
-                       " for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; })()")
             hctx, pg = open_ctx()
             try:
                 pg.clock.install(time=datetime.datetime(2027, 11, 30, 23, 57, 0))
@@ -612,6 +619,81 @@ def main():
                 rctx.close()
         print('Holidays')
         run(holidays)
+
+        def holiday_preview():
+            # 3.9.17: Settings → Themes → Holidays · Preview tries any holiday's
+            # look in this tab only. The saved theme stays; a bar at the top
+            # names the look, steps to the next one, fast-forwards the
+            # decorations and stops the preview. A new tab has no preview.
+            pctx = browser.new_context(viewport={'width': 390, 'height': 844})
+            # (only on the first load: an init script runs on every page load)
+            pctx.add_init_script(INIT + "if (!localStorage.getItem('ss_theme_v1')) localStorage.setItem('ss_theme_v1','sapphire');")
+            pctx.route('**/api/**', route)
+            pctx.route('https://cdn.jsdelivr.net/**', lambda r: r.abort())
+            pg = pctx.new_page()
+            pg.on('pageerror', lambda e: errors.append(str(e)[:160]))
+            theme = lambda: pg.evaluate("document.documentElement.getAttribute('data-theme')")
+            try:
+                pg.goto(f'http://{HOST}:{port}/')
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check('no preview to start with: the saved Sapphire, no bar',
+                      theme() == 'sapphire' and pg.locator('[data-holiday-preview]').count() == 0, theme())
+                pg.locator('button', has_text='⚙').first.click()
+                pg.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
+                lst = pg.locator('[data-holiday-preview-list] button')
+                lst.first.wait_for()
+                check('Settings → Themes lists every holiday look to preview', lst.count() == 17, lst.count())
+                with pg.expect_navigation():
+                    pg.locator('[data-holiday-preview-list] button', has_text='Christmas').first.click()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check('previewing Christmas shows Christmas', theme() == 'christmas', theme())
+                check('  without changing the saved theme', pg.evaluate("localStorage.getItem('ss_theme_v1')") == 'sapphire')
+                bar = pg.locator('[data-holiday-preview]')
+                check('  under a bar that names it', bar.count() == 1 and 'Christmas' in bar.inner_text(), bar.count() and bar.inner_text())
+                hb = pg.evaluate("(() => { const h = document.querySelector('.ss-app-header').getBoundingClientRect();"
+                                 " const b = document.querySelector('[data-holiday-preview]').getBoundingClientRect();"
+                                 " return [b.top >= h.top, b.bottom <= h.bottom + 0.5, b.right <= innerWidth + 0.5]; })()")
+                check('  inside the sticky header, on screen', all(hb), hb)
+                pg.wait_for_timeout(1200)
+                check('  with its snow', pg.evaluate(painted) > 50)
+                bar.get_by_role('button', name=re.compile('Fast-forward')).click()
+                check('fast-forward turns on', bar.get_by_role('button', name=re.compile('Fast-forward')).get_attribute('aria-pressed') == 'true')
+                with pg.expect_navigation():
+                    bar.get_by_role('button', name='Next look').click()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check('› goes to the next look (Beach Day)', theme() == 'beach', theme())
+                check('  and fast-forward stays on', pg.locator('[data-holiday-preview]').get_by_role('button', name=re.compile('Fast-forward')).get_attribute('aria-pressed') == 'true')
+                with pg.expect_navigation():
+                    pg.locator('[data-holiday-preview]').get_by_role('button', name='Previous look').click()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check('‹ goes back (Christmas)', theme() == 'christmas', theme())
+                other = pctx.new_page()
+                other.goto(f'http://{HOST}:{port}/')
+                other.get_by_text('Stratum Connection').first.wait_for()
+                check('a new tab shows the saved theme, no preview',
+                      other.evaluate("document.documentElement.getAttribute('data-theme')") == 'sapphire'
+                      and other.locator('[data-holiday-preview]').count() == 0)
+                other.close()
+                with pg.expect_navigation():
+                    pg.locator('[data-holiday-preview]').get_by_role('button', name=re.compile('Stop')).click()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check('Stop goes back to the saved theme, with no bar',
+                      theme() == 'sapphire' and pg.locator('[data-holiday-preview]').count() == 0, theme())
+                pg.evaluate("sessionStorage.setItem('ss_holiday_preview_v1', 'halloween')")
+                pg.goto(f'http://{HOST}:{port}/')
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                pg.locator('button', has_text='⚙').first.click()
+                pg.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
+                with pg.expect_navigation():
+                    pg.locator('button', has_text='Emerald').first.click()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check('picking a theme ends a preview and saves the theme',
+                      theme() == 'emerald' and pg.evaluate("localStorage.getItem('ss_theme_v1')") == 'emerald'
+                      and pg.locator('[data-holiday-preview]').count() == 0, theme())
+            finally:
+                pctx.close()
+        print('Holiday preview')
+        run(holiday_preview)
 
         def device_api():
             POSTS.clear()

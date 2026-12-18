@@ -12,8 +12,10 @@ import { createGlobeWebGL, bakeWorldMapTexture } from './globe-webgl.js';
 import { createConstellationCube } from './constellation-cube.js';
 import { createLightningWebGL } from './lightning-webgl.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
-import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
-import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS } from './holidays.js';
+import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
+import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
+         HOLIDAY_PREVIEW_ORDER, HOLIDAY_FF_SPEED, loadHolidayPreview, saveHolidayPreview, stepHolidayPreview,
+         loadHolidayFastForward, saveHolidayFastForward } from './holidays.js';
 import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
 import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
@@ -148,7 +150,7 @@ function drawBtcGlyph(ctx, x, y, size) {
 // (red or green at Christmas); every other theme keeps the orange Bitcoin block.
 const HUNT_TINTS = {};
 function huntBlockTint() {
-  const blocks = getThemeById(loadTheme())?.holiday?.blocks;
+  const blocks = getThemeById(shownThemeId())?.holiday?.blocks;
   if (!blocks || !blocks.length) return null;
   const hex = blocks[Math.floor(Math.random() * blocks.length)];
   if (!HUNT_TINTS[hex]) {
@@ -479,7 +481,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.16'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.17'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -7920,7 +7922,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
 }
 
 // ── Settings Modal ────────────────────────────────────────────────────────────
-function SettingsModal({ onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange }) {
+function SettingsModal({ onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
   const [tab, setTab] = useState('main');
   const tt = useMemo(() => makeTT(lang), [lang]);
   const [addr, setAddr] = useState(currentConfig?.payoutAddress || '');
@@ -8011,7 +8013,7 @@ function SettingsModal({ onClose, saveConfig, currentConfig, currency, onCurrenc
           <CashPoolTab tt={tt}/>
         )}
         {tab==='themes' && !IS_CASH && (
-          <ThemesTab tt={tt} themeId={themeId} onThemeChange={onThemeChange}/>
+          <ThemesTab tt={tt} themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}/>
         )}
         {tab==='aliases' && (
           <AliasesTab tt={tt} workers={workers} aliases={aliases} onAliasesChange={onAliasesChange}/>
@@ -8714,15 +8716,57 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
 }
 
 // ── Hunt tab — animation chooser for The Hunt card ────────────────────────────
+// 3.9.17: the bar a holiday preview shows at the top of the dashboard, in this
+// tab only: the look's name with the one before and after it, fast-forward for
+// the decorations (snow piling up and melting, visitors coming round), and
+// Stop. Part of the sticky header, so the decorations hang below it.
+function HolidayPreviewBar({ tt=(x)=>x, id, ff, onFF, onGo, onStop, decorOff }) {
+  const t = getThemeById(id);
+  const btn = {
+    background:'transparent', border:'1px solid var(--border)', color:'var(--text-1)',
+    fontFamily:'var(--fm)', fontSize:'0.66rem', lineHeight:1.2,
+    padding:'0.2rem 0.5rem', borderRadius:4, cursor:'pointer', WebkitTapHighlightColor:'transparent',
+  };
+  return (
+    <div data-holiday-preview={id} role="status" style={{
+      display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'center', gap:'0.35rem',
+      padding:'0.3rem 0.5rem', background:'rgba(var(--amber-rgb),0.12)',
+      borderBottom:'1px solid rgba(var(--amber-rgb),0.4)', fontFamily:'var(--fm)', fontSize:'0.66rem',
+    }}>
+      <span style={{ fontFamily:'var(--fd)', fontSize:'0.56rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--amber)' }}>
+        {tt('Previewing')}
+      </span>
+      <button type="button" style={btn} aria-label={tt('Previous look')} onClick={() => onGo(-1)}>‹</button>
+      <span style={{ color:'var(--text-1)', fontWeight:600, whiteSpace:'nowrap' }}>
+        {t.holiday ? t.holiday.emoji + ' ' : ''}{tt(t.label)}
+      </span>
+      <button type="button" style={btn} aria-label={tt('Next look')} onClick={() => onGo(1)}>›</button>
+      {!decorOff && (
+        <button type="button" aria-pressed={!!ff} onClick={onFF} style={{
+          ...btn,
+          ...(ff ? { background:'rgba(var(--amber-rgb),0.2)', borderColor:'var(--amber)', color:'var(--amber)' } : {}),
+        }}>⏩ {tt('Fast-forward')}{ff ? ' ×' + HOLIDAY_FF_SPEED : ''}</button>
+      )}
+      <button type="button" onClick={onStop} style={{ ...btn, borderColor:'var(--amber)', color:'var(--amber)' }}>
+        ✕ {tt('Stop')}
+      </button>
+      {decorOff && (
+        <div style={{ flexBasis:'100%', textAlign:'center', fontSize:'0.58rem', color:'var(--text-3)' }}>{decorOff}</div>
+      )}
+    </div>
+  );
+}
+
 // ── Themes tab — v1.11.47 theme picker ────────────────────────────────────────
-function ThemesTab({ tt=(x)=>x, themeId, onThemeChange }) {
+function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPreview=()=>{} }) {
   // 3.9.11: which calendar Holidays follows. Picking another one while Holidays
   // is on reloads into its look, the same way picking a theme does.
   const [holRegion, setHolRegion] = useState(() => loadHolidayRegion());
   const onHolRegion = (v) => {
     saveHolidayRegion(v);
     setHolRegion(v);
-    if (themeId === HOLIDAYS_ID && holidayFor().themeId !== document.documentElement.getAttribute('data-theme')) {
+    // (during a preview the look on screen is the previewed one: nothing to reload)
+    if (!holPreview && themeId === HOLIDAYS_ID && holidayFor().themeId !== document.documentElement.getAttribute('data-theme')) {
       onThemeChange(HOLIDAYS_ID);
     }
   };
@@ -8830,6 +8874,51 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange }) {
               : v === 'us' ? tt('United States') : tt('Worldwide')}
           </button>
         ))}
+      </div>
+      {/* 3.9.17: any holiday's look, tried in this tab only */}
+      <div style={{
+        fontFamily: 'var(--fd)', fontSize: '0.6rem', letterSpacing: '0.12em',
+        color: 'var(--text-2)', marginTop: '1rem', marginBottom: 4, textTransform: 'uppercase',
+      }}>
+        {tt('Holidays')} · {tt('Preview')}
+      </div>
+      <div style={{ fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-3)', lineHeight:1.45, marginBottom:8 }}>
+        {tt('See any holiday\'s look in this tab until you close it. Your saved theme stays as it is.')}
+      </div>
+      <div data-holiday-preview-list="" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+        {HOLIDAY_PREVIEW_ORDER.map(id => {
+          const t = getThemeById(id);
+          const on = holPreview === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onHolPreview(id)}
+              style={{
+                background: on ? 'rgba(var(--amber-rgb),0.18)' : 'transparent',
+                border: `1px solid ${on ? 'var(--amber)' : 'var(--border)'}`,
+                color: on ? 'var(--amber)' : 'var(--text-2)',
+                fontFamily: 'var(--fm)', fontSize: '0.68rem',
+                padding: '0.35rem 0.6rem', borderRadius: 4, cursor: 'pointer',
+              }}
+            >
+              {(t.holiday ? t.holiday.emoji + ' ' : '') + tt(t.label)}
+            </button>
+          );
+        })}
+        {holPreview && (
+          <button
+            type="button"
+            onClick={() => onHolPreview(null)}
+            style={{
+              background: 'transparent', border: '1px solid var(--amber)', color: 'var(--amber)',
+              fontFamily: 'var(--fm)', fontSize: '0.68rem', padding: '0.35rem 0.6rem', borderRadius: 4, cursor: 'pointer',
+            }}
+          >
+            ✕ {tt('Stop')}
+          </button>
+        )}
       </div>
       <div style={{
         fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',
@@ -16686,8 +16775,13 @@ export default function App() {
   // themeRef lets non-React render loops (drawTicker, etc.) read current theme
   // without re-creating closures.
   const [themeId, setThemeId] = useState(() => loadTheme());
-  const themeRef = useRef(getThemeById(themeId));
-  useEffect(() => { themeRef.current = getThemeById(themeId); }, [themeId]);
+  // 3.9.17: a holiday's look tried from Settings → Themes, in this tab only.
+  // themeId stays the saved choice (the picker's tick); shownId is on screen.
+  const [holPreview] = useState(() => (IS_CASH ? null : loadHolidayPreview()));
+  const [holFF, setHolFF] = useState(() => !!holPreview && loadHolidayFastForward());
+  const shownId = holPreview || themeId;
+  const themeRef = useRef(getThemeById(shownId));
+  useEffect(() => { themeRef.current = getThemeById(shownId); }, [shownId]);
 
   // v1.12.x: UI language. Stored value wins; otherwise auto-detected from the
   // browser with English fallback. tt(en) returns the translation or English.
@@ -16706,6 +16800,7 @@ export default function App() {
 
   const onThemeChange = useCallback((id) => {
     if (!THEMES[id] && id !== HOLIDAYS_ID) return;
+    saveHolidayPreview(null);   // 3.9.17: picking a theme ends a preview
     saveTheme(id);
     setThemeId(id);
     applyThemeCSS(id);
@@ -16725,7 +16820,7 @@ export default function App() {
   // open across the change reloads into the new look, the same way picking a
   // theme does (every renderer is rebuilt for the new colours).
   useEffect(() => {
-    if (themeId !== HOLIDAYS_ID) return undefined;
+    if (themeId !== HOLIDAYS_ID || holPreview) return undefined;
     const iv = setInterval(() => {
       const want = getThemeById(HOLIDAYS_ID).id;
       if (document.documentElement.getAttribute('data-theme') !== want) {
@@ -16733,24 +16828,43 @@ export default function App() {
       }
     }, 5 * 60 * 1000);
     return () => clearInterval(iv);
-  }, [themeId]);
+  }, [themeId, holPreview]);
 
   // 3.9.7: the holiday looks' light decorations (snow, hearts, fireworks...),
   // drifting over the page, see-through and never in the way of a tap. Off in
   // Performance and Minimal Mode, and when the device asks for reduced motion.
   // The canvas is rendered with the dashboard (inside #root, whose own layer
   // the dialogs share), so every dialog and alert stays on top of it.
+  const reducedMotion = useMemo(() => {
+    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }, []);
   const holidayDecor = useMemo(() => {
-    const t = getThemeById(themeId);
-    if (!t.holiday || performanceMode || minimalMode) return null;
-    try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null; } catch (e) {}
+    const t = getThemeById(shownId);
+    if (!t.holiday || performanceMode || minimalMode || reducedMotion) return null;
     return t.holiday;
-  }, [themeId, performanceMode, minimalMode]);
+  }, [shownId, performanceMode, minimalMode, reducedMotion]);
   const decorStopRef = useRef(null);
+  const decorSpeed = holPreview && holFF ? HOLIDAY_FF_SPEED : 1;
+  const decorSpeedRef = useRef(decorSpeed);
+  decorSpeedRef.current = decorSpeed;
   const decorCanvasRef = useCallback((el) => {
     if (decorStopRef.current) { decorStopRef.current.stop(); decorStopRef.current = null; }
-    if (el && holidayDecor) decorStopRef.current = createHolidayDecor(el, holidayDecor);
+    if (el && holidayDecor) decorStopRef.current = createHolidayDecor(el, holidayDecor, { speed: decorSpeedRef.current });
   }, [holidayDecor]);
+  useEffect(() => { if (decorStopRef.current) decorStopRef.current.setSpeed(decorSpeed); }, [decorSpeed]);
+  // 3.9.17: the preview's own controls. A new look reloads, as picking a theme does.
+  const onHolPreview = useCallback((id) => {
+    saveHolidayPreview(id);
+    setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 80);
+  }, []);
+  const onHolFF = useCallback(() => {
+    setHolFF((v) => { saveHolidayFastForward(!v); return !v; });
+  }, []);
+  const holDecorOff = !holPreview ? null
+    : minimalMode ? 'Decorations are off in Minimal Mode'
+    : performanceMode ? 'Decorations are off in Performance Mode'
+    : reducedMotion ? 'Decorations are off: this device asks for less motion'
+    : null;
 
   // Pool pin location — user's approximate location on the Pulse globe.
   // localStorage is the source of truth; updates also POST to the API so
@@ -17266,7 +17380,7 @@ export default function App() {
             poolPin={poolPin} onPoolPinChange={onPoolPinChange}
             rosterFlag={rosterFlag} onRosterFlagChange={onRosterFlagChange}
             debugSettings={debugSettings} onDebugSettingsChange={onDebugSettingsChange}
-            themeId={themeId} onThemeChange={onThemeChange}
+            themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
           />
         )}
       </>
@@ -17393,6 +17507,11 @@ export default function App() {
             onApply={applySoftUpdate}
             onDismiss={dismissBanner}
           />
+        )}
+        {holPreview && (
+          <HolidayPreviewBar tt={tt} id={holPreview} ff={holFF} onFF={onHolFF}
+            onGo={(by) => onHolPreview(stepHolidayPreview(holPreview, by))} onStop={() => onHolPreview(null)}
+            decorOff={holDecorOff ? tt(holDecorOff) : null}/>
         )}
         {/* Global header + ticker show on mobile/carousel only. On desktop the
             DesktopPages apphead provides them (with the same real Ticker), so
@@ -17578,7 +17697,7 @@ export default function App() {
           rosterFlag={rosterFlag} onRosterFlagChange={onRosterFlagChange}
           onPreviewCelebration={onPreviewCelebration}
           debugSettings={debugSettings} onDebugSettingsChange={onDebugSettingsChange}
-            themeId={themeId} onThemeChange={onThemeChange}
+            themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
         />
       )}
       {blockFoundCelebration && IS_CASH && (
