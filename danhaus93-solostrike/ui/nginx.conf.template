@@ -1,3 +1,15 @@
+# 3.9.13: the app's name and colour for the page's head, by LS_COIN (below).
+# iOS takes a home-screen icon's name and picture from the page as served, so
+# LoneStrike Cash's can't wait for the app to set them.
+map "${LS_COIN}" $ls_name {
+    bch     "LoneStrike Cash";
+    default "LoneStrike";
+}
+map "${LS_COIN}" $ls_theme {
+    bch     "#08221c";
+    default "#F5A623";
+}
+
 server {
     listen 8080;
     server_name _;
@@ -90,6 +102,18 @@ server {
         try_files $uri =404;
     }
 
+    # --- Home-screen icons and manifest: the app's own (3.9.13) ------------
+    # The same addresses in both apps; with LS_COIN=bch the files come from
+    # /bch/ (LoneStrike Cash's green icon and name), otherwise LoneStrike's.
+    # Not immutable, so a phone that saw the other app's picks up the right one.
+    location ~ ^/(apple-touch-icon\.png|icon-192\.png|icon-512\.png|favicon-32\.png|manifest\.webmanifest)$ {
+        add_header Cache-Control          "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options        "SAMEORIGIN" always;
+        add_header Referrer-Policy        "no-referrer" always;
+        try_files /${LS_COIN}/$1 /$1 =404;
+    }
+
     # --- Static assets: aggressive cache, hashed filenames are immutable ----
     location ~* \.(?:js|mjs|css|woff2?|ttf|eot|svg|png|jpe?g|gif|webp|ico)$ {
         expires 30d;
@@ -102,5 +126,11 @@ server {
     location / {
         try_files $uri $uri/ /index.html;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
+        # 3.9.13: the app's own name and colour in the page's head (the maps at
+        # the top); the same text as before in LoneStrike
+        sub_filter_once off;
+        sub_filter '<title>LoneStrike</title>' '<title>$ls_name</title>';
+        sub_filter 'name="apple-mobile-web-app-title" content="LoneStrike"' 'name="apple-mobile-web-app-title" content="$ls_name"';
+        sub_filter 'name="theme-color" content="#F5A623"' 'name="theme-color" content="$ls_theme"';
     }
 }

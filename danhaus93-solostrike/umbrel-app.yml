@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.12"
+version: "3.9.13"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.13 — LoneStrike Cash's own Home Screen icon
+
+
+  🛠 LoneStrike Cash runs this same dashboard, and adding it to an iPhone's Home Screen gave LoneStrike's orange icon and name. It now gets its own green icon and the name LoneStrike Cash. Nothing changes in LoneStrike itself.
+
+
   v3.9.12 — Holidays around the world
 
 
