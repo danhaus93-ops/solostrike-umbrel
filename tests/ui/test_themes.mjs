@@ -378,12 +378,18 @@ test('every look\'s background blocks come in two colours, red and green at Chri
       for (const k of keys) assert.ok(part[k].length === 3 && part[k].every((v) => v >= 0 && v <= 1), `${id} ${k}`);
     }
   }
-  const { bg, nonce } = HOLIDAY_THEMES.christmas;
+  for (const id of HOLIDAY_IDS) {
+    const b = HOLIDAY_THEMES[id].holiday.blocks;
+    assert.ok(b && b.length === 2 && b.every((c) => /^#[0-9A-F]{6}$/.test(c)) && b[0] !== b[1], id + ': two colours for the pickaxe\'s blocks');
+  }
+  const { bg, nonce, holiday } = HOLIDAY_THEMES.christmas;
   const green = (c) => c[1] > c[0] * 2 && c[1] > c[2];
   const red = (c) => c[0] > c[1] * 2.5 && c[0] > c[2] * 2.5;
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   assert.ok(green(bg.blockBase) && green(bg.blockPulse), 'Christmas blocks: green');
   assert.ok(red(bg.alt.base) && red(bg.alt.pulse), 'and red');
-  assert.ok(red(nonce.mid) && green(nonce.alt.mid), 'the Hunt card\'s blocks light up red and green');
+  assert.ok(red(nonce.mid) && green(nonce.alt.mid), 'the Hunt card\'s nonce blocks light up red and green');
+  assert.ok(green(rgb(holiday.blocks[0])) && red(rgb(holiday.blocks[1])), 'and the pickaxe strikes green and red blocks');
 });
 
 test('the painted pictures are laid out in their sheets, one row of cells', () => {

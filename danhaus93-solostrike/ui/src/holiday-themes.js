@@ -98,7 +98,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "newyear",
       colors: ["#FFD447", "#FFFFFF", "#E6E9F0", "#FF7AC8", "#7AB8FF"],
-      emoji: "🎆"
+      emoji: "🎆",
+      blocks: ["#E6E9F0", "#FFD447"]
     }
   },
   valentines: {
@@ -195,7 +196,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "valentines",
       colors: ["#FF2E57", "#FF6FB5", "#FFC2DC", "#FF0A47", "#FFFFFF"],
-      emoji: "💘"
+      emoji: "💘",
+      blocks: ["#FF2E57", "#FF6FB5"]
     }
   },
   stpatricks: {
@@ -292,7 +294,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "stpatricks",
       colors: ["#2BD94F", "#1FA83D", "#5CFF7A", "#9BFFAE", "#FFD700"],
-      emoji: "☘️"
+      emoji: "☘️",
+      blocks: ["#2BD94F", "#FFD700"]
     }
   },
   easter: {
@@ -389,7 +392,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "easter",
       colors: ["#FFB3DE", "#C9B6FF", "#9BF0C8", "#FFE066", "#9FDCFF"],
-      emoji: "🐣"
+      emoji: "🐣",
+      blocks: ["#FF9ED8", "#7CF0B5"]
     }
   },
   memorial: {
@@ -486,7 +490,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "memorial",
       colors: ["#E0283F", "#C81E33", "#FFFFFF", "#2F5BD3"],
-      emoji: "🇺🇸"
+      emoji: "🇺🇸",
+      blocks: ["#2F5BD3", "#E0283F"]
     }
   },
   july4: {
@@ -583,7 +588,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "july4",
       colors: ["#FF3341", "#FFFFFF", "#3B7BFF", "#9FC2FF"],
-      emoji: "🎇"
+      emoji: "🎇",
+      blocks: ["#3B7BFF", "#FF3341"]
     }
   },
   laborday: {
@@ -680,7 +686,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "laborday",
       colors: ["#FFC400", "#FF6A00", "#FFE08A", "#FFFFFF"],
-      emoji: "⛑️"
+      emoji: "⛑️",
+      blocks: ["#FF6A00", "#FFC400"]
     }
   },
   halloween: {
@@ -777,7 +784,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "halloween",
       colors: ["#1A0A2C", "#A855F7", "#FF8A00"],
-      emoji: "🎃"
+      emoji: "🎃",
+      blocks: ["#A855F7", "#FF8A00"]
     }
   },
   thanksgiving: {
@@ -874,7 +882,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "thanksgiving",
       colors: ["#D2452F", "#FF7A1A", "#F4B400", "#B8560F", "#8E1B1B"],
-      emoji: "🦃"
+      emoji: "🦃",
+      blocks: ["#D2452F", "#F4B400"]
     }
   },
   christmas: {
@@ -972,7 +981,8 @@ export const HOLIDAY_THEMES = {
       decor: "christmas",
       colors: ["#FFFFFF", "#E8F6FF"],
       emoji: "🎄",
-      lights: ["#FF3B3B", "#2BE36B", "#FFD54A", "#4DA6FF", "#FF8C1A", "#FFFFFF"]
+      lights: ["#FF3B3B", "#2BE36B", "#FFD54A", "#4DA6FF", "#FF8C1A", "#FFFFFF"],
+      blocks: ["#2BE36B", "#E8202A"]
     }
   },
   beach: {
@@ -1069,7 +1079,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "beach",
       colors: ["#FFF6C9", "#FFD23F", "#FFFFFF"],
-      emoji: "🏖️"
+      emoji: "🏖️",
+      blocks: ["#2E9BFF", "#FFD23F"]
     }
   },
   tropical: {
@@ -1166,7 +1177,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "tropical",
       colors: ["#FF4F9A", "#FF6FAE", "#FF8C42", "#FFD447"],
-      emoji: "🌺"
+      emoji: "🌺",
+      blocks: ["#B6F23A", "#FF6FAE"]
     }
   },
   fireflies: {
@@ -1263,7 +1275,8 @@ export const HOLIDAY_THEMES = {
     holiday: {
       decor: "fireflies",
       colors: ["#E9FF70", "#C6FF4D", "#FFF2A0"],
-      emoji: "✨"
+      emoji: "✨",
+      blocks: ["#8C6CFF", "#E9FF70"]
     }
   },
 };

@@ -142,6 +142,28 @@ function drawBtcGlyph(ctx, x, y, size) {
   ctx.drawImage(__btcGlyphImg, dx, dy, size, size);
 }
 
+// ── Hunt 'pickaxe' blocks in the Holidays theme ───────────────────────────────
+// Each block the pickaxe strikes takes one of the holiday look's two colours
+// (red or green at Christmas); every other theme keeps the orange Bitcoin block.
+const HUNT_TINTS = {};
+function huntBlockTint() {
+  const blocks = getThemeById(loadTheme())?.holiday?.blocks;
+  if (!blocks || !blocks.length) return null;
+  const hex = blocks[Math.floor(Math.random() * blocks.length)];
+  if (!HUNT_TINTS[hex]) {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const toward = (t, to) => c.map((v) => Math.round(v + (to - v) * t));
+    const rgb = (a) => `rgb(${a.join(',')})`;
+    HUNT_TINTS[hex] = {
+      rgb: c.join(', '),                          // glow
+      light: rgb(toward(0.4, 255)), mid: hex, dark: rgb(toward(0.45, 0)),
+      edge: toward(0.6, 255).join(', '),          // the block's rim
+      crack: toward(0.75, 0).join(', '),
+    };
+  }
+  return HUNT_TINTS[hex];
+}
+
 // ── Pickaxe icon (used by Hunt 'pickaxe' animation) ──────────────────────────
 // Pre-loaded once; falls back to a procedural pickaxe shape if not ready.
 const __pickaxeImg = (typeof window !== 'undefined') ? new Image() : null;
@@ -3489,6 +3511,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           life: 0,
           maxLife: (isGold ? 1.8 : 1.1) / SPEED_MULT,
           gold: isGold,
+          tint: isGold ? null : huntBlockTint(),
           size: isGold ? 28 : 22,
           blockSize: isGold ? 18 : 13,
           shards,                                      // rev61: pre-baked shard polygons
@@ -3520,9 +3543,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           const haloR = bs * 1.3;
           const haloAlpha = blockAlpha * 0.35 * (s.gold ? 1.4 : 1.0);
           const halo = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, haloR);
-          halo.addColorStop(0, `rgba(255, 165, 60, ${haloAlpha})`);
-          halo.addColorStop(0.5, `rgba(247, 147, 26, ${haloAlpha * 0.5})`);
-          halo.addColorStop(1, 'rgba(247, 147, 26, 0)');
+          halo.addColorStop(0, `rgba(${s.tint ? s.tint.rgb : '255, 165, 60'}, ${haloAlpha})`);
+          halo.addColorStop(0.5, `rgba(${s.tint ? s.tint.rgb : '247, 147, 26'}, ${haloAlpha * 0.5})`);
+          halo.addColorStop(1, `rgba(${s.tint ? s.tint.rgb : '247, 147, 26'}, 0)`);
           ctx.fillStyle = halo;
           ctx.beginPath(); ctx.arc(s.x, s.y, haloR, 0, Math.PI * 2); ctx.fill();
 
@@ -3531,9 +3554,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           const bx = s.x - bs / 2, by = s.y - bs / 2;
           const r = Math.max(2, bs * 0.16);
           const g = ctx.createLinearGradient(bx, by, bx + bs, by + bs);
-          g.addColorStop(0, s.gold ? '#FFE4A0' : '#FFB347');
-          g.addColorStop(0.45, s.gold ? '#FFC85A' : '#FF8C1A');
-          g.addColorStop(1, s.gold ? '#A0680A' : '#C95800');
+          g.addColorStop(0, s.gold ? '#FFE4A0' : s.tint ? s.tint.light : '#FFB347');
+          g.addColorStop(0.45, s.gold ? '#FFC85A' : s.tint ? s.tint.mid : '#FF8C1A');
+          g.addColorStop(1, s.gold ? '#A0680A' : s.tint ? s.tint.dark : '#C95800');
           ctx.fillStyle = g;
           ctx.beginPath();
           ctx.moveTo(bx + r, by);
@@ -3547,12 +3570,12 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           ctx.quadraticCurveTo(bx, by, bx + r, by);
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = `rgba(255, 220, 150, ${blockAlpha * 0.4})`;
+          ctx.strokeStyle = `rgba(${s.tint ? s.tint.edge : '255, 220, 150'}, ${blockAlpha * 0.4})`;
           ctx.lineWidth = 0.8;
           ctx.stroke();
           if (strike > 0.2) {
             const crackAlpha = (strike - 0.2) * 1.5 * (1 - fadeOut);
-            ctx.strokeStyle = `rgba(80, 30, 0, ${crackAlpha * 0.65})`;
+            ctx.strokeStyle = `rgba(${s.tint ? s.tint.crack : '80, 30, 0'}, ${crackAlpha * 0.65})`;
             ctx.lineWidth = 0.7;
             ctx.beginPath();
             ctx.moveTo(s.x - bs * 0.3, s.y - bs * 0.1);
@@ -3590,7 +3613,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
             ctx.translate(px, py);
             ctx.rotate(sh.rot + sh.spin * shardElapsed);
             ctx.globalAlpha = alpha;
-            ctx.fillStyle = sh.shade < 0.33 ? '#FFC25A' : sh.shade < 0.66 ? '#FF8C1A' : '#C9500F';
+            ctx.fillStyle = s.tint
+              ? (sh.shade < 0.33 ? s.tint.light : sh.shade < 0.66 ? s.tint.mid : s.tint.dark)
+              : (sh.shade < 0.33 ? '#FFC25A' : sh.shade < 0.66 ? '#FF8C1A' : '#C9500F');
             ctx.beginPath();
             ctx.moveTo(sh.verts[0].x, sh.verts[0].y);
             for (let v = 1; v < sh.verts.length; v++) ctx.lineTo(sh.verts[v].x, sh.verts[v].y);
