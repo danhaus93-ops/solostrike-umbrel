@@ -743,7 +743,8 @@ try:
         tofu_port = start_api('api-tofu', 3002, None, platform='startos')
         apis = {'pass': pw_port}
         print('dashboard API (app password)', flush=True)
-        check('API: says it pairs with the app password', http(pw_port, 'GET', '/api/auth/mode') == (200, {'mode': 'password', 'platform': 'umbrel'}))
+        # 3.9.9: it also says which coin it mines ('btc'; 'bch' in LoneStrike Cash)
+        check('API: says it pairs with the app password', http(pw_port, 'GET', '/api/auth/mode') == (200, {'mode': 'password', 'platform': 'umbrel', 'coin': 'btc'}))
         code, ports = http(pw_port, 'GET', '/api/ports')
         check('API: with no platform set, the dashboard is told Umbrel', code == 200 and ports.get('platform') == 'umbrel', (code, ports))
         check('API: and no stratum host, so it keeps umbrel.local', 'host' not in ports, ports)
@@ -790,7 +791,7 @@ try:
               jtest and jtest[0]['json'].get('event') == 'test' and 'this webhook works' in jtest[0]['json'].get('text', '')
               and jtest[0]['json'].get('message') == jtest[0]['json'].get('text'), jtest[:1])
         print('dashboard API (no app password: first-come pairing, as before)', flush=True)
-        check('API: without an app password it still pairs first-come', http(tofu_port, 'GET', '/api/auth/mode') == (200, {'mode': 'tofu', 'platform': 'startos'}))
+        check('API: without an app password it still pairs first-come', http(tofu_port, 'GET', '/api/auth/mode') == (200, {'mode': 'tofu', 'platform': 'startos', 'coin': 'btc'}))
         code, ports = http(tofu_port, 'GET', '/api/ports')
         check('API: LS_PLATFORM=startos reaches the dashboard', code == 200 and ports.get('platform') == 'startos'
               and ports.get('main') == '3333', (code, ports))
