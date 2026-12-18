@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.14"
+version: "3.9.15"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.15 — The right miner username for LoneStrike Cash
+
+
+  🛠 For LoneStrike Cash only: Cash's pool only accepts a miner whose username starts with your BCH payout address, and The Crew told you to use just a worker name, so a miner set up that way never showed up. The Crew now shows your address in front, and a miner's Point at LoneStrike button puts it there for you. Nothing changes in LoneStrike, which takes any username.
+
+
   v3.9.14 — Home Screen icons that load
 
 

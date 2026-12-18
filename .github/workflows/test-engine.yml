@@ -163,10 +163,11 @@ jobs:
       # Strikes rows and the first block's celebration. 3.9.1: the Pulse badge.
       # 3.9.4: what a miner's detail says when LoneStrike can't read it.
       # 3.9.5: the Umbrel / StartOS badges in Pulse. 3.9.6: Sapphire in
-      # Emerald's place, and saved Emerald themes moving to it.
-      - name: Port lights, copy buttons, Pulse mesh order, rentals, ZMQ badge, lost blocks, Pulse status, miner reads, OS badges and themes
+      # Emerald's place, and saved Emerald themes moving to it. 3.9.15: the
+      # username "Point at LoneStrike" gives a miner on LoneStrike Cash.
+      - name: Port lights, copy buttons, Pulse mesh order, rentals, ZMQ badge, lost blocks, Pulse status, miner reads, OS badges, themes and Cash usernames
         working-directory: danhaus93-solostrike/api
-        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs ../../tests/ui/test_themes.mjs
+        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs ../../tests/ui/test_themes.mjs ../../tests/ui/test_miner_user.mjs
   ui:
     # 3.8.6: the built dashboard in the runner's Chrome, opened over plain
     # http: port lights, the whole SV2 key, and what COPY really copies.

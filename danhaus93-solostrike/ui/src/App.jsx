@@ -15,6 +15,7 @@ import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS } from './holidays.js';
 import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
+import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
 import DesktopPages from './components/DesktopPages.jsx';
 import CashSplash from './components/CashSplash.jsx';
@@ -478,7 +479,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.14'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.15'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2762,7 +2763,7 @@ function UptimeSparkline({ history }) {
 }
 
 // ── Worker grid ───────────────────────────────────────────────────────────────
-function WorkerGrid({ workers, aliases, onWorkerClick }) {
+function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress }) {
   // v3.1.3: drag-to-reorder crew. Order persists per-device (localStorage, same
   // pattern as dashboard card order). Saved workers pin to their slot; the rest
   // keep the default online-first/hashrate order below them.
@@ -2808,7 +2809,9 @@ function WorkerGrid({ workers, aliases, onWorkerClick }) {
       </div>
       {sorted.length === 0 ? (
         <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)',lineHeight:2}}>
-          No miners connected yet.<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/><span style={{color:'var(--text-3)',fontSize:'0.65rem'}}>user: worker_name · pass: x</span>
+          No miners connected yet.<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/>{/* v3.9.15: Cash's pool only takes a miner whose username starts with
+             the BCH payout address (it pays that address); LoneStrike takes any */}
+          <span style={{color:'var(--text-3)',fontSize:'0.65rem',wordBreak:'break-all'}}>user: {IS_CASH ? `${payoutAddress || 'bitcoincash:q…'}.worker_name` : 'worker_name'} · pass: x</span>
         </div>
       ) : (
         <div style={{display:'flex',flexDirection:'column',gap:'0.4rem',flex:1,minHeight:0,overflowY:'auto'}}>
@@ -15726,7 +15729,7 @@ const TUNE_CHECKS = [
   'I understand crowdsourced settings are unverified and I apply everything at my own risk.',
 ];
 
-function TuningControls({ tt = (x) => x, worker }) {
+function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const name = worker && worker.name;
   const label = (minerLabel(worker) || worker.minerType || '').toString();
   const isAvalon = /avalon/i.test(label) || /avalon/i.test(worker.minerType || '');
@@ -15959,7 +15962,9 @@ function TuningControls({ tt = (x) => x, worker }) {
           ) : (
             <div style={{ padding: '4px 0' }}>
               <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                <button onClick={() => setPool(p => ({ ...p, url: defaultStratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x' }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>⚡ {tt('Point at LoneStrike')}</button>
+                <button onClick={() => setPool(p => ({ ...p, url: defaultStratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x',
+                  // v3.9.15: on Cash the username has to start with the payout address
+                  ...(IS_CASH && payoutAddress ? { user: cashMinerUser(payoutAddress, p.user, name) } : {}) }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>⚡ {tt('Point at LoneStrike')}</button>
                 <button onClick={() => setPool(p => ({ ...p, tls: !p.tls, port: !p.tls ? LS_PORTS.tls : LS_PORTS.main }))} style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 11px', borderRadius: 8, border: `1px solid ${pool.tls ? 'var(--cyan)' : 'var(--border)'}`, background: pool.tls ? 'rgba(0,255,209,0.1)' : 'var(--bg-raised)', color: pool.tls ? 'var(--cyan)' : 'var(--text-2)', cursor: 'pointer' }}>{pool.tls ? 'TLS · ' + LS_PORTS.tls : tt('TLS off')}</button>
               </div>
               {[['url', 'Stratum URL', 'text'], ['port', 'Port', 'numeric'], ['user', 'Worker · addr.name', 'text'], ['pass', 'Password', 'text']].map(([k, lbl, im]) => (
@@ -16080,7 +16085,7 @@ function WorkerTempAlerts({ tt = (x) => x, worker }) {
   );
 }
 
-function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesChange, notes, onNotesChange }) {
+function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesChange, notes, onNotesChange, payoutAddress }) {
   const [copied, setCopied] = useState('');
   const [aliasVal, setAliasVal] = useState(aliases[worker.name] || '');
   const [noteVal, setNoteVal] = useState(notes[worker.name] || '');
@@ -16240,7 +16245,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
           {/* v1.9.0: Live telemetry — temps, fans, hardware errors from the miner's local API */}
           <LiveStatsBlock tt={tt} worker={w}/>
           <WorkerTempAlerts tt={tt} worker={w}/>
-          <TuningControls tt={tt} worker={w}/>
+          <TuningControls tt={tt} worker={w} payoutAddress={payoutAddress}/>
 
           {minerUrl && (
             <div style={{...section, marginBottom:'1.25rem'}}>
@@ -17321,7 +17326,7 @@ export default function App() {
       lang={lang}
       showStamp={false}
     />,
-    workers: <WorkerGrid workers={workers} aliases={aliases} onWorkerClick={setSelectedWorker}/>,
+    workers: <WorkerGrid workers={workers} aliases={aliases} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
     network: <NetworkStats network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock}/>,
     node: <BitcoinNodePanel nodeInfo={poolState?.nodeInfo}/>,
     stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
@@ -17523,7 +17528,7 @@ export default function App() {
       <BlockIssueBanner tt={tt} poolState={poolState} aliases={aliases}/>
       {selectedWorker && (
         <WorkerDetailModal tt={tt} worker={selectedWorker} onClose={()=>setSelectedWorker(null)}
-          aliases={aliases} onAliasesChange={onAliasesChange}
+          aliases={aliases} onAliasesChange={onAliasesChange} payoutAddress={poolState?.payoutAddress}
           notes={notes} onNotesChange={onNotesChange}/>
       )}
         {showShareStats && (

@@ -182,6 +182,12 @@ def main():
             check('every card draws, none with an error box', cards and not broken, broken[:2])
             check('the Stratum card shows Cash\'s one V1 port, for any miner',
                   any('Stratum V1, any miner' in c for c in cards), len(cards))
+            # 3.9.15: Cash's pool turns away a username that doesn't start with
+            # the BCH address, so The Crew's hint puts the payout address first
+            crew = [c for c in cards if 'No miners connected yet' in c]
+            check('The Crew says to use the payout address as the user',
+                  crew and f'user: {ADDR}.worker_name' in crew[0], crew[:1])
+            check('not a bare worker name', crew and 'user: worker_name' not in crew[0], crew[:1])
         print('the dashboard')
         run(the_dashboard)
 
