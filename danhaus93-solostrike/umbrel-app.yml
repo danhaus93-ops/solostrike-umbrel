@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.19"
+version: "3.9.20"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.20 — Holiday walkers that walk
+
+
+  🚶 The turkey, the leprechaun, the Easter Bunny, the lion dance and the pizza delivery guy now swing their legs from the hips as they walk, instead of gliding along.
+
+
+  ⛄ Christmas: the snowman's scarf wraps round his neck, and he's built much sooner, about 40 seconds into a snowfall. The tree and presents sit at the very bottom of the Firepower card, and are bigger.
+
+
   v3.9.19 — Strike Velocity counts Stratum V2 shares on LoneStrike Cash
 
 
