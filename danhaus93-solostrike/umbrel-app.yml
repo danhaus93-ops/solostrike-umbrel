@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.21"
+version: "3.9.22"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.22 — LoneStrike Cash's Firepower card fits the screen
+
+
+  📏 LoneStrike Cash: on a phone, the Firepower card now fits its screen without scrolling. When Closest Strike doesn't fit under the chart, everything on the card shrinks together just enough to fit — the chart, the averages and the full Closest Strike ring — and it still fills the card's width, and tapping the chart still shows the time under your finger. A tall phone shows it full size. LoneStrike (Bitcoin) is unchanged.
+
+
   v3.9.21 — Quieter logs, and LoneStrike Cash's Closest Strike
 
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { usePool } from './hooks/usePool.js';
@@ -482,7 +482,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.21'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.22'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2759,10 +2759,62 @@ function ClosestStrike({ best, netDiff, tt = (x) => x, bare = false }) {
   );
 }
 
+// 3.9.22 (Cash): the smallest the Firepower card shrinks to fit its slot
+export const STRIKE_FIT_MIN = 0.6;
+
 function HashrateChart({ history, week, current, averages, compact = false, tree = false, strike = null }) {
   // iter27b: range now controlled by clicking labels inside the
   // HashrateAverages strip below the chart. Default = 1h.
   const [range, setRange] = useState('1h');
+
+  // 3.9.22 (Cash): the card fits its carousel slot without scrolling (Gavin:
+  // "Can we shrink everything on the card just enough to make it all fit?").
+  // Everything is laid out at full size and shown at the one scale k that
+  // fits the slot: 1 when it fits as it is, never under STRIKE_FIT_MIN (a
+  // phone that small scrolls the slot, as 3.9.21 did). The chart with its
+  // averages, and Closest Strike, are two boxes at that scale, with the
+  // holiday tree in whatever room is left between them. Outside a carousel
+  // (the desktop pages) it stays full size; BTC's card is untouched.
+  const cardRef = useRef(null), topRef = useRef(null), lowRef = useRef(null);
+  const [fit, setFit] = useState({ k: 1, top: 0, low: 0 });
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
+  const burstRef = useRef({ t: -1e9, shrunk: false, room: 0 });
+  const hasStrike = !!strike && !compact;
+  useLayoutEffect(() => {
+    if (!hasStrike) return undefined;
+    const card = cardRef.current;
+    const slide = card && card.closest('.ss-carousel > *');
+    if (!slide) return undefined;
+    const px = (v) => parseFloat(v) || 0;
+    const measure = () => {
+      const top = topRef.current, low = lowRef.current;
+      if (!top || !low) return;
+      const cur = fitRef.current, sc = getComputedStyle(slide), cc = getComputedStyle(card);
+      const room = slide.clientHeight - px(sc.paddingTop) - px(sc.paddingBottom)
+        - px(cc.paddingTop) - px(cc.paddingBottom) - px(cc.borderTopWidth) - px(cc.borderBottomWidth);
+      const topH = top.offsetHeight, lowH = low.offsetHeight;   // laid-out heights: the scale leaves these alone
+      if (!(room > 0) || !(topH + lowH > 0)) return;
+      // a box's height can change with its width (1/k of the card's) when a line
+      // wraps, so once a burst of measures has shrunk k it doesn't grow it back
+      // (that could see-saw); a new burst (after 0.8 s of quiet) or a new room
+      // (the slot settling its height, a turn of the phone) may
+      const b = burstRef.current, t = performance.now();
+      if (t - b.t > 800 || room !== b.room) b.shrunk = false;
+      b.t = t; b.room = room;
+      let k = Math.max(STRIKE_FIT_MIN, Math.min(1, Math.floor((room / (topH + lowH)) * 1000) / 1000));
+      const fitsNow = Math.floor(topH * cur.k) + Math.floor(lowH * cur.k) <= room;
+      if (fitsNow && (k <= cur.k || k - cur.k < 0.004 || b.shrunk)) k = cur.k;
+      if (k < cur.k) b.shrunk = true;
+      if (k === cur.k && (k === 1 || (topH === cur.top && lowH === cur.low))) return;
+      setFit({ k, top: topH, low: lowH });
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measure()) : null;
+    if (ro) [card, slide, topRef.current, lowRef.current].forEach((el) => { if (el) ro.observe(el); });
+    window.addEventListener('resize', measure);
+    return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', measure); };
+  }, [hasStrike]);
 
   // Window-size, source-array, and smoothing-window dispatch tables for
   // each of the 7 rows in HashrateAverages. Short windows (1m/5m/15m)
@@ -2869,14 +2921,27 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
   // Compact = inline render, no outer card wrapper (for HashPulse embed)
   if (compact) return inner;
 
+  // 3.9.22: a box shown at fit.k, laid out at 1/k of the card's width so that,
+  // shown, it fills the card (the same element tree at every k: nothing remounts)
+  const fitBox = (ref, h, kids) => (
+    <div style={{ flexShrink: 0, ...(fit.k < 1 ? { height: Math.floor(h * fit.k) } : null) }}>
+      <div ref={ref} className="ls-fit-box"
+        style={{ display: 'flex', flexDirection: 'column', '--ls-fit-k': fit.k,
+                 ...(fit.k < 1 ? { width: `${100 / fit.k}%`, transform: `scale(${fit.k})`, transformOrigin: 'top left' } : null) }}>
+        {kids}
+      </div>
+    </div>
+  );
+
   return (
     // 3.9.21: with Closest Strike (Cash) the card may grow past its slot (the
     // carousel slot scrolls, as for any tall card) instead of squeezing the
-    // chart out on a short phone; BTC's card keeps its exact height
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', ...(strike ? { minHeight:'100%' } : { height:'100%' })}} className="fade-in ss-card-chrome">
-      {inner}
+    // chart out on a short phone; BTC's card keeps its exact height.
+    // 3.9.22: and it shrinks to fit the slot first (fit.k above)
+    <div ref={cardRef} data-fit-scale={hasStrike ? fit.k : undefined} style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', ...(strike ? { minHeight:'100%' } : { height:'100%' })}} className="fade-in ss-card-chrome">
+      {hasStrike ? fitBox(topRef, fit.top, inner) : inner}
       <CardTree on={tree}/>
-      {strike && <ClosestStrike {...strike}/>}
+      {hasStrike && fitBox(lowRef, fit.low, <ClosestStrike {...strike}/>)}
     </div>
   );
 }

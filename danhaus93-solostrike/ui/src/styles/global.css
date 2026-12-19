@@ -526,6 +526,15 @@ body * {
   width: 100% !important;
 }
 
+/* 3.9.22 (Cash): the Firepower card's shrink-to-fit boxes lay their content out
+   at 1/k of the card's width and show it at scale k, so in there the cap is
+   1/k of the screen's width (shown, that's the screen's width again). These
+   selectors outrank `body *` and the Recharts rule above. */
+body .ls-fit-box,
+body .ls-fit-box * {
+  max-width: calc(100vw / var(--ls-fit-k, 1)) !important;
+}
+
 /* ─── Carousel layout (v1.7.17) ─────────────────────────────────────────────
    Mobile-only horizontal scroll-snap carousel. Each card fills viewport
    between sticky header and sticky footer. Native iOS Safari scroll-snap.

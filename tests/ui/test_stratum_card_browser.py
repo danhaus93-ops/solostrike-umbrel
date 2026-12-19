@@ -189,8 +189,10 @@ def main():
         run(port_lights)
 
         # 3.9.21: Closest Strike is Cash's (its 1.4.x page had it); BTC's Firepower card stays as it was
+        # 3.9.22: and so does its size: only Cash's card shrinks to fit
         def no_closest_strike():
             check('no Closest Strike on BTC', page.locator('[data-closest-strike]').count() == 0)
+            check("BTC's Firepower card isn't shrunk", page.locator('[data-fit-scale], .ls-fit-box').count() == 0)
         run(no_closest_strike)
 
         def down_and_degraded():

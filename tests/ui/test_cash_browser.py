@@ -218,6 +218,79 @@ def main():
         print('Closest Strike')
         run(closest_strike)
 
+        # 3.9.22: the Firepower card fits its slot without scrolling (Gavin: "can
+        # we make this fit instead of scrolling?" on a 375x812 iPhone, 734 px
+        # tall as a Home Screen app, then "Can we shrink everything on the card
+        # just enough to make it all fit?"): everything shown at one scale, the
+        # smaller the phone the smaller, full size where it fits as it is; still
+        # the full width of the card, and a tap on the chart still lands on the
+        # time under the finger
+        def fits():
+            # the card as a mining pool fills it: an hour of hashrate and its seven averages
+            import time as _t
+            saved = STATE['hashrate']
+            now_ms = int(_t.time() * 1000)
+            STATE['hashrate'] = {'current': 1.5e14, 'history': [{'ts': now_ms - (60 - i) * 60000, 'hr': 1.5e14} for i in range(61)],
+                                 'averages': {k: 1.5e14 for k in ('hr1m', 'hr5m', 'hr15m', 'hr1h', 'hr6h', 'hr24h', 'hr7d')}}
+            try:
+                fits_at_sizes()
+            finally:
+                STATE['hashrate'] = saved
+
+        def fits_at_sizes():
+            scales = {}
+            for (w, h) in ((375, 734), (375, 647), (430, 1000)):
+                fctx = browser.new_context(viewport={'width': w, 'height': h})
+                try:
+                    fctx.add_init_script(
+                        "localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_lang_v1','en');"
+                        "localStorage.setItem('ss_api_key_v1','test-key');localStorage.setItem('ss_pulse_onboard_seen_v1','1');"
+                        "localStorage.setItem('ss_carousel_enabled_v1','true');")
+                    fctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=COIN_JS))
+                    fctx.route('**/api/**', api)
+                    fctx.route('https://**', lambda r: r.abort())
+                    fp = fctx.new_page()
+                    fp.route_web_socket(re.compile(r'.*/api/ws.*'), ws)
+                    fp.goto(base)
+                    fp.wait_for_selector('[data-closest-strike]', timeout=20000)
+                    fp.wait_for_timeout(1200)
+                    got = fp.evaluate("""() => { const slide = document.querySelector('.ss-carousel > *');
+                        const card = slide.querySelector('[data-fit-scale]');
+                        const st = card.querySelector('[data-closest-strike]');
+                        const cc = getComputedStyle(card), cr = card.getBoundingClientRect(), sb = st.getBoundingClientRect();
+                        const contentW = card.clientWidth - parseFloat(cc.paddingLeft) - parseFloat(cc.paddingRight);
+                        const chart = card.querySelector('.recharts-responsive-container').getBoundingClientRect();
+                        return { k: parseFloat(card.dataset.fitScale), scroll: slide.scrollHeight - slide.clientHeight,
+                                 hscroll: slide.scrollWidth - slide.clientWidth,
+                                 inside: sb.bottom <= cr.bottom - parseFloat(cc.paddingBottom) + 0.5,
+                                 fill: [...card.querySelectorAll('.ls-fit-box')].map(b => b.getBoundingClientRect().width - contentW),
+                                 chartW: chart.width / contentW,
+                                 ring: st.querySelector('svg').getAttribute('width') }; }""")
+                    scales[(w, h)] = got['k']
+                    check(f'{w}x{h}: all of it fits, no scrolling', got['scroll'] <= 0 and got['hscroll'] <= 0 and got['inside'], got)
+                    check(f"{w}x{h}: the full ring, at the card's one scale", got['ring'] == '168' and 0.6 <= got['k'] <= 1, got)
+                    check(f'{w}x{h}: still the full width of the card', len(got['fill']) == 2 and all(abs(d) <= 1 for d in got['fill'])
+                          and got['chartW'] > 0.98, got)
+                    if (w, h) == (375, 734):
+                        # a tap a quarter, half and three quarters across the curve (an hour of
+                        # it, the oldest point just out of the window): 44, 30 and 15 minutes ago
+                        area = fp.locator('.ss-carousel > * .recharts-area-curve').first.bounding_box()
+                        ago = []
+                        for f in (0.25, 0.5, 0.75):
+                            fp.mouse.move(area['x'] + area['width'] * f, area['y'] + area['height'] * 0.5)
+                            fp.wait_for_timeout(300)
+                            m = re.search(r'(\d+)m ago', fp.locator('.ss-carousel > * .recharts-tooltip-wrapper').first.inner_text())
+                            ago.append(int(m.group(1)) if m else None)
+                        check('a tap on the shrunk chart lands on the time under the finger',
+                              None not in ago and 42 <= ago[0] <= 47 and 27 <= ago[1] <= 32 and 12 <= ago[2] <= 17, ago)
+                finally:
+                    fctx.close()
+            check('your phone: shrunk to fit', 0.6 < scales.get((375, 734), 1) < 1, scales)
+            check('a smaller phone: shrunk more', scales.get((375, 647), 1) < scales.get((375, 734), 0), scales)
+            check('a tall phone: full size', scales.get((430, 1000)) == 1, scales)
+        print('the Firepower card fits')
+        run(fits)
+
         # ── 3.9.21: the desktop pages, on Cash ──────────────────────────────
         def desktop():
             dctx = browser.new_context(viewport={'width': 1280, 'height': 900})
