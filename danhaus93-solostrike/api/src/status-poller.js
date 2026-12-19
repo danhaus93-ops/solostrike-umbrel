@@ -96,6 +96,15 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
   const BROADCAST_MIN_INTERVAL_MS = 3000;
   let lastBroadcastAt = 0;
 
+  // 3.9.24: the engine (ckpool, or asicseer-pool on Cash) rewrites
+  // pool.status and the users/ files every minute. Older than this, it isn't
+  // running (stopped, or crashing as it starts), and what the files last said
+  // is not today's hashrate: it is shown as 0 (and charted, and counted in the
+  // day's average) until the engine writes them again. Before, a dead engine's
+  // last hashrate stayed on the dashboard as if it were mining.
+  const ENGINE_STALE_MS = 5 * 60 * 1000;
+  let wasStale = false;
+
   if (!Array.isArray(state.hashrate.week)) state.hashrate.week = [];
   if (!state.hashrate.averages) state.hashrate.averages = {};
   // v1.12.0: ensure the new pool-internals containers exist so transformState
@@ -155,14 +164,29 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
 
   async function poll() {
     try {
+      let engineStale = false;
       if (await fs.pathExists(poolStatus)) {
+        try {
+          const age = Date.now() - (await fs.stat(poolStatus)).mtimeMs;
+          engineStale = age > ENGINE_STALE_MS;
+          state.pool.statusAgeSec = Math.max(0, Math.round(age / 1000));
+        } catch (_) {}
+        state.pool.stale = engineStale;
+        if (engineStale !== wasStale) {
+          wasStale = engineStale;
+          console.warn(engineStale
+            ? `[StatusPoller] the engine has not updated ${poolStatus} for ${state.pool.statusAgeSec}s: it is not running; its hashrate shows as 0 until it does`
+            : '[StatusPoller] the engine is updating its status again');
+        }
         const content = await fs.readFile(poolStatus, 'utf8');
         // ckpool writes 3 lines, asicseer-pool (Cash) 4: see pool-status.js
         const parsed = (() => { try { return parsePoolStatus(content); } catch (e) { return { error: e }; } })();
         if (parsed) {
           try {
             if (parsed.error) throw parsed.error;
-            const { summary, rates, shares } = parsed;
+            const { summary, shares } = parsed;
+            // a stopped engine's last rates are not current ones
+            const rates = engineStale ? {} : parsed.rates;
             const ex      = extra();
             const hr      = parseHashrate(rates.hashrate1m) + (ex.hr1m || 0);
             state.hashrate.current = hr;
@@ -221,18 +245,20 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
               state.pool.hashratePeak = peak;
             }
             // SPS windows — ckpool exposes all four; we previously kept only 1m.
+            const sps = engineStale ? {} : shares;
             state.pool.spsWindows = {
-              sps1m:  (shares.SPS1m  || 0) + (ex.sps1m || 0),
-              sps5m:  (shares.SPS5m  || 0) + (ex.sps5m || 0),
-              sps15m: (shares.SPS15m || 0) + (ex.sps15m || 0),
-              sps1h:  (shares.SPS1h  || shares.SPS1hr || 0) + (ex.sps1h || 0),
+              sps1m:  (sps.SPS1m  || 0) + (ex.sps1m || 0),
+              sps5m:  (sps.SPS5m  || 0) + (ex.sps5m || 0),
+              sps15m: (sps.SPS15m || 0) + (ex.sps15m || 0),
+              sps1h:  (sps.SPS1h  || sps.SPS1hr || 0) + (ex.sps1h || 0),
             };
             // Connection states + runtime from the summary line.
-            state.pool.users        = summary.Users        || 0;
-            state.pool.workers      = summary.Workers       || 0;
-            state.pool.idle         = summary.Idle          || 0;
-            state.pool.disconnected = summary.Disconnected  || 0;
-            state.pool.runtimeSec   = parseRuntimeSeconds(summary);
+            const conn = engineStale ? {} : summary;   // nothing is connected to a stopped engine
+            state.pool.users        = conn.Users        || 0;
+            state.pool.workers      = conn.Workers       || 0;
+            state.pool.idle         = conn.Idle          || 0;
+            state.pool.disconnected = conn.Disconnected  || 0;
+            state.pool.runtimeSec   = parseRuntimeSeconds(conn);
             state.pool.lastUpdate   = summary.lastupdate || summary.lastUpdate || Math.floor(now / 1000);
             state.pool.lastPolledAt = now;
             // v1.12.x: rolling workers+users history for the Page-2 trend.
@@ -256,7 +282,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             // 3.9.19: plus what the engine's own files don't see (LoneStrike
             // Cash's SV2 pool, from the engine bridge): an SV2 miner's shares
             // left every bar at 0
-            const sps1m = (shares.SPS1m || 0) + (ex.sps1m || 0);
+            const sps1m = (sps.SPS1m || 0) + (ex.sps1m || 0);
             state.shares.sps1m    = sps1m;
             // iter28-fix-F: spsHistory ring buffer for Strike Velocity card.
             // Sample once per ~60s (poller fires every 5s, so we throttle).
@@ -272,8 +298,8 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
               }
             })();
             state.bestshare            = shares.bestshare     || 0;
-            state.totalWorkers         = summary.Workers      || 0;
-            state.totalUsers           = summary.Users        || 0;
+            state.totalWorkers         = conn.Workers      || 0;
+            state.totalUsers           = conn.Users        || 0;
 
             // ── v1.12.0: best-share-over-time ring buffer (Best Share Trend) ─
             // ckpool only ever gives the CURRENT bestshare; to chart it over
@@ -339,11 +365,12 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
                 applyMinerDetection(state.workers[key], key);
               }
               const wk = state.workers[key];
-              wk.hashrate       = parseHashrate(w.hashrate1m);
-              wk.hashrate5m     = parseHashrate(w.hashrate5m);
-              wk.hashrate1h     = parseHashrate(w.hashrate1hr);
-              wk.hashrate24h    = parseHashrate(w.hashrate1d);
-              wk.hashrate7d     = parseHashrate(w.hashrate7d);
+              const live = engineStale ? {} : w;
+              wk.hashrate       = parseHashrate(live.hashrate1m);
+              wk.hashrate5m     = parseHashrate(live.hashrate5m);
+              wk.hashrate1h     = parseHashrate(live.hashrate1hr);
+              wk.hashrate24h    = parseHashrate(live.hashrate1d);
+              wk.hashrate7d     = parseHashrate(live.hashrate7d);
               wk.shares         = w.shares         ?? wk.shares ?? 0;
               wk.rejected       = w.rejected       ?? wk.rejected ?? 0;
               wk.sharesCount    = w.sharesCount    || w.shares_count   || 0;

@@ -1,5 +1,6 @@
 const fs = require('fs-extra');
 const path = require('path');
+const { writeJsonAtomic } = require('./json-file');
 
 // 3.9.23: kept for 400 days (was 90), so a whole year is there for the Year in Review
 const MAX_DAILY_SNAPSHOTS = 400;
@@ -35,8 +36,7 @@ async function loadSnapshots(configDir) {
 async function saveSnapshots(configDir, snapshots) {
   const file = path.join(configDir, 'snapshots.json');
   try {
-    await fs.ensureDir(configDir);
-    await fs.writeJson(file, {
+    await writeJsonAtomic(file, {
       savedAt:        Date.now(),
       daily:          (snapshots.daily || []).slice(-MAX_DAILY_SNAPSHOTS),
       closestCalls:   (snapshots.closestCalls || []).slice(0, MAX_CLOSEST_CALLS),
@@ -44,18 +44,19 @@ async function saveSnapshots(configDir, snapshots) {
       // v1.12.0 persisted analytics
       blockEffort:    (snapshots.blockEffort || []).slice(0, MAX_BLOCK_EFFORT),
       bestTrend:      (snapshots.bestTrend || []).slice(-MAX_BEST_TREND),
-    }, { spaces: 2 });
+    });
   } catch (e) {
     console.error('[Snapshots] save failed:', e.message);
   }
 }
 
-// Capture a daily snapshot from current state
-function captureDailySnapshot(state) {
+// Capture a daily snapshot from current state. 3.9.24: `since` limits the
+// hashrate to part of the last 24 hours (the server passes the start of the
+// UTC day, so today's snapshot holds today's hashrate); `now` is the time.
+function captureDailySnapshot(state, { now = Date.now(), since } = {}) {
   const hist = state.hashrate?.history || [];
-  const now = Date.now();
-  const dayAgo = now - 24 * 60 * 60 * 1000;
-  const recentPoints = hist.filter(p => p && p.ts >= dayAgo);
+  const dayAgo = Math.max(now - 24 * 60 * 60 * 1000, Number.isFinite(since) ? since : -Infinity);
+  const recentPoints = hist.filter(p => p && p.ts >= dayAgo && p.ts <= now);
 
   let avgHr = 0, peakHr = 0;
   if (recentPoints.length > 0) {
@@ -68,7 +69,7 @@ function captureDailySnapshot(state) {
   const workersOnline = workers.filter(w => w.status !== 'offline').length;
 
   return {
-    date:          todayUtcKey(),
+    date:          todayUtcKey(new Date(now)),
     capturedAt:    now,
     avgHashrate:   avgHr,
     peakHashrate:  peakHr,
@@ -97,6 +98,39 @@ function applyDailySnapshot(snapshots, snap) {
   if (snapshots.daily.length > MAX_DAILY_SNAPSHOTS) {
     snapshots.daily = snapshots.daily.slice(-MAX_DAILY_SNAPSHOTS);
   }
+}
+
+// 3.9.24: today's snapshot, taken again every minute. A peak, best share,
+// block count or crew size the day already had stays (the API may have
+// restarted since, with less of the day to look at).
+function refreshDailySnapshot(snapshots, snap) {
+  const prev = Array.isArray(snapshots.daily) ? snapshots.daily.find(s => s && s.date === snap.date) : null;
+  if (prev) {
+    for (const k of ['peakHashrate', 'bestShare', 'blocksFound', 'workersTotal']) {
+      snap[k] = Math.max(Number(snap[k]) || 0, Number(prev[k]) || 0);
+    }
+  }
+  applyDailySnapshot(snapshots, snap);
+}
+
+// 3.9.24: the snapshots kept in persist.json, with what a snapshots.json from
+// an early version has that they don't: days by date, block effort by
+// height; its Near Strikes and best-share trend only if there are none.
+function mergeSnapshots(kept, legacy) {
+  const out = { ...(legacy || {}), ...(kept || {}) };
+  const a = (x) => (Array.isArray(x) ? x : []);
+  const k = kept || {}, l = legacy || {};
+  const days = new Map();
+  for (const s of a(l.daily)) if (s && s.date) days.set(s.date, s);
+  for (const s of a(k.daily)) if (s && s.date) days.set(s.date, s);
+  out.daily = [...days.values()].sort((x, y) => x.date.localeCompare(y.date)).slice(-MAX_DAILY_SNAPSHOTS);
+  const eff = new Map();
+  for (const e of a(l.blockEffort)) if (e && e.height != null) eff.set(e.height, e);
+  for (const e of a(k.blockEffort)) if (e && e.height != null) eff.set(e.height, e);
+  out.blockEffort = [...eff.values()].sort((x, y) => (y.height || 0) - (x.height || 0)).slice(0, MAX_BLOCK_EFFORT);
+  out.closestCalls = a(k.closestCalls).length ? a(k.closestCalls) : a(l.closestCalls).slice(0, MAX_CLOSEST_CALLS);
+  out.bestTrend = a(k.bestTrend).length ? a(k.bestTrend) : a(l.bestTrend).slice(-MAX_BEST_TREND);
+  return out;
 }
 
 // Update closest-calls leaderboard based on current worker bestshares
@@ -287,6 +321,8 @@ module.exports = {
   saveSnapshots,
   captureDailySnapshot,
   applyDailySnapshot,
+  refreshDailySnapshot,
+  mergeSnapshots,
   updateClosestCalls,
   syncBlockEffort,
   sampleBestTrend,

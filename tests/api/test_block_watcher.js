@@ -416,6 +416,70 @@ test('the watcher starts at the end of an existing log: old solves are not recor
   }
 });
 
+// 3.9.24: what ckpool logged while the API was stopped
+function watchFrom(dir, state) {
+  const intervals = [];
+  const realSetInterval = global.setInterval;
+  global.setInterval = (fn, ms) => { const h = realSetInterval(fn, ms); intervals.push(h); return h; };
+  try {
+    W.startBlockWatcher({ state, broadcast: () => {}, fireHooks: () => {}, savePersist: () => {}, logDir: dir,
+                          lookupBlock: W.makeLookupBlock(fakeNode().rpc, 'LoneStrike on Umbrel/'), pollMs: 20 });
+  } finally { global.setInterval = realSetInterval; }
+  return () => intervals.forEach(clearInterval);
+}
+const at = (t) => '[' + new Date(t).toISOString().replace('T', ' ').slice(0, 23) + '] ';
+
+test('the watcher reads what ckpool logged after the place it had read to before it stopped', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-'));
+  const log = path.join(dir, 'ckpool.log');
+  const t0 = Date.now() - 300e3, t1 = Date.now() - 2000;
+  fs.writeFileSync(log, [
+    at(t0) + 'Possible block solve diff 146000000000000.000000 !',
+    at(t0) + 'BLOCK ACCEPTED!',
+    at(t0) + `Solved and confirmed block 912000 by ${RIG} on SV1`,   // read before it stopped
+    at(t0) + 'Possible block solve diff 146000000000001.000000 !',   // the same millisecond, not read yet
+    at(t1) + 'BLOCK ACCEPTED!',
+    at(t1) + `Solved and confirmed block 912345 by ${RIG} on SV1`,
+    '',
+  ].join('\n'));
+  const state = { blocks: [], network: {}, shares: {}, snapshots: {}, blockWatch: { at: at(t0).slice(1, 24), n: 3 } };
+  const stop = watchFrom(dir, state);
+  try {
+    for (let i = 0; i < 100 && state.blocks.length < 1; i++) await new Promise(r => setTimeout(r, 20));
+    await new Promise(r => setTimeout(r, 100));
+    assert.deepEqual(state.blocks.map(b => b.height), [912345], 'only the block after the saved place');
+    assert.equal(state.blocks[0].timestamp, t1, 'dated when ckpool logged it');
+    assert.equal(state.blocks[0].shareDiff, 146000000000001, 'with its share, logged in the saved place\'s millisecond');
+    assert.deepEqual(state.blockWatch, { at: at(t1).slice(1, 24), n: 2 }, 'the place moves on');
+  } finally {
+    stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the watcher, after a restart: a log emptied in between is read from its start; a block it already has stays one', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-'));
+  const log = path.join(dir, 'ckpool.log');
+  const t = Date.now() - 3000;
+  // the janitor emptied the log (50 MB) while the API was stopped
+  fs.writeFileSync(log, [at(t) + 'BLOCK ACCEPTED!', at(t) + `Solved and confirmed block 912345 by ${RIG} on SV1`,
+    at(t + 5) + 'Possible block solve diff 2.000000 !', at(t + 6) + 'SUBMIT BLOCK RETURNED: high-hash',
+    at(t + 7) + 'Submitted, but had block 912346 rejected', ''].join('\n'));
+  const state = { blocks: [{ hash: HASH, height: 912345, timestamp: t + 900, ts: t + 900 }],
+                  blockIssues: [{ id: 'bi_x', ts: t + 7, kind: 'rejected', height: 912346 }],
+                  network: {}, shares: {}, snapshots: {}, blockWatch: { at: at(t - 86400e3).slice(1, 24), n: 40 } };
+  const stop = watchFrom(dir, state);
+  try {
+    for (let i = 0; i < 50 && !(state.blockWatch.at > at(t).slice(1, 24)); i++) await new Promise(r => setTimeout(r, 20));
+    await new Promise(r => setTimeout(r, 150));
+    assert.equal(state.blocks.length, 1, 'the block recorded before the restart, not again');
+    assert.equal(state.blockIssues.length, 1, 'the lost block recorded before the restart, not again');
+  } finally {
+    stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // ── finder lookup from the share log ──────────────────────────────────────────
 test('a lost block\'s share is found by the difficulty ckpool printed', () => {
   const at = Date.now();

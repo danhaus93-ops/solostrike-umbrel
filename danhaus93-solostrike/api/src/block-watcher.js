@@ -34,6 +34,14 @@
 // hash, the height of the last node poll and no finder. ckpool still logs no
 // hash for a V1 or SV2 block, so it comes from the node: the hash at the
 // logged height, checked against the coinbase, which also gives the reward.
+//
+// 3.9.24: what ckpool logged while the API was stopped is read when it starts.
+// Before, it started reading at the end of the log, so a block found while
+// the API restarted (an update, a crash) never showed: no celebration, no
+// webhook, not in the list. state.blockWatch says how far it has read: the
+// time of the last line ("2026-12-13 17:05:12.345", as ckpool writes it) and
+// how many lines at that time it has read. It is saved with the found blocks
+// and every minute.
 
 'use strict';
 
@@ -151,6 +159,9 @@ function createBlockTracker(deps) {
   const lookupBlock = deps.lookupBlock || (async () => null);
   const findFinder = deps.findFinder || (() => null);
 
+  // 3.9.24: a line read back from before this start carries its own time
+  let evAt = null;
+  const clock = () => (evAt != null ? evAt : now());
   let sub = null;         // the submission in progress
   let jd = null;          // an SV2/JD solve waiting for its hash line
   let lastEffort = null;  // ckpool's "Block solved after …" figures
@@ -161,11 +172,11 @@ function createBlockTracker(deps) {
   const save = () => {
     try {
       savePersist({ blocks: state.blocks, blockIssues: state.blockIssues, snapshots: state.snapshots,
-                    closestCalls: state.closestCalls });
+                    closestCalls: state.closestCalls, ...(state.blockWatch ? { blockWatch: state.blockWatch } : {}) });
     } catch {}
   };
   const seen = (key) => {
-    const t = now();
+    const t = clock();
     for (const [k, at] of recent) if (t - at > DEDUP_MS) recent.delete(k);
     if (recent.has(key)) return true;
     recent.set(key, t);
@@ -174,9 +185,9 @@ function createBlockTracker(deps) {
   const setLive = (v) => { state.blockSubmit = v; };
 
   function current() {
-    if (sub && now() - sub.startedAt > SUB_MAX_AGE_MS) sub = null;
+    if (sub && clock() - sub.startedAt > SUB_MAX_AGE_MS) sub = null;
     if (!sub) {
-      sub = { startedAt: now(), diff: null, stale: false, reasons: [], height: null, hash: null, file: null,
+      sub = { startedAt: clock(), diff: null, stale: false, reasons: [], height: null, hash: null, file: null,
               noAnswerAt: null, failedSecs: null, forced: null, accepted: false };
     }
     return sub;
@@ -192,6 +203,7 @@ function createBlockTracker(deps) {
   function found(f) {
     const key = f.hash ? `hash:${f.hash}` : `height:${f.height}`;
     if (seen(key)) return;
+    f = { ...f, at: clock() };
     track((async () => {
       let info = null;
       try { info = await lookupBlock({ height: f.height, hash: f.hash }); }
@@ -201,7 +213,7 @@ function createBlockTracker(deps) {
   }
 
   function record(f, info) {
-    const t = now();
+    const t = Number.isFinite(f.at) ? f.at : now();
     const height = (info && Number.isFinite(info.height)) ? info.height
       : (Number.isFinite(f.height) ? f.height : (state.network && state.network.height) || 0);
     // A hash whose coinbase isn't ours would point at someone else's block.
@@ -278,9 +290,14 @@ function createBlockTracker(deps) {
   // ── lost ───────────────────────────────────────────────────────────────────
   function lose(p) {
     if (Number.isFinite(p.height) && seen(`issue:${p.kind}:${p.height}`)) return;
+    const t = clock();
+    // 3.9.24: one already recorded before a restart, read back again
+    const again = (state.blockIssues || []).some(i => i && i.kind === p.kind && Math.abs((i.ts || 0) - t) < DEDUP_MS
+      && (Number.isFinite(p.height) ? i.height === p.height : Math.abs((i.ts || 0) - t) < 5000));
+    if (again) return;
     const issue = {
-      id: `bi_${now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
-      ts: now(),
+      id: `bi_${t.toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+      ts: t,
       ack: false,
       kind: p.kind,
       height: Number.isFinite(p.height) ? p.height : null,
@@ -350,7 +367,7 @@ function createBlockTracker(deps) {
       case 'noAnswer': {
         const s = current();
         if (!s.noAnswerAt) {
-          s.noAnswerAt = now();
+          s.noAnswerAt = clock();
           setLive({ status: 'retrying', since: s.noAnswerAt, shareDiff: s.diff });
         }
         return;
@@ -381,7 +398,7 @@ function createBlockTracker(deps) {
         return;
       }
       case 'effort':
-        lastEffort = { shares: ev.shares, pct: ev.pct, at: now() };
+        lastEffort = { shares: ev.shares, pct: ev.pct, at: clock() };
         patchEffort();
         return;
       case 'rejected':
@@ -389,7 +406,7 @@ function createBlockTracker(deps) {
         return;
       case 'jdSolved': {
         const s = finish();
-        jd = { height: ev.height, worker: ev.worker, at: now(), diff: s.diff };
+        jd = { height: ev.height, worker: ev.worker, at: clock(), diff: s.diff };
         return;
       }
       case 'jdHash':
@@ -415,23 +432,53 @@ function createBlockTracker(deps) {
     }
   }
 
+  // at: the line's own time, for a line read back from before this start
+  function handleAt(ev, at) {
+    evAt = Number.isFinite(at) ? at : null;
+    try { handle(ev); } finally { evAt = null; }
+  }
+
   return {
-    handleLine: (line) => handle(parseLine(line)),
-    handle,
+    handleLine: (line, at) => handleAt(parseLine(line), at),
+    handle: (ev, at) => handleAt(ev, at),
     tick,
     settled: async () => { while (inflight.size) await Promise.all([...inflight]); },
   };
 }
 
+// ckpool's own time at the start of a line: "[2026-12-13 17:05:12.345] ..."
+const STAMP_RE = /^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?)\]/;
+function lineStamp(line) {
+  const m = STAMP_RE.exec(line);
+  return m ? m[1] : null;
+}
+// ckpool writes its log in the container's time zone, UTC on Umbrel; never
+// later than now
+function stampMs(stamp, now = Date.now()) {
+  const t = Date.parse(stamp.replace(' ', 'T') + 'Z');
+  return Number.isFinite(t) ? Math.min(t, now) : null;
+}
+
+// How far the log has been read, moved on by one line: the last line's time,
+// and how many lines with that time have been read (several can share a
+// millisecond, the lines of one block among them)
+function advanceMark(mark, stamp) {
+  if (!stamp) return mark;
+  if (mark && mark.at === stamp) return { at: stamp, n: (mark.n || 0) + 1 };
+  return { at: stamp, n: 1 };
+}
+
 function startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir, lookupBlock, findFinder,
-                             pollMs = 2000 }) {
+                             pollMs = 2000, catchUpBytes = 8 * 1024 * 1024 }) {
   const logPath = path.join(logDir, 'ckpool.log');
   if (!Array.isArray(state.blockIssues)) state.blockIssues = [];
   if (state.blockSubmit === undefined) state.blockSubmit = null;
   const tracker = createBlockTracker({ state, broadcast, fireHooks, savePersist, lookupBlock, findFinder });
 
-  // Start at the end: what ckpool logged before this start is already recorded.
-  // A log that only appears later is read from its start.
+  // Where to start: after the last line read before this start (state.
+  // blockWatch), so what ckpool logged in between is read now. With nothing
+  // saved (a new install, or one updated from before 3.9.24), at the end. A log
+  // that only appears later is read from its start.
   let offset = null;
   let missing = false;
   let partial = '';
@@ -447,6 +494,40 @@ function startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir, l
     });
   }
 
+  function take(line, at) {
+    state.blockWatch = advanceMark(state.blockWatch, lineStamp(line));
+    try { tracker.handleLine(line, at); }
+    catch (e) { console.warn('[block-watcher] line failed:', e.message); }
+  }
+
+  // The first read: what was logged after the saved place, from the last
+  // catchUpBytes of the log at most. Returns the line still being written.
+  async function catchUp(size) {
+    const mark = state.blockWatch;
+    const from = Math.max(0, size - (mark && typeof mark.at === 'string' ? catchUpBytes : 64 * 1024));
+    const chunk = size > from ? await readFrom(from, size) : '';
+    if (chunk === null) return '';
+    const lines = chunk.split(/\r?\n/);
+    const rest = lines.pop();
+    if (from > 0) lines.shift();             // started inside a line
+    if (!mark || typeof mark.at !== 'string') {
+      // nothing saved: just note where the log ends
+      for (const line of lines) state.blockWatch = advanceMark(state.blockWatch, lineStamp(line));
+      return rest;
+    }
+    let same = Number(mark.n) || 0, read = 0;
+    const now = Date.now();
+    for (const line of lines) {
+      const st = lineStamp(line);
+      if (!st || st < mark.at) continue;
+      if (st === mark.at && same > 0) { same--; continue; }
+      take(line, stampMs(st, now));
+      read++;
+    }
+    if (read) console.log(`[block-watcher] read ${read} line(s) ckpool logged while the API was stopped`);
+    return rest;
+  }
+
   async function tick() {
     tracker.tick();
     if (busy) return;
@@ -456,9 +537,13 @@ function startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir, l
       try { size = fs.statSync(logPath).size; }
       catch { missing = true; return; }      // not there yet: wait for ckpool to create it
       if (offset === null) {
-        offset = missing ? 0 : size;
         console.log('[block-watcher] Watching', logPath, 'for block solves');
-        if (offset === size) return;
+        if (missing) offset = 0;
+        else {
+          partial = await catchUp(size);
+          offset = size;
+          return;
+        }
       }
       if (size < offset) { offset = 0; partial = ''; }   // truncated or replaced
       if (size === offset) return;
@@ -467,10 +552,7 @@ function startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir, l
       offset = size;
       const lines = (partial + chunk).split(/\r?\n/);
       partial = lines.pop();                 // a line ckpool is still writing
-      for (const line of lines) {
-        try { tracker.handleLine(line); }
-        catch (e) { console.warn('[block-watcher] line failed:', e.message); }
-      }
+      for (const line of lines) take(line);
     } finally {
       busy = false;
     }
@@ -482,4 +564,4 @@ function startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir, l
   return tracker;
 }
 
-module.exports = { startBlockWatcher, createBlockTracker, parseLine, issueText, makeLookupBlock };
+module.exports = { startBlockWatcher, createBlockTracker, parseLine, issueText, makeLookupBlock, lineStamp, advanceMark };

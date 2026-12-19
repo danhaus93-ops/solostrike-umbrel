@@ -41,13 +41,15 @@ const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
 const {
   loadSnapshots,
-  saveSnapshots,
+  mergeSnapshots,
   captureDailySnapshot,
-  applyDailySnapshot,
+  refreshDailySnapshot,
   updateClosestCalls,
   syncBlockEffort,
   sampleBestTrend,
 } = require('./snapshots');
+const { writeJsonAtomic }               = require('./json-file');
+const { initBestDiffTracker }           = require('./best-diff');
 const { startStratumHealthPoller, getStratumHealth } = require('./stratum-health');
 const { startBlockWatcher, makeLookupBlock } = require('./block-watcher');
 const { startShareWatcher, findShareByDiff } = require('./share-watcher');
@@ -132,7 +134,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.23',
+  version: '3.9.24',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -177,16 +179,24 @@ function broadcast(msg) {
 }
 
 // ── Config loaders ────────────────────────────────────────────────────────
+// 3.9.24: a saved file that can't be read is copied aside before anything is
+// written over it, so whatever it held can still be recovered by hand.
+async function keepUnreadable(file, err) {
+  const copy = `${file}.unreadable-${Date.now()}`;
+  try {
+    await fs.copy(file, copy);
+    console.error(`${path.basename(file)} could not be read (${err && err.message}); kept a copy as ${path.basename(copy)}`);
+  } catch (e) { console.error(`${path.basename(file)} could not be read (${err && err.message})`); }
+}
 async function loadConfig() {
   try {
     if (await fs.pathExists(CONFIG_FILE)) return await fs.readJson(CONFIG_FILE);
-  } catch (e) { console.error('loadConfig failed:', e.message); }
+  } catch (e) { await keepUnreadable(CONFIG_FILE, e); }
   return {};
 }
 async function saveConfig() {
   try {
-    await fs.ensureDir(CONFIG_DIR);
-    await fs.writeJson(CONFIG_FILE, cfg, { spaces: 2 });
+    await writeJsonAtomic(CONFIG_FILE, cfg);
   } catch (e) { console.error('saveConfig failed:', e.message); }
 }
 
@@ -249,8 +259,9 @@ async function writeCkpoolConf() {
       logdir:          '/var/log/ckpool',
       zmqblock:        ZMQ_HASHBLOCK_URL || '',
     };
-    await fs.ensureDir(CKPOOL_CONFIG_DIR);
-    await fs.writeJson(CKPOOL_CONFIG_FILE, conf, { spaces: 2 });
+    // 3.9.24: whole or not at all (ckpool reads it when it restarts), keeping
+    // the file's 640 mode: it holds the node's RPC password
+    await writeJsonAtomic(CKPOOL_CONFIG_FILE, conf);
     console.log(`[ckpool-conf] wrote ${CKPOOL_CONFIG_FILE} with btcaddress=${cfg.payoutAddress} (takes effect on next ckpool restart)`);
   } catch (e) {
     // Non-fatal: persist.json still has the address, payouts still work via
@@ -258,10 +269,18 @@ async function writeCkpoolConf() {
     console.error('[ckpool-conf] writeCkpoolConf failed:', e.message);
   }
 }
+// 3.9.24: what persist.json last held, read or written. If the file can't be
+// read when a save merges into it, the save merges into this instead. Before,
+// it merged into nothing, and the file kept only that one save's keys.
+let _persistMirror = null;
+let _persistKeptAside = false;
 async function loadPersist() {
   try {
-    if (await fs.pathExists(PERSIST_FILE)) return await fs.readJson(PERSIST_FILE);
-  } catch (e) { console.error('loadPersist failed:', e.message); }
+    if (await fs.pathExists(PERSIST_FILE)) {
+      const p = await fs.readJson(PERSIST_FILE);
+      if (p && typeof p === 'object') { _persistMirror = p; return p; }
+    }
+  } catch (e) { _persistKeptAside = true; await keepUnreadable(PERSIST_FILE, e); }
   return {};
 }
 // v1.8.3-rev29: serialize savePersist calls. Multiple async sources
@@ -275,13 +294,17 @@ let _persistChain = Promise.resolve();
 async function savePersist(obj) {
   _persistChain = _persistChain.then(async () => {
     try {
-      await fs.ensureDir(CONFIG_DIR);
-      let existing = {};
+      let existing = _persistMirror || {};
       try {
         if (await fs.pathExists(PERSIST_FILE)) existing = await fs.readJson(PERSIST_FILE);
-      } catch {}
-      const merged = { ...existing, ...obj };
-      await fs.writeJson(PERSIST_FILE, merged, { spaces: 2 });
+      } catch (e) {
+        if (!_persistKeptAside) { _persistKeptAside = true; await keepUnreadable(PERSIST_FILE, e); }
+      }
+      const merged = { ...existing, ...(obj || {}) };
+      // 3.9.24: whole or not at all (json-file.js). A full disk used to leave
+      // it empty or cut off, and everything in it was lost.
+      await writeJsonAtomic(PERSIST_FILE, merged);
+      _persistMirror = merged;
     }
     catch (e) { console.error('savePersist failed:', e.message); }
   });
@@ -322,8 +345,7 @@ async function loadHooks() {
 }
 async function saveHooks() {
   try {
-    await fs.ensureDir(CONFIG_DIR);
-    await fs.writeJson(HOOKS_FILE, state.webhooks || [], { spaces: 2 });
+    await writeJsonAtomic(HOOKS_FILE, state.webhooks || []);
   } catch (e) { console.error('saveHooks failed:', e.message); }
 }
 
@@ -997,10 +1019,9 @@ app.post('/api/backup/import', express.json({ limit: '8mb' }), async (req, res) 
     const pk = f.persist && f.persist.nostrPrivkey;
     if (pk != null && typeof pk !== 'string') return res.status(400).json({ error: 'bad-identity' });
 
-    await fs.ensureDir(CONFIG_DIR);
-    if (f.config)   await fs.writeJson(CONFIG_FILE,  f.config,   { spaces: 2 });
-    if (f.persist)  await fs.writeJson(PERSIST_FILE, f.persist,  { spaces: 2 });
-    if (f.webhooks) await fs.writeJson(HOOKS_FILE,   f.webhooks, { spaces: 2 });
+    if (f.config)   await writeJsonAtomic(CONFIG_FILE,  f.config);
+    if (f.persist)  await writeJsonAtomic(PERSIST_FILE, f.persist);
+    if (f.webhooks) await writeJsonAtomic(HOOKS_FILE,   f.webhooks);
     console.log('[backup] imported (schema', blob.schema + ', from', (blob.appVersion || 'unknown') + ') — restart required');
     return res.json({ ok: true, restartRequired: true });
   } catch (e) {
@@ -1485,8 +1506,12 @@ app.post('/api/reset-share-stats', async (req, res) => {
     state.shares.rejectReasons = {};
     state.shares.acceptedSdiffSum = 0;
     state.shareStatsStartedAt = Date.now();
+    // 3.9.24: with where the share logs have been read to. Saved without
+    // them, a restart in the next minute went back to the last minute's
+    // read positions and counted the shares from before the reset again.
     savePersist({
       shareCounters: state.shareCounters,
+      sharelogCursors: state.sharelogCursors,
       shareStatsStartedAt: state.shareStatsStartedAt,
     });
     const engine = isCash ? await cashEngineReset('all', 'counts') : null;
@@ -1935,39 +1960,33 @@ setInterval(() => {
 }, 5000);
 
 // ── Snapshots scheduler ────────────────────────────────────────────────────
+// 3.9.24: today's daily snapshot is kept current every minute, under today's
+// UTC date, from today's hashrate. Before, one snapshot was taken at UTC
+// midnight: it was dated the new day although it held the day that had just
+// ended, and a day the API wasn't running at midnight (an update in the
+// evening, US time) had no snapshot at all.
 function startSnapshotScheduler() {
   const ROLLUP_INTERVAL_MS = 60 * 1000;
 
-  const scheduleNextRollup = () => {
-    const now = new Date();
-    const tomorrow = new Date(now);
-    tomorrow.setUTCHours(24, 0, 0, 0);
-    const ms = tomorrow.getTime() - now.getTime();
-    setTimeout(async () => {
-      try {
-        const snap = captureDailySnapshot(state);
-        await applyDailySnapshot(state.snapshots, snap);
-        await savePersist({ snapshots: state.snapshots, closestCalls: state.closestCalls });
-      } catch (e) { console.error('[snapshots] daily failed:', e.message); }
-      scheduleNextRollup();
-    }, ms);
-  };
-  scheduleNextRollup();
-
-  setInterval(() => {
+  const tick = () => {
     try {
+      const now = Date.now();
+      const dayStart = new Date(now); dayStart.setUTCHours(0, 0, 0, 0);
+      refreshDailySnapshot(state.snapshots, captureDailySnapshot(state, { now, since: dayStart.getTime() }));
+      state.snapshots.lastRollupDate = new Date(now).toISOString().slice(0, 10);
       updateClosestCalls(state.snapshots, state);
       // v1.12.0: persist block-effort history + best-share trend samples.
-      const effChanged  = syncBlockEffort(state.snapshots, state);
-      const bestChanged = sampleBestTrend(state.snapshots, state);
-      if (effChanged || bestChanged) {
-        savePersist({ snapshots: state.snapshots, closestCalls: state.closestCalls })
-          .catch(e => console.error('[snapshots] persist failed:', e.message));
-      }
+      syncBlockEffort(state.snapshots, state);
+      sampleBestTrend(state.snapshots, state);
+      savePersist({ snapshots: state.snapshots, closestCalls: state.closestCalls })
+        .catch(e => console.error('[snapshots] persist failed:', e.message));
     } catch (e) { console.error('[snapshots] interval failed:', e.message); }
-  }, ROLLUP_INTERVAL_MS);
+  };
+  // the first one once the first polls are in
+  setTimeout(tick, 5 * 1000);
+  setInterval(tick, ROLLUP_INTERVAL_MS);
 
-  console.log(`[Snapshots] Scheduler started (interval ${ROLLUP_INTERVAL_MS/1000}s, daily rollup at UTC midnight)`);
+  console.log(`[Snapshots] Scheduler started (today's snapshot kept current every ${ROLLUP_INTERVAL_MS/1000}s)`);
 }
 
 // ── Boot sequence ─────────────────────────────────────────────────────────
@@ -2001,6 +2020,32 @@ function startCashEngineBridge() {
   setInterval(() => { tick().catch(() => {}); }, 5000);
 }
 
+// 3.9.24: the pool hashrate's last 7 days, a point a minute (the 24-hour chart
+// is the last 1440 of them), in their own file: it's the biggest thing the API
+// keeps, so it isn't written with persist.json three times a minute, only
+// every 10 minutes and when the API stops. Before, every restart (each update)
+// started the charts and averages over.
+const HASHRATE_FILE = path.join(CONFIG_DIR, 'hashrate.json');
+async function loadHashrateHistory() {
+  try {
+    if (!(await fs.pathExists(HASHRATE_FILE))) return;
+    const j = await fs.readJson(HASHRATE_FILE);
+    const now = Date.now();
+    const week = (Array.isArray(j && j.week) ? j.week : [])
+      .filter(p => p && Number.isFinite(p.ts) && Number.isFinite(p.hr) && p.hr >= 0 && now - p.ts < 7 * 24 * 3600e3 && p.ts <= now + 60e3)
+      .sort((a, b) => a.ts - b.ts)
+      .slice(-10080);
+    state.hashrate.week = week;
+    state.hashrate.history = week.filter(p => now - p.ts < 24 * 3600e3).slice(-1440);
+  } catch (e) { console.error('[hashrate] could not read the saved history:', e.message); }
+}
+async function saveHashrateHistory() {
+  try {
+    const week = (state.hashrate.week || []).map(p => ({ ts: p.ts, hr: p.hr }));
+    await writeJsonAtomic(HASHRATE_FILE, { savedAt: Date.now(), week }, { spaces: 0 });
+  } catch (e) { console.error('[hashrate] could not save the history:', e.message); }
+}
+
 async function main() {
   await fs.ensureDir(CONFIG_DIR);
   cfg = await loadConfig();
@@ -2008,11 +2053,32 @@ async function main() {
   if (persist.closestCalls) state.closestCalls = persist.closestCalls;
   if (persist.blocks) state.blocks = persist.blocks;
   if (Array.isArray(persist.blockIssues)) state.blockIssues = persist.blockIssues;
-  if (persist.snapshots) {
+  if (persist.snapshots && typeof persist.snapshots === 'object') {
     state.snapshots = persist.snapshots;
     // v1.12.0 upgrade-safe backfill: older persist files lack these arrays.
-    if (!Array.isArray(state.snapshots.blockEffort)) state.snapshots.blockEffort = [];
-    if (!Array.isArray(state.snapshots.bestTrend))   state.snapshots.bestTrend = [];
+    for (const k of ['daily', 'closestCalls', 'blockEffort', 'bestTrend']) {
+      if (!Array.isArray(state.snapshots[k])) state.snapshots[k] = [];
+    }
+  }
+  // 3.9.24: the hashrate chart's 24 hours and 7 days, the Pulse Best Diff
+  // record, Pulse's network peak and strike count, and where the block
+  // watcher had read ckpool.log to: each kept across restarts, as they were
+  // meant to be. Saved by saveHistoryBuffers below.
+  await loadHashrateHistory();
+  {
+    const bd = persist.bestDiffPulse;
+    if (bd && Number.isFinite(bd.d) && bd.d > 0 && Number.isFinite(bd.ts)) state.bestDiffPulse = { d: bd.d, ts: bd.ts };
+    if (Number.isFinite(persist.networkStatsPeakHashrate) && persist.networkStatsPeakHashrate > (cfg.networkStatsPeakHashrate || 0)) {
+      cfg.networkStatsPeakHashrate = persist.networkStatsPeakHashrate;
+      cfg.networkStatsPeakHashrateTs = persist.networkStatsPeakHashrateTs || 0;
+    }
+    if (Number.isFinite(persist.networkStatsTotalStrikesEver) && persist.networkStatsTotalStrikesEver > (cfg.networkStatsTotalStrikesEver || 0)) {
+      cfg.networkStatsTotalStrikesEver = persist.networkStatsTotalStrikesEver;
+    }
+    if (Array.isArray(persist.networkStatsStrikesSeen)) {
+      cfg.networkStatsStrikesSeen = [...new Set([...(cfg.networkStatsStrikesSeen || []), ...persist.networkStatsStrikesSeen])].slice(-256);
+    }
+    if (persist.blockWatch && typeof persist.blockWatch === 'object') state.blockWatch = persist.blockWatch;
   }
   if (persist.webhooks) state.webhooks = persist.webhooks;
   if (persist.nostrPrivkey) cfg.nostrPrivkey = persist.nostrPrivkey;
@@ -2086,9 +2152,17 @@ async function main() {
   // already route via miner username regardless (--btcsolo).
   await writeCkpoolConf();
 
+  // 3.9.24: the snapshots live in persist.json, loaded above. This used to load
+  // snapshots.json too, which this server never writes, and put what it got
+  // in their place: an empty set when the file isn't there. So each restart
+  // dropped the daily history (the Year in Review), Near Strikes, block
+  // effort and the best-share trend, and the next save wrote the empty set
+  // over the saved one. A snapshots.json left by an early version now only
+  // fills in what persist.json doesn't have.
   try {
-    const loaded = await loadSnapshots(CONFIG_DIR);
-    if (loaded) state.snapshots = loaded;
+    if (await fs.pathExists(path.join(CONFIG_DIR, 'snapshots.json'))) {
+      state.snapshots = mergeSnapshots(state.snapshots, await loadSnapshots(CONFIG_DIR));
+    }
   } catch (e) { console.error('snapshot load failed:', e.message); }
 
   // v3.8.x: bridge SV2 miners' real device IP + telemetry from the
@@ -2185,13 +2259,18 @@ async function main() {
     lookupBlock: makeLookupBlock(rpc, process.env.POOL_SIGNATURE || 'LoneStrike on Umbrel/'),
     findFinder: (diff) => findShareByDiff(diff) });
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast });
+  // 3.9.24: made here, with savePersist, once the share watcher has loaded the
+  // workers' counts it may start from (it reads shares only from its first
+  // tick on). It used to be made by the first accepted share, without
+  // savePersist, so the Pulse Best Diff record was never saved.
+  initBestDiffTracker({ state, savePersist });
   networkStatsController = startNetworkStats({ state, cfg, savePersist, getLive: getAllLive });
 
   // iter28-fix: persist Strike Velocity ring buffer + per-worker uptime
   // sparklines to disk every 60 seconds so they survive restarts.
   // 24h coverage means losing up to 60s of latest data on hard crash —
   // acceptable trade vs the alternative (full data loss).
-  async function saveHistoryBuffers() {
+  async function saveHistoryBuffers(extra) {
     try {
       const workersStatusHistory = {}, sv2StatusHistory = {};
       for (const [name, w] of Object.entries(state.workers || {})) {
@@ -2206,18 +2285,36 @@ async function main() {
         spsHistory: Array.isArray(state.shares?.spsHistory) ? state.shares.spsHistory : [],
         workersStatusHistory,
         sv2StatusHistory,
+        // 3.9.24: the Pulse Best Diff record (best-diff.js only ever called
+        // savePersist() with nothing to save) and how far the block watcher
+        // has read ckpool.log
+        ...(state.bestDiffPulse && state.bestDiffPulse.d > 0 ? { bestDiffPulse: state.bestDiffPulse } : {}),
+        ...(state.blockWatch ? { blockWatch: state.blockWatch } : {}),
+        ...(extra || {}),
       });
     } catch (e) {
       console.error('[persist] saveHistoryBuffers failed:', e.message);
     }
   }
   setInterval(saveHistoryBuffers, 60 * 1000);
+  setInterval(saveHashrateHistory, 10 * 60 * 1000);
 
   // Save once on graceful shutdown so the most recent samples don't get lost
-  // on a clean container restart (Umbrel app updates, etc.)
+  // on a clean container restart (Umbrel app updates, etc.). 3.9.24: with
+  // everything else that is saved on a timer, as it is at this moment.
   const onShutdown = async (sig) => {
-    console.log(`[shutdown] ${sig} received, flushing history buffers…`);
-    try { await saveHistoryBuffers(); } catch {}
+    console.log(`[shutdown] ${sig} received, saving…`);
+    try {
+      await Promise.all([
+        saveHistoryBuffers({
+          snapshots: state.snapshots, closestCalls: state.closestCalls,
+          blocks: state.blocks, blockIssues: state.blockIssues,
+          shareCounters: state.shareCounters, sharelogCursors: state.sharelogCursors,
+          shareStatsStartedAt: state.shareStatsStartedAt,
+        }),
+        saveHashrateHistory(),
+      ]);
+    } catch {}
     process.exit(0);
   };
   process.once('SIGTERM', () => onShutdown('SIGTERM'));

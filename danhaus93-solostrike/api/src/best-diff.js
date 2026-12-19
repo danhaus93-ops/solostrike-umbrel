@@ -79,10 +79,15 @@ function createBestDiffTracker({ state, savePersist }) {
   let dirty = false;
   // Coalesce persist writes: a hot pool sees thousands of shares/min and
   // savePersist() must not run per-share. New records are rare after warmup.
+  // 3.9.24: with the record itself. savePersist() with nothing in it wrote
+  // nothing new, and nothing loaded it back: every restart rebuilt the record
+  // from the workers' best since their last reset, dated when the worker was
+  // first seen, so the Best Diff 24H and 7D windows lost it (server.js loads
+  // state.bestDiffPulse before this runs).
   const flush = () => {
     if (!dirty) return;
     dirty = false;
-    try { if (typeof savePersist === 'function') savePersist(); } catch (_) {}
+    try { if (typeof savePersist === 'function') savePersist({ bestDiffPulse: { ...state.bestDiffPulse } }); } catch (_) {}
   };
   const flushTimer = setInterval(flush, 30000);
   if (flushTimer.unref) flushTimer.unref();

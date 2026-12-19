@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.23"
+version: "3.9.24"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,27 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.24 — Nothing lost in a restart
+
+
+  🗓️ Your history now survives restarts and updates. Until now, every restart (each update included) emptied the daily history the Year in Review is built from, along with Near Strikes, block effort and the best-share trend. They are kept now, and today's entry stays current all day under today's date. History already lost can't be brought back, so this year's Review starts from the days the app has kept.
+
+
+  📈 The hashrate charts keep their last 24 hours and 7 days through a restart, and the Pulse Best Diff record keeps its value and the time it was struck.
+
+
+  ⛏️ A block found while the app was restarting now shows when it is back: the celebration, the webhook and the block list, dated when it was found. A lost block too, once.
+
+
+  🔄 Reset share stats followed by a restart no longer counts the shares from before the reset again.
+
+
+  💾 Saved files are written whole: a full disk can no longer leave them broken and lose what they held.
+
+
+  🛑 When the mining engine isn't running, the dashboard shows 0 hashrate instead of the engine's last numbers, until it runs again.
+
+
   v3.9.23 — The holidays, next level
 
 

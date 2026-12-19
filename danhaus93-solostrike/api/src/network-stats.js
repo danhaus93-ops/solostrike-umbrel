@@ -1233,7 +1233,11 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       state.networkStats.peakHashrateTs = Date.now();
       cfg.networkStatsPeakHashrate = hashrate;
       cfg.networkStatsPeakHashrateTs = state.networkStats.peakHashrateTs;
-      if (typeof savePersist === 'function') savePersist();
+      // 3.9.24: with the values (savePersist() saved nothing new); server.js
+      // loads them back into cfg at start
+      if (typeof savePersist === 'function') {
+        savePersist({ networkStatsPeakHashrate: hashrate, networkStatsPeakHashrateTs: state.networkStats.peakHashrateTs });
+      }
     }
 
     // v1.11.6: total cumulative strikes (block-find events) across all peers.
@@ -1256,7 +1260,9 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       const heights = Array.from(strikesSeen).slice(-256);
       cfg.networkStatsStrikesSeen = heights;
       cfg.networkStatsTotalStrikesEver = state.networkStats.totalStrikesEver;
-      if (typeof savePersist === 'function') savePersist();
+      if (typeof savePersist === 'function') {
+        savePersist({ networkStatsStrikesSeen: heights, networkStatsTotalStrikesEver: state.networkStats.totalStrikesEver });
+      }
     }
   }
 

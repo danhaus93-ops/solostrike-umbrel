@@ -43,6 +43,7 @@ const http = require('http');
 const fs   = require('fs-extra');
 const path = require('path');
 const { boardModelString } = require('./miner-detect');
+const { writeJsonAtomic } = require('./json-file');
 
 const POLL_INTERVAL_MS  = 60_000;
 const POLL_TIMEOUT_MS   = 5_000;
@@ -1553,11 +1554,10 @@ async function saveCache() {
   if (!configDir) return;
   try {
     const file = path.join(configDir, CACHE_FILE_NAME);
-    await fs.ensureDir(configDir);
-    await fs.writeJson(file, {
+    await writeJsonAtomic(file, {
       savedAt: Date.now(),
       records: Object.fromEntries(records),
-    }, { spaces: 2 });
+    });
   } catch (e) {
     console.error('[miner-poller] save failed:', e.message);
   }

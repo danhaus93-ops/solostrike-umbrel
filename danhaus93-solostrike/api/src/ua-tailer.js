@@ -1,6 +1,7 @@
 const fs = require('fs-extra');
 const path = require('path');
 const chokidar = require('chokidar');
+const { writeJsonAtomic } = require('./json-file');
 
 // Regex patterns for ckpool log lines we care about.
 // ckpool-solo logs don't include user-agent strings, but they DO include IPs
@@ -87,8 +88,7 @@ function scheduleMetaSave(configDir) {
       for (const [name, meta] of metaByWorker.entries()) {
         byWorker[name] = meta;
       }
-      await fs.ensureDir(configDir);
-      await fs.writeJson(file, { savedAt: Date.now(), byWorker }, { spaces: 2 });
+      await writeJsonAtomic(file, { savedAt: Date.now(), byWorker });
     } catch (e) {
       console.error('[UA-Tailer] save cache failed:', e.message);
     }
