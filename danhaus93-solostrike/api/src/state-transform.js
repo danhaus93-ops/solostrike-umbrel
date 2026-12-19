@@ -129,6 +129,8 @@ function enhanceAlignmentWithShares(alignment, shareCounters, workerName) {
   };
 }
 
+const { yearSummary, reviewYear } = require('./snapshots');
+
 function transformState(state, opts) {
   const compact = opts && opts.compact === true;
   // v1.10.1 SECURITY: explicitly strip sensitive fields before returning. The
@@ -337,7 +339,13 @@ function transformState(state, opts) {
       networkStats: stateNetworkStats || undefined,
       hashrate: stateHashrate || undefined,
       shares: stateShares || undefined,
-      snapshots: stateSnapshots || { daily: [], closestCalls: [], lastRollupDate: null },
+      // 3.9.23: without the daily snapshots (400 days of them now; the
+      // dashboard reads them only as this year-in-review summary)
+      snapshots: stateSnapshots ? { ...stateSnapshots, daily: undefined } : { closestCalls: [], lastRollupDate: null },
+      yearReview: (() => {
+        const y = reviewYear();
+        return y ? yearSummary(stateSnapshots, stateBlocks, y, state.bestshare) : null;
+      })(),
       // sharelogCursors still omitted from /api/state — UI never reads it
     }),
   };

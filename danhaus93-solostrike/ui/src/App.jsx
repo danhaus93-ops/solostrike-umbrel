@@ -15,14 +15,20 @@ import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
          HOLIDAY_PREVIEW_ORDER, HOLIDAY_FF_SPEED, loadHolidayPreview, saveHolidayPreview, stepHolidayPreview,
-         loadHolidayFastForward, saveHolidayFastForward } from './holidays.js';
+         loadHolidayFastForward, saveHolidayFastForward, holidayCountdown, bitcoinDay, halvingAt,
+         HALVING_SOON, HALVING_AFTER, DECOR_LEVELS, loadDecorLevel, saveDecorLevel,
+         holidayChoices, loadHolidayOff, saveHolidayOff } from './holidays.js';
+import { HOLIDAY_THEMES } from './holiday-themes.js';
 import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
 import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
+import { HUNT_PIECE, HUNT_DRAWN, paintHuntPiece } from './holiday-hunt.js';
 import { SHEETS as HOLIDAY_SHEETS } from './holiday-sheets.js';
 import DesktopPages from './components/DesktopPages.jsx';
 import CashSplash from './components/CashSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
+import YearReviewCard from './components/YearReview.jsx';
+import { yearReviewShows } from './year-review.js';
 import { SUPPORTED, LANG_META, resolveLang, makeTT, dirFor } from './i18n.js';
 import RosterFlagPicker, { FlagNode } from './RosterFlagPicker.jsx';
 import { normalizeCode as normalizeRosterCode } from './rosterFlags.js';
@@ -482,7 +488,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.22'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.23'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -3726,6 +3732,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           maxLife: (isGold ? 1.8 : 1.1) / SPEED_MULT,
           gold: isGold,
           tint: isGold ? null : huntBlockTint(),
+          // 3.9.23: what the look's pickaxe strikes (a present, an egg...)
+          piece: isGold ? null : (HUNT_PIECE[getThemeById(shownThemeId())?.holiday?.decor] || null),
+          seed: Math.random(),
           size: isGold ? 28 : 22,
           blockSize: isGold ? 18 : 13,
           shards,                                      // rev61: pre-baked shard polygons
@@ -3767,27 +3776,34 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           ctx.globalAlpha = blockAlpha;
           const bx = s.x - bs / 2, by = s.y - bs / 2;
           const r = Math.max(2, bs * 0.16);
-          const g = ctx.createLinearGradient(bx, by, bx + bs, by + bs);
-          g.addColorStop(0, s.gold ? '#FFE4A0' : s.tint ? s.tint.light : '#FFB347');
-          g.addColorStop(0.45, s.gold ? '#FFC85A' : s.tint ? s.tint.mid : '#FF8C1A');
-          g.addColorStop(1, s.gold ? '#A0680A' : s.tint ? s.tint.dark : '#C95800');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.moveTo(bx + r, by);
-          ctx.lineTo(bx + bs - r, by);
-          ctx.quadraticCurveTo(bx + bs, by, bx + bs, by + r);
-          ctx.lineTo(bx + bs, by + bs - r);
-          ctx.quadraticCurveTo(bx + bs, by + bs, bx + bs - r, by + bs);
-          ctx.lineTo(bx + r, by + bs);
-          ctx.quadraticCurveTo(bx, by + bs, bx, by + bs - r);
-          ctx.lineTo(bx, by + r);
-          ctx.quadraticCurveTo(bx, by, bx + r, by);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = `rgba(${s.tint ? s.tint.edge : '255, 220, 150'}, ${blockAlpha * 0.4})`;
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-          if (strike > 0.2) {
+          // 3.9.23: the holiday's piece in the block's place, once it can be drawn
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          const dressed = !!s.piece && paintHuntPiece(ctx, s.piece, bs, s.seed, s.tint);
+          ctx.restore();
+          if (!dressed) {
+            const g = ctx.createLinearGradient(bx, by, bx + bs, by + bs);
+            g.addColorStop(0, s.gold ? '#FFE4A0' : s.tint ? s.tint.light : '#FFB347');
+            g.addColorStop(0.45, s.gold ? '#FFC85A' : s.tint ? s.tint.mid : '#FF8C1A');
+            g.addColorStop(1, s.gold ? '#A0680A' : s.tint ? s.tint.dark : '#C95800');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(bx + r, by);
+            ctx.lineTo(bx + bs - r, by);
+            ctx.quadraticCurveTo(bx + bs, by, bx + bs, by + r);
+            ctx.lineTo(bx + bs, by + bs - r);
+            ctx.quadraticCurveTo(bx + bs, by + bs, bx + bs - r, by + bs);
+            ctx.lineTo(bx + r, by + bs);
+            ctx.quadraticCurveTo(bx, by + bs, bx, by + bs - r);
+            ctx.lineTo(bx, by + r);
+            ctx.quadraticCurveTo(bx, by, bx + r, by);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = `rgba(${s.tint ? s.tint.edge : '255, 220, 150'}, ${blockAlpha * 0.4})`;
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          }
+          if (strike > 0.2 && (!dressed || HUNT_DRAWN[s.piece])) {
             const crackAlpha = (strike - 0.2) * 1.5 * (1 - fadeOut);
             ctx.strokeStyle = `rgba(${s.tint ? s.tint.crack : '80, 30, 0'}, ${crackAlpha * 0.65})`;
             ctx.lineWidth = 0.7;
@@ -8971,6 +8987,19 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
   // 3.9.11: which calendar Holidays follows. Picking another one while Holidays
   // is on reloads into its look, the same way picking a theme does.
   const [holRegion, setHolRegion] = useState(() => loadHolidayRegion());
+  // 3.9.23: the decorations level and the holidays turned off; a change while
+  // Holidays is on reloads into it (as picking a theme does)
+  const [decorLevel, setDecorLevel] = useState(() => loadDecorLevel());
+  const [holOff, setHolOff] = useState(() => loadHolidayOff());
+  const reloadHolidays = () => { if (!holPreview && themeId === HOLIDAYS_ID) onThemeChange(HOLIDAYS_ID); };
+  const onDecorLevel = (v) => { saveDecorLevel(v); setDecorLevel(v); reloadHolidays(); };
+  const onHolOff = (id) => {
+    const next = holOff.includes(id) ? holOff.filter((x) => x !== id) : [...holOff, id];
+    const before = holidayFor().themeId;
+    saveHolidayOff(next);
+    setHolOff(next);
+    if (holidayFor().themeId !== before) reloadHolidays();
+  };
   const onHolRegion = (v) => {
     saveHolidayRegion(v);
     setHolRegion(v);
@@ -9083,6 +9112,66 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
               : v === 'us' ? tt('United States') : tt('Worldwide')}
           </button>
         ))}
+      </div>
+      {/* 3.9.23: how much decoration, and which holidays */}
+      <div style={{
+        fontFamily: 'var(--fd)', fontSize: '0.6rem', letterSpacing: '0.12em',
+        color: 'var(--text-2)', marginTop: '1rem', marginBottom: 8, textTransform: 'uppercase',
+      }}>
+        {tt('Holidays')} · {tt('Decorations')}
+      </div>
+      <div data-holiday-decor-level="" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+        {DECOR_LEVELS.map(v => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={decorLevel === v}
+            onClick={() => onDecorLevel(v)}
+            style={{
+              background: decorLevel === v ? 'rgba(var(--amber-rgb),0.18)' : 'transparent',
+              border: `1px solid ${decorLevel === v ? 'var(--amber)' : 'var(--border)'}`,
+              color: decorLevel === v ? 'var(--amber)' : 'var(--text-2)',
+              fontFamily: 'var(--fm)', fontSize: '0.68rem',
+              padding: '0.35rem 0.6rem', borderRadius: 4, cursor: 'pointer',
+            }}
+          >
+            {v === 'full' ? tt('Full show') : v === 'calm' ? tt('Calm') : v === 'lights' ? tt('Lights only') : tt('Off')}
+          </button>
+        ))}
+      </div>
+      <div style={{
+        fontFamily: 'var(--fd)', fontSize: '0.6rem', letterSpacing: '0.12em',
+        color: 'var(--text-2)', marginTop: '1rem', marginBottom: 4, textTransform: 'uppercase',
+      }}>
+        {tt('Holidays')} · {tt('Which ones')}
+      </div>
+      <div style={{ fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-3)', lineHeight:1.45, marginBottom:8 }}>
+        {tt('Tap one to turn it off: its days show the Classic look instead.')}
+      </div>
+      <div data-holiday-choices="" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+        {holidayChoices().map(id => {
+          const t = id === 'surprise' ? null : getThemeById(id);
+          const on = !holOff.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onHolOff(id)}
+              style={{
+                background: on ? 'rgba(var(--amber-rgb),0.12)' : 'transparent',
+                border: `1px solid ${on ? 'var(--amber)' : 'var(--border)'}`,
+                color: on ? 'var(--text-1)' : 'var(--text-3)',
+                textDecoration: on ? 'none' : 'line-through',
+                opacity: on ? 1 : 0.6,
+                fontFamily: 'var(--fm)', fontSize: '0.68rem',
+                padding: '0.35rem 0.6rem', borderRadius: 4, cursor: 'pointer',
+              }}
+            >
+              {t ? (t.holiday ? t.holiday.emoji + ' ' : '') + tt(t.label) : '☀️ ' + tt('Summer surprises')}
+            </button>
+          );
+        })}
       </div>
       {/* 3.9.17: any holiday's look, tried in this tab only */}
       <div style={{
@@ -16920,10 +17009,15 @@ export default function App() {
   const tickerMetricIdsRef = useRef(tickerSettings.metricIds);
   useEffect(() => { tickerMetricIdsRef.current = tickerSettings.metricIds; }, [tickerSettings.metricIds]);
   const tickerCursorRef = useRef(0);
+  // 3.9.23: with Holidays on, every fifth item of the ticker counts down to
+  // the month's holiday ("🎄 CHRISTMAS 7d", TODAY on the day); set below
+  const holidayPillRef = useRef(null);
+  const holidayPillTurnRef = useRef(0);
 
   const tickerPillsSource = useCallback(() => {
     const ids = tickerMetricIdsRef.current || [];
     if (!ids.length) return null;
+    if (holidayPillRef.current && holidayPillTurnRef.current++ % 5 === 0) return holidayPillRef.current;
     for (let i = 0; i < ids.length; i++) {
       const idx = tickerCursorRef.current % ids.length;
       tickerCursorRef.current = (tickerCursorRef.current + 1) % ids.length;
@@ -17039,6 +17133,38 @@ export default function App() {
     return () => clearInterval(iv);
   }, [themeId, holPreview]);
 
+  // 3.9.23: the ticker's holiday countdown, worked out again every minute
+  useEffect(() => {
+    const ttl = makeTT(lang);
+    const update = () => {
+      const on = themeId === HOLIDAYS_ID && !holPreview;
+      // the halving, in blocks, when it's close (or just happened)
+      const h = on ? halvingAt(tickerPoolRef.current?.network?.height) : null;
+      if (h && (h.left <= HALVING_SOON || h.since <= HALVING_AFTER)) {
+        holidayPillRef.current = h.since <= HALVING_AFTER
+          ? { label: '½ HALVING', value: ttl('TODAY'), event: true }
+          : { label: '½ HALVING', value: `${h.left.toLocaleString()} ${ttl('BLOCKS')}`, event: h.left <= 144 };
+        return;
+      }
+      // Bitcoin's own days: the genesis block, the white paper
+      const b = on ? bitcoinDay(new Date()) : null;
+      if (b) {
+        holidayPillRef.current = { label: b.id === 'genesis' ? '⛓ GENESIS BLOCK' : '📜 WHITEPAPER', value: `${b.years} ${ttl('YEARS')}`, event: true };
+        return;
+      }
+      const c = on ? holidayCountdown(new Date()) : null;
+      const look = c && HOLIDAY_THEMES[c.id];
+      holidayPillRef.current = look ? {
+        label: `${look.holiday?.emoji || '✦'} ${String(ttl(look.label) || look.label).toUpperCase()}`,
+        value: c.days === 0 ? ttl('TODAY') : `${c.days}d`,
+        event: c.days === 0,
+      } : null;
+    };
+    update();
+    const iv = setInterval(update, 60 * 1000);
+    return () => clearInterval(iv);
+  }, [themeId, holPreview, lang, poolState?.network?.height]);
+
   // 3.9.7: the holiday looks' light decorations (snow, hearts, fireworks...),
   // drifting over the page, see-through and never in the way of a tap. Off in
   // Performance and Minimal Mode, and when the device asks for reduced motion.
@@ -17047,19 +17173,21 @@ export default function App() {
   const reducedMotion = useMemo(() => {
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
   }, []);
+  // 3.9.23: Settings → Themes → Holidays → Decorations (Off: the colours alone)
+  const [decorLevel] = useState(() => loadDecorLevel());
   const holidayDecor = useMemo(() => {
     const t = getThemeById(shownId);
-    if (!t.holiday || performanceMode || minimalMode || reducedMotion) return null;
+    if (!t.holiday || performanceMode || minimalMode || reducedMotion || decorLevel === 'off') return null;
     return t.holiday;
-  }, [shownId, performanceMode, minimalMode, reducedMotion]);
+  }, [shownId, performanceMode, minimalMode, reducedMotion, decorLevel]);
   const decorStopRef = useRef(null);
   const decorSpeed = holPreview && holFF ? HOLIDAY_FF_SPEED : 1;
   const decorSpeedRef = useRef(decorSpeed);
   decorSpeedRef.current = decorSpeed;
   const decorCanvasRef = useCallback((el) => {
     if (decorStopRef.current) { decorStopRef.current.stop(); decorStopRef.current = null; }
-    if (el && holidayDecor) decorStopRef.current = createHolidayDecor(el, holidayDecor, { speed: decorSpeedRef.current });
-  }, [holidayDecor]);
+    if (el && holidayDecor) decorStopRef.current = createHolidayDecor(el, holidayDecor, { speed: decorSpeedRef.current, level: decorLevel });
+  }, [holidayDecor, decorLevel]);
   useEffect(() => { if (decorStopRef.current) decorStopRef.current.setSpeed(decorSpeed); }, [decorSpeed]);
   // 3.9.17: the preview's own controls. A new look reloads, as picking a theme does.
   const onHolPreview = useCallback((id) => {
@@ -17124,6 +17252,34 @@ export default function App() {
     setBlockFoundCelebration({ animType: huntAnim, block: newest });
   }, [poolState?.blocks, poolState?._loaded, huntAnim]);
   const dismissBlockFound = useCallback(() => setBlockFoundCelebration(null), []);
+
+  // 3.9.23: the holiday decorations react to the mining. Each accepted share
+  // sets off the look's small thing (a flake falls onto the snow bank, a light
+  // twinkles, a small burst pops), a new best share a bigger one (a shooting
+  // star, the sleigh comes by), and a block's celebration gets the look's
+  // finale over it. Counted from the second state on: what's there when the
+  // page opens isn't news. For 5 minutes after the best starts over (Reset
+  // best), when nearly every share is a new best, those aren't shown.
+  const decorFeedRef = useRef({ acc: null, best: null, quietUntil: 0 });
+  useEffect(() => {
+    const d = decorStopRef.current, f = decorFeedRef.current;
+    if (!poolState?._loaded) return;
+    const acc = Number(poolState?.shares?.accepted) || 0;
+    const best = Number(poolState?.bestshare) || 0;
+    if (f.best !== null && (best < f.best || (f.best === 0 && best > 0))) f.quietUntil = Date.now() + 5 * 60000;
+    if (d && d.react) {
+      if (f.acc !== null && acc > f.acc) d.react('share', { n: acc - f.acc });
+      if (f.best !== null && f.best > 0 && best > f.best && Date.now() > f.quietUntil) d.react('best', { diff: best });
+      // the block height, for the halving's countdown and show
+      d.react('height', { height: Number(poolState?.network?.height) || 0 });
+    }
+    f.acc = acc;
+    f.best = best;
+  }, [poolState?.shares?.accepted, poolState?.bestshare, poolState?.network?.height, poolState?._loaded]);
+  useEffect(() => {
+    const d = decorStopRef.current;
+    if (d && d.celebrate) d.celebrate(!!blockFoundCelebration);
+  }, [blockFoundCelebration]);
   // Settings preview button: opens modal with mock block data using current theme
   const onPreviewCelebration = useCallback(() => {
     const mock = {
@@ -17606,9 +17762,12 @@ export default function App() {
   // name or a rental's hashrate), the same rule the card itself uses.
   // LoneStrike Cash has no rental port; Strike Force is LoneStrike's
   const _csActive = !IS_CASH && Array.isArray(workers) && workers.some(isRentalWorker);
+  // 3.9.23: the Year in Review leads the cards from Dec 26 to Jan 15, with Holidays on
+  const _yrActive = !IS_CASH && themeId === HOLIDAYS_ID && !holPreview && !!poolState?.yearReview && yearReviewShows(new Date());
 
   const cardComponents = {
     // v2.1.0 Strike Force — rental ascent card (pinned to front when active).
+    yearreview: _yrActive ? <YearReviewCard review={poolState.yearReview} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} lang={lang} cardStyle={card}/> : null,
     strikeforce: _csActive ? <StrikeForceCards workers={workers} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD || 0} currency={currency} t={tt} GLYPH_SRC="/btc-glyph.png" /> : null,
     // ── ERROR BOUNDARY TEST ────────────────────────────────────────────────
     // Always throws when rendered. Only inserted into renderableOrder when
@@ -17698,6 +17857,7 @@ export default function App() {
   // grid). _csActive computed above the registry. Not gated by visibleCards.
   let renderableOrder = baseOrder;
   if (_csActive) renderableOrder = ['strikeforce', ...renderableOrder];
+  if (_yrActive) renderableOrder = ['yearreview', ...renderableOrder];
   if (_testBombActive) renderableOrder = ['testbomb', ...renderableOrder];
 
   return (

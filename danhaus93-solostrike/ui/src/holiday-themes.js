@@ -1377,6 +1377,105 @@ export const HOLIDAY_THEMES = {
       blocks: ["#FF3FA4", "#FF9E1B"]
     }
   },
+  // 3.9.23: the Mid-Autumn Festival: a moonlit indigo night, gold and lantern red
+  midautumn: {
+    id: "midautumn",
+    label: "Mid-Autumn Festival",
+    description: "Moonlit indigo, gold and lantern red",
+    css: {
+      "--bg-void": "#060818",
+      "--bg-deep": "#0a0e26",
+      "--bg-surface": "#10163a",
+      "--bg-raised": "#18204e",
+      "--bg-elevated": "#212a62",
+      "--amber": "#FFC94A",
+      "--amber-hot": "#FFFFFF",
+      "--amber-dim": "#7A5A1C",
+      "--btc-orange": "#E8402A",
+      "--btc-orange-glow": "rgba(232,64,42,0.45)",
+      "--cyan": "#FFE3A0",
+      "--red": "#FF8F8F",
+      "--green": "#4ADE80"
+    },
+    bg: {
+      bgBase: [0.024, 0.031, 0.094],
+      blockBase: [0.071, 0.094, 0.231],
+      blockPulse: [0.18, 0.21, 0.45],
+      blockBevel: [0.12, 0.15, 0.34],
+      topRadial: [0.14, 0.11, 0.05],
+      alt: {
+        base: [0.12, 0.09, 0.03],
+        pulse: [0.5, 0.38, 0.12],
+        bevel: [0.34, 0.26, 0.08],
+        share: 0.35
+      }
+    },
+    lightning: {
+      core: [1.0, 1.0, 0.95],
+      glow: [1.0, 0.788, 0.29],
+      bloom: [0.91, 0.251, 0.165]
+    },
+    nonce: {
+      bg: [0.024, 0.031, 0.094],
+      dim: [0.059, 0.071, 0.165],
+      mid: [1.0, 0.788, 0.29],
+      dark: [0.478, 0.353, 0.11],
+      light: [1.0, 0.89, 0.627],
+      alt: {
+        dim: [0.082, 0.031, 0.031],
+        mid: [0.91, 0.251, 0.165],
+        dark: [0.409, 0.09, 0.07],
+        light: [0.95, 0.5, 0.45],
+        share: 0.35
+      }
+    },
+    ticker: {
+      bg: "rgba(10, 14, 38, 0.85)",
+      head: [255, 201, 74],
+      trail: [232, 64, 42],
+      gold: [255, 255, 255]
+    },
+    constellation: {
+      ownHalo: "rgba(255,201,74,VAR)",
+      peerCube: "rgba(232,64,42,VAR)",
+      peerHighlight: "rgba(255,255,255,VAR)",
+      connect: "rgba(232,64,42,VAR)",
+      connectHi: "rgba(255,201,74,VAR)"
+    },
+    globe: {
+      ocean: "rgb(6, 8, 24)",
+      land: "rgb(255, 201, 74)",
+      coastline: "rgb(122, 90, 28)",
+      landDeep: "rgba(122,90,28,0.30)",
+      polar: "rgb(255, 248, 236)",
+      cities: "rgb(232, 64, 42)"
+    },
+    constellationCube: {
+      own: {
+        top: [255, 255, 255],
+        left: [255, 201, 74],
+        right: [122, 90, 28],
+        deep: [61, 45, 14]
+      },
+      peer: {
+        top: [255, 227, 160],
+        left: [232, 64, 42],
+        right: [174, 40, 30],
+        deep: [93, 20, 15]
+      },
+      flash: {
+        ringRgb: [255, 201, 74],
+        sparkInnerRgb: [255, 255, 255],
+        idleRingRgb: [71, 82, 97]
+      }
+    },
+    holiday: {
+      decor: "midautumn",
+      colors: ["#FFC94A", "#E8402A", "#FFE3A0", "#FF8A3D"],
+      emoji: "🥮",
+      blocks: ["#FFC94A", "#E8402A"]
+    }
+  },
   beach: {
     id: "beach",
     label: "Beach Day",

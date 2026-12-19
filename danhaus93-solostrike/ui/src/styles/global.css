@@ -1373,6 +1373,18 @@ body.ss-in-iframe .ss-app-header {
   --glow-a:0 0 24px rgba(255,176,32,0.30);
 }
 
+:root[data-theme="midautumn"] {
+  --bg-void:#060818;--bg-deep:#0a0e26;--bg-surface:#10163a;--bg-raised:#18204e;--bg-elevated:#212a62;
+  --amber:#FFC94A;--amber-hot:#FFFFFF;--amber-dim:#7A5A1C;
+  --amber-rgb:255,201,74;
+  --btc-orange:#E8402A;--btc-orange-glow:rgba(232,64,42,0.45);
+  --cyan:#FFE3A0;--red:#FF8F8F;--green:#4ADE80;
+  --text-1:#FFF8EC;--text-2:#E8DDB8;--text-3:#9A93B8;
+  --border:rgba(255,201,74,0.18);--border-hot:rgba(255,201,74,0.45);
+  --chart1:#FFE3A0;--chart2:#FFC94A;
+  --glow-a:0 0 24px rgba(255,201,74,0.30);
+}
+
 :root[data-theme="muertos"] {
   --bg-void:#0e0612;--bg-deep:#170a1d;--bg-surface:#210f2a;--bg-raised:#2c1438;--bg-elevated:#381a48;
   --amber:#FF9E1B;--amber-hot:#FFFFFF;--amber-dim:#8C4A00;

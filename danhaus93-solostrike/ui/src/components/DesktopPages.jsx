@@ -195,6 +195,12 @@ const CSS = `
 .ssdesk .b-live{grid-template-columns:1.35fr 1fr;min-height:0;overflow:hidden}
 .ssdesk .live-left{display:grid;grid-template-rows:1fr 1fr;gap:16px;min-height:0}
 .ssdesk .live-left .cs-slot{min-height:0;overflow-y:auto;border-radius:10px}
+.ssdesk .live-left .yr-slot{min-height:0;overflow:hidden;border-radius:10px;display:flex;flex-direction:column}
+.ssdesk .live-left .yr-slot .yr-card{flex:1;margin-bottom:0}
+.ssdesk .live-left .yr-slot .yr-year{font-size:2.6rem!important;margin:0.2rem 0 0!important}
+.ssdesk .live-left .yr-slot .yr-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:1rem 0.8rem!important;margin-top:0.7rem!important}
+.ssdesk .live-left .yr-slot .yr-wide{grid-column:auto!important}
+.ssdesk .live-left .yr-slot .yr-v{font-size:1.6rem!important}
 .ssdesk .live-left .cs-slot .cs-card{display:grid;grid-template-columns:1.08fr 1fr;gap:12px;min-height:100%;margin-bottom:0;align-content:start}
 .ssdesk .live-left .cs-slot .cs-main{min-width:0;display:flex;flex-direction:column}
 .ssdesk .live-left .cs-slot .cs-hist{flex:1;height:auto;min-height:120px;margin-bottom:0.3rem}
@@ -741,6 +747,9 @@ export default function DesktopPages({
                     The Crew are never touched. */}
                 {cardComponents['strikeforce'] ? (
                   <div className="cs-slot">{cardComponents['strikeforce']}</div>
+                ) : cardComponents['yearreview'] ? (
+                  // 3.9.23: New Year's week, the Year in Review takes Strike Velocity's slot
+                  <div className="yr-slot">{cardComponents['yearreview']}</div>
                 ) : (
                 <div className="panel">
                   <div className="zlabel zlabel-row">{tt('Strike Velocity')}{spsHist.length>0&&<span className="sv-samples">{spsHist.length} {_tt('samples')}</span>}</div>

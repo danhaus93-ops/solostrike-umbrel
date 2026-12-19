@@ -229,6 +229,24 @@ export function paintDiscoBall(ctx, h) {
 export function paintPizza(ctx, s) {
   return piece(ctx, 'pizzabox', 1, s);
 }
+
+// ── 3.9.23: the Mid-Autumn Festival ──────────────────────────────────────
+// the full moon, d across, centred on the origin
+export function paintJadeMoon(ctx, d) {
+  return piece(ctx, 'jademoon', 0, d);
+}
+// a mooncake, s across; seed picks which (one is cut open)
+export function paintMooncake(ctx, s, seed) {
+  return pieceOf(ctx, 'mooncakes', seed, s);
+}
+// the rabbit lantern on its stick, h tall, standing on the origin
+export function paintRabbitLantern(ctx, h) {
+  return piece(ctx, 'rabbitlantern', 0, h, 0.5, 1);
+}
+// a sprig of osmanthus, w across, its stem's foot on the origin
+export function paintOsmanthus(ctx, w) {
+  return piece(ctx, 'osmanthus', 0, w, 0.22, 1);
+}
 // Christmas: the snowman's balls, d across, centred on the origin: 0 the big
 // one, 1 the middle, 2 the small, 3 his head (with his face), 4 his middle
 // (with its buttons)

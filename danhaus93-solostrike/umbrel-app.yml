@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.22"
+version: "3.9.23"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,27 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.23 — The holidays, next level
+
+
+  🎄 With the Holidays theme on, the decorations answer your mining: a twinkle or a few more snowflakes for each accepted share, something special for a new best share (a shooting star, Santa flying by, a burst of fireworks), and a finale over the block-found screen when you find a block.
+
+
+  ☃️ Christmas: the snowman's balls roll in and are lifted on, and he melts the way snow does — head first, with his hat, nose, arms and scarf falling into the slush. On Christmas Eve the moon is out while Santa flies by, and on New Year's Eve the last ten seconds count down.
+
+
+  🎆 Fireworks: new kinds of shells, with smoke; on the 4th of July they wait for dark.
+
+
+  📅 The ticker counts down to the holiday, marks Bitcoin's own days (the Genesis block on January 3rd, the white paper on October 31st), and counts down the last 2,016 blocks to the next halving.
+
+
+  ✦ Year in Review: from December 26th to January 15th your year in mining comes first in the cards — hashes made, days mining, best share, longest streak and more — and Share saves it as a picture.
+
+
+  ⚙️ Settings → Themes → Holidays: choose how much decoration (Full show, Calm, Lights only or Off) and which holidays to celebrate. Also new: the Mid-Autumn Festival (Worldwide), and the Hunt card's pickaxe strikes each holiday's own piece.
+
+
   v3.9.22 — LoneStrike Cash's Firepower card fits the screen
 
 

@@ -162,11 +162,15 @@ test('June and August are a surprise: a summer look of their own, never the same
     let prev = null;
     for (let y = 2026; y <= 2034; y++) {
       for (const m of months) {
-        const h = HOL.holidayFor(at(y, m), region);
+        // 3.9.23: the 1st (the Mid-Autumn Festival can take some of September's days)
+        const h = HOL.holidayFor(at(y, m, 1), region);
         assert.equal(h.surprise, true, `${region} ${y}-${m + 1}`);
         assert.ok(HOL.SURPRISE_POOL.includes(h.themeId));
         assert.notEqual(h.themeId, prev, `${region} ${y}-${m + 1} differs from the surprise before it`);
-        assert.equal(HOL.holidayFor(at(y, m, 1), region).themeId, h.themeId, 'the same all month');
+        for (const day of [10, 20, 28]) {
+          const o = HOL.holidayFor(at(y, m, day), region);
+          if (!o.dated) assert.equal(o.themeId, h.themeId, 'the same all month, but for a holiday with dates of its own');
+        }
         prev = h.themeId;
         seen.add(h.themeId);
       }
@@ -203,8 +207,8 @@ test('Worldwide: the holidays shared around the world, with its own in place of 
     assert.equal(HOL.holidayFor(at(y, 0, 1), 'world').themeId, 'newyear');
     assert.equal(HOL.holidayFor(at(y, 1, 14), 'world').themeId === 'valentines' ||
                  HOL.holidayFor(at(y, 1, 14), 'world').themeId === 'lunarnewyear', true, `${y}: Feb 14`);
-    // Halloween in October, Día de Muertos for its own two days
-    assert.equal(HOL.holidayFor(at(y, 9, 5), 'world').themeId, 'halloween', `${y}: early October`);
+    // Halloween in October (after the Mid-Autumn Festival, at the latest October 4th, and before Diwali)
+    assert.equal(HOL.holidayFor(at(y, 9, 10), 'world').themeId, 'halloween', `${y}: early October`);
   }
   for (const id of ['memorial', 'july4', 'laborday', 'thanksgiving']) {
     for (let y = 2026; y <= 2036; y++) {
@@ -839,7 +843,8 @@ test('the fireworks burst every kind of shell, whole, under the header, within t
   for (const id of ['newyear', 'july4', 'lunarnewyear', 'diwali']) {
     const h = HOLIDAY_THEMES[id].holiday;
     for (const [W, H, ground] of [[390, 844, 806], [1440, 900, 860]]) {
-      const env = { W, H, top: 118, room: 24, ground, colors: h.colors };
+      // 3.9.23: the 4th's show waits for dark: its night
+      const env = { W, H, top: 118, room: 24, ground, colors: h.colors, clock: () => new Date(2027, 6, 4, 22, 0) };
       const show = SCENES[id](env).layers.find((l) => typeof l.stats === 'function');
       assert.ok(show, id + ' has fireworks');
       let whiteHot = 0, checked = 0;
@@ -851,7 +856,7 @@ test('the fireworks burst every kind of shell, whole, under the header, within t
         }
       }
       const st = show.stats();
-      for (const k of ['peony', 'chrysanthemum', 'willow', 'palm', 'ring', 'crackle']) {
+      for (const k of ['peony', 'chrysanthemum', 'willow', 'palm', 'ring', 'crackle', 'crossette', 'strobe', 'kamuro', 'dahlia']) {
         assert.ok(st.kinds[k] > 0, `${id} ${W}px: a ${k} in two minutes (${JSON.stringify(st.kinds)})`);
       }
       const n = Object.values(st.kinds).reduce((a, b) => a + b, 0);
@@ -868,7 +873,9 @@ test('the fireworks burst every kind of shell, whole, under the header, within t
 
 test('a firework star starts white-hot, takes its colour and dies down to an ember', () => {
   const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
-  const fw = decor.slice(decor.indexOf('function fireworks(env, colors) {'), decor.indexOf('\n}\n', decor.indexOf('function fireworks(env, colors) {')));
+  const head = 'function fireworks(env, colors, opts = {}) {';
+  assert.ok(decor.includes(head));
+  const fw = decor.slice(decor.indexOf(head), decor.indexOf('\n}\n', decor.indexOf(head)));
   assert.ok(fw.includes('if (f < 0.12) { const u = f / 0.12; R = 255 + (R - 255) * u;'), 'white at first');
   assert.ok(fw.includes("ctx.globalCompositeOperation = 'lighter';"), 'glowing where they cross');
   assert.ok(/R \+= \(255 - R\) \* u; Gr \+= \(110 - Gr\) \* u; B \+= \(40 - B\) \* u;/.test(fw), 'a warm ember at the end');
@@ -938,9 +945,390 @@ test('a rigged walker scissors its legs with its feet on the ground', () => {
 
 test('the snowman\'s scarf is drawn round his neck, not the picture of a scarf laid over him', () => {
   const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
-  assert.ok(decor.includes('snowScarf(ctx, x, headC + d2 * 0.43, d1 * 0.8, t);'), 'a band where his head sits on his middle');
+  assert.ok(decor.includes('snowScarf(ctx, x, headC + d2 * 0.43, d1 * 0.8, now);'), 'a band where his head sits on his middle');
   assert.ok(!decor.includes('paintSnowPart(ctx, 1,'), 'no longer the scarf picture');
   const app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
   assert.ok(app.includes('const TREE_DOWN = 14;') && app.includes('bottom: 2 - TREE_DOWN'), 'the tree down into the card\'s padding');
   assert.ok(app.includes('const h = Math.min(190, room + TREE_DOWN - 6);'), 'and bigger with it');
+});
+
+// ── 3.9.23: the holidays, next level ─────────────────────────────────
+// Mid-Autumn, Bitcoin's own days and the halving, a countdown on the ticker,
+// decorations that answer the mining (holiday-decor.js REACT and FINALE), the
+// Hunt's pieces (holiday-hunt.js), the Year in Review (year-review.js), and
+// two settings: how much decoration, and which holidays.
+const DECOR = await import(pathToFileURL(path.join(UI, 'src', 'holiday-decor.js')).href);
+const HUNT = await import(pathToFileURL(path.join(UI, 'src', 'holiday-hunt.js')).href);
+const YR = await import(pathToFileURL(path.join(UI, 'src', 'year-review.js')).href);
+const local = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min);
+
+test('Mid-Autumn: two days either side of the full moon, worldwide', () => {
+  for (const [y, m, d] of [[2026, 9, 25], [2027, 9, 15], [2028, 10, 3]]) {
+    const at = (dd) => HOL.holidayFor(local(y, m, dd), 'world', []).themeId;
+    assert.equal(at(d), 'midautumn', `${y}-${m}-${d}`);
+    assert.equal(at(d - 2), 'midautumn');
+    assert.equal(at(d + 2), 'midautumn');
+    assert.notEqual(at(d + 3), 'midautumn');
+    assert.notEqual(HOL.holidayFor(local(y, m, d), 'us', []).themeId, 'midautumn', 'not in the US calendar');
+  }
+  assert.ok(HOL.HOLIDAY_PREVIEW_ORDER.includes('midautumn'));
+});
+
+test('the ticker counts down to the look\'s own day, then New Year after Christmas', () => {
+  const cd = (date, r = 'us') => HOL.holidayCountdown(date, r);
+  assert.deepEqual(cd(local(2026, 12, 18)), { id: 'christmas', days: 7 });
+  assert.deepEqual(cd(local(2026, 12, 25, 23, 59)), { id: 'christmas', days: 0 });
+  assert.deepEqual(cd(local(2026, 12, 26)), { id: 'newyear', days: 6 });
+  assert.deepEqual(cd(local(2027, 7, 4)), { id: 'july4', days: 0 });
+  assert.equal(cd(local(2027, 7, 5)), null, 'once the day has passed');
+  assert.deepEqual(cd(local(2027, 11, 1)), { id: 'thanksgiving', days: 24 });
+  assert.deepEqual(cd(local(2027, 9, 13), 'world'), { id: 'midautumn', days: 2 });
+  assert.equal(cd(local(2027, 6, 15)), null, 'a surprise month has no day');
+  assert.equal(HOL.easterSunday(2027).getTime(), local(2027, 3, 28, 0).getTime());
+  assert.equal(HOL.easterSunday(2026).getTime(), local(2026, 4, 5, 0).getTime());
+});
+
+test('Bitcoin\'s days: the Genesis block on January 3rd, the white paper on October 31st', () => {
+  assert.deepEqual(HOL.bitcoinDay(local(2027, 1, 3)), { id: 'genesis', years: 18 });
+  assert.deepEqual(HOL.bitcoinDay(local(2026, 10, 31)), { id: 'whitepaper', years: 18 });
+  assert.equal(HOL.bitcoinDay(local(2027, 1, 4)), null);
+  assert.equal(HOL.bitcoinDay(local(2026, 12, 18)), null);
+});
+
+test('the halving: every 210,000 blocks, counted down and then celebrated', () => {
+  assert.deepEqual(HOL.halvingAt(1049997), { next: 1050000, left: 3, since: 209997 });
+  assert.deepEqual(HOL.halvingAt(1050010), { next: 1260000, left: 209990, since: 10 });
+  assert.equal(HOL.halvingAt(0), null);
+  assert.equal(HOL.halvingAt(undefined), null);
+  assert.equal(HOL.halvingAt(100).since, Infinity, 'before the first halving there is none to celebrate');
+  assert.ok(HOL.HALVING_SOON >= 1000 && HOL.HALVING_AFTER >= 100);
+});
+
+test('a holiday turned off gives its days to the month, and a month turned off is Classic', () => {
+  const at = (date, r, off) => HOL.holidayFor(date, r, off);
+  assert.equal(at(local(2026, 12, 18), 'us', ['christmas']).themeId, 'classic');
+  assert.equal(at(local(2026, 12, 18), 'us', ['christmas']).off, true);
+  assert.equal(at(local(2026, 12, 18), 'us', ['halloween']).themeId, 'christmas', 'others untouched');
+  assert.equal(at(local(2027, 10, 29), 'world', ['diwali']).themeId, 'halloween', 'Diwali\'s days go back to October\'s look');
+  assert.equal(at(local(2027, 10, 29), 'world', []).themeId, 'diwali');
+  assert.equal(at(local(2027, 5, 22), 'us', ['pizzaday']).themeId, 'memorial');
+  assert.equal(at(local(2027, 6, 15), 'us', ['surprise']).themeId, 'classic', 'the summer surprises go as one');
+  // the countdown and the look on screen follow: none for a look that's off, no New Year if it's off
+  const was = globalThis.localStorage;
+  try {
+    globalThis.localStorage = storage({ ss_holiday_off_v1: JSON.stringify(['christmas']), ss_holiday_region_v1: 'us' });
+    assert.equal(HOL.holidayCountdown(local(2026, 12, 18), 'us'), null);
+    assert.equal(T.activeThemeId(T.HOLIDAYS_ID, local(2026, 12, 18)), 'classic');
+    globalThis.localStorage = storage({ ss_holiday_off_v1: JSON.stringify(['newyear']) });
+    assert.deepEqual(HOL.holidayCountdown(local(2026, 12, 18), 'us'), { id: 'christmas', days: 7 });
+    assert.equal(HOL.holidayCountdown(local(2026, 12, 27), 'us'), null);
+  } finally {
+    globalThis.localStorage = was;
+  }
+});
+
+test('Settings lists the holidays the region has; the choices and the decoration level are kept', () => {
+  const us = HOL.holidayChoices('us'), world = HOL.holidayChoices('world');
+  for (const id of ['memorial', 'july4', 'laborday', 'thanksgiving']) assert.ok(us.includes(id) && !world.includes(id), id);
+  for (const id of ['lunarnewyear', 'midautumn', 'muertos', 'diwali']) assert.ok(world.includes(id) && !us.includes(id), id);
+  for (const list of [us, world]) {
+    assert.equal(list[list.length - 1], 'surprise');
+    assert.equal(new Set(list).size, list.length, 'each once');
+    assert.ok(list.every((id) => id === 'surprise' || HOLIDAY_THEMES[id]), 'real looks');
+  }
+  const was = globalThis.localStorage;
+  try {
+    globalThis.localStorage = storage();
+    assert.deepEqual(HOL.loadHolidayOff(), []);
+    HOL.saveHolidayOff(['christmas', 'nonsense', 'surprise']);
+    assert.deepEqual(HOL.loadHolidayOff(), ['christmas', 'surprise'], 'unknown ids dropped');
+    globalThis.localStorage = storage({ ss_holiday_off_v1: '{not json' });
+    assert.deepEqual(HOL.loadHolidayOff(), []);
+    assert.equal(HOL.loadDecorLevel(), 'full', 'the full show unless chosen');
+    HOL.saveDecorLevel('lights');
+    assert.equal(HOL.loadDecorLevel(), 'lights');
+    globalThis.localStorage = storage({ ss_holiday_decor_v1: 'loud' });
+    assert.equal(HOL.loadDecorLevel(), 'full');
+    globalThis.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+    assert.equal(HOL.loadDecorLevel(), 'full', 'storage that throws');
+    assert.deepEqual(HOL.loadHolidayOff(), []);
+    HOL.saveDecorLevel('calm');
+    HOL.saveHolidayOff(['easter']);
+  } finally {
+    globalThis.localStorage = was;
+  }
+});
+
+test('every look answers a share, a new best and a block', () => {
+  const kinds = new Set(['drop', 'twinkle', 'pop', 'salvo', 'visit', 'shoot']);
+  for (const id of HOLIDAY_IDS) {
+    const d = HOLIDAY_THEMES[id].holiday.decor;
+    const r = DECOR.REACT[d], f = DECOR.FINALE[d];
+    assert.ok(r && f, `${id}: reactions and a finale`);
+    for (const k of ['share', 'best']) {
+      assert.ok(typeof r[k] === 'string' && r[k].split('+').every((a) => kinds.has(a)), `${id} ${k}: ${r[k]}`);
+    }
+    const fw = f.fw || HOLIDAY_THEMES[id].holiday.colors;  // the look's own colours unless it names some
+    assert.ok(Array.isArray(fw) && fw.length && fw.every((c) => /^#[0-9A-F]{6}$/i.test(c)), `${id} finale colours`);
+    assert.ok(f.shells > 0, `${id} finale shells`);
+  }
+});
+
+// a 2D context whose gradients and text measure work, for painters that use them
+function paintCtx() {
+  const calls = { n: 0 };
+  const grad = { addColorStop() {} };
+  return new Proxy({}, {
+    get: (t, k) => {
+      if (k in t) return t[k];
+      if (k === 'calls') return calls;
+      if (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createConicGradient') return () => grad;
+      if (k === 'measureText') return () => ({ width: 10 });
+      return () => { calls.n++; };
+    },
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+}
+
+test('the Hunt strikes each holiday\'s own piece, drawn or pictured', () => {
+  const pieces = new Set(Object.values(HUNT.HUNT_PIECE));
+  for (const [id, kind] of Object.entries(HUNT.HUNT_PIECE)) assert.ok(HOLIDAY_THEMES[id], `${id} is a look`);
+  for (const kind of pieces) {
+    const ctx = paintCtx();
+    const tint = { light: '#FF6B6B', mid: '#E0283F', dark: '#8E1022' };
+    const drawn = HUNT.paintHuntPiece(ctx, kind, 24, 0.37, tint);
+    assert.equal(typeof drawn, 'boolean', kind);
+    if (HUNT.HUNT_DRAWN[kind]) assert.equal(drawn, true, `${kind} is drawn by hand, always`);
+  }
+  assert.equal(HUNT.paintHuntPiece(paintCtx(), 'nothing', 24, 0.1), false, 'an unknown piece: the block instead');
+});
+
+// a scene's draw calls after some seconds, at a decoration level
+function sceneCalls(decor, level, secs, extra = {}) {
+  return withSeed(0x3923, () => {
+    const h = HOLIDAY_THEMES[decor].holiday;
+    const env = { W: 390, H: 844, top: 90, ground: 814, colors: h.colors, lights: h.lights || null, level, ...extra };
+    const scene = SCENES[h.decor](env);
+    for (let f = 0; f < secs * 30; f++) scene.step(1 / 30);
+    const ctx = fakeCtx();
+    scene.draw(ctx);
+    return ctx.calls.n;
+  });
+}
+
+test('Decorations: the full show, calm with less of it, lights only with nothing falling', () => {
+  // (the painted pictures don't load here: what's left in lights only is what's drawn by hand)
+  for (const id of ['christmas', 'thanksgiving', 'stpatricks', 'valentines']) {
+    const full = sceneCalls(id, 'full', 20), calm = sceneCalls(id, 'calm', 20), lights = sceneCalls(id, 'lights', 20);
+    assert.ok(full > calm && calm > lights, `${id}: ${full} > ${calm} > ${lights}`);
+  }
+  assert.ok(sceneCalls('christmas', 'lights', 20) > 0, 'Christmas lights still hang');
+  // July 4th after dark: a show in full, none of its own in lights only
+  const night = { clock: () => new Date(2027, 6, 4, 22, 0) };
+  const full = sceneCalls('july4', 'full', 30, night), lights = sceneCalls('july4', 'lights', 30, night);
+  assert.ok(full > lights * 1.5, `fireworks in the full show: ${full} vs ${lights}`);
+});
+
+test('the decorations answer shares and bests, and a block\'s finale goes over its screen', () => {
+  const was = { window: globalThis.window, document: globalThis.document };
+  const listeners = () => ({ addEventListener() {}, removeEventListener() {} });
+  globalThis.window = { innerWidth: 390, innerHeight: 844, devicePixelRatio: 2, ...listeners() };
+  globalThis.document = { hidden: false, querySelector: () => null, querySelectorAll: () => [], ...listeners() };
+  let frame = null;
+  globalThis.requestAnimationFrame = (f) => { frame = f; return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    for (const level of ['full', 'calm', 'lights']) {
+      for (const id of HOLIDAY_IDS) {
+        const canvas = { style: {}, getContext: () => fakeCtx() };
+        const decor = createHolidayDecor(canvas, HOLIDAY_THEMES[id].holiday, { level });
+        let t = 1000;
+        const run = (n) => { for (let i = 0; i < n; i++) { t += 34; frame(t); } };
+        run(3);
+        decor.react('share', { n: 9 });
+        decor.react('best');
+        decor.react('height', { height: 1049997 });
+        run(60);
+        decor.celebrate(true);
+        assert.equal(canvas.style.zIndex, '10000', `${id} ${level}: over the block-found screen`);
+        run(60);
+        decor.celebrate(false);
+        assert.equal(canvas.style.zIndex, '', `${id} ${level}: back under the cards`);
+        decor.stop();
+        decor.react('best');
+        decor.celebrate(true);
+        assert.equal(canvas.style.zIndex, '', 'nothing after stop');
+      }
+    }
+  } finally {
+    globalThis.window = was.window;
+    globalThis.document = was.document;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  }
+});
+
+test('Year in Review: Dec 26 to Jan 15, and its numbers', () => {
+  assert.equal(YR.yearReviewShows(local(2026, 12, 25, 23, 59)), false);
+  assert.equal(YR.yearReviewShows(local(2026, 12, 26, 0, 0)), true);
+  assert.equal(YR.yearReviewShows(local(2027, 1, 15, 23, 59)), true);
+  assert.equal(YR.yearReviewShows(local(2027, 1, 16, 0, 0)), false);
+  assert.equal(YR.yearReviewShows(local(2027, 7, 4)), false);
+  assert.equal(YR.fmtHashes(4.07e21), '4.07 ZH');
+  assert.equal(YR.fmtHashes(5.2e20), '520 EH');
+  assert.equal(YR.fmtHashes(0), '0');
+  assert.equal(YR.pctOfBlock(4.1e10, 1.4509e14), '0.028%');
+  assert.equal(YR.pctOfBlock(1.45e14, 1.45e14), '100.0%');
+  assert.equal(YR.pctOfBlock(1e9, 1.45e14), '0.00069%');
+  assert.equal(YR.pctOfBlock(1e6, 1.45e14), '<0.0001%', 'never written as 6.9e-7');
+  assert.equal(YR.pctOfBlock(1e9, 0), null);
+  const r = { year: 2026, hashes: 4.07e21, daysMined: 338, avgHashrate: 1.38e14, bestShare: 4.1e10, peakHashrate: 1.52e14,
+    streak: 96, blocks: 0, miners: 3 };
+  const s = YR.yearStats(r, 1.4509e14);
+  assert.deepEqual(s.map((x) => x.k), ['hashes', 'days', 'avg', 'best', 'peak', 'streak', 'blocks', 'miners']);
+  assert.deepEqual(s.filter((x) => x.wide).map((x) => x.k), ['hashes', 'best']);
+  assert.equal(s.find((x) => x.k === 'best').l, 'best share · 0.028% of a block');
+  assert.equal(s.find((x) => x.k === 'avg').v, '138 TH/s');
+});
+
+test('the new words are in every language', () => {
+  const src = fs.readFileSync(path.join(UI, 'src', 'i18n.js'), 'utf8');
+  const line = src.split('\n').find((l) => l.startsWith('const DICT = '));
+  const dict = JSON.parse(line.slice('const DICT = '.length, -1));
+  const want = ['Mid-Autumn Festival', 'TODAY', 'BLOCKS', 'YEARS', 'Decorations', 'Full show', 'Calm', 'Lights only', 'Off',
+    'Which ones', 'Tap one to turn it off: its days show the Classic look instead.', 'Summer surprises',
+    'Your {year} in mining', 'hashes made', 'days mining', 'average hashrate', 'peak hashrate', 'best share', 'of a block',
+    'longest streak (days)', 'blocks found', 'miners in the crew', 'Share', 'Saved', 'Sharing isn’t available here',
+    'solo mining on my own node'];
+  for (const [lang, d] of Object.entries(dict)) {
+    for (const k of want) assert.ok(typeof d[k] === 'string' && d[k].trim(), `${lang}: ${k}`);
+    assert.ok(d['Your {year} in mining'].includes('{year}'), `${lang}: the year goes in`);
+  }
+});
+
+// ── 3.9.23: the snowman rolled in and melting for real ──────────────
+// "can we have the snowman balls roll out into the screen, and assemble?
+// Instead of sliding. Also when it melts something looks off."
+// The drawing calls, read back with their whole transform: each picture's
+// point, turn, size and how opaque it is.
+function recorder() {
+  let m = [1, 0, 0, 1, 0, 0], alpha = 1;
+  const stack = [], drawn = [];
+  const mul = (n) => {
+    const [a, b, c, d, e, f] = m;
+    m = [a * n[0] + c * n[1], b * n[0] + d * n[1], a * n[2] + c * n[3], b * n[2] + d * n[3], a * n[4] + c * n[5] + e, b * n[4] + d * n[5] + f];
+  };
+  return new Proxy({}, {
+    get: (t, k) => {
+      if (k === 'drawn') return drawn;
+      if (k === 'globalAlpha') return alpha;
+      if (k === 'save') return () => stack.push([m, alpha]);
+      if (k === 'restore') return () => { const s = stack.pop(); if (s) [m, alpha] = s; };
+      if (k === 'translate') return (x, y) => mul([1, 0, 0, 1, x, y]);
+      if (k === 'scale') return (x, y) => mul([x, 0, 0, y, 0, 0]);
+      if (k === 'rotate') return (r) => mul([Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]);
+      if (k === 'drawImage') return (img, sx, sy, sw, sh, dx, dy, dw) => {
+        const name = (String(img.src).match(/holiday\/([a-z]+)\.webp/) || [])[1];
+        drawn.push({ name, cell: SHEETS[name] ? SHEETS[name].r.findIndex((r) => r[0] === sx && r[1] === sy) : -1,
+                     x: m[4], y: m[5], a: Math.atan2(m[1], m[0]), w: dw * Math.hypot(m[0], m[1]), alpha });
+      };
+      return k in t ? t[k] : () => {};
+    },
+    set: (t, k, v) => { if (k === 'globalAlpha') alpha = v; else t[k] = v; return true; },
+  });
+}
+
+test('the snowman\'s balls roll in turning and are lifted on; he melts solid, comes down with the snow under him, and his things fall into the slush', () => {
+  globalThis.Image = class { set src(v) { this._src = v; this.naturalWidth = 100; queueMicrotask(() => this.onload && this.onload()); } get src() { return this._src; } };
+  return (async () => {
+    // his pictures, loaded into the same module the scenes draw with
+    const sprites = await import(pathToFileURL(path.join(UI, 'src', 'holiday-sprites.js')).href);
+    sprites.preload(['snowballs', 'snowparts']);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.ok(sprites.painted('snowballs') && sprites.painted('snowparts'));
+    withSeed(0x5A0E, () => {
+      const h = HOLIDAY_THEMES.christmas.holiday;
+      const env = { W: 390, H: 844, top: 118, room: 24, ground: 806, colors: h.colors };
+      const scene = SCENES.christmas(env);
+      const pile = scene.layers.find((l) => typeof l.fill === 'function');
+      const man = scene.layers.find((l) => typeof l.phase === 'function');
+      const film = (secs) => {
+        const out = [];
+        for (let f = 0; f < secs * 30; f++) {
+          const rec = recorder();
+          man.draw(rec);
+          out.push({ phase: man.phase(), drawn: rec.drawn });
+          scene.step(1 / 30);
+        }
+        return out;
+      };
+      const pic = (fr, name, cell) => fr.drawn.find((d) => d.name === name && d.cell === cell);
+      let n = 0;
+      while (man.phase() !== 'build' && n++ < 30 * 600) scene.step(1 / 30);
+      assert.equal(man.phase(), 'build');
+
+      // the build: the big ball rolls in from off the left edge, turning and
+      // growing, and stops unturned on his spot
+      const build = film(12);
+      const big = build.map((fr) => pic(fr, 'snowballs', 0)).filter(Boolean);
+      assert.ok(big[0].x < 0, `comes in from off the edge (${big[0].x.toFixed(1)})`);
+      const R0 = big[big.length - 1].w / 2;
+      assert.ok(Math.abs(big[0].w / 2 - R0 * 0.6) < R0 * 0.05, 'starting smaller, as a ball does that picks up snow as it rolls');
+      const turning = big.slice(0, 60).map((d) => d.a);
+      assert.ok(new Set(turning.map((a) => a.toFixed(2))).size > 20, 'turning as it rolls, not sliding');
+      // turned by how far it rolled over its size (a full turn and more)
+      let turned = 0;
+      for (let i = 1; i < 72; i++) turned += Math.abs(Math.atan2(Math.sin(big[i].a - big[i - 1].a), Math.cos(big[i].a - big[i - 1].a)));
+      assert.ok(turned > Math.PI * 1.6, `turned ${(turned / (2 * Math.PI)).toFixed(2)} times`);
+      assert.ok(Math.abs(big[big.length - 1].a) < 1e-9 && Math.abs(big[90].a) < 1e-9, 'and stops unturned');
+      const spot = big[big.length - 1].x;
+      // the middle one rolls up beside him and is lifted on top
+      const mids = build.map((fr) => pic(fr, 'snowballs', 1)).filter(Boolean);
+      const beside = mids.findIndex((d, i) => i > 0 && d.x === mids[i - 1].x);
+      assert.ok(beside > 0 && mids[beside].x < spot - R0, 'stops beside him on the ground');
+      const top = mids[mids.length - 1];
+      assert.ok(top.x === spot && top.y < big[big.length - 1].y - R0, 'and ends up on top of the big one');
+      assert.ok(mids.some((d) => d.y < top.y - 4), 'lifted up and over, not slid');
+      assert.equal(build[build.length - 1].phase, 'stand');
+      const dressed = build[build.length - 1].drawn;
+      assert.ok(pic({ drawn: dressed }, 'snowballs', 3) && pic({ drawn: dressed }, 'snowballs', 4) && pic({ drawn: dressed }, 'snowparts', 0), 'then dressed: face, buttons and hat');
+
+      // the melt
+      n = 0;
+      while (man.phase() !== 'melt' && n++ < 30 * 900) scene.step(1 / 30);
+      assert.equal(man.phase(), 'melt');
+      const bank0 = pile.level(spot);
+      const melt = film(12);
+      assert.ok(melt.some((fr) => fr.phase === 'puddle') && melt[melt.length - 1].phase === 'wait', 'melts, then the slush goes');
+      const melting = melt.filter((fr) => fr.phase === 'melt');
+      // solid to the last: never see-through, and never the old puddle picture
+      for (const fr of melting) {
+        const b = pic(fr, 'snowballs', 0);
+        assert.ok(b && b.alpha === 1, 'the big ball, slumping, stays solid');
+        // (only the last crumb of his head or middle fades)
+        for (const d of fr.drawn) if (d.name === 'snowballs' && d.w > R0 * 0.65) assert.equal(d.alpha, 1, 'no see-through snowman');
+      }
+      assert.ok(!melt.some((fr) => fr.drawn.some((d) => d.name === 'snowparts' && d.cell === 5)), 'no second hat and scarf from the old puddle picture');
+      // his head and middle shrink away, head first
+      const headW = melting.map((fr) => (pic(fr, 'snowballs', 3) || { w: 0 }).w), midW = melting.map((fr) => (pic(fr, 'snowballs', 4) || { w: 0 }).w);
+      const halfHead = headW.findIndex((w) => w < headW[0] / 2), halfMid = midW.findIndex((w) => w < midW[0] / 2);
+      assert.ok(halfHead > 0 && halfMid > halfHead, `head first (half gone at ${(halfHead / 30).toFixed(1)} s), then the middle (${(halfMid / 30).toFixed(1)} s)`);
+      // he comes down with the snow packed under him, not with the bank
+      const baseY = melting.map((fr) => pic(fr, 'snowballs', 0).y);
+      const fall = baseY[baseY.length - 1] - baseY[0], firstSecond = baseY[30] - baseY[0];
+      assert.ok(fall > 10, `he does come down (${fall.toFixed(1)} px)`);
+      assert.ok(firstSecond < fall * 0.25 && pile.level(spot) < bank0 * 0.5, `slowly at first (${firstSecond.toFixed(1)} of ${fall.toFixed(1)} px in the first second, while the bank went from ${bank0.toFixed(1)} to ${pile.level(spot).toFixed(1)} px)`);
+      // his things fall off and lie in the slush the way they landed
+      const end = melting[melting.length - 1];
+      const lie = { 0: -0.45, 2: 0.3, 3: -0.85, 4: 0.85 };
+      for (const [cell, a] of Object.entries(lie)) {
+        const d = pic(end, 'snowparts', +cell);
+        assert.ok(d, `snowparts ${cell} still there`);
+        assert.ok(Math.abs(d.a - a) < 0.02, `lying at ${a} (${d.a.toFixed(2)})`);
+        assert.ok(d.y > env.H - 30, `down on the ground (${d.y.toFixed(1)})`);
+      }
+      const onHim = pic(melting[0], 'snowparts', 0);
+      assert.ok(onHim && Math.abs(onHim.a) < 0.05 && onHim.y < env.H - 60, 'the hat on his head when he starts');
+    });
+  })().finally(() => { delete globalThis.Image; });
 });

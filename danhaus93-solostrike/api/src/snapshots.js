@@ -1,7 +1,8 @@
 const fs = require('fs-extra');
 const path = require('path');
 
-const MAX_DAILY_SNAPSHOTS = 90;
+// 3.9.23: kept for 400 days (was 90), so a whole year is there for the Year in Review
+const MAX_DAILY_SNAPSHOTS = 400;
 const MAX_CLOSEST_CALLS   = 10;
 // v1.12.0: persisted history for Page 3 analytics.
 const MAX_BLOCK_EFFORT     = 200;   // last 200 solved-block effort records
@@ -231,7 +232,57 @@ function startSnapshotScheduler({ state, snapshots, configDir, intervalMs = 60 *
   console.log(`[Snapshots] Scheduler started (interval ${intervalMs/1000}s, daily rollup at UTC midnight)`);
 }
 
+// 3.9.23: the Year in Review. What the daily snapshots and the found blocks
+// say about one calendar year (the snapshots' UTC dates), or null with
+// nothing for it. hashes: every mined day at its average hashrate; shares:
+// the accepted counter's rises (a pool restart starts it over); best: the
+// best share any day of it held, and `bestNow` if the year is this one.
+function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now()) {
+  const all = snapshots && Array.isArray(snapshots.daily) ? snapshots.daily : [];
+  const days = all.filter((s) => s && typeof s.date === 'string' && s.date.startsWith(year + '-'));
+  const mined = days.filter((s) => (s.avgHashrate || 0) > 0);
+  const found = (Array.isArray(blocks) ? blocks : []).filter((b) => {
+    const t = b && (b.ts || b.timestamp);
+    return t && !b.external && new Date(t).getUTCFullYear() === year;
+  });
+  if (!mined.length && !found.length) return null;
+  const sum = mined.reduce((a, s) => a + (s.avgHashrate || 0), 0);
+  // the longest run of days in a row with hashrate
+  let streak = 0, run = 0, prev = null;
+  for (const s of mined) {
+    const t = Date.parse(s.date + 'T00:00:00Z');
+    run = prev != null && t - prev === 86400000 ? run + 1 : 1;
+    streak = Math.max(streak, run);
+    prev = t;
+  }
+  const thisYear = new Date(now).getUTCFullYear() === year;
+  return {
+    year,
+    from: days.length ? days[0].date : null,
+    to: days.length ? days[days.length - 1].date : null,
+    daysMined: mined.length,
+    avgHashrate: mined.length ? sum / mined.length : 0,
+    peakHashrate: mined.reduce((m, s) => Math.max(m, s.peakHashrate || 0), 0),
+    hashes: sum * 86400,
+    bestShare: Math.max(thisYear ? (Number(bestNow) || 0) : 0, days.reduce((m, s) => Math.max(m, s.bestShare || 0), 0)),
+    streak,
+    blocks: found.length,
+    miners: days.reduce((m, s) => Math.max(m, s.workersTotal || 0), 0),
+  };
+}
+// The year a review is about: this one from December 15th, last year's until
+// January 16th (UTC: the dashboard shows it to the end of January 15th, its
+// own time, wherever it is)
+function reviewYear(now = Date.now()) {
+  const d = new Date(now), m = d.getUTCMonth(), day = d.getUTCDate(), y = d.getUTCFullYear();
+  if (m === 11 && day >= 15) return y;
+  if (m === 0 && day <= 16) return y - 1;
+  return null;
+}
+
 module.exports = {
+  yearSummary,
+  reviewYear,
   loadSnapshots,
   saveSnapshots,
   captureDailySnapshot,

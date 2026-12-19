@@ -69,6 +69,11 @@ picking a theme) ends it.
 
 And the painted art of 3.9.18: at Christmas, a tree with presents fills the room
 at the bottom of the Firepower card (and no other look has one).
+
+And 3.9.23: the Year in Review leads the cards from December 26th (with Holidays
+on) and Share saves it as a picture; Settings → Themes → Holidays sets the
+decorations' level (Off keeps the colours) and which holidays show (Christmas
+turned off: December is Classic).
 """
 import argparse
 import functools
@@ -652,7 +657,7 @@ def main():
                 pg.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
                 lst = pg.locator('[data-holiday-preview-list] button')
                 lst.first.wait_for()
-                check('Settings → Themes lists every holiday look to preview', lst.count() == 17, lst.count())
+                check('Settings → Themes lists every holiday look to preview', lst.count() == 18, lst.count())
                 with pg.expect_navigation():
                     pg.locator('[data-holiday-preview-list] button', has_text='Christmas').first.click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
@@ -713,6 +718,91 @@ def main():
                 pctx.close()
         print('Holiday preview')
         run(holiday_preview)
+
+        def holidays_next():
+            # 3.9.23: from December 26th to January 15th, with Holidays on, the
+            # first card is the year in mining, from the API's yearReview, and
+            # Share saves it as a picture. Settings → Themes → Holidays sets
+            # how much decoration (Off leaves the colours) and which holidays
+            # (one turned off shows Classic on its days).
+            review = {'year': 2026, 'from': '2026-01-04', 'to': '2026-12-28', 'daysMined': 338, 'avgHashrate': 1.38e14,
+                      'peakHashrate': 1.52e14, 'hashes': 4.07e21, 'bestShare': 4.1e10, 'streak': 96, 'blocks': 0, 'miners': 3}
+            saved = API['/api/state']
+            API['/api/state'] = {'status': 'running', 'network': {'height': 979726, 'difficulty': 1.4509e14}, 'yearReview': review}
+            hctx = browser.new_context(viewport={'width': 390, 'height': 844}, accept_downloads=True)
+            hctx.add_init_script(INIT + "if (!localStorage.getItem('ss_theme_v1')) localStorage.setItem('ss_theme_v1','holidays');")
+            hctx.route('**/api/**', route)
+            hctx.route('https://cdn.jsdelivr.net/**', lambda r: r.abort())
+            pg = hctx.new_page()
+            pg.on('pageerror', lambda e: errors.append(str(e)[:160]))
+            theme = lambda: pg.evaluate("document.documentElement.getAttribute('data-theme')")
+            first = ("(() => { const c = document.querySelector('.ss-carousel'); const k = c && c.firstElementChild;"
+                     " return !!(k && k.querySelector('[data-year-review]')); })()")
+            try:
+                pg.clock.install(time=datetime.datetime(2026, 12, 20, 12, 0, 0))
+                pg.goto(f'http://{HOST}:{port}/')
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check('December 20th: no Year in Review yet', pg.locator('[data-year-review]').count() == 0)
+                pg.clock.set_system_time(datetime.datetime(2026, 12, 28, 12, 0, 0))
+                pg.reload()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                pg.locator('[data-year-review]').first.wait_for(timeout=10000)
+                check('December 28th: the Year in Review is the first card', pg.evaluate(first))
+                card = pg.locator('[data-year-review]').first
+                text = card.inner_text()
+                check('  the year, the hashes made and the best share against a block',
+                      '2026' in text and '4.07 ZH' in text and '0.028%' in text and '96' in text, text[:200])
+                with pg.expect_download(timeout=10000) as dl:
+                    card.locator('[data-yr-share]').click()
+                d = dl.value
+                path_ = d.path()
+                size = os.path.getsize(path_) if path_ else 0
+                with open(path_, 'rb') as fh:
+                    head = fh.read(24)
+                w, h = int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')
+                check('  Share saves the picture (no share sheet here): a 1080×1350 PNG',
+                      d.suggested_filename == 'lonestrike-2026.png' and head[:8] == b'\x89PNG\r\n\x1a\n' and (w, h) == (1080, 1350) and size > 20000,
+                      (d.suggested_filename, w, h, size))
+                # Settings → Themes → Holidays · Decorations
+                pg.locator('button', has_text='⚙').first.click()
+                pg.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
+                lv = pg.locator('[data-holiday-decor-level] button')
+                lv.first.wait_for()
+                check('Settings → Themes: four decoration levels, the full show on',
+                      lv.count() == 4 and lv.nth(0).get_attribute('aria-pressed') == 'true', lv.count())
+                with pg.expect_navigation():
+                    lv.filter(has_text='Off').first.click()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                pg.wait_for_timeout(600)
+                check('Decorations Off: the colours stay, the decorations go',
+                      theme() == 'christmas' and pg.locator('#ss-holiday-decor').count() == 0, theme())
+                pg.locator('button', has_text='⚙').first.click()
+                pg.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
+                with pg.expect_navigation():
+                    pg.locator('[data-holiday-decor-level] button', has_text='Lights only').first.click()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                pg.wait_for_timeout(1200)
+                check('Lights only: the decorations are back, saved',
+                      pg.locator('#ss-holiday-decor').count() == 1 and pg.evaluate("localStorage.getItem('ss_holiday_decor_v1')") == 'lights')
+                # which holidays
+                pg.locator('button', has_text='⚙').first.click()
+                pg.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
+                chips = pg.locator('[data-holiday-choices] button')
+                chips.first.wait_for()
+                names = [t.strip() for t in chips.all_text_contents()]
+                check('the holidays the United States has, the summer surprises last',
+                      any('Christmas' in n for n in names) and any('Thanksgiving' in n for n in names)
+                      and not any('Diwali' in n for n in names) and 'Summer surprises' in names[-1], names)
+                with pg.expect_navigation():
+                    chips.filter(has_text='Christmas').first.click()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check('Christmas turned off: December shows Classic', theme() == 'classic', theme())
+                check('  and is kept off', pg.evaluate("localStorage.getItem('ss_holiday_off_v1')") == '["christmas"]')
+            finally:
+                hctx.close()
+                API['/api/state'] = saved
+        print('Holidays, next level')
+        run(holidays_next)
 
         def device_api():
             POSTS.clear()

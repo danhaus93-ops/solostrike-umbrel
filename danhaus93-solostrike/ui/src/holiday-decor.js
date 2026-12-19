@@ -19,10 +19,18 @@ import { preload, paintFlake, paintLeaf, paintEgg, paintBulb, paintPumpkin, pain
          paintDiya, paintRangoli, paintPicado, paintMarigold, paintCandle, paintSkull,
          painted, paintBunny, paintHeart, paintShamrock, paintCoin, paintPoppy, paintHibiscus, paintPalm, paintBall,
          paintStarfish, paintShell, paintGull, paintBow, paintToran, garlandBand,
-         paintFan, paintEagle, paintDiscoBall, paintPizza, paintSnowball, paintSnowPart } from './holiday-sprites.js';
+         paintFan, paintEagle, paintDiscoBall, paintPizza, paintSnowball, paintSnowPart,
+         paintJadeMoon, paintMooncake, paintRabbitLantern, paintOsmanthus } from './holiday-sprites.js';
+import { bitcoinDay, halvingAt, HALVING_SOON, HALVING_AFTER } from './holidays.js';
 
 
 const TAU = Math.PI * 2;
+// 3.9.23: Settings → Themes → Holidays → Decorations: env.level 'full', 'calm'
+// (fewer pieces falling, fewer visitors, a slower show) or 'lights' (what
+// hangs and stands only: nothing falls or crosses, no show of its own)
+const FALL = { full: 1, calm: 0.45, lights: 0 };
+const fallShare = (env) => (env.level in FALL ? FALL[env.level] : 1);
+const calm = (env) => (env.level === 'calm' ? 1.8 : 1);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[(Math.random() * list.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -624,24 +632,58 @@ function drifting(env, cfg) {
     p.y = anywhere ? rnd(env.top, base()) : (cfg.rise ? env.ground + pad : env.top - pad);
     return p;
   };
-  const n = Math.round(clamp((env.W * env.H) / cfg.area, cfg.min, cfg.max));
+  const n = cfg.none ? 0 : Math.round(clamp((env.W * env.H) / cfg.area, cfg.min, cfg.max) * fallShare(env));
   const ps = Array.from({ length: n }, () => make(true));
+  // 3.9.23: pieces sent on top of the steady fall (a share, a new best, a
+  // block): each falls once, lands (onto the pile, like any other) or leaves
+  const extra = [];
+  // where p has got to: 'land', 'out' or ''
+  const move = (p, dt) => {
+    p.phase += p.freq * dt;
+    p.y += p.vy * dt;
+    p.x += Math.cos(p.phase) * p.amp * dt + (p.vx || 0) * dt;
+    if (p.vx) p.vx *= Math.exp(-1.6 * dt);
+    p.rot += p.vrot * dt;
+    const pad = p.s + 24;
+    const floor = base() - (cfg.floor ? cfg.floor(p.x) : 0);
+    if (!cfg.rise && cfg.onLand && p.y >= floor - p.s * 0.3) return 'land';
+    // gone past the bottom falling, or past the top rising (one still coming
+    // in from above or below isn't gone), or off a side
+    if ((p.vy > 0 && p.y > base() + pad) || (p.vy < 0 && p.y < env.top - pad * 2) || p.x < -pad * 2 || p.x > env.W + pad * 2) return 'out';
+    return '';
+  };
   return {
+    cfg,
+    // n more pieces now: from the top (or from o.x, o.y, thrown outwards)
+    spawn(k = 1, o = {}) {
+      for (let i = 0; i < k && extra.length < 160; i++) {
+        const p = make(false);
+        if (o.x != null) p.x = o.x + rnd(-(o.spread || 30), o.spread || 30);
+        if (o.y != null) {
+          p.y = o.y;
+          const a = rnd(0, TAU), sp = rnd(0.4, 1) * (o.throw || 0);
+          p.vx = Math.cos(a) * sp;
+          p.vy = (cfg.rise ? -1 : 1) * Math.abs(p.vy) * 0.6 + Math.sin(a) * sp * 0.6;
+        }
+        if (o.fast) p.vy *= o.fast;
+        p.y -= cfg.rise ? -rnd(0, o.stagger || 0) : rnd(0, o.stagger || 0);
+        extra.push(p);
+      }
+    },
+    count: () => ps.length + extra.length,
     step(dt) {
       for (let i = 0; i < ps.length; i++) {
-        const p = ps[i];
-        p.phase += p.freq * dt;
-        p.y += p.vy * dt;
-        p.x += Math.cos(p.phase) * p.amp * dt;
-        p.rot += p.vrot * dt;
-        const pad = p.s + 24;
-        const floor = base() - (cfg.floor ? cfg.floor(p.x) : 0);
-        if (!cfg.rise && cfg.onLand && p.y >= floor - p.s * 0.3) { cfg.onLand(p); ps[i] = make(false); continue; }
-        if (p.y > base() + pad || p.y < env.top - pad * 2 || p.x < -pad * 2 || p.x > env.W + pad * 2) ps[i] = make(false);
+        const p = ps[i], at = move(p, dt);
+        if (at === 'land') { cfg.onLand(p); ps[i] = make(false); } else if (at === 'out') ps[i] = make(false);
+      }
+      for (let i = extra.length - 1; i >= 0; i--) {
+        const p = extra[i], at = move(p, dt);
+        if (at === 'land') cfg.onLand(p);
+        if (at) extra.splice(i, 1);
       }
     },
     draw(ctx) {
-      for (const p of ps) {
+      for (const p of ps.length && extra.length ? ps.concat(extra) : (extra.length ? extra : ps)) {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(cfg.upright ? Math.sin(p.phase) * 0.35 : p.rot);
@@ -682,7 +724,7 @@ function snowPile(env) {
   // the flakes that have landed sit on the bank, glinting, until they settle into it
   let rest = [];
   return {
-    add, level, base,
+    add, level, base, limit,
     rest(p) { rest.push({ x: p.x, s: Math.min(p.s, 7.5), color: p.color, seed: p.extra, life: 1, tw: rnd(0, TAU) }); if (rest.length > 280) rest.shift(); },
     resting: () => rest.length,
     depth: () => cols.reduce((m, v) => Math.max(m, v), 0),
@@ -853,14 +895,24 @@ function heap(env, { max = 40, most = 300, bump = 0.3, spread = 0.8, draw: drawI
 //   palm           a few thick arms shedding sparks as they go
 //   ring           a ring seen at an angle
 //   crackle        glitter that twinkles and pops at the end
+// and since 3.9.23:
+//   crossette      a few big stars that each split into four, crackling
+//   strobe         stars that blink white as they fall
+//   kamuro         a heavy gold crown that hangs and glitters down
+//   dahlia         fewer, bigger stars, slower
+// with the smoke a real shell leaves hanging where it burst.
 // The stars of a burst are thrown out over a sphere, so a burst seen flat is
 // fuller in the middle, as a real one is.
-const SHELLS = [['peony', 3], ['chrysanthemum', 3], ['willow', 2], ['palm', 1.5], ['ring', 1.2], ['crackle', 1.6]];
+const SHELLS = [['peony', 3], ['chrysanthemum', 3], ['willow', 2], ['palm', 1.5], ['ring', 1.2], ['crackle', 1.6],
+                ['crossette', 1.4], ['strobe', 1.1], ['kamuro', 1.2], ['dahlia', 1.3]];
 const SHELL_WEIGHT = SHELLS.reduce((n, [, w]) => n + w, 0);
 const WILLOW = '#FFC46B';
 const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-function fireworks(env, colors) {
-  const rockets = [], stars = [], flashes = [];
+// opts.auto (3.9.23): false for a show that fires only when asked (pop, salvo)
+function fireworks(env, colors, opts = {}) {
+  const rockets = [], stars = [], flashes = [], smoke = [];
+  let auto = opts.auto !== false && env.level !== 'lights';
+  const queue = [];                                          // salvo: seconds until each rocket
   // what the show has done, for the tests: the kinds burst, where, how many stars
   const seen = { kinds: {}, bursts: [], most: 0 };
   // bursts about 200 px across on a phone, bigger on a big screen
@@ -946,6 +998,31 @@ function fireworks(env, colors) {
       }
       // and a few in the middle
       for (let i = 0; i < 10; i++) { const [dx, dy] = sphere(); add({ x, y, vx: dx * v * 0.3, vy: dy * v * 0.3, life: rnd(1, 1.4), color: c2, size: 1.6 }); }
+    } else if (kind === 'crossette') {
+      const n = Math.round(rnd(9, 13)), a0 = rnd(0, TAU);
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * TAU + rnd(-0.15, 0.15), sp = v * rnd(0.75, 0.9);
+        add({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.9, 1.1), color: c1, size: 2.6, tl: 5, split: true });
+      }
+    } else if (kind === 'strobe') {
+      const n = Math.round(rnd(60, 80));
+      for (let i = 0; i < n; i++) {
+        const [dx, dy] = sphere(), sp = v * rnd(0.7, 0.95);
+        add({ x, y, vx: dx * sp, vy: dy * sp, life: rnd(1.8, 2.5), color: '#FFFFFF', size: 1.7, drag: 2, strobe: rnd(14, 22), ph: rnd(0, TAU) });
+      }
+    } else if (kind === 'kamuro') {
+      const n = Math.round(rnd(70, 90));
+      for (let i = 0; i < n; i++) {
+        const [dx, dy] = sphere(), sp = v * rnd(0.8, 0.95);
+        add({ x, y, vx: dx * sp, vy: dy * sp, life: rnd(3.4, 4.4), color: '#FFD27A', size: 1.6, drag: 3, grav: 0.55,
+              tl: 7, a: 0.9, emit: 0.09, spark: '#FFE6A8' });
+      }
+    } else if (kind === 'dahlia') {
+      const n = Math.round(rnd(36, 48));
+      for (let i = 0; i < n; i++) {
+        const [dx, dy] = sphere(), sp = v * rnd(0.75, 0.85);
+        add({ x, y, vx: dx * sp, vy: dy * sp, life: rnd(2, 2.6), color: i % 3 ? c1 : c2, size: 2.8, drag: 1.4, tl: 4 });
+      }
     } else {
       const n = Math.round(rnd(105, 140));
       for (let i = 0; i < n; i++) {
@@ -955,6 +1032,8 @@ function fireworks(env, colors) {
       }
     }
     flashes.push({ x, y, life: 0.2, max: 0.2, r: 46 * scale, color: c1 });
+    // the smoke it leaves, lit for a moment by the burst
+    if (smoke.length < 14) smoke.push({ x, y, r: 26 * scale, grow: rnd(16, 24) * scale, life: rnd(3.2, 4.2), max: 4.2, lit: c1, drift: rnd(-6, 6) * scale });
     // a burst that has already been going (the first ones, so the sky isn't empty)
     for (let t = 0; t < age; t += 1 / 30) for (const s of made) advance(s, 1 / 30);
   };
@@ -968,18 +1047,43 @@ function fireworks(env, colors) {
     const h = env.H + 8 - stop;
     rockets.push({ x, y: env.H + 8, vx: rnd(-12, 12) * scale, vy: -Math.sqrt(2 * G * 2.6 * h) * rnd(1.01, 1.04), stop, et: 0, t: 0 });
   };
-  burst(rnd(env.W * 0.25, env.W * 0.45), rnd(top, low), 0.4);
-  burst(rnd(env.W * 0.55, env.W * 0.75), rnd(top, low), 0.9);
+  if (auto) {
+    burst(rnd(env.W * 0.25, env.W * 0.45), rnd(top, low), 0.4);
+    burst(rnd(env.W * 0.55, env.W * 0.75), rnd(top, low), 0.9);
+  }
+  // 3.9.23: a small round burst, high up, for a share
+  const mini = (x, y) => {
+    const c = pick(colors), v = rnd(70, 95) * scale, n = Math.round(rnd(22, 30));
+    for (let i = 0; i < n; i++) {
+      const [dx, dy] = sphere(), sp = v * rnd(0.9, 1.05);
+      star({ x, y, vx: dx * sp, vy: dy * sp, life: rnd(0.7, 1.05), color: c, size: 1.4, drag: 2 });
+    }
+    flashes.push({ x, y, life: 0.12, max: 0.12, r: 20 * scale, color: c });
+  };
   const sprite = (c, r) => glowSprite(c, Math.max(2, Math.round(r)));
   return {
+    pop() { mini(rnd(env.W * 0.12, env.W * 0.88), rnd(top - 30 * scale, Math.max(top, low - 40 * scale))); },
+    // n rockets, about `over` seconds from first to last
+    salvo(n = 3, over = 1.5) { for (let i = 0; i < n && queue.length < 40; i++) queue.push((i / Math.max(1, n - 1)) * over + rnd(0, 0.15)); },
+    setAuto(v) { auto = !!v && env.level !== 'lights'; },
+    busy: () => rockets.length + queue.length + stars.length > 0,
+    pending: () => rockets.length + queue.length,
     step(dt) {
       wait -= dt;
-      if (wait <= 0 && rockets.length < 3 && stars.length < MAX * 0.7) {
+      if (auto && wait <= 0 && rockets.length < 3 && stars.length < MAX * 0.7) {
         launch();
         if (Math.random() < 0.15) second = rnd(0.15, 0.35);
-        wait = rnd(0.7, 1.7);
+        wait = rnd(0.7, 1.7) * (env.level === 'calm' ? 2 : 1);
       }
       if (second > 0 && (second -= dt) <= 0) launch();
+      for (let i = queue.length - 1; i >= 0; i--) {
+        if ((queue[i] -= dt) <= 0 && stars.length < MAX * 0.85) { queue.splice(i, 1); launch(); }
+      }
+      for (let i = smoke.length - 1; i >= 0; i--) {
+        const m = smoke[i];
+        m.life -= dt; m.r += m.grow * dt; m.grow *= Math.exp(-0.5 * dt); m.y -= 3 * scale * dt; m.x += m.drift * dt;
+        if (m.life <= 0) smoke.splice(i, 1);
+      }
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.t += dt;
@@ -997,6 +1101,18 @@ function fireworks(env, colors) {
       for (let i = stars.length - 1; i >= 0; i--) {
         const s = stars[i];
         advance(s, dt);
+        // a crossette's star splits into four, crosswise, with a crack
+        if (s.split && s.life <= s.max * 0.42) {
+          s.split = false;
+          s.life = 0;
+          flashes.push({ x: s.x, y: s.y, life: 0.07, max: 0.07, r: 12 * scale, color: '#FFFFFF' });
+          const a = Math.atan2(s.vy, s.vx) + Math.PI / 4;
+          for (let k = 0; k < 4; k++) {
+            const b = a + (k * Math.PI) / 2, sp = rnd(70, 95) * scale;
+            star({ x: s.x, y: s.y, vx: s.vx * 0.3 + Math.cos(b) * sp, vy: s.vy * 0.3 + Math.sin(b) * sp,
+                   life: rnd(0.6, 0.85), color: s.color, size: 1.8, tl: 4, drag: 1.8 });
+          }
+        }
         if (s.life <= 0) {
           stars.splice(i, 1);
           if (s.pop) {
@@ -1014,6 +1130,16 @@ function fireworks(env, colors) {
     stats: () => ({ ...seen, top, low, max: MAX, stars }),
     draw(ctx) {
       const prev = ctx.globalCompositeOperation;
+      // the smoke first, under the stars: a grey haze, lit just after its burst
+      for (const m of smoke) {
+        const f = m.life / m.max;
+        const g = sprite('#B4B8C4', 64);                    // one size, drawn at any
+        if (g) { ctx.globalAlpha = 0.11 * Math.min(1, f * 1.6); ctx.drawImage(g, m.x - m.r, m.y - m.r, m.r * 2, m.r * 2); }
+        if (f > 0.85) {
+          const l = sprite(m.lit, 64);
+          if (l) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 * (f - 0.85) / 0.15; ctx.drawImage(l, m.x - m.r * 0.8, m.y - m.r * 0.8, m.r * 1.6, m.r * 1.6); ctx.globalCompositeOperation = prev; }
+        }
+      }
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
       for (const f of flashes) {
@@ -1038,6 +1164,7 @@ function fireworks(env, colors) {
         else if (f > 0.7) { const u = ((f - 0.7) / 0.3) * 0.6; R += (255 - R) * u; Gr += (110 - Gr) * u; B += (40 - B) * u; }
         let a = s.a * (f < 0.7 ? 1 : Math.max(0, 1 - (f - 0.7) / 0.3));
         if (s.glitter) a *= Math.random() < 0.55 ? 1 : 0.15;
+        if (s.strobe) a *= Math.sin((s.max - s.life) * s.strobe + s.ph) > 0.55 ? 1 : 0.08;
         if (a <= 0.02) continue;
         const col = `rgb(${R | 0},${Gr | 0},${B | 0})`;
         if (s.trail && s.trail.length >= 4) {
@@ -1126,17 +1253,38 @@ function tinsel(env) {
 }
 
 // Christmas's snowman (3.9.18). The snow piles up with nobody about; when the
-// bank is most of the way to melting, he's built on it: the big ball rolls in,
-// the middle one and the small one roll up and hop on, his buttons and face
-// show, then his arms, scarf, nose and hat. When the bank melts he melts with
-// it, into a puddle with his hat, scarf and nose in it, which goes with the
-// last of the snow; the next bank gets a new one. Drawn once his pictures have
-// loaded (until then he's built and melts unseen).
-// build: how deep the bank is when he's built, of the depth it melts at:
-// 3.9.20, a third of the way ("the snowman should appear sooner"): about 40 s
-// into the snowfall on a phone, two to three minutes before the melt; he
-// takes 9.4 s
-const SNOWMAN = { build: 0.33, base: 2.6, mid: 2.2, head: 2, dress: 2.6, melt: 3.5, puddle: 7 };
+// bank is a third of the way to melting, he's built on it. 3.9.23, rolled in
+// and melting for real ("roll out into the screen, and assemble, instead of
+// sliding"; "when it melts something looks off"): each ball rolls in from the
+// edge, turning as it goes and growing as it picks up snow, kicking a little
+// up behind it; the middle one and the small one stop beside him and are
+// lifted on, landing with a squash and a puff of snow; then his buttons and
+// face, arms, scarf, nose and hat. When the bank melts he melts with it the
+// way snow does, solid to the last and never see-through: his head first,
+// then his middle, while his base slumps into a wet heap of slush over a
+// spreading puddle, dripping, and the snow packed under him goes slower than
+// the rest of the bank, so he comes down with it instead of dropping; his hat and nose tip over and fall into it, his
+// arms droop and drop, his scarf slides down after them, and the coal of his
+// face and buttons is left lying in the slush. Then the slush, the puddle and
+// his things go with the last of the snow, and the next bank gets a new
+// snowman. Drawn once his pictures have loaded (until then he's built and
+// melts unseen).
+const SNOWMAN = {
+  build: 0.33,            // how deep the bank is when he's built, of the depth it melts at
+  roll: [2.4, 1.9, 1.7],  // seconds each ball rolls in: the big one, the middle, the small
+  grow: 0.6,              // each starts this much of its size, and grows to it as it rolls
+  gap: 0.3,               // between one ball and the next
+  lift: 0.6,              // the middle and small ones lifted on
+  settle: 0.35,           // a landing squash springing back
+  dress: 2.6,             // his buttons and face, arms, scarf, nose and hat
+  melt: 7.2,              // head first, then middle, then base; his things fall
+  puddle: 3.6,            // the slush, the water and his things going
+  fall: 0.5,              // one of his things falling
+};
+// when each ball starts rolling in, and when he's dressed
+const SNOW_START = [0, SNOWMAN.roll[0] + SNOWMAN.gap];
+SNOW_START.push(SNOW_START[1] + SNOWMAN.roll[1] + SNOWMAN.lift + SNOWMAN.gap);
+const SNOW_DRESS = SNOW_START[2] + SNOWMAN.roll[2] + SNOWMAN.lift + SNOWMAN.settle;
 
 // 3.9.20: his scarf, knitted in red and green stripes and wrapped round his
 // neck: a band across the front where his head sits on his middle, curving
@@ -1207,104 +1355,423 @@ function snowScarf(ctx, x, y, w, t) {
   ctx.ellipse(kx + th * 0.1, ky + th * 0.08, th * 0.22, th * 0.18, 0, 0, TAU);
   ctx.fill();
 }
-const SNOWMAN_BUILT = SNOWMAN.base + SNOWMAN.mid + SNOWMAN.head + SNOWMAN.dress;
+const SNOWMAN_BUILT = SNOW_DRESS + SNOWMAN.dress;
+// his things: [picture, size in radii of which ball, that ball, the picture's
+// own point that's on him]; and where each comes to rest in the slush (across
+// from his middle, in radii of his big ball) and how it lies there
+const SNOW_PART = { hat: [0, 2.1, 2, 0.48, 0.92], nose: [2, 1.1, 2, 0.1, 0.5], armL: [3, 1.9, 1, 0.93, 0.88], armR: [4, 1.9, 1, 0.07, 0.88] };
+const SNOW_LUMPS = [[0.36, 0.3, 0.12], [0.64, 1.4, 0.1], [0.5, 2.5, 0.13], [0.74, 3.4, 0.09], [0.22, 4.3, 0.1],
+                    [0.6, 5.1, 0.12], [0.84, 5.95, 0.08], [0.82, 2.0, 0.08]];
+const SNOW_REST = { hat: { dx: -0.72, a: -0.45 }, nose: { dx: 0.82, a: 0.3 }, armL: { dx: -0.55, a: -0.85 },
+                    armR: { dx: 0.55, a: 0.85 }, scarf: { dx: 0.08, a: 0.06 } };
 function snowman(env, pile) {
-  let phase = 'wait', t = 0, x = 0;
-  const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-  const sizes = () => { const d0 = clamp(env.W * 0.1, 30, 46); return [d0, d0 * 0.76, d0 * 0.58]; };
-  // a ball rolling in from the left edge to `to`, then hopping up onto `top`
-  const rollIn = (u, d, to, ground, top) => {
-    const roll = ease(u / 0.7), hop = ease((u - 0.7) / 0.3);
-    const rx = -d + (to - d * 1.05 - -d) * roll;
-    if (u < 0.7 || top == null) return { x: rx, y: ground - d / 2 - Math.abs(Math.sin(rx / (d * 0.5))) * 1.2 };
-    return { x: rx + (to - rx) * hop, y: (ground - d / 2) + (top - (ground - d / 2)) * hop - Math.sin(Math.PI * hop) * d * 0.7 };
+  let phase = 'wait', t = 0, mt = 0, now = 0, x = 0;
+  let bits = [], things = {}, coal = [];
+  const unit = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+  const ease = (v) => { const u = unit(v); return u * u * (3 - 2 * u); };
+  const radii = () => { const d0 = clamp(env.W * 0.1, 30, 46); return [d0 / 2, d0 * 0.38, d0 * 0.29]; };
+  const floor = (at) => pile.base() - pile.level(at);
+  // the three balls stacked: their centres from the bottom up (r: their radii, sy: their squash)
+  const stacked = (gy, r, sy = [1, 1, 1]) => {
+    const c0 = gy - 0.92 * r[0] * sy[0], c1 = c0 - 0.84 * r[0] * sy[0] - 0.8 * r[1] * sy[1];
+    return [c0, c1, c1 - 0.8 * r[1] * sy[1] - 0.8 * r[2] * sy[2]];
+  };
+  // where ball k stops rolling: the big one on his spot, the others beside it
+  const stopAt = (k, R) => (k ? x - (R[0] + R[k]) * 0.98 : x);
+  // ball k rolling in from the left edge, p of the way: where it is, how big,
+  // how far it has turned (back to none as it stops) and how fast it's going
+  const rolling = (k, p, R) => {
+    const g = SNOWMAN.grow, e = 1 - Math.pow(1 - unit(p), 2.2), x0 = -R[k] * 1.3, span = stopAt(k, R) - x0;
+    const turned = (v) => (span / (R[k] * (1 - g))) * Math.log((g + (1 - g) * v) / g);
+    const bx = x0 + span * e, r = R[k] * (g + (1 - g) * e);
+    return { x: bx, y: floor(bx) - r * 0.92, r, a: turned(e) - turned(1), sx: 1, sy: 1, roll: Math.sqrt(1 - e),
+             v: (span * 2.2 * Math.pow(1 - unit(p), 1.2)) / SNOWMAN.roll[k] };
+  };
+  // ball k u seconds into the build (null before it comes): rolling in; then
+  // the middle and small ones crouch, are lifted on and land with a squash
+  const building = (k, u, R, top) => {
+    const s = u - SNOW_START[k], rk = SNOWMAN.roll[k];
+    if (s < 0) return null;
+    if (s < rk) return rolling(k, s / rk, R);
+    if (!k) return { x, y: top[0], r: R[0], a: 0, sx: 1, sy: 1 };
+    const l = (s - rk) / SNOWMAN.lift, bx = stopAt(k, R), by = floor(bx) - R[k] * 0.92;
+    if (l < 0.2) {
+      const q = Math.sin(Math.PI * (l / 0.2)) * 0.1;
+      return { x: bx, y: by + R[k] * q, r: R[k], a: 0, sx: 1 + q * 0.6, sy: 1 - q };
+    }
+    if (l < 1) {
+      const q = (l - 0.2) / 0.8, e = ease(q), arc = Math.sin(Math.PI * q);
+      return { x: bx + (x - bx) * e, y: by + (top[k] - by) * e - arc * R[k] * 1.3, r: R[k], a: 0,
+               sx: 1 - arc * 0.04, sy: 1 + arc * 0.06 };
+    }
+    const d = (s - rk - SNOWMAN.lift) / SNOWMAN.settle;
+    const q = d < 1 ? 0.13 * (1 - d) * (1 - d) * Math.cos(3 * Math.PI * d) : 0;
+    return { x, y: top[k] + R[k] * q, r: R[k], a: 0, sx: 1 + q * 0.6, sy: 1 - q };
+  };
+  // mt seconds into his melt: how far each ball has gone (k, 0 to 1: head
+  // first), their sizes, squash and centres, and pt, how far the slush has gone
+  // The snow packed under him goes slower than the rest of the bank: he comes
+  // down from where he stood (gy0) to the ground as he melts, not with the
+  // bank (it goes most of the way in a couple of seconds, and he dropped
+  // with it), on a hill of it that melts with him: flat under him for `flat`
+  // either side, rounding down to the bank by `foot`
+  let gy0 = 0;
+  const hill = (R) => ({ flat: R[0] * 0.55, foot: R[0] * 3.4 });
+  const ground = (at, g) => {
+    const bank = floor(at), d = Math.abs(at - x), h = hill(g.R);
+    if (g.gy >= bank || d >= h.foot) return bank;
+    return g.gy + (bank - g.gy) * ease((d - h.flat) / (h.foot - h.flat));
+  };
+  // mt seconds into his melt: how far each ball has gone (k, 0 to 1: head
+  // first), their sizes, squash and centres, and pt, how far the slush has gone
+  const melted = (R) => {
+    const m = mt / SNOWMAN.melt, pt = unit((mt - SNOWMAN.melt) / SNOWMAN.puddle), after = ease(pt);
+    const k = [ease((m - 0.3) / 0.7), ease((m - 0.15) / 0.6), ease(m / 0.5)];
+    const r = [R[0] * (1 - 0.42 * k[0]) * (1 - 0.35 * after), R[1] * (1 - 0.85 * k[1]), R[2] * (1 - 0.85 * k[2])];
+    const sy = [(1 - 0.55 * k[0]) * (1 - 0.6 * after), 1 - 0.25 * k[1], 1 - 0.25 * k[2]];
+    const sx = [1 + 0.32 * k[0], 1 + 0.12 * k[1], 1 + 0.12 * k[2]];
+    const gy = Math.min(floor(x), gy0 + (pile.base() - 1 - gy0) * ease(m));
+    return { k, r, sy, sx, gy, pt, R, c: stacked(gy, r, sy) };
+  };
+  // the top of the slush at `at`, or of the snow beside it
+  const slushY = (at, g) => {
+    const hw = g.r[0] * g.sx[0], dx = (at - x) / hw, gy = ground(at, g);
+    return Math.abs(dx) < 1 ? Math.min(gy, g.c[0] - g.r[0] * g.sy[0] * Math.sqrt(1 - dx * dx) + 1.5) : gy;
+  };
+  // the hill under him, coloured like the bank, with its edge
+  const drawHill = (ctx, g) => {
+    const h = hill(g.R), bank = floor(x);
+    if (bank - g.gy < 0.5) return;
+    const lim = pile.limit(), base = pile.base(), from = x - h.foot, to = x + h.foot, n = 24;
+    ctx.globalAlpha = 0.96;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) { const at = from + ((to - from) * i) / n; if (i) ctx.lineTo(at, ground(at, g)); else ctx.moveTo(at, ground(at, g)); }
+    for (let i = n; i >= 0; i--) { const at = from + ((to - from) * i) / n; ctx.lineTo(at, floor(at) + 0.5); }
+    ctx.closePath();
+    const gr = ctx.createLinearGradient && ctx.createLinearGradient(0, base - lim, 0, base);
+    if (gr && gr.addColorStop) { gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(1, '#D6E9FF'); ctx.fillStyle = gr; } else ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = '#B9D7F5';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) { const at = from + ((to - from) * i) / n; if (i) ctx.lineTo(at, ground(at, g) + 1.5); else ctx.moveTo(at, ground(at, g) + 1.5); }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  };
+  // his things on him, tipping as what holds them melts: each one's own point, and its turn
+  const onHim = (g) => {
+    const [, r1, r2] = g.r, [, sy1, sy2] = g.sy, [, c1, c2] = g.c, [, k1, k2] = g.k, side = r1 * g.sx[1] * 0.8;
+    return {
+      hat: { x: x + g.R[2] * 0.08, y: c2 - r2 * sy2 * 0.68, a: -0.4 * k2 },
+      nose: { x: x + r2 * 0.04, y: c2 + r2 * sy2 * 0.08, a: 0.55 * k2 },
+      armL: { x: x - side, y: c1 - r1 * sy1 * 0.16, a: -0.9 * k1 },
+      armR: { x: x + side, y: c1 - r1 * sy1 * 0.16, a: 0.9 * k1 },
+      scarf: { x, y: c2 + r2 * sy2 * 0.86, a: 0 },
+    };
+  };
+  // where a thing is: on him, falling (and bouncing once), or lying in the slush
+  const pose = (name, g, on) => {
+    const f = things[name];
+    if (!f) return on[name];
+    const s = SNOW_REST[name], at = x + s.dx * g.R[0], to = { x: at, y: slushY(at, g), a: s.a };
+    const k = unit((mt - f.t0) / SNOWMAN.fall), e = ease(k), drop = k < 0.8 ? (k / 0.8) * (k / 0.8) : 1;
+    const hop = k > 0.8 ? Math.sin((Math.PI * (k - 0.8)) / 0.2) * g.R[2] * 0.22 : 0;
+    return { x: f.from.x + (to.x - f.from.x) * e, y: f.from.y + (to.y - f.from.y) * drop - hop, a: f.from.a + (to.a - f.from.a) * e, k };
+  };
+  // a ball (picture i) as b has it: turned, squashed, and wet as it melts
+  const ball = (ctx, i, b, wet = 0) => {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.scale(b.sx, b.sy);
+    if (b.a) ctx.rotate(b.a);
+    const drawn = paintSnowball(ctx, i, b.r * 2);
+    if (drawn && b.roll > 0) {
+      // rolling: the lumps of snow it has picked up go round with it, each
+      // lit from where the light is (above, to the left), not turning with it
+      const r = b.r, k = b.roll, ca = Math.cos(b.a), sa = Math.sin(b.a);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.95, 0, TAU);
+      ctx.clip();
+      ctx.rotate(-b.a);
+      for (const [d, ang, sz] of SNOW_LUMPS) {
+        const lx = Math.cos(ang) * d * r, ly = Math.sin(ang) * d * r;
+        const px = lx * ca - ly * sa, py = lx * sa + ly * ca, s2 = sz * r;
+        ctx.strokeStyle = `rgba(122,152,190,${(0.6 * k).toFixed(3)})`;
+        ctx.lineWidth = Math.max(0.7, s2 * 0.5);
+        ctx.beginPath();
+        ctx.arc(px, py, s2, -0.35, 2.05);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255,255,255,${(0.85 * k).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px - s2 * 0.35, py - s2 * 0.4, s2 * 0.42, 0, TAU);
+        ctx.fill();
+      }
+      const gr = ctx.createRadialGradient && ctx.createRadialGradient(-r * 0.35, -r * 0.4, 0, -r * 0.35, -r * 0.4, r * 1.45);
+      if (gr && gr.addColorStop) {
+        gr.addColorStop(0, `rgba(255,255,255,${(0.35 * k).toFixed(3)})`);
+        gr.addColorStop(0.55, 'rgba(255,255,255,0)');
+        gr.addColorStop(1, `rgba(80,110,150,${(0.4 * k).toFixed(3)})`);
+        ctx.fillStyle = gr;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+      }
+      ctx.restore();
+    }
+    if (drawn && wet > 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, b.r * 0.95, 0, TAU);
+      ctx.clip();
+      ctx.fillStyle = `rgba(118,160,205,${(0.3 * wet).toFixed(3)})`;
+      ctx.fillRect(-b.r, -b.r, b.r * 2, b.r * 2);
+      ctx.fillStyle = `rgba(255,255,255,${(0.5 * wet).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(-b.r * 0.34, -b.r * 0.44, b.r * 0.28, b.r * 0.11, -0.55, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+  const thing = (ctx, name, p, R, k = 1) => {
+    const [i, size, of, ax, ay] = SNOW_PART[name];
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (p.a) ctx.rotate(p.a);
+    if (k !== 1) ctx.scale(k, k);
+    paintSnowPart(ctx, i, R[of] * size, ax, ay);
+    ctx.restore();
+  };
+  const spray = (px, py, n, o) => {
+    for (let i = 0; i < n && bits.length < 140; i++) {
+      bits.push({ kind: 'snow', x: px + rnd(-o.spread, o.spread), y: py, vx: o.vx ? o.vx() : rnd(-70, 70), vy: -rnd(o.up[0], o.up[1]),
+                  life: rnd(0.3, 0.6), s: rnd(0.7, 1.6) });
+    }
+  };
+  const drawBuilt = (ctx, R, u) => {
+    const top = stacked(floor(x), R), [, midC, headC] = top, t3 = u - SNOW_DRESS, d1 = R[1] * 2, d2 = R[2] * 2;
+    const b0 = building(0, u, R, top), b1 = building(1, u, R, top), b2 = building(2, u, R, top);
+    if (b0) ball(ctx, 0, b0);
+    if (b1) {
+      ball(ctx, 1, b1);
+      // his buttons show once he's dressed
+      if (t3 > 0) { ctx.globalAlpha = ease(t3 / 0.5); ball(ctx, 4, b1); ctx.globalAlpha = 1; }
+    }
+    // arms first, behind his scarf
+    if (t3 > 0.5) {
+      const k = ease((t3 - 0.5) / 0.5);
+      thing(ctx, 'armL', { x: x - R[1] * 0.8, y: midC - R[1] * 0.16 }, R, k);
+      thing(ctx, 'armR', { x: x + R[1] * 0.8, y: midC - R[1] * 0.16 }, R, k);
+    }
+    if (b2) {
+      ball(ctx, 2, b2);
+      if (t3 > 0) { ctx.globalAlpha = ease(t3 / 0.5); ball(ctx, 3, b2); ctx.globalAlpha = 1; }
+    }
+    // the scarf is drawn, not a picture: only on him once his pictures are in
+    if (t3 > 1 && painted('snowballs')) {
+      ctx.globalAlpha = ease((t3 - 1) / 0.4);
+      snowScarf(ctx, x, headC + d2 * 0.43, d1 * 0.8, now);
+      ctx.globalAlpha = 1;
+    }
+    if (t3 > 1.5) thing(ctx, 'nose', { x: x + R[2] * 0.04, y: headC + R[2] * 0.08 }, R, ease((t3 - 1.5) / 0.4));
+    if (t3 > 1.9) {
+      // the hat drops on
+      const k = ease((t3 - 1.9) / 0.6);
+      ctx.globalAlpha = Math.min(1, k * 2);
+      thing(ctx, 'hat', { x: x + R[2] * 0.08, y: headC - R[2] * 0.68 - (1 - k) * R[2] * 2.8 }, R);
+      ctx.globalAlpha = 1;
+    }
+  };
+  // the water he melts into, spreading under him, with the light on it
+  const water = (ctx, g, gone) => {
+    const grow = ease((mt / SNOWMAN.melt - 0.2) / 0.8);
+    if (grow <= 0 || gone <= 0) return;
+    let hw = g.R[0] * (0.8 + 1.6 * grow) * (1 - 0.2 * ease(g.pt));
+    if (floor(x) - g.gy > 2) hw = Math.min(hw, hill(g.R).flat * 1.05);
+    const hh = hw * 0.17, cy = g.gy - hh * 0.25;
+    ctx.globalAlpha = gone * Math.min(1, grow * 1.6);
+    ctx.save();
+    ctx.translate(x, cy);
+    ctx.scale(1, hh / hw);
+    // still water: clear-edged, a little darker at its rim
+    const gr = ctx.createRadialGradient && ctx.createRadialGradient(0, 0, hw * 0.2, 0, 0, hw);
+    if (gr && gr.addColorStop) {
+      gr.addColorStop(0, 'rgba(196,224,248,0.62)');
+      gr.addColorStop(0.85, 'rgba(150,192,232,0.5)');
+      gr.addColorStop(1, 'rgba(120,165,210,0.55)');
+      ctx.fillStyle = gr;
+    } else ctx.fillStyle = 'rgba(170,205,240,0.55)';
+    ctx.beginPath();
+    ctx.arc(0, 0, hw, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x - hw * 0.15, cy - hh * 0.2, hw * 0.5, hh * 0.45, 0, Math.PI * 1.08, Math.PI * 1.62);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  };
+  const drawMelt = (ctx, R) => {
+    const g = melted(R), on = onHim(g), gone = 1 - ease((g.pt - 0.35) / 0.65), pictured = painted('snowballs');
+    if (pictured) { drawHill(ctx, g); water(ctx, g, gone); }
+    // the slush: his big ball slumping, solid to the end, then sinking away
+    ctx.globalAlpha = 1 - ease((g.pt - 0.25) / 0.75);
+    ball(ctx, 0, { x, y: g.c[0], r: g.r[0], a: 0, sx: g.sx[0], sy: g.sy[0] }, Math.min(1, g.k[0] + 0.25 * g.k[1]));
+    // the coal of his face and buttons, left lying in it
+    if (pictured) {
+      for (const c of coal) {
+        const show = ease(((c.face ? g.k[2] : g.k[1]) - 0.85) / 0.15) * gone;
+        if (show <= 0) continue;
+        const at = x + c.dx * R[0], cy = slushY(at, g) - 0.8, s = R[2] * 0.1 * c.s;
+        ctx.globalAlpha = show;
+        ctx.fillStyle = '#18181C';
+        ctx.beginPath();
+        ctx.ellipse(at, cy, s * 1.2, s, 0, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.arc(at - s * 0.4, cy - s * 0.35, s * 0.3, 0, TAU);
+        ctx.fill();
+      }
+    }
+    // his middle and head, melting: solid until all but the last of each has gone
+    const mid = 1 - ease((g.k[1] - 0.82) / 0.18), head = 1 - ease((g.k[2] - 0.82) / 0.18);
+    if (mid > 0) { ctx.globalAlpha = mid; ball(ctx, 4, { x, y: g.c[1], r: g.r[1], a: 0, sx: g.sx[1], sy: g.sy[1] }, g.k[1]); }
+    // his things: still on him, falling, or lying in the slush
+    ctx.globalAlpha = gone;
+    thing(ctx, 'armL', pose('armL', g, on), R);
+    thing(ctx, 'armR', pose('armR', g, on), R);
+    if (head > 0) { ctx.globalAlpha = head; ball(ctx, 3, { x, y: g.c[2], r: g.r[2], a: 0, sx: g.sx[2], sy: g.sy[2] }, g.k[2]); }
+    ctx.globalAlpha = gone;
+    if (pictured) {
+      const sp = pose('scarf', g, on);
+      if (!things.scarf) snowScarf(ctx, sp.x, sp.y, R[1] * 1.6, now);
+      else {
+        // slid down: lying flat in the slush
+        const flat = ease(sp.k);
+        ctx.save();
+        ctx.translate(sp.x, sp.y);
+        ctx.rotate(sp.a);
+        ctx.scale(1 + 0.1 * flat, 1 - 0.5 * flat);
+        snowScarf(ctx, 0, 0, R[1] * 1.6, 0);
+        ctx.restore();
+      }
+    }
+    thing(ctx, 'nose', pose('nose', g, on), R);
+    thing(ctx, 'hat', pose('hat', g, on), R);
+    ctx.globalAlpha = 1;
+  };
+  const drawBits = (ctx) => {
+    for (const b of bits) {
+      if (b.kind === 'ripple') {
+        const p = 1 - b.life / b.max, rr = 1.5 + 5 * p;
+        ctx.globalAlpha = 0.7 * (1 - p);
+        ctx.strokeStyle = '#E6F4FF';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y, rr, rr * 0.32, 0, 0, TAU);
+        ctx.stroke();
+      } else if (b.kind === 'drip') {
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = '#CFE8FF';
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y, b.s * 0.9, b.s * 1.6, 0, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = Math.min(1, b.life * 3) * 0.9;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.s, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   };
   return {
     phase: () => phase,
     step(dt) {
       t += dt;
+      now += dt;
+      const R = radii();
       if (phase === 'wait') {
-        if (!pile.melting() && pile.fill() >= SNOWMAN.build) { phase = 'build'; t = 0; x = clamp(env.W * 0.2, 56, 170); }
+        if (!pile.melting() && pile.fill() >= SNOWMAN.build) {
+          phase = 'build'; t = 0; x = clamp(env.W * 0.2, 56, 170); things = {}; bits = [];
+          coal = [-0.28, 0.04, 0.3, -0.5, -0.06, 0.46].map((dx, i) => ({ dx: dx + rnd(-0.06, 0.06), face: i < 3, s: rnd(0.85, 1.15) }));
+        }
       } else if (phase === 'build' || phase === 'stand') {
-        if (pile.melting()) { phase = 'melt'; t = 0; } else if (phase === 'build' && t >= SNOWMAN_BUILT) { phase = 'stand'; t = 0; }
-      } else if (phase === 'melt') {
-        if (t >= SNOWMAN.melt) { phase = 'puddle'; t = 0; }
-      } else if (phase === 'puddle' && t >= SNOWMAN.puddle) {
-        phase = 'wait'; t = 0;
+        if (pile.melting()) { phase = 'melt'; t = 0; mt = 0; gy0 = floor(x); }
+        else if (phase === 'build') {
+          if (painted('snowballs')) {
+            const top = stacked(floor(x), R);
+            for (let k = 0; k < 3; k++) {
+              // a little snow kicked up behind a rolling ball, and a puff where one lands
+              const s = t - SNOW_START[k], land = SNOWMAN.roll[k] + SNOWMAN.lift;
+              if (s >= 0 && s < SNOWMAN.roll[k]) {
+                const b = rolling(k, s / SNOWMAN.roll[k], R);
+                if (Math.random() < b.v * dt * 0.25) spray(b.x - b.r * 0.55, floor(b.x) - 1, 1, { spread: 2, vx: () => -rnd(10, 45), up: [25, 75] });
+              }
+              if (k && s - dt < land && s >= land) spray(x, top[k] + R[k] * 0.85, 10, { spread: R[k] * 0.6, up: [30, 90] });
+            }
+          }
+          if (t >= SNOWMAN_BUILT) { phase = 'stand'; t = 0; }
+        }
+      } else {
+        mt += dt;
+        const g = melted(R), on = onHim(g);
+        // his things fall as what holds them melts
+        const fall = (name, when) => { if (when && !things[name]) things[name] = { t0: mt, from: on[name] }; };
+        fall('nose', g.k[2] >= 0.7);
+        fall('hat', g.k[2] >= 0.78);
+        fall('scarf', g.k[1] >= 0.6);
+        fall('armL', g.k[1] >= 0.66);
+        fall('armR', g.k[1] >= 0.74);
+        // and he drips
+        if (phase === 'melt' && painted('snowballs')) {
+          for (let k = 0; k < 3; k++) {
+            if (g.k[k] <= 0.03 || g.k[k] >= 0.97 || Math.random() > dt * 5 || bits.length >= 140) continue;
+            const a = rnd(0.15, 0.85) * Math.PI;
+            bits.push({ kind: 'drip', x: x + Math.cos(a) * g.r[k] * g.sx[k], y: g.c[k] + Math.sin(a) * g.r[k] * g.sy[k],
+                        vx: 0, vy: rnd(8, 24), life: 3, s: rnd(0.9, 1.3) });
+          }
+        }
+        if (phase === 'melt' && mt >= SNOWMAN.melt) { phase = 'puddle'; t = 0; }
+        else if (phase === 'puddle' && mt >= SNOWMAN.melt + SNOWMAN.puddle) { phase = 'wait'; t = 0; bits = []; things = {}; }
+      }
+      // the snow kicked up and puffed out falls back; drips run into the slush or the water
+      if (bits.length) {
+        const g = phase === 'melt' || phase === 'puddle' ? melted(R) : null;
+        for (let i = bits.length - 1; i >= 0; i--) {
+          const b = bits[i];
+          b.life -= dt;
+          if (b.kind === 'ripple') { if (b.life <= 0) bits.splice(i, 1); continue; }
+          b.vy += (b.kind === 'drip' ? 650 : 380) * dt;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.kind === 'drip') {
+            const gy = floor(b.x), to = g ? slushY(b.x, g) : gy;
+            if (b.y >= to) {
+              // into the water: a ripple; onto the slush: gone into it
+              if (to >= gy - 0.5) bits[i] = { kind: 'ripple', x: b.x, y: gy - 1, life: 0.5, max: 0.5, s: b.s };
+              else bits.splice(i, 1);
+              continue;
+            }
+          }
+          if (b.life <= 0) bits.splice(i, 1);
+        }
       }
     },
     draw(ctx) {
       if (phase === 'wait') return;
-      const [d0, d1, d2] = sizes();
-      const ground = pile.base() - pile.level(x);
-      const baseC = ground - d0 * 0.46, midC = baseC - d0 * 0.42 - d1 * 0.4, headC = midC - d1 * 0.4 - d2 * 0.4;
-      const u = phase === 'build' ? t : SNOWMAN_BUILT;
-      const melt = phase === 'melt' ? ease(t / SNOWMAN.melt) : phase === 'puddle' ? 1 : 0;
-      ctx.save();
-      // melting: he slumps into the snow and fades as the puddle comes up
-      if (melt > 0) {
-        ctx.globalAlpha = 1 - melt;
-        ctx.translate(x, ground);
-        ctx.scale(1 + melt * 0.35, 1 - melt * 0.8);
-        ctx.translate(-x, -ground);
-      }
-      // the scarf is drawn, not a picture: only on him once his pictures are in
-      const pictured = painted('snowballs');
-      if (melt < 1) {
-        const a0 = ctx.globalAlpha;
-        // the big ball
-        const b = u < SNOWMAN.base ? rollIn(u / SNOWMAN.base, d0, x + d0 * 1.05, ground, null) : { x, y: baseC };
-        ctx.save(); ctx.translate(b.x, b.y); paintSnowball(ctx, 0, d0); ctx.restore();
-        // the middle one, then the small one
-        const t1 = u - SNOWMAN.base, t2 = t1 - SNOWMAN.mid, t3 = t2 - SNOWMAN.head;
-        if (t1 > 0) {
-          const m = t1 < SNOWMAN.mid ? rollIn(t1 / SNOWMAN.mid, d1, x, ground, midC) : { x, y: midC };
-          ctx.save(); ctx.translate(m.x, m.y); paintSnowball(ctx, 1, d1);
-          // his buttons show once he's dressed
-          if (t3 > 0) { ctx.globalAlpha = a0 * ease(t3 / 0.5); paintSnowball(ctx, 4, d1); ctx.globalAlpha = a0; }
-          ctx.restore();
-        }
-        // arms first, behind his scarf
-        if (t3 > 0.5) {
-          const k = ease((t3 - 0.5) / 0.5);
-          ctx.save(); ctx.translate(x - d1 * 0.4, midC - d1 * 0.08); ctx.scale(k, k); paintSnowPart(ctx, 3, d1 * 0.95, 0.93, 0.88); ctx.restore();
-          ctx.save(); ctx.translate(x + d1 * 0.4, midC - d1 * 0.08); ctx.scale(k, k); paintSnowPart(ctx, 4, d1 * 0.95, 0.07, 0.88); ctx.restore();
-        }
-        if (t2 > 0) {
-          const h = t2 < SNOWMAN.head ? rollIn(t2 / SNOWMAN.head, d2, x, ground, headC) : { x, y: headC };
-          ctx.save(); ctx.translate(h.x, h.y); paintSnowball(ctx, 2, d2);
-          if (t3 > 0) { ctx.globalAlpha = a0 * ease(t3 / 0.5); paintSnowball(ctx, 3, d2); ctx.globalAlpha = a0; }
-          ctx.restore();
-        }
-        if (t3 > 1 && pictured) {
-          ctx.globalAlpha = a0 * ease((t3 - 1) / 0.4);
-          snowScarf(ctx, x, headC + d2 * 0.43, d1 * 0.8, t);
-          ctx.globalAlpha = a0;
-        }
-        if (t3 > 1.5) {
-          const k = ease((t3 - 1.5) / 0.4);
-          ctx.save(); ctx.translate(x + d2 * 0.02, headC + d2 * 0.04); ctx.scale(k, k); paintSnowPart(ctx, 2, d2 * 0.55, 0.1, 0.5); ctx.restore();
-        }
-        if (t3 > 1.9) {
-          // the hat drops on
-          const k = ease((t3 - 1.9) / 0.6);
-          ctx.save(); ctx.translate(x + d2 * 0.04, headC - d2 * 0.34 - (1 - k) * d2 * 1.4); ctx.globalAlpha = a0 * Math.min(1, k * 2);
-          paintSnowPart(ctx, 0, d2 * 1.05, 0.48, 0.92); ctx.restore();
-          ctx.globalAlpha = a0;
-        }
-      }
-      ctx.restore();
-      if (melt > 0) {
-        ctx.globalAlpha = phase === 'puddle' ? 1 - ease(t / SNOWMAN.puddle) : ease(melt * 1.4);
-        ctx.save(); ctx.translate(x, ground + 2); paintSnowPart(ctx, 5, d0 * 1.9, 0.5, 0.85); ctx.restore();
-      }
+      const R = radii();
+      if (phase === 'build' || phase === 'stand') drawBuilt(ctx, R, phase === 'build' ? t : SNOWMAN_BUILT);
+      else drawMelt(ctx, R);
+      if (bits.length) drawBits(ctx);
       ctx.globalAlpha = 1;
     },
   };
 }
 
 function visitor(env, { every, speed, ground, draw, size, firstIn = 2.5, yBand = [0.12, 0.3], lead = 1.2 }) {
-  let v = null, wait = firstIn;
+  let v = null, wait = firstIn * calm(env);
   const start = () => {
     const dir = Math.random() < 0.5 ? 1 : -1;
     const s = size();
@@ -1312,13 +1779,19 @@ function visitor(env, { every, speed, ground, draw, size, firstIn = 2.5, yBand =
           y: ground ? 0 : env.top + (env.ground - env.top) * rnd(yBand[0], yBand[1]) };
   };
   return {
+    cfg: { every, speed, ground, draw, size, firstIn, yBand, lead },
     visible: () => !!v,
     place(x) { start(); v.x = x; },
+    // 3.9.23: come by now (a new best share), unless already on the way;
+    // o.y: at this height (across the moon on Christmas Eve)
+    summon(o = {}) { if (v) return false; start(); if (o.y != null && !ground) v.y = o.y; return true; },
+    // where it is now: x, y, the way it faces and its size (or null)
+    pos: () => (v ? { x: v.x, y: ground ? env.ground : v.y + Math.sin(v.t * 1.4) * 8, dir: v.dir, s: v.s } : null),
     step(dt) {
-      if (!v) { wait -= dt; if (wait <= 0) start(); return; }
+      if (!v) { if (env.level !== 'lights' && (wait -= dt) <= 0) start(); return; }
       v.t += dt;
       v.x += v.dir * speed * dt;
-      if ((v.dir > 0 && v.x > env.W + v.s * lead) || (v.dir < 0 && v.x < -v.s * lead)) { v = null; wait = rnd(every[0], every[1]); }
+      if ((v.dir > 0 && v.x > env.W + v.s * lead) || (v.dir < 0 && v.x < -v.s * lead)) { v = null; wait = rnd(every[0], every[1]) * calm(env); }
     },
     draw(ctx) {
       if (!v) return;
@@ -2450,6 +2923,552 @@ function ofrenda(env) {
   };
 }
 
+// ── 3.9.23: what the mining sets off ───────────────────────────────────────
+// twinkle: a four-pointed star that flares and fades under the lights (a
+// share); shoot: a shooting star across the sky (a new best); sparkle: stars
+// flaring here and there over the screen (a block)
+function effects(env) {
+  const tw = [], shooting = [];
+  const twinkleAt = (x, y, color, s, delay = 0) => {
+    if (tw.length < 70) tw.push({ x, y, color, s, t: -delay, life: rnd(0.55, 0.85), rot: rnd(0, Math.PI / 4) });
+  };
+  return {
+    at: twinkleAt,
+    twinkle(colors) { const x = rnd(env.W * 0.05, env.W * 0.95); twinkleAt(x, sagY(env, x) + rnd(6, 18), pick(colors), rnd(8, 13)); },
+    sparkle(n, colors, band = [0.05, 0.6], over = 3) {
+      for (let i = 0; i < n; i++) twinkleAt(rnd(0, env.W), env.top + (env.ground - env.top) * rnd(band[0], band[1]), pick(colors), rnd(7, 13), rnd(0, over));
+    },
+    shoot(color = '#FFF4D6', delay = 0) {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const sp = rnd(560, 760), a = rnd(0.22, 0.42);
+      shooting.push({ x: dir > 0 ? rnd(-30, env.W * 0.35) : rnd(env.W * 0.65, env.W + 30),
+                      y: env.top + rnd(10, Math.max(20, (env.ground - env.top) * 0.22)),
+                      vx: dir * Math.cos(a) * sp, vy: Math.sin(a) * sp, t: -delay, life: rnd(0.9, 1.2), trail: [], color });
+    },
+    busy: () => tw.length + shooting.length > 0,
+    step(dt) {
+      for (let i = tw.length - 1; i >= 0; i--) { const w = tw[i]; w.t += dt; if (w.t >= w.life) tw.splice(i, 1); }
+      for (let i = shooting.length - 1; i >= 0; i--) {
+        const s = shooting[i];
+        s.t += dt;
+        if (s.t < 0) continue;
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        s.trail.push(s.x, s.y);
+        if (s.trail.length > 36) s.trail.splice(0, 2);
+        if (s.t >= s.life) shooting.splice(i, 1);
+      }
+    },
+    draw(ctx) {
+      const prev = ctx.globalCompositeOperation;
+      for (const w of tw) {
+        if (w.t < 0) continue;
+        const u = w.t / w.life, k = Math.sin(Math.PI * u);            // up, then down
+        glow(ctx, w.x, w.y, w.s * 1.9, w.color, 0.6 * k);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.save();
+        ctx.translate(w.x, w.y);
+        ctx.rotate(w.rot + u * 0.7);
+        ctx.globalAlpha = k;
+        ctx.fillStyle = '#FFFFFF';
+        star(ctx, w.s * (0.55 + 0.45 * k), 4, 0.16);
+        ctx.restore();
+        ctx.globalCompositeOperation = prev;
+      }
+      ctx.lineCap = 'round';
+      for (const s of shooting) {
+        if (s.t < 0) continue;
+        const f = 1 - s.t / s.life, n = s.trail.length / 2;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = s.color;
+        for (let k = 1; k < n; k++) {
+          ctx.globalAlpha = f * (k / n) * 0.85;
+          ctx.lineWidth = 0.6 + 2.4 * (k / n);
+          ctx.beginPath();
+          ctx.moveTo(s.trail[(k - 1) * 2], s.trail[(k - 1) * 2 + 1]);
+          ctx.lineTo(s.trail[k * 2], s.trail[k * 2 + 1]);
+          ctx.stroke();
+        }
+        ctx.globalCompositeOperation = prev;
+        glow(ctx, s.x, s.y, 11, s.color, f);
+      }
+      ctx.globalCompositeOperation = prev;
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+// ── 3.9.23: the Mid-Autumn Festival ─────────────────────────────────────
+// a floret of osmanthus: four round petals
+function floret(ctx, s, color) {
+  ctx.fillStyle = color;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * s * 0.28, Math.sin(a) * s * 0.28, s * 0.27, 0, TAU);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#FFF3C4';
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.14, 0, TAU);
+  ctx.fill();
+}
+// a mooncake, until its picture loads: a golden-brown round with a pattern
+function mooncake(ctx, s) {
+  ctx.fillStyle = '#C9772B';
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.48, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#8A4A14';
+  ctx.lineWidth = Math.max(1, s * 0.05);
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.3, 0, TAU);
+  ctx.stroke();
+}
+// the full moon, peeking in at the screen's right edge (clear of the
+// cards' right-hand figures), glowing
+const edgeMoon = (env, scale = 1) => {
+  const r = clamp(env.W * 0.12, 36, 66) * scale;
+  return { x: env.W + r * 0.18, y: env.top + (env.room || 21) + 64, r };
+};
+function jadeMoon(env) {
+  let t = 0;
+  return {
+    step(dt) { t += dt; },
+    draw(ctx) {
+      const { x, y, r } = edgeMoon(env);
+      glow(ctx, x, y, r * 3.4, '#FFE3A0', 0.34 + 0.04 * Math.sin(t * 0.8));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = 0.92;
+      if (!paintJadeMoon(ctx, r * 2)) {
+        ctx.fillStyle = '#F3E2B0';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+// a sprig of osmanthus on the footer, at the right
+function osmanthusProp(env) {
+  return {
+    step() {},
+    draw(ctx) {
+      const w = clamp(env.W * 0.2, 62, 110);
+      ctx.save();
+      ctx.translate(env.W - w * 0.85, env.ground + 2);
+      ctx.globalAlpha = 0.95;
+      paintOsmanthus(ctx, w);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+// the rabbit lantern, pulled along on its wheels, lit from inside
+function rabbitLantern(ctx, s, t) {
+  const bob = Math.abs(Math.sin(t * 4)) * s * 0.03;
+  ctx.translate(0, -bob);
+  glow(ctx, 0, -s * 0.38, s * 0.75, '#FFD98A', 0.45 + 0.08 * Math.sin(t * 7));
+  if (!paintRabbitLantern(ctx, s * 1.15)) {
+    ctx.fillStyle = '#FFF4E0';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.3, s * 0.42, s * 0.28, 0, 0, TAU);
+    ctx.fill();
+  }
+}
+
+// ── 3.9.23: Bitcoin's own days, over any look ─────────────────────────────
+//   genesis (January 3): the genesis block's hash drifting down in gold, and
+//     now and then the newspaper headline the first block carries, floating by
+//   whitepaper (October 31): the white paper itself drifting across like a
+//     ghost, wavy hem and all
+const GENESIS_HASH = '000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f';
+const GENESIS_HEADLINE = ['The Times 03/Jan/2009', 'Chancellor on brink of', 'second bailout for banks'];
+const WHITEPAPER_TITLE = ['Bitcoin: A Peer-to-Peer', 'Electronic Cash System'];
+
+function paperFont(px, weight = 600) {
+  return `${weight} ${Math.round(px)}px Georgia, "Times New Roman", serif`;
+}
+function clipping(ctx, w, lines) {
+  const h = w * 0.62;
+  ctx.fillStyle = '#F2EDE1';
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 8;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#1B1B1B';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.font = paperFont(w * 0.075, 700);
+  ctx.fillText(lines[0], 0, -h / 2 + w * 0.05);
+  ctx.fillRect(-w * 0.42, -h / 2 + w * 0.15, w * 0.84, 1);
+  ctx.font = paperFont(w * 0.088, 800);
+  ctx.fillText(lines[1], 0, -h / 2 + w * 0.19);
+  ctx.fillText(lines[2], 0, -h / 2 + w * 0.29);
+  ctx.fillStyle = 'rgba(27,27,27,0.28)';
+  for (let i = 0; i < 4; i++) ctx.fillRect(-w * 0.42, -h / 2 + w * 0.42 + i * w * 0.045, w * (i === 3 ? 0.5 : 0.84), w * 0.018);
+}
+function ghostPaper(ctx, w, t) {
+  const h = w * 1.25;
+  glow(ctx, 0, 0, w * 1.1, '#E8F0FF', 0.35);
+  ctx.fillStyle = 'rgba(250,250,255,0.9)';
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, -h / 2);
+  ctx.lineTo(w / 2, -h / 2);
+  ctx.lineTo(w / 2, h / 2 - w * 0.08);
+  for (let i = 0; i <= 8; i++) {                       // the wavy hem
+    const x = w / 2 - (i * w) / 8;
+    ctx.lineTo(x, h / 2 + Math.sin(i * 1.7 + t * 6) * w * 0.05);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#1B1B1B';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.font = paperFont(w * 0.085, 700);
+  ctx.fillText(WHITEPAPER_TITLE[0], 0, -h / 2 + w * 0.1);
+  ctx.fillText(WHITEPAPER_TITLE[1], 0, -h / 2 + w * 0.2);
+  ctx.font = paperFont(w * 0.065, 400);
+  ctx.fillText('Satoshi Nakamoto', 0, -h / 2 + w * 0.33);
+  ctx.fillStyle = 'rgba(27,27,27,0.25)';
+  for (let i = 0; i < 9; i++) ctx.fillRect(-w * 0.38, -h / 2 + w * 0.47 + i * w * 0.075, w * (i % 4 === 3 ? 0.45 : 0.76), w * 0.02);
+  // two dark eyes, faintly: it is Halloween
+  ctx.fillStyle = 'rgba(20,20,40,0.55)';
+  for (const dx of [-0.16, 0.16]) {
+    ctx.beginPath();
+    ctx.ellipse(dx * w, -h * 0.02, w * 0.045, w * 0.07, 0, 0, TAU);
+    ctx.fill();
+  }
+}
+
+function bitcoinDays(env) {
+  let day = null, check = 0, t = 0;
+  const digits = [];
+  const paper = visitor(env, { every: [24, 38], speed: 46, ground: false, size: () => clamp(env.W * 0.36, 120, 170), firstIn: 2,
+                               yBand: [0.18, 0.42], lead: 0.6,
+                               draw: (ctx, s, tt) => {
+                                 ctx.rotate(Math.sin(tt * 1.3) * 0.12);
+                                 if (day && day.id === 'genesis') clipping(ctx, s, GENESIS_HEADLINE);
+                                 else ghostPaper(ctx, s * 0.82, tt);
+                               } });
+  let font = null;
+  return {
+    step(dt) {
+      if ((check -= dt) <= 0) { check = 10; day = bitcoinDay(clock(env)); }
+      if (!day) { digits.length = 0; return; }
+      t += dt;
+      paper.step(dt);
+      if (day.id === 'genesis' && env.level !== 'lights') {
+        if (digits.length < 26 * fallShare(env) && Math.random() < dt * 9) {
+          digits.push({ x: rnd(0, env.W), y: env.top - 10, v: rnd(26, 52), c: GENESIS_HASH[(Math.random() * 64) | 0], a: rnd(0.25, 0.6), s: rnd(11, 16) });
+        }
+        for (let i = digits.length - 1; i >= 0; i--) { const d = digits[i]; d.y += d.v * dt; if (d.y > env.ground) digits.splice(i, 1); }
+      }
+    },
+    draw(ctx) {
+      if (!day) return;
+      if (day.id === 'genesis') {
+        if (!font) {
+          try { font = getComputedStyle(document.documentElement).getPropertyValue('--fm').trim() || 'monospace'; } catch (e) { font = 'monospace'; }
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const d of digits) {
+          ctx.globalAlpha = d.a;
+          ctx.fillStyle = '#F7B54A';
+          ctx.font = `600 ${d.s}px ${font}`;
+          ctx.fillText(d.c, d.x, d.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+      paper.draw(ctx);
+    },
+  };
+}
+
+// The halving: within two weeks of it, Bitcoins fall and break in half; at
+// the block itself, a show (env.height comes from the dashboard)
+function halvingLayer(env) {
+  let coins = [], wait = 0, last = null, t = 0;
+  const show = fireworks(env, ['#F7931A', '#FFD27A', '#FFFFFF'], { auto: false });
+  const fx = effects(env);
+  const half = (ctx, s, side, color) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, s / 2, side > 0 ? -Math.PI / 2 : Math.PI / 2, side > 0 ? Math.PI / 2 : Math.PI * 1.5);
+    ctx.closePath();
+    ctx.fill();
+  };
+  return {
+    step(dt) {
+      t += dt;
+      const h = halvingAt(env.height);
+      const near = h && (h.left <= HALVING_SOON || h.since <= HALVING_AFTER);
+      // the block that halves it, seen arrive: the show
+      if (h && last && h.next > last.next && h.since <= 3) {
+        show.salvo(14, 5);
+        fx.sparkle(30, ['#F7931A', '#FFD27A', '#FFFFFF'], [0.05, 0.6], 4);
+        fx.shoot('#FFD27A', 0.3);
+      }
+      if (h) last = h;
+      show.step(dt);
+      fx.step(dt);
+      if (near && env.level !== 'lights' && (wait -= dt) <= 0 && coins.length < 10) {
+        wait = rnd(1.2, 2.4);
+        coins.push({ x: rnd(env.W * 0.08, env.W * 0.92), y: env.top - 20, vy: rnd(50, 80), s: rnd(18, 26), split: rnd(0.25, 0.6), gap: 0, rot: rnd(-0.3, 0.3) });
+      }
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        c.y += c.vy * dt;
+        if ((c.y - env.top) / Math.max(1, env.ground - env.top) > c.split) c.gap += dt * 30;
+        if (c.y > env.ground + 30) coins.splice(i, 1);
+      }
+    },
+    draw(ctx) {
+      for (const c of coins) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        if (c.gap <= 0) {
+          ctx.fillStyle = '#F7931A';
+          ctx.beginPath();
+          ctx.arc(0, 0, c.s / 2, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = `800 ${Math.round(c.s * 0.62)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('₿', 0, c.s * 0.03);
+        } else {
+          for (const side of [-1, 1]) {
+            ctx.save();
+            ctx.translate(side * c.gap, c.gap * 0.3);
+            ctx.rotate(side * c.gap * 0.02);
+            half(ctx, c.s, side, '#F7931A');
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
+      show.draw(ctx);
+      fx.draw(ctx);
+    },
+  };
+}
+
+// ── 3.9.23: the moments of the days themselves ─────────────────────────────
+// The scenes look at this device's own clock for these:
+//   Christmas Eve, 6 pm to 6 am: the moon rises, and Santa's sleigh crosses
+//   it every 10 to 16 seconds, leaving a trail of stardust
+//   New Year's Eve: the last ten seconds counted down, then the new year in
+//   gold over two minutes of fireworks (Christmas's look shows on the 31st;
+//   New Year's look, which the page reloads into within 5 minutes, carries on)
+//   the 4th of July: the fireworks start at dark, 9 pm, until 5 am
+// this device's clock (a test gives the scene its own: env.clock)
+const clock = (env) => (env.clock ? env.clock() : new Date());
+const isEveNight = (d) => d.getMonth() === 11 && ((d.getDate() === 24 && d.getHours() >= 18) || (d.getDate() === 25 && d.getHours() < 6));
+const isDark = (d) => d.getHours() >= 21 || d.getHours() < 5;
+
+let moonImg = null;
+function moonPicture() {
+  if (!moonImg && typeof Image !== 'undefined') {
+    moonImg = new Image();
+    moonImg.decoding = 'async';
+    moonImg.src = '/moon.png';
+  }
+  return moonImg && moonImg.complete && moonImg.naturalWidth ? moonImg : null;
+}
+
+// Christmas Eve's night sky: the sleigh across the moon, leaving stardust. The
+// moon peeks in at the right edge only while the sleigh is out (it would hide
+// a card's figures if it stayed)
+function christmasEve(env, sleigh) {
+  let on = false, a = 0, check = 0, wait = 1.5, dust = 0;
+  const fx = effects(env);
+  return {
+    on: () => on,
+    step(dt) {
+      if ((check -= dt) <= 0) { check = 5; on = isEveNight(clock(env)); }
+      fx.step(dt);
+      const p = on ? sleigh.pos() : null;
+      a = clamp(a + (p ? dt / 1.2 : -dt / 1.5), 0, 1);
+      if (!on) return;
+      const m = edgeMoon(env, 0.9);
+      if (env.level !== 'lights' && (wait -= dt) <= 0 && sleigh.summon({ y: m.y - m.r * 0.15 })) wait = rnd(16, 24);
+      if (p && (dust -= dt) <= 0) {
+        dust = 0.06;
+        fx.at(p.x - p.dir * p.s * rnd(0.7, 1.3), p.y + rnd(-4, 10), pick(['#FFE6A0', '#FFFFFF', '#FFD54A']), rnd(5, 9));
+      }
+    },
+    draw(ctx) {
+      if (a > 0) {
+        const m = edgeMoon(env, 0.9), img = moonPicture();
+        glow(ctx, m.x, m.y, m.r * 3.2, '#FFF3C4', 0.32 * a);
+        ctx.globalAlpha = a * 0.9;
+        if (img) ctx.drawImage(img, m.x - m.r, m.y - m.r, m.r * 2, m.r * 2);
+        else { ctx.fillStyle = '#FFF6DA'; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, TAU); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      }
+      fx.draw(ctx);
+    },
+  };
+}
+
+// New Year's Eve and the first two minutes of the year, driving `show`
+function newYearMoment(env, show) {
+  let mode = '', digit = 0, since = 0, year = '';
+  const fam = () => {
+    try { return getComputedStyle(document.documentElement).getPropertyValue('--fd').trim() || 'sans-serif'; } catch (e) { return 'sans-serif'; }
+  };
+  let font = null;
+  return {
+    step(dt) {
+      const d = clock(env), y = d.getFullYear(), mo = d.getMonth(), day = d.getDate();
+      const midnight = new Date(y + 1, 0, 1).getTime();
+      const left = (midnight - d.getTime()) / 1000;
+      const into = (d.getTime() - new Date(y, 0, 1).getTime()) / 1000;
+      const was = mode;
+      if (mo === 11 && day === 31 && left <= 10) { mode = 'count'; digit = Math.max(1, Math.ceil(left)); }
+      else if (mo === 0 && day === 1 && into < 120) { mode = 'year'; year = String(y); }
+      else mode = '';
+      if (mode !== was) since = 0;
+      since += dt;
+      // the show at midnight: rockets all the time, a full sky
+      if (mode === 'year' && show.pending() < 3) show.salvo(4, 1.1);
+    },
+    draw(ctx) {
+      if (!mode) return;
+      if (!font) font = fam();
+      const cx = env.W / 2, cy = env.top + (env.ground - env.top) * 0.42;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (mode === 'count') {
+        const f = since % 1;                                   // each second: in big, settling
+        const k = 1 + 0.35 * Math.max(0, 1 - f * 3);
+        const size = Math.min(env.W * 0.5, 220) * k;
+        glow(ctx, cx, cy, size * 0.7, '#FFD54A', 0.45 * (1 - f * 0.6));
+        ctx.globalAlpha = 1 - f * 0.45;
+        ctx.font = `800 ${Math.round(size)}px ${font}`;
+        ctx.fillStyle = '#FFF4D6';
+        ctx.shadowColor = '#FFB020';
+        ctx.shadowBlur = 24;
+        ctx.fillText(String(digit), cx, cy);
+      } else {
+        const a = Math.min(1, since / 1.2) * Math.min(1, (120 - since) / 3);
+        const size = Math.min(env.W * 0.26, 132);
+        glow(ctx, cx, cy, size * 1.6, '#FFD54A', 0.4 * a);
+        ctx.globalAlpha = Math.max(0, a);
+        ctx.font = `800 ${Math.round(size)}px ${font}`;
+        const g = ctx.createLinearGradient(0, cy - size / 2, 0, cy + size / 2);
+        g.addColorStop(0, '#FFF6D8'); g.addColorStop(0.5, '#FFD54A'); g.addColorStop(1, '#C98A12');
+        ctx.fillStyle = g;
+        ctx.shadowColor = '#FFB020';
+        ctx.shadowBlur = 18 + 10 * Math.sin(since * 3);
+        ctx.fillText(year, cx, cy);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+// a layer that only calls fn every `sec` seconds (and at once)
+function clockEvery(sec, fn) {
+  let t = 0;
+  return { step(dt) { if ((t -= dt) <= 0) { t = sec; fn(); } }, draw() {} };
+}
+
+// A scene names the layers the mining's reactions use: 'drop' (what falls),
+// 'visitor' and 'fireworks'
+function hook(env, name, layer) {
+  (env.hooks || (env.hooks = {}))[name] = layer;
+  return layer;
+}
+
+// What a share and a new best share do in each look (3.9.23), from these:
+//   drop     one more piece falls (it lands on the pile, so the heap grows
+//            with your shares); for a new best, a shower of them
+//   twinkle  a light twinkles under the header
+//   pop      a small burst, high up
+//   salvo    three rockets
+//   visit    the look's visitor comes by now (the sleigh, the turkey...)
+//   shoot    a shooting star
+// tw: the twinkles' colours. A block gets the look's finale (FINALE below).
+export const REACT = {
+  christmas:    { share: 'drop+twinkle', best: 'shoot+visit+drop', many: 40, tw: ['#FFD54A', '#FF3B3B', '#2BE36B', '#FFFFFF'] },
+  newyear:      { share: 'pop', best: 'salvo+drop', many: 40 },
+  valentines:   { share: 'drop', best: 'drop+shoot', many: 16 },
+  stpatricks:   { share: 'drop', best: 'visit+drop' },
+  easter:       { share: 'drop', best: 'visit+drop' },
+  memorial:     { share: 'drop', best: 'shoot+drop' },
+  july4:        { share: 'pop', best: 'salvo+visit' },
+  laborday:     { share: 'twinkle', best: 'shoot', tw: ['#FFB020', '#FFFFFF', '#FF7A00'] },
+  halloween:    { share: 'twinkle', best: 'visit+shoot', tw: ['#FF7A00', '#B06BFF', '#7CFF4D'] },
+  thanksgiving: { share: 'drop', best: 'visit+drop' },
+  beach:        { share: 'twinkle', best: 'visit+shoot', tw: ['#FFFFFF', '#FFE08A', '#7FD8FF'] },
+  tropical:     { share: 'drop', best: 'drop+shoot' },
+  fireflies:    { share: 'twinkle', best: 'shoot', tw: ['#D9FF6B', '#FFF59D'] },
+  lunarnewyear: { share: 'pop', best: 'salvo+visit+drop' },
+  pizzaday:     { share: 'drop', best: 'visit+drop' },
+  diwali:       { share: 'pop', best: 'salvo+drop', many: 30 },
+  muertos:      { share: 'drop', best: 'drop+shoot', many: 30 },
+  midautumn:    { share: 'drop+twinkle', best: 'shoot+visit+drop', many: 10, tw: ['#FFE3A0', '#FFC94A', '#FFFFFF'] },
+};
+
+// A block's finale (3.9.23), played over the block-found celebration: a show
+// of `shells` rockets in the look's colours, a rain of `rain` of what the look
+// drops (bigger by `big`), its visitor flying across if it flies, and stars
+// sparkling all over
+export const FINALE = {
+  christmas:    { fw: ['#FF3B3B', '#2BE36B', '#FFD54A', '#FFFFFF'], shells: 7, rain: 70, big: 2.4, sparkle: ['#FFD54A', '#FFFFFF'] },
+  newyear:      { shells: 18, rain: 60, sparkle: ['#FFD54A', '#FFFFFF'] },
+  valentines:   { fw: ['#FF2E57', '#FF6FB5', '#FFFFFF'], shells: 9, rain: 40, sparkle: ['#FF6FB5', '#FFFFFF'] },
+  stpatricks:   { fw: ['#2BE36B', '#FFD700', '#FFFFFF'], shells: 9, rain: 55, sparkle: ['#FFD700'] },
+  easter:       { fw: ['#FFB3D9', '#9FDCFF', '#FFF59D', '#B8F2B4'], shells: 7, rain: 34, sparkle: ['#FFF59D', '#FFFFFF'] },
+  memorial:     { fw: ['#E0283F', '#FFFFFF', '#2F5BD3'], shells: 11, rain: 36, sparkle: ['#FFFFFF'] },
+  july4:        { fw: ['#FF3B3B', '#FFFFFF', '#4DA6FF'], shells: 18, rain: 40, sparkle: ['#FFFFFF', '#4DA6FF'] },
+  laborday:     { fw: ['#FFB020', '#FFFFFF', '#FF7A00'], shells: 11, sparkle: ['#FFB020'] },
+  halloween:    { fw: ['#FF7A00', '#B06BFF', '#7CFF4D'], shells: 11, sparkle: ['#FF7A00', '#B06BFF'] },
+  thanksgiving: { fw: ['#FFB020', '#E2412B', '#FFD166'], shells: 7, rain: 55, sparkle: ['#FFD166'] },
+  beach:        { shells: 11, sparkle: ['#FFFFFF', '#FFE08A'] },
+  tropical:     { shells: 11, rain: 34, sparkle: ['#FFE08A'] },
+  fireflies:    { fw: ['#D9FF6B', '#FFF59D', '#FFFFFF'], shells: 11, sparkle: ['#D9FF6B'] },
+  lunarnewyear: { fw: ['#FFC83D', '#FF5A36', '#E8202A', '#FFE08A'], shells: 18, rain: 45, sparkle: ['#FFC83D'] },
+  pizzaday:     { fw: ['#F7931A', '#FFFFFF', '#E2412B'], shells: 11, rain: 45, sparkle: ['#F7931A', '#FFFFFF'] },
+  diwali:       { fw: ['#FFB020', '#FF7A00', '#FFD166', '#E0218A'], shells: 18, rain: 40, sparkle: ['#FFD166'] },
+  muertos:      { fw: ['#FF9E1B', '#E0218A', '#9B5CFF', '#FFC83D'], shells: 11, rain: 60, sparkle: ['#FFC83D'] },
+  midautumn:    { fw: ['#FFC94A', '#E8402A', '#FFE3A0'], shells: 10, rain: 30, sparkle: ['#FFE3A0', '#FFFFFF'] },
+};
+
+function finaleScene(env, decor) {
+  const r = FINALE[decor] || { shells: 10 };
+  const h = env.hooks || {};
+  const show = fireworks(env, r.fw || env.colors, { auto: false });
+  show.salvo(r.shells || 10, 6);
+  const layers = [show];
+  if (r.rain && h.drop && h.drop.cfg) {
+    const c = h.drop.cfg, big = r.big || 1.35;
+    const rain = drifting(env, { ...c, none: true, onLand: null, floor: null, base: null,
+                                 size: [c.size[0] * big, c.size[1] * big], big: null, speed: [110, 210] });
+    rain.spawn(r.rain, { stagger: env.H * 0.7 });
+    layers.push(rain);
+  }
+  const v = h.visitor && h.visitor.cfg;
+  // the flyer crosses high, above the celebration's coin
+  if (v && !v.ground) layers.push(visitor(env, { ...v, firstIn: 0.9, every: [999, 999], size: () => v.size() * 1.25, yBand: [-0.04, 0.02] }));
+  const fx = effects(env);
+  if (r.sparkle) fx.sparkle(30, r.sparkle, [0.04, 0.55], 6);
+  fx.shoot('#FFF4D6', 0.4);
+  fx.shoot('#FFF4D6', 3.2);
+  layers.push(fx);
+  const sc = scene(...layers);
+  sc.busy = () => show.busy() || fx.busy();
+  return sc;
+}
+
 // ── the scenes ─────────────────────────────────────────────────────────────
 function scene(...layers) {
   return {
@@ -2469,20 +3488,22 @@ export const SCENES = {
   newyear(env) {
     const pile = heap(env, { max: 34, most: 1100, bump: 0.5, spread: 0.7,
                              draw: (ctx, it) => { ctx.fillStyle = it.color; ctx.fillRect(-it.s * 0.4, -it.s * 0.15, it.s * 0.8, it.s * 0.3); } });
+    const show = hook(env, 'fireworks', fireworks(env, env.colors));
     return scene(
       tinsel(env),
-      fireworks(env, env.colors),
-      drifting(env, { area: 9000, min: 18, max: 80, size: [6, 10], speed: [30, 60], sway: [10, 30], spin: 3, alpha: [0.75, 0.95],
-                      shape: confettiShape, floor: pile.level, onLand: (p) => pile.add(p) }),
+      show,
+      newYearMoment(env, show),
+      hook(env, 'drop', drifting(env, { area: 9000, min: 18, max: 80, size: [6, 10], speed: [30, 60], sway: [10, 30], spin: 3, alpha: [0.75, 0.95],
+                      shape: confettiShape, floor: pile.level, onLand: (p) => pile.add(p) })),
       pile,
     );
   },
   valentines(env) {
     return scene(
       garland(env, 'hearts', ['#FF2E57', '#FFFFFF', '#FF6FB5']),
-      drifting(env, { area: 16000, min: 10, max: 44, size: [11, 22], speed: [16, 38], sway: [8, 20], rise: true, upright: true,
+      hook(env, 'drop', drifting(env, { area: 16000, min: 10, max: 44, size: [11, 22], speed: [16, 38], sway: [8, 20], rise: true, upright: true,
                       spin: 0.4, alpha: [0.5, 0.8],
-                      shape: (ctx, p) => { if (!paintHeart(ctx, p.s, p.extra)) { ctx.fillStyle = p.color; heart(ctx, p.s); } } }),
+                      shape: (ctx, p) => { if (!paintHeart(ctx, p.s, p.extra)) { ctx.fillStyle = p.color; heart(ctx, p.s); } } })),
       drifting(env, { area: 30000, min: 6, max: 24, size: [5, 8], speed: [6, 14], sway: [4, 10], rise: true, colors: ['#FFFFFF', '#FFC2DC'],
                       spin: 1, alpha: [0.3, 0.8], shape: (ctx, p) => { ctx.fillStyle = p.color; star(ctx, p.s / 2, 4, 0.35); } }),
     );
@@ -2501,26 +3522,26 @@ export const SCENES = {
                       spin: 0.8, alpha: [0.6, 0.85], colors: env.colors.filter((c) => c !== '#FFD700'),
                       shape: (ctx, p) => paintShamrock(ctx, p.s, p.extra) || shamrock(ctx, p.s, p.color),
                       floor: pile.level, onLand: (p) => pile.add(p) }),
-      drifting(env, { area: 70000, min: 3, max: 12, size: [10, 14], speed: [40, 70], sway: [4, 10],
+      hook(env, 'drop', drifting(env, { area: 70000, min: 3, max: 12, size: [10, 14], speed: [40, 70], sway: [4, 10],
                       spin: 0, alpha: [0.85, 1],
                       shape: (ctx, p) => paintCoin(ctx, p.s, Math.cos(p.phase * 4)) || goldCoin(ctx, p.s, Math.cos(p.phase * 4)),
-                      floor: pile.level, onLand: (p) => pile.add(p, coinDown) }),
+                      floor: pile.level, onLand: (p) => pile.add(p, coinDown) })),
       pile,
-      visitor(env, { every: [18, 30], speed: 38, ground: true, size: () => rnd(50, 56), firstIn: 1.5,
-                     draw: (ctx, s, t) => paintLeprechaun(ctx, s, t) || leprechaun(ctx, s, t) }),
+      hook(env, 'visitor', visitor(env, { every: [18, 30], speed: 38, ground: true, size: () => rnd(50, 56), firstIn: 1.5,
+                     draw: (ctx, s, t) => paintLeprechaun(ctx, s, t) || leprechaun(ctx, s, t) })),
     );
   },
   easter(env) {
     const pile = heap(env, { max: 40, most: 240, bump: 0.42, spread: 0.6, draw: (ctx, it) => paintEgg(ctx, it.s, it.extra) || egg(ctx, it.s, it.color),
                              lie: (p) => (p.extra < 0.5 ? 1 : -1) * (Math.PI / 2 + rnd(-0.35, 0.35)) });
     return scene(
-      drifting(env, { area: 22000, min: 8, max: 30, size: [15, 24], speed: [16, 34], sway: [8, 18], upright: true,
+      hook(env, 'drop', drifting(env, { area: 22000, min: 8, max: 30, size: [15, 24], speed: [16, 34], sway: [8, 18], upright: true,
                       spin: 0.5, alpha: [0.8, 0.95], shape: (ctx, p) => paintEgg(ctx, p.s, p.extra) || egg(ctx, p.s, p.color),
-                      floor: pile.level, onLand: (p) => pile.add(p) }),
+                      floor: pile.level, onLand: (p) => pile.add(p) })),
       pile,
       flowers(env, env.colors),
-      visitor(env, { every: [16, 26], speed: 42, ground: true, size: () => rnd(48, 54), firstIn: 1.5,
-                     draw: (ctx, s, t) => paintBunny(ctx, s, t) || bunny(ctx, s * 0.7, t) }),
+      hook(env, 'visitor', visitor(env, { every: [16, 26], speed: 42, ground: true, size: () => rnd(48, 54), firstIn: 1.5,
+                     draw: (ctx, s, t) => paintBunny(ctx, s, t) || bunny(ctx, s * 0.7, t) })),
     );
   },
   memorial(env) {
@@ -2528,10 +3549,10 @@ export const SCENES = {
                                 draw: (ctx, it) => paintPoppy(ctx, it.s, it.extra) || poppy(ctx, it.s, it.color, it.extra < 0.55) });
     return scene(
       garland(env, 'pennants', ['#E0283F', '#FFFFFF', '#2F5BD3']),
-      drifting(env, { area: 22000, min: 9, max: 32, size: [13, 22], speed: [14, 30], sway: [10, 24], colors: ['#E0283F', '#C81E33', '#B91C1C'],
+      hook(env, 'drop', drifting(env, { area: 22000, min: 9, max: 32, size: [13, 22], speed: [14, 30], sway: [10, 24], colors: ['#E0283F', '#C81E33', '#B91C1C'],
                       spin: 1.0, alpha: [0.7, 0.95],
                       shape: (ctx, p) => paintPoppy(ctx, p.s, p.extra) || poppy(ctx, p.s, p.color, p.extra < 0.55),
-                      floor: poppies.level, onLand: (p) => poppies.add(p) }),
+                      floor: poppies.level, onLand: (p) => poppies.add(p) })),
       poppies,
       drifting(env, { area: 40000, min: 5, max: 18, size: [5, 9], speed: [8, 16], sway: [4, 10], colors: ['#FFFFFF'],
                       spin: 0.6, alpha: [0.35, 0.7], shape: (ctx, p) => { ctx.fillStyle = p.color; star(ctx, p.s / 2); } }),
@@ -2539,16 +3560,19 @@ export const SCENES = {
   },
   july4(env) {
     const stars = heap(env, { max: 34, most: 800, bump: 0.9, spread: 0.8, draw: (ctx, it) => { ctx.fillStyle = it.color; star(ctx, it.s / 2); } });
+    // the show starts at dark (a share still pops a little one by day)
+    const show = hook(env, 'fireworks', fireworks(env, env.colors, { auto: isDark(clock(env)) }));
     return scene(
       lights(env, ['#FF3B3B', '#FFFFFF', '#4DA6FF'], { look: 'bunting', bulbs: [0, 5, 3] }),
-      fireworks(env, env.colors),
-      drifting(env, { area: 26000, min: 8, max: 30, size: [6, 11], speed: [26, 50], sway: [8, 20], colors: ['#FF3341', '#FFFFFF', '#3B7BFF'],
+      clockEvery(10, () => show.setAuto(isDark(clock(env)))),
+      show,
+      hook(env, 'drop', drifting(env, { area: 26000, min: 8, max: 30, size: [6, 11], speed: [26, 50], sway: [8, 20], colors: ['#FF3341', '#FFFFFF', '#3B7BFF'],
                       spin: 2, alpha: [0.6, 0.9], shape: (ctx, p) => { ctx.fillStyle = p.color; star(ctx, p.s / 2); },
-                      floor: stars.level, onLand: (p) => stars.add(p) }),
+                      floor: stars.level, onLand: (p) => stars.add(p) })),
       stars,
       // the bald eagle, wings beating slowly; with its painted picture only
-      visitor(env, { every: [24, 38], speed: 80, ground: false, size: () => rnd(44, 54), firstIn: 4, yBand: [0.1, 0.24],
-                     draw: (ctx, s, t) => { paintEagle(ctx, s * 1.5, Math.sin(t * 5)); } }),
+      hook(env, 'visitor', visitor(env, { every: [24, 38], speed: 80, ground: false, size: () => rnd(44, 54), firstIn: 4, yBand: [0.1, 0.24],
+                     draw: (ctx, s, t) => { paintEagle(ctx, s * 1.5, Math.sin(t * 5)); } })),
     );
   },
   laborday(env) {
@@ -2559,8 +3583,8 @@ export const SCENES = {
       bats(env, env.colors),
       spider(env),
       pumpkins(env),
-      visitor(env, { every: [22, 36], speed: 95, ground: false, size: () => rnd(44, 56), firstIn: 3, yBand: [0.1, 0.24],
-                     draw: (ctx, s, t) => paintWitch(ctx, s, t) || witch(ctx, s, t) }),
+      hook(env, 'visitor', visitor(env, { every: [22, 36], speed: 95, ground: false, size: () => rnd(44, 56), firstIn: 3, yBand: [0.1, 0.24],
+                     draw: (ctx, s, t) => paintWitch(ctx, s, t) || witch(ctx, s, t) })),
     );
   },
   thanksgiving(env) {
@@ -2569,37 +3593,43 @@ export const SCENES = {
                              draw: (ctx, it) => paintLeaf(ctx, it.s * 0.9, it.extra) || leaf(ctx, it.s * 0.9, it.color, (it.extra * 7) % 1),
                              lie: (p) => (p.extra < 0.5 ? 1.25 : -1.25) + rnd(-0.5, 0.5) });
     return scene(
-      drifting(env, { area: 20000, min: 9, max: 34, size: [13, 21], speed: [20, 44], sway: [18, 40],
+      hook(env, 'drop', drifting(env, { area: 20000, min: 9, max: 34, size: [13, 21], speed: [20, 44], sway: [18, 40],
                       spin: 1.5, alpha: [0.8, 0.95], floor: pile.level, onLand: (p) => pile.add(p),
                       // each leaf tumbles over as it falls, at its own pace
                       shape: (ctx, p) => {
                         const turn = Math.cos(p.phase * 1.6 + p.extra * TAU);
                         if (!paintLeaf(ctx, p.s, p.extra, turn)) leaf(ctx, p.s, p.color, (p.extra * 7) % 1, turn);
-                      } }),
+                      } })),
       pile,
-      visitor(env, { every: [14, 24], speed: 42, ground: true, size: () => rnd(54, 62), firstIn: 1.2,
-                     draw: (ctx, s, t) => paintTurkey(ctx, s, t) || turkeyArt(ctx, s, t) }),
+      hook(env, 'visitor', visitor(env, { every: [14, 24], speed: 42, ground: true, size: () => rnd(54, 62), firstIn: 1.2,
+                     draw: (ctx, s, t) => paintTurkey(ctx, s, t) || turkeyArt(ctx, s, t) })),
     );
   },
   christmas(env) {
     const pile = snowPile(env);
+    const sleigh = hook(env, 'visitor', visitor(env, { every: [26, 40], speed: 85, ground: false, size: () => rnd(46, 52), firstIn: 2, yBand: [0.12, 0.24], lead: 4.5,
+                     draw: (ctx, s, t) => paintSleigh(ctx, s, t) || santaSleigh(ctx, s, t) }));
+    // New Year's Eve falls in Christmas's month: its countdown and midnight show
+    const midnight = fireworks(env, ['#FFD54A', '#FFFFFF', '#FF3B3B', '#2BE36B', '#4DA6FF'], { auto: false });
     return scene(
       lights(env, env.lights || ['#FF3B3B', '#2BE36B', '#FFD54A', '#4DA6FF', '#FF8C1A', '#FFFFFF']),
-      visitor(env, { every: [26, 40], speed: 85, ground: false, size: () => rnd(46, 52), firstIn: 2, yBand: [0.12, 0.24], lead: 4.5,
-                     draw: (ctx, s, t) => paintSleigh(ctx, s, t) || santaSleigh(ctx, s, t) }),
-      drifting(env, { area: 7000, min: 22, max: 110, size: [1.8, 4.8], big: [0.18, 8, 13], speed: [18, 52], sway: [10, 28],
+      christmasEve(env, sleigh),
+      sleigh,
+      hook(env, 'drop', drifting(env, { area: 7000, min: 22, max: 110, size: [1.8, 4.8], big: [0.18, 8, 13], speed: [18, 52], sway: [10, 28],
                       spin: 0.4, alpha: [0.55, 0.95], colors: env.colors, shape: (ctx, p) => flakeArt(ctx, p.s, p.color, p.extra),
                       // each flake adds a little: about three minutes to a deep bank
                       base: pile.base, floor: pile.level,
-                      onLand: (p) => { pile.add(p.x, Math.min(2, p.s * 0.37), p.s * 4); pile.rest(p); } }),
+                      onLand: (p) => { pile.add(p.x, Math.min(2, p.s * 0.37), p.s * 4); pile.rest(p); } })),
       pile,
       snowman(env, pile),
+      midnight,
+      newYearMoment(env, midnight),
     );
   },
   beach(env) {
     return scene(
       beach(env, env.colors),
-      visitor(env, { every: [12, 22], speed: 60, ground: false, size: () => rnd(14, 20), draw: gulls, firstIn: 1, yBand: [0.08, 0.3] }),
+      hook(env, 'visitor', visitor(env, { every: [12, 22], speed: 60, ground: false, size: () => rnd(14, 20), draw: gulls, firstIn: 1, yBand: [0.08, 0.3] })),
     );
   },
   tropical(env) {
@@ -2607,10 +3637,10 @@ export const SCENES = {
                              draw: (ctx, it) => paintHibiscus(ctx, it.s, it.extra) || hibiscus(ctx, it.s, it.color) });
     return scene(
       palms(env),
-      drifting(env, { area: 24000, min: 8, max: 28, size: [14, 22], speed: [14, 30], sway: [10, 26],
+      hook(env, 'drop', drifting(env, { area: 24000, min: 8, max: 28, size: [14, 22], speed: [14, 30], sway: [10, 26],
                       spin: 0.7, alpha: [0.75, 0.95],
                       shape: (ctx, p) => paintHibiscus(ctx, p.s, p.extra) || hibiscus(ctx, p.s, p.color),
-                      floor: pile.level, onLand: (p) => pile.add(p) }),
+                      floor: pile.level, onLand: (p) => pile.add(p) })),
       pile,
     );
   },
@@ -2629,18 +3659,18 @@ export const SCENES = {
                              lie: (p) => (p.extra < 0.5 ? 1 : -1) * (Math.PI / 2 + rnd(-0.3, 0.3)) });
     return scene(
       lanterns(env),
-      fireworks(env, ['#FFC83D', '#FF5A36', '#E8202A', '#FFE08A']),
+      hook(env, 'fireworks', fireworks(env, ['#FFC83D', '#FF5A36', '#E8202A', '#FFE08A'])),
       drifting(env, { area: 26000, min: 7, max: 26, size: [14, 20], speed: [16, 34], sway: [10, 24],
                       spin: 0.8, alpha: [0.85, 1], shape: (ctx, p) => paintEnvelope(ctx, p.s, p.extra) || envelope(ctx, p.s),
                       floor: pile.level, onLand: (p) => pile.add(p) }),
-      drifting(env, { area: 70000, min: 3, max: 12, size: [10, 14], speed: [40, 70], sway: [4, 10],
+      hook(env, 'drop', drifting(env, { area: 70000, min: 3, max: 12, size: [10, 14], speed: [40, 70], sway: [4, 10],
                       spin: 0, alpha: [0.85, 1],
                       shape: (ctx, p) => paintHoleCoin(ctx, p.s, Math.cos(p.phase * 4)) || holeCoin(ctx, p.s, Math.cos(p.phase * 4)),
-                      floor: pile.level, onLand: (p) => pile.add(p, coinDown) }),
+                      floor: pile.level, onLand: (p) => pile.add(p, coinDown) })),
       pile,
       // the lion dance comes with its painted pictures; until they load, no one walks by
-      visitor(env, { every: [20, 32], speed: 40, ground: true, size: () => rnd(56, 64), firstIn: 1.5,
-                     draw: (ctx, s, t) => { paintLion(ctx, s, t); } }),
+      hook(env, 'visitor', visitor(env, { every: [20, 32], speed: 40, ground: true, size: () => rnd(56, 64), firstIn: 1.5,
+                     draw: (ctx, s, t) => { paintLion(ctx, s, t); } })),
     );
   },
   pizzaday(env) {
@@ -2654,22 +3684,43 @@ export const SCENES = {
       drifting(env, { area: 22000, min: 8, max: 30, size: [16, 24], speed: [18, 40], sway: [8, 22],
                       spin: 1.1, alpha: [0.85, 1], shape: (ctx, p) => pizza(ctx, p.s, p.extra),
                       floor: pile.level, onLand: (p) => pile.add(p) }),
-      drifting(env, { area: 60000, min: 3, max: 14, size: [11, 15], speed: [40, 70], sway: [4, 10],
+      hook(env, 'drop', drifting(env, { area: 60000, min: 3, max: 14, size: [11, 15], speed: [40, 70], sway: [4, 10],
                       spin: 0, alpha: [0.9, 1], shape: (ctx, p) => btcCoin(ctx, p.s, Math.cos(p.phase * 4)),
-                      floor: pile.level, onLand: (p) => pile.add(p, coinDown) }),
+                      floor: pile.level, onLand: (p) => pile.add(p, coinDown) })),
       pile,
-      visitor(env, { every: [18, 30], speed: 44, ground: true, size: () => rnd(52, 58), firstIn: 1.5,
-                     draw: (ctx, s, t) => { paintPizzaGuy(ctx, s, t); } }),
+      hook(env, 'visitor', visitor(env, { every: [18, 30], speed: 44, ground: true, size: () => rnd(52, 58), firstIn: 1.5,
+                     draw: (ctx, s, t) => { paintPizzaGuy(ctx, s, t); } })),
     );
   },
   diwali(env) {
     return scene(
       toran(env),
-      fireworks(env, ['#FFB020', '#FF7A00', '#FFD166', '#E0218A']),
-      drifting(env, { area: 24000, min: 8, max: 34, size: [4, 7], speed: [10, 22], sway: [4, 12], rise: true,
+      hook(env, 'fireworks', fireworks(env, ['#FFB020', '#FF7A00', '#FFD166', '#E0218A'])),
+      hook(env, 'drop', drifting(env, { area: 24000, min: 8, max: 34, size: [4, 7], speed: [10, 22], sway: [4, 12], rise: true,
                       colors: ['#FFD166', '#FFB020', '#FFF3C4'], spin: 1, alpha: [0.35, 0.85],
-                      shape: (ctx, p) => { ctx.fillStyle = p.color; star(ctx, p.s / 2, 4, 0.35); } }),
+                      shape: (ctx, p) => { ctx.fillStyle = p.color; star(ctx, p.s / 2, 4, 0.35); } })),
       diyas(env),
+    );
+  },
+  // 3.9.23: the Mid-Autumn Festival: the full moon, red lanterns, osmanthus
+  // blossom drifting down, mooncakes falling into a pile, and now and then a
+  // rabbit lantern pulled along the footer
+  midautumn(env) {
+    const pile = heap(env, { max: 34, most: 260, bump: 0.36, spread: 0.8,
+                             draw: (ctx, it) => paintMooncake(ctx, it.s, it.extra) || mooncake(ctx, it.s) });
+    return scene(
+      jadeMoon(env),
+      lanterns(env),
+      drifting(env, { area: 9000, min: 16, max: 70, size: [4, 7], speed: [14, 30], sway: [10, 26], spin: 2,
+                      colors: ['#FFC94A', '#FFB020', '#FFE08A', '#FF9A2E'], alpha: [0.7, 0.95],
+                      shape: (ctx, p) => floret(ctx, p.s, p.color) }),
+      hook(env, 'drop', drifting(env, { area: 60000, min: 2, max: 8, size: [16, 22], speed: [24, 44], sway: [4, 10],
+                      spin: 0.6, alpha: [0.95, 1], shape: (ctx, p) => paintMooncake(ctx, p.s, p.extra) || mooncake(ctx, p.s),
+                      floor: pile.level, onLand: (p) => pile.add(p) })),
+      pile,
+      osmanthusProp(env),
+      hook(env, 'visitor', visitor(env, { every: [20, 32], speed: 30, ground: true, size: () => rnd(50, 58), firstIn: 1.5,
+                     draw: (ctx, sz, t) => rabbitLantern(ctx, sz, t) })),
     );
   },
   muertos(env) {
@@ -2680,9 +3731,9 @@ export const SCENES = {
     const pile = heap(env, { max: 36, most: 520, bump: 0.3, spread: 0.85, draw: bloom });
     return scene(
       picado(env),
-      drifting(env, { area: 9000, min: 16, max: 70, size: [8, 16], speed: [16, 34], sway: [10, 26], spin: 2,
+      hook(env, 'drop', drifting(env, { area: 9000, min: 16, max: 70, size: [8, 16], speed: [16, 34], sway: [10, 26], spin: 2,
                       colors: ['#FF9E1B', '#FFB000', '#FF7A00', '#FFC83D'], alpha: [0.75, 0.95], shape: bloom,
-                      floor: pile.level, onLand: (p) => pile.add(p) }),
+                      floor: pile.level, onLand: (p) => pile.add(p) })),
       pile,
       ofrenda(env),
     );
@@ -2706,6 +3757,7 @@ const PAINTED = {
   pizzaday: ['slices', 'pizzaguy', 'pizzabox', 'pizzaguyrig'],
   diwali: ['diyas', 'rangoli', 'toran'],
   muertos: ['picado', 'marigolds', 'candles', 'skulls'],
+  midautumn: ['jademoon', 'mooncakes', 'rabbitlantern', 'osmanthus', 'lanterns'],
 };
 
 // How far below the header the first line of the cards (their titles) starts:
@@ -2751,14 +3803,17 @@ function measure(env) {
 // opts.speed (3.9.17): the preview's fast-forward, a whole number of steps of
 // the scene per frame, so snow piles up and melts, and visitors come round,
 // that many times as fast (the same small steps: nothing jumps or tunnels)
+// 3.9.23: react(kind, info) for the mining: 'share' (info.n, how many came
+// in), 'best' (a new best share); celebrate(on): a block's celebration is on
+// the screen (the canvas goes over it, showing the look's finale) or gone.
 export function createHolidayDecor(canvas, holiday, opts = {}) {
   const ctx = canvas.getContext('2d');
   const make = SCENES[holiday && holiday.decor];
-  if (!ctx || !make) return { stop() {}, setSpeed() {} };
+  if (!ctx || !make) return { stop() {}, setSpeed() {}, react() {}, celebrate() {} };
   const steps = (v) => Math.max(1, Math.min(16, Math.round(Number(v) || 1)));
   let speed = steps(opts.speed);
   preload(PAINTED[holiday.decor] || []);
-  const env = { W: 0, H: 0, top: 0, ground: 0,
+  const env = { W: 0, H: 0, top: 0, ground: 0, level: opts.level || 'full',
                 colors: (holiday.colors && holiday.colors.length) ? holiday.colors : ['#FFFFFF'], lights: holiday.lights || null };
   let current = null, raf = 0, last = 0, stopped = false, since = 0;
   const size = () => {
@@ -2777,6 +3832,26 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
   };
   size();
   current = make(env);
+  const fx = effects(env);                          // the mining's twinkles and shooting stars
+  const days = bitcoinDays(env), halving = halvingLayer(env);   // over any look
+  const look = REACT[holiday.decor] || {};
+  const shares = [];                                // seconds until each queued share's reaction
+  let fin = null, finT = 0;                         // a block's finale, and how long it has played
+  const run = (what, big) => {
+    const h = env.hooks || {};
+    if (env.level === 'lights') what = big ? 'shoot' : 'twinkle';
+    for (const w of String(what || '').split('+')) {
+      if (w === 'drop' && h.drop) {
+        if (big) h.drop.spawn(look.many || 14, { stagger: 260 });
+        else h.drop.spawn(1, { fast: 1.2 });
+      } else if (w === 'twinkle' || (w === 'drop' && !h.drop)) fx.twinkle(look.tw || env.lights || env.colors);
+      else if (w === 'pop' && h.fireworks) h.fireworks.pop();
+      else if (w === 'salvo' && h.fireworks) h.fireworks.salvo(3, 1.2);
+      else if (w === 'visit' && h.visitor) h.visitor.summon();
+      else if (w === 'shoot') fx.shoot();
+    }
+  };
+  const lower = () => { fin = null; if (canvas.style) canvas.style.zIndex = ''; };
   const frame = (now) => {
     if (stopped) return;
     raf = requestAnimationFrame(frame);
@@ -2790,9 +3865,27 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
       measure(env);
       if (env.W !== w || env.H !== h) size();
     }
-    for (let i = 0; i < speed; i++) current.step(dt);
+    for (let i = shares.length - 1; i >= 0; i--) if ((shares[i] -= dt) <= 0) { shares.splice(i, 1); run(look.share, false); }
+    for (let i = 0; i < speed; i++) { current.step(dt); fx.step(dt); }
+    days.step(dt);
+    halving.step(dt);
     ctx.clearRect(0, 0, env.W, env.H);
-    current.draw(ctx);
+    if (fin) {
+      // over the celebration: the finale alone, until it has burnt out (20 s at most)
+      fin.step(dt);
+      finT += dt;
+      fin.draw(ctx);
+      if (finT > 20 || (finT > 4 && !fin.busy())) lower();
+    } else {
+      current.draw(ctx);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      days.draw(ctx);
+      halving.draw(ctx);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      fx.draw(ctx);
+    }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   };
@@ -2814,5 +3907,22 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
       window.removeEventListener('resize', onResize);
     },
     setSpeed(v) { speed = steps(v); },
+    react(kind, info = {}) {
+      if (stopped) return;
+      if (kind === 'share') {
+        // a few at most, a moment apart, however many came in at once
+        const n = clamp(Math.round(Number(info.n) || 1), 1, 4);
+        for (let i = 0; i < n && shares.length < 8; i++) shares.push(i * 0.45 + rnd(0, 0.2));
+      } else if (kind === 'best') run(look.best, true);
+      else if (kind === 'height') env.height = Number(info.height) || env.height || 0;
+    },
+    celebrate(on) {
+      if (stopped) return;
+      if (on && !fin) {
+        fin = finaleScene(env, holiday.decor);
+        finT = 0;
+        if (canvas.style) canvas.style.zIndex = '10000';     // over the block-found screen (9999), never catching a tap
+      } else if (!on && fin) lower();
+    },
   };
 }

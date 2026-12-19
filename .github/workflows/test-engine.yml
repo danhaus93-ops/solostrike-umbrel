@@ -154,7 +154,7 @@ jobs:
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
-          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js
+          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js
       # 3.8.6: the API's port checks feed the Stratum card's lights, the
       # copy buttons work over plain http and only say COPIED when they did,
       # and the Pulse mesh puts your own pool in the gold spot. 3.8.8: the
