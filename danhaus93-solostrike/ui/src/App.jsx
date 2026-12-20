@@ -44,6 +44,8 @@ import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
 import { isRentalWorker } from './rental.js';
 import { zmqBadge } from './zmqBadge.js';
+// 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
+import { svScale, svKind, SV_COLORS } from './strike-velocity.js';
 import { blockAlertFor, blockFeedRows, linkableHash, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
 import { platformName, platformSplit } from './platformBadge.js';
@@ -490,7 +492,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.26'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.27'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2423,11 +2425,12 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange }) {
 // Firepower at a glance, and bar-shape semantics map cleanly to "tall =
 // active minute, short = quiet minute, missing = downtime."
 //
-// Color coding:
-//   green = within 30% of rolling median (normal)
-//   amber = above 1.5× or below 0.5× median (anomaly — vardiff bump,
-//           network hiccup, or partial outage)
-//   red   = 0 shares for that minute (full downtime)
+// Color coding (strike-velocity.js, SV_COLORS):
+//   normal  = within 1.5x and half the rolling median
+//   anomaly = above 1.5x or below 0.5x median (a reconnect's burst, a
+//             vardiff bump, a network hiccup, or a partial outage); its own
+//             color, never the same as normal's or offline's (3.9.27)
+//   offline = 0 shares for that minute (full downtime)
 function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false }) {
   const [range, setRange] = useState('1h');
   const RANGES = {
@@ -2468,18 +2471,13 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
     bars = bucketed;
   }
 
-  // Y-axis max for normalizing bar heights
-  const maxVal = bars.reduce((m, b) => Math.max(m, b.sps || 0), liveSps || 1);
-  const yMax = maxVal > 0 ? maxVal * 1.1 : 1;
+  // Y-axis max for normalizing bar heights. 3.9.27: scaled to the usual
+  // bars, not the tallest one (strike-velocity.js): a minute's burst after a
+  // reconnect reaches the top, capped, instead of flattening every other bar.
+  const { top: yTop, yMax } = svScale(bars.map(b => b.sps || 0));
 
   // Color classifier for each bar
-  const classify = (v) => {
-    if (v <= 0)                       return 'var(--red)';
-    if (median <= 0)                  return 'var(--amber)';
-    if (v > median * 1.5)             return 'var(--amber)';
-    if (v < median * 0.5)             return 'var(--amber)';
-    return 'var(--green)';
-  };
+  const classify = (v) => SV_COLORS[svKind(v, median)];
 
   // iter27d: chart is 200px tall by default (was 140) so when bars appear
   // they fill more vertical space. Empty-state placeholder matches chart
@@ -2562,7 +2560,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
           {hashrate > 0 ? 'Collecting samples…' : 'No miners connected'}
         </div>
       ) : (
-        <div style={{
+        <div className="ss-sv-chart" style={{
           flex:'1 1 0', height: 'auto', minHeight: chartHeight,
           display:'flex', alignItems:'flex-end', justifyContent:'flex-start', gap:1,
           padding:'4px 2px',
@@ -2573,14 +2571,19 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
         }}>
           {bars.map((b, i) => {
             const v = b.sps || 0;
-            const pct = yMax > 0 ? (v / yMax) * 100 : 0;
+            // 3.9.27: a bar above the scale's top (a burst) reaches the top,
+            // with a bright cap to say it goes on; its tooltip has its rate
+            const capped = v > yTop;
+            const pct = capped ? 100 : (yMax > 0 ? (v / yMax) * 100 : 0);
             // Minimum 2px height for any bar with v > 0 so it's visible
             const minH = v > 0 ? 2 : 0;
             const barH = Math.max(minH, pct);
             return (
               <div
                 key={i}
-                title={`${new Date(b.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} · ${v >= 1 ? v.toFixed(2) + '/s' : (v * 60).toFixed(1) + '/m'}`}
+                className={capped ? 'ss-sv-bar ss-sv-capped' : 'ss-sv-bar'}
+                data-kind={svKind(v, median)}
+                title={`${new Date(b.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} · ${v >= 1 ? v.toFixed(2) + '/s' : (v * 60).toFixed(1) + '/m'}${capped ? ' · above the scale' : ''}`}
                 style={{
                   flex:'1 1 0', minWidth:0, maxWidth:10,
                   height: `${barH}%`,
@@ -2588,6 +2591,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
                   background: classify(v),
                   opacity: v > 0 ? 0.85 : 0.35,
                   transition:'height 0.4s ease',
+                  ...(capped ? { boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)' } : {}),
                 }}
               />
             );
@@ -2603,24 +2607,18 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
         gap:'8px', flexWrap:'wrap',
       }}>
         {/* v1.8.2-rev19: legend dots reference the same color tokens
-            classify() returns (var(--green/amber/red)) — single source of
+            classify() returns (SV_COLORS, 3.9.27) — single source of
             truth. flexWrap on parent lets median drop to a second line on
             narrow viewports without growing the card or clipping the chart
             (chart is flex:1 and absorbs the change automatically). */}
         <div style={{display:'flex', alignItems:'center', gap:'10px', flexWrap:'wrap'}}>
           <span>Each bar = {bars.length > 0 && all.length > maxBars ? Math.ceil(filtered.length / maxBars) : 1} min</span>
-          <span style={{display:'inline-flex', alignItems:'center', gap:'5px'}}>
-            <span style={{width:6, height:6, borderRadius:'50%', background:'var(--green)', display:'inline-block', flexShrink:0}}/>
-            Normal
-          </span>
-          <span style={{display:'inline-flex', alignItems:'center', gap:'5px'}}>
-            <span style={{width:6, height:6, borderRadius:'50%', background:'var(--amber)', display:'inline-block', flexShrink:0}}/>
-            Anomaly
-          </span>
-          <span style={{display:'inline-flex', alignItems:'center', gap:'5px'}}>
-            <span style={{width:6, height:6, borderRadius:'50%', background:'var(--red)', display:'inline-block', flexShrink:0}}/>
-            Offline
-          </span>
+          {[['normal', 'Normal'], ['anomaly', 'Anomaly'], ['offline', 'Offline']].map(([kind, label]) => (
+            <span key={kind} style={{display:'inline-flex', alignItems:'center', gap:'5px'}}>
+              <span className="ss-sv-dot" data-kind={kind} style={{width:6, height:6, borderRadius:'50%', background:SV_COLORS[kind], display:'inline-block', flexShrink:0}}/>
+              {label}
+            </span>
+          ))}
         </div>
         <span style={{color:'var(--text-2)', whiteSpace:'nowrap'}}>median ≈ {median > 0 ? (median >= 1 ? median.toFixed(1) + '/s' : (median * 60).toFixed(1) + '/m') : '—'}</span>
       </div>

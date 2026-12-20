@@ -96,7 +96,10 @@ test('the stylesheet has a full block for every theme in the picker', () => {
   const block = (id) => {
     const a = css.indexOf(`:root[data-theme="${id}"] {`);
     if (a < 0) return null;
-    return new Set([...css.slice(a, css.indexOf('}', a)).matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+    // 3.9.27: --sv-anomaly is an override some looks set (Strike Velocity's
+    // Anomaly where their accent matched Normal or Offline), not a palette slot
+    return new Set([...css.slice(a, css.indexOf('}', a)).matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1])
+      .filter((v) => v !== '--sv-anomaly'));
   };
   const galaxy = [...block('galaxy')].sort();
   for (const id of ['emerald', 'sapphire', ...HOLIDAY_IDS]) {

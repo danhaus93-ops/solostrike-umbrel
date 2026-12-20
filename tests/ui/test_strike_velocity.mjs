@@ -1,0 +1,129 @@
+// Strike Velocity's scale and colors (ui/src/strike-velocity.js, 3.9.27).
+//
+//   cd danhaus93-solostrike/api && node --test ../../tests/ui/test_strike_velocity.mjs
+//
+// Gavin, 2026-12-20, LoneStrike Cash 1.5.14: one minute's burst after the
+// miners reconnected (about 40x the usual rate) set the scale, and every other
+// bar lay flat along the bottom; and the legend's Normal and Anomaly dots were
+// the same green.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'danhaus93-solostrike');
+const { svScale, svKind, SV_COLORS } = await import(pathToFileURL(path.join(APP, 'ui', 'src', 'strike-velocity.js')).href);
+
+// shares a second for an hour of 1-minute bars around ~30 shares a minute
+const usual = Array.from({ length: 60 }, (_, i) => (30 + ((i * 7) % 9) - 4) / 60);
+const median = [...usual].sort((a, b) => a - b)[30];
+const heightOf = (v, s) => (v > s.top ? 100 : (v / s.yMax) * 100);
+
+test('one burst no longer flattens the hour: the usual bars keep their height', () => {
+  const bars = [...usual];
+  bars[30] = 1350 / 60;                       // the burst in Gavin's screenshot
+  const s = svScale(bars);
+  assert.equal(s.capped, 1, 'the burst is the one bar above the scale');
+  assert.equal(heightOf(bars[30], s), 100, 'it reaches the top');
+  for (const v of usual) assert.ok(heightOf(v, s) > 20, `a usual bar is drawn at ${heightOf(v, s).toFixed(1)}%, not flat`);
+  // through 3.9.26 the top was the tallest bar: the usual ones were ~2% tall
+  const old = Math.max(...bars) * 1.1;
+  assert.ok((usual[0] / old) * 100 < 3);
+});
+
+test('a few bursts (every miner reconnecting over a few minutes) are capped too', () => {
+  const bars = [...usual];
+  for (const i of [20, 21, 22, 40]) bars[i] = (900 + i) / 60;
+  const s = svScale(bars);
+  assert.equal(s.capped, 4);
+  for (const v of usual.filter((_, i) => ![20, 21, 22, 40].includes(i))) assert.ok(heightOf(v, s) > 20);
+});
+
+test('without a burst the tallest bar sets the top, as before', () => {
+  const s = svScale(usual);
+  assert.equal(s.capped, 0);
+  assert.equal(s.top, Math.max(...usual));
+  assert.ok(Math.abs(s.yMax - Math.max(...usual) * 1.1) < 1e-12);
+});
+
+test('a real change in rate (a miner added halfway) is drawn in full, not capped', () => {
+  const bars = usual.map((v, i) => (i < 30 ? v : v * 2.5));
+  const s = svScale(bars);
+  assert.equal(s.capped, 0, 'the higher half is the new usual rate');
+  assert.equal(s.top, Math.max(...bars));
+});
+
+test('no bars, or only offline minutes: a scale that draws nothing tall', () => {
+  for (const bars of [[], [0, 0, 0], undefined]) {
+    const s = svScale(bars);
+    assert.equal(s.capped, 0);
+    assert.ok(s.yMax > 0);
+  }
+  const one = svScale([0.5]);
+  assert.equal(one.top, 0.5);
+});
+
+test('each minute is normal, an anomaly or offline', () => {
+  assert.equal(svKind(median, median), 'normal');
+  assert.equal(svKind(median * 1.4, median), 'normal');
+  assert.equal(svKind(median * 1.6, median), 'anomaly');
+  assert.equal(svKind(median * 0.4, median), 'anomaly');
+  assert.equal(svKind(1350 / 60, median), 'anomaly', 'a burst is an anomaly');
+  assert.equal(svKind(0, median), 'offline');
+  assert.equal(svKind(0.5, 0), 'anomaly');
+});
+
+// ---- the colors, in every look --------------------------------------------------
+// global.css: :root sets the defaults, and each :root[data-theme="..."] block
+// overrides some. SV_COLORS names CSS variables, with --sv-anomaly falling back
+// to --amber.
+const css = fs.readFileSync(path.join(APP, 'ui', 'src', 'styles', 'global.css'), 'utf8');
+const vars = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1], m[2]]));
+const root = vars(css.match(/:root\s*\{([\s\S]*?)\}/)[1]);
+const looks = [['classic', root]];
+for (const m of css.matchAll(/:root\[data-theme="([a-z0-9]+)"\]\s*\{([\s\S]*?)\}/g)) {
+  const v = vars(m[2]);
+  if (v.amber || v.green || v.red || v['sv-anomaly']) looks.push([m[1], { ...root, ...v }]);
+}
+function resolve(expr, v) {      // 'var(--a, var(--b))' -> v.a ?? v.b
+  const names = [...expr.matchAll(/--([a-z-]+)/g)].map((m) => m[1]);
+  for (const n of names) if (v[n]) return v[n];
+  return null;
+}
+function lab(hex) {               // CIE L*a*b*, D65
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((x) => (x > 0.04045 ? ((x + 0.055) / 1.055) ** 2.4 : x / 12.92));
+  const [x, y, z] = [(0.4124 * c[0] + 0.3576 * c[1] + 0.1805 * c[2]) / 0.95047,
+    0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], (0.0193 * c[0] + 0.1192 * c[1] + 0.9505 * c[2]) / 1.08883];
+  const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+}
+const dE = (a, b) => Math.hypot(...lab(a).map((p, i) => p - lab(b)[i]));
+
+test('every look has its three colors', () => {
+  assert.ok(looks.length >= 25, `${looks.length} looks`);
+  for (const [id, v] of looks) {
+    for (const kind of ['normal', 'anomaly', 'offline']) assert.ok(resolve(SV_COLORS[kind], v), `${id}: ${kind}`);
+  }
+});
+
+// dE 40 apart (CIE76): side by side, plainly different colors. Through 3.9.26
+// Cash and Matrix had dE 0 (the same green), and Synth, Valentine's Day,
+// Christmas and Tropical 31 to 39 between Anomaly and Offline.
+const APART = 40;
+test('in every look, Anomaly is plainly not Normal and not Offline (Cash and Matrix were the same green)', () => {
+  for (const [id, v] of looks) {
+    const [n, a, o] = ['normal', 'anomaly', 'offline'].map((k) => resolve(SV_COLORS[k], v));
+    assert.ok(dE(a, n) >= APART, `${id}: Anomaly ${a} vs Normal ${n}: dE ${dE(a, n).toFixed(1)}`);
+    assert.ok(dE(a, o) >= APART, `${id}: Anomaly ${a} vs Offline ${o}: dE ${dE(a, o).toFixed(1)}`);
+    assert.ok(dE(n, o) >= APART, `${id}: Normal ${n} vs Offline ${o}: dE ${dE(n, o).toFixed(1)}`);
+  }
+  const cash = Object.fromEntries(looks)['cash'];
+  assert.equal(resolve(SV_COLORS.anomaly, cash), '#FCD34D', "Cash's Anomaly is gold");
+  assert.equal(resolve(SV_COLORS.normal, cash), '#34D399');
+});
+
+test('a look that kept its accent as Anomaly keeps it (Classic is unchanged)', () => {
+  assert.equal(resolve(SV_COLORS.anomaly, root), root.amber);
+});

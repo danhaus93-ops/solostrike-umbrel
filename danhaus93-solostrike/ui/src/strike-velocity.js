@@ -1,0 +1,41 @@
+// Strike Velocity's scale and colors (3.9.27), apart from the drawing so the
+// tests can check them on their own (tests/ui/test_strike_velocity.mjs).
+
+// The scale follows the usual bars, not one burst. A miner that connects or
+// reconnects starts at the pool's low starting difficulty and sends a minute
+// of easy shares, often tens of times its usual rate, until its difficulty
+// catches up, and a pool restart (an app update) reconnects every miner at
+// once. Scaled to that one bar, every other minute lay flat along the bottom
+// (Gavin, 2026-12-20). So the top is the tallest bar, but no higher than the
+// larger of three times the median and the 90th percentile of the bars shown:
+// a burst reaches the top, capped, and its tooltip still gives its rate. A
+// real change in rate (a miner added) moves the median and the percentile,
+// and the scale follows it.
+export function svScale(values) {
+  const v = (Array.isArray(values) ? values : [])
+    .map((x) => Number(x) || 0).filter((x) => x > 0).sort((a, b) => a - b);
+  if (!v.length) return { top: 1, yMax: 1.1, capped: 0 };
+  const at = (q) => v[Math.min(v.length - 1, Math.floor(q * (v.length - 1)))];
+  const ceiling = Math.max(at(0.5) * 3, at(0.9));
+  const top = Math.min(v[v.length - 1], ceiling);
+  return { top, yMax: top * 1.1, capped: v.filter((x) => x > top).length };
+}
+
+// The bar colors, the legend's dots included. Anomaly has its own color: it
+// was the look's accent (--amber), which in the Cash and Matrix looks is the
+// very green of a normal bar, and close to Offline's red in four others;
+// global.css sets --sv-anomaly in those looks.
+export const SV_COLORS = {
+  normal: 'var(--green)',
+  anomaly: 'var(--sv-anomaly, var(--amber))',
+  offline: 'var(--red)',
+};
+
+// A minute's kind: offline (no shares), an anomaly (above 1.5x or below half
+// the median: a burst, a difficulty change, a partial outage), or normal
+export function svKind(v, median) {
+  if (!(v > 0)) return 'offline';
+  if (!(median > 0)) return 'anomaly';
+  if (v > median * 1.5 || v < median * 0.5) return 'anomaly';
+  return 'normal';
+}

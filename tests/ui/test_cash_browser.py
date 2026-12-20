@@ -9,6 +9,9 @@ What it checks, on a phone-sized window against a stand-in API:
   - the dashboard says LoneStrike Cash, shows Cash's own version and its two
     ports (Stratum V1 and SV2), and nothing BTC-only; every card draws, none
     with the error box in its place (3.9.11)
+  - Strike Velocity (3.9.27): an hour of ~30 shares a minute with one burst of
+    1350 (miners reconnecting): the usual bars keep their height, the burst is
+    capped at the top; Normal, Anomaly and Offline are three different colors
   - Settings: a Pool tab and no Themes tab; Main asks for a Bitcoin Cash
     address and has no currency; Privacy lists no mempool.space services
   - the Pool tab: reads the difficulty range and saves it; shows SV2 and saves
@@ -28,6 +31,7 @@ import re
 import socketserver
 import sys
 import threading
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -38,9 +42,13 @@ PORTS = {'main': '3335', 'sv2': '33333', 'sv2Pubkey': KEY, 'platform': 'umbrel',
 HEALTH = {'lastCheckAt': 1, 'ports': {p: {'status': 'healthy', 'latencyMs': 3, 'error': None} for p in ('3335', '33333')}}
 NET_BLOCK = {'id': '00' * 32, 'height': 960200, 'timestamp': 1797535196, 'pool': 'ViaBTC', 'isSolo': False,
              'tx_count': 58, 'size': 31642, 'reward': 312690109}
+# 3.9.27: an hour of Strike Velocity, one sample a minute at about 30 shares a
+# minute, with one minute's burst of 1350 (Gavin's 1.5.14 screenshot)
+NOW_MS = int(time.time() * 1000)
+SPS = [{'ts': NOW_MS - (59 - i) * 60000, 'sps': (1350 if i == 30 else 30 + (i * 7) % 9 - 4) / 60} for i in range(60)]
 STATE = {'status': 'running', 'network': {'height': 960200, 'difficulty': 6.1e11, 'hashrate': 4.1e18},
          'prices': {}, 'netBlocks': [NET_BLOCK], 'blocks': [], 'workers': [], 'hashrate': {'current': 1.5e14},
-         'bestshare': 306000}
+         'bestshare': 306000, 'shares': {'sps1m': 29.5 / 60, 'spsHistory': SPS}}
 CONFIG = {'payoutAddress': ADDR, 'privateMode': False}
 DIFF = {'ok': True, 'min': 1, 'start': 42, 'max': 0}
 SV2 = {'ok': True, 'enabled': True, 'address': ADDR, 'authorityPub': KEY, 'savedSpm': 18, 'activeSpm': 12,
@@ -191,6 +199,34 @@ def main():
             check('not a bare worker name', crew and 'user: worker_name' not in crew[0], crew[:1])
         print('the dashboard')
         run(the_dashboard)
+
+        # ── Strike Velocity (3.9.27) ─────────────────────────────────────────
+        def strike_velocity():
+            page.wait_for_selector('.ss-sv-chart .ss-sv-bar', state='attached', timeout=15000)
+            bars = page.evaluate("""() => [...document.querySelectorAll('.ss-sv-chart .ss-sv-bar')].map(b => ({
+                h: parseFloat(b.style.height), capped: b.classList.contains('ss-sv-capped'), kind: b.dataset.kind,
+                bg: getComputedStyle(b).backgroundColor, title: b.title }))""")
+            check('an hour of bars', len(bars) >= 55, len(bars))
+            capped = [b for b in bars if b['capped']]
+            usual = [b for b in bars if not b['capped']]
+            check('the burst is the one bar capped at the top', len(capped) == 1 and capped[0]['h'] == 100,
+                  [(b['h'], b['title']) for b in capped])
+            check('and its tap still gives its real rate', capped and '22.50/s' in capped[0]['title'] and 'above the scale' in capped[0]['title'],
+                  capped[:1])
+            low = min((b['h'] for b in usual), default=0)
+            check('the usual bars keep their height: none flat along the bottom', low > 20, sorted(b['h'] for b in usual)[:5])
+            dots = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('.ss-sv-dot')].map(d =>
+                [d.dataset.kind, getComputedStyle(d).backgroundColor]))""")
+            check('Normal, Anomaly and Offline are three different colors',
+                  len({dots.get('normal'), dots.get('anomaly'), dots.get('offline')}) == 3 and None not in dots.values(), dots)
+            check("Cash's Anomaly is gold (#FCD34D), its Normal green (#34D399)",
+                  dots.get('anomaly') == 'rgb(252, 211, 77)' and dots.get('normal') == 'rgb(52, 211, 153)', dots)
+            check('the burst is drawn in the Anomaly color', capped and capped[0]['kind'] == 'anomaly'
+                  and capped[0]['bg'] == dots.get('anomaly'), capped[:1])
+            check('the usual bars in the Normal color', all(b['bg'] == dots.get('normal') for b in usual),
+                  {b['bg'] for b in usual})
+        print('Strike Velocity')
+        run(strike_velocity)
 
         # ── 3.9.21: Closest Strike, at the bottom of the Firepower card ─────
         def closest_strike():
@@ -353,6 +389,10 @@ def main():
             page.wait_for_selector('.ls-cash-pool')
             pool = page.locator('.ls-cash-pool')
             nums = pool.locator('input[type=number]')
+            # 3.9.27: the fields fill in when /api/cash/diff answers; reading them
+            # before then failed one CI run (they start empty)
+            page.wait_for_function("() => { const n = document.querySelectorAll('.ls-cash-pool input[type=number]');"
+                                   " return n.length >= 3 && n[1].value !== ''; }", timeout=10000)
             check('the difficulty range is read', [nums.nth(i).input_value() for i in range(3)] == ['1', '42', '0'],
                   [nums.nth(i).input_value() for i in range(3)])
             nums.nth(1).fill('64')

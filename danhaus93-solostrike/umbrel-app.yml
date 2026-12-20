@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.26"
+version: "3.9.27"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.27 — Strike Velocity you can read
+
+
+  📊 One burst no longer flattens the chart. When miners reconnect (after a restart or an update) each one starts at a low difficulty and sends a minute of easy shares, often tens of times its usual rate, and every other bar was drawn against that minute: flat along the bottom. The chart now scales to your usual bars; a burst reaches the top with a white cap, and tapping it still shows its real rate.
+
+
+  🎨 Anomaly has its own color: gold in the Matrix look, where it was the same green as Normal, and in the Synth, Valentine's Day, Christmas and Tropical looks, where it was close to Offline's red.
+
+
   v3.9.26 — Node.js security update
 
 
