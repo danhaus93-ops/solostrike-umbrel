@@ -7,7 +7,27 @@
 // until then, and in the looks not listed here, it's the block in the look's
 // colours, as since 3.9.9.
 import { paintEgg, paintPumpkin, paintLantern, paintHeart, paintCoin, paintSlice, paintDiya,
-         paintMarigold, paintBall, paintDiscoBall, paintMooncake } from './holiday-sprites.js';
+         paintMarigold, paintBall, paintDiscoBall, paintMooncake, paintPresent } from './holiday-sprites.js';
+
+// 3.9.25: the painted presents from under the Christmas tree (holiday-sheets.js),
+// sorted by the colour of their paper, so a red block becomes a red present
+// and a green block a green one
+const PRESENTS = {
+  red: [2, 5],      // red with white dots and a gold bow; red and white stripes, green bow
+  green: [1, 6],    // green stripes, red bow; green with gold dots and bow
+  any: [0, 1, 2, 3, 4, 5, 6],
+};
+
+// Which painted present stands in for a block of this tint (seed 0..1)
+export function presentFor(tint, seed) {
+  let set = PRESENTS.any;
+  const m = tint && /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(tint.mid || '');
+  if (m) {
+    const [r, g] = [parseInt(m[1], 16), parseInt(m[2], 16)];
+    set = g > r ? PRESENTS.green : PRESENTS.red;
+  }
+  return set[Math.floor((((seed % 1) + 1) % 1) * set.length)];
+}
 
 export const HUNT_PIECE = {
   christmas: 'present',
@@ -28,7 +48,8 @@ export const HUNT_PIECE = {
   midautumn: 'mooncake',
 };
 
-// whether the piece is drawn by hand here (and cracks like a block when struck)
+// whether the piece cracks like a block when struck: the star, drawn here, and
+// the present, painted (3.9.25) or, until its picture loads, drawn
 export const HUNT_DRAWN = { present: true, star: true };
 
 function star(ctx, r) {
@@ -47,7 +68,10 @@ export function paintHuntPiece(ctx, kind, s, seed, tint) {
   const pick = (n) => Math.floor((((seed % 1) + 1) % 1) * n);
   switch (kind) {
     case 'present': {
-      // the block in the look's colour, a gold ribbon both ways and a bow
+      // 3.9.25: a painted present in the block's colour; until the pictures
+      // load, the drawn one: the block in the look's colour, a gold ribbon
+      // both ways and a bow
+      if (paintPresent(ctx, presentFor(tint, seed), s * 1.45)) return true;
       const h = s / 2, r = Math.max(1.5, s * 0.14);
       const g = ctx.createLinearGradient(-h, -h, h, h);
       g.addColorStop(0, tint ? tint.light : '#FF6B6B');

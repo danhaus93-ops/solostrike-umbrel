@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.24"
+version: "3.9.25"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.25 — News, and a merrier Hunt
+
+
+  📰 A News pop-up: when an update brings news, the dashboard shows it once when it opens, and it stays closed after you tap GOT IT. The news is written into each update, so nothing is fetched from outside. The first one, for installs from this test store: LoneStrike is now in the Umbrel App Store too, and how to move over with Backup & Migrate.
+
+
+  🎁 Pickaxe Strike in the Christmas look: the pickaxe strikes the painted presents from under the tree, red ones and green ones, instead of drawn boxes.
+
+
+  ⚡ The Strike in the holiday looks: the bolts take turns with the look's two colours. At Christmas they were nearly all green; now red and green share the card.
+
+
   v3.9.24 — Nothing lost in a restart
 
 

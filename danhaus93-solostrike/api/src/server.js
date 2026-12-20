@@ -134,7 +134,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.24',
+  version: '3.9.25',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -1085,6 +1085,10 @@ const STRATUM_PORTS = isCash ? {
 // umbrel.local. Only a plain host name or IP address gets through.
 const STRATUM_HOST = String(process.env.STRATUM_HOST || '').trim();
 if (/^[A-Za-z0-9.:\[\]-]{1,253}$/.test(STRATUM_HOST)) STRATUM_PORTS.host = STRATUM_HOST;
+// 3.9.25: an install from the LoneStrike community app store says so
+// (LS_STORE=community in that store's compose file), for the dashboard's news
+// (news.js). The Umbrel App Store's compose file doesn't set it.
+if (String(process.env.LS_STORE || '').trim().toLowerCase() === 'community') STRATUM_PORTS.store = 'community';
 // v3.8.0: the SV2 authority pubkey for the connect string host:port/<pubkey>,
 // derived from ckpool's key file (sv2-pubkey.js). Null until ckpool has made
 // its keys, so the dashboard shows SV2 once the engine is ready.

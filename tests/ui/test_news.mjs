@@ -1,0 +1,61 @@
+// The dashboard's News pop-up: which news an install shows, and that a device
+// that closed it doesn't see it again (ui/src/news.js, 3.9.25).
+//
+//   cd danhaus93-solostrike/api && node --test ../../tests/ui/test_news.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { NEWS, pendingNews, readSeen, markSeen } from '../../danhaus93-solostrike/ui/src/news.js';
+
+const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+const ids = (items) => items.map((n) => n.id);
+
+test('every item has a unique id, a title and its paragraphs', () => {
+  assert.equal(new Set(NEWS.map((n) => n.id)).size, NEWS.length);
+  for (const n of NEWS) {
+    assert.ok(n.id && n.title && Array.isArray(n.lines) && n.lines.length, n.id);
+    assert.ok(!n.coin || ['btc', 'bch'].includes(n.coin), n.id);
+    assert.ok(!n.store || ['community', 'official'].includes(n.store), n.id);
+  }
+});
+
+test('a community install of each app gets its own app\'s store news, an App Store install none of it', () => {
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'community', seen: [] })), ['app-store-bch-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: undefined, seen: [] })), []);
+  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'official', seen: [] })), []);
+});
+
+test('items for everyone, or for one coin or store', () => {
+  const items = [{ id: 'all', title: 't', lines: ['x'] }, { id: 'cash-only', coin: 'bch', title: 't', lines: ['x'] },
+    { id: 'official-only', store: 'official', title: 't', lines: ['x'] }];
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: [], items })), ['all']);
+  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: null, seen: [], items })), ['all', 'cash-only', 'official-only']);
+});
+
+test('closed on this device: not shown again; a new item still is', () => {
+  const store = mem();
+  assert.deepEqual(readSeen(store), []);
+  markSeen(['app-store-btc-2026-12'], store);
+  assert.deepEqual(readSeen(store), ['app-store-btc-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store) })), []);
+  const items = [...NEWS, { id: 'next', title: 't', lines: ['x'] }];
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['next']);
+  markSeen(['next'], store);
+  assert.deepEqual(readSeen(store), ['app-store-btc-2026-12', 'next']);
+});
+
+test('broken or missing storage: shown, and closing it does not throw', () => {
+  const bad = { getItem: () => '{not json', setItem: () => { throw new Error('quota'); } };
+  assert.deepEqual(readSeen(bad), []);
+  assert.doesNotThrow(() => markSeen(['x'], bad));
+  assert.deepEqual(readSeen(undefined), []);
+});
+
+test('"all" (tests, screenshots) closes every item', () => {
+  const store = mem();
+  store.setItem('ls_news_seen_v1', 'all');
+  assert.equal(readSeen(store), 'all');
+  assert.deepEqual(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store) }), []);
+  markSeen(['x'], store);
+  assert.equal(store.getItem('ls_news_seen_v1'), 'all');
+});

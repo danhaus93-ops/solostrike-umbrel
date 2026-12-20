@@ -72,26 +72,33 @@ void main() {
   float bloom  = exp(-d*d * 0.005 * uBoltTightness);
 
   vec3 coreColor, glowColor, bloomColor;
+  // 3.9.25: a holiday look's bolts take turns with its two colours. A bolt's
+  // type carries +4 on its turn, which swaps the glow and bloom colours, so
+  // at Christmas every other bolt is red rather than nearly all green.
+  float alt = step(3.5, vType);
+  float ty = vType - 4.0 * alt;
+  vec3 gC = mix(uGlowColor, uBloomColor, alt);
+  vec3 bC = mix(uBloomColor, uGlowColor, alt);
   // v1.11.47: theme palette. Preserves the 3-tier intensity scheme (main bolt
   // bright, branches medium, mini-strikes warm) by blending uniforms.
   // v1.11.60: uForceWhiteCore short-circuits the tier shift so every bolt gets
   // the white-hot core + blue halo (Paper Light wants uniform-bright bolts).
   if (uForceWhiteCore > 0.5) {
     coreColor  = uCoreColor;
-    glowColor  = uGlowColor;
-    bloomColor = uBloomColor;
-  } else if (vType > 1.5) {
+    glowColor  = gC;
+    bloomColor = bC;
+  } else if (ty > 1.5) {
     coreColor  = uCoreColor;
-    glowColor  = uGlowColor;
-    bloomColor = uBloomColor;
-  } else if (vType > 0.5) {
-    coreColor  = mix(uGlowColor, uCoreColor, 0.7);
-    glowColor  = uGlowColor;
-    bloomColor = uBloomColor;
+    glowColor  = gC;
+    bloomColor = bC;
+  } else if (ty > 0.5) {
+    coreColor  = mix(gC, uCoreColor, 0.7);
+    glowColor  = gC;
+    bloomColor = bC;
   } else {
-    coreColor  = uGlowColor;
-    glowColor  = uBloomColor;
-    bloomColor = uBloomColor * 0.7;
+    coreColor  = gC;
+    glowColor  = bC;
+    bloomColor = bC * 0.7;
   }
   vec3 finalRgb = coreColor * core + glowColor * (edge * 0.7 + glow * 0.4) + bloomColor * bloom * 0.18;
   float finalAlpha = (core + edge * 0.7 + glow * 0.35 + bloom * 0.08) * lifeAlpha;
@@ -247,6 +254,9 @@ export function createLightningWebGL(canvas, opts = {}) {
     glow:  [1.0, 0.9, 0.55],
     bloom: [0.95, 0.65, 0.18],
   };
+  // 3.9.25: in a holiday look the bolts alternate between its two colours
+  let twoTone = !!(opts.theme && opts.theme.holiday);
+  let altNext = false;
 
   const scale = opts.scale || 'hunt'; // 'hunt' or 'bfm'
 
@@ -411,6 +421,7 @@ export function createLightningWebGL(canvas, opts = {}) {
       life: 0,
       maxLife: mega ? 0.85 : (gold ? 0.65 : 0.32),
       type: mega ? 2 : (gold ? 1 : 0),
+      alt: twoTone && (altNext = !altNext),
     });
     state.cloudPulses.push({
       x: sx, age: 0, life: 0.45,
@@ -464,7 +475,7 @@ export function createLightningWebGL(canvas, opts = {}) {
     };
     for (const b of state.bolts) {
       const t = b.life / b.maxLife;
-      const type = b.type;
+      const type = b.type + (b.alt ? 4 : 0);
       for (let i = 0; i < b.main.length - 1; i++) {
         if (vi + 30 > buf.length) break;
         writeQuad(b.main[i], b.main[i+1], t, type);
@@ -662,6 +673,7 @@ export function createLightningWebGL(canvas, opts = {}) {
 
   // v1.11.47: live theme palette update
   function setTheme(newTheme) {
+    twoTone = !!(newTheme && newTheme.holiday);
     if (newTheme && newTheme.lightning) {
       currentLightning = { ...currentLightning, ...newTheme.lightning };
     }

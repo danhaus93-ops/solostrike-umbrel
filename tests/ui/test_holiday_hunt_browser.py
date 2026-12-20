@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""The Hunt card in a holiday look, in a real browser: the dashboard built
+once, against a stand-in API, in Chrome with software WebGL.
+
+    python3 tests/ui/test_holiday_hunt_browser.py --dist /tmp/ls-ui-dist [--chrome PATH]
+
+What it checks (3.9.25), in the Christmas look on a desktop window:
+  - The Strike: the bolts take turns with the look's two colours. Before,
+    nearly every bolt took the look's second colour (at Christmas about 85%
+    green); now red and green each make up a fair share of what is drawn.
+  - Pickaxe Strike: runs without errors, and the painted presents it strikes
+    (public/holiday/presents.webp) are served.
+"""
+import argparse
+import functools
+import http.server
+import io
+import json
+import re
+import socketserver
+import sys
+import threading
+import time
+
+import numpy as np
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+HOST = 'hunt.lonestrike.test'
+failures = []
+
+
+def check(name, ok, detail=''):
+    print(('  ok   ' if ok else '  FAIL ') + name + ('' if ok else f'  [{detail}]'))
+    if not ok:
+        failures.append(name)
+
+
+def state():
+    now = int(time.time() * 1000)
+    addr = 'bc1qexampleexampleexampleexampleexample0'
+    rigs = [('rig1', 1.21e12, 'Bitaxe Gamma'), ('nerdqaxe', 4.8e12, 'NerdQAxe++'), ('s19xp', 134e12, 'Antminer S19 XP')]
+    workers = [{'name': f'{addr}.{n}', 'status': 'online', 'hashrate': hr, 'hashrate5m': hr, 'hashrate1h': hr,
+                'shares': 1000, 'rejected': 0, 'lastSeen': now - 4000, 'bestshare': 2.4e8, 'minerType': t}
+               for n, hr, t in rigs]
+    hist = [{'ts': now - (90 - i) * 60000, 'hr': 140e12} for i in range(90)]
+    return {'status': 'running', 'payoutAddress': addr,
+            'network': {'height': 927011, 'difficulty': 1.48e14, 'hashrate': 1.06e21}, 'prices': {'USD': 46500},
+            'netBlocks': [], 'blocks': [], 'workers': workers,
+            'hashrate': {'current': 140e12, 'history': hist, 'week': hist}, 'bestshare': 2.4e8,
+            'shares': {'acceptedCount': 3000, 'rejectedCount': 2, 'sps1m': 0.4}}
+
+
+def bolt_colours(pngs):
+    """Bright red and bright green pixels across the frames, below the clouds
+    and above the readout: the bolts' glow, not the background blocks."""
+    red = green = 0
+    for png in pngs:
+        a = np.asarray(Image.open(io.BytesIO(png)).convert('RGB')).astype(int)
+        h = a.shape[0]
+        a = a[int(h * 0.12):int(h * 0.86)]
+        r, g, b = a[..., 0], a[..., 1], a[..., 2]
+        bright = np.maximum(r, g) > 150
+        red += int((bright & (r > g + 50) & (r > b + 30)).sum())
+        green += int((bright & (g > r + 50) & (g > b + 30)).sum())
+    return red, green
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dist', required=True)
+    ap.add_argument('--chrome', default=None)
+    args = ap.parse_args()
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    srv = socketserver.TCPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=args.dist))
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://{HOST}:{port}/'
+    st = state()
+    ports = {'main': '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336',
+             'platform': 'umbrel', 'coin': 'btc'}
+
+    def api(r):
+        p = r.request.url.split(f':{port}', 1)[-1].split('?')[0]
+        body = {'/api/state': st, '/api/config': {'payoutAddress': st['payoutAddress'], 'privateMode': False},
+                '/api/ports': ports, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': 'btc'}}.get(p, {})
+        r.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+
+    def ws(sock):
+        sock.send(json.dumps({'type': 'STATE_UPDATE', 'data': st}))
+
+    with sync_playwright() as pw:
+        launch = {'headless': True, 'args': [
+            f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run',
+            '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}
+        if args.chrome:
+            launch['executable_path'] = args.chrome
+        browser = pw.chromium.launch(**launch)
+
+        def open_hunt(anim):
+            ctx = browser.new_context(viewport={'width': 1280, 'height': 900}, device_scale_factor=1)
+            ctx.add_init_script(
+                "localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_api_key_v1','k');"
+                "localStorage.setItem('ss_pulse_onboard_seen_v1','1');localStorage.setItem('ls_news_seen_v1','all');"
+                f"localStorage.setItem('ss_theme_v1','christmas');localStorage.setItem('ss_hunt_anim_v1','{anim}');")
+            ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript',
+                                                        body="window.__LS_COIN='btc';"))
+            ctx.route('**/api/**', api)
+            ctx.route('https://**', lambda r: r.abort())
+            page = ctx.new_page()
+            errs, served = [], {}
+            page.on('pageerror', lambda e: errs.append(str(e)[:200]))
+            page.on('response', lambda r: served.setdefault(r.url.split('?')[0].rsplit('/', 1)[-1], r.status))
+            page.route_web_socket(re.compile(r'.*/api/ws.*'), ws)
+            page.goto(base)
+            page.wait_for_selector('.slot-hunt', state='attached', timeout=30000)
+            page.wait_for_timeout(3000)
+            where = ("() => { const s = document.querySelector('.slot-hunt'); if (!s) return null;"
+                     " const r = s.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; }")
+            # Page with the arrow keys until the Hunt card's slot is on screen and
+            # has stopped moving (the pages slide; a slow machine can still be
+            # mid-slide when it's measured), going back if it went past.
+            seen = []
+            for _ in range(12):
+                r = page.evaluate(where)
+                seen.append(round(r['x']) if r else None)
+                if r and 0 <= r['x'] and r['x'] + r['width'] <= 1281:
+                    page.wait_for_timeout(700)
+                    r2 = page.evaluate(where)
+                    if r2 and abs(r2['x'] - r['x']) < 1:
+                        break
+                    continue
+                page.keyboard.press('ArrowLeft' if r and r['x'] < 0 else 'ArrowRight')
+                page.wait_for_timeout(1200)
+            print('       the Hunt card\'s place while paging:', seen)
+            page.wait_for_timeout(2000)
+            return ctx, page, page.evaluate(where), errs, served
+
+        print('The Strike, Christmas look')
+        ctx, page, clip, errs, _ = open_hunt('lightning')
+        shown = bool(clip) and 0 <= clip['x'] and clip['x'] + clip['width'] <= 1281
+        check('the Hunt card is on screen', shown, clip)
+        gl = page.evaluate("() => !!document.createElement('canvas').getContext('webgl')")
+        check('this Chrome draws WebGL (software)', gl)
+        if shown and gl:
+            frames = []
+            for _ in range(50):
+                frames.append(page.screenshot(clip=clip))
+                page.wait_for_timeout(200)
+            red, green = bolt_colours(frames)
+            tot = red + green
+            share = (100 * red / tot) if tot else 0
+            print(f'       bolt pixels: red {red}, green {green} ({share:.0f}% red)')
+            check('bolts are drawn', tot > 2000, tot)
+            check('red bolts make up a fair share (at least 30%; was about 15%)', share >= 30, f'{share:.0f}%')
+            check('green bolts too (at least 30%)', tot and 100 * green / tot >= 30, f'{100 - share:.0f}% green')
+        check('no page errors', not errs, errs[:2])
+        ctx.close()
+
+        print('Pickaxe Strike, Christmas look')
+        ctx, page, clip, errs, served = open_hunt('pickaxe')
+        page.wait_for_timeout(3000)
+        check('the painted presents are served', served.get('presents.webp') == 200, served.get('presents.webp'))
+        check('no page errors', not errs, errs[:2])
+        ctx.close()
+        browser.close()
+
+    print('\nAll Hunt holiday checks passed.' if not failures else f'\n{len(failures)} check(s) failed: {failures}')
+    sys.exit(1 if failures else 0)
+
+
+main()

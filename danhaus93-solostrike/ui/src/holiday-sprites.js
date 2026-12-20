@@ -84,6 +84,12 @@ export function paintPumpkin(ctx, i, w) {
   return piece(ctx, 'pumpkins', i, w, 0.5, 1);
 }
 
+// present i from the pile under the Christmas tree, centred on the origin,
+// s along its longer side (3.9.25: what the Hunt card's pickaxe strikes)
+export function paintPresent(ctx, i, s) {
+  return piece(ctx, 'presents', i, s);
+}
+
 // flower i standing on the origin, h tall, swaying from its stem's foot
 export function paintFlower(ctx, i, h, sway) {
   if (!sheet('flowers')) return false;

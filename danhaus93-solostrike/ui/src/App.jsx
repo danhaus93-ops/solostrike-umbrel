@@ -19,7 +19,7 @@ import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY
          HALVING_SOON, HALVING_AFTER, DECOR_LEVELS, loadDecorLevel, saveDecorLevel,
          holidayChoices, loadHolidayOff, saveHolidayOff } from './holidays.js';
 import { HOLIDAY_THEMES } from './holiday-themes.js';
-import { IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
+import { COIN, IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
 import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
 import { HUNT_PIECE, HUNT_DRAWN, paintHuntPiece } from './holiday-hunt.js';
@@ -29,6 +29,8 @@ import CashSplash from './components/CashSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
 import YearReviewCard from './components/YearReview.jsx';
 import { yearReviewShows } from './year-review.js';
+import NewsPopup from './components/NewsPopup.jsx';
+import { pendingNews, readSeen, markSeen } from './news.js';
 import { SUPPORTED, LANG_META, resolveLang, makeTT, dirFor } from './i18n.js';
 import RosterFlagPicker, { FlagNode } from './RosterFlagPicker.jsx';
 import { normalizeCode as normalizeRosterCode } from './rosterFlags.js';
@@ -488,7 +490,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.24'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.25'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -16814,6 +16816,11 @@ export default function App() {
   // v1.8.4: System Health card detail modal. State holds the snapshot of
   // /api/health/detailed at the moment the user tapped — null when closed.
   const [healthDetailSnapshot, setHealthDetailSnapshot] = useState(null);
+  // 3.9.25: news written into this release (news.js), shown once on each device
+  // over the dashboard; LS_PORTS.store says whether this install came from the
+  // community store
+  const [newsItems, setNewsItems] = useState(() => pendingNews({ coin: COIN, store: LS_PORTS.store, seen: readSeen() }));
+  const closeNews = () => { markSeen(newsItems.map((n) => n.id)); setNewsItems([]); };
   const [order, setOrder] = useState(loadOrder());
   const [draggedId, setDraggedId] = useState(null);
   const [overId, setOverId] = useState(null);
@@ -18073,6 +18080,7 @@ export default function App() {
             themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
         />
       )}
+      {newsItems.length > 0 && <NewsPopup items={newsItems} tt={tt} onClose={closeNews}/>}
       {blockFoundCelebration && IS_CASH && (
         <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
       )}

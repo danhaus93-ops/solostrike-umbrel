@@ -375,6 +375,10 @@ services:
       - ${APP_DATA_DIR}/data/config:/app/config
     environment:
       - NODE_ENV=production
+      # 3.9.25: this is the LoneStrike community app store's copy (the test
+      # channel): the dashboard's news says so. The Umbrel App Store's compose
+      # file leaves it out.
+      - LS_STORE=community
       # v3.7.7: umbrelOS's per-install app password (deterministicPassword in
       # umbrel-app.yml). A browser trades it for the API key, replacing
       # first-come pairing; see AUTH_EXEMPT in api/src/server.js.
