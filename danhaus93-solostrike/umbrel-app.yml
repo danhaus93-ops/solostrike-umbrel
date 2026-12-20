@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.25"
+version: "3.9.26"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.26 — Node.js security update
+
+
+  🔒 The dashboard's API now runs Node.js 24.24.0, the December 9 security release, which fixes 17 vulnerabilities in Node.js, four of them rated high. Nothing else changes.
+
+
   v3.9.25 — News, and a merrier Hunt
 
 

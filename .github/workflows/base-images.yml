@@ -24,4 +24,11 @@ jobs:
             docker run --rm --entrypoint cat "$i" /etc/os-release | grep -E '^(PRETTY_NAME|VERSION_ID)='
           done
           echo "node: $(docker run --rm node:24-alpine node -v)"
+          # 3.9.26: the exact Node 24 tags pinned here and in the LoneStrike Cash
+          # store's images (umbrel-bch-apps), with the Node each one runs
+          for i in node:24.24.0-alpine3.24 node:24.24.0-alpine3.25 node:24.24.0-bookworm-slim node:24.24.0-trixie; do
+            echo "=================== $i"
+            docker buildx imagetools inspect "$i" | sed -n '1,4p' || { echo "(no such tag)"; continue; }
+            echo "node: $(docker run --rm --entrypoint node "$i" -v)"
+          done
           echo "nginx: $(docker run --rm --entrypoint nginx nginxinc/nginx-unprivileged:alpine -v 2>&1)"

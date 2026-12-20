@@ -50,7 +50,11 @@ def wait(pred, timeout, what):
 try:
     print('api', flush=True)
     node = sh('docker', 'run', '--rm', '--entrypoint', 'node', args.api, '-v').stdout.strip()
-    check('API runs Node 24', node.startswith('v24.'), node)
+    # 3.9.26: Node.js 24.24.0 is the December 9 2026 security release (17
+    # vulnerabilities fixed, four rated high); nothing older may ship
+    ver = tuple(int(x) for x in re.findall(r'\d+', node)[:3]) if node.startswith('v') else ()
+    check('API runs Node 24.24.0 or newer (the December 2026 security release)',
+          node.startswith('v24.') and ver >= (24, 24, 0), node)
     z = sh('docker', 'run', '--rm', '--entrypoint', 'node', args.api, '-e',
            "const z=require('zeromq/v5-compat');const s=z.socket('sub');s.close();console.log(require('zeromq/package.json').version)",
            check=False)
