@@ -110,6 +110,12 @@ def main():
                 text = pop(page).inner_text() if pop(page).count() else ''
                 check(f'{app}: its own news', title in text, text[:120])
                 check(f'{app}: naming its own store', store_name in text and 'LoneStrike Cash Labs' not in text, text[:240])
+                if coin == 'bch':
+                    # 3.9.27: LoneStrike Cash Dev's SV2 port moved (1.5.15)
+                    check(f'{app}: the port notice comes first: SV2 miners to 33335, V1 still 3335',
+                          text.find('Stratum V2 miners: use port 33335') != -1
+                          and text.find('Stratum V2 miners: use port 33335') < text.find(title)
+                          and '33333' in text and '3335' in text, text[:300])
                 page.mouse.click(8, 8)
                 page.wait_for_timeout(300)
                 check(f'{app}: a tap beside the card leaves it open', pop(page).count() == 1)

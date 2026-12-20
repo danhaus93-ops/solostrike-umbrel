@@ -20,7 +20,7 @@ test('every item has a unique id, a title and its paragraphs', () => {
 
 test('a community install of each app gets its own app\'s store news, an App Store install none of it', () => {
   assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12']);
-  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'community', seen: [] })), ['app-store-bch-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12']);
   assert.deepEqual(ids(pendingNews({ coin: 'btc', store: undefined, seen: [] })), []);
   assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'official', seen: [] })), []);
 });

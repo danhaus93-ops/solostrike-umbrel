@@ -25,15 +25,30 @@ export const NEWS = [
       'Happy testing? Nothing to do. Prefer the reviewed version? Save your history in Settings → Main → Backup & Migrate, uninstall this one, then install LoneStrike from the Umbrel App Store and restore your history there.',
     ],
   },
+  // 3.9.27 (LoneStrike Cash Dev 1.5.15): the SV2 port moved, so the App
+  // Store's LoneStrike Cash can run next to this one
+  {
+    id: 'cash-dev-ports-2026-12',
+    coin: 'bch',
+    store: 'community',
+    tag: 'Update',
+    title: 'Stratum V2 miners: use port 33335',
+    lines: [
+      'This app is now LoneStrike Cash Dev, the dev and test version of LoneStrike Cash. It can run next to LoneStrike Cash from the Umbrel App Store, so two of its ports moved.',
+      'Stratum V2 miners: connect to port 33335 instead of 33333 (the Stratum card shows it). Stratum V1 miners stay on 3335. The Umbrel icon opens the dashboard as before; a bookmark needs port 3028 now.',
+    ],
+  },
   {
     id: 'app-store-bch-2026-12',
     coin: 'bch',
     store: 'community',
     tag: 'News',
     title: 'LoneStrike Cash is in the Umbrel App Store',
+    // 3.9.27: both can run at once now, on one node: reworded for those who
+    // haven't seen it (the id is unchanged, so no one sees it twice)
     lines: [
-      'This LoneStrike Cash comes from the LoneStrike Labs app store, now its test channel: each new version arrives there first, before Umbrel reviews it for its App Store.',
-      "Happy testing? Nothing to do. Prefer the reviewed version? It runs on the App Store's own Bitcoin Cash Node, which downloads the chain again. Save your history first in Settings → Main → Backup & Migrate.",
+      'This LoneStrike Cash Dev comes from the LoneStrike Labs app store, its test channel: each new version arrives there first, before Umbrel reviews it for its App Store.',
+      "Happy testing? Nothing to do. Want the reviewed version too? Install LoneStrike Cash from the Umbrel App Store: it runs next to this one, and umbrelOS offers it this store's Bitcoin Cash Node (29.1.49 or newer), so nothing downloads the chain again. To bring your history over, save it first in Settings → Main → Backup & Migrate.",
     ],
   },
 ];
