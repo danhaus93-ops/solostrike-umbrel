@@ -15,6 +15,11 @@ What it checks:
   - the way it gives to save history exists: Settings → Main → Backup & Migrate
   - on a desktop the card keeps its width (global.css caps every element at
     100vw with !important, which beat an inline max-width)
+  - 3.9.30, the invite to join Pulse: every install of both apps gets it; a
+    pool not on Pulse gets a JOIN PULSE button that turns broadcasting on (one
+    POST) and then says it's on; a pool on Pulse is told so; with Pulse off in
+    Privacy there is no button, and it says why; a failed join says so and
+    keeps the button
 """
 import argparse
 import functools
@@ -38,14 +43,29 @@ def check(name, ok, detail=''):
         failures.append(name)
 
 
-def state(coin):
+OWN_PK = 'ab12' + 'f' * 60
+OLD_NEWS = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12']
+
+
+def pulse(enabled, status='live'):
+    """networkStats as the API sends it: broadcasting on or off, and its health."""
+    health = {'status': status, 'relaysConfigured': 8, 'relaysConnected': 0 if status == 'blocked' else 8,
+              'clockSkewSec': 0, 'tor': None}
+    if status == 'blocked':
+        health['reason'] = 'privacy'
+    return {'enabled': enabled, 'pools': 2, 'hashrate': 2.4e15, 'workers': 4, 'blocks': 0, 'versions': {'3.9.29': 2},
+            'lastUpdate': int(time.time() * 1000), 'relayStatus': {}, 'peers': [], 'benchmarks': [],
+            'ownPubkey': OWN_PK, 'health': health}
+
+
+def state(coin, ns=None):
     now = int(time.time() * 1000)
     addr = 'bc1qexampleexampleexampleexampleexample0' if coin == 'btc' else 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt'
     return {'status': 'running', 'payoutAddress': addr, 'prices': {}, 'netBlocks': [], 'blocks': [],
             'network': {'height': 927011, 'difficulty': 1.48e14, 'hashrate': 1.06e21},
             'workers': [{'name': addr + '.rig1', 'status': 'online', 'hashrate': 1.2e12, 'hashrate5m': 1.2e12,
                          'shares': 10, 'rejected': 0, 'lastSeen': now - 4000, 'bestshare': 1000}],
-            'hashrate': {'current': 1.2e12}, 'bestshare': 1000}
+            'hashrate': {'current': 1.2e12}, 'bestshare': 1000, **({'networkStats': ns} if ns else {})}
 
 
 def main():
@@ -67,8 +87,10 @@ def main():
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking',
             '--disable-component-update', '--disable-sync', '--no-first-run'])
 
-        def open_app(coin, store, size=(390, 844)):
-            st = state(coin)
+        posts = []
+
+        def open_app(coin, store, size=(390, 844), ns=None, seen=None, join_status=200):
+            st = state(coin, ns)
             ports = ({'main': '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336', 'platform': 'umbrel', 'coin': 'btc'}
                      if coin == 'btc' else {'main': '3335', 'sv2': '33333', 'platform': 'umbrel', 'coin': 'bch'})
             if store:
@@ -77,6 +99,10 @@ def main():
 
             def api(r):
                 path = r.request.url.split(f':{port}', 1)[-1].split('?')[0]
+                if r.request.method == 'POST' and path == '/api/network-stats/enable':
+                    posts.append(path)
+                    return r.fulfill(status=join_status, content_type='application/json',
+                                     body=json.dumps({'ok': join_status == 200}))
                 body = {'/api/state': st, '/api/config': cfg, '/api/ports': ports,
                         '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}}.get(path, {})
                 r.fulfill(status=200, content_type='application/json', body=json.dumps(body))
@@ -84,7 +110,8 @@ def main():
             ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]})
             ctx.add_init_script(
                 "localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_api_key_v1','k');"
-                "localStorage.setItem('ss_pulse_onboard_seen_v1','1');localStorage.setItem('ss_carousel_enabled_v1','true');")
+                "localStorage.setItem('ss_pulse_onboard_seen_v1','1');localStorage.setItem('ss_carousel_enabled_v1','true');"
+                + (f"localStorage.setItem('ls_news_seen_v1', {json.dumps(json.dumps(seen))});" if seen is not None else ''))
             coin_js = f"window.__LS_COIN='{coin}';" + ("window.__LS_APP_VERSION='1.5.13';" if coin == 'bch' else '')
             ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=coin_js))
             ctx.route('**/api/**', api)
@@ -152,6 +179,62 @@ def main():
                       pop(page).count() == 1 and 'Pulse shows big pools in full' in text, text[:200])
             finally:
                 ctx.close()
+
+        # 3.9.30: the invite to join Pulse
+        item = lambda page: page.locator('[data-ls-news-item="pulse-join-2026-12"]')
+        join = lambda page: page.locator('[data-ls-news-action="join-pulse"]')
+        joined = lambda page: page.locator('[data-ls-news-joined]')
+        for coin in ('btc', 'bch'):
+            app = 'LoneStrike' if coin == 'btc' else 'LoneStrike Cash'
+            print(f'{app}: the invite to join Pulse, not on Pulse yet')
+            posts.clear()
+            ctx, page, errors = open_app(coin, None, ns=pulse(False), seen=OLD_NEWS)
+            try:
+                check(f'{app}: the invite, alone, for an install that has seen the rest',
+                      pop(page).count() == 1 and item(page).count() == 1 and page.locator('[data-ls-news-item]').count() == 1)
+                text = item(page).inner_text() if item(page).count() else ''
+                check(f'{app}: what Pulse is, and that it stays anonymous', 'Put your pool on the Pulse map' in text
+                      and 'no names, no IPs' in text and 'Settings → Pulse' in text, text[:300])
+                check(f'{app}: a JOIN PULSE button', join(page).count() == 1 and 'JOIN PULSE' in join(page).inner_text().upper())
+                join(page).click()
+                page.wait_for_timeout(500)
+                check(f'{app}: joining turns broadcasting on, once', posts == ['/api/network-stats/enable'], posts)
+                check(f"{app}: then it says you're on", joined(page).count() == 1 and join(page).count() == 0
+                      and "YOU'RE ON PULSE" in joined(page).inner_text().upper(),
+                      joined(page).inner_text() if joined(page).count() else '')
+                check(f'{app}: joining leaves the news open', pop(page).count() == 1)
+                check(f'{app}: no page errors', not errors, errors[:2])
+            finally:
+                ctx.close()
+
+        print('the invite, already on Pulse')
+        posts.clear()
+        ctx, page, errors = open_app('btc', 'community', ns=pulse(True), seen=OLD_NEWS)
+        try:
+            check("on Pulse: says so, and no button", joined(page).count() == 1 and join(page).count() == 0)
+        finally:
+            ctx.close()
+
+        print('the invite, with Pulse off in Privacy')
+        ctx, page, errors = open_app('btc', None, ns=pulse(False, 'blocked'), seen=OLD_NEWS)
+        try:
+            text = item(page).inner_text() if item(page).count() else ''
+            check('Pulse off in Privacy: no button, and why', join(page).count() == 0 and joined(page).count() == 0
+                  and 'Pulse is off in Settings → Privacy' in text, text[-200:])
+        finally:
+            ctx.close()
+
+        print('the invite, when joining fails')
+        posts.clear()
+        ctx, page, errors = open_app('btc', None, ns=pulse(False), seen=OLD_NEWS, join_status=500)
+        try:
+            join(page).click()
+            page.wait_for_timeout(500)
+            text = item(page).inner_text() if item(page).count() else ''
+            check('a failed join says so and keeps the button', posts == ['/api/network-stats/enable']
+                  and 'Couldn’t join Pulse from here' in text and join(page).count() == 1 and joined(page).count() == 0, text[-200:])
+        finally:
+            ctx.close()
 
         print('desktop')
         ctx, page, errors = open_app('btc', 'community', (1280, 860))

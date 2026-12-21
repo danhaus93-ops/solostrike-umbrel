@@ -15,15 +15,18 @@ test('every item has a unique id, a title and its paragraphs', () => {
     assert.ok(n.id && n.title && Array.isArray(n.lines) && n.lines.length, n.id);
     assert.ok(!n.coin || ['btc', 'bch'].includes(n.coin), n.id);
     assert.ok(!n.store || ['community', 'official'].includes(n.store), n.id);
+    // 3.9.30: an action the pop-up knows
+    assert.ok(!n.action || ['join-pulse'].includes(n.action.kind), n.id);
   }
 });
 
 test('a community install of each app gets its own app\'s store news, an App Store install only the news for everyone', () => {
-  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'pulse-full-hashrate-2026-12']);
-  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'pulse-full-hashrate-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'pulse-join-2026-12']);
   // 3.9.28: Pulse past 10 PH/s is news for every install
-  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: undefined, seen: [] })), ['pulse-full-hashrate-2026-12']);
-  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'official', seen: [] })), ['pulse-full-hashrate-2026-12']);
+  // 3.9.30: and so is the invite to join Pulse
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: undefined, seen: [] })), ['pulse-full-hashrate-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'official', seen: [] })), ['pulse-full-hashrate-2026-12', 'pulse-join-2026-12']);
 });
 
 test('items for everyone, or for one coin or store', () => {
@@ -38,9 +41,9 @@ test('closed on this device: not shown again; a new item still is', () => {
   assert.deepEqual(readSeen(store), []);
   markSeen(['app-store-btc-2026-12'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12']);
-  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['pulse-full-hashrate-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['pulse-full-hashrate-2026-12', 'pulse-join-2026-12']);
   const items = [...NEWS, { id: 'next', title: 't', lines: ['x'] }];
-  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['pulse-full-hashrate-2026-12', 'next']);
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['pulse-full-hashrate-2026-12', 'pulse-join-2026-12', 'next']);
   markSeen(['next'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12', 'next']);
 });
@@ -59,4 +62,19 @@ test('"all" (tests, screenshots) closes every item', () => {
   assert.deepEqual(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store) }), []);
   markSeen(['x'], store);
   assert.equal(store.getItem('ls_news_seen_v1'), 'all');
+});
+
+test('3.9.30: the invite to join Pulse, for every install of both apps', () => {
+  const j = NEWS.find((n) => n.id === 'pulse-join-2026-12');
+  assert.ok(j && !j.coin && !j.store);
+  assert.equal(j.action.kind, 'join-pulse');
+  const text = j.title + ' ' + j.lines.join(' ');
+  // shown as written in both apps, so it names neither
+  assert.ok(!/LoneStrike/.test(text), text);
+  assert.ok(text.includes('Settings → Pulse') && text.includes('100% yours'));
+  // an install that has seen all the old news gets it alone
+  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12'];
+  for (const coin of ['btc', 'bch']) for (const store of ['community', undefined]) {
+    assert.deepEqual(ids(pendingNews({ coin, store, seen: old })), ['pulse-join-2026-12'], coin + ' ' + store);
+  }
 });

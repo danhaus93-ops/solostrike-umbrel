@@ -8151,8 +8151,8 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
 }
 
 // ── Settings Modal ────────────────────────────────────────────────────────────
-function SettingsModal({ onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
-  const [tab, setTab] = useState('main');
+function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
+  const [tab, setTab] = useState(() => (typeof initialTab === 'string' ? initialTab : 'main'));
   const tt = useMemo(() => makeTT(lang), [lang]);
   const [addr, setAddr] = useState(currentConfig?.payoutAddress || '');
   // v1.11.4: poolName field removed from settings — was only used in webhook payloads
@@ -10875,7 +10875,51 @@ function PulseNote({ st }) {
   );
 }
 
-const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSettings, onOpenStrikers, pulseAnim = 'block', performanceMode = false, compact = false, poolPin = null, onPoolPinChange = null, lastShareAt = null, acceptedCount = 0, workers = null, lang = 'en', showStamp = true, onRebuild = null }) {
+// 3.9.30: where this pool stands on Pulse, for the Join buttons. Nothing until
+// the first state arrives (no button that flashes and goes). Broadcasting is
+// networkStats.enabled; 'blocked' is Pulse off in Privacy or Complete Privacy,
+// where joining can't work.
+function pulseJoinState(ns) {
+  if (!ns || typeof ns.enabled !== 'boolean') return null;
+  const blocked = !!(ns.health && ns.health.status === 'blocked');
+  return {
+    on: ns.enabled,
+    canJoin: !ns.enabled && !blocked,
+    blocked: !ns.enabled && blocked,
+  };
+}
+
+// 3.9.30: the Pulse card's JOIN PULSE, shown to a pool that isn't on Pulse,
+// joins in one tap. It used to open Settings at its first tab, which left the
+// Pulse switch to be found. Where joining can't work from here (Pulse off in
+// Privacy, no state yet) or the call fails, it opens Settings at the tab that
+// can do it.
+function PulseJoinButton({ join, onJoin, onOpenSettings, tt = (x) => x }) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (busy) return;
+    const tab = join && join.blocked ? 'privacy' : 'pulse';
+    if (!join || !join.canJoin || !onJoin) { onOpenSettings && onOpenSettings(tab); return; }
+    setBusy(true);
+    try { await onJoin(); } catch (_) { setBusy(false); onOpenSettings && onOpenSettings(tab); }
+  };
+  return (
+    <button type="button" data-ls-pulse-join="" onClick={go} disabled={busy}
+      style={{
+        marginTop:'0.9rem',
+        padding:'0.55rem 1rem',
+        background:'var(--amber)', color:'#000',
+        border:'none', cursor: busy ? 'default' : 'pointer',
+        fontFamily:'var(--fd)', fontSize:'0.65rem', fontWeight:700,
+        letterSpacing:'0.12em', textTransform:'uppercase',
+        boxShadow:'0 0 14px rgba(var(--amber-rgb),0.35)',
+      }}>
+      {busy ? tt('JOINING…') : tt('JOIN PULSE')}
+    </button>
+  );
+}
+
+const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSettings, onOpenStrikers, onJoinPulse = null, pulseAnim = 'block', performanceMode = false, compact = false, poolPin = null, onPoolPinChange = null, lastShareAt = null, acceptedCount = 0, workers = null, lang = 'en', showStamp = true, onRebuild = null }) {
   const tt = useMemo(() => makeTT(lang), [lang]);
   // v1.11.47: re-create constellation cube when theme changes.
   const [_pulsePanelThemeTick, _setPulsePanelThemeTick] = useState(0);
@@ -12773,19 +12817,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-2)', lineHeight:1.5, maxWidth:300, margin:'0 auto'}}>
             {tt('See how many other solo pools are running, combined hashrate, and miner count across the network.')}
           </div>
-          <button
-            onClick={onOpenSettings}
-            style={{
-              marginTop:'0.9rem',
-              padding:'0.55rem 1rem',
-              background:'var(--amber)', color:'#000',
-              border:'none', cursor:'pointer',
-              fontFamily:'var(--fd)', fontSize:'0.65rem', fontWeight:700,
-              letterSpacing:'0.12em', textTransform:'uppercase',
-              boxShadow:'0 0 14px rgba(var(--amber-rgb),0.35)',
-            }}>
-            {tt('JOIN PULSE')}
-          </button>
+          <PulseJoinButton join={pulseJoinState(networkStats)} onJoin={onJoinPulse} onOpenSettings={onOpenSettings} tt={tt}/>
         </div>
         <StampSolo/>
       </div>
@@ -13702,7 +13734,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
 }
 
 
-function StrikersModal({ tt = (x) => x, networkStats, onClose }) {
+function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = null }) {
   const [showFiltered, setShowFiltered] = useState(false);
 
   // v1.11.2: ENGAGEMENT FEATURES
@@ -13730,6 +13762,15 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose }) {
   const dismissOnboard = () => {
     setShowOnboard(false);
     try { localStorage.setItem('ss_pulse_onboard_seen_v1', '1'); } catch {}
+  };
+  // 3.9.30: a pool that isn't on Pulse can join from the first-run pop-up
+  const [onboardJoin, setOnboardJoin] = useState('');   // '' | 'busy' | 'failed'
+  const onboardCanJoin = !!(onJoinPulse && pulseJoinState(networkStats)?.canJoin);
+  const joinFromOnboard = async () => {
+    if (onboardJoin === 'busy') return;
+    setOnboardJoin('busy');
+    try { await onJoinPulse(); setOnboardJoin(''); dismissOnboard(); }
+    catch (_) { setOnboardJoin('failed'); }
   };
 
   const ns = networkStats || {};
@@ -14603,6 +14644,10 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose }) {
             onClick={e => e.stopPropagation()}
             style={{
               background:'var(--bg-surface)', border:'1px solid var(--border-hot)',
+              // 3.9.30: width, not maxWidth alone: global.css caps every element
+              // at 100vw with !important, which outranks an inline max-width,
+              // so on a desktop this ran the width of the screen
+              width:'min(380px, 100%)', boxSizing:'border-box',
               maxWidth:380, padding:'1.5rem', borderRadius:6,
               boxShadow:'0 0 40px rgba(var(--amber-rgb),0.2)',
             }}
@@ -14619,6 +14664,26 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose }) {
             <p style={{color:'var(--text-2)', fontFamily:'var(--fm)', fontSize:'0.7rem', lineHeight:1.6, margin:'0 0 1rem 0'}}>
               {tt('You see who else is broadcasting, roughly where they are, and how the network grows.')} <strong style={{color:'var(--text-1)'}}>{tt('Your blocks always stay 100% yours.')}</strong> {tt('Tap any Striker for details.')}
             </p>
+            {onboardCanJoin ? (
+              <>
+                <div style={{display:'flex', gap:8}}>
+                  <button type="button" data-ls-onboard="not-now" onClick={dismissOnboard}
+                    style={{flex:'0 0 34%', padding:'0.6rem', background:'transparent', color:'var(--text-2)',
+                      border:'1px solid var(--border)', borderRadius:3, fontFamily:'var(--fd)', fontSize:'0.66rem',
+                      letterSpacing:'0.12em', cursor:'pointer', fontWeight:700}}>{tt('NOT NOW')}</button>
+                  <button type="button" data-ls-onboard="join" onClick={joinFromOnboard}
+                    style={{flex:1, padding:'0.6rem', background:'var(--amber)', color:'#000', border:'none', borderRadius:3,
+                      fontFamily:'var(--fd)', fontSize:'0.7rem', letterSpacing:'0.15em', cursor:'pointer', fontWeight:700}}>
+                    {onboardJoin === 'busy' ? tt('JOINING…') : '📡 ' + tt('JOIN PULSE')}
+                  </button>
+                </div>
+                {onboardJoin === 'failed' && (
+                  <div style={{marginTop:8, color:'var(--red)', fontFamily:'var(--fm)', fontSize:'0.66rem'}}>
+                    {tt('Couldn’t join Pulse from here. Try Settings → Pulse.')}
+                  </div>
+                )}
+              </>
+            ) : (
             <button
               onClick={dismissOnboard}
               style={{
@@ -14629,6 +14694,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose }) {
                 cursor:'pointer', fontWeight:700,
               }}
             >{tt('GOT IT')}</button>
+            )}
           </div>
         </div>
       )}
@@ -16811,6 +16877,7 @@ export default function App() {
   const setBlockAlert = () => {}; // no-op since usePool auto-clears
   const refreshConfig = () => { fetch('/api/state').then(r=>r.json()).catch(()=>{}); };
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState(null);   // 3.9.30: the tab Settings opens at, or its first
   const [showShareStats, setShowShareStats] = useState(false);
   const [showStrikers, setShowStrikers] = useState(false);
   const [showReckoning, setShowReckoning] = useState(false);
@@ -16823,6 +16890,14 @@ export default function App() {
   // community store
   const [newsItems, setNewsItems] = useState(() => pendingNews({ coin: COIN, store: LS_PORTS.store, seen: readSeen() }));
   const closeNews = () => { markSeen(newsItems.map((n) => n.id)); setNewsItems([]); };
+  // 3.9.30: one tap to join Pulse, from the news, the Pulse card or the first-run
+  // pop-up: what the switch in Settings → Pulse does. The next state update
+  // (WebSocket) shows it on. Stable, so the memoised Pulse card can take it.
+  const joinPulse = useCallback(async () => {
+    const r = await fetch('/api/network-stats/enable', { method: 'POST' });
+    if (!r.ok) throw new Error('Failed to enable');
+    fetch('/api/state').catch(() => {});
+  }, []);
   const [order, setOrder] = useState(loadOrder());
   const [draggedId, setDraggedId] = useState(null);
   const [overId, setOverId] = useState(null);
@@ -17807,8 +17882,9 @@ export default function App() {
     pulse: <PulsePanel
       key={'pulse-'+pulseRebuildKey}
       networkStats={poolState?.networkStats}
-      onOpenSettings={()=>setShowSettings(true)}
+      onOpenSettings={(t)=>{ setSettingsTab(typeof t === 'string' ? t : null); setShowSettings(true); }}
       onOpenStrikers={()=>setShowStrikers(true)}
+      onJoinPulse={joinPulse}
       pulseAnim={pulseAnim}
       performanceMode={performanceMode}
       onPulseAnimChange={onPulseAnimChange}
@@ -18041,6 +18117,7 @@ export default function App() {
        {showStrikers && (
         <StrikersModal tt={tt}
           networkStats={poolState?.networkStats}
+          onJoinPulse={joinPulse}
           onClose={()=>setShowStrikers(false)}/>
       )}
       {showReckoning && (
@@ -18058,7 +18135,8 @@ export default function App() {
 
       {showSettings && (
         <SettingsModal
-          onClose={()=>setShowSettings(false)}
+          initialTab={settingsTab}
+          onClose={()=>{ setShowSettings(false); setSettingsTab(null); }}
           saveConfig={saveConfig}
           currentConfig={poolState}
           currency={currency} onCurrencyChange={onCurrencyChange}
@@ -18083,7 +18161,8 @@ export default function App() {
             themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
         />
       )}
-      {newsItems.length > 0 && <NewsPopup items={newsItems} tt={tt} onClose={closeNews}/>}
+      {newsItems.length > 0 && <NewsPopup items={newsItems} tt={tt} onClose={closeNews}
+        pulse={pulseJoinState(poolState?.networkStats)} onAction={(kind) => (kind === 'join-pulse' ? joinPulse() : Promise.reject(new Error(kind)))}/>}
       {blockFoundCelebration && IS_CASH && (
         <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
       )}

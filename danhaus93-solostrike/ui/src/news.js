@@ -12,6 +12,9 @@
 //          for every install. The API says which (LS_STORE, /api/ports).
 //   title, lines   what it says; lines are paragraphs
 //   link   optional { label, href }
+//   action optional { kind, label }: a button that does something here.
+//          'join-pulse' turns on Pulse broadcasting, as Settings -> Pulse does,
+//          and says "You're on Pulse" once it's on.
 
 export const NEWS = [
   {
@@ -61,6 +64,18 @@ export const NEWS = [
       'Pulse used to stop every pool at 10 PH/s, so a pool running a hashrate rental showed 10 PH/s however much more it had. From this update, Pulse shows each pool at its full hashrate, up to 1 EH/s.',
       'Pools still on older versions keep seeing the big ones at 10 PH/s, so Pulse grows more accurate as more pools update.',
     ],
+  },
+  // 3.9.30: Pulse broadcasting is opt-in, and few pools have opted in. For every
+  // install, both apps: written without either app's name, and shown as written
+  {
+    id: 'pulse-join-2026-12',
+    tag: 'Pulse',
+    title: 'Put your pool on the Pulse map',
+    lines: [
+      'Pulse is the anonymous census of solo pools. Join it, and your Pulse card shows how many pools are hunting, their combined hashrate and miners, and roughly where they are.',
+      'It takes one tap. Your pool shares its stats with no names, no IPs and no pool affiliation, your blocks stay 100% yours, and you can turn it off any time in Settings → Pulse.',
+    ],
+    action: { kind: 'join-pulse', label: 'Join Pulse' },
   },
 ];
 
