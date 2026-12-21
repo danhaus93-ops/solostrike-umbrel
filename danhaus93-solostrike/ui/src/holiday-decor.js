@@ -1770,16 +1770,19 @@ function snowman(env, pile) {
   };
 }
 
-function visitor(env, { every, speed, ground, draw, size, firstIn = 2.5, yBand = [0.12, 0.3], lead = 1.2 }) {
+// yAt (3.9.30): the height for the next pass, when it gives one (Santa across
+// the moon on Christmas Eve night), instead of one in yBand
+function visitor(env, { every, speed, ground, draw, size, firstIn = 2.5, yBand = [0.12, 0.3], lead = 1.2, yAt = null }) {
   let v = null, wait = firstIn * calm(env);
   const start = () => {
     const dir = Math.random() < 0.5 ? 1 : -1;
     const s = size();
+    const at = !ground && yAt ? yAt() : null;
     v = { dir, s, x: dir > 0 ? -s * lead : env.W + s * lead, t: 0,
-          y: ground ? 0 : env.top + (env.ground - env.top) * rnd(yBand[0], yBand[1]) };
+          y: ground ? 0 : at != null ? at : env.top + (env.ground - env.top) * rnd(yBand[0], yBand[1]) };
   };
   return {
-    cfg: { every, speed, ground, draw, size, firstIn, yBand, lead },
+    cfg: { every, speed, ground, draw, size, firstIn, yBand, lead, yAt },
     visible: () => !!v,
     place(x) { start(); v.x = x; },
     // 3.9.23: come by now (a new best share), unless already on the way;
@@ -1791,6 +1794,9 @@ function visitor(env, { every, speed, ground, draw, size, firstIn = 2.5, yBand =
       if (!v) { if (env.level !== 'lights' && (wait -= dt) <= 0) start(); return; }
       v.t += dt;
       v.x += v.dir * speed * dt;
+      // keep to that height when it moves (the moon moves when the page is
+      // measured again, as it is just after it opens): glide there
+      if (yAt && !ground) { const at = yAt(); if (at != null) v.y += (at - v.y) * Math.min(1, dt * 1.6); }
       if ((v.dir > 0 && v.x > env.W + v.s * lead) || (v.dir < 0 && v.x < -v.s * lead)) { v = null; wait = rnd(every[0], every[1]) * calm(env); }
     },
     draw(ctx) {
@@ -3025,10 +3031,12 @@ function mooncake(ctx, s) {
   ctx.stroke();
 }
 // the full moon, peeking in at the screen's right edge (clear of the
-// cards' right-hand figures), glowing
-const edgeMoon = (env, scale = 1) => {
+// cards' right-hand figures), glowing. 3.9.30: or, for Christmas Eve's (out
+// only while Santa is), the whole of it just inside the edge, for his sleigh
+// to cross (Gavin: "Shouldnt the moon be fully visible???")
+export const edgeMoon = (env, scale = 1, whole = false) => {
   const r = clamp(env.W * 0.12, 36, 66) * scale;
-  return { x: env.W + r * 0.18, y: env.top + (env.room || 21) + 64, r };
+  return { x: whole ? env.W - r - Math.max(10, r * 0.25) : env.W + r * 0.18, y: env.top + (env.room || 21) + 64, r };
 };
 function jadeMoon(env) {
   let t = 0;
@@ -3282,21 +3290,23 @@ function moonPicture() {
 }
 
 // Christmas Eve's night sky: the sleigh across the moon, leaving stardust. The
-// moon peeks in at the right edge only while the sleigh is out (it would hide
-// a card's figures if it stayed)
+// moon (the whole of it, 3.9.30) is out only while the sleigh is, so a card's
+// figures under it are only hidden while Santa passes
 function christmasEve(env, sleigh) {
   let on = false, a = 0, check = 0, wait = 1.5, dust = 0;
   const fx = effects(env);
+  // the height that crosses the moon
+  const moonY = () => { const m = edgeMoon(env, 0.9, true); return m.y - m.r * 0.15; };
   return {
     on: () => on,
+    moonY,
     step(dt) {
       if ((check -= dt) <= 0) { check = 5; on = isEveNight(clock(env)); }
       fx.step(dt);
       const p = on ? sleigh.pos() : null;
       a = clamp(a + (p ? dt / 1.2 : -dt / 1.5), 0, 1);
       if (!on) return;
-      const m = edgeMoon(env, 0.9);
-      if (env.level !== 'lights' && (wait -= dt) <= 0 && sleigh.summon({ y: m.y - m.r * 0.15 })) wait = rnd(16, 24);
+      if (env.level !== 'lights' && (wait -= dt) <= 0 && sleigh.summon({ y: moonY() })) wait = rnd(16, 24);
       if (p && (dust -= dt) <= 0) {
         dust = 0.06;
         fx.at(p.x - p.dir * p.s * rnd(0.7, 1.3), p.y + rnd(-4, 10), pick(['#FFE6A0', '#FFFFFF', '#FFD54A']), rnd(5, 9));
@@ -3304,7 +3314,7 @@ function christmasEve(env, sleigh) {
     },
     draw(ctx) {
       if (a > 0) {
-        const m = edgeMoon(env, 0.9), img = moonPicture();
+        const m = edgeMoon(env, 0.9, true), img = moonPicture();
         glow(ctx, m.x, m.y, m.r * 3.2, '#FFF3C4', 0.32 * a);
         ctx.globalAlpha = a * 0.9;
         if (img) ctx.drawImage(img, m.x - m.r, m.y - m.r, m.r * 2, m.r * 2);
@@ -3607,13 +3617,17 @@ export const SCENES = {
   },
   christmas(env) {
     const pile = snowPile(env);
+    // 3.9.30: on Christmas Eve night every pass, whatever sent it, crosses the moon
+    let eve = null;
     const sleigh = hook(env, 'visitor', visitor(env, { every: [26, 40], speed: 85, ground: false, size: () => rnd(46, 52), firstIn: 2, yBand: [0.12, 0.24], lead: 4.5,
+                     yAt: () => (eve && eve.on() ? eve.moonY() : null),
                      draw: (ctx, s, t) => paintSleigh(ctx, s, t) || santaSleigh(ctx, s, t) }));
+    eve = christmasEve(env, sleigh);
     // New Year's Eve falls in Christmas's month: its countdown and midnight show
     const midnight = fireworks(env, ['#FFD54A', '#FFFFFF', '#FF3B3B', '#2BE36B', '#4DA6FF'], { auto: false });
     return scene(
       lights(env, env.lights || ['#FF3B3B', '#2BE36B', '#FFD54A', '#4DA6FF', '#FF8C1A', '#FFFFFF']),
-      christmasEve(env, sleigh),
+      eve,
       sleigh,
       hook(env, 'drop', drifting(env, { area: 7000, min: 22, max: 110, size: [1.8, 4.8], big: [0.18, 8, 13], speed: [18, 52], sway: [10, 28],
                       spin: 0.4, alpha: [0.55, 0.95], colors: env.colors, shape: (ctx, p) => flakeArt(ctx, p.s, p.color, p.extra),

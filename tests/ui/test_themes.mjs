@@ -970,6 +970,56 @@ const HUNT = await import(pathToFileURL(path.join(UI, 'src', 'holiday-hunt.js'))
 const YR = await import(pathToFileURL(path.join(UI, 'src', 'year-review.js')).href);
 const local = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min);
 
+test('Christmas Eve: the whole moon, just inside the right edge, for the sleigh to cross (3.9.30)', () => {
+  for (const W of [360, 390, 1280, 1920]) {
+    const env = { W, top: 60, room: 21 };
+    const m = DECOR.edgeMoon(env, 0.9, true);
+    assert.ok(m.x + m.r <= W - 10 && m.x - m.r > W / 2, `${W} px: the whole moon on screen, at the right (${JSON.stringify(m)})`);
+    const p = DECOR.edgeMoon(env);
+    assert.ok(p.x - p.r < W && p.x + p.r > W && p.x > W, `${W} px: Mid-Autumn's moon still only peeks in`);
+  }
+  const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
+  assert.equal((decor.match(/edgeMoon\(env, 0\.9, true\)/g) || []).length, 2, 'the sleigh is sent across the moon that is drawn');
+});
+
+test('Christmas Eve night: every pass of the sleigh crosses the moon (3.9.30)', () => {
+  const colors = HOLIDAY_THEMES.christmas.holiday.colors;
+  for (const [W, H] of [[390, 844], [1920, 1080]]) {
+    const ys = (when) => {
+      const env = { W, H, top: 90, ground: H - 30, colors, clock: () => when };
+      const scene = SCENES.christmas(env);
+      const seen = [];
+      for (let f = 0; f < 30 * 150; f++) {
+        scene.step(1 / 30);
+        const p = env.hooks.visitor.pos();
+        if (p) seen.push(p.y);
+      }
+      const m = DECOR.edgeMoon(env, 0.9, true);
+      return { seen, moon: m.y - m.r * 0.15 };
+    };
+    const eve = ys(new Date(2026, 11, 24, 21, 0, 0));
+    assert.ok(eve.seen.length > 30 * 20, `${W}: Santa is out on Christmas Eve (${eve.seen.length} frames)`);
+    assert.ok(eve.seen.every((y) => Math.abs(y - eve.moon) <= 8.5), `${W}: always across the moon (${Math.min(...eve.seen)}..${Math.max(...eve.seen)} vs ${eve.moon})`);
+    const day = ys(new Date(2026, 11, 21, 12, 0, 0));
+    assert.ok(day.seen.length > 0 && day.seen.some((y) => Math.abs(y - day.moon) > 9), `${W}: any other night he flies at his usual heights`);
+  }
+});
+
+test('Christmas Eve night: when the page is measured again mid-pass, the sleigh glides to the moon (3.9.30)', () => {
+  // just after the page opens the room under the header can measure far too
+  // big, then right: the moon moves up, and Santa, already out, follows it
+  const env = { W: 1280, H: 720, top: 56, room: 292, ground: 692, colors: HOLIDAY_THEMES.christmas.holiday.colors,
+                clock: () => new Date(2026, 11, 24, 20, 56, 0) };
+  const scene = SCENES.christmas(env);
+  let out = 0;
+  for (let f = 0; f < 30 * 4 && !out; f++) { scene.step(1 / 30); if (env.hooks.visitor.pos()) out = f; }
+  assert.ok(out, 'Santa sets out');
+  env.room = 21;
+  for (let f = 0; f < 30 * 4; f++) scene.step(1 / 30);
+  const p = env.hooks.visitor.pos(), m = DECOR.edgeMoon(env, 0.9, true);
+  assert.ok(p && Math.abs(p.y - (m.y - m.r * 0.15)) <= 9, `still out, and across the moon where it is now (${p && p.y} vs ${m.y - m.r * 0.15})`);
+});
+
 test('Mid-Autumn: two days either side of the full moon, worldwide', () => {
   for (const [y, m, d] of [[2026, 9, 25], [2027, 9, 15], [2028, 10, 3]]) {
     const at = (dd) => HOL.holidayFor(local(y, m, dd), 'world', []).themeId;
