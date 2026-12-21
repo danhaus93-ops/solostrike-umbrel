@@ -120,6 +120,11 @@ const CSS = `
 .cs-jets{position:absolute;inset:0;z-index:10;pointer-events:none;overflow:hidden;}
 .cs-jet{position:absolute;left:0;top:0;will-change:transform;backface-visibility:hidden;}
 .cs-evfx{position:absolute;inset:0;z-index:13;pointer-events:none;}
+.cs-snow{position:absolute;inset:0;z-index:12;pointer-events:none;overflow:hidden;}
+.cs-flake{position:absolute;top:-6px;border-radius:50%;background:#fff;will-change:transform;animation:cs-snowfall var(--dur) linear var(--del) infinite;}
+@keyframes cs-snowfall{0%{transform:translate3d(0,0,0);}50%{transform:translate3d(var(--sw),calc(var(--fall) * 0.5),0);}100%{transform:translate3d(calc(var(--sw) * -0.4),var(--fall),0);}}
+.cs-jtrail{position:absolute;pointer-events:none;overflow:visible;filter:blur(0.9px);transform-origin:right center;animation:cs-trail 0.9s ease-in-out infinite alternate;}
+@keyframes cs-trail{from{transform:scaleY(0.82);}to{transform:scaleY(1.18);}}
 .cs-shipwrap{position:absolute;inset:0;z-index:10;pointer-events:none;}
 .cs-ship{position:absolute;left:0;top:0;will-change:transform;}
 .cs-flame{transform-box:fill-box;transform-origin:center top;animation:cs-fl 0.3s ease-in-out infinite alternate;}
@@ -139,6 +144,15 @@ const CSS = `
 .cs-lgnd{display:flex;gap:0.8rem;flex-wrap:wrap;margin-bottom:0.5rem;}
 .cs-lg{display:flex;align-items:center;gap:4px;font-family:var(--fd,inherit);font-size:0.42rem;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-3);}
 .cs-lg i{width:7px;height:7px;border-radius:1px;display:inline-block;}
+.cs-lg i.cs-sw-share{background:#8b9098;}
+.cs-lg i.cs-sw-best{background:var(--amber);}
+/* 3.9.30, the Christmas look: the share bars are candy canes, and your best is
+   gold everywhere in the card (a red best would hide among the canes) */
+.cs-xmas .cs-bar{background-color:#F4EFE6;background-image:linear-gradient(135deg,#E0262F 25%,transparent 25%,transparent 50%,#E0262F 50%,#E0262F 75%,transparent 75%,transparent);background-size:7px 7px;background-position:0 100%;box-shadow:inset -1px 0 0 rgba(0,0,0,0.22);}
+.cs-xmas .cs-bar.cs-best{background:#FFD54A;box-shadow:0 0 8px #FFD54A;}
+.cs-xmas .cs-lg i.cs-sw-share{background-color:#F4EFE6;background-image:linear-gradient(135deg,#E0262F 25%,transparent 25%,transparent 50%,#E0262F 50%,#E0262F 75%,transparent 75%,transparent);background-size:5px 5px;}
+.cs-xmas .cs-lg i.cs-sw-best{background:#FFD54A;}
+.cs-xmas .cs-big,.cs-xmas .cs-kv .v.am{color:#FFD54A;}
 .cs-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
 .cs-kv{display:flex;justify-content:space-between;align-items:center;padding:0.36rem 0.5rem;background:var(--bg-deep);border:1px solid var(--border);border-radius:6px;min-width:0;overflow:hidden;}
 .cs-kv .k{font-family:var(--fd,inherit);font-size:0.44rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);}
@@ -163,6 +177,9 @@ const CSS = `
 .sf-row.first .sf-track i{background:var(--amber);box-shadow:0 0 7px var(--amber);}
 .sf-val{font-family:var(--fm,monospace);font-size:0.6rem;color:var(--text-2);width:54px;text-align:right;font-weight:600;}
 .sf-row.first .sf-val{color:var(--amber);}
+.cs-xmas .sf-track i{background-color:#F4EFE6;background-image:linear-gradient(135deg,#E0262F 25%,transparent 25%,transparent 50%,#E0262F 50%,#E0262F 75%,transparent 75%,transparent);background-size:8px 8px;}
+.cs-xmas .sf-row.first .sf-track i{background:#FFD54A;box-shadow:0 0 7px #FFD54A;}
+.cs-xmas .sf-row.first .sf-rank,.cs-xmas .sf-row.first .sf-val{color:#FFD54A;}
 .sf-pct{font-family:var(--fd,inherit);font-size:0.46rem;color:var(--text-3);width:34px;text-align:right;}
 .cs-flame{transform-origin:22px 48px;animation:cs-flame 0.32s ease-in-out infinite alternate;}
 .cs-flame2{transform-origin:22px 48px;animation:cs-flame2 0.22s ease-in-out infinite alternate;}
@@ -232,7 +249,82 @@ function fmtFiatLocal(v, currency) {
   }
 }
 
-export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fiatPrice, currency, t, GLYPH_SRC }) {
+// The aurora's curtains: the full spectrum, or (3.9.30) the Christmas look's
+// red and green with a touch of gold. Curtains alternate, so the reds and
+// greens stay apart instead of screen-blending into yellow.
+const AURORA_PALETTES = [
+  ['#39FF7A', '#36e0ff', '#ff6bd0', 'transparent'],
+  ['#52ffa0', '#b06bff', 'transparent'],
+  ['#36c9ff', '#ff7ad0', '#9b5cff', 'transparent'],
+  ['#39FF7A', '#ffd24a', '#ff6bd0', 'transparent'],
+];
+// the Christmas look's own colors (holiday-decor's twinkles)
+const XMAS_RED = '#FF3B3B', XMAS_GREEN = '#2BE36B', XMAS_GOLD = '#FFD54A';
+const XMAS_AURORA = [
+  [XMAS_GREEN, '#1FBF5A', 'transparent'],
+  [XMAS_RED, '#D62839', 'transparent'],
+  [XMAS_GREEN, XMAS_GOLD, 'transparent'],
+  ['#FF4D5E', XMAS_RED, 'transparent'],
+];
+function buildAurora(aur, W, xmas) {
+  const palettes = xmas ? XMAS_AURORA : AURORA_PALETTES;
+  // the reds and greens are darker than the spectrum's neons: a little more of them
+  const base = xmas ? 0.5 : 0.40; let html = ''; const N = 9;
+  for (let i = 0; i < N; i++) {
+    const stops = palettes[i % palettes.length];
+    const x = 4 + (W - 8) * (i + 0.5) / N + (Math.random() * 14 - 7);
+    const w = 14 + Math.random() * 22;
+    const o0 = (base * (0.6 + Math.random() * 0.5)).toFixed(2), o1 = (base * (0.95 + Math.random() * 0.4)).toFixed(2);
+    const sx = (Math.random() * 16 - 8).toFixed(0) + 'px', scx = (0.9 + Math.random() * 0.25).toFixed(2);
+    const dur = (7 + Math.random() * 6).toFixed(1), shdur = (3 + Math.random() * 3).toFixed(1);
+    const n = stops.length; let g = 'linear-gradient(to top';
+    stops.forEach((c, j) => { const pos = Math.round(j / (n - 1) * 100); const a = c === 'transparent' ? '' : (j === 0 ? 'cc' : j === 1 ? '99' : '66'); g += ', ' + c + a + ' ' + pos + '%'; });
+    g += ')';
+    html += '<div class="cs-curtain" style="left:' + x.toFixed(0) + 'px;width:' + w.toFixed(0) + 'px;background:' + g + ';--sx:' + sx + ';--scx:' + scx + ';--o0:' + o0 + ';--o1:' + o1 + ';opacity:' + o0 + ';animation:cs-sway ' + dur + 's ease-in-out infinite, cs-shimmer ' + shdur + 's ease-in-out infinite"></div>';
+  }
+  html += xmas
+    ? '<div style="position:absolute;left:0;right:0;top:44%;height:38%;background:radial-gradient(70% 80% at 30% 100%, ' + XMAS_GREEN + '22, transparent 70%),radial-gradient(70% 80% at 72% 100%, ' + XMAS_RED + '1c, transparent 70%);filter:blur(8px)"></div>'
+    : '<div style="position:absolute;left:0;right:0;top:44%;height:38%;background:radial-gradient(120% 80% at 50% 100%, #39FF7A22, transparent 70%);filter:blur(8px)"></div>';
+  aur.innerHTML = html; aur.dataset.built = '1'; aur.dataset.look = xmas ? 'christmas' : '';
+}
+
+// 3.9.30, the Christmas look: snow falling through the card's sky. Nearer
+// flakes are bigger, brighter and faster; each starts part-way down, so the
+// sky is full from the first frame. As the decorations go: half as many when
+// they're Calm, none when they're Lights (nothing falling).
+const SNOW_SHARE = { full: 1, calm: 0.5, lights: 0 };
+function buildSnow(el, W, H, level) {
+  const share = SNOW_SHARE[level] ?? 1;
+  el.dataset.level = level;
+  if (!share) { el.innerHTML = ''; return; }
+  const n = Math.round(Math.min(60, Math.max(18, W / 11)) * share);
+  let html = '';
+  for (let i = 0; i < n; i++) {
+    const d = Math.random();
+    const sz = 1 + d * 2.4, dur = 10 - d * 5 + Math.random() * 1.5;
+    html += '<i class="cs-flake" style="left:' + (Math.random() * W).toFixed(1) + 'px;width:' + sz.toFixed(1) + 'px;height:' + sz.toFixed(1) +
+      'px;opacity:' + (0.4 + d * 0.5).toFixed(2) + ';--dur:' + dur.toFixed(1) + 's;--del:' + (-Math.random() * dur).toFixed(1) +
+      's;--sw:' + (Math.random() * 16 - 8).toFixed(1) + 'px;--fall:' + (H + 12) + 'px' + (sz > 2.8 ? ';filter:blur(0.5px)' : '') + '"></i>';
+  }
+  el.innerHTML = html;
+}
+
+// The F-22 squadron: line abreast, 5 jets.
+const JET_FORM = [
+  { dx: 0, dy: 30, px: 15 }, { dx: 14, dy: 54, px: 16 }, { dx: 30, dy: 42, px: 14 },
+  { dx: 48, dy: 66, px: 15 }, { dx: 64, dy: 50, px: 13 },
+];
+// 3.9.30, the Christmas look: an air-show smoke trail behind each jet, red and
+// green in turn, thin at the nozzle and spreading as it falls behind.
+function jetTrail(px, i) {
+  const fw = px * 1.05, L = Math.round(px * 3.8), h = 9, m = h / 2;
+  return '<svg class="cs-jtrail" viewBox="0 0 ' + L + ' ' + h + '" width="' + L + '" height="' + h + '" style="left:' + (-fw * 0.5 - L).toFixed(1) +
+    'px;top:' + (px / 2 - m).toFixed(1) + 'px"><path d="M' + L + ' ' + (m - 0.9) + ' C' + (L * 0.6).toFixed(1) + ' ' + (m - 1.7) + ' ' + (L * 0.3).toFixed(1) +
+    ' 0.6 0 0 L0 ' + h + ' C' + (L * 0.3).toFixed(1) + ' ' + (h - 0.6) + ' ' + (L * 0.6).toFixed(1) + ' ' + (m + 1.7) + ' ' + L + ' ' + (m + 0.9) +
+    ' Z" fill="url(#cs-jt' + (i % 2) + ')"/></svg>';
+}
+
+export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fiatPrice, currency, t, GLYPH_SRC, xmas }) {
   const tt = typeof t === 'function' ? t : (k) => k;
   const innerRef = useRef(null);
   const vpRef = useRef(null);
@@ -248,6 +340,10 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
   const ascentRef = useRef(0);
   const blockSigRef = useRef(0);
   const flareRef = useRef(null);
+  // xmas: the holiday decorations' level ('full', 'calm', 'lights') while the
+  // Christmas look is on, else false
+  const xmasRef = useRef(!!xmas);
+  xmasRef.current = !!xmas;
 
   const se = worker.shareEvents || {};
   const accepted = se.accepted || 0;
@@ -394,31 +490,9 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
       sky.innerHTML = html; sky.dataset.built = '1';
     }
 
-    // ── full-spectrum aurora curtains into .cs-aurora ──
+    // ── aurora curtains into .cs-aurora (red and green in the Christmas look) ──
     const aur = hist.querySelector('.cs-aurora');
-    if (aur && !aur.dataset.built) {
-      const palettes = [
-        ['#39FF7A', '#36e0ff', '#ff6bd0', 'transparent'],
-        ['#52ffa0', '#b06bff', 'transparent'],
-        ['#36c9ff', '#ff7ad0', '#9b5cff', 'transparent'],
-        ['#39FF7A', '#ffd24a', '#ff6bd0', 'transparent'],
-      ];
-      const base = 0.40; let html = ''; const N = 9;
-      for (let i = 0; i < N; i++) {
-        const stops = palettes[i % palettes.length];
-        const x = 4 + (W - 8) * (i + 0.5) / N + (Math.random() * 14 - 7);
-        const w = 14 + Math.random() * 22;
-        const o0 = (base * (0.6 + Math.random() * 0.5)).toFixed(2), o1 = (base * (0.95 + Math.random() * 0.4)).toFixed(2);
-        const sx = (Math.random() * 16 - 8).toFixed(0) + 'px', scx = (0.9 + Math.random() * 0.25).toFixed(2);
-        const dur = (7 + Math.random() * 6).toFixed(1), shdur = (3 + Math.random() * 3).toFixed(1);
-        const n = stops.length; let g = 'linear-gradient(to top';
-        stops.forEach((c, j) => { const pos = Math.round(j / (n - 1) * 100); const a = c === 'transparent' ? '' : (j === 0 ? 'cc' : j === 1 ? '99' : '66'); g += ', ' + c + a + ' ' + pos + '%'; });
-        g += ')';
-        html += '<div class="cs-curtain" style="left:' + x.toFixed(0) + 'px;width:' + w.toFixed(0) + 'px;background:' + g + ';--sx:' + sx + ';--scx:' + scx + ';--o0:' + o0 + ';--o1:' + o1 + ';opacity:' + o0 + ';animation:cs-sway ' + dur + 's ease-in-out infinite, cs-shimmer ' + shdur + 's ease-in-out infinite"></div>';
-      }
-      html += '<div style="position:absolute;left:0;right:0;top:44%;height:38%;background:radial-gradient(120% 80% at 50% 100%, #39FF7A22, transparent 70%);filter:blur(8px)"></div>';
-      aur.innerHTML = html; aur.dataset.built = '1';
-    }
+    if (aur && !aur.dataset.built) buildAurora(aur, W, xmasRef.current);
 
     // ── satellite (emoji on Apple, SVG twin elsewhere) ──
     const satEl = hist.querySelector('.cs-sat');
@@ -460,10 +534,7 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
     };
 
     // ── F-22 squadron (line abreast, 5 jets) flying L→R, in front of moon ──
-    const FORM = [
-      { dx: 0, dy: 30, px: 15 }, { dx: 14, dy: 54, px: 16 }, { dx: 30, dy: 42, px: 14 },
-      { dx: 48, dy: 66, px: 15 }, { dx: 64, dy: 50, px: 13 },
-    ];
+    const FORM = JET_FORM;
     const JET_SPEED = 2.8;
     const jetEls = [];
     if (jetsEl && !jetsEl.dataset.built) {
@@ -471,6 +542,8 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
       jetsEl.insertAdjacentHTML('beforeend',
         '<svg width="0" height="0" style="position:absolute"><defs>' +
         '<symbol id="cs-f22" viewBox="' + F22_VB + '">' + F22_SYMBOL + '</symbol>' +
+        '<linearGradient id="cs-jt0" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="' + XMAS_RED + '" stop-opacity=".9"/><stop offset=".5" stop-color="' + XMAS_RED + '" stop-opacity=".45"/><stop offset="1" stop-color="' + XMAS_RED + '" stop-opacity="0"/></linearGradient>' +
+        '<linearGradient id="cs-jt1" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="' + XMAS_GREEN + '" stop-opacity=".9"/><stop offset=".5" stop-color="' + XMAS_GREEN + '" stop-opacity=".45"/><stop offset="1" stop-color="' + XMAS_GREEN + '" stop-opacity="0"/></linearGradient>' +
         '<linearGradient id="cs-jflame" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#FFF6D8"/><stop offset=".3" stop-color="#FFC04A"/><stop offset=".7" stop-color="#FF6A1E"/><stop offset="1" stop-color="#FF6A1E" stop-opacity="0"/></linearGradient>' +
         '</defs></svg>');
       FORM.forEach((j) => {
@@ -593,6 +666,30 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
     return () => { cancelAnimationFrame(raf); flareRef.current = null; };
   }, []);
 
+  // ── 3.9.30, the Christmas look (the holiday decorations' Christmas): snow,
+  //    red-and-green aurora and smoke trails. Santa stays in the decorations'
+  //    own sky; the shuttle keeps flying the difficulty line. Built, and taken
+  //    down, as the look comes and goes. ──
+  useEffect(() => {
+    const hist = histRef.current, jetsEl = jetsRef.current;
+    if (!hist) return;
+    const W = hist.clientWidth || 320, H = hist.clientHeight || 140;
+    const aur = hist.querySelector('.cs-aurora');
+    if (aur && aur.dataset.built && (aur.dataset.look === 'christmas') !== !!xmas) buildAurora(aur, W, !!xmas);
+    const snow = hist.querySelector('.cs-snow');
+    if (snow) {
+      const level = xmas ? (typeof xmas === 'string' ? xmas : 'full') : '';
+      if (level && snow.dataset.level !== level) buildSnow(snow, W, H, level);
+      else if (!level && snow.dataset.level) { snow.innerHTML = ''; delete snow.dataset.level; }
+    }
+    if (jetsEl) jetsEl.querySelectorAll('.cs-jet').forEach((el, i) => {
+      const box = el.firstElementChild, tr = box && box.querySelector('.cs-jtrail');
+      if (!box || !JET_FORM[i]) return;
+      if (xmas && !tr) box.insertAdjacentHTML('afterbegin', jetTrail(JET_FORM[i].px, i));
+      else if (!xmas && tr) tr.remove();
+    });
+  }, [xmas]);
+
   // v2.2.0 worker-name fix: long bc1q… users blew out the grid column (grid
   // items default min-width:auto). Middle-truncate so the address head and
   // .SUFFIX both stay visible; full string on long-press via title.
@@ -600,7 +697,7 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
   const wShort = wFull.length > 22 ? wFull.slice(0, 9) + '…' + wFull.slice(-9) : wFull;
 
   return (
-    <div className="cs-card">
+    <div className={'cs-card' + (xmas ? ' cs-xmas' : '')}>
       <div className="cs-main">
         <div className="cs-head">
           {GLYPH_SRC ? <img className="cs-glyph" src={GLYPH_SRC} alt="" /> : null}
@@ -627,13 +724,14 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
           <div className="cs-shipwrap"><div className="cs-ship" ref={shipRef} /></div>
           <div className="cs-moon"><img src={MOON_SRC} alt={tt('network difficulty')} /></div>
           <div className="cs-sat" aria-hidden="true" />
+          <div className="cs-snow" aria-hidden="true" />
           <div className="cs-evfx" ref={evfxRef} />
           <div className="cs-vp" ref={vpRef}><div className="cs-inner" ref={innerRef} /></div>
         </div>
 
         <div className="cs-lgnd">
-          <span className="cs-lg"><i style={{ background: '#8b9098' }} />{tt('share difficulty')}</span>
-          <span className="cs-lg"><i style={{ background: 'var(--amber)' }} />{tt('best · close to reward')}</span>
+          <span className="cs-lg"><i className="cs-sw-share" />{tt('share difficulty')}</span>
+          <span className="cs-lg"><i className="cs-sw-best" />{tt('best · close to reward')}</span>
           <span className="cs-lg"><i style={{ background: 'linear-gradient(90deg, transparent, #cfd4da)', height: 3, width: 11, borderRadius: 2 }} />{tt('network difficulty')}</span>
         </div>
       </div>
@@ -688,7 +786,7 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
 // Wrapper: renders a Strike Force card for every online rented/Braiins worker,
 // newest-best first. Returns null (renders nothing) when none are active, so it
 // naturally disappears from the top of the card list when no rental is hashing.
-export function StrikeForceCards({ workers, network, blockReward, fiatPrice, currency, t, GLYPH_SRC }) {
+export function StrikeForceCards({ workers, network, blockReward, fiatPrice, currency, t, GLYPH_SRC, xmas }) {
   const list = Array.isArray(workers) ? workers : [];
   // Σ live hashrate of the whole fleet → denominator for "Pool share".
   const poolHashrate = list.reduce((s, w) => s + ((w && w.hashrate) || 0), 0);
@@ -702,7 +800,7 @@ export function StrikeForceCards({ workers, network, blockReward, fiatPrice, cur
     <>
       <style>{CSS}</style>
       {rented.map((w) => (
-        <StrikeForceCard key={w.name} worker={w} network={network} blockReward={blockReward} poolHashrate={poolHashrate} fiatPrice={fiatPrice} currency={currency} t={t} GLYPH_SRC={GLYPH_SRC} />
+        <StrikeForceCard key={w.name} worker={w} network={network} blockReward={blockReward} poolHashrate={poolHashrate} fiatPrice={fiatPrice} currency={currency} t={t} GLYPH_SRC={GLYPH_SRC} xmas={xmas || false} />
       ))}
     </>
   );

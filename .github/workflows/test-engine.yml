@@ -239,3 +239,9 @@ jobs:
       # both of the look's colours, and the painted presents the pickaxe strikes
       - name: The Hunt card's holiday look, in Chrome
         run: python3 tests/ui/test_holiday_hunt_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
+      # 3.9.30: the Strike Force card in the Christmas look: snow, red-and-green
+      # aurora and jet trails, candy-cane bars and a gold best; following the
+      # holiday decorations (Static Mode, Lights, Calm), and unchanged in any
+      # other look
+      - name: Strike Force's Christmas look, in Chrome
+        run: python3 tests/ui/test_strike_force_xmas_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
