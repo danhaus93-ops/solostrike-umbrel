@@ -127,3 +127,18 @@ test('in every look, Anomaly is plainly not Normal and not Offline (Cash and Mat
 test('a look that kept its accent as Anomaly keeps it (Classic is unchanged)', () => {
   assert.equal(resolve(SV_COLORS.anomaly, root), root.amber);
 });
+
+// 3.9.29: the wide-screen pages draw their own Strike Velocity, and 3.9.27
+// fixed only the phone's: there one burst still flattened every other bar, and
+// Anomaly was still the look's accent (Gavin's Christmas clip, 2026-12-21).
+// Both now draw from strike-velocity.js; the browser test checks the bars.
+test('the wide-screen chart uses the same scale and colors as the phone chart', () => {
+  const desk = fs.readFileSync(path.join(APP, 'ui', 'src', 'components', 'DesktopPages.jsx'), 'utf8');
+  assert.match(desk, /import \{ svScale, svKind, SV_COLORS \} from '\.\.\/strike-velocity\.js';/);
+  assert.doesNotMatch(desk, /spsMax/, 'no bar is scaled to the tallest one any more');
+  assert.match(desk, /const svSc=svScale\(spsHist\.map/);
+  assert.match(desk, /const svColor=v=>SV_COLORS\[svKind\(v,svMedian\)\];/);
+  for (const kind of ['normal', 'anomaly', 'offline'])
+    assert.match(desk, new RegExp(`<b data-kind="${kind}" style=\\{\\{background:SV_COLORS\\.${kind}\\}\\}/>`), `the legend's ${kind} dot`);
+  assert.doesNotMatch(desk.slice(desk.indexOf('className="sv-leg"')).split('</div>')[0], /var\(--amber\)/);
+});

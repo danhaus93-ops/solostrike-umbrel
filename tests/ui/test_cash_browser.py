@@ -11,7 +11,9 @@ What it checks, on a phone-sized window against a stand-in API:
     with the error box in its place (3.9.11)
   - Strike Velocity (3.9.27): an hour of ~30 shares a minute with one burst of
     1350 (miners reconnecting): the usual bars keep their height, the burst is
-    capped at the top; Normal, Anomaly and Offline are three different colors
+    capped at the top; Normal, Anomaly and Offline are three different colors;
+    and the same on the wide-screen pages, which draw their own chart (3.9.29)
+  - the Firepower chart's fill on a phone: the wide-screen one (3.9.29)
   - Settings: a Pool tab and no Themes tab; Main asks for a Bitcoin Cash
     address and has no currency; Privacy lists no mempool.space services
   - the Pool tab: reads the difficulty range and saves it; shows SV2 and saves
@@ -228,6 +230,16 @@ def main():
         print('Strike Velocity')
         run(strike_velocity)
 
+        # ── 3.9.29: the Firepower chart's fill, the wide-screen one ─────────
+        def firepower_fill():
+            stops = page.evaluate("""() => [...document.querySelectorAll('[id=hrG] stop')].map(s =>
+                [s.getAttribute('offset'), getComputedStyle(s).stopColor, parseFloat(s.getAttribute('stop-opacity'))])""")
+            check("the phone's Firepower fill is the wide-screen one: 55% under the line, fading to nothing",
+                  [x[2] for x in stops] == [0.55, 0.34, 0.015], stops)
+            check("in the look's own colors, none black", stops and all(x[1] not in ('rgb(0, 0, 0)', '') for x in stops), stops)
+        print('the Firepower fill')
+        run(firepower_fill)
+
         # ── 3.9.21: Closest Strike, at the bottom of the Firepower card ─────
         def closest_strike():
             fp = page.locator('.ss-carousel > *').first
@@ -353,6 +365,28 @@ def main():
                 cs = dp.locator('[data-closest-strike]')
                 check('the Luck page has Closest Strike (in the retarget panel\'s place)', cs.count() == 1 and
                       cs.locator('[data-closest-best]').inner_text().strip() == '306K', cs.count())
+                # 3.9.29: the wide-screen Strike Velocity, on the phone chart's scale and colors
+                dp.wait_for_selector('.sv-hist i', state='attached', timeout=15000)
+                bars = dp.evaluate("""() => [...document.querySelectorAll('.sv-hist i')].map(b => ({
+                    h: parseFloat(b.style.height), capped: b.classList.contains('cap'), kind: b.dataset.kind,
+                    bg: getComputedStyle(b).backgroundColor, title: b.title }))""")
+                check('the desktop pages: an hour of Strike Velocity bars', len(bars) >= 50, len(bars))
+                capped = [b for b in bars if b['capped']]
+                usual = [b for b in bars if not b['capped']]
+                check('the desktop pages: the burst is the one bar capped at the top', len(capped) == 1 and capped[0]['h'] == 100,
+                      [(b['h'], b['title']) for b in capped])
+                check('and its tooltip still gives its rate', capped and '22.5/s' in capped[0]['title']
+                      and 'above the scale' in capped[0]['title'], capped[:1])
+                check('the desktop pages: the usual bars keep their height, none flat along the bottom',
+                      min((b['h'] for b in usual), default=0) > 20, sorted(b['h'] for b in usual)[:5])
+                dots = dp.evaluate("""() => Object.fromEntries([...document.querySelectorAll('.sv-leg b[data-kind]')].map(d =>
+                    [d.dataset.kind, getComputedStyle(d).backgroundColor]))""")
+                check("the desktop legend: Cash's Anomaly gold, Normal green, Offline a third color",
+                      dots.get('anomaly') == 'rgb(252, 211, 77)' and dots.get('normal') == 'rgb(52, 211, 153)'
+                      and len(set(dots.values())) == 3, dots)
+                check('the desktop burst in the Anomaly color, the usual bars in Normal', capped and
+                      capped[0]['kind'] == 'anomaly' and capped[0]['bg'] == dots.get('anomaly')
+                      and all(b['bg'] == dots.get('normal') for b in usual), {b['bg'] for b in bars})
             finally:
                 dctx.close()
         print('desktop pages')

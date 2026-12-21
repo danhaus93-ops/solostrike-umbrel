@@ -46,6 +46,7 @@ import { isRentalWorker } from './rental.js';
 import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
 import { svScale, svKind, SV_COLORS } from './strike-velocity.js';
+import { FP_FILL_STOPS } from './firepower-fill.js';
 import { blockAlertFor, blockFeedRows, linkableHash, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
 import { platformName, platformSplit } from './platformBadge.js';
@@ -492,7 +493,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.28'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.29'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2897,9 +2898,9 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
         <ResponsiveContainer width="100%" height={chartHeight}>
           <AreaChart data={data} margin={{top:18, right:22, left:8, bottom:4}}>
             <defs>
+              {/* 3.9.29: the wide-screen chart's fill (firepower-fill.js) */}
               <linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--amber)" stopOpacity={0.28}/>
-                <stop offset="95%" stopColor="var(--amber)" stopOpacity={0.02}/>
+                {FP_FILL_STOPS.map(s => <stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity}/>)}
               </linearGradient>
             </defs>
             <XAxis hide dataKey="ts"/>

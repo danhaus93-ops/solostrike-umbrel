@@ -19,6 +19,8 @@
 
 import { LS_PORTS, SHOWN_VERSION, Sv2Tag } from '../App';
 import { IS_CASH } from '../coin.js';
+import { svScale, svKind, SV_COLORS } from '../strike-velocity.js';
+import { FP_FILL_STOPS } from '../firepower-fill.js';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { makeTT } from '../i18n.js';
 import { lsCopyOrShow } from '../clipboard.js';
@@ -684,7 +686,11 @@ export default function DesktopPages({
   const SV_MAX_BARS=140;
   const svBucket=spsWindowed.length>SV_MAX_BARS?Math.ceil(spsWindowed.length/SV_MAX_BARS):1;
   const spsHist=svBucket<=1?spsWindowed:(()=>{const out=[];for(let i=0;i<spsWindowed.length;i+=svBucket){const sl=spsWindowed.slice(i,i+svBucket);out.push({ts:sl[Math.floor(sl.length/2)].ts,sps:sl.reduce((s,p)=>s+(p.sps||0),0)/sl.length});}return out;})();
-  const spsMax=Math.max(...spsHist.map(p=>p.sps||0),1);
+  // 3.9.29: the phone chart's scale (strike-velocity.js, 3.9.27). This chart
+  // still scaled to its tallest bar, so one burst of easy shares (miners
+  // reconnecting) laid every other minute flat along the bottom; the burst
+  // now reaches the top with a bright cap, and its tooltip gives its rate.
+  const svSc=svScale(spsHist.map(p=>p.sps||0));
   // v1.12.x: match production mobile SV readouts — median (for coloring +
   // footer), per-bar anomaly color, and "each bar = N min".
   const svSorted=spsHist.map(p=>p.sps||0).filter(v=>v>0).sort((a,b)=>a-b);
@@ -692,7 +698,9 @@ export default function DesktopPages({
   // v1.11.65: derive minutes-per-bar from the real windowed timespan (was a
   // hardcoded {1H:1,6H:4,24H:11} that no longer matches the downsampled buckets).
   const svBarMin=(()=>{if(spsWindowed.length<2)return 1;const span=(spsWindowed[spsWindowed.length-1].ts-spsWindowed[0].ts)/60000;return Math.max(1,Math.round(span/Math.max(1,spsHist.length)));})();
-  const svColor=v=>{ if(v<=0)return 'var(--red)'; if(svMedian<=0)return 'var(--amber)'; if(v>svMedian*1.5||v<svMedian*0.5)return 'var(--amber)'; return 'var(--green)'; };
+  // 3.9.29: the phone chart's colors. Anomaly was the look's accent, the very
+  // green of a normal bar in Cash and close to Offline's red in Christmas.
+  const svColor=v=>SV_COLORS[svKind(v,svMedian)];
   const svFmt=v=>v>0?(v>=1?v.toFixed(1)+'/s':(v*60).toFixed(1)+'/m'):'—';
 
   // share stats
@@ -738,7 +746,7 @@ export default function DesktopPages({
                   <div className="zlabel zlabel-row">{tt('Firepower')} — {fpTrend==='live'?'Live':fpTrend.toUpperCase()}<div className="fp-seg">{['live','1M','5M','15M','1H','6H','24H','7D'].map(r=><span key={r} className={fpTrend===r?'on':''} onClick={()=>setFpTrend(r)}>{r==='live'?'LIVE':r}</span>)}</div></div>
                   <div className="fp">
                     <div className="fp-top"><span className="fp-num goldnum">{fmtTH(fpAvg)}<span className="unit" style={{fontSize:'.5em'}}> TH/s</span></span><span className="fp-peak">PEAK {fmtTH(peak)} · LIVE {liveW}/{totW}</span></div>
-                    <div className="fp-chart"><svg key={`fp-${fpTrend}`} viewBox="0 0 400 70" preserveAspectRatio="none">{fp&&<><defs><linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--amber-hot)" stopOpacity="0.55"/><stop offset="35%" stopColor="var(--amber)" stopOpacity="0.34"/><stop offset="100%" stopColor="var(--amber)" stopOpacity="0.015"/></linearGradient></defs><path d={fp.fill} fill="url(#hrG)" style={{transition:'none'}}/><path d={fp.ln} fill="none" stroke="var(--amber)" strokeWidth="1.5" strokeOpacity="0.9" style={{transition:'none'}}/></>}</svg></div>
+                    <div className="fp-chart"><svg key={`fp-${fpTrend}`} viewBox="0 0 400 70" preserveAspectRatio="none">{fp&&<><defs><linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1">{FP_FILL_STOPS.map(s=><stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity}/>)}</linearGradient></defs><path d={fp.fill} fill="url(#hrG)" style={{transition:'none'}}/><path d={fp.ln} fill="none" stroke="var(--amber)" strokeWidth="1.5" strokeOpacity="0.9" style={{transition:'none'}}/></>}</svg></div>
                   </div>
                 </div>
                 {/* v2.1.0 Strike Force: during an active rental this card takes
@@ -757,8 +765,8 @@ export default function DesktopPages({
                     <div className="sv-top"><span className="sv-num">{sps>=1000?(sps/1000).toFixed(2)+'k':sps.toFixed(1)}<span className="unit" style={{fontSize:'.42em'}}> shares/s</span></span><div className="sv-rng">{['1H','6H','24H'].map(r=><span key={r} className={svRange===r?'on':''} onClick={()=>setSvRange(r)}>{r}</span>)}</div></div>
                     {spsHist.length===0
                       ? <div className="sv-empty">{cur>0?'COLLECTING SAMPLES…':_tt('NO MINERS')}</div>
-                      : <div className="sv-hist">{spsHist.map((p,i)=><i key={i} title={svFmt(p.sps||0)} style={{height:`${Math.max(3,((p.sps||0)/spsMax)*100)}%`,background:svColor(p.sps||0)}}/>)}</div>}
-                    <div className="sv-leg"><span>each bar = {svBarMin} min</span><span><b style={{background:'var(--green)'}}/>{_tt('normal')}</span><span><b style={{background:'var(--amber)'}}/>{_tt('anomaly')}</span><span><b style={{background:'var(--red)'}}/>{_tt('offline')}</span><span className="sv-median">median ≈ {svFmt(svMedian)}</span></div>
+                      : <div className="sv-hist">{spsHist.map((p,i)=>{const v=p.sps||0,cap=v>svSc.top;return <i key={i} className={cap?'cap':undefined} data-kind={svKind(v,svMedian)} title={svFmt(v)+(cap?' · above the scale':'')} style={{height:`${cap?100:Math.max(3,(v/svSc.yMax)*100)}%`,background:svColor(v),...(cap?{boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)'}:null)}}/>;})}</div>}
+                    <div className="sv-leg"><span>each bar = {svBarMin} min</span><span><b data-kind="normal" style={{background:SV_COLORS.normal}}/>{_tt('normal')}</span><span><b data-kind="anomaly" style={{background:SV_COLORS.anomaly}}/>{_tt('anomaly')}</span><span><b data-kind="offline" style={{background:SV_COLORS.offline}}/>{_tt('offline')}</span><span className="sv-median">median ≈ {svFmt(svMedian)}</span></div>
                   </div>
                 </div>
                 )}

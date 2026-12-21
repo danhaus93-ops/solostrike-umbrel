@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.28"
+version: "3.9.29"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.29 — The same charts on every screen
+
+
+  📊 Strike Velocity's 3.9.27 fix reaches wide screens (a computer or a tablet). 3.9.27 fixed only the phone layout, and the wide-screen pages draw their own chart, so one burst could still flatten every other bar there, and Anomaly still wore the look's accent. Now both layouts scale to your usual bars, cap a burst with a white top, and give Anomaly its own color.
+
+
+  🔥 The Firepower chart on a phone gets the wide-screen chart's fill under its line. The phone's own fill was so faint it all but disappeared on the busier looks, the holiday ones above all.
+
+
   v3.9.28 — Pulse shows big pools in full
 
 
