@@ -251,3 +251,8 @@ jobs:
       # other look
       - name: Strike Force's Christmas look, in Chrome
         run: python3 tests/ui/test_strike_force_xmas_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
+      # 3.9.30: Strike Force fits its slot on wide screens: Top Strikes under
+      # the chart on laptop screens (it was cut off at 1366x768), under the
+      # ledger on bigger ones, where the chart takes the slot's height
+      - name: Strike Force on wide screens, in Chrome
+        run: python3 tests/ui/test_strike_force_fit_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"

@@ -762,23 +762,28 @@ export function StrikeForceCard({ worker, network, blockReward, poolHashrate, fi
         </div>
         <div className="sf-odds"><span className="k">{tt('Session odds · accumulated')}</span><span className="v">{fmtOneIn(sessP)} <small>{tt('so far')}</small></span></div>
         <div className="sf-odds"><span className="k">{tt('EV of work delivered')}</span><span className="v ev">{evSats > 0 ? '≈ ' + Math.round(evSats).toLocaleString() + ' sats' : '—'} {evFiatStr ? <small>({evFiatStr})</small> : null}</span></div>
-
-        {topStrikes.length > 0 && (
-          <>
-            <div className="sf-divider"><i /><span>{tt('top strikes · session')}</span><i /></div>
-            <div className="sf-top">
-              {topStrikes.map((s, i) => (
-                <div key={i} className={'sf-row' + (i === 0 ? ' first' : '')}>
-                  <span className="sf-rank">#{i + 1}</span>
-                  <span className="sf-track"><i style={{ width: s.pct.toFixed(1) + '%' }} /></span>
-                  <span className="sf-val">{fmtDiff(s.d)}</span>
-                  <span className="sf-pct">{Math.round(s.pct)}%</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
       </div>
+
+      {/* 3.9.30: Top Strikes, after the ledger rather than inside it. On a
+          phone it reads the same (it follows the ledger); on a wide screen the
+          desktop layout puts it under the ledger where the slot is tall enough
+          and under the chart where it isn't (DesktopPages: it was cut off on
+          1366×768 and smaller laptop screens) */}
+      {topStrikes.length > 0 && (
+        <div className="sf-topwrap">
+          <div className="sf-divider"><i /><span>{tt('top strikes · session')}</span><i /></div>
+          <div className="sf-top">
+            {topStrikes.map((s, i) => (
+              <div key={i} className={'sf-row' + (i === 0 ? ' first' : '')}>
+                <span className="sf-rank">#{i + 1}</span>
+                <span className="sf-track"><i style={{ width: s.pct.toFixed(1) + '%' }} /></span>
+                <span className="sf-val">{fmtDiff(s.d)}</span>
+                <span className="sf-pct">{Math.round(s.pct)}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -221,6 +221,26 @@ const CSS = `
 .ssdesk .live-left .cs-slot::-webkit-scrollbar{width:5px}
 .ssdesk .live-left .cs-slot::-webkit-scrollbar-thumb{background:var(--hair);border-radius:3px}
 .ssdesk .live-left .cs-slot .cs-card{margin-bottom:0;min-height:100%}
+/* 3.9.30: Top Strikes (its own block after the ledger) goes under the ledger
+   where the slot is tall enough, and under the chart where it isn't: on
+   1366x768 and smaller laptop screens the ledger ran past the slot and Top
+   Strikes was cut off. The slot is a size container, so this follows the
+   slot's own height, whatever the screen and the bands around it. Where the
+   slot is taller than the card, the chart takes the rest of the height (it
+   stopped at the ledger's, and left the slot's bottom empty on big screens).
+   */
+.ssdesk .live-left .cs-slot{container:sfslot/size}
+.ssdesk .live-left .cs-slot .cs-card{grid-template-rows:auto 1fr;row-gap:0;align-content:stretch}
+.ssdesk .live-left .cs-slot .cs-main{grid-column:1;grid-row:1/span 2}
+.ssdesk .live-left .cs-slot .cs-ledger{grid-column:2;grid-row:1}
+.ssdesk .live-left .cs-slot .sf-topwrap{grid-column:2;grid-row:2;min-width:0;align-self:start}
+@container sfslot (max-height:372px){
+  .ssdesk .live-left .cs-slot .cs-card{grid-template-rows:1fr auto}
+  .ssdesk .live-left .cs-slot .cs-main{grid-row:1}
+  .ssdesk .live-left .cs-slot .cs-ledger{grid-row:1/span 2}
+  .ssdesk .live-left .cs-slot .sf-topwrap{grid-column:1;grid-row:2}
+  .ssdesk .live-left .cs-slot .sf-topwrap .sf-divider{margin-top:0.05rem}
+}
 .ssdesk .b-field{grid-template-columns:1fr 1fr;min-height:0;overflow:hidden}
 .ssdesk .b-charts{grid-template-columns:1fr 1fr;min-height:0;overflow:hidden}
 .ssdesk .b-feat{grid-template-columns:218px 320px 1fr;min-height:0;overflow:hidden}
