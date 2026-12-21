@@ -15,6 +15,7 @@
 //   waitMs   the most to wait (default 10000)
 //   apiDir   another copy of the API to run (to check an older version);
 //            default this repository's
+//   hashrate the pool's hashrate in H/s (default 1.2e12; 3.9.28)
 'use strict';
 
 const path = require('path');
@@ -27,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const { startNetworkStats } = require(path.join(API, 'src', 'network-stats.js'));
   const state = {
     workers: [{ name: 'bitaxe', status: 'online' }],
-    hashrate: { current: 1.2e12 },
+    hashrate: { current: sc.hashrate || 1.2e12 },
     blocks: [], network: {}, shares: {},
   };
   const cfg = { networkStatsEnabled: false, privateMode: false, pulseTorEnabled: false, privacy: { registry: false } };
@@ -47,7 +48,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     connected,
     pools: state.networkStats.pools,
     platforms: state.networkStats.platforms,
-    peers: (state.networkStats.peers || []).map((p) => ({ isOwn: p.isOwn, os: p.os, workers: p.workers, version: p.version })),
+    hashrate: state.networkStats.hashrate,
+    peers: (state.networkStats.peers || []).map((p) => ({ isOwn: p.isOwn, os: p.os, workers: p.workers, version: p.version,
+      hashrate: p.hashrate })),
   }));
   process.exit(0);
 })().catch((e) => { console.log(JSON.stringify({ error: e.stack || String(e) })); process.exit(1); });

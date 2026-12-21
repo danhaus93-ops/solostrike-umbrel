@@ -101,7 +101,8 @@ API = {
     '/api/config': {'payoutAddress': 'bc1qexampleexampleexampleexampleexample0'},
 }
 # This browser has paired and finished setup, so the dashboard itself shows.
-INIT = ("localStorage.setItem('ss_wizard_completed_v1','true');"
+INIT = ("localStorage.setItem('ls_news_seen_v1','all');"  # 3.9.28: news shows on every install; it has its own test
+        "localStorage.setItem('ss_wizard_completed_v1','true');"
         "localStorage.setItem('ss_lang_v1','en');localStorage.setItem('ss_api_key_v1','test-key');")
 
 failures = []

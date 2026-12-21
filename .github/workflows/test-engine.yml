@@ -150,11 +150,24 @@ jobs:
       # miner read records (NerdMiner-family firmware has no API). 3.9.5: the
       # OS each Pulse broadcast names, between two installs over a relay on
       # the runner, and broadcasts that always fit what peers accept.
-      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS
+      # 3.9.28: Pulse past 10 PH/s. Releases before it must still count a pool
+      # past 10 PH/s, at 10 PH/s: 3.9.27 (the last before) and 3.9.3 (in the
+      # Umbrel App Store), each at its release's commit.
+      - name: The API of 3.9.27 and 3.9.3, for the Pulse check against older versions
+        run: |
+          for v in 3.9.27:ab9ad571e1ebc4d834adb99964305925d579b85b 3.9.3:e5ce3dc64d7a45033f4b85ceac779072314c7b10; do
+            git fetch --no-tags --depth=1 origin "${v#*:}"
+            mkdir -p "$RUNNER_TEMP/prev-${v%%:*}"
+            git archive FETCH_HEAD danhaus93-solostrike/api | tar -x -C "$RUNNER_TEMP/prev-${v%%:*}"
+          done
+          echo "PULSE_PREV_API=$RUNNER_TEMP/prev-3.9.27/danhaus93-solostrike/api" >> "$GITHUB_ENV"
+          echo "PULSE_PREV_API_APP_STORE=$RUNNER_TEMP/prev-3.9.3/danhaus93-solostrike/api" >> "$GITHUB_ENV"
+      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS, Pulse past 10 PH/s
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
-          node --test ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js
+          PULSE_PREV_API="$PULSE_PREV_API_APP_STORE" node --test --test-name-pattern="before 3.9.28" ../../tests/api/test_pulse_hashrate.js
+          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js
       # 3.9.24: the real API stopped and started again, the way every update
       # does: its saved history, Near Strikes, Pulse records and hashrate
       # charts, a block found while it was stopped, Reset share stats, a save

@@ -18,11 +18,12 @@ test('every item has a unique id, a title and its paragraphs', () => {
   }
 });
 
-test('a community install of each app gets its own app\'s store news, an App Store install none of it', () => {
-  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12']);
-  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12']);
-  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: undefined, seen: [] })), []);
-  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'official', seen: [] })), []);
+test('a community install of each app gets its own app\'s store news, an App Store install only the news for everyone', () => {
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'pulse-full-hashrate-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12']);
+  // 3.9.28: Pulse past 10 PH/s is news for every install
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: undefined, seen: [] })), ['pulse-full-hashrate-2026-12']);
+  assert.deepEqual(ids(pendingNews({ coin: 'bch', store: 'official', seen: [] })), ['pulse-full-hashrate-2026-12']);
 });
 
 test('items for everyone, or for one coin or store', () => {
@@ -37,9 +38,9 @@ test('closed on this device: not shown again; a new item still is', () => {
   assert.deepEqual(readSeen(store), []);
   markSeen(['app-store-btc-2026-12'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12']);
-  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store) })), []);
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['pulse-full-hashrate-2026-12']);
   const items = [...NEWS, { id: 'next', title: 't', lines: ['x'] }];
-  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['next']);
+  assert.deepEqual(ids(pendingNews({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['pulse-full-hashrate-2026-12', 'next']);
   markSeen(['next'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12', 'next']);
 });

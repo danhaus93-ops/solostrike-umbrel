@@ -284,6 +284,11 @@ const PUBKEY_HISTORY_TTL_MS   = 30 * 60 * 1000;     // forget pubkeys we haven't
 
 // Hard ceilings — anything above these is plainly bogus
 const MAX_HASHRATE_HPS  = 10e15;                    // 10 PH/s
+// 3.9.28: the ceiling for a pool's full hashrate (hashrateFull, censusHashrate).
+// 10 PH/s was "impossible for a home pool" until hashrate rentals: a solo pool
+// with a Braiins rental ran 22.8 PH/s (Gavin, Cash Dev, 2026-12-20) and showed
+// as 10 PH/s. 1 EH/s still turns away a plainly bogus figure.
+const MAX_HASHRATE_FULL_HPS = 1e18;                 // 1 EH/s
 const MAX_WORKERS       = 1000;
 const MAX_BLOCKS        = 1e6;                       // sanity cap
 const MAX_VERSION_LEN   = 16;                        // version strings are short
@@ -450,6 +455,16 @@ function validateAndExtractEvent(ev, ourPubkey) {
   if (!Number.isFinite(hashrate) || hashrate < 0 || hashrate > MAX_HASHRATE_HPS) {
     return { ok: false, reason: 'hashrate-range' };
   }
+  // 3.9.28: a pool past the 10 PH/s ceiling states the ceiling in `hashrate`,
+  // for versions through 3.9.27, and its full hashrate in `hashrateFull`
+  // (censusHashrate). It's read only from a broadcast that stated the ceiling
+  // itself, and only at or above it, up to MAX_HASHRATE_FULL_HPS; any other
+  // value leaves the pool at the hashrate it stated.
+  let fullHashrate = hashrate;
+  if (hashrate === MAX_HASHRATE_HPS && (typeof data.hashrateFull === 'number' || typeof data.hashrateFull === 'string')) {
+    const f = Number(data.hashrateFull);
+    if (Number.isFinite(f) && f >= MAX_HASHRATE_HPS && f <= MAX_HASHRATE_FULL_HPS) fullHashrate = Math.round(f);
+  }
   const workers = Number(data.workers);
   if (!Number.isFinite(workers) || workers < 0 || workers > MAX_WORKERS) {
     return { ok: false, reason: 'workers-range' };
@@ -569,7 +584,7 @@ function validateAndExtractEvent(ev, ourPubkey) {
     ok: true,
     pubkey: ev.pubkey,
     created_at: ev.created_at,
-    payload: { hashrate, workers, blocks, version: version || 'unknown', loc, rf, lastStrike, firstSeen, benchmarks, bd,
+    payload: { hashrate: fullHashrate, workers, blocks, version: version || 'unknown', loc, rf, lastStrike, firstSeen, benchmarks, bd,
       // v3.9.5: the OS the pool runs on, 'umbrel' or 'startos'; null from
       // versions before 3.9.5 and for any value this version doesn't know.
       os: platformFromBroadcast(data.os),
@@ -1284,14 +1299,14 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     const ourBlocks = Array.isArray(state.blocks) ? state.blocks.length : 0;
     const ourVersion = state.version || 'unknown';
 
-    const safeHashrate = Math.min(Math.max(0, Math.round(ourHashrate)), MAX_HASHRATE_HPS);
+    const ourHashrateFields = censusHashrate(ourHashrate);   // 3.9.28: in full past 10 PH/s
     const safeWorkers = Math.min(Math.max(0, Math.round(ourWorkers)), MAX_WORKERS);
     const safeBlocks = Math.min(Math.max(0, Math.round(ourBlocks)), MAX_BLOCKS);
     const safeVersion = String(ourVersion).slice(0, MAX_VERSION_LEN);
 
     // v3.9.5: fitCensusContent keeps the event within what peers accept.
     const content = fitCensusContent({
-      hashrate: safeHashrate,
+      ...ourHashrateFields,
       workers: safeWorkers,
       version: safeVersion,
       blocks: safeBlocks,
@@ -1708,6 +1723,19 @@ function ownCensusCounts(state) {
   return { hashrate, workers };
 }
 
+// The hashrate fields of this install's broadcast (3.9.28).
+//
+// Every version through 3.9.27 drops a broadcast whose hashrate is over 10
+// PH/s (MAX_HASHRATE_HPS), so a pool past it states exactly 10 PH/s there, and
+// they count it at that. Its full hashrate, up to MAX_HASHRATE_FULL_HPS, goes
+// in hashrateFull: those versions ignore a field they don't know, and 3.9.28
+// reads it (validateAndExtractEvent). A pool under 10 PH/s sends only hashrate.
+function censusHashrate(hps) {
+  const h = Math.max(0, Math.round(Number(hps) || 0));
+  if (h <= MAX_HASHRATE_HPS) return { hashrate: h };
+  return { hashrate: MAX_HASHRATE_HPS, hashrateFull: Math.min(h, MAX_HASHRATE_FULL_HPS) };
+}
+
 // The broadcast's content as JSON, short enough for peers to accept, or null.
 //
 // 3.9.5: peers drop any broadcast longer than MAX_CONTENT_CHARS, and nothing
@@ -1730,4 +1758,5 @@ function fitCensusContent(body, limit = MAX_CONTENT_CHARS) {
 }
 
 module.exports = { startNetworkStats, ownCensusCounts, pulseHealth, clockOffsetSec, medianOf, CLOCK_SKEW_LIMIT_SEC,
-  fitCensusContent, validateAndExtractEvent, MAX_CONTENT_CHARS };
+  fitCensusContent, validateAndExtractEvent, MAX_CONTENT_CHARS,
+  censusHashrate, MAX_HASHRATE_HPS, MAX_HASHRATE_FULL_HPS };

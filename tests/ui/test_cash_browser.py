@@ -124,7 +124,7 @@ def main():
         def new_page(lang='en', wizard_done=True):
             ctx = browser.new_context(viewport={'width': 390, 'height': 844}, accept_downloads=True)
             ctx.add_init_script(
-                f"localStorage.setItem('ss_wizard_completed_v1','{'true' if wizard_done else 'false'}');"
+                f"localStorage.setItem('ls_news_seen_v1','all');localStorage.setItem('ss_wizard_completed_v1','{'true' if wizard_done else 'false'}');"
                 f"localStorage.setItem('ss_lang_v1','{lang}');localStorage.setItem('ss_api_key_v1','test-key');"
                 "localStorage.setItem('ss_pulse_onboard_seen_v1','1');localStorage.setItem('ss_carousel_enabled_v1','true');")
             ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=COIN_JS))
@@ -279,7 +279,7 @@ def main():
                 fctx = browser.new_context(viewport={'width': w, 'height': h})
                 try:
                     fctx.add_init_script(
-                        "localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_lang_v1','en');"
+                        "localStorage.setItem('ls_news_seen_v1','all');localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_lang_v1','en');"
                         "localStorage.setItem('ss_api_key_v1','test-key');localStorage.setItem('ss_pulse_onboard_seen_v1','1');"
                         "localStorage.setItem('ss_carousel_enabled_v1','true');")
                     fctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=COIN_JS))
@@ -332,7 +332,7 @@ def main():
             dctx = browser.new_context(viewport={'width': 1280, 'height': 900})
             try:
                 dctx.add_init_script(
-                    "localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_lang_v1','en');"
+                    "localStorage.setItem('ls_news_seen_v1','all');localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_lang_v1','en');"
                     "localStorage.setItem('ss_api_key_v1','test-key');localStorage.setItem('ss_pulse_onboard_seen_v1','1');"
                     "localStorage.setItem('ss_carousel_enabled_v1','false');")
                 dctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=COIN_JS))

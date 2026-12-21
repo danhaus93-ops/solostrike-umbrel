@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.27"
+version: "3.9.28"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.28 — Pulse shows big pools in full
+
+
+  📡 Pulse no longer stops pools at 10 PH/s. A pool running a hashrate rental showed as 10 PH/s however much more it had; now each pool states its full hashrate, up to 1 EH/s, and this version shows it. Pools still on older versions keep counting it at 10 PH/s, so nothing disappears, and Pulse grows more accurate as pools update.
+
+
   v3.9.27 — Strike Velocity you can read
 
 

@@ -51,6 +51,17 @@ export const NEWS = [
       "Happy testing? Nothing to do. Want the reviewed version too? Install LoneStrike Cash from the Umbrel App Store: it runs next to this one, and umbrelOS offers it this store's Bitcoin Cash Node (29.1.49 or newer), so nothing downloads the chain again. To bring your history over, save it first in Settings → Main → Backup & Migrate.",
     ],
   },
+  // 3.9.28: Pulse past 10 PH/s (network-stats.js, censusHashrate). For every
+  // install, both apps, both stores.
+  {
+    id: 'pulse-full-hashrate-2026-12',
+    tag: 'Update',
+    title: 'Pulse shows big pools in full',
+    lines: [
+      'Pulse used to stop every pool at 10 PH/s, so a pool running a hashrate rental showed 10 PH/s however much more it had. From this update, Pulse shows each pool at its full hashrate, up to 1 EH/s.',
+      'Pools still on older versions keep seeing the big ones at 10 PH/s, so Pulse grows more accurate as more pools update.',
+    ],
+  },
 ];
 
 const SEEN_KEY = 'ls_news_seen_v1';

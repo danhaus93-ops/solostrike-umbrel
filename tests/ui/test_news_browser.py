@@ -10,7 +10,8 @@ What it checks:
     (LoneStrike Test, LoneStrike Labs: the Cash wording must not rename it)
   - a tap beside the card leaves it open; GOT IT closes it, and it stays
     closed after a reload
-  - an App Store install (no store in /api/ports) shows none
+  - an App Store install (no store in /api/ports) shows none of the store news;
+    every install shows the news for everyone (3.9.28: Pulse past 10 PH/s)
   - the way it gives to save history exists: Settings → Main → Backup & Migrate
   - on a desktop the card keeps its width (global.css caps every element at
     100vw with !important, which beat an inline max-width)
@@ -110,6 +111,9 @@ def main():
                 text = pop(page).inner_text() if pop(page).count() else ''
                 check(f'{app}: its own news', title in text, text[:120])
                 check(f'{app}: naming its own store', store_name in text and 'LoneStrike Cash Labs' not in text, text[:240])
+                # 3.9.28: news for every install, after the app's own
+                check(f'{app}: the Pulse news too, after its own', text.find('Pulse shows big pools in full') > text.find(title) > -1,
+                      text[:300])
                 if coin == 'bch':
                     # 3.9.27: LoneStrike Cash Dev's SV2 port moved (1.5.15)
                     check(f'{app}: the port notice comes first: SV2 miners to 33335, V1 still 3335',
@@ -140,7 +144,12 @@ def main():
             app = 'LoneStrike' if coin == 'btc' else 'LoneStrike Cash'
             ctx, page, errors = open_app(coin, None)
             try:
-                check(f'{app} from the Umbrel App Store: no community-store news', pop(page).count() == 0)
+                text = pop(page).inner_text() if pop(page).count() else ''
+                check(f'{app} from the Umbrel App Store: no community-store news',
+                      'is in the Umbrel App Store' not in text and '33335' not in text, text[:200])
+                # 3.9.28: Pulse past 10 PH/s is news for every install
+                check(f'{app} from the Umbrel App Store: only the news for everyone, Pulse in full',
+                      pop(page).count() == 1 and 'Pulse shows big pools in full' in text, text[:200])
             finally:
                 ctx.close()
 
