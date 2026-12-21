@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.29"
+version: "3.9.30"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,27 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.30 — Christmas extras, and Pulse in one tap
+
+
+  🎄 Strike Force at Christmas. With the Holidays look and its decorations on, a hashrate rental's Strike Force card gets snow, a red-and-green aurora, red and green jet trails, candy-cane share bars and a gold best share. Static Mode, Minimal Mode and the decoration settings turn it down with the rest.
+
+
+  🌙 Christmas Eve's moon shows in full on every screen, and Santa's sleigh crosses it on every pass.
+
+
+  🌲 Wide screens get the Christmas tree too, under The Crew.
+
+
+  📡 Join Pulse in one tap. The Pulse card's JOIN PULSE turns Pulse on right there (it opened Settings at the first tab), the "What is Pulse?" pop-up offers Join Pulse or Not now, and the news has a Join button. Pulse stays opt-in and anonymous.
+
+
+  🖥️ Strike Force fits laptop screens. At 1366×768 and smaller, Top Strikes moves under the chart instead of being cut off; on bigger screens the chart fills the card.
+
+
+  📈 The ticker's SHARES/M is your pool's real share rate. It showed hashrate ÷ 2³², hundreds of thousands a minute; it now matches Strike Velocity.
+
+
   v3.9.29 — The same charts on every screen
 
 
