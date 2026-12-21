@@ -4,6 +4,17 @@ import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtPct, fmtBtc, fmtFiat, fmtUptime, ti
 import { IS_CASH } from './coin.js';
 
 // Helpers used by some metrics
+// 3.9.30: the pool's own share rate (ckpool's sps1m), as the Shares card and
+// Strike Velocity show it. The ticker worked it out as hashrate / 2^32, the
+// rate of difficulty-1 shares, which no miner sends: 11.5 TH/s read 160652.6
+// a minute and a 1 PH/s rental millions, beside Strike Velocity's ~30.
+// Before the pool reports a rate there is no number to show.
+export function sharesPerMin(s) {
+  const v = (Number(s?.shares?.sps1m) || 0) * 60;
+  if (v > 0) return v >= 100 ? fmtNum(v) : v.toFixed(1);
+  return (s?.hashrate?.current || 0) > 0 ? '—' : '0';
+}
+
 function workerHealthBreakdown(workers) {
   const w = workers || [];
   let g = 0, a = 0, r = 0;
@@ -96,10 +107,7 @@ const ALL_METRICS = [
       return { prefix: 'ACCEPT', value: `${((a/t)*100).toFixed(2)}%`, valClass: 'green' };
     } },
   { id: 'shares_per_min', label: 'Shares/Min', category: 'Performance', color: 'var(--text-1)',
-    render: (s) => {
-      const hr = s.hashrate?.current || 0;
-      return { prefix: 'SHARES/M', value: hr>0 ? (hr/4294967296*60).toFixed(1) : '0' };
-    } },
+    render: (s) => ({ prefix: 'SHARES/M', value: sharesPerMin(s) }) },
   { id: 'best_share_today', label: 'Best Diff', category: 'Performance', color: 'var(--amber)',
     render: (s) => ({ prefix: 'BEST', value: fmtDiff(s.bestshare || 0) }) },
 

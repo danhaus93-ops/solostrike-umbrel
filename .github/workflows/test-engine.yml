@@ -189,7 +189,7 @@ jobs:
       # strikes at Christmas.
       - name: Port lights, copy buttons, Pulse mesh order, rentals, ZMQ badge, lost blocks, Pulse status, miner reads, OS badges, themes, Cash usernames, news and holiday presents
         working-directory: danhaus93-solostrike/api
-        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs ../../tests/ui/test_themes.mjs ../../tests/ui/test_miner_user.mjs ../../tests/ui/test_news.mjs ../../tests/ui/test_holiday_hunt.mjs ../../tests/ui/test_strike_velocity.mjs ../../tests/ui/test_firepower_fill.mjs
+        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs ../../tests/ui/test_themes.mjs ../../tests/ui/test_miner_user.mjs ../../tests/ui/test_news.mjs ../../tests/ui/test_holiday_hunt.mjs ../../tests/ui/test_strike_velocity.mjs ../../tests/ui/test_firepower_fill.mjs ../../tests/ui/test_metrics.mjs
   ui:
     # 3.8.6: the built dashboard in the runner's Chrome, opened over plain
     # http: port lights, the whole SV2 key, and what COPY really copies.
