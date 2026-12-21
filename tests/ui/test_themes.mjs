@@ -951,8 +951,13 @@ test('the snowman\'s scarf is drawn round his neck, not the picture of a scarf l
   assert.ok(decor.includes('snowScarf(ctx, x, headC + d2 * 0.43, d1 * 0.8, now);'), 'a band where his head sits on his middle');
   assert.ok(!decor.includes('paintSnowPart(ctx, 1,'), 'no longer the scarf picture');
   const app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
-  assert.ok(app.includes('const TREE_DOWN = 14;') && app.includes('bottom: 2 - TREE_DOWN'), 'the tree down into the card\'s padding');
-  assert.ok(app.includes('const h = Math.min(190, room + TREE_DOWN - 6);'), 'and bigger with it');
+  // 3.9.30: the same tree stands under The Crew on a wide screen, so its size
+  // and its drop into the padding are settings, the Firepower card's the defaults
+  assert.ok(app.includes('const TREE_DOWN = 14;') && app.includes('function CardTree({ on, max = 190, down = TREE_DOWN })') &&
+            app.includes('bottom: 2 - down'), 'the tree down into the card\'s padding');
+  assert.ok(app.includes('const h = Math.min(max, room + down - 6);'), 'and bigger with it');
+  assert.ok(app.includes("crewTree={holidayDecor?.decor === 'christmas' ? <CardTree on max={300} down={8}/> : null}"),
+            'and, on a wide screen, under The Crew');
 });
 
 // ── 3.9.23: the holidays, next level ─────────────────────────────────

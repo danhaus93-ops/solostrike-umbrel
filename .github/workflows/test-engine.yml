@@ -236,7 +236,8 @@ jobs:
       - name: The News pop-up, in Chrome
         run: python3 tests/ui/test_news_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
       # 3.9.25: the Hunt card in the Christmas look: The Strike's bolts in
-      # both of the look's colours, and the painted presents the pickaxe strikes
+      # both of the look's colours, and the painted presents the pickaxe strikes;
+      # 3.9.30: the wide screen's Christmas tree under The Crew
       - name: The Hunt card's holiday look, in Chrome
         run: python3 tests/ui/test_holiday_hunt_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
       # 3.9.30: the Strike Force card in the Christmas look: snow, red-and-green

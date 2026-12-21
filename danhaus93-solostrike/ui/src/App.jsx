@@ -2649,7 +2649,10 @@ export const TREE_PRESENTS = [[1, -0.62, 0.24], [3, -0.4, 0.3], [2, -0.2, 0.21],
 // ... would allow it to be bigger"), and shows only when there's room for a
 // tree at least 64 px tall, with the decorations on; never in the way of a tap.
 const TREE_DOWN = 14;                // px into the card's 1.3rem bottom padding
-function CardTree({ on }) {
+// 3.9.30: the wide screen's tree stands in the room under The Crew (Gavin: "It
+// could have went beneath the crew!"), bigger: up to `max` px tall, `down` px
+// into that panel's padding.
+function CardTree({ on, max = 190, down = TREE_DOWN }) {
   const ref = useRef(null);
   const [room, setRoom] = useState(0);
   useEffect(() => {
@@ -2659,7 +2662,7 @@ function CardTree({ on }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [on]);
-  const h = Math.min(190, room + TREE_DOWN - 6);
+  const h = Math.min(max, room + down - 6);
   const tree = HOLIDAY_SHEETS.tree, pr = HOLIDAY_SHEETS.presents;
   const show = on && tree && pr && h >= 64;
   return (
@@ -2668,7 +2671,7 @@ function CardTree({ on }) {
         const k = h / tree.r[0][3];
         const tw = tree.r[0][2] * k;
         return (
-          <div data-card-tree="" style={{ position: 'absolute', left: '50%', bottom: 2 - TREE_DOWN, width: tw, height: h, transform: 'translateX(-50%)' }}>
+          <div data-card-tree="" style={{ position: 'absolute', left: '50%', bottom: 2 - down, width: tw, height: h, transform: 'translateX(-50%)' }}>
             <div style={{ position: 'absolute', left: tw / 2 - h * 0.09, top: -h * 0.02, width: h * 0.18, height: h * 0.18, borderRadius: '50%',
                           background: 'radial-gradient(circle, rgba(255,226,120,0.85) 0%, rgba(255,200,60,0.25) 45%, rgba(255,200,60,0) 70%)',
                           animation: 'pulse 2.4s ease-in-out infinite' }}/>
@@ -17972,6 +17975,7 @@ export default function App() {
             ]))}
             ticker={<Ticker pillsSource={tickerPillsSource} enabled={tickerSettings.enabled && (tickerSettings.metricIds || []).length > 0} speedSec={tickerSettings.speedSec} lang={lang}/>}
             onOpenSettings={()=>setShowSettings(true)}
+            crewTree={holidayDecor?.decor === 'christmas' ? <CardTree on max={300} down={8}/> : null}
             status={status === 'connected' ? 'Mining Live' : (status || 'Mining Live')}
             zmq={poolState?.zmq}
             strikes={poolState?.snapshots?.totalStrikes ?? 0}

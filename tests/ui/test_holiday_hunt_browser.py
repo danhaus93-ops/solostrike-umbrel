@@ -10,6 +10,8 @@ What it checks (3.9.25), in the Christmas look on a desktop window:
     green); now red and green each make up a fair share of what is drawn.
   - Pickaxe Strike: runs without errors, and the painted presents it strikes
     (public/holiday/presents.webp) are served.
+  - (3.9.30) On a wide screen the Christmas tree, with its presents, stands in
+    the room under The Crew; in any other look there is no tree there.
 """
 import argparse
 import functools
@@ -100,12 +102,12 @@ def main():
             launch['executable_path'] = args.chrome
         browser = pw.chromium.launch(**launch)
 
-        def open_hunt(anim):
+        def open_hunt(anim, theme='christmas'):
             ctx = browser.new_context(viewport={'width': 1280, 'height': 900}, device_scale_factor=1)
             ctx.add_init_script(
                 "localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_api_key_v1','k');"
                 "localStorage.setItem('ss_pulse_onboard_seen_v1','1');localStorage.setItem('ls_news_seen_v1','all');"
-                f"localStorage.setItem('ss_theme_v1','christmas');localStorage.setItem('ss_hunt_anim_v1','{anim}');")
+                f"localStorage.setItem('ss_theme_v1','{theme}');localStorage.setItem('ss_hunt_anim_v1','{anim}');")
             ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript',
                                                         body="window.__LS_COIN='btc';"))
             ctx.route('**/api/**', api)
@@ -164,6 +166,19 @@ def main():
         ctx, page, clip, errs, served = open_hunt('pickaxe')
         page.wait_for_timeout(3000)
         check('the painted presents are served', served.get('presents.webp') == 200, served.get('presents.webp'))
+        check('no page errors', not errs, errs[:2])
+        # the Crew's page is still laid out (the pages slide), so the tree is measured there
+        tree = page.evaluate("""() => { const t = document.querySelector('.panel.has-tree [data-card-tree]'); if (!t) return null;
+            const b = t.getBoundingClientRect(), p = t.closest('.panel').getBoundingClientRect();
+            const cells = t.querySelectorAll(':scope > div').length;
+            return { h: Math.round(b.height), cells, inside: b.left >= p.left - 1 && b.right <= p.right + 1 && b.bottom <= p.bottom + 12 }; }""")
+        check('wide screen: a Christmas tree with its presents stands under The Crew',
+              bool(tree) and tree['h'] >= 150 and tree['cells'] >= 9 and tree['inside'], tree)
+        ctx.close()
+
+        print('Any other look (Classic), wide screen')
+        ctx, page, clip, errs, _ = open_hunt('lightning', 'classic')
+        check('no tree under The Crew', page.locator('.has-tree, [data-card-tree]').count() == 0)
         check('no page errors', not errs, errs[:2])
         ctx.close()
         browser.close()

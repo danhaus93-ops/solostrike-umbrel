@@ -330,6 +330,8 @@ const CSS = `
 .ssdesk .hf-odds .ol{font-family:var(--fd);font-size:.44rem;text-transform:uppercase;color:var(--text-2)}.ssdesk .hf-odds .ov{font-family:var(--fd);font-size:.68rem;font-weight:700;color:var(--cyan)}
 
 .ssdesk .crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:max-content;align-content:start;gap:6px 12px;min-height:0;overflow-y:auto;flex:1;padding-right:2px}
+/* 3.9.30: at Christmas the Crew takes only the room its rigs need, and the tree the rest */
+.ssdesk .has-tree .crew{flex:0 1 auto}
 .ssdesk .miner{cursor:pointer;border-radius:7px;padding:5px 7px;transition:background .15s,box-shadow .15s;display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0}
 .ssdesk .miner:hover{background:rgba(var(--amber-rgb),0.06);box-shadow:inset 0 0 0 1px rgba(var(--amber-rgb),0.18)}
 .ssdesk .miner .top{display:flex;align-items:center;gap:6px}
@@ -588,7 +590,7 @@ const DL=(k,v,cls)=> <div className="dl"><span className="k">{_tt(k)}</span><spa
 export default function DesktopPages({
   cardComponents = {}, poolState, workers = [], aliases = {}, displayName,
   stratumHealth, ticker = null, onOpenSettings, openModal, onWorkerClick,
-  status = 'Mining Live', zmq = null, strikes = 0, lang = 'en', poolPin = null,
+  status = 'Mining Live', zmq = null, strikes = 0, lang = 'en', poolPin = null, crewTree = null,
 }){
   const tt = useMemo(()=>makeTT(lang),[lang]);
   _tt = tt;
@@ -771,9 +773,10 @@ export default function DesktopPages({
                 </div>
                 )}
               </div>
-              <div className="panel">
+              <div className={crewTree ? 'panel has-tree' : 'panel'}>
                 <div className="zlabel">{tt('The Crew · live telemetry')} · {liveW}/{totW}</div>
                 <Crew workers={workers} aliases={aliases} displayName={displayName} onWorkerClick={onWorkerClick}/>
+                {crewTree}
               </div>
             </div>
           </div>
