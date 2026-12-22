@@ -1485,7 +1485,7 @@ body.ss-in-iframe .ss-app-header {
 }
 :root[data-theme*="steam"] #ss-animated-bg { display:none; }
 :root[data-theme*="steam"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:url(/steam/wall.webp) center 34% / cover no-repeat, var(--bg-void); }
-:root[data-theme="cash-steam"] body::before { filter:hue-rotate(95deg) saturate(.62) brightness(.9); }
+:root[data-theme="cash-steam"] body::before { background-image:url(/steam/wall-cash.webp); }
 :root[data-theme*="steam"] .ss-card-chrome, :root[data-theme*="steam"] .ssdesk .panel {
   border:9px solid transparent !important; border-image:var(--steam-frame) 90 / 30px / 0 round !important; border-radius:6px !important;
   background:radial-gradient(ellipse 90% 60% at 50% 0%, rgba(var(--amber-rgb),.09), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) 88%, transparent), color-mix(in srgb, var(--steam-iron2) 93%, transparent)), url(/steam/iron.webp) !important;

@@ -45,6 +45,8 @@ import { IS_CASH, APP_NAME } from './coin.js'
 // rev63 premium pass — animated WebGL background mounted behind #root.
 ;(() => {
   if (typeof document === 'undefined') return;
+  // the Steampunk theme has a painted wall instead (global.css)
+  if (/steam/.test(document.documentElement.getAttribute('data-theme') || '')) return;
   const bgCanvas = document.createElement('canvas');
   bgCanvas.id = 'ss-animated-bg';
   bgCanvas.setAttribute('aria-hidden', 'true');

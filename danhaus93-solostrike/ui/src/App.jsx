@@ -8250,7 +8250,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
             ['privacy','Privacy'],
             ['pulse','Pulse'],
             ['hunt','Hunt'],
-            ...(IS_CASH ? [] : [['themes','Themes']]),
+            ['themes','Themes'],
             ['aliases','Aliases'],
             ['webhooks','Webhooks'],
             ['debug','Debug'],
@@ -8299,7 +8299,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
         {tab==='pool' && IS_CASH && (
           <CashPoolTab tt={tt}/>
         )}
-        {tab==='themes' && !IS_CASH && (
+        {tab==='themes' && (
           <ThemesTab tt={tt} themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}/>
         )}
         {tab==='aliases' && (
@@ -9083,9 +9083,10 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
         gridTemplateColumns: 'repeat(2, 1fr)',
         gap: '0.5rem',
       }}>
-        {THEME_IDS.map(id => {
+        {(IS_CASH ? ['cash', 'steampunk'] : THEME_IDS).map(id => {
           const t = getThemeById(id);
           const selected = themeId === id;
+          const steam = id === 'steampunk';   // its own metal: the painted hall in its brass frame
           // 3.9.7: Holidays shows this month's look, named under its own
           const hol = id === HOLIDAYS_ID ? holidayFor() : null;
           const swatches = [
@@ -9103,6 +9104,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
                 position: 'relative',
                 background: t.css['--bg-surface'],
                 border: `${selected ? 2 : 1}px solid ${selected ? t.css['--amber'] : 'var(--border)'}`,
+                ...(steam ? { border: '7px solid transparent', borderImage: `url(/steam/frame${IS_CASH ? '-cash' : ''}.webp) 90 / 22px / 0 round`, boxShadow: selected ? `0 0 0 2px ${t.css['--amber']}` : 'none' } : null),
                 cursor: 'pointer',
                 padding: 0,
                 borderRadius: 4,
@@ -9113,8 +9115,8 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
             >
               {/* Preview block */}
               <div style={{
-                background: t.css['--bg-void'],
-                padding: '0.7rem 0.6rem 0.6rem',
+                background: steam ? `linear-gradient(90deg, rgba(8,6,5,.72), rgba(8,6,5,.2)), url(/steam/${IS_CASH ? 'wall-cash' : 'found'}.webp) center 47% / cover` : t.css['--bg-void'],
+                padding: steam ? '0.5rem 0.45rem 0.4rem' : '0.7rem 0.6rem 0.6rem',
                 position: 'relative',
                 minHeight: 60,
               }}>
@@ -9151,6 +9153,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
           );
         })}
       </div>
+      {!IS_CASH && <>
       <div style={{
         fontFamily: 'var(--fd)', fontSize: '0.6rem', letterSpacing: '0.12em',
         color: 'var(--text-2)', marginTop: '1rem', marginBottom: 8, textTransform: 'uppercase',
@@ -9292,6 +9295,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
       }}>
         {tt('Changes save automatically and persist on this device')}
       </div>
+      </>}
     </>
   );
 }
