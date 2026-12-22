@@ -17434,10 +17434,21 @@ export default function App() {
     rentalCardWas.current = { on: rentalCard, preview: vaultPreview };
     const asked = vaultPreview && vaultPreview !== was.preview;
     if (!asked && !(rentalCard && !was.on && activeIndex === 0)) return undefined;
-    const front = () => { const el = carouselRef.current; if (el && el.scrollLeft) el.scrollTo({ left: 0, behavior: 'instant' }); };
+    // It snaps back to the old one each time it lays the row out again, which a
+    // busy phone can do late: hold the front until it has stayed there for a
+    // second, for 5 at most, and let go at the first touch.
+    const HANDS = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown'], t0 = Date.now();
+    let moved = t0, id = 0;
+    const stop = () => { clearInterval(id); HANDS.forEach((e) => window.removeEventListener(e, stop, true)); };
+    const front = () => {
+      const el = carouselRef.current, now = Date.now();
+      if (el && el.scrollLeft) { el.scrollTo({ left: 0, behavior: 'instant' }); moved = now; }
+      if (now - moved > 1000 || now - t0 > 5000) stop();
+    };
     front();
-    const ids = [60, 250, 700].map((ms) => setTimeout(front, ms));      // once it has laid them out
-    return () => ids.forEach(clearTimeout);
+    id = setInterval(front, 80);
+    HANDS.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
+    return stop;
   }, [rentalCard, vaultPreview]);
 
   // v1.7.22-iter: tag the body AND html with the active layout mode so CSS
