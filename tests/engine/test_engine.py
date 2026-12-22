@@ -831,16 +831,18 @@ try:
     # 3.9.32: rented hashrate gets the rental port's 500,000 on any port, by its
     # software or its worker name, and before its first job; the miners next to
     # it start where they did (1 in this test)
-    for port in (3333, 3334):
-        for name, agent, want in (('bitaxe', 'bitaxe/BM1370/v2.9.0', 1), ('x', 'NiceHash/1.0.0', 500000), ('braiins', '', 500000),
-                                  ('nicehash', '', 500000), ('rental', '', 500000), ('mybraiins', 'cgminer/4.12.1', 1)):
-            m = Stratum(f'{ADDR}.{name}', port=port, agent=agent)
-            got = m.first_job_diff()
-            m.close()
-            check(f'port {port}: .{name}{" on " + agent if agent else ""} starts at {want:,}', got == want, got)
-    m = Stratum(f'{ADDR}.anything', port=4334, agent='')
-    check('port 4334: everyone at 500,000, as before', m.first_job_diff() == 500000, m.msgs[:4])
-    m.close()
+    def rentals_next_to_home_miners():
+        for port in (3333, 3334):
+            for rig, agent, want in (('bitaxe', 'bitaxe/BM1370/v2.9.0', 1), ('x', 'NiceHash/1.0.0', 500000), ('braiins', '', 500000),
+                                     ('nicehash', '', 500000), ('rental', '', 500000), ('mybraiins', 'cgminer/4.12.1', 1)):
+                m = Stratum(f'{ADDR}.{rig}', port=port, agent=agent)
+                got = m.first_job_diff()
+                m.close()
+                check(f'port {port}: .{rig}{" on " + agent if agent else ""} starts at {want:,}', got == want, got)
+        m = Stratum(f'{ADDR}.anything', port=4334, agent='')
+        check('port 4334: everyone at 500,000, as before', m.first_job_diff() == 500000, m.msgs[:4])
+        m.close()
+    rentals_next_to_home_miners()
     check('the miner that was there keeps its difficulty', [x['params'][0] for x in s.msgs if x.get('method') == 'mining.set_difficulty'][-1] == 1)
     hdr, cb, prev = header_for(s.sub, job, '00' * s.sub[2])
     check('the job builds on the genesis block', prev[::-1].hex() == genesis, (job[1], genesis))
