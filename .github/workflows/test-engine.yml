@@ -264,6 +264,7 @@ jobs:
         run: python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)" --shots "$RUNNER_TEMP/vault-shots"
       # and in Safari's engine: an iPhone's, where most of this card is new CSS
       - name: Crack the Vault, in Safari's engine
+        if: ${{ !cancelled() }}
         run: |
           python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1 || { tail -40 "$RUNNER_TEMP/webkit-install.log"; exit 1; }
           python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --webkit --only "comes and goes|sizes|shares|a block|static mode|two rentals" --shots "$RUNNER_TEMP/vault-shots"

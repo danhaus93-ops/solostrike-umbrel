@@ -1312,7 +1312,7 @@ export const CASH_DICT = {
   "worker": "worker",
   "{t} in": "ผ่านไป {t}",
   "min": "นาที",
-  "hours": "ชั่วโมง",
+  "hours": "ชม.",
   "days": "วัน",
   "years": "ปี",
   "Vault open": "ตู้เซฟเปิดแล้ว",
