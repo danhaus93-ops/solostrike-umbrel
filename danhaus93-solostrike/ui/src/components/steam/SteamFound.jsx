@@ -8,7 +8,7 @@ const LAMPS = [[133, 458, 74], [633, 420, 74], [166, 320, 40], [119, 711, 40]];
 const VENTS = [[190, 772, .5, -1], [560, 580, .5, -1], [150, 965, .7, -1], [640, 720, .5, -1], [560, 330, .8, -.8], [110, 610, .5, -1]];
 const SPARKS = [[186, 905], [604, 880]];
 
-export default function SteamFound({ glyph = '/steam/b.webp', scene = '/steam/found.webp', cy = .42 }) {
+export default function SteamFound({ glyph = '/steam/b.webp?v=fe5a2bbd', scene = '/steam/found.webp?v=437fa34b', cy = .42 }) {
   const ref = useRef(null);
   useEffect(() => {
     const cv = ref.current, g = cv.getContext('2d'); const im = new Image(), b = new Image(); im.src = scene; b.src = glyph;

@@ -9104,7 +9104,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
                 position: 'relative',
                 background: t.css['--bg-surface'],
                 border: `${selected ? 2 : 1}px solid ${selected ? t.css['--amber'] : 'var(--border)'}`,
-                ...(steam ? { border: '7px solid transparent', borderImage: `url(/steam/frame${IS_CASH ? '-cash' : ''}.webp) 90 / 22px / 0 round`, boxShadow: selected ? `0 0 0 2px ${t.css['--amber']}` : 'none' } : null),
+                ...(steam ? { border: '7px solid transparent', borderImage: `url(${IS_CASH ? '/steam/frame-cash.webp?v=5a8b1890' : '/steam/frame.webp?v=00a42017'}) 90 / 22px / 0 round`, boxShadow: selected ? `0 0 0 2px ${t.css['--amber']}` : 'none' } : null),
                 cursor: 'pointer',
                 padding: 0,
                 borderRadius: 4,
@@ -9115,7 +9115,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
             >
               {/* Preview block */}
               <div style={{
-                background: steam ? `linear-gradient(90deg, rgba(8,6,5,.72), rgba(8,6,5,.2)), url(/steam/${IS_CASH ? 'wall-cash' : 'found'}.webp) center 47% / cover` : t.css['--bg-void'],
+                background: steam ? `linear-gradient(90deg, rgba(8,6,5,.72), rgba(8,6,5,.2)), url(${IS_CASH ? '/steam/wall-cash.webp?v=8f409358' : '/steam/found.webp?v=437fa34b'}) center 47% / cover` : t.css['--bg-void'],
                 padding: steam ? '0.5rem 0.45rem 0.4rem' : '0.7rem 0.6rem 0.6rem',
                 position: 'relative',
                 minHeight: 60,

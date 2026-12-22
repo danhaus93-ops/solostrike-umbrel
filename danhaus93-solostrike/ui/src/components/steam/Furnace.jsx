@@ -19,7 +19,7 @@ export default function Furnace({ level = 1 }) {
   const ref = useRef(null); const lvl = useRef(level); lvl.current = level;
   useEffect(() => {
     const cv = ref.current; const g = cv.getContext('2d'); const small = document.createElement('canvas'); small.width = small.height = N; const sg = small.getContext('2d'); const px = sg.createImageData(N, N);
-    let raf = 0, last = 0, t = 0, seen = true; const sparks = []; const ring = new Image(); ring.src = '/steam/ring.webp';
+    let raf = 0, last = 0, t = 0, seen = true; const sparks = []; const ring = new Image(); ring.src = '/steam/ring.webp?v=45cf95d1';
     const flames = () => {
       const L = .55 + .75 * Math.max(0, Math.min(1, lvl.current));
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

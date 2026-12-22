@@ -26,7 +26,7 @@ export function svScale(values) {
 // very green of a normal bar, and close to Offline's red in four others;
 // global.css sets --sv-anomaly in those looks.
 export const SV_COLORS = {
-  normal: 'var(--green)',
+  normal: 'var(--sv-normal, var(--green))',      // the Steampunk theme's are brass
   anomaly: 'var(--sv-anomaly, var(--amber))',
   offline: 'var(--red)',
 };

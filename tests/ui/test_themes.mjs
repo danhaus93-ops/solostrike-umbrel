@@ -39,9 +39,9 @@ const { SHEETS } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-shee
 const HOLIDAY_IDS = Object.keys(HOLIDAY_THEMES);
 const PICKER_THEMES = T.THEME_IDS.filter((id) => id !== T.HOLIDAYS_ID);
 
-test('Emerald and Sapphire are both in the picker, with Holidays last', () => {
-  assert.equal(T.THEME_IDS.length, 10);
-  assert.deepEqual(T.THEME_IDS.slice(-3), ['emerald', 'sapphire', 'holidays'], 'Emerald back in its old slot, Sapphire after it');
+test('Emerald, Sapphire and Steampunk are in the picker, with Holidays last', () => {
+  assert.equal(T.THEME_IDS.length, 11);
+  assert.deepEqual(T.THEME_IDS.slice(-4), ['emerald', 'sapphire', 'steampunk', 'holidays'], 'Emerald back in its old slot, Sapphire after it');
   assert.equal(new Set(T.THEME_IDS).size, T.THEME_IDS.length, 'no theme listed twice');
   assert.equal(T.THEMES.emerald.label, 'Emerald');
   assert.equal(T.THEMES.sapphire.label, 'Sapphire');
@@ -113,7 +113,7 @@ test('the stylesheet has a full block for every theme in the picker', () => {
 test('every theme and holiday look has its Performance Mode world map', () => {
   const dir = path.join(UI, 'public', 'static');
   // 3.9.36: LoneStrike Cash's too; it had none, so its map stayed empty
-  for (const id of [...PICKER_THEMES, ...HOLIDAY_IDS, 'cash']) {
+  for (const id of [...PICKER_THEMES, ...HOLIDAY_IDS, 'cash', 'cash-steam']) {
     const f = path.join(dir, `pulse-map-${id}.png`);
     assert.ok(fs.existsSync(f), `pulse-map-${id}.png`);
     const png = fs.readFileSync(f);

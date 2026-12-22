@@ -706,7 +706,7 @@ export const THEMES = {
     id: 'steampunk',
     label: 'Steampunk',
     description: 'Copper, brass and lamplight',
-    css: { '--bg-void': '#0c0907', '--bg-deep': '#120d0a', '--bg-surface': '#19130e', '--bg-raised': '#221a13', '--bg-elevated': '#2c2119', '--amber': '#E7A65A', '--amber-hot': '#FFD9A0', '--amber-dim': '#8A5A2B', '--btc-orange': '#F7931A', '--btc-orange-glow': 'rgba(247,147,26,0.45)', '--cyan': '#6FD3B8', '--red': '#F0624A', '--green': '#A5CF6B' },
+    css: { '--bg-void': '#0c0907', '--bg-deep': '#120d0a', '--bg-surface': '#19130e', '--bg-raised': '#221a13', '--bg-elevated': '#2c2119', '--amber': '#E7A65A', '--amber-hot': '#FFD9A0', '--amber-dim': '#8A5A2B', '--btc-orange': '#F7931A', '--btc-orange-glow': 'rgba(247,147,26,0.45)', '--cyan': '#7FE3C8', '--red': '#E8493A', '--green': '#A5CF6B' },
     bg: { bgBase: [0.035, 0.022, 0.014], blockBase: [0.16, 0.095, 0.05], blockPulse: [0.95, 0.52, 0.18], blockBevel: [0.22, 0.13, 0.07], topRadial: [0.12, 0.07, 0.03] },
     lightning: { core: [1.0, 0.97, 0.9], glow: [1.0, 0.76, 0.42], bloom: [0.94, 0.45, 0.12] },
     nonce: { bg: [0.030, 0.020, 0.013], dim: [0.15, 0.09, 0.045], mid: [0.95, 0.56, 0.20], dark: [0.42, 0.24, 0.10], light: [1.0, 0.86, 0.62] },
