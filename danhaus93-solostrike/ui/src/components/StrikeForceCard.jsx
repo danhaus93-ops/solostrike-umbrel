@@ -1,7 +1,7 @@
 // StrikeForceCard.jsx — animated sky scene (Strike Force rental card)
 // Auto-populating "Strike Force" card for rented hashrate (NiceHash / Braiins /
-// MiningRigRentals). When a rental worker is online (rental.js: the V1 high-diff
-// rental port, or an SV2 worker with a rental name or a rental's hashrate), a
+// MiningRigRentals). When a rental worker is online (rental.js: a rental name,
+// NiceHash's software or a rental's hashrate on any port, or the rental port), a
 // card is inserted at the TOP of the card list visualising its climb toward a
 // block — modelled on
 // NiceHash EasyMining — plus a full rental ledger:
@@ -795,9 +795,9 @@ export function StrikeForceCards({ workers, network, blockReward, fiatPrice, cur
   const list = Array.isArray(workers) ? workers : [];
   // Σ live hashrate of the whole fleet → denominator for "Pool share".
   const poolHashrate = list.reduce((s, w) => s + ((w && w.hashrate) || 0), 0);
-  // Which workers are rentals: rental.js (the V1 rental port, or an SV2 worker
-  // with a rental name or a rental's hashrate). The vendor only labels the
-  // card; it never decides whether one shows.
+  // Which workers are rentals: rental.js (a rental name, NiceHash's software or
+  // a rental's hashrate on any port, or the rental port). The vendor only
+  // labels the card; it never decides whether one shows.
   const rented = list.filter(isRentalWorker);
   if (!rented.length) return null;
   rented.sort((a, b) => ((b.shareEvents && b.shareEvents.bestSinceReset) || 0) - ((a.shareEvents && a.shareEvents.bestSinceReset) || 0));

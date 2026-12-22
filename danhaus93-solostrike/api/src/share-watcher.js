@@ -370,11 +370,10 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
       // all-time best WITH a timestamp; counters have only the value).
       try { const t = require('./best-diff').getBestDiffTracker({ state }); if (t) t.record(sd); } catch (_) {}
       // v1.12.x Strike Force: retain per-share achieved diff for the histogram,
-      // but ONLY for rentals: the V1 rental port (NiceHash/MRR/Braiins on
-      // 4334), or since 3.8.8 an SV2 worker with a rental name or a rental's
-      // hashrate (rental.js). Owned miners skip this so payload stays small.
+      // but ONLY for rentals (rental.js): by name, software or hashrate on any
+      // port, or by the rental port. Owned miners skip this so payload stays small.
       const w = state.workers && state.workers[name];
-      if (isRental({ port: c.port, protocol: c.protocol, name, hashrate: w && w.hashrate })) {
+      if (isRental({ port: c.port, name, hashrate: w && w.hashrate, agent: obj.agent })) {
         if (!Array.isArray(c.recentSdiffs)) c.recentSdiffs = [];
         c.recentSdiffs.push(sd);
         if (c.recentSdiffs.length > 512) c.recentSdiffs.shift();

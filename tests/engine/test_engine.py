@@ -313,13 +313,13 @@ class NotReady(Exception):
 
 class Stratum:
     """One miner connection. A reader thread keeps every message the pool sends."""
-    def __init__(self, user, port=3333):
+    def __init__(self, user, port=3333, agent='lonestrike-test/1.0'):
         self.sock = socket.create_connection(('127.0.0.1', port), timeout=10)
         self.sock.settimeout(None)
         self.f = self.sock.makefile('rwb')
         self.msgs, self.lock, self.eof = [], threading.Lock(), False
         threading.Thread(target=self._read, daemon=True).start()
-        self.send(1, 'mining.subscribe', ['lonestrike-test/1.0'])
+        self.send(1, 'mining.subscribe', [agent] if agent else [])
         self.sub = self.answer(1, 20)['result']
         if not isinstance(self.sub, list):
             # ckpool in proxy mode answers "Initialising" until it has its
@@ -362,6 +362,17 @@ class Stratum:
                        and SPK.hex() in m['params'][3]]
             return own[-1] if own else None
         return wait(got, timeout, 'a job paying the miner')
+
+    def first_job_diff(self):
+        """The difficulty its first job is mined at: the last one set before it."""
+        self.job()
+        d = None
+        with self.lock:
+            for m in self.msgs:
+                if m.get('method') == 'mining.set_difficulty':
+                    d = m['params'][0]
+                elif m.get('method') == 'mining.notify':
+                    return d
 
     def close(self):
         try:
@@ -817,6 +828,20 @@ try:
     job = s.job()
     diff_msgs = [m['params'][0] for m in s.msgs if m.get('method') == 'mining.set_difficulty']
     check('the engine sets the miner to difficulty 1', diff_msgs and diff_msgs[-1] == 1, diff_msgs)
+    # 3.9.32: rented hashrate gets the rental port's 500,000 on any port, by its
+    # software or its worker name, and before its first job; the miners next to
+    # it start where they did (1 in this test)
+    for port in (3333, 3334):
+        for name, agent, want in (('bitaxe', 'bitaxe/BM1370/v2.9.0', 1), ('x', 'NiceHash/1.0.0', 500000), ('braiins', '', 500000),
+                                  ('nicehash', '', 500000), ('rental', '', 500000), ('mybraiins', 'cgminer/4.12.1', 1)):
+            m = Stratum(f'{ADDR}.{name}', port=port, agent=agent)
+            got = m.first_job_diff()
+            m.close()
+            check(f'port {port}: .{name}{" on " + agent if agent else ""} starts at {want:,}', got == want, got)
+    m = Stratum(f'{ADDR}.anything', port=4334, agent='')
+    check('port 4334: everyone at 500,000, as before', m.first_job_diff() == 500000, m.msgs[:4])
+    m.close()
+    check('the miner that was there keeps its difficulty', [x['params'][0] for x in s.msgs if x.get('method') == 'mining.set_difficulty'][-1] == 1)
     hdr, cb, prev = header_for(s.sub, job, '00' * s.sub[2])
     check('the job builds on the genesis block', prev[::-1].hex() == genesis, (job[1], genesis))
     check('the coinbase pays the miner and carries the pool signature',

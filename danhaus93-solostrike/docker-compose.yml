@@ -197,8 +197,12 @@ services:
   # ckpool batched the confirmations and sent a lone share's from a one-second
   # tick, so miners that time a share (AxeOS, HashWatcher) showed 1-2 s of
   # response time on a LAN.
+  # 3.9.32: r7 gives a rental the high-diff port's start and floor (500,000)
+  # on any port: one that is NiceHash by its software, or whose worker name
+  # has a rental tag (.braiins, .nicehash, .rental, .hashpower, .mrr). Port
+  # 4334 still does it for everyone on it, and other miners are unaffected.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r6@sha256:1b5d99c9ad80f697f21fcfd89e4222481c02fbcddc55eaf473732be7c3c9de0c
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r7@sha256:f0e3e763524eb4f4f43883c8fbb96f6f2c0dcc65918bc83f9d1ce2589e12ecc7
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog

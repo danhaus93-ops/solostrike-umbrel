@@ -107,7 +107,7 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 - **Webhooks** — block found, worker offline / back online / new worker, new best share. Discord, Slack and ntfy.sh get readable messages; Home Assistant and custom endpoints get JSON (with a `text` field). Test button per webhook
 - **Public read-only API** — expose pool stats externally (optional)
 - **CSV export** — workers and found blocks (RFC-4180 compliant)
-- **Stratum ports** — 3333 (ASIC) and 3334 (hobby) work the same (difficulty starts at 10,000 and adjusts to each miner), 4334 (high-diff: 500,000 minimum, for NiceHash), 4333 (TLS via stunnel)
+- **Stratum ports** — 3333 (ASIC) and 3334 (hobby) work the same (difficulty starts at 10,000 and adjusts to each miner), 4334 (high-diff: 500,000 minimum, for rented hashrate; a rental gets that on the other ports too if its worker is named `braiins`, `nicehash` or `rental`), 4333 (TLS via stunnel)
 
 ### 💎 Block Celebration
 
@@ -396,7 +396,7 @@ ckpool reports difficulty-weighted share values, not raw share counts. A BitAxe 
 Yes. Each major card (The Crew, Solo Strikes) has a CSV export button. For automated export, use the Prometheus `/metrics` endpoint.
 
 **Q: Does this work with Braiins rentals?**
-Yes. Point the rental dashboard at your stratum URL and port. Rented hashrate counts the same as your own — found blocks pay your address regardless of who supplied the hashpower.
+Yes. Point the rental at your stratum URL, on any port, and end its worker name in `.braiins`, `.nicehash` or `.rental` (like `yourpayoutaddress.braiins`): it starts at 500,000 difficulty and the Strike Force card comes up. Port 4334 does the same whatever the name. Rented hashrate counts the same as your own — found blocks pay your address regardless of who supplied the hashpower.
 
 **Q: What are the 5 Pulse animations?**
 Sluice Box (flowing water + gold flakes), Cave Glimmers (gold glints flashing on dark cave wall), Hash Ticker (Matrix-style hex character rain with gold winners), Conveyor of Ore (chunks scrolling on a mining belt), Forge Embers (sparks rising from a smelter). All scale visually with network hashrate. Optional toggle replaces gold particles with Bitcoin (₿) symbols.

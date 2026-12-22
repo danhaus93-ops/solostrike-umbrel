@@ -494,7 +494,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.31'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.32'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -7020,12 +7020,12 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
             ⚠ Set payout address in Settings
           </div>
         )}
-        {/* 3.9.31: Cash has no port of its own for rentals: the name says it's one */}
-        {IS_CASH && (
-          <div style={{...helperStyle, fontSize:'0.5rem', marginTop:5}}>
-            <span style={{color:'var(--cyan)'}}>{tt('Renting hashrate?')}</span> {tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.')}
-          </div>
-        )}
+        {/* 3.9.31, LoneStrike too since 3.9.32: a rental needs no port of its own, its name says it's one */}
+        <div style={{...helperStyle, fontSize:'0.5rem', marginTop:5}}>
+          <span style={{color:'var(--cyan)'}}>{tt('Renting hashrate?')}</span> {IS_CASH
+            ? tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.')
+            : tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Force card opens while it mines.')}
+        </div>
       </div>
 
       {/* PASS — editable */}
@@ -17849,8 +17849,8 @@ export default function App() {
   // v2.1.0 Strike Force: compute rental-active BEFORE the registry so the
   // entry itself is null when no rental is hashing. DesktopPages uses this
   // null as the signal to restore Strike Velocity in its slot. Which workers
-  // are rentals: rental.js (the V1 rental port, or an SV2 worker with a rental
-  // name or a rental's hashrate), the same rule the card itself uses.
+  // are rentals: rental.js (a rental name, NiceHash's software or a rental's
+  // hashrate on any port, or the rental port), the same rule the card itself uses.
   // 3.9.31: LoneStrike Cash's card for a rental is Crack the Vault, in the same
   // places. Its API says which workers are rentals (cash/rentals.js): Cash has
   // no rental port, so it goes by the worker's name, software and hashrate.
