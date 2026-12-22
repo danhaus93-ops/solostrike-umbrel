@@ -44,7 +44,7 @@ def check(name, ok, detail=''):
 
 
 OWN_PK = 'ab12' + 'f' * 60
-OLD_NEWS = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12']
+OLD_NEWS = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12']
 
 
 def pulse(enabled, status='live'):

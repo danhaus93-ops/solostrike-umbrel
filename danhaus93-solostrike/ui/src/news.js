@@ -77,6 +77,17 @@ export const NEWS = [
       'There is no new port. Rent on the ports you already use and name the worker braiins, nicehash or rental: the pool gives it a difficulty made for big hashrate. Your own miners can keep mining next to it.',
     ],
   },
+  // 3.9.34: the miners as they look, and the list to pick from. For both apps:
+  // written without either one's name
+  {
+    id: 'crew-pictures-2026-12',
+    tag: 'New',
+    title: 'Your miners, as they look',
+    lines: [
+      'The Crew now shows each miner as what it is. A Bitaxe, a NerdQAxe and an Antminer are photos of the real thing. The others are painted until a photo of one comes in.',
+      'Is one of yours shown as something else? Tap it, then tap its picture, and pick the right one from the list. Every device you use shows the same.',
+    ],
+  },
   // 3.9.33: Year in Review, on Gavin's paintings
   {
     id: 'year-review-2026-12',

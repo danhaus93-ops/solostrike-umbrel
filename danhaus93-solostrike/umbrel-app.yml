@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.33"
+version: "3.9.34"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,19 +94,31 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
-  v3.9.33 — Painted miners, painted badges and your Year in Review
+  v3.9.34 — Your miners as they really look, and your Year in Review
+
+
+  📸 The Crew shows your miners. A Bitaxe, a NerdQAxe and an Antminer are photos of the real thing. The others are painted until a photo of one comes in: a NerdMiner, a USB stick, an Avalon Nano, a Whatsminer, rented hashrate, or a mystery crate when nothing tells. One that is offline loses its colors. On a phone, on a computer and in each miner's details.
+
+
+  ✏️ Shown as the wrong one? Open its details, tap its picture and pick yours from the list. Every device you use shows the same.
 
 
   🎆 Your Year in Review, painted. From December 26th to January 15th, with the Holidays look on, the first card is your year in mining, now under fireworks over a gold mine: the hashes you made, the days you mined, your best share and how close it came to a block. Share makes a picture of it to send. To see it now: Settings → Themes → Holidays · Preview → New Year.
 
 
-  ⛏️ The Crew has faces. Every miner shows as what it is: a Bitaxe, a NerdQAxe, a NerdMiner, a USB stick, an Avalon Nano, an Antminer, rented hashrate, or a mystery crate when nothing tells. One that is offline loses its colors. On a phone, on a computer and in each miner's details.
+  ⛏️ The pickaxe strikes real ore: rock with veins of gold, on the Hunt card and when you find a block, which breaks into its own pieces.
+
+
+  💎 Near Strikes come with their stones: a pebble, turquoise, a gold nugget, a fire opal, and a ruby for the rarest.
 
 
   🏅 Pulse's badges are painted too: OG, Whale, Globetrotter, New Striker and Ghost. And a striker keeps its number when you tap it.
 
 
   📱 On a narrow phone a miner's name shows whole; its type gives way.
+
+
+  🌡️ Fixed: a miner's own temperature limits are kept when its address is a long one (bc1p…).
 
 
   🚚 An update reaches the store together with its images now. For two minutes 3.9.32 could install the old app under the new number.
