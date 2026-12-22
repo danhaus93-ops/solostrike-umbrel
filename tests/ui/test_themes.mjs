@@ -112,7 +112,8 @@ test('the stylesheet has a full block for every theme in the picker', () => {
 
 test('every theme and holiday look has its Performance Mode world map', () => {
   const dir = path.join(UI, 'public', 'static');
-  for (const id of [...PICKER_THEMES, ...HOLIDAY_IDS]) {
+  // 3.9.36: LoneStrike Cash's too; it had none, so its map stayed empty
+  for (const id of [...PICKER_THEMES, ...HOLIDAY_IDS, 'cash']) {
     const f = path.join(dir, `pulse-map-${id}.png`);
     assert.ok(fs.existsSync(f), `pulse-map-${id}.png`);
     const png = fs.readFileSync(f);

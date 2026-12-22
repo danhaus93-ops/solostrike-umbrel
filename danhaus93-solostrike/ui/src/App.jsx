@@ -31,7 +31,7 @@ import CashCelebration from './components/CashCelebration.jsx';
 import YearReviewCard from './components/YearReview.jsx';
 import MinerArt from './components/MinerArt.jsx';
 import MinerPicker, { MinerPictureButton } from './components/MinerPicker.jsx';
-import { pickedModel, setMinerModels } from './miner-catalog.js';
+import { pickedModel, setMinerModels, minerKind } from './miner-catalog.js';
 import { yearReviewShows } from './year-review.js';
 import NewsPopup from './components/NewsPopup.jsx';
 import { pendingNews, readSeen, markSeen } from './news.js';
@@ -505,7 +505,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.35'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.36'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -16768,12 +16768,15 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
             </div>
           </div>
 
-          {/* v1.9.0: Pool alignment — verify miner is pointed at SoloStrike via TCP 4028 */}
-          <PoolAlignmentBlock worker={w}/>
-          {/* v1.9.0: Live telemetry — temps, fans, hardware errors from the miner's local API */}
-          <LiveStatsBlock tt={tt} worker={w}/>
-          <WorkerTempAlerts tt={tt} worker={w}/>
-          <TuningControls tt={tt} worker={w} payoutAddress={payoutAddress}/>
+          {/* 3.9.36: rented hashrate has no machine here to read, cool or tune */}
+          {minerKind(w) !== 'rack' && (<>
+            {/* v1.9.0: Pool alignment — verify miner is pointed at SoloStrike via TCP 4028 */}
+            <PoolAlignmentBlock worker={w}/>
+            {/* v1.9.0: Live telemetry — temps, fans, hardware errors from the miner's local API */}
+            <LiveStatsBlock tt={tt} worker={w}/>
+            <WorkerTempAlerts tt={tt} worker={w}/>
+            <TuningControls tt={tt} worker={w} payoutAddress={payoutAddress}/>
+          </>)}
 
           {minerUrl && (
             <div style={{...section, marginBottom:'1.25rem'}}>
