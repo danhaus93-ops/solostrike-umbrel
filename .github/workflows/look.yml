@@ -8,6 +8,9 @@ jobs:
   webkit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,16 +20,4 @@ jobs:
           cd danhaus93-solostrike/ui && npm ci --no-audit --no-fund > /dev/null && npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir | tail -1
           pip install playwright pillow > /dev/null
           python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1 || { tail -40 "$RUNNER_TEMP/webkit-install.log"; exit 1; }
-      - name: On a quiet machine, then a busy one
-        run: |
-          set +e; bad=0
-          for i in 1 2 3; do
-            echo "== quiet $i"; python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --webkit --only "comes and goes|shares|static mode" > /tmp/out.txt 2>&1 || bad=1
-            grep "FAIL\|left edge\|passed\|failed" /tmp/out.txt
-          done
-          for j in 1 2 3 4 5 6; do (while :; do :; done) & done
-          for i in 1 2 3 4; do
-            echo "== busy $i"; python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --webkit --only "comes and goes|shares|static mode" > /tmp/out.txt 2>&1 || bad=1
-            grep "FAIL\|left edge\|passed\|failed" /tmp/out.txt
-          done
-          kill $(jobs -p); exit $bad
+      - run: python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --webkit --only "comes and goes"

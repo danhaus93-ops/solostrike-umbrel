@@ -117,6 +117,10 @@ NUMBERS = """() => {
 PICTURE = """() => { const c = document.querySelector('.vc canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 404) h = (h * 31 + d[i] + d[i + 1] * 3) | 0; return h; }"""
 
 
+def page_box(page):
+    return page.box['socks']
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
@@ -178,6 +182,7 @@ def main():
                 for s in box['socks']:
                     s.send(json.dumps({'type': 'STATE_UPDATE', 'data': new}))
             page.push = push
+            page.box = box
             page.goto(base)
             if wait:
                 page.wait_for_selector(wait, state='attached', timeout=20000)
@@ -206,6 +211,7 @@ def main():
             ctx, page = open_app(390, 844, state([]), wait='.ss-carousel > *')
             check('no rental: no card', page.locator('.vc').count() == 0)
             before = page.locator('.ss-carousel > *').count()
+            print('       PUSH', page.evaluate('() => performance.now()'), 'sockets', len(page_box(page)))
             page.push(state([rental(since)]))
             page.wait_for_selector('.vc-cells', state='attached', timeout=8000)
             m = page.evaluate(MEASURE)
@@ -219,6 +225,8 @@ def main():
                     break
             check('and in view, for someone on the first card, and it stays there', all(map(in_view, boxes[-5:])), [round(b[0]) for b in boxes])
             print('       the card from the left edge, every 0.2 s:', [round(b[0]) for b in boxes])
+            print('       RC', json.dumps(page.evaluate('() => (window.__rc || []).slice(0, 60)')))
+            print('       NOW', page.evaluate("() => { const c = document.querySelectorAll('.ss-carousel'); return [performance.now(), c.length, [...c].map((x) => [x.scrollLeft, x.clientWidth, x.children.length])]; }"))
             page.push(state([]))
             page.wait_for_selector('.vc', state='detached', timeout=8000)
             check('the rental ended: the card is gone, its place too', page.locator('.ss-carousel > *').count() == before)
