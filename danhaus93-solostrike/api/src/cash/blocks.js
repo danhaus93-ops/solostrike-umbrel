@@ -15,7 +15,8 @@ function toSharedBlock(b) {
     height: b.height,
     timestamp: t, ts: t,
     miner: 'LoneStrike Cash', minerAlias: null,
-    finder: b.worker && b.worker !== 'SV2' ? b.worker : null,
+    // 3.9.31: Cash 1.5.19's engine also names the miner that found an SV2 block
+    finder: b.finder || (b.worker && b.worker !== 'SV2' ? b.worker : null),
     protocol: b.worker === 'SV2' || b.source === 'sv2-bridge' ? 'sv2' : 'sv1',
     difficulty: Number(b.netdiff) || null,
     reward: b.reward ? b.reward / 1e8 : null,

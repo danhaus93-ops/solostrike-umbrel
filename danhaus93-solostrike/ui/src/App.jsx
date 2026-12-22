@@ -43,6 +43,7 @@ import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
 import { isRentalWorker } from './rental.js';
+import VaultCard from './components/vault/VaultCard.jsx';
 import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
 import { svScale, svKind, SV_COLORS } from './strike-velocity.js';
@@ -493,7 +494,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.30'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.31'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -7017,6 +7018,12 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         {!payoutAddress && (
           <div style={{...helperStyle, color:'var(--amber)', marginTop:4}}>
             ⚠ Set payout address in Settings
+          </div>
+        )}
+        {/* 3.9.31: Cash has no port of its own for rentals: the name says it's one */}
+        {IS_CASH && (
+          <div style={{...helperStyle, fontSize:'0.5rem', marginTop:5}}>
+            <span style={{color:'var(--cyan)'}}>{tt('Renting hashrate?')}</span> {tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.')}
           </div>
         )}
       </div>
@@ -17844,15 +17851,18 @@ export default function App() {
   // null as the signal to restore Strike Velocity in its slot. Which workers
   // are rentals: rental.js (the V1 rental port, or an SV2 worker with a rental
   // name or a rental's hashrate), the same rule the card itself uses.
-  // LoneStrike Cash has no rental port; Strike Force is LoneStrike's
-  const _csActive = !IS_CASH && Array.isArray(workers) && workers.some(isRentalWorker);
+  // 3.9.31: LoneStrike Cash's card for a rental is Crack the Vault, in the same
+  // places. Its API says which workers are rentals (cash/rentals.js): Cash has
+  // no rental port, so it goes by the worker's name, software and hashrate.
+  const _cashRentals = IS_CASH && Array.isArray(poolState?.rentals) ? poolState.rentals : [];
+  const _csActive = IS_CASH ? _cashRentals.length > 0 : Array.isArray(workers) && workers.some(isRentalWorker);
   // 3.9.23: the Year in Review leads the cards from Dec 26 to Jan 15, with Holidays on
   const _yrActive = !IS_CASH && themeId === HOLIDAYS_ID && !holPreview && !!poolState?.yearReview && yearReviewShows(new Date());
 
   const cardComponents = {
     // v2.1.0 Strike Force — rental ascent card (pinned to front when active).
     yearreview: _yrActive ? <YearReviewCard review={poolState.yearReview} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} lang={lang} cardStyle={card}/> : null,
-    strikeforce: _csActive ? <StrikeForceCards xmas={holidayDecor?.decor === 'christmas' ? decorLevel : false} workers={workers} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD || 0} currency={currency} t={tt} GLYPH_SRC="/btc-glyph.png" /> : null,
+    strikeforce: !_csActive ? null : IS_CASH ? <VaultCard rentals={_cashRentals} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD} currency={(poolState?.prices || {})[currency] ? currency : 'USD'} aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}/> : <StrikeForceCards xmas={holidayDecor?.decor === 'christmas' ? decorLevel : false} workers={workers} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD || 0} currency={currency} t={tt} GLYPH_SRC="/btc-glyph.png" />,
     // ── ERROR BOUNDARY TEST ────────────────────────────────────────────────
     // Always throws when rendered. Only inserted into renderableOrder when
     // the URL contains ?testcrash=1 (see below). To dismiss: remove the

@@ -351,4 +351,4 @@ function transformState(state, opts) {
   };
 }
 
-module.exports = { transformState };
+module.exports = { transformState, computeBlockReward };

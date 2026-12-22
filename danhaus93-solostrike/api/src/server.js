@@ -36,7 +36,7 @@ const { startMinerPoller, setEnabled: setMinerPollerEnabled,
         isEnabled: isMinerPollerEnabled, getAllAlignments, getAllLive,
         getAllRecords, pollOne: pollOneMiner, getLiveForWorker } = require('./miner-poller');
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
-const { transformState }                = require('./state-transform');
+const { transformState, computeBlockReward } = require('./state-transform');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
 const {
@@ -134,7 +134,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.30',
+  version: '3.9.31',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -1485,6 +1485,7 @@ app.post('/api/reset-best-diff', async (req, res) => {
       snapshots: state.snapshots,
       closestCalls: state.closestCalls,
     });
+    if (cashRentals) cashRentals.reset('best', worker);
     const engine = isCash ? await cashEngineReset(worker ? cashBridge && cashBridge.nameFor(worker) : 'all', 'best') : null;
     res.json({ ok: true, scope: worker || 'all', ...(engine == null ? {} : { engine }) });
   } catch (e) {
@@ -1518,6 +1519,7 @@ app.post('/api/reset-share-stats', async (req, res) => {
       sharelogCursors: state.sharelogCursors,
       shareStatsStartedAt: state.shareStatsStartedAt,
     });
+    if (cashRentals) cashRentals.reset('stats');
     const engine = isCash ? await cashEngineReset('all', 'counts') : null;
     res.json({ ok: true, resetAt: state.shareStatsStartedAt, ...(engine == null ? {} : { engine }) });
   } catch (e) {
@@ -1998,14 +2000,21 @@ function startSnapshotScheduler() {
 // accounting and its block record; the bridge reads it every 5 seconds. New
 // local blocks are announced the way LoneStrike's are.
 let cashBridge = null;
+// 3.9.31: the hashrate rentals mining now, for its "Crack the Vault" card
+// (state.rentals), kept in a file so an update doesn't start their count over
+let cashRentals = null;
 function startCashEngineBridge() {
   const { createEngineBridge } = require('./cash/engine-bridge');
   const { toSharedBlock, createBlockAnnouncer } = require('./cash/blocks');
+  cashRentals = require('./cash/rentals').createRentals({ file: path.join(CONFIG_DIR, 'rentals.json') });
+  cashRentals.load();
+  setInterval(() => cashRentals.save(), 15000);
   cashBridge = createEngineBridge({
     url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000', key: APP_PASSWORD,
     // 3.9.16: an SV2 miner's IP (Cash 1.5.6+) goes to the miner poller, as an
     // SV1 miner's does from its shares, so its telemetry is read too
     onIp: (worker, ip) => upsertMetaForWorker(worker, { ip }),
+    onRental: (worker, totals, boot) => cashRentals.fromEngine(worker, totals, boot),
   });
   const announce = createBlockAnnouncer();
   const tick = async () => {
@@ -2013,6 +2022,10 @@ function startCashEngineBridge() {
     const list = cashBridge.blocks();
     if (!list) return;
     state.blocks = list.map(toSharedBlock);
+    let reward = 0;
+    try { reward = (computeBlockReward(state) || {}).totalBtc; } catch (_) {}
+    cashRentals.blocks(list, reward);
+    state.rentals = cashRentals.list(state);
     for (const b of announce(list)) {
       const block = toSharedBlock(b);
       console.log('[cash] 🎉 BLOCK FOUND:', block.height, block.hash || '(no hash)', 'by', block.finder || '(unknown)');
@@ -2254,7 +2267,10 @@ async function main() {
   startStatusPoller(state, broadcast, CKPOOL_LOG_DIR, (st) => {
     // Cash: SV2 workers, the round's work and the engine's settings, on top of
     // what the engine's own files gave this poll
-    if (cashBridge) { try { cashBridge.apply(st, { address: cfg.payoutAddress }); } catch (e) { console.warn('[cash] bridge:', e.message); } }
+    if (cashBridge) {
+      try { cashBridge.apply(st, { address: cfg.payoutAddress }); } catch (e) { console.warn('[cash] bridge:', e.message); }
+      try { st.rentals = cashRentals.list(st); } catch (e) { console.warn('[cash] rentals:', e.message); }
+    }
     try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
   }, { extraHashrate: () => (cashBridge ? { ...cashBridge.sv2Hashrate(), ...cashBridge.sv2Sps() } : null) });
   startSnapshotScheduler();
@@ -2262,7 +2278,8 @@ async function main() {
   if (!isCash) startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,
     lookupBlock: makeLookupBlock(rpc, process.env.POOL_SIGNATURE || 'LoneStrike on Umbrel/'),
     findFinder: (diff) => findShareByDiff(diff) });
-  startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast });
+  startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast,
+    onShare: isCash ? (worker, line) => cashRentals.share(worker, line) : null });
   // 3.9.24: made here, with savePersist, once the share watcher has loaded the
   // workers' counts it may start from (it reads shares only from its first
   // tick on). It used to be made by the first accepted share, without
@@ -2308,6 +2325,7 @@ async function main() {
   // everything else that is saved on a timer, as it is at this moment.
   const onShutdown = async (sig) => {
     console.log(`[shutdown] ${sig} received, saving…`);
+    if (cashRentals) cashRentals.save(true);
     try {
       await Promise.all([
         saveHistoryBuffers({

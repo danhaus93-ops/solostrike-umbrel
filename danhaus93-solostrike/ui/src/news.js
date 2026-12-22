@@ -65,6 +65,17 @@ export const NEWS = [
       'Pools still on older versions keep seeing the big ones at 10 PH/s, so Pulse grows more accurate as more pools update.',
     ],
   },
+  // 3.9.31: hashrate rentals on LoneStrike Cash, and their card
+  {
+    id: 'crack-the-vault-2026-12',
+    coin: 'bch',
+    tag: 'New',
+    title: 'Renting hashrate? Crack the Vault',
+    lines: [
+      'While a hashrate rental mines here, a new card comes up: a vault with five locks, each 10× harder to open than the last. It shows the best tries, the chance so far, the speed delivered and what the work should earn. A block swings the door open, and the rental starts on the next vault.',
+      'There is no new port. Rent on the ports you already use and name the worker braiins, nicehash or rental: the pool gives it a difficulty made for big hashrate. Your own miners can keep mining next to it.',
+    ],
+  },
   // 3.9.30: Pulse broadcasting is opt-in, and few pools have opted in. For every
   // install, both apps: written without either app's name, and shown as written
   {

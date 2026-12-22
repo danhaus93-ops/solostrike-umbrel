@@ -40,7 +40,9 @@ function minerIp(ip) {
 }
 
 // onIp(key, ip): called with each SV2 miner's IP, for the miner poller
-function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a) => fetch(...a), onIp = null } = {}) {
+// onRental(key, totals, boot): called with each SV2 rental's totals since the
+// engine's start (Cash 1.5.19+ sends them), for rentals.js
+function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a) => fetch(...a), onIp = null, onRental = null } = {}) {
   let snap = null, at = 0, lastError = null, okSince = 0;
   const names = new Map();   // shared worker key -> the engine's name for that SV2 worker
   // 3.9.19: the SV2 pool's accepted shares, poll by poll: [time, shares since
@@ -148,6 +150,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       // the miner's own address: the Miner IP link, and its telemetry
       const ip = minerIp(r.ip) || prev.ip || null;
       if (ip && typeof onIp === 'function') { try { onIp(key, ip); } catch (_) {} }
+      if (r.rental && typeof onRental === 'function') { try { onRental(key, r.rental, snap.boot || 0); } catch (_) {} }
       state.workers[key] = Object.assign(prev, {
         name: key, protocol: 'sv2',
         hashrate: Number(hs['1m']) || parseRate(r.hashrate),

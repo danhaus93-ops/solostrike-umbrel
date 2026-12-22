@@ -162,12 +162,12 @@ jobs:
           done
           echo "PULSE_PREV_API=$RUNNER_TEMP/prev-3.9.27/danhaus93-solostrike/api" >> "$GITHUB_ENV"
           echo "PULSE_PREV_API_APP_STORE=$RUNNER_TEMP/prev-3.9.3/danhaus93-solostrike/api" >> "$GITHUB_ENV"
-      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS, Pulse past 10 PH/s
+      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS, Pulse past 10 PH/s, rentals on LoneStrike Cash
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
           PULSE_PREV_API="$PULSE_PREV_API_APP_STORE" node --test --test-name-pattern="before 3.9.28" ../../tests/api/test_pulse_hashrate.js
-          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js
+          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js ../../tests/api/test_cash_rentals.js
       # 3.9.24: the real API stopped and started again, the way every update
       # does: its saved history, Near Strikes, Pulse records and hashrate
       # charts, a block found while it was stopped, Reset share stats, a save
@@ -187,15 +187,16 @@ jobs:
       # username "Point at LoneStrike" gives a miner on LoneStrike Cash.
       # 3.9.25: the News pop-up's items, and the presents the Hunt card's pickaxe
       # strikes at Christmas.
-      - name: Port lights, copy buttons, Pulse mesh order, rentals, ZMQ badge, lost blocks, Pulse status, miner reads, OS badges, themes, Cash usernames, news and holiday presents
+      # 3.9.31: Crack the Vault's numbers, and what a share and a block do to it.
+      - name: Port lights, copy buttons, Pulse mesh order, rentals, ZMQ badge, lost blocks, Pulse status, miner reads, OS badges, themes, Cash usernames, news, holiday presents and the vault
         working-directory: danhaus93-solostrike/api
-        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs ../../tests/ui/test_themes.mjs ../../tests/ui/test_miner_user.mjs ../../tests/ui/test_news.mjs ../../tests/ui/test_holiday_hunt.mjs ../../tests/ui/test_strike_velocity.mjs ../../tests/ui/test_firepower_fill.mjs ../../tests/ui/test_metrics.mjs
+        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_rental.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs ../../tests/ui/test_themes.mjs ../../tests/ui/test_miner_user.mjs ../../tests/ui/test_news.mjs ../../tests/ui/test_holiday_hunt.mjs ../../tests/ui/test_strike_velocity.mjs ../../tests/ui/test_firepower_fill.mjs ../../tests/ui/test_metrics.mjs ../../tests/ui/test_vault.mjs
   ui:
     # 3.8.6: the built dashboard in the runner's Chrome, opened over plain
     # http: port lights, the whole SV2 key, and what COPY really copies.
     name: Stratum card in a browser
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -256,3 +257,21 @@ jobs:
       # ledger on bigger ones, where the chart takes the slot's height
       - name: Strike Force on wide screens, in Chrome
         run: python3 tests/ui/test_strike_force_fit_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
+      # 3.9.31: LoneStrike Cash's card for a hashrate rental: there only while one
+      # mines, fitting 20 screen sizes and every language, and a block found
+      # mid-rental, from the celebration to the next vault
+      - name: Crack the Vault, in Chrome
+        run: python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)" --shots "$RUNNER_TEMP/vault-shots"
+      # and in Safari's engine: an iPhone's, where most of this card is new CSS
+      - name: Crack the Vault, in Safari's engine
+        run: |
+          python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1 || { tail -40 "$RUNNER_TEMP/webkit-install.log"; exit 1; }
+          python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --webkit --only "comes and goes|sizes|shares|a block|static mode|two rentals" --shots "$RUNNER_TEMP/vault-shots"
+      - name: What the vault looked like
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-shots
+          path: ${{ runner.temp }}/vault-shots
+          if-no-files-found: ignore
+          retention-days: 7

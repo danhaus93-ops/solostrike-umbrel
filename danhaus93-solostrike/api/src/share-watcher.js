@@ -116,7 +116,9 @@ function findRecentSharelogs(root, now = Date.now()) {
   return out;
 }
 
-function startShareWatcher({ state, logDir, savePersist, broadcast }) {
+// onShare(workername, line): called with every share, for LoneStrike Cash's
+// rentals (cash/rentals.js)
+function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = null }) {
   if (!fs.existsSync(logDir)) {
     console.warn('[share-watcher] logDir not found:', logDir);
     return;
@@ -333,6 +335,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast }) {
     const name = obj.workername;
     const c = ensureCounter(name);
     try { fillMeta(name, obj); } catch (_) {}
+    if (onShare) { try { onShare(name, obj); } catch (_) {} }
     // v3.7.7: engines from ckpool's yyjson rewrite (the v1.2.0-216 engine
     // 3.7.7 ships) no longer write "reject-reason" into the share log; the same
     // text ("Stale", "Above target", ...) is in "error". Read either, so stale
