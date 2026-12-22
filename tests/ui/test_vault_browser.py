@@ -194,6 +194,18 @@ def main():
             page.wait_for_timeout(700)
             return ctx, page
 
+        def settles(page, wide):
+            # The card's left edge every 0.2 s, until it has been in view five times running. Safari
+            # moves the row after it draws it, which on GitHub's machines can take it seconds.
+            xs = []
+            for _ in range(75):
+                page.wait_for_timeout(200)
+                b = page.evaluate(MEASURE)['card']
+                xs.append(round(b[0]))
+                if len(xs) > 7 and all(-1 <= x and x + b[2] <= wide + 1 for x in xs[-5:]):
+                    break
+            return xs
+
         def part(name):
             run = any(x in name for x in args.only.split('|'))
             if run:
@@ -210,15 +222,8 @@ def main():
             page.wait_for_selector('.vc-cells', state='attached', timeout=8000)
             m = page.evaluate(MEASURE)
             check('a rental: the card is there, ahead of the others', m['first'] and page.locator('.ss-carousel > *').count() == before + 1, m['first'])
-            in_view = lambda b: -1 <= b[0] and b[0] + b[2] <= 391
-            boxes = []
-            for _ in range(25):                              # Safari lays the row out again a moment later, and may move it
-                page.wait_for_timeout(200)
-                boxes.append(page.evaluate(MEASURE)['card'])
-                if len(boxes) > 5 and all(map(in_view, boxes[-5:])):
-                    break
-            check('and in view, for someone on the first card, and it stays there', all(map(in_view, boxes[-5:])), [round(b[0]) for b in boxes])
-            print('       the card from the left edge, every 0.2 s:', [round(b[0]) for b in boxes])
+            xs = settles(page, 390)
+            check('and in view, for someone on the first card, and it stays there', xs[-5:] == [10] * 5, xs)
             page.push(state([]))
             page.wait_for_selector('.vc', state='detached', timeout=8000)
             check('the rental ended: the card is gone, its place too', page.locator('.ss-carousel > *').count() == before)
@@ -244,6 +249,14 @@ def main():
             page.evaluate(GO, 2)
             page.wait_for_timeout(1500)
             check('a swipe while it comes in: not pulled back', page.evaluate(AT)[0] == 2, page.evaluate(AT))
+            check('no page errors', not page.errors, page.errors[:2])
+            ctx.close()
+            ctx, page = open_app(390, 844, state([]), wait='.ss-carousel > *')
+            page.evaluate(GO, 1)                             # on to the second card, and the rental comes in right then
+            page.push(state([rental(since)]))
+            page.wait_for_selector('.vc-cells', state='attached', timeout=8000)
+            page.wait_for_timeout(2500)
+            check('just swiped to the second card: left on it', page.evaluate(AT)[0] == 2, page.evaluate(AT))
             check('no page errors', not page.errors, page.errors[:2])
             ctx.close()
             ctx, page = open_app(1440, 900, state([]), wait='.ssdesk')
@@ -362,16 +375,14 @@ def main():
                 shut = page.evaluate(PICTURE)
                 page.mouse.click(195, 760)
                 page.wait_for_selector('.lscc', state='detached', timeout=5000)
-                a = shut
-                for _ in range(20):                                  # open: another picture
+                pics = []
+                for _ in range(32):                                  # open, which is another picture, and then the same one for a second
                     page.wait_for_timeout(200)
-                    a = page.evaluate(PICTURE)
-                    if a != shut:
+                    pics.append(page.evaluate(PICTURE))
+                    if len(pics) > 5 and pics[-1] != shut and len(set(pics[-6:])) == 1:
                         break
-                page.wait_for_timeout(300)
-                a, n = page.evaluate(PICTURE), page.evaluate(NUMBERS)
-                page.wait_for_timeout(1500)
-                check(f'{name}: the vault stands open, and nothing moves', a != shut and n['locks'] == '5 of 5' and page.evaluate(PICTURE) == a, n)
+                n = page.evaluate(NUMBERS)
+                check(f'{name}: the vault stands open, and nothing moves', pics[-1] != shut and len(set(pics[-6:])) == 1 and n['locks'] == '5 of 5', (n['locks'], len(pics), len(set(pics))))
                 page.wait_for_function("() => document.querySelectorAll('.vc-big')[1].textContent === '1'", timeout=12000)
                 check(f'{name}: then the next vault', page.evaluate(NUMBERS)['locks'] == '0 of 5')
                 check(f'{name}: no page errors', not page.errors, page.errors[:2])
@@ -421,15 +432,11 @@ def main():
                 page.locator('button', has_text=re.compile('Preview: Crack the Vault', re.I)).click()
                 t0 = time.time()
                 page.wait_for_selector('.vc-cells', timeout=8000)
-                for _ in range(20):
-                    page.wait_for_timeout(250)
-                    m = page.evaluate(MEASURE)
-                    if m['card'][0] >= 0 and time.time() - t0 > 1.2:
-                        break
-                n = page.evaluate(NUMBERS)
+                xs = settles(page, w)
+                n, m = page.evaluate(NUMBERS), page.evaluate(MEASURE)
                 check(f'{w}x{h}: it opens on the card, which says it is a preview', n['chip'].startswith('Preview') and m['first']
                       and page.locator('button', has_text=re.compile('Preview: Crack', re.I)).count() == 0, n['chip'])
-                check(f'{w}x{h}: in view', m['card'][0] >= 0 and m['card'][0] + m['card'][2] <= m['view'][0] + 1, m['card'])
+                check(f'{w}x{h}: in view, and it stays there', xs[-1] >= 0 and xs[-5:] == [xs[-1]] * 5 and m['card'][0] + m['card'][2] <= m['view'][0] + 1, (xs, m['card']))
                 fits(f'{w}x{h}: the preview', m)
                 check(f'{w}x{h}: three locks open', n['locks'] == '3 of 5', n['locks'])
                 page.wait_for_timeout(int(max(0, 15 - (time.time() - t0)) * 1000))

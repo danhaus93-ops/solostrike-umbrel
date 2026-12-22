@@ -17429,25 +17429,29 @@ export default function App() {
   // the preview, is taken to it; anyone further along stays where they are.
   const rentalCard = IS_CASH ? !!vaultPreview || (Array.isArray(poolState?.rentals) && poolState.rentals.length > 0) : workers.some(isRentalWorker);
   const rentalCardWas = useRef({ on: false, preview: 0 });
-  useEffect(() => {
+  // Which card they are on is read off the row here, while the new one is not in
+  // it yet: activeIndex follows a swipe by a frame or two, on a busy phone by more.
+  const rowEl = carouselRef.current;
+  const onFirst = !(rentalCard && !rentalCardWas.current.on && rowEl) || rowEl.scrollLeft < rowEl.clientWidth / 2;
+  useLayoutEffect(() => {                                // in the same step as the card, so no touch falls between the two
     const was = rentalCardWas.current;
     rentalCardWas.current = { on: rentalCard, preview: vaultPreview };
     const asked = vaultPreview && vaultPreview !== was.preview;
-    if (!asked && !(rentalCard && !was.on && activeIndex === 0)) return undefined;
-    // It snaps back to the old one each time it lays the row out again, which a
-    // busy phone can do late: hold the front until it has stayed there for a
-    // second, for 5 at most, and let go at the first touch.
-    const HANDS = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown'], t0 = Date.now();
-    let moved = t0, id = 0;
-    const stop = () => { clearInterval(id); HANDS.forEach((e) => window.removeEventListener(e, stop, true)); };
+    if (!asked && !(rentalCard && !was.on && onFirst)) return undefined;
+    // It does that as it draws the row, which a busy phone gets to late: hold the
+    // front until it has stayed there for a second of drawn frames (counted: a
+    // clock runs on while nothing is drawn), and let go at the first touch.
+    const HANDS = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown'];
+    let raf = 0, still = 0, all = 0, moved = performance.now();
+    const stop = () => { cancelAnimationFrame(raf); HANDS.forEach((e) => window.removeEventListener(e, stop, true)); };
     const front = () => {
-      const el = carouselRef.current, now = Date.now();
-      if (el && el.scrollLeft) { el.scrollTo({ left: 0, behavior: 'instant' }); moved = now; }
-      if (now - moved > 1000 || now - t0 > 5000) stop();
+      const el = carouselRef.current, now = performance.now();
+      if (el && el.scrollLeft) { el.scrollTo({ left: 0, behavior: 'instant' }); moved = now; still = 0; } else still++;
+      if ((still > 30 && now - moved > 1000) || ++all > 900) { stop(); return; }
+      raf = requestAnimationFrame(front);
     };
-    front();
-    id = setInterval(front, 80);
     HANDS.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
+    front();
     return stop;
   }, [rentalCard, vaultPreview]);
 
