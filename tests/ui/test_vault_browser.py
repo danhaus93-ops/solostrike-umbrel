@@ -194,6 +194,18 @@ def main():
             page.wait_for_timeout(700)
             return ctx, page
 
+        def settles(page, wide):
+            # The card's left edge every 0.2 s, until it has been in view five times running. Safari
+            # moves the row after it draws it, which on GitHub's machines can take it seconds.
+            xs = []
+            for _ in range(75):
+                page.wait_for_timeout(200)
+                b = page.evaluate(MEASURE)['card']
+                xs.append(round(b[0]))
+                if len(xs) > 7 and all(-1 <= x and x + b[2] <= wide + 1 for x in xs[-5:]):
+                    break
+            return xs
+
         def part(name):
             run = any(x in name for x in args.only.split('|'))
             if run:
@@ -210,15 +222,8 @@ def main():
             page.wait_for_selector('.vc-cells', state='attached', timeout=8000)
             m = page.evaluate(MEASURE)
             check('a rental: the card is there, ahead of the others', m['first'] and page.locator('.ss-carousel > *').count() == before + 1, m['first'])
-            in_view = lambda b: -1 <= b[0] and b[0] + b[2] <= 391
-            boxes = []
-            for _ in range(25):                              # Safari lays the row out again a moment later, and may move it
-                page.wait_for_timeout(200)
-                boxes.append(page.evaluate(MEASURE)['card'])
-                if len(boxes) > 5 and all(map(in_view, boxes[-5:])):
-                    break
-            check('and in view, for someone on the first card, and it stays there', all(map(in_view, boxes[-5:])), [round(b[0]) for b in boxes])
-            print('       the card from the left edge, every 0.2 s:', [round(b[0]) for b in boxes])
+            xs = settles(page, 390)
+            check('and in view, for someone on the first card, and it stays there', xs[-5:] == [10] * 5, xs)
             page.push(state([]))
             page.wait_for_selector('.vc', state='detached', timeout=8000)
             check('the rental ended: the card is gone, its place too', page.locator('.ss-carousel > *').count() == before)
@@ -420,15 +425,11 @@ def main():
                 page.locator('button', has_text=re.compile('Preview: Crack the Vault', re.I)).click()
                 t0 = time.time()
                 page.wait_for_selector('.vc-cells', timeout=8000)
-                for _ in range(20):
-                    page.wait_for_timeout(250)
-                    m = page.evaluate(MEASURE)
-                    if m['card'][0] >= 0 and time.time() - t0 > 1.2:
-                        break
-                n = page.evaluate(NUMBERS)
+                xs = settles(page, w)
+                n, m = page.evaluate(NUMBERS), page.evaluate(MEASURE)
                 check(f'{w}x{h}: it opens on the card, which says it is a preview', n['chip'].startswith('Preview') and m['first']
                       and page.locator('button', has_text=re.compile('Preview: Crack', re.I)).count() == 0, n['chip'])
-                check(f'{w}x{h}: in view', m['card'][0] >= 0 and m['card'][0] + m['card'][2] <= m['view'][0] + 1, m['card'])
+                check(f'{w}x{h}: in view, and it stays there', xs[-1] >= 0 and xs[-5:] == [xs[-1]] * 5 and m['card'][0] + m['card'][2] <= m['view'][0] + 1, (xs, m['card']))
                 fits(f'{w}x{h}: the preview', m)
                 check(f'{w}x{h}: three locks open', n['locks'] == '3 of 5', n['locks'])
                 page.wait_for_timeout(int(max(0, 15 - (time.time() - t0)) * 1000))
