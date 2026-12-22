@@ -152,10 +152,13 @@ function useVault({ canvas, slot, rental, net, reward, hold, calm, text }) {
       else if (mode === 'strip') { w = Math.round(right + 12); h = H; box = { l: 4, t: 3, r: w - 24, b: H - 5, top: 14, labels: false, hug: true }; }
       else if (mode === 'short') { h = Math.round(bottom + 14); box = { l: 4, t: top, r: right + 4, b: bottom - 2, top: 17, labels: false, hug: true }; }
       else { h = Math.round(bottom + 30); box = { l: 4, t: top - 4, r: W - 4, b: bottom - 6, top: 22 }; }
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      cv.style.width = w + 'px'; cv.style.height = h + 'px';
-      V.resize({ w, h, dpr, box });
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      V.resize({ w, h, dpr, box });                      // draws its parts, which takes a moment: the old picture stays up
+      if (cv.width !== pw || cv.height !== ph) {
+        cv.width = pw; cv.height = ph;                   // which blanks it: a new picture at once, not at the next frame
+        cv.style.width = w + 'px'; cv.style.height = h + 'px';
+        V.frame(cv.getContext('2d'), performance.now() / 1000);
+      }
       wake.current();
     };
     fit();

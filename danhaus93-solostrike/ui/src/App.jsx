@@ -17413,7 +17413,6 @@ export default function App() {
   const onPreviewVault = useCallback(() => {
     setShowSettings(false); setSettingsTab(null); setVaultPreview(Date.now());
   }, []);
-  useEffect(() => { if (vaultPreview && carouselRef.current) carouselRef.current.scrollLeft = 0; }, [vaultPreview]);
   const useCarousel = isMobile && carouselEnabled;
   // v1.12.x: in desktop card mode there's no DesktopPages apphead, so the
   // global Header + footer must show (same as mobile).
@@ -17423,6 +17422,23 @@ export default function App() {
   const headerRef = useRef(null);
   const footerRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
+
+  // 3.9.31: a rental's card (Strike Force, or Crack the Vault) comes in ahead of
+  // the others, and Safari then keeps in view the one that was: the new card came
+  // up out of sight, to the left. Someone on the first card, or who asked for
+  // the preview, is taken to it; anyone further along stays where they are.
+  const rentalCard = IS_CASH ? !!vaultPreview || (Array.isArray(poolState?.rentals) && poolState.rentals.length > 0) : workers.some(isRentalWorker);
+  const rentalCardWas = useRef({ on: false, preview: 0 });
+  useEffect(() => {
+    const was = rentalCardWas.current;
+    rentalCardWas.current = { on: rentalCard, preview: vaultPreview };
+    const asked = vaultPreview && vaultPreview !== was.preview;
+    if (!asked && !(rentalCard && !was.on && activeIndex === 0)) return undefined;
+    const front = () => { const el = carouselRef.current; if (el && el.scrollLeft) el.scrollTo({ left: 0, behavior: 'instant' }); };
+    front();
+    const ids = [60, 250, 700].map((ms) => setTimeout(front, ms));      // once it has laid them out
+    return () => ids.forEach(clearTimeout);
+  }, [rentalCard, vaultPreview]);
 
   // v1.7.22-iter: tag the body AND html with the active layout mode so CSS
   // can apply different sizing rules without needing :has() support
