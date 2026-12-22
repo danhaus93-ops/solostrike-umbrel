@@ -22,18 +22,20 @@ export function fmtUptime(ts){
   const s=Math.floor((Date.now()-ts)/1000),d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);
   return d>0?`${d}d ${h}h ${m}m`:h>0?`${h}h ${m}m`:`${m}m`;
 }
+// The words in a time, in the reader's language (3.9.35): the dashboard hands them
+// over with the language. English until it has
+let say=(s)=>s;
+export const setTimeWords=(tt)=>{ say=typeof tt==='function'?tt:(s)=>s; };
+const put=(text,n)=>say(text).replace('{n}',n);
+export const oneIn=(n)=>put('1 in {n}',n);
 export function fmtOdds(days){
   if(!days)return'—';
-  if(days<1)return`${(days*24).toFixed(1)} hrs`;
-  if(days<30)return`${days.toFixed(1)} days`;
-  if(days<365)return`${(days/30).toFixed(1)} mo`;
-  return`${(days/365).toFixed(1)} yrs`;
+  if(days<1)return put('{n} hrs',(days*24).toFixed(1));
+  if(days<30)return put('{n} days',days.toFixed(1));
+  if(days<365)return put('{n} mo',(days/30).toFixed(1));
+  return put('{n} yrs',(days/365).toFixed(1));
 }
-export function timeAgo(ts){
-  const s=Math.floor((Date.now()-ts)/1000);
-  if(s<60)return`${s}s ago`;if(s<3600)return`${Math.floor(s/60)}m ago`;
-  if(s<86400)return`${Math.floor(s/3600)}h ago`;return`${Math.floor(s/86400)}d ago`;
-}
+export function timeAgo(ts){ return ts?put('{n} ago',fmtAgoShort(ts)):'—'; }
 // Compact version without "ago" suffix — used in dense worker rows
 export function fmtAgoShort(ts){
   if(!ts) return '—';
@@ -53,14 +55,14 @@ export function fmtPct(x, digits=2){
 // More intuitive than scientific notation for solo mining odds.
 export function fmtOddsInverse(p){
   if(p==null||isNaN(p)||p<=0)return'—';
-  if(p>=1)return'1 in 1';
+  if(p>=1)return oneIn(1);
   const inv = 1 / p;
-  if (inv < 1000)        return `1 in ${inv.toFixed(0)}`;
-  if (inv < 1e6)         return `1 in ${(inv/1e3).toFixed(1)}K`;
-  if (inv < 1e9)         return `1 in ${(inv/1e6).toFixed(2)}M`;
-  if (inv < 1e12)        return `1 in ${(inv/1e9).toFixed(2)}B`;
-  if (inv < 1e15)        return `1 in ${(inv/1e12).toFixed(2)}T`;
-  return `1 in ${(inv/1e15).toFixed(2)}Q`;
+  if (inv < 1000)        return oneIn(inv.toFixed(0));
+  if (inv < 1e6)         return oneIn(`${(inv/1e3).toFixed(1)}K`);
+  if (inv < 1e9)         return oneIn(`${(inv/1e6).toFixed(2)}M`);
+  if (inv < 1e12)        return oneIn(`${(inv/1e9).toFixed(2)}B`);
+  if (inv < 1e15)        return oneIn(`${(inv/1e12).toFixed(2)}T`);
+  return oneIn(`${(inv/1e15).toFixed(2)}Q`);
 }
 export function fmtDurationMs(ms){
   if(!ms||ms<0)return'—';

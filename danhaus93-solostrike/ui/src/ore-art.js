@@ -1,26 +1,23 @@
-// The block the pickaxe strikes (3.9.34), painted by Gavin: rock with veins of gold on
-// LoneStrike, of emerald on LoneStrike Cash. Small ones on the Hunt card, one large
+// The block the pickaxe strikes in the Steampunk theme (3.9.34), painted by Gavin: rock whose veins glow orange on
+// LoneStrike (gold until Gavin had it otherwise: Bitcoin is no metal), emerald on LoneStrike Cash. Small ones on the Hunt card, one large
 // one in the celebration of a found block, which breaks it up. Until its picture has
 // come these draw nothing and say so, and the plain block is drawn as before.
 import { IS_CASH } from './coin.js';
 
-let FILES = IS_CASH
+const FILES = IS_CASH
   ? ['/ore/green1.webp?v=834aeceb', '/ore/green2.webp?v=54354a35', '/ore/green3.webp?v=98ad1cf0']
-  : ['/ore/gold1.webp?v=aa9e7b02', '/ore/gold2.webp?v=a55ed35d', '/ore/gold3.webp?v=ae9df027'];
-export let ORE_GLOW = IS_CASH ? '62, 224, 146' : '255, 190, 80';
-let ember = false;   // the Steampunk theme: rock with glowing orange veins
+  : ['/ore/ember1.webp?v=b953bc3c', '/ore/ember2.webp?v=3d898ac8', '/ore/ember3.webp?v=49ae43dd'];
+export const ORE_GLOW = IS_CASH ? '62, 224, 146' : '255, 132, 40';
 // what flies off it: more rock than ore
 export const oreChip = (shade) => (IS_CASH
   ? (shade < 0.34 ? '#4b525a' : shade < 0.62 ? '#33383e' : shade < 0.86 ? '#2FD489' : '#A7FBE0')
-  : ember ? (shade < 0.34 ? '#4a423c' : shade < 0.62 ? '#2e2823' : shade < 0.86 ? '#FF7A1F' : '#FFC27A')
-  : (shade < 0.34 ? '#7b5f46' : shade < 0.62 ? '#4d3a2a' : shade < 0.86 ? '#F2B233' : '#FFE08A'));
+  : (shade < 0.34 ? '#4a423c' : shade < 0.62 ? '#2e2823' : shade < 0.86 ? '#FF7A1F' : '#FFC27A'));
 
 const pics = [];
 let asked = false;
 function load() {
   if (asked || typeof Image === 'undefined') return;
   asked = true;
-  if (!IS_CASH && /steam/.test(document.documentElement.getAttribute('data-theme') || '')) { ember = true; ORE_GLOW = '255, 132, 40'; FILES = ['/ore/ember1.webp', '/ore/ember2.webp', '/ore/ember3.webp']; }
   FILES.forEach((src, i) => { const im = new Image(); im.decoding = 'async'; im.onload = () => { pics[i] = im; }; im.src = src; });
 }
 const which = (seed) => Math.floor((((seed % 1) + 1) % 1) * FILES.length);
@@ -40,8 +37,13 @@ function scaled(i, px) {
   return c;
 }
 
+// 3.9.35: for the Steampunk theme only (Gavin). Every other look has its plain block,
+// so nothing is painted and no picture is fetched
+const shown = () => typeof document !== 'undefined' && /steam/.test(document.documentElement.getAttribute('data-theme') || '');
+
 // A block round the origin, s across; false until its picture is there
 export function paintOre(ctx, s, seed = 0) {
+  if (!shown()) return false;
   load();
   const i = which(seed);
   if (!pics[i] || !(s > 0)) return false;

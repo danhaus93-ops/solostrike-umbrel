@@ -6,8 +6,9 @@
     next state is still the old one, and follows what another device picks
   - that list in every language, on the smallest phone
   - the stones of the Near Strikes, one for each kind
-  - the ore the Hunt card's pickaxe strikes: gold on LoneStrike, emerald on LoneStrike Cash
+  - the blocks the Hunt card's pickaxe strikes: plain ones (the painted ore is Steampunk's)
   - the vault, every part of it
+  - a found block's coin, which stays until the screen closes
 
 and that with every picture missing nothing breaks: plain shapes are drawn instead.
 
@@ -213,25 +214,21 @@ def main():
                 app.close()
 
         def ore():
-            print("--- the ore the Hunt card's pickaxe strikes", flush=True)
-            for coin, addr, name in (('btc', BTC, 'gold'), ('bch', BCH, 'green')):
-                got = {}
-                for pictures in (True, False):
-                    app = App(coin, state(addr, 134.68e12), pictures=pictures, still=False)
-                    app.card('the hunt')
-                    app.page.wait_for_timeout(2500)
-                    cv = app.page.evaluate_handle("() => { const c = [...document.querySelectorAll('.ss-carousel canvas')].filter((e) => { const b = e.getBoundingClientRect(); return b.left >= -5 && b.left < innerWidth && b.width > 100 && b.height > 40; }); return c[c.length - 1]; }").as_element()
-                    im = Image.open(io.BytesIO(cv.screenshot())).convert('RGB')
-                    r, g, b = np.asarray(im).astype(np.float32).reshape(-1, 3).T
-                    got[pictures] = (int(((r > 150) & (g > 90) & (b < 0.62 * r) & (r > g)).sum()), int(((g > 130) & (g > 1.35 * r) & (g > 1.1 * b)).sum()))
-                    if pictures:
-                        files = sorted(u.split('?')[0] for u, s in app.came.items() if '/ore/' in u and s == 200)
-                        check(f'{coin}: its own three blocks are loaded, and not the other coin\'s', [f for f in files if '/ore/face' not in f] == [f'/ore/{name}{n}.webp' for n in (1, 2, 3)], files)
-                    check(f'  {"no page errors" if pictures else "nor without its pictures"}', app.errors == [], app.errors[:3])
-                    app.close()
-                warm, green = got[True]
-                check(f'{coin}: the blocks are {"gold" if coin == "btc" else "emerald"}', (warm > green) == (coin == 'btc') and warm + green > 300, got)
-                check('  and drawn plain without their pictures', sum(got[False]) > 100, got)
+            # 3.9.35: the painted ore is for the Steampunk theme; every other look has its plain
+            # blocks, and doesn't fetch the pictures
+            print("--- the blocks the Hunt card's pickaxe strikes", flush=True)
+            for coin, addr in (('btc', BTC), ('bch', BCH)):
+                app = App(coin, state(addr, 134.68e12), still=False)
+                app.card('the hunt')
+                app.page.wait_for_timeout(2500)
+                cv = app.page.evaluate_handle("() => { const c = [...document.querySelectorAll('.ss-carousel canvas')].filter((e) => { const b = e.getBoundingClientRect(); return b.left >= -5 && b.left < innerWidth && b.width > 100 && b.height > 40; }); return c[c.length - 1]; }").as_element()
+                im = Image.open(io.BytesIO(cv.screenshot())).convert('RGB')
+                r, g, b = np.asarray(im).astype(np.float32).reshape(-1, 3).T
+                warm, green = int(((r > 150) & (g > 90) & (b < 0.62 * r) & (r > g)).sum()), int(((g > 130) & (g > 1.35 * r) & (g > 1.1 * b)).sum())
+                check(f'{coin}: the blocks are {"orange" if coin == "btc" else "emerald"}', (warm > green) == (coin == 'btc') and warm + green > 60, (warm, green))
+                check('  and no ore picture is fetched', [u for u in app.came if '/ore/' in u] == [], [u for u in app.came if '/ore/' in u][:3])
+                check('  no page errors', app.errors == [], app.errors[:3])
+                app.close()
 
         def vault():
             print('--- the vault', flush=True)
@@ -251,7 +248,26 @@ def main():
                 check('  no page errors', app.errors == [], app.errors[:3])
                 app.close()
 
-        for part in (picking, languages, stones, ore, vault):
+        def found():
+            # 3.9.35: the coin stays for as long as the screen does; it went black after 5.5 s
+            print('--- a found block', flush=True)
+            for hunt in ('pickaxe', 'noncefield'):
+                app = App('btc', state(BTC, 134.68e12), still=False)
+                app.page.evaluate(f"localStorage.setItem('ss_hunt_anim_v1','{hunt}')")
+                app.page.reload()
+                app.page.wait_for_selector('.ss-carousel > *')
+                app.page.wait_for_timeout(1500)
+                app.say(blocks=[{'height': 929001, 'hash': 'ab' * 32, 'ts': int(time.time() * 1000), 'worker': f'{BTC}.S19XP', 'reward': 3.13, 'amount': 3.13}])
+                app.page.locator('.ls-bfm').wait_for(timeout=8000)
+                app.page.wait_for_timeout(8500)
+                im = np.asarray(app.shot(app.page.locator('.ls-bfm canvas').last)).astype(np.float32)
+                r, g, b = im.reshape(-1, 3).T
+                coin = int(((r > 200) & (g > 90) & (g < 215) & (b < 90)).sum()) / len(r)
+                check(f'{hunt}: nine seconds in, the coin is still there', coin > 0.02, f'{coin:.3f}')
+                check('  no page errors', app.errors == [], app.errors[:3])
+                app.close()
+
+        for part in (picking, languages, stones, ore, vault, found):
             try:
                 part()
             except Exception as e:      # a missing element ends that part, not the run

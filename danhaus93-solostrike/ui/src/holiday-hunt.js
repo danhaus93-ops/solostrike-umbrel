@@ -48,6 +48,15 @@ export const HUNT_PIECE = {
   midautumn: 'mooncake',
 };
 
+// One strike in twenty is the big gold one. In a holiday look it is that holiday's
+// own thing too, twice the size: at Christmas a big present (3.9.35; it was the gold
+// block). Elsewhere it is the gold block, as always. roomy: smaller on a small card
+export function huntStrike(gold, decor, roomy = 1) {
+  const piece = HUNT_PIECE[decor] || null;
+  if (!gold) return { piece, size: 22, blockSize: 13 };
+  return piece ? { piece, size: 44 * roomy, blockSize: 26 * roomy } : { piece, size: 28, blockSize: 18 };
+}
+
 // whether the piece cracks like a block when struck: the star, drawn here, and
 // the present, painted (3.9.25) or, until its picture loads, drawn
 export const HUNT_DRAWN = { present: true, star: true };

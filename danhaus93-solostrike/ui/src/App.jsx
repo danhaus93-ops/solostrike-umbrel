@@ -5,7 +5,7 @@ import { usePool } from './hooks/usePool.js';
 import Nixie from './components/steam/Nixie.jsx';
 import Furnace from './components/steam/Furnace.jsx';
 import SteamFound from './components/steam/SteamFound.jsx';
-import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtBtc, fmtFiat, CURRENCIES, blockTimeAgo } from './utils.js';
+import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtBtc, fmtFiat, CURRENCIES, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
 import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metrics.js';
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
 import BestDiffTab from './components/BestDiffTab';
@@ -24,7 +24,7 @@ import { HOLIDAY_THEMES } from './holiday-themes.js';
 import { COIN, IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION, cashWords, explorerBlockUrl, explorerTxUrl, explorerAddressUrl } from './coin.js';
 import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
-import { HUNT_PIECE, HUNT_DRAWN, paintHuntPiece } from './holiday-hunt.js';
+import { HUNT_DRAWN, paintHuntPiece, huntStrike } from './holiday-hunt.js';
 import { paintOre, paintOrePiece, oreChip, ORE_GLOW } from './ore-art.js';
 import { classifyShareTier } from './near-strikes.js';
 import { SHEETS as HOLIDAY_SHEETS } from './holiday-sheets.js';
@@ -172,7 +172,12 @@ function drawBtcGlyph(ctx, x, y, size) {
 // Each block the pickaxe strikes takes one of the holiday look's two colours
 // (red or green at Christmas); every other theme keeps the orange Bitcoin block.
 const HUNT_TINTS = {};
-function huntBlockTint() {
+// 3.9.35: LoneStrike Cash's blocks are emerald (they were Bitcoin's orange), its big one mint
+const CASH_TINT = { rgb: '52, 211, 153', light: '#8CF5CB', mid: '#34D399', dark: '#0A7A55', edge: '190, 255, 230', crack: '2, 50, 36' };
+const CASH_BIG = { rgb: '150, 255, 215', light: '#F0FFF9', mid: '#9CF7D4', dark: '#2FBF8C', edge: '240, 255, 250', crack: '4, 70, 50' };
+function huntBlockTint(big = false) {
+  if (IS_CASH) return big ? CASH_BIG : CASH_TINT;
+  if (big) return null;                          // the gold one
   const blocks = getThemeById(shownThemeId())?.holiday?.blocks;
   if (!blocks || !blocks.length) return null;
   const hex = blocks[Math.floor(Math.random() * blocks.length)];
@@ -504,7 +509,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.34'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.35'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -1093,6 +1098,14 @@ function stripAddr(fullName) {
   if (dot === -1) return fullName;
   return fullName.slice(dot + 1);
 }
+// A translated text with its numbers in it, {like} this, each one highlighted: a
+// sentence keeps its own word order in every language (3.9.35)
+function fillWords(text, values, color = 'var(--amber)') {
+  return String(text).split(/(\{[a-z]+\})/).map((part, i) => (i % 2
+    ? <span key={i} style={{ color, fontWeight: 600 }}>{values[part.slice(1, -1)]}</span>
+    : part));
+}
+
 function displayName(fullName, aliases) {
   if (!fullName) return '';
   if (aliases && aliases[fullName]) return aliases[fullName];
@@ -1247,7 +1260,7 @@ function ZmqBadge({ zmq }) {
   if (!zmq) return null;
   const { color, text, title } = zmqBadge(zmq);
   return (
-    <span className="ls-zmq-badge" title={title} style={{ display:'inline-flex', alignItems:'center', fontFamily:'var(--fd)', fontSize:'0.52rem', letterSpacing:'0.12em', textTransform:'uppercase', color, flexShrink:0, marginLeft:4, textShadow: text !== 'ZMQ OFF' ? `0 0 5px ${color}` : 'none' }}>
+    <span className="ls-zmq-badge" title={cashWords(title)} style={{ display:'inline-flex', alignItems:'center', fontFamily:'var(--fd)', fontSize:'0.52rem', letterSpacing:'0.12em', textTransform:'uppercase', color, flexShrink:0, marginLeft:4, textShadow: text !== 'ZMQ OFF' ? `0 0 5px ${color}` : 'none' }}>
       {text}
     </span>
   );
@@ -1815,7 +1828,7 @@ function LatestBlockStrip({ netBlocks, blockReward }) {
       <span style={{color:'var(--text-1)', fontFamily:'var(--fm)', flexShrink:0}}>{blockTimeAgo(latest.timestamp)}</span>
       {rewardBtc && (<>
         <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-        <span style={{color:'var(--green)', fontFamily:'var(--fm)', flexShrink:0}}>{rewardBtc.toFixed(3)} BTC</span>
+        <span style={{color:'var(--green)', fontFamily:'var(--fm)', flexShrink:0}}>{rewardBtc.toFixed(3)} {TICKER}</span>
       </>)}
       <a href={explorerBlockUrl(latest.id)} target="_blank" rel="noopener noreferrer" style={{marginLeft:'auto', color:'var(--text-2)', fontSize:13, fontFamily:'var(--fm)', flexShrink:0}}>↗</a>
     </div>
@@ -2445,7 +2458,7 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange }) {
 //             vardiff bump, a network hiccup, or a partial outage); its own
 //             color, never the same as normal's or offline's (3.9.27)
 //   offline = 0 shares for that minute (full downtime)
-function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false }) {
+function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false, tt = (x) => x }) {
   const [range, setRange] = useState('1h');
   const RANGES = {
     '1h':  60 * 60 * 1000,
@@ -2529,10 +2542,10 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', marginBottom: '0.35rem'}}>
-        <span>▸ Strike Velocity</span>
+        <span>▸ {tt('Strike Velocity')}</span>
         {bars.length > 0 && (
           <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.08em', marginRight:14, whiteSpace:'nowrap'}}>
-            {bars.length} samples
+            {bars.length} {tt('samples')}
           </span>
         )}
       </div>
@@ -2552,7 +2565,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
           <span>
             {headlineNumber}
             <span style={{fontSize:'0.8rem', color:'var(--text-2)', marginLeft:5, fontWeight:600}}>
-              shares/{headlineUnit}
+              {tt(`shares/${headlineUnit}`)}
             </span>
           </span>
         </div>
@@ -2571,7 +2584,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
           color:'var(--text-3)', fontFamily:'var(--fd)', fontSize:'0.65rem',
           letterSpacing:'0.12em', textTransform:'uppercase',
         }}>
-          {hashrate > 0 ? 'Collecting samples…' : 'No miners connected'}
+          {hashrate > 0 ? tt('Collecting samples…') : tt('No miners connected')}
         </div>
       ) : (
         <div className="ss-sv-chart" style={{
@@ -2597,7 +2610,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
                 key={i}
                 className={capped ? 'ss-sv-bar ss-sv-capped' : 'ss-sv-bar'}
                 data-kind={svKind(v, median)}
-                title={`${new Date(b.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} · ${v >= 1 ? v.toFixed(2) + '/s' : (v * 60).toFixed(1) + '/m'}${capped ? ' · above the scale' : ''}`}
+                title={`${new Date(b.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} · ${v >= 1 ? v.toFixed(2) + '/s' : (v * 60).toFixed(1) + '/m'}${capped ? ' · ' + tt('above the scale') : ''}`}
                 style={{
                   flex:'1 1 0', minWidth:0, maxWidth:10,
                   height: `${barH}%`,
@@ -2626,15 +2639,15 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
             narrow viewports without growing the card or clipping the chart
             (chart is flex:1 and absorbs the change automatically). */}
         <div style={{display:'flex', alignItems:'center', gap:'10px', flexWrap:'wrap'}}>
-          <span>Each bar = {bars.length > 0 && all.length > maxBars ? Math.ceil(filtered.length / maxBars) : 1} min</span>
+          <span>{tt('Each bar = {n} min').replace('{n}', bars.length > 0 && all.length > maxBars ? Math.ceil(filtered.length / maxBars) : 1)}</span>
           {[['normal', 'Normal'], ['anomaly', 'Anomaly'], ['offline', 'Offline']].map(([kind, label]) => (
             <span key={kind} style={{display:'inline-flex', alignItems:'center', gap:'5px'}}>
               <span className="ss-sv-dot" data-kind={kind} style={{width:6, height:6, borderRadius:'50%', background:SV_COLORS[kind], display:'inline-block', flexShrink:0}}/>
-              {label}
+              {tt(label)}
             </span>
           ))}
         </div>
-        <span style={{color:'var(--text-2)', whiteSpace:'nowrap'}}>median ≈ {median > 0 ? (median >= 1 ? median.toFixed(1) + '/s' : (median * 60).toFixed(1) + '/m') : '—'}</span>
+        <span style={{color:'var(--text-2)', whiteSpace:'nowrap'}}>{tt('median')} ≈ {median > 0 ? (median >= 1 ? median.toFixed(1) + '/s' : (median * 60).toFixed(1) + '/m') : '—'}</span>
       </div>
     </div>
   );
@@ -2796,7 +2809,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
 // 3.9.22 (Cash): the smallest the Firepower card shrinks to fit its slot
 export const STRIKE_FIT_MIN = 0.6;
 
-function HashrateChart({ history, week, current, averages, compact = false, tree = false, strike = null }) {
+function HashrateChart({ history, week, current, averages, compact = false, tree = false, strike = null, tt = (x) => x }) {
   // iter27b: range now controlled by clicking labels inside the
   // HashrateAverages strip below the chart. Default = 1h.
   const [range, setRange] = useState('1h');
@@ -2896,8 +2909,8 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
   const inner = (
     <>
       <div style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', marginBottom: compact ? '0.4rem' : undefined}}>
-        <span>▸ Firepower — Live</span>
-        {peak > 0 && <span style={{color:'var(--amber-dim, #b37a1a)', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap'}}>PEAK {fmtHr(peak)}</span>}
+        <span>▸ {tt('Firepower')} — {tt('Live')}</span>
+        {peak > 0 && <span style={{color:'var(--amber-dim, #b37a1a)', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
       </div>
       <div style={{ fontFamily:'var(--fd)', fontSize:numberSize, fontWeight:700, letterSpacing:'0.01em', lineHeight:1, marginBottom:numberMarginBottom, display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.4rem', fontVariantNumeric:'tabular-nums' }}>
         {/* rev62 premium pass — metallic gold gradient on hero hashrate
@@ -3008,7 +3021,7 @@ function UptimeSparkline({ history }) {
 }
 
 // ── Worker grid ───────────────────────────────────────────────────────────────
-function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress }) {
+function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, tt = (x) => x }) {
   // v3.1.3: drag-to-reorder crew. Order persists per-device (localStorage, same
   // pattern as dashboard card order). Saved workers pin to their slot; the rest
   // keep the default online-first/hashrate order below them.
@@ -3049,12 +3062,12 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress }) {
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', flexShrink:0}}>
-        <span>▸ The Crew</span>
-        <span key={workersPulseKey} className={workersPulseKey > 0 ? 'ss-pop-pop' : ''} style={{color:'var(--amber)', marginRight:'14px', whiteSpace:'nowrap', display:'inline-block'}}>{online}/{sorted.length} online</span>
+        <span>▸ {tt('The Crew')}</span>
+        <span key={workersPulseKey} className={workersPulseKey > 0 ? 'ss-pop-pop' : ''} style={{color:'var(--amber)', marginRight:'14px', whiteSpace:'nowrap', display:'inline-block'}}>{online}/{sorted.length} {tt('online')}</span>
       </div>
       {sorted.length === 0 ? (
         <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)',lineHeight:2}}>
-          No miners connected yet.<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/>{/* v3.9.15: Cash's pool only takes a miner whose username starts with
+          {tt('No miners connected yet.')}<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/>{/* v3.9.15: Cash's pool only takes a miner whose username starts with
              the BCH payout address (it pays that address); LoneStrike takes any */}
           <span style={{color:'var(--text-3)',fontSize:'0.65rem',wordBreak:'break-all'}}>user: {IS_CASH ? `${payoutAddress || 'bitcoincash:q…'}.worker_name` : 'worker_name'} · pass: x</span>
         </div>
@@ -3130,7 +3143,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress }) {
                 {/* Right: hashrate (top) + best-share (middle) + temp (bottom) */}
                 <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:0,flexShrink:0,minWidth:48}}>
                   <span style={{fontFamily:'var(--fd)',fontSize:'0.72rem',fontWeight:700,color:on?'var(--amber)':'var(--text-2)',whiteSpace:'nowrap',lineHeight:1.1}}>
-                    {on?fmtHr(w.hashrate):'offline'}
+                    {on?fmtHr(w.hashrate):tt('offline')}
                   </span>
                   {w.bestshare>0 && (
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--amber)',whiteSpace:'nowrap',opacity:0.8,lineHeight:1.2}}>
@@ -3193,10 +3206,10 @@ function ClosestCallsPanel({ closestCalls, aliases, networkDifficulty, tt = (x) 
   if (!list.length) {
     return (
       <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-        <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ Near Strikes</div>
+        <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Near Strikes')}</div>
         <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.72rem',fontFamily:'var(--fd)'}}>
-          Building leaderboard…<br/>
-          <span style={{color:'var(--amber)',fontSize:'0.65rem'}}>Shares tracked as they come in</span>
+          {tt('Building leaderboard…')}<br/>
+          <span style={{color:'var(--amber)',fontSize:'0.65rem'}}>{tt('Shares tracked as they come in')}</span>
         </div>
       </div>
     );
@@ -3207,8 +3220,8 @@ function ClosestCallsPanel({ closestCalls, aliases, networkDifficulty, tt = (x) 
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', flexShrink:0}}>
-        <span>▸ Near Strikes</span>
-        <span style={{color:'var(--amber)', fontFamily:'var(--fm)', fontSize:'0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap'}}>fleet-wide</span>
+        <span>▸ {tt('Near Strikes')}</span>
+        <span style={{color:'var(--amber)', fontFamily:'var(--fm)', fontSize:'0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap'}}>{tt('fleet-wide')}</span>
       </div>
       <div style={{display:'flex', flexDirection:'column', gap:'0.35rem', flex:1, minHeight:0, overflowY:'auto'}}>
         {list.map((c, i) => {
@@ -3250,7 +3263,7 @@ function ClosestCallsPanel({ closestCalls, aliases, networkDifficulty, tt = (x) 
               </div>
               <div style={{display:'flex', justifyContent:'flex-end', marginTop:2}}>
                 <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.06em', color:'var(--text-3)', whiteSpace:'nowrap'}}>
-                  {netDiff ? fmtPctToBlock(pctOfBlock) + ' to block' : 'awaiting net diff…'}
+                  {netDiff ? tt('{p} to block').replace('{p}', fmtPctToBlock(pctOfBlock)) : tt('awaiting net diff…')}
                 </span>
               </div>
             </div>
@@ -3262,7 +3275,7 @@ function ClosestCallsPanel({ closestCalls, aliases, networkDifficulty, tt = (x) 
 }
 
 // ── Bitcoin Network ───────────────────────────────────────────────────────────
-function NetworkStats({ network, blockReward, mempool, prices, currency, privateMode, latestBlock }) {
+function NetworkStats({ network, blockReward, mempool, prices, currency, privateMode, latestBlock, tt = (x) => x }) {
   const price = prices?.[currency];
   const rewardUsd = price && blockReward ? blockReward.totalBtc * price : null;
   // iter26: latest block weight + tx count (data from mempool.space netBlocks).
@@ -3275,12 +3288,12 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
   const blkTxs    = lb.txCount || lb.txs || lb.tx_count || null;
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {cashWords('Bitcoin Network')}</div>
+      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Bitcoin Network')}</div>
       {[['Block Height', fmtNum(network?.height), 'var(--text-1)'],
         ['Difficulty', fmtDiff(network?.difficulty), 'var(--text-1)'],
         ['Net Hashrate', fmtHr(network?.hashrate), 'var(--cyan)']].map(([l,v,c])=>(
         <div key={l} style={statRow}>
-          <span style={label}>{l}</span>
+          <span style={label}>{tt(l)}</span>
           <span style={{fontFamily:'var(--fd)',fontSize:'0.95rem',fontWeight:600,color:c,textShadow:c==='var(--cyan)'?'0 0 10px rgba(0,255,209,0.3)':'none'}}>{v}</span>
         </div>
       ))}
@@ -3289,19 +3302,19 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
         <>
           {blkSize && (
             <div style={statRow}>
-              <span style={label}>Block Size</span>
+              <span style={label}>{tt('Block Size')}</span>
               <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtBytes(blkSize)}</span>
             </div>
           )}
           {blkWeight && (
             <div style={statRow}>
-              <span style={label}>Block Weight</span>
+              <span style={label}>{tt('Block Weight')}</span>
               <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(blkWeight)} WU</span>
             </div>
           )}
           {blkTxs != null && (
             <div style={statRow}>
-              <span style={label}>Block Txs</span>
+              <span style={label}>{tt('Block Txs')}</span>
               <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(blkTxs)}</span>
             </div>
           )}
@@ -3310,7 +3323,7 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
       <div style={{height:1,background:'var(--border)',margin:'0.7rem 0',flexShrink:0}}/>
       {blockReward && (
         <div style={{...statRow, background:'var(--bg-deep)', borderColor:'rgba(var(--amber-rgb),0.25)'}}>
-          <span style={{...label, color:'var(--amber)'}}>🏆 Next Block Prize</span>
+          <span style={{...label, color:'var(--amber)'}}>🏆 {tt('Next Block Prize')}</span>
           <span style={{fontFamily:'var(--fd)',fontSize:'1.2rem',fontWeight:700,color:'var(--amber)',textShadow:'0 0 12px rgba(var(--amber-rgb),0.4)',textAlign:'right'}}>
             {fmtBtc(blockReward.totalBtc, 3)}
             {rewardUsd!=null && <div style={{fontFamily:'var(--fm)',fontSize:'0.75rem',color:'var(--green)',fontWeight:600,marginTop:2,textShadow:'0 0 8px rgba(57,255,106,0.2)'}}>{fmtFiat(rewardUsd, currency)}</div>}
@@ -3319,13 +3332,13 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
       )}
       {price!=null && (!privateMode || prices?._oracle) && (
         <div style={statRow}>
-          <span style={label}>BTC Price{prices?._oracle ? ' \u26d3' : ''}</span>
+          <span style={label}>{tt('{c} price').replace('{c}', TICKER)}{prices?._oracle ? ' \u26d3' : ''}</span>
           <span style={{fontFamily:'var(--fd)',fontSize:'0.95rem',fontWeight:600,color:'var(--cyan)'}}>{fmtFiat(price, currency)}</span>
         </div>
       )}
       {mempool?.totalFeesBtc>0 && (
         <div style={statRow}>
-          <span style={label}>Mempool Fees</span>
+          <span style={label}>{tt('Mempool Fees')}</span>
           <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{fmtBtc(mempool.totalFeesBtc, 2)}</span>
         </div>
       )}
@@ -3342,7 +3355,7 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
 }
 
 // ── Bitcoin Node panel ────────────────────────────────────────────────────────
-function BitcoinNodePanel({ nodeInfo }) {
+function BitcoinNodePanel({ nodeInfo, tt = (x) => x }) {
   const ni = nodeInfo || {};
   const client = parseClient(ni.subversion);
   const connected = ni.connected;
@@ -3350,14 +3363,14 @@ function BitcoinNodePanel({ nodeInfo }) {
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, color:'var(--amber)', display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0}}>
-        <span>▸ {cashWords('Bitcoin Node')}</span>
+        <span>▸ {tt('Bitcoin Node')}</span>
         <span style={{display:'inline-flex', alignItems:'center', gap:5, color: connected?'var(--green)':'var(--red)', fontSize:'0.55rem', letterSpacing:'0.12em'}}>
           <span style={{width:6, height:6, borderRadius:'50%', background: connected?'var(--green)':'var(--red)', boxShadow: `0 0 6px ${connected?'var(--green)':'var(--red)'}`, animation: connected?'pulse 2s ease-in-out infinite':'none', willChange: connected?'opacity':'auto'}}/>
-          {connected ? 'CONNECTED' : 'OFFLINE'}
+          {connected ? tt('CONNECTED') : tt('OFFLINE')}
         </span>
       </div>
       <div style={statRow}>
-        <span style={label}>Client</span>
+        <span style={label}>{tt('Client')}</span>
         <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)',textAlign:'right', minWidth:0, overflow:'hidden'}}>
           {client.name}
           {client.version && <div style={{fontSize:'0.65rem',color:'var(--text-2)',marginTop:2}}>v{client.version}</div>}
@@ -3366,15 +3379,15 @@ function BitcoinNodePanel({ nodeInfo }) {
         </span>
       </div>
       <div style={statRow}>
-        <span style={label}>Peers</span>
+        <span style={label}>{tt('Peers')}</span>
         <span style={{fontFamily:'var(--fd)',fontSize:'0.95rem',fontWeight:600,color:'var(--cyan)'}}>
           {fmtNum(ni.peers || 0)}
           {(ni.peersIn > 0 || ni.peersOut > 0) && <span style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-2)',fontWeight:400,marginLeft:6}}>{ni.peersOut}↑ · {ni.peersIn}↓</span>}
         </span>
       </div>
-      <div style={statRow}><span style={label}>Relay Fee</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{relayStr}</span></div>
-      <div style={statRow}><span style={label}>Mempool TXs</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(ni.mempoolCount || 0)}</span></div>
-      <div style={statRow}><span style={label}>Mempool Size</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--cyan)'}}>{fmtBytes(ni.mempoolBytes || 0)}</span></div>
+      <div style={statRow}><span style={label}>{tt('Relay Fee')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{relayStr}</span></div>
+      <div style={statRow}><span style={label}>{tt('Mempool TXs')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(ni.mempoolCount || 0)}</span></div>
+      <div style={statRow}><span style={label}>{tt('Mempool Size')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--cyan)'}}>{fmtBytes(ni.mempoolBytes || 0)}</span></div>
       <div style={{flex:1,minHeight:0}}/>
     </div>
   );
@@ -3748,18 +3761,18 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
             shade: Math.random(),
           });
         }
+        // 3.9.23: what the look's pickaxe strikes (a present, an egg...), the big gold one too (3.9.35)
+        const what = huntStrike(isGold, getThemeById(shownThemeId())?.holiday?.decor, roomy);
+        const edge = isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
         strikes.push({
-          x: 22 + Math.random() * (W - 44),
-          y: 18 + Math.random() * (H - 36),
+          x: Math.max(22, edge) + Math.random() * Math.max(1, W - 2 * Math.max(22, edge)),
+          y: Math.max(18, edge) + Math.random() * Math.max(1, H - 2 * Math.max(18, edge)),
           life: 0,
           maxLife: (isGold ? 1.8 : 1.1) / SPEED_MULT,
           gold: isGold,
-          tint: isGold ? null : huntBlockTint(),
-          // 3.9.23: what the look's pickaxe strikes (a present, an egg...)
-          piece: isGold ? null : (HUNT_PIECE[getThemeById(shownThemeId())?.holiday?.decor] || null),
+          tint: huntBlockTint(isGold),
+          ...what,
           seed: Math.random(),
-          size: isGold ? 28 : 22,
-          blockSize: isGold ? 18 : 13,
           shards,                                      // rev61: pre-baked shard polygons
         });
       }
@@ -3786,7 +3799,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
 
         // ── ORANGE BTC BLOCK with halo ──
         if (blockAlpha > 0.05) {
-          const haloR = bs * (s.ore ? 2.2 * roomy : 1.3);
+          const haloR = bs * (s.ore ? 2.2 * roomy : s.gold && s.piece ? 1.7 : 1.3);
           const haloAlpha = blockAlpha * 0.35 * (s.gold ? 1.4 : 1.0);
           const halo = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, haloR);
           const glowRgb = s.tint ? s.tint.rgb : s.ore ? ORE_GLOW : '247, 147, 26';
@@ -3804,15 +3817,15 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           ctx.save();
           ctx.translate(s.x, s.y);
           // 3.9.34: without a holiday's, Gavin's painted ore: larger, as is its pickaxe
-          const ore = !s.piece && !s.tint && paintOre(ctx, bs * 2.35 * roomy, s.seed);
+          const ore = !s.piece && (!s.tint || IS_CASH) && paintOre(ctx, bs * 2.35 * roomy, s.seed);
           if (ore && !s.ore) { s.ore = true; s.size *= 1.85 * roomy; }
           const dressed = ore || (!!s.piece && paintHuntPiece(ctx, s.piece, bs, s.seed, s.tint));
           ctx.restore();
           if (!dressed) {
             const g = ctx.createLinearGradient(bx, by, bx + bs, by + bs);
-            g.addColorStop(0, s.gold ? '#FFE4A0' : s.tint ? s.tint.light : '#FFB347');
-            g.addColorStop(0.45, s.gold ? '#FFC85A' : s.tint ? s.tint.mid : '#FF8C1A');
-            g.addColorStop(1, s.gold ? '#A0680A' : s.tint ? s.tint.dark : '#C95800');
+            g.addColorStop(0, s.tint ? s.tint.light : s.gold ? '#FFE4A0' : '#FFB347');
+            g.addColorStop(0.45, s.tint ? s.tint.mid : s.gold ? '#FFC85A' : '#FF8C1A');
+            g.addColorStop(1, s.tint ? s.tint.dark : s.gold ? '#A0680A' : '#C95800');
             ctx.fillStyle = g;
             ctx.beginPath();
             ctx.moveTo(bx + r, by);
@@ -3850,9 +3863,10 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         if (s.gold && strike > 0 && strike < 0.7) {
           const ringR = 6 + strike * 36;
           const ringAlpha = (1 - strike / 0.7) * 0.85;
-          ctx.strokeStyle = `rgba(255, 220, 140, ${ringAlpha})`;
+          const ringRgb = s.tint ? s.tint.rgb : '255, 220, 140';
+          ctx.strokeStyle = `rgba(${ringRgb}, ${ringAlpha})`;
           ctx.lineWidth = 1.5;
-          ctx.shadowColor = 'rgba(255, 220, 140, 0.8)';
+          ctx.shadowColor = `rgba(${ringRgb}, 0.8)`;
           ctx.shadowBlur = 8;
           ctx.beginPath(); ctx.arc(s.x, s.y, ringR, 0, Math.PI * 2); ctx.stroke();
           ctx.shadowBlur = 0;
@@ -4410,10 +4424,10 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
           {/* Row 2: subsidy · fees (only if data present) */}
           {(subsidyBtc > 0 || feesBtc > 0) && (
             <div style={{display:'flex', gap:10, justifyContent:'center', alignItems:'baseline', marginTop:5, paddingTop:5, borderTop: IS_CASH ? '1px dashed rgba(252,211,77,0.22)' : '1px dashed rgba(var(--amber-rgb),0.18)', fontSize:'0.65rem'}}>
-              <span style={{color:'var(--text-2)', letterSpacing:'0.08em', textTransform:'uppercase'}}>Subsidy</span>
+              <span style={{color:'var(--text-2)', letterSpacing:'0.08em', textTransform:'uppercase'}}>{tt('Subsidy')}</span>
               <span style={{fontFamily:'var(--fm)', color:'var(--text-1)', fontWeight:600}}>{subsidyBtc.toFixed(3)}</span>
               <span style={{color:'var(--text-3)'}}>·</span>
-              <span style={{color:'var(--text-2)', letterSpacing:'0.08em', textTransform:'uppercase'}}>Fees</span>
+              <span style={{color:'var(--text-2)', letterSpacing:'0.08em', textTransform:'uppercase'}}>{tt('Fees')}</span>
               <span style={{fontFamily:'var(--fm)', color:'var(--cyan)', fontWeight:600}}>+{feesBtc.toFixed(4)}</span>
             </div>
           )}
@@ -4434,21 +4448,21 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
         {!IS_CASH && (feeFast || feeMid || feeLow) && (
           <div style={{display:'flex', gap:6, flexShrink:0}}>
             <div style={{flex:1, background:'transparent', border:'1px solid transparent', padding:'0.4rem 0.35rem', textAlign:'center'}}>
-              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--green)', textTransform:'uppercase'}}>⚡ FAST</div>
+              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--green)', textTransform:'uppercase'}}>⚡ {tt('Fast')}</div>
               <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', color:'var(--text-1)', fontWeight:700, marginTop:3}}>
                 {feeFast != null ? feeFast : '—'}
               </div>
               <div style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginTop:1}}>sat/vB</div>
             </div>
             <div style={{flex:1, background:'transparent', border:'1px solid transparent', padding:'0.4rem 0.35rem', textAlign:'center'}}>
-              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--amber)', textTransform:'uppercase'}}>◐ MID</div>
+              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--amber)', textTransform:'uppercase'}}>◐ {tt('Mid')}</div>
               <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', color:'var(--text-1)', fontWeight:700, marginTop:3}}>
                 {feeMid != null ? feeMid : '—'}
               </div>
               <div style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginTop:1}}>sat/vB</div>
             </div>
             <div style={{flex:1, background:'transparent', border:'1px solid transparent', padding:'0.4rem 0.35rem', textAlign:'center'}}>
-              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>◯ LOW</div>
+              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>◯ {tt('LOW')}</div>
               <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', color:'var(--text-1)', fontWeight:700, marginTop:3}}>
                 {feeLow != null ? feeLow : '—'}
               </div>
@@ -4460,25 +4474,25 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
         {/* Stats — single row of 4 (was 2x2 grid, saves vertical space in carousel mode) */}
         <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 1fr 1fr', gap:4, flexShrink:0}}>
           <div style={{background:'transparent', border:'1px solid transparent', padding:'0.35rem 0.3rem', textAlign:'center'}}>
-            <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>Expected</div>
+            <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('Expected')}</div>
             <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--amber)', fontWeight:700, marginTop:2}}>
               {fmtOdds(expectedDays)}
             </div>
           </div>
           <div style={{background:'transparent', border:'1px solid transparent', padding:'0.35rem 0.3rem', textAlign:'center'}}>
-            <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>Yearly</div>
+            <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('Yearly')}</div>
             <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-1)', fontWeight:700, marginTop:2}}>
               {perYear>0 ? (perYear < 0.0001 ? (perYear*100).toFixed(Math.min(10, Math.max(5, -Math.floor(Math.log10(perYear*100)) + 1))) + '%' : fmtPct(perYear*100, perYear < 0.01 ? 3 : 2)) : '—'}
             </div>
           </div>
           <div style={{background:'transparent', border:'1px solid transparent', padding:'0.35rem 0.3rem', textAlign:'center'}}>
-            <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>Daily</div>
+            <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('Daily')}</div>
             <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-1)', fontWeight:700, marginTop:2}}>
               {perDay>0 ? fmtPct(perDay*100, 3) : '—'}
             </div>
           </div>
           <div style={{background:'transparent', border:'1px solid transparent', padding:'0.35rem 0.3rem', textAlign:'center'}}>
-            <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>Sats/d</div>
+            <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('Sats/d')}</div>
             <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--cyan)', fontWeight:700, marginTop:2}}>
               {expectedDailySats > 0 ? expectedDailySats.toLocaleString() : '—'}
             </div>
@@ -5378,7 +5392,7 @@ function drawBFMText(ctx, W, H, t, text, cy, iconSize) {
 const BFM_HOLD_MS = 10000; // Keep details visible 10s after celebration
 const LS_LAST_CELEBRATED_BLOCK = 'ss_last_celebrated_block_height_v1';
 
-function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
+function BlockFoundModal({ animType, block, prices, currency, onDismiss, tt = (x) => x }) {
   const canvasRef = useRef(null);
   const lightningGLCanvasRef = useRef(null);  // rev54: WebGL canvas for lightning
   const lightningGLRef = useRef(null);         // rev54: WebGL renderer instance
@@ -5426,9 +5440,12 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
     const draw = () => {
       const r = container.getBoundingClientRect();
       const W = r.width, H = r.height;
-      const t = (performance.now() - startedAtRef.current) / 1000;
+      const since = (performance.now() - startedAtRef.current) / 1000;
+      // 3.9.35: the coin and its words stay for as long as the screen does (it went
+      // black after 5.5 s, with ten more to go): back and forth over its calm moment
+      const t = since < 3.95 ? since : 3.75 + 0.2 * Math.cos((since - 3.95) * 1.6);
 
-      if (t < BFM_DURATION) {
+      if (since < BFM_DURATION + BFM_HOLD_MS / 1000 + 1) {
         const st = stateRef.current;
 
         // rev54: WebGL path for lightning. Drives bolts/clouds/flash on a
@@ -5631,7 +5648,7 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
 
       <div className="ls-bfm-info" style={{ padding: '20px 24px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ fontFamily: 'var(--fd)', fontSize: 10, letterSpacing: '0.18em', color: 'var(--text-2)', textTransform: 'uppercase' }}>
-          Block Height
+          {tt('Block Height')}
         </div>
         <div style={{ fontFamily: 'var(--fd)', fontSize: 28, fontWeight: 800, color: 'var(--amber)', textShadow: '0 0 12px rgba(var(--amber-rgb),0.4)', lineHeight: 1, letterSpacing: '0.02em' }}>
           {heightStr}
@@ -5643,8 +5660,8 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
           {fiatStr && <div style={{ fontSize: 14, color: 'var(--text-2)' }}>{fiatStr}</div>}
         </div>
         <div style={{ fontFamily: 'var(--fd)', fontSize: 11, color: 'var(--text-3)', letterSpacing: '0.06em', marginTop: 4 }}>
-          Found {secondsAgo === 0 ? 'just now' : `${secondsAgo} second${secondsAgo === 1 ? '' : 's'} ago`}
-          {remaining > 0 ? ` · auto-dismiss in ${remaining}s` : ''}
+          {secondsAgo === 0 ? tt('Found just now') : tt('Found {n}s ago').replace('{n}', secondsAgo)}
+          {remaining > 0 ? ' · ' + tt('closes in {n}s').replace('{n}', remaining) : ''}
         </div>
       </div>
 
@@ -5661,7 +5678,7 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
             cursor: 'pointer',
             boxShadow: '0 0 18px rgba(var(--amber-rgb),0.18)',
           }}
-        >Continue</button>
+        >{tt('Continue')}</button>
       </div>
     </div>
   );
@@ -6948,7 +6965,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
           {ssl && <span style={{fontSize:'0.45rem', letterSpacing:'0.14em', opacity:0.85, marginRight:3}}>TLS</span>}{port}
         </span>
         <span style={{fontSize:'0.5rem', letterSpacing:'0.08em', color: ps.color}}>
-          {isCopied ? '✓ COPIED' : `${ps.dot} ${ps.status || 'tap to copy'}`}
+          {isCopied ? '✓ ' + tt('COPIED') : `${ps.dot} ${ps.status || tt('tap to copy')}`}
         </span>
       </button>
     );
@@ -6956,12 +6973,12 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
 
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', marginBottom:'0.5rem', flexShrink:0}}>▸ Stratum Connection</div>
+      <div style={{...cardTitle, color:'var(--amber)', marginBottom:'0.5rem', flexShrink:0}}>▸ {tt('Stratum Connection')}</div>
 
       {/* HOST — editable */}
       <div style={fieldRowStyle}>
         <div style={labelStyle}>
-          <span>Host</span>
+          <span>{tt('Host')}</span>
         </div>
         <input
           type="text"
@@ -7004,7 +7021,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
             <span className="ls-sv2-key" title={LS_PORTS.sv2Pubkey} style={{fontFamily:'var(--fm)', fontSize:'0.58rem', color:'var(--text-2)',
               wordBreak:'break-all', minWidth:0, flex:1}}>{LS_PORTS.sv2Pubkey}</span>
             <button onClick={() => copy(LS_PORTS.sv2Pubkey, 'sv2key')} style={copyBtnStyle('sv2key')}>
-              {copied === 'sv2key' ? '✓ COPIED' : 'COPY'}
+              {copied === 'sv2key' ? '✓ ' + tt('COPIED') : tt('COPY')}
             </button>
           </div>
         )}
@@ -7013,7 +7030,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
       {/* WORKERNAME — editable */}
       <div style={fieldRowStyle}>
         <div style={labelStyle}>
-          <span>Workername</span>
+          <span>{tt('Workername')}</span>
         </div>
         <input
           type="text"
@@ -7032,14 +7049,14 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         {/* Full USER preview */}
         <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8, marginBottom:4}}>
           <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:'var(--text-2)', textTransform:'uppercase'}}>
-            Full USER string
+            {tt('Full username')}
           </span>
           <button
             onClick={() => payoutAddress && copy(fullUser, 'user')}
             disabled={!payoutAddress}
             style={copyBtnStyle('user', !payoutAddress)}
           >
-            {copied === 'user' ? '✓ COPIED' : 'COPY'}
+            {copied === 'user' ? '✓ ' + tt('COPIED') : tt('COPY')}
           </button>
         </div>
         <div style={{
@@ -7065,7 +7082,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
       {/* PASS — editable */}
       <div style={fieldRowStyle}>
         <div style={labelStyle}>
-          <span>Password</span>
+          <span>{tt('Password')}</span>
         </div>
         <input
           type="text"
@@ -7085,18 +7102,18 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         <div style={{...helperStyle, fontSize:'0.5rem'}}>
           {IS_CASH
             ? tt('Any value works; the pool ignores it. Difficulty adjusts to each miner within the range in Settings → Pool.')
-            : (<>Any value works; the pool ignores it. Difficulty starts at 10K and adjusts to each miner · port <span style={{color:'var(--cyan)'}}>{LS_PORTS.nicehash}</span> = 500K minimum</>)}
+            : tt('Any value works; the pool ignores it. Difficulty starts at 10K and adjusts to each miner. Port {n} starts at 500K.').replace('{n}', LS_PORTS.nicehash)}
         </div>
 
         <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8, marginBottom:4}}>
           <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:'var(--text-2)', textTransform:'uppercase'}}>
-            Effective PASS
+            {tt('Password to use')}
           </span>
           <button
             onClick={() => copy(pass, 'pass')}
             style={copyBtnStyle('pass')}
           >
-            {copied === 'pass' ? '✓ COPIED' : 'COPY'}
+            {copied === 'pass' ? '✓ ' + tt('COPIED') : tt('COPY')}
           </button>
         </div>
         <div style={{
@@ -7151,36 +7168,36 @@ function PoolUptimeStrip({ startedAt }) {
 }
 
 // ── Hot Streak (luck) ─────────────────────────────────────────────────────────
-function LuckGauge({ luck }) {
+function LuckGauge({ luck, tt = (x) => x }) {
   if (!luck) return null;
   const pct = Math.max(0, Math.min(100, luck.progress||0));
   const luckPct = luck.luck;
   let luckColor = 'var(--text-2)';
   let luckLabel = '—';
   if (luckPct != null) {
-    if (luckPct >= 100) { luckColor = 'var(--green)'; luckLabel = `${luckPct.toFixed(0)}% lucky`; }
-    else if (luckPct >= 50) { luckColor = 'var(--amber)'; luckLabel = `${luckPct.toFixed(0)}% lucky`; }
-    else { luckColor = 'var(--red)'; luckLabel = `${luckPct.toFixed(0)}% lucky`; }
+    if (luckPct >= 100) { luckColor = 'var(--green)'; luckLabel = tt('{p} lucky').replace('{p}', luckPct.toFixed(0) + '%'); }
+    else if (luckPct >= 50) { luckColor = 'var(--amber)'; luckLabel = tt('{p} lucky').replace('{p}', luckPct.toFixed(0) + '%'); }
+    else { luckColor = 'var(--red)'; luckLabel = tt('{p} lucky').replace('{p}', luckPct.toFixed(0) + '%'); }
   }
   return (
     <div style={{...card, display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ Hot Streak</div>
+      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Hot Streak')}</div>
       <div style={{position:'relative', height:22, background:'var(--bg-deep)', border:'1px solid var(--border)', overflow:'hidden', marginBottom:8, flexShrink:0}}>
         <div style={{ height:'100%', width:`${pct}%`, background:'linear-gradient(90deg, var(--amber-glow, rgba(var(--amber-rgb),0.4)) 0%, var(--amber) 100%)', boxShadow:'0 0 8px rgba(var(--amber-rgb),0.4)', transition:'width 0.4s ease' }}/>
         <div style={{position:'absolute', inset:0, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'var(--fd)', fontSize:'0.72rem', letterSpacing:'0.1em', color:'#000', fontWeight:700, mixBlendMode:'screen'}}>
-          {pct.toFixed(1)}% to next
+          {tt('{p} to next').replace('{p}', pct.toFixed(1) + '%')}
         </div>
       </div>
       <div style={statRow}>
-        <span style={label}>Expected</span>
+        <span style={label}>{tt('Expected')}</span>
         <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{(luck.blocksExpected||0).toFixed(2)}</span>
       </div>
       <div style={statRow}>
-        <span style={label}>Found</span>
+        <span style={label}>{tt('Found')}</span>
         <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--cyan)'}}>{luck.blocksFound||0}</span>
       </div>
       <div style={{...statRow, borderColor:'var(--border-hot, rgba(var(--amber-rgb),0.3))'}}>
-        <span style={label}>Streak</span>
+        <span style={label}>{tt('Streak')}</span>
         <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:luckColor,fontWeight:600}}>{luckLabel}</span>
       </div>
       <div style={{flex:1,minHeight:0}}/>
@@ -7189,7 +7206,7 @@ function LuckGauge({ luck }) {
 }
 
 // ── Difficulty Retarget ───────────────────────────────────────────────────────
-function RetargetPanel({ retarget }) {
+function RetargetPanel({ retarget, tt = (x) => x }) {
   if (!retarget) return null;
   const { progressPercent=0, difficultyChange=0, remainingBlocks=0, remainingTime=0, prevDifficultyChange=null } = retarget;
   const changeColor = difficultyChange>=0 ? 'var(--red)' : 'var(--green)';
@@ -7201,30 +7218,30 @@ function RetargetPanel({ retarget }) {
     : prevDifficultyChange >= 0 ? 'var(--red)' : 'var(--green)';
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ Difficulty Retarget</div>
+      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Difficulty Retarget')}</div>
       <div style={{display:'flex',flexDirection:'column',gap:'0.5rem'}}>
         <div style={{textAlign:'center',padding:'0.25rem 0'}}>
           <div style={{fontFamily:'var(--fd)',fontSize:'2rem',fontWeight:700,color:changeColor,textShadow:`0 0 14px ${changeColor}50`,lineHeight:1}}>
             {difficultyChange>=0?'+':''}{difficultyChange.toFixed(2)}%
           </div>
-          <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.15em',textTransform:'uppercase',color:'var(--text-2)',marginTop:4}}>estimated change</div>
+          <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.15em',textTransform:'uppercase',color:'var(--text-2)',marginTop:4}}>{tt('estimated change')}</div>
           {/* iter26: previous epoch comparison */}
           {prevDifficultyChange != null && (
             <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-2)', marginTop:6}}>
-              Last epoch: <span style={{color:prevColor, fontWeight:600}}>{prevDifficultyChange>=0?'+':''}{prevDifficultyChange.toFixed(2)}%</span>
+              {tt('Last epoch')}: <span style={{color:prevColor, fontWeight:600}}>{prevDifficultyChange>=0?'+':''}{prevDifficultyChange.toFixed(2)}%</span>
             </div>
           )}
         </div>
         <div>
           <div style={{display:'flex',justifyContent:'space-between',fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.1em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:4}}>
-            <span>Epoch progress</span><span style={{color:'var(--cyan)'}}>{pct.toFixed(1)}%</span>
+            <span>{tt('Epoch progress')}</span><span style={{color:'var(--cyan)'}}>{pct.toFixed(1)}%</span>
           </div>
           <div style={{height:3,background:'var(--bg-deep)',borderRadius:2,overflow:'hidden'}}>
             <div style={{height:'100%',width:`${pct}%`,background:'var(--cyan)',boxShadow:'0 0 8px rgba(0,255,209,0.5)',transition:'width 0.6s ease'}}/>
           </div>
         </div>
-        <div style={{...statRow,marginBottom:0}}><span style={label}>Remaining Blocks</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(remainingBlocks)}</span></div>
-        <div style={{...statRow,marginBottom:0}}><span style={label}>ETA</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{fmtDurationMs(remainingTime)}</span></div>
+        <div style={{...statRow,marginBottom:0}}><span style={label}>{tt('Remaining Blocks')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(remainingBlocks)}</span></div>
+        <div style={{...statRow,marginBottom:0}}><span style={label}>{tt('ETA')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{fmtDurationMs(remainingTime)}</span></div>
       </div>
       <div style={{flex:1,minHeight:0}}/>
     </div>
@@ -7463,7 +7480,7 @@ function ShareStats({ tt = (x) => x, shares, hashrate, bestshare, bestshareLifet
   const estSps  = hashrate > 0 ? (hashrate / 4294967296) : 0;
   const useSps  = realSps > 0 ? realSps : estSps;
   const sharesPerMin = (useSps * 60).toFixed(1);
-  const spsLabel = realSps > 0 ? 'Shares / min' : 'Shares / min (est.)';
+  const spsLabel = realSps > 0 ? tt('Shares / min') : tt('Shares / min (est.)');
   // iter26: top-line reject rate %. Counts include stale shares as rejected
   // for the headline accuracy figure (standard share-quality methodology).
   const lifeAccepted = s.acceptedCount || 0;
@@ -7637,7 +7654,7 @@ function BlockFeed({ tt = (x) => x, blocks, issues, aliases, blockAlert, compact
   const inner = (
     <>
       <div style={{...cardTitle,display:'flex',justifyContent:'space-between',alignItems:'center', color:'var(--amber)', marginBottom: compact ? '0.4rem' : undefined}}>
-        <span>▸ Solo Strikes — {total} total</span>
+        <span>▸ {tt('Solo Strikes — {n} total').replace('{n}', total)}</span>
         {total>0 && <a href="/api/export/blocks.csv" download style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.1em',color:'var(--cyan)',textDecoration:'none',padding:'4px 8px',marginRight:'14px',whiteSpace:'nowrap'}}>{tt('⬇ CSV')}</a>}
       </div>
       {!rows.length?(
@@ -7756,7 +7773,7 @@ function BlockAlert({ tt = (x) => x, show, block, onDismiss }) {
           <div style={{fontSize:60,animation:'pulse 1.2s infinite',willChange:'opacity'}}>⚡</div>
           <div style={{fontFamily:'var(--fd)',fontSize:'2rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em',marginTop:14,textShadow:'0 0 25px var(--amber)'}}>{tt('BLOCK STRUCK!')}</div>
           <div style={{fontFamily:'var(--fm)',fontSize:'1.05rem',color:'var(--text-1)',marginTop:8}}>Block #{fmtNum(block.height||0)}</div>
-          <div style={{fontFamily:'var(--fd)',fontSize:'1.4rem',color:'var(--green)',fontWeight:700,marginTop:14,textShadow:'0 0 14px rgba(57,255,106,0.45)'}}>+{(block.reward||0).toFixed(3)} BTC</div>
+          <div style={{fontFamily:'var(--fd)',fontSize:'1.4rem',color:'var(--green)',fontWeight:700,marginTop:14,textShadow:'0 0 14px rgba(57,255,106,0.45)'}}>+{(block.reward||0).toFixed(3)} {TICKER}</div>
           <div style={{fontSize:'0.7rem',color:'var(--text-2)',marginTop:14,fontFamily:'var(--fd)',letterSpacing:'0.1em'}}>{tt('tap to dismiss')}</div>
         </div>
       </div>
@@ -7930,7 +7947,7 @@ function HealthStatusCard({ tt = (x) => x, onOpen }) {
         letterSpacing:'0.08em',
         marginBottom:10,
       }}>
-        {headline.text}
+        {tt(headline.text)}
         {errored && (
           <span style={{
             fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-3)',
@@ -7956,7 +7973,7 @@ function HealthStatusCard({ tt = (x) => x, onOpen }) {
             }}>
               <span style={{display:'flex', alignItems:'center', color:'var(--text-2)'}}>
                 <Dot color={dotColor(status)}/>
-                {row.label}
+                {tt(row.label)}
               </span>
               <span style={{
                 fontFamily:'var(--fm)', fontSize:'0.72rem',
@@ -8086,7 +8103,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
             color:headline.color, textShadow:`0 0 14px ${headline.color}66`,
             letterSpacing:'0.08em',
           }}>
-            {headline.text}
+            {tt(headline.text)}
           </div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-3)', marginTop:4}}>
             v{details.version || '—'} · uptime {fmtDuration(details.uptime)}
@@ -8107,7 +8124,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
                 border:'1px solid var(--border)', marginBottom:3,
               }}>
                 <span style={{display:'flex', alignItems:'center', fontFamily:'var(--fd)', fontSize:'0.65rem', letterSpacing:'0.08em', color:'var(--text-2)'}}>
-                  <Dot color={dotColor(status)}/>{row.label}
+                  <Dot color={dotColor(status)}/>{tt(row.label)}
                 </span>
                 <span style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)', textAlign:'right'}}>
                   {value}
@@ -10827,7 +10844,7 @@ function buildCubeFaces(cx, cy, sizePx, isOwn) {
     .sort((a, b) => a.avgZ - b.avgZ);
 }
 
-function StaticPulseMesh({ peers, ownPin }) {
+function StaticPulseMesh({ peers, ownPin, tt = (x) => x }) {
   // Build node list — own peer always shown (synthetic if not in peers).
   const nodes = [];
   let ownIncluded = false;
@@ -10911,7 +10928,7 @@ function StaticPulseMesh({ peers, ownPin }) {
         <text x={VB_W - 2} y={VB_H - 3} textAnchor="end"
           fontFamily="JetBrains Mono, monospace" fontSize="3"
           fill="var(--text-2)" letterSpacing="0.2" opacity="0.7">
-          {N} {N === 1 ? 'NODE' : 'NODES'}
+          {N} {N === 1 ? tt('NODE') : tt('NODES')}
         </text>
       </svg>
     </div>
@@ -12989,7 +13006,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 />
               )}
               {pulseAnim === 'block' && (
-                <StaticPulseMesh peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
+                <StaticPulseMesh tt={tt} peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
               )}
               {pulseAnim === 'globe' && (
                 <StaticPulseStrikes peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
@@ -13058,7 +13075,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 }}
                 role="button"
                 aria-label="Open block constellation simulator"
-              >◈ Simulate Mesh</div>
+              >◈ {tt('Simulate Mesh')}</div>
               {/* v1.11.x: Find Me only shown when peer count > 2. With 2 peers
                   the cube is in Bar stage taking up most of the canvas — the
                   button does nothing useful. Hidden until peers grow. */}
@@ -13078,7 +13095,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 }}
                 role="button"
                 aria-label="Find my pool"
-              >◎ Find Me</div>
+              >◎ {tt('Find Me')}</div>
               )}
               <div
                 onClick={(e) => {
@@ -13095,7 +13112,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 }}
                 role="button"
                 aria-label="Reset view"
-              >⟲ Reset</div>
+              >⟲ {tt('Reset')}</div>
               {/* v1.11.x: Simulator overlay was added here as a duplicate
                   during patch development. The pre-existing one above
                   already provides the same functionality — removed
@@ -13107,15 +13124,15 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         <PulseNote st={pst}/>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', marginBottom: '0.6rem' }}>
           <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.6rem 0.35rem', textAlign: 'center' }}>
-            <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>Pools</div>
+            <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>{tt('Pools')}</div>
             <div style={{ fontFamily: 'var(--fd)', fontSize: '1.5rem', fontWeight: 700, color: 'var(--amber)', lineHeight: 1, textShadow: '0 0 14px rgba(var(--amber-rgb),0.4)' }}>{ns.pools || 0}</div>
           </div>
           <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.6rem 0.35rem', textAlign: 'center' }}>
-            <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>Hashrate</div>
+            <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>{tt('Hashrate')}</div>
             <div style={{ fontFamily: 'var(--fd)', fontSize: '1rem', fontWeight: 700, color: 'var(--amber)', lineHeight: 1 }}>{fmtPulseHr(ns.hashrate)}</div>
           </div>
           <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.6rem 0.35rem', textAlign: 'center' }}>
-            <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>Miners</div>
+            <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>{tt('Miners')}</div>
             <div style={{ fontFamily: 'var(--fd)', fontSize: '1.5rem', fontWeight: 700, color: 'var(--amber)', lineHeight: 1, textShadow: '0 0 14px rgba(var(--amber-rgb),0.4)' }}>{ns.workers || 0}</div>
           </div>
         </div>
@@ -13272,7 +13289,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
               />
             )}
             {pulseAnim === 'block' && (
-              <StaticPulseMesh peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
+              <StaticPulseMesh tt={tt} peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
             )}
             {pulseAnim === 'globe' && (
               <StaticPulseStrikes peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
@@ -13338,7 +13355,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
               }}
               role="button"
               aria-label="Open block constellation simulator"
-            >◈ Simulate Mesh</div>
+            >◈ {tt('Simulate Mesh')}</div>
             {/* v1.11.x: Find Me only shown when peer count > 2. See compact
                 branch comment for rationale. */}
             {(ns.peers?.length || 0) > 2 && (
@@ -13357,7 +13374,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
               }}
               role="button"
               aria-label="Find my pool"
-            >◎ Find Me</div>
+            >◎ {tt('Find Me')}</div>
             )}
             <div
               onClick={(e) => {
@@ -13374,7 +13391,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
               }}
               role="button"
               aria-label="Reset view"
-            >⟲ Reset</div>
+            >⟲ {tt('Reset')}</div>
             {/* v1.11.x: Simulator overlay was added here as a duplicate
                 during patch development. The pre-existing one above
                 already provides the same functionality. */}
@@ -13387,15 +13404,15 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       {/* The 3 stat tiles */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem', marginBottom: '0.7rem' }}>
         <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.65rem 0.4rem', textAlign: 'center' }}>
-          <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>Pools</div>
+          <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>{tt('Pools')}</div>
           <div style={{ fontFamily: 'var(--fd)', fontSize: '1.6rem', fontWeight: 700, color: 'var(--amber)', lineHeight: 1, textShadow: '0 0 14px rgba(var(--amber-rgb),0.4)' }}>{ns.pools || 0}</div>
         </div>
         <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.65rem 0.4rem', textAlign: 'center' }}>
-          <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>Hashrate</div>
+          <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>{tt('Hashrate')}</div>
           <div style={{ fontFamily: 'var(--fd)', fontSize: '1.05rem', fontWeight: 700, color: 'var(--amber)', lineHeight: 1 }}>{fmtPulseHr(ns.hashrate)}</div>
         </div>
         <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.65rem 0.4rem', textAlign: 'center' }}>
-          <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>Miners</div>
+          <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>{tt('Miners')}</div>
           <div style={{ fontFamily: 'var(--fd)', fontSize: '1.6rem', fontWeight: 700, color: 'var(--amber)', lineHeight: 1, textShadow: '0 0 14px rgba(var(--amber-rgb),0.4)' }}>{ns.workers || 0}</div>
         </div>
       </div>
@@ -13421,15 +13438,15 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       }}>
         {pulseAnim === 'globe' ? (
           <span style={{fontStyle:'italic', letterSpacing:'0.04em'}}>
-            Pool locations are approximate.
+            {tt('Pool locations are approximate.')}
           </span>
         ) : (
           <>
-            Pulse is a census, not a pool. <span style={{color:'var(--amber)', fontWeight:600}}>Your blocks stay 100% yours.</span>
+            {tt('Pulse is a census, not a pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
           </>
         )}
         {onOpenStrikers && (ns.peers && ns.peers.length > 0) && (
-          <span style={{display:'block', marginTop:4, color:'var(--amber)', fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.12em'}}>▸ TAP TO SEE STRIKERS</span>
+          <span style={{display:'block', marginTop:4, color:'var(--amber)', fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.12em', textTransform:'uppercase'}}>▸ {tt('Tap to see Strikers')}</span>
         )}
       </div>
       {/* v2.0.x: manual rebuild — placed in the card BODY (outside the canvas)
@@ -15016,11 +15033,11 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
   // tiny percentages like "0.0012%".
   const fmtOddsIn = (probability) => {
     if (!isFinite(probability) || probability <= 0) return '—';
-    if (probability >= 1) return 'certain';
+    if (probability >= 1) return tt('certain');
     const n = 1 / probability;
-    if (n >= 1e9) return `1 in ${(n/1e9).toFixed(1)}B`;
-    if (n >= 1e6) return `1 in ${(n/1e6).toFixed(1)}M`;
-    return `1 in ${Math.round(n).toLocaleString()}`;
+    if (n >= 1e9) return oneIn(`${(n/1e9).toFixed(1)}B`);
+    if (n >= 1e6) return oneIn(`${(n/1e6).toFixed(1)}M`);
+    return oneIn(Math.round(n).toLocaleString());
   };
 
   // ── The Burn — power cost computations (v1.7.7) ──
@@ -15120,7 +15137,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                   textAlign:'center',
                 }}>
                   <div style={{ fontFamily:'var(--fd)', fontSize:'2rem', fontWeight:800, color:'var(--amber)', lineHeight:1.1, textShadow:'0 0 12px rgba(var(--amber-rgb),0.5)' }}>
-                    {rewardBtc.toFixed(3)} <span style={{fontSize:'1rem'}}>{tt('BTC')}</span>
+                    {rewardBtc.toFixed(3)} <span style={{fontSize:'1rem'}}>{TICKER}</span>
                   </div>
                   {fiatPrice > 0 && (
                     <div style={{ fontFamily:'var(--fd)', fontSize:'1.15rem', fontWeight:700, color:'var(--text-1)', marginTop:5 }}>
@@ -15237,17 +15254,19 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                         {tt('Of the global Bitcoin network')}
                       </span>
                       <span style={{fontFamily:'var(--fd)', fontSize:'1rem', fontWeight:700, color:'var(--amber)'}}>
-                        1 in {(netHash / baseHash).toLocaleString(undefined, {maximumFractionDigits:0})}
+                        {oneIn((netHash / baseHash).toLocaleString(undefined, {maximumFractionDigits:0}))}
                       </span>
                     </div>
                     <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)', lineHeight:1.5}}>
-                      {tt('Your')} <span style={{color:'var(--amber)', fontWeight:600}}>{fmtHr(baseHash)}</span> is{' '}
-                      <span style={{color:'var(--amber)', fontWeight:600}}>
-                        {basePoolSharePct >= 0.0001
+                      {fillWords(tt("Your {hr} is {pct} of all Bitcoin hashrate worldwide ({net}). Every block, you're one of {n} tickets in the lottery, and yours pays the full {prize} if it wins."), {
+                        hr: fmtHr(baseHash),
+                        pct: basePoolSharePct >= 0.0001
                           ? basePoolSharePct.toFixed(6) + '%'
-                          : basePoolSharePct.toFixed(Math.min(10, Math.max(4, -Math.floor(Math.log10(basePoolSharePct)) + 1))) + '%'}
-                      </span>{' '}
-                      of all Bitcoin hashrate worldwide ({fmtHr(netHash)}). Every block, you're one of <span style={{color:'var(--amber)', fontWeight:600}}>{(netHash / baseHash).toLocaleString(undefined, {maximumFractionDigits:0})}</span> {tt('tickets in the lottery — and yours pays the full')} <span style={{color:'var(--amber)', fontWeight:600}}>{rewardBtc.toFixed(3)} BTC</span> {tt('if it wins.')}
+                          : basePoolSharePct.toFixed(Math.min(10, Math.max(4, -Math.floor(Math.log10(basePoolSharePct)) + 1))) + '%',
+                        net: fmtHr(netHash),
+                        n: (netHash / baseHash).toLocaleString(undefined, {maximumFractionDigits:0}),
+                        prize: `${rewardBtc.toFixed(3)} ${TICKER}`,
+                      })}
                     </div>
                   </div>
                 </div>
@@ -15402,15 +15421,10 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                           fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)',
                           lineHeight:1.5,
                         }}>
-                          {tt('Your')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('break-even rate')}</span> is{' '}
-                          <span style={{color: rateNum < breakEvenRate ? 'var(--green)' : 'var(--red)', fontWeight:700}}>
-                            {fmtFiat(breakEvenRate, currency)}/kWh
-                          </span>.{' '}
-                          {rateNum < breakEvenRate ? (
-                            <>You're <span style={{color:'var(--green)', fontWeight:600}}>{tt('under')}</span> {tt('that — every strike pays for itself with profit left over.')}</>
-                          ) : (
-                            <>You're <span style={{color:'var(--red)', fontWeight:600}}>{tt('above')}</span> {tt("that — at this rate, even a strike at the 50% horizon won't cover your power bill. Consider cheaper power, lower-wattage miners, or treating mining as a long-shot lottery.")}</>
-                          )}
+                          {fillWords(rateNum < breakEvenRate
+                            ? tt("Your break-even rate is {rate}. You're under it, so every strike pays for itself with profit left over.")
+                            : tt("Your break-even rate is {rate}. You're above it: at this price, even a strike at the 50% horizon won't cover your power bill. Consider cheaper power, lower-wattage miners, or treating mining as a long-shot lottery."),
+                          { rate: `${fmtFiat(breakEvenRate, currency)}/kWh` }, rateNum < breakEvenRate ? 'var(--green)' : 'var(--red)')}
                         </div>
                       )}
                     </>
@@ -16815,7 +16829,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
               <div style={secTitle}>{tt('▸ Reject Reasons')}</div>
               {seReasonRows.map(([reason, count]) => (
                 <div key={reason} style={kvRow}>
-                  <span style={{...kvLabel,textTransform:'none',letterSpacing:'0.02em',color:classifySeReason(reason)}}>{reason}</span>
+                  <span style={{...kvLabel,textTransform:'none',letterSpacing:'0.02em',color:classifySeReason(reason)}}>{tt(reason)}</span>
                   <span style={{...kvVal,color:'var(--text-1)',fontWeight:600}}>{fmtNum(count)}</span>
                 </div>
               ))}
@@ -17238,6 +17252,7 @@ export default function App() {
   // browser with English fallback. tt(en) returns the translation or English.
   const [lang, setLang] = useState(() => loadLang());
   const tt = useMemo(() => makeTT(lang), [lang]);
+  setTimeWords(tt);   // "3m ago", "82 yrs" (utils.js)
   const onLangChange = useCallback((code) => {
     if (!SUPPORTED.includes(code)) return;
     setLang(code); saveLang(code);
@@ -17972,7 +17987,7 @@ export default function App() {
       };
       return <TestBomb />;
     })(),
-    hashrate: <HashrateChart
+    hashrate: <HashrateChart tt={tt}
       history={poolState?.hashrate?.history}
       week={poolState?.hashrate?.week}
       current={poolState?.hashrate?.current||0}
@@ -17986,6 +18001,7 @@ export default function App() {
       spsHistory={poolState?.shares?.spsHistory}
       currentSps={poolState?.shares?.sps1m}
       hashrate={poolState?.hashrate?.current||0}
+      tt={tt}
     />,
     pulse: <PulsePanel
       key={'pulse-'+pulseRebuildKey}
@@ -18005,13 +18021,13 @@ export default function App() {
       lang={lang}
       showStamp={false}
     />,
-    workers: <WorkerGrid workers={workers} aliases={aliases} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
-    network: <NetworkStats network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock}/>,
-    node: <BitcoinNodePanel nodeInfo={poolState?.nodeInfo}/>,
+    workers: <WorkerGrid tt={tt} workers={workers} aliases={aliases} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
+    network: <NetworkStats tt={tt} network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock}/>,
+    node: <BitcoinNodePanel tt={tt} nodeInfo={poolState?.nodeInfo}/>,
     stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
     hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
-    luck: <LuckGauge luck={poolState?.luck}/>,
-    retarget: IS_CASH ? null : <RetargetPanel retarget={poolState?.retarget}/>,
+    luck: <LuckGauge tt={tt} luck={poolState?.luck}/>,
+    retarget: IS_CASH ? null : <RetargetPanel tt={tt} retarget={poolState?.retarget}/>,
     shares: <ShareStats tt={tt} shares={poolState?.shares} hashrate={poolState?.hashrate?.current} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} shareStatsStartedAt={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,
     best: <BestShareLeaderboard tt={tt} workers={workers} poolBest={poolState?.bestshare} aliases={aliases}/>,
     closestcalls: <ClosestCallsPanel tt={tt} closestCalls={poolState?.snapshots?.closestCalls} aliases={aliases} networkDifficulty={poolState?.network?.difficulty}/>,
@@ -18275,7 +18291,7 @@ export default function App() {
         <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
       )}
       {blockFoundCelebration && !IS_CASH && (
-        <BlockFoundModal
+        <BlockFoundModal tt={tt}
           animType={blockFoundCelebration.animType}
           block={blockFoundCelebration.block}
           prices={poolState?.prices}

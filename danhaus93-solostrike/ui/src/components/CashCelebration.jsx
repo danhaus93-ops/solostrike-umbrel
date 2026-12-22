@@ -34,11 +34,11 @@ const CSS = `
 @keyframes lsccjud{0%{transform:rotateX(-24deg) rotateY(-34deg) scale(1)}18%{transform:rotateX(-16deg) rotateY(-28deg) scale(.93,1.06) translateY(5px)}45%{transform:rotateX(-27deg) rotateY(-38deg) scale(1.04,.96)}100%{transform:rotateX(-24deg) rotateY(-34deg) scale(1)}}
 @keyframes lsccsway{0%,100%{transform:rotateX(-24deg) rotateY(-34deg)}50%{transform:rotateX(-24deg) rotateY(-24deg)}}
 .lscc-face{position:absolute;width:110px;height:110px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 2px rgba(180,255,230,.22)}
-.lscc-top{background:linear-gradient(135deg,rgba(140,255,215,.34),rgba(60,220,160,.12)),url(/ore/face3.webp?v=924c4ecd) 0 0/100% 100% #2bd39a;transform:rotateX(90deg) translateZ(55px)}
-.lscc-front{background:linear-gradient(160deg,rgba(24,176,131,.10),rgba(4,40,28,.22)),url(/ore/face1.webp?v=4a032659) 0 0/100% 100% #0c7a5c;transform:translateZ(55px)}
-.lscc-right{background:linear-gradient(160deg,rgba(2,26,19,.42),rgba(2,20,14,.66)),url(/ore/face2.webp?v=5705cd0b) 0 0/100% 100% #064635;transform:rotateY(90deg) translateZ(55px)}
+.lscc-top{background:linear-gradient(135deg,#5ff0c0,#2bd39a);transform:rotateX(90deg) translateZ(55px)}
+.lscc-front{background:linear-gradient(160deg,#18b083,#0c7a5c);transform:translateZ(55px)}
+.lscc-right{background:linear-gradient(160deg,#0c7a5c,#064635);transform:rotateY(90deg) translateZ(55px)}
 .lscc-back{background:#0a6a50;transform:rotateY(180deg) translateZ(55px)}
-.lscc-left{background:linear-gradient(160deg,rgba(2,26,19,.42),rgba(2,20,14,.66)),url(/ore/face3.webp?v=924c4ecd) 0 0/100% 100% #086048;transform:rotateY(-90deg) translateZ(55px)}
+.lscc-left{background:#086048;transform:rotateY(-90deg) translateZ(55px)}
 .lscc-bot{background:#053528;transform:rotateX(-90deg) translateZ(55px)}
 .lscc-plate{width:58px;height:58px;border-radius:13px;background:#052018;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px rgba(52,211,153,.35), 0 2px 8px rgba(0,25,15,.5)}
 .lscc-hole{position:absolute;inset:0;opacity:0;transform:scale(.3);transform-origin:52% 46%}
