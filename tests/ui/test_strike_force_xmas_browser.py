@@ -98,6 +98,10 @@ LOOK = """() => {
   };
 }"""
 
+# A color or size in the card still on its way to its new value?
+FADING = """() => document.querySelector('.cs-card').getAnimations({ subtree: true })
+  .some((a) => a instanceof CSSTransition && a.playState !== 'finished')"""
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -216,19 +220,19 @@ def main():
                   if (!b) return false; b.click(); return true; }"""
                 check('Settings → Display has the Static Mode switch', page.evaluate(toggle))
 
-                def settled():
-                    # the bars' colors fade over, for longer on a slow machine: the look once they hold
-                    was = None
-                    for _ in range(20):
-                        page.wait_for_timeout(300)
+                def settled(xmas):
+                    # The bars' colors fade over, and a busy machine can go a second without a frame:
+                    # the look once the card has changed and no fade is left. (Reading the colors
+                    # starts a fade that is due, so it is in the list by the time we ask.)
+                    for _ in range(60):
+                        page.wait_for_timeout(200)
                         now = page.evaluate(LOOK)
-                        if was and all(was[k] == now[k] for k in ('barBg', 'bestBg', 'swBest', 'big', 'top1')):
+                        if now['xmasClass'] == xmas and not page.evaluate(FADING):
                             break
-                        was = now
-                    return now
-                plain(settled(), 'Static Mode on')
+                    return page.evaluate(LOOK)
+                plain(settled(False), 'Static Mode on')
                 page.evaluate(toggle)
-                back = settled()
+                back = settled(True)
                 christmas(back, 'Static Mode off again')
                 check('Static Mode off again: the snow is back', 18 <= back['flakes'] <= 60, back['flakes'])
             check('no page errors', not errs, errs[:2])
