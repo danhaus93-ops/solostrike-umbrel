@@ -1,6 +1,7 @@
 // The Steampunk theme's furnace: a fire behind the machine's round window. The more
 // of its best hashrate the fleet gives, the higher it burns.
 import React, { useEffect, useRef } from 'react';
+import { calm } from './calm.js';
 
 const N = 96, TAU = Math.PI * 2;
 const HEAT = (() => {   // heat 0..255 -> colour
@@ -14,11 +15,11 @@ const G = (() => { let s = 7; const a = new Float32Array(4096); for (let i = 0; 
 const noise = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), x0 = X & 63, x1 = (X + 1) & 63, y0 = (Y & 63) << 6, y1 = ((Y + 1) & 63) << 6; const p = G[y0 + x0], q = G[y0 + x1], r = G[y1 + x0], s = G[y1 + x1]; return p + (q - p) * a + (r - p) * b + (p - q - r + s) * a * b; };
 const fbm = (x, y) => .55 * noise(x, y) + .29 * noise(x * 2.1 + 9, y * 2.1) + .16 * noise(x * 4.3 + 21, y * 4.3);
 
-export default function Furnace({ level = 1, still = false }) {
+export default function Furnace({ level = 1 }) {
   const ref = useRef(null); const lvl = useRef(level); lvl.current = level;
   useEffect(() => {
     const cv = ref.current; const g = cv.getContext('2d'); const small = document.createElement('canvas'); small.width = small.height = N; const sg = small.getContext('2d'); const px = sg.createImageData(N, N);
-    let raf = 0, last = 0, t = 0; const sparks = []; const ring = new Image(); ring.src = '/steam/ring.webp';
+    let raf = 0, last = 0, t = 0, seen = true; const sparks = []; const ring = new Image(); ring.src = '/steam/ring.webp';
     const flames = () => {
       const L = .55 + .75 * Math.max(0, Math.min(1, lvl.current));
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -43,9 +44,12 @@ export default function Furnace({ level = 1, still = false }) {
       const gl = g.createLinearGradient(cx - r, cy - r, cx + r * .2, cy + r * .1); gl.addColorStop(0, 'rgba(255,240,220,.20)'); gl.addColorStop(.55, 'rgba(255,240,220,.03)'); gl.addColorStop(.56, 'rgba(255,240,220,0)'); g.fillStyle = gl; g.beginPath(); g.ellipse(cx, cy - r * .34, r * .82, r * .56, 0, 0, TAU); g.fill(); g.restore();
       if (ring.complete && ring.naturalWidth) { g.drawImage(ring, cx - R, cy - R, 2 * R, 2 * R); g.save(); g.globalCompositeOperation = 'overlay'; const lit = g.createRadialGradient(cx, cy, r, cx, cy, R); lit.addColorStop(0, `rgba(255,140,40,${.8 * flick})`); lit.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = lit; g.beginPath(); g.arc(cx, cy, R * .96, 0, TAU); g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, TAU, true); g.fill('evenodd'); g.restore(); }
     };
-    const loop = (now) => { raf = requestAnimationFrame(loop); if (now - last < 45) return; last = now; t += .05; paint(); };
-    t = 3; ring.onload = paint; paint(); if (!still) raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [still]);
+    const loop = (now) => { raf = requestAnimationFrame(loop); if (!seen || now - last < 45) return; last = now; t += .05; paint(); };
+    // another card in view: the fire rests
+    const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([e]) => { seen = e.isIntersecting; }) : null; if (io) io.observe(cv);
+    t = 3; ring.onload = paint; paint(); if (!calm()) raf = requestAnimationFrame(loop);
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(paint) : null; if (ro) ro.observe(cv);
+    return () => { cancelAnimationFrame(raf); if (io) io.disconnect(); if (ro) ro.disconnect(); };
+  }, []);
   return <canvas ref={ref} className="ls-furnace" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}/>;
 }

@@ -1,6 +1,7 @@
 // The Steampunk theme's found block: Gavin's painted machine hall, the coin struck on
 // its medal, steam, sparks and lamplight over it.
 import React, { useEffect, useRef } from 'react';
+import { calm } from './calm.js';
 
 const PW = 756, PH = 1344, MX = 376, MY = 673;               // the painting, and the middle of its medal
 const LAMPS = [[133, 458, 74], [633, 420, 74], [166, 320, 40], [119, 711, 40]];
@@ -13,11 +14,11 @@ export default function SteamFound({ glyph = '/steam/b.webp', scene = '/steam/fo
     const cv = ref.current, g = cv.getContext('2d'); const im = new Image(), b = new Image(); im.src = scene; b.src = glyph;
     const puff = document.createElement('canvas'); puff.width = puff.height = 128; { const q = puff.getContext('2d'); const r = q.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(226,214,200,.55)'); r.addColorStop(.5, 'rgba(210,196,180,.22)'); r.addColorStop(1, 'rgba(200,186,170,0)'); q.fillStyle = r; q.fillRect(0, 0, 128, 128); }
     let raf = 0, seed = 11; const t0 = performance.now(); const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const steam = [], sparks = []; let struck = false;
+    const steam = [], sparks = []; let struck = false; const still = calm();
     const draw = (now) => {
-      raf = requestAnimationFrame(draw); const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1); if (!w || !im.naturalWidth) return;
+      raf = still && im.naturalWidth && b.naturalWidth ? 0 : requestAnimationFrame(draw); const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1); if (!w || !im.naturalWidth) return;
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      const t = (now - t0) / 1000; const k = Math.max(w / PW, h / PH); let ox = w / 2 - MX * k, oy = h * cy - MY * k; ox = Math.min(0, Math.max(w - PW * k, ox)); oy = Math.min(0, Math.max(h - PH * k, oy));
+      const t = still ? 3 : (now - t0) / 1000; const k = Math.max(w / PW, h / PH); let ox = w / 2 - MX * k, oy = h * cy - MY * k; ox = Math.min(0, Math.max(w - PW * k, ox)); oy = Math.min(0, Math.max(h - PH * k, oy));
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.drawImage(im, ox, oy, PW * k, PH * k); g.setTransform(dpr * k, 0, 0, dpr * k, ox * dpr, oy * dpr);
       g.globalCompositeOperation = 'lighter';
       LAMPS.forEach(([x, y, r], i) => { const f = .30 + .07 * Math.sin(t * 3.1 + i * 2) + .05 * Math.sin(t * 7.7 + i); const q = g.createRadialGradient(x, y, 0, x, y, r * 1.7); q.addColorStop(0, `rgba(255,190,96,${f})`); q.addColorStop(1, 'rgba(255,150,50,0)'); g.fillStyle = q; g.fillRect(x - r * 2, y - r * 2, r * 4, r * 4); });
