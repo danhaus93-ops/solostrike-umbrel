@@ -56,8 +56,8 @@ test('from the share log: a rental on any port and either protocol, and no home 
   ], Object.fromEntries([w('old', 3 * PH), w('bitaxe', 1.2e12), w('nerd', 5e12), w('braiins', 9 * PH), w('nicehash', 2 * PH), w('x', 4e14), w('farm', 1.2 * PH)]));
   assert.deepEqual(rentals.map((r) => [r.name.slice(ADDR.length + 1), r.kind, r.proto, r.accepted, r.rejected]), [
     ['braiins', 'braiins', 'sv1', 1, 0], ['old', 'rental', 'sv1', 2, 0], ['nicehash', 'nicehash', 'sv2', 1, 0],
-    ['farm', 'fast', 'sv1', 1, 1], ['x', 'nicehash', 'sv1', 1, 0],
-  ]);
+    ['x', 'nicehash', 'sv1', 1, 0],
+  ], 'and not the home farm, though it has 1.2 PH/s');
   assert.deepEqual(rentals[1].vault.top, [41e9, 623000]);
   assert.equal(counters[`${ADDR}.farm`].accepted, 1, 'and every worker is counted as before');
 });
@@ -91,6 +91,7 @@ test('a home miner that is moved off the high port is one no more', () => {
   const { see, share, list } = setup();
   see('s19', 1.4e14); share('s19', 0, 6e5, { port: 4334 }); assert.equal(list().length, 1);
   share('s19', 60e3, 6e5); assert.equal(list().length, 0);
+  share('s19', 120e3, 6e5, { port: 4334 }); assert.equal(list()[0].accepted, 1, 'and starts over if it goes back');
 });
 
 test('how many shares got how deep: a count for every tenfold', () => {
@@ -131,16 +132,19 @@ test('only rentals are kept on disk, with no more than the card needs', () => {
   const file = tmp('rentals.json'), { r, see, share, list } = setup(file);
   for (let i = 0; i < 20; i++) see('home' + i, 5e12);
   see('braiins', 10 * PH); see('x', 2 * PH);
-  for (let i = 0; i < 400; i++) { for (let k = 0; k < 20; k++) share('home' + k, i * 3000 + k, 2e4); if (i === 5) list(); }
+  for (let i = 0; i < 400; i++) for (let k = 0; k < 20; k++) share('home' + k, i * 3000 + k, 2e4);
   assert.equal(r.save(), false, 'a home fleet alone writes nothing');
-  for (let i = 0; i < 400; i++) { share('braiins', 1200e3 + i * 1000, 7e7, { port: 3336, code: SV2 }); share('x', 1200e3 + i * 1000 + 5, 9e7); if (i === 5) list(); }
+  for (let i = 0; i < 400; i++) { share('braiins', 1200e3 + i * 1000, 7e7, { port: 3336, code: SV2 }); share('x', 1200e3 + i * 1000 + 5, 9e7, { port: 4334 }); }
   assert.equal(r.save(), true); assert.equal(r.save(), false, 'nor does nothing new');
   const j = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(j.runs.map((s) => s.key.slice(ADDR.length + 1)).sort(), ['braiins', 'x']);
   assert.ok(fs.statSync(file).size < 16000, String(fs.statSync(file).size));
   // and read back after an update
   const b = setup(file); b.clock.t = T0 + 1601e3; assert.equal(b.r.load(), 2); b.see('braiins', 10 * PH); b.see('x', 2 * PH);
-  assert.deepEqual(b.list().map((s) => [s.kind, s.proto, s.accepted, s.tries.length, s.vault.deep]), [['braiins', 'sv2', 400, 120, { 7: 400 }], ['fast', 'sv1', 400, 120, { 7: 400 }]]);
+  assert.deepEqual(b.list().map((s) => [s.kind, s.proto, s.accepted, s.tries.length, s.vault.deep]), [['braiins', 'sv2', 400, 120, { 7: 400 }], ['rental', 'sv1', 400, 120, { 7: 400 }]]);
+  // what 3.9.31 (LoneStrike Cash) saved had every worker in it
+  fs.writeFileSync(file, JSON.stringify({ v: 1, runs: [...j.runs, { ...j.runs[0], key: `${ADDR}.home1`, port: undefined }] }));
+  const c = setup(file); c.clock.t = T0 + 1601e3; assert.equal(c.r.load(), 2);
 });
 
 test('miner detection labels every rental name as rented, by its marketplace', () => {

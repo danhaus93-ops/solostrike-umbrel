@@ -46,14 +46,13 @@ test('the tags are the ones the SV1 pool starts high (umbrel-bch-apps, rental-di
   for (const tag of ['.braiins', '.hashpower', '.nicehash', '.rental', '.mrr']) assert.ok(kindByName(ADDR + tag), tag);
 });
 
-test('SV1: an unnamed 10 PH/s worker is one, home miners beside it are not', () => {
-  const { see, list, share } = setup();
-  see(`${ADDR}.bitaxe`, 1.2e12); see(`${ADDR}.farm`, 10 * PH);
-  for (let i = 0; i < 40; i++) { share(`${ADDR}.bitaxe`, i * 3000, 2000, { diff: 900 }); share(`${ADDR}.farm`, i * 3000, 9e6, { diff: 7.5e6 }); }
+test('SV1: by its name; a home farm is none, however big, nor are the miners beside it', () => {
+  const { r, see, list, share } = setup();
+  see(`${ADDR}.bitaxe`, 1.2e12); see(`${ADDR}.farm`, 10 * PH); see(`${ADDR}.braiins`, 1.5 * PH);
+  for (let i = 0; i < 40; i++) for (const n of ['bitaxe', 'farm', 'braiins']) share(`${ADDR}.${n}`, i * 3000, 9e6, { diff: 7.5e6 });
   const l = list();
-  assert.deepEqual(l.map((x) => [x.name, x.kind, x.proto]), [[`${ADDR}.farm`, 'fast', 'sv1']]);
-  assert.equal(l[0].accepted, 40);
-  assert.ok(l[0].share > 0.99);
+  assert.deepEqual(l.map((x) => [x.name, x.kind, x.proto, x.accepted]), [[`${ADDR}.braiins`, 'braiins', 'sv1', 40]]);
+  assert.equal(r._runs().size, 1, 'and nothing is kept for the others');
 });
 
 test('SV1: NiceHash is one by its software, whatever the name and the hashrate', () => {
@@ -61,19 +60,6 @@ test('SV1: NiceHash is one by its software, whatever the name and the hashrate',
   see(`${ADDR}.x`, 3e14);
   share(`${ADDR}.x`, 0, 6e5, { agent: 'NiceHash/1.0.0' });
   assert.equal(list()[0].kind, 'nicehash');
-});
-
-test('a rate that wavers round 1 PH/s keeps its card; a home miner that never reached it has none', () => {
-  const { see, list, share, clock } = setup();
-  const n = `${ADDR}.farm`;
-  see(n, 1.05 * PH); share(n, 0, 1e6); assert.equal(list().length, 1);
-  for (let i = 1; i <= 60; i++) { see(n, (i % 2 ? 0.8 : 0.7) * PH); share(n, i * MIN, 1e6); assert.equal(list().length, 1, `minute ${i}`); }
-  // under half of it for a quarter of an hour: not a rental any more
-  for (let i = 61; i <= 85; i++) { see(n, 0.3 * PH); share(n, i * MIN, 1e6); list(); }
-  assert.equal(list().length, 0);
-  see(`${ADDR}.s21`, 0.27 * PH); share(`${ADDR}.s21`, 86 * MIN, 1e6);
-  assert.equal(list().length, 0);
-  void clock;
 });
 
 test('it shows from its first shares, before the pool lists it; what is no rental waits for the pool', () => {
@@ -275,14 +261,17 @@ test('SV2: the engine restarts, or this API does: nothing lost, nothing counted 
   assert.deepEqual([x.accepted, x.work, x.tries.length, x.since], [70, 7e6, 4, T0]);
 });
 
-test('SV2: a big fleet that was there long before is counted from the first look', () => {
-  const { r, see, list, clock } = setup(), n = `${ADDR}.farm`, e = engine();
+test('SV2: one that was there long before is counted from the first look', () => {
+  const { r, see, list, clock } = setup(), n = `${ADDR}.rental`, e = engine();
   see(n, 2 * PH);
   e.work(0, 9e12, 1e6, [7e5]); e.work(5 * HOUR, 1e6, 10, [7e5]);
   clock.t = T0 + 5 * HOUR + 2000; r.fromEngine(n, e.y, e.boot);
   assert.equal(list()[0].accepted, 0);
   e.work(5 * HOUR + 5000, 2e6, 20, [6e6]); clock.t += 10000; r.fromEngine(n, e.y, e.boot);
   assert.deepEqual([list()[0].accepted, list()[0].work, list()[0].vault.top], [20, 2e6, [6e6]]);
+  // Cash's engine also hands over a worker of 1 PH/s or more with no rental's name: a home farm
+  r.fromEngine(`${ADDR}.farm (SV2)`, e.y, e.boot); see(`${ADDR}.farm (SV2)`, 3 * PH);
+  assert.equal(list().length, 1);
 });
 
 test('SV2: back with the same name after more than an hour: a new run with only what is new', () => {

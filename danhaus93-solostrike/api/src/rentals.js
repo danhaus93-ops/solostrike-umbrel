@@ -7,12 +7,10 @@
 // A rental comes in on the ports your own miners use. A worker is one if
 //   - its worker name has a rental tag (the renter chooses the name), or
 //   - its software says NiceHash, or
-//   - it runs at 1 PH/s or more, which no home miner does (it is also Braiins
-//     Hashpower's smallest order). It stays one until it has been under half of
-//     that for a while, so a rate that wavers round 1 PH/s doesn't make the card
-//     come and go, or
 //   - in LoneStrike, it is on the high-difficulty port (4334): the way every V1
 //     rental came until 3.9.31, and pools saved on a marketplace still do.
+// Hashrate alone doesn't make it one (it did in 3.9.31, from 1 PH/s): a home
+// farm mines on and on, and its card would never go.
 // Both pools start the first two at a rental's difficulty, on the same rule
 // (umbrel-bch-apps: sslabs-solostrike-cash/pool/patches/rental-difficulty.patch;
 // lonestrike-ckpool: rental-difficulty.patch), and Cash's engine sends an SV2
@@ -32,8 +30,6 @@ const TAGS = [
   [/\.mrr/i, 'mrr'],
   [/\.rental/i, 'rental'],
 ];
-const FAST = 1e15;                    // H/s
-const FAST_KEEP_MS = 15 * 60 * 1000;
 const RUN_GAP_MS = 60 * 60 * 1000;    // silent this long: the next share starts a new run
 const QUIET_MS = 10 * 60 * 1000;      // silent this long: the card goes
 const YOUNG_MS = 15 * 60 * 1000;
@@ -61,16 +57,12 @@ const shortName = (key) => {
 // highPort: on a port above this one, a worker is a rental whatever its name
 // (LoneStrike: 4000. Cash has no port of that kind: 0)
 function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
-  let runs = new Map();                                  // worker key -> run
+  let runs = new Map();                                  // worker key -> run, for rentals only
   let dirty = false;
-  // Every worker has a run, as one can turn out to be a rental by its hashrate.
-  // Only the ones that are rentals are worth keeping over a restart (3.9.32: a
-  // home fleet's shares were written to disk every 15 seconds too).
-  const kept = (s) => !!(s.fastAt || s.nicehash || s.port || kindByName(s.key));
 
   const newVault = (t) => ({ since: t, work: 0, top: [], deep: {} });
   function newRun(key, proto, t) {
-    return { key, proto, since: t, last: t, acc: 0, rej: 0, work: 0, n: 0, tries: [], recent: [], vault: newVault(t), blocks: [], nicehash: false, port: false, fastAt: 0 };
+    return { key, proto, since: t, last: t, acc: 0, rej: 0, work: 0, n: 0, tries: [], recent: [], vault: newVault(t), blocks: [], nicehash: false, port: false };
   }
   // Its speed now, from the work it was credited in the last 5 minutes, or since
   // it started while it is younger. The pool lists a new worker only after up to
@@ -135,14 +127,19 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
     if (!key || !obj) return;
     const [sec, nsec] = String(obj.createdate || '').split(',').map(Number);
     const t = sec > 1e9 ? Math.min(sec * 1000 + Math.floor((nsec || 0) / 1e6), now()) : now();
+    const port = highPort > 0 && Number((/:(\d+)$/.exec(String(obj.createinet || '')) || [])[1]) > highPort;
+    const had = runs.get(key), nicehash = /nicehash/i.test(String(obj.agent || '')) || !!(had && had.nicehash);
+    if (!kindByName(key) && !nicehash && !port) {          // your own miner, or one that was moved off the high port
+      if (had) { runs.delete(key); dirty = true; }
+      return;
+    }
     const s = runFor(key, obj.createcode === 'stratifier_sv2_submit_share' ? 'sv2' : 'sv1', t);
     // read again after a restart (the share log is followed from where it was
     // last saved to have been read): already in what was loaded
     if (s.loaded && t <= s.loaded) return;
     if (t > s.last) s.last = t;
-    if (/nicehash/i.test(String(obj.agent || ''))) s.nicehash = true;
-    if (highPort) { const m = /:(\d+)$/.exec(String(obj.createinet || '')); if (m) s.port = Number(m[1]) > highPort; }
-    if (kept(s)) dirty = true;
+    s.nicehash = nicehash; s.port = port;
+    dirty = true;
     if (obj.result !== true) { s.rej++; return; }
     const work = Number(obj.diff) || 0;
     credit(s, t, work, 1);
@@ -153,7 +150,7 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
   // SV2: a rental's totals since Cash's engine started (`boot`), and its last
   // shares, on every look at the engine. Its totals only grow until it restarts.
   function fromEngine(key, y, boot) {
-    if (!key || !y || !Array.isArray(y.tries)) return;
+    if (!key || !y || !Array.isArray(y.tries) || !kindByName(key)) return;
     const at = now();
     const last = Math.min(Number(y.last) || 0, at);
     if (!last) return;
@@ -222,15 +219,7 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
     }
   }
 
-  function kindOf(s, hashrate, at) {
-    const named = kindByName(s.key);
-    if (named) return named;
-    if (s.nicehash) return 'nicehash';
-    if (s.port) return 'rental';
-    if (hashrate >= FAST) { s.fastAt = at; return 'fast'; }
-    if (s.fastAt && hashrate >= FAST / 2) s.fastAt = Math.max(s.fastAt, at - FAST_KEEP_MS / 2);
-    return s.fastAt && at - s.fastAt < FAST_KEEP_MS ? 'fast' : null;
-  }
+  const kindOf = (s) => kindByName(s.key) || (s.nicehash ? 'nicehash' : s.port ? 'rental' : null);
 
   // The rentals mining now, for the dashboard, the fastest first
   function list(state) {
@@ -241,12 +230,10 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
       const w = workers[s.key] || null, on = !!w && w.status !== 'offline';
       if (at - s.last > (on ? QUIET_MS : FRESH_MS)) continue;
       const listed = on ? Number(w.hashrate5m) || Number(w.hashrate) || 0 : 0;     // the pool's own rate for it
-      const kind = kindOf(s, on ? Math.max(listed, Number(w.hashrate) || 0) : 0, at);
-      if (!kind) continue;
       const own = speed(s, at), hr = own == null ? listed : own;
       const secs = (s.last - s.since) / 1000;
       out.push({
-        name: s.key, kind, proto: s.proto, since: s.since, last: s.last,
+        name: s.key, kind: kindOf(s), proto: s.proto, since: s.since, last: s.last,
         hashrate: hr,
         // what it delivered, on average: not worth stating in its first minutes
         average: secs >= 120 && s.acc > 1 ? (s.work * ((s.acc - 1) / s.acc) * T232) / secs : null,
@@ -268,7 +255,7 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
       if (kind === 'best') { s.vault.top = []; s.vault.deep = {}; }
       else {
         const next = newRun(s.key, s.proto, t);
-        next.last = s.last; next.n = s.n; next.e = s.e; next.nicehash = s.nicehash; next.port = s.port; next.fastAt = s.fastAt;
+        next.last = s.last; next.n = s.n; next.e = s.e; next.nicehash = s.nicehash; next.port = s.port;
         runs.set(s.key, next);
       }
       dirty = true;
@@ -287,7 +274,8 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
         if (!r || typeof r.key !== 'string' || !(num(r.since) > 0) || at - num(r.last) > RUN_GAP_MS) continue;
         const s = newRun(r.key, r.proto === 'sv2' ? 'sv2' : 'sv1', num(r.since));
         s.last = s.loaded = num(r.last); s.acc = num(r.acc); s.rej = num(r.rej); s.work = num(r.work); s.n = num(r.n);
-        s.nicehash = !!r.nicehash; s.port = !!r.port; s.fastAt = num(r.fastAt);
+        s.nicehash = !!r.nicehash; s.port = !!r.port;
+        if (!kindOf(s)) continue;                          // 3.9.31 kept every worker's
         s.tries = (Array.isArray(r.tries) ? r.tries : []).filter((x) => Array.isArray(x) && x.length === 3 && x.every(Number.isFinite)).slice(-RING);
         const v = r.vault || {};
         s.recent = (Array.isArray(r.recent) ? r.recent : []).filter((x) => Array.isArray(x) && x.length === 3 && x.every(Number.isFinite)).slice(-100);
@@ -306,7 +294,7 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
     try {
       const at = now();
       for (const s of [...runs.values()]) if (at - s.last > RUN_GAP_MS * 2) runs.delete(s.key);
-      const keep = [...runs.values()].filter(kept).map((s) => ({ ...s, tries: s.tries.slice(-SENT) }));
+      const keep = [...runs.values()].map((s) => ({ ...s, tries: s.tries.slice(-SENT) }));
       fs.writeFileSync(file + '.tmp', JSON.stringify({ v: 1, savedAt: at, runs: keep }));
       fs.renameSync(file + '.tmp', file);
       dirty = false;
@@ -317,4 +305,4 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
   return { share, fromEngine, blocks, list, reset, load, save, _runs: () => runs };
 }
 
-module.exports = { createRentals, kindByName, RENTAL_NAME, FAST };
+module.exports = { createRentals, kindByName, RENTAL_NAME };
