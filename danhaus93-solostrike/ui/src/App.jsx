@@ -17429,11 +17429,15 @@ export default function App() {
   // the preview, is taken to it; anyone further along stays where they are.
   const rentalCard = IS_CASH ? !!vaultPreview || (Array.isArray(poolState?.rentals) && poolState.rentals.length > 0) : workers.some(isRentalWorker);
   const rentalCardWas = useRef({ on: false, preview: 0 });
+  // Which card they are on is read off the row here, while the new one is not in
+  // it yet: activeIndex follows a swipe by a frame or two, on a busy phone by more.
+  const rowEl = carouselRef.current;
+  const onFirst = !(rentalCard && !rentalCardWas.current.on && rowEl) || rowEl.scrollLeft < rowEl.clientWidth / 2;
   useEffect(() => {
     const was = rentalCardWas.current;
     rentalCardWas.current = { on: rentalCard, preview: vaultPreview };
     const asked = vaultPreview && vaultPreview !== was.preview;
-    if (!asked && !(rentalCard && !was.on && activeIndex === 0)) return undefined;
+    if (!asked && !(rentalCard && !was.on && onFirst)) return undefined;
     // It does that as it draws the row, which a busy phone gets to late: hold the
     // front until it has stayed there for a second of drawn frames (counted: a
     // clock runs on while nothing is drawn), and let go at the first touch.

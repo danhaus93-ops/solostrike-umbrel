@@ -251,6 +251,14 @@ def main():
             check('a swipe while it comes in: not pulled back', page.evaluate(AT)[0] == 2, page.evaluate(AT))
             check('no page errors', not page.errors, page.errors[:2])
             ctx.close()
+            ctx, page = open_app(390, 844, state([]), wait='.ss-carousel > *')
+            page.evaluate(GO, 1)                             # on to the second card, and the rental comes in right then
+            page.push(state([rental(since)]))
+            page.wait_for_selector('.vc-cells', state='attached', timeout=8000)
+            page.wait_for_timeout(2500)
+            check('just swiped to the second card: left on it', page.evaluate(AT)[0] == 2, page.evaluate(AT))
+            check('no page errors', not page.errors, page.errors[:2])
+            ctx.close()
             ctx, page = open_app(1440, 900, state([]), wait='.ssdesk')
             check('wide, no rental: Strike Velocity has its place', page.locator('.cs-slot').count() == 0 and page.locator('.vc').count() == 0)
             page.push(state([rental(since)]))
@@ -367,16 +375,14 @@ def main():
                 shut = page.evaluate(PICTURE)
                 page.mouse.click(195, 760)
                 page.wait_for_selector('.lscc', state='detached', timeout=5000)
-                a = shut
-                for _ in range(20):                                  # open: another picture
+                pics = []
+                for _ in range(32):                                  # open, which is another picture, and then the same one for a second
                     page.wait_for_timeout(200)
-                    a = page.evaluate(PICTURE)
-                    if a != shut:
+                    pics.append(page.evaluate(PICTURE))
+                    if len(pics) > 5 and pics[-1] != shut and len(set(pics[-6:])) == 1:
                         break
-                page.wait_for_timeout(300)
-                a, n = page.evaluate(PICTURE), page.evaluate(NUMBERS)
-                page.wait_for_timeout(1500)
-                check(f'{name}: the vault stands open, and nothing moves', a != shut and n['locks'] == '5 of 5' and page.evaluate(PICTURE) == a, n)
+                n = page.evaluate(NUMBERS)
+                check(f'{name}: the vault stands open, and nothing moves', pics[-1] != shut and len(set(pics[-6:])) == 1 and n['locks'] == '5 of 5', (n['locks'], len(pics), len(set(pics))))
                 page.wait_for_function("() => document.querySelectorAll('.vc-big')[1].textContent === '1'", timeout=12000)
                 check(f'{name}: then the next vault', page.evaluate(NUMBERS)['locks'] == '0 of 5')
                 check(f'{name}: no page errors', not page.errors, page.errors[:2])
