@@ -281,7 +281,6 @@ def main():
                 check(f'{w}x{h}: the vault is there soon after its card', page.drawn is not None and page.drawn < (9 if args.webkit else 3), page.drawn)
                 times.append((f'{w}x{h}', page.drawn and round(page.drawn, 2)))
                 shot(page, f'{w}x{h}')
-                print('  PAINT', f'{w}x{h}', page.evaluate("() => JSON.stringify([window.__vc, (window.__vf || []).slice(0, 12), Math.round(performance.now())])"))
                 check(f'{w}x{h}: no page errors', not page.errors, page.errors[:2])
                 ctx.close()
             print(f'  seconds from the card to the vault in it, {engine}: {times}')
