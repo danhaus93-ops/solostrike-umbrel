@@ -47,7 +47,7 @@ const FI = 120.6, DR = 120, LED = 123.3, DISC = 100.5, WH = 70, NLED = 34, DEEP 
 // and takes the arms with it. HX, HY: where the pins stand; SWING: how far it opens. The
 // arms cover whole studs of the painting, and pass between the sockets of the bolts
 const HX = -FO - 8.5, HY = 63, SWING = 1.33;
-const ARM = { x: -6, y: -12.5, w: 86, h: 25, thick: 4.2 }, LEAF = { x: -4, y: -16.5, w: 42, h: 33 }, PIN = { w: 14.6, h: 47 };
+const ARM = { x: 0, y: -17.1, w: 80, h: 34.2, thick: 4.2 }, LEAF = { x: -2, y: -15.5, w: 34, h: 31 }, PIN = { w: 16.1, h: 46 };
 // a bolt: how long and high, where its inner end is when shut and when open, and the
 // lamp on it: how far along, and its glass
 const BOLT = { len: 47, high: 12.9, shut: 94, open: 71.5, lamp: 0.699, glass: 0.077 };

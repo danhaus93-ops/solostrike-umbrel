@@ -794,7 +794,7 @@ def main():
                         'live': {'model': model, 'tempC': 61, 'fanRpm': 4200, 'firmwareVersion': 'v2.13.1'} if model else {}}
             crew = [worker('braiins', 10.2e15, 'Braiins Rental', 'Rented'), worker('S19XP', 141e12, 'Antminer S19 XP', 'Bitmain', 'Antminer S19 XP'),
                     worker('white1', 4.8e12, model='NerdQAxe++'), worker('garage', 1e12, off=True)]
-            want = {'braiins': 'rack', 'S19XP': 'box', 'white1': 'quad', 'garage': 'crate'}
+            want = {'braiins': 'rack', 'S19XP': 's19', 'white1': 'nerdqaxe', 'garage': 'crate'}
             t = now // 1000
             peer = {'version': '3.9.32', 'updated_at': t - 40, 'lastSeen': t - 40, 'blocks': 0, 'bd': None, 'os': 'umbrel'}
             peers = [{**peer, 'pubkey': 'a' * 64, 'hashrate': 61e12, 'workers': 4, 'loc': [30, -97], 'firstSeen': t - 220 * 86400},
@@ -819,13 +819,13 @@ def main():
                 pg.locator('[data-miner-art]').first.wait_for(state='attached')
                 got = pg.evaluate("(n) => Object.fromEntries(n.map((k) => { const row = [...document.querySelectorAll('[data-miner-art]')].find((i) => i.parentElement.textContent.includes(k)); return [k, row && row.dataset.minerArt]; }))", list(want))
                 check('The Crew: every miner with its own picture', got == want, got)
-                pg.locator('[data-miner-art=box]').first.scroll_into_view_if_needed()
+                pg.locator('[data-miner-art=s19]').first.scroll_into_view_if_needed()
                 pg.wait_for_function(came, arg='[data-miner-art]', timeout=10000)
                 check('  and they load', True)
                 dim = pg.evaluate("() => [...document.querySelectorAll('[data-miner-art]')].map((i) => [i.dataset.minerArt, /grayscale/.test(getComputedStyle(i).filter)])")
                 check('  the one that is offline without its colours', all(g == (k == 'crate') for k, g in dim), dim)
-                pg.locator('[data-miner-art=box]').first.click()
-                big = pg.wait_for_function("() => { const i = [...document.querySelectorAll('[data-miner-art=box]')].find((e) => e.getBoundingClientRect().width >= 50); return i && i.complete && i.naturalWidth > 0; }", timeout=8000)
+                pg.locator('[data-miner-art=s19]').first.click()
+                big = pg.wait_for_function("() => { const i = [...document.querySelectorAll('[data-miner-art=s19]')].find((e) => e.getBoundingClientRect().width >= 50); return i && i.complete && i.naturalWidth > 0; }", timeout=8000)
                 check('  and larger in its details', bool(big))
 
                 # Pulse: a striker's badges

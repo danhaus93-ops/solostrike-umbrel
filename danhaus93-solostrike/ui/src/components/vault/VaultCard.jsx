@@ -105,7 +105,7 @@ function place({ mode, W, H, top, bottom, right }) {
 }
 
 // The paintings (their own address when they change: the browser keeps them)
-const loadPaintings = paintings({ wall: '/vault/wall.webp?v=2861e2b5', inside: '/vault/inside.webp?v=7285145a', wheel: '/vault/wheel.webp?v=783103e6', bolt: '/vault/bolt.webp?v=db967250', cash: '/vault/cash.webp?v=a7539c0b', pin: '/vault/pin.webp?v=e3dfb791', arm: '/vault/arm.webp?v=9964c6be', leaf: '/vault/leaf.webp?v=c9e108ee' });
+const loadPaintings = paintings({ wall: '/vault/wall.webp?v=2861e2b5', inside: '/vault/inside.webp?v=7285145a', wheel: '/vault/wheel.webp?v=783103e6', bolt: '/vault/bolt.webp?v=db967250', cash: '/vault/cash.webp?v=a7539c0b', pin: '/vault/pin.webp?v=9445349d', arm: '/vault/arm.webp?v=aa7cbfe0', leaf: '/vault/leaf.webp?v=e680e563' });
 
 export default function VaultCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, tt = (x) => x }) {
   const [pick, setPick] = useState(null);

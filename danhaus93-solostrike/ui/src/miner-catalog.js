@@ -14,26 +14,33 @@
 
 // Each picture under its own address when it changes: the browser keeps them
 export const CREW_ART = {
-  board: '/crew/board.webp?v=b3f0bb99',      // a single-chip board with a fan: a Bitaxe
-  quad: '/crew/quad.webp?v=73f4e67d',        // four chips, two fans: a NerdQAxe
+  // photos of the real thing: Gavin's own miners
+  bitaxe: '/crew/bitaxe.webp?v=d3d06e13',      // his Bitaxe 601
+  nerdqaxe: '/crew/nerdqaxe.webp?v=11f882d0',  // his NerdQAxe++
+  s19: '/crew/s19.webp?v=bc37356a',            // his Antminer S19 XP: every Antminer of its kind
+  // and painted, for those there is no photo of yet
+  board: '/crew/board.webp?v=b3f0bb99',      // a single-chip board with a fan
+  quad: '/crew/quad.webp?v=73f4e67d',        // several chips, two fans
   stick: '/crew/stick.webp?v=5b134a8d',      // a USB stick
   pocket: '/crew/pocket.webp?v=10fc2424',    // a pocket gadget: a NerdMiner
-  box: '/crew/box.webp?v=66665dd8',          // a big fan-cooled box: an Antminer, a Whatsminer
+  box: '/crew/box.webp?v=66665dd8',          // a big fan-cooled box: a Whatsminer, an Antminer S9
   heater: '/crew/heater.webp?v=8f311c5a',    // a quiet one for the desk: an Avalon Nano
   rack: '/crew/rack.webp?v=1ffc9a1a',        // rented hashrate
   crate: '/crew/crate.webp?v=eba5f713',      // no telling
 };
+// the tall and narrow ones a little larger than their square, or they look small in it
+export const ART_SCALE = { bitaxe: 1.2, nerdqaxe: 1.15, s19: 1.12 };
 
 export const CATALOG = [
   // boards with open plans
   { id: 'bitaxe-hex', name: 'Bitaxe Hex', art: 'quad', says: /bitaxe\s*(?:supra\s*)?hex|\bhex\b/, named: /bitaxe[\s_-]*hex/ },
   { id: 'nerdoctaxe', name: 'NerdOctaxe', art: 'quad', says: /octaxe/, named: /octaxe|nerd[\s_-]*oct/ },
-  { id: 'nerdqaxe', name: 'NerdQAxe', art: 'quad', says: /nerd\s*q/, named: /nerd[\s_-]*q/ },
+  { id: 'nerdqaxe', name: 'NerdQAxe', art: 'nerdqaxe', says: /nerd\s*q/, named: /nerd[\s_-]*q/ },
   { id: 'nerdminer', name: 'NerdMiner', art: 'pocket', says: /nerd\s*miner|esp32|cyd\b/, named: /nerd[\s_-]*miner/ },
   { id: 'gekko-axe', name: 'GekkoAxe', art: 'board', says: /gekko\s*axe/, named: /gekko[\s_-]*axe/ },
   { id: 'usb-stick', name: 'USB stick', art: 'stick', says: /compac|newpac|2pac|moonlander|\busb\b|\bstick\b|gekko/, named: /compac|newpac/ },
   { id: 'lucky-miner', name: 'Lucky Miner', art: 'board', says: /lucky\s*miner|\blv0[678]\b/, named: /lucky[\s_-]*miner|\blv0[678]\b/ },
-  { id: 'bitaxe', name: 'Bitaxe', art: 'board', says: /axe|nerd\s*nos|\bgamma|\bsupra|\bultra\b/, named: /bitaxe|nerdaxe/ },
+  { id: 'bitaxe', name: 'Bitaxe', art: 'bitaxe', says: /axe|nerd\s*nos|\bgamma|\bsupra|\bultra\b/, named: /bitaxe|nerdaxe/ },
   // for a desk or a living room
   { id: 'avalon-nano', name: 'Avalon Nano', art: 'heater', says: /avalon\s*nano|nano\s*3/, named: /avalon[\s_-]*nano|nano[\s_-]*3s/ },
   { id: 'avalon-mini', name: 'Avalon Mini', art: 'heater', says: /avalon\s*mini|mini\s*3/, named: /avalon[\s_-]*mini/ },
@@ -44,12 +51,12 @@ export const CATALOG = [
   { id: 'heatbit', name: 'Heatbit', art: 'heater', says: /heatbit|heater/, named: /heatbit/ },
   // the big ones
   { id: 'antminer-s9', name: 'Antminer S9', art: 'box', says: /antminer\s*[st]9\b/, named: /\b[st]9[ijk]?\b/ },
-  { id: 'antminer-s17', name: 'Antminer S17', art: 'box', says: /antminer\s*[st]17/, named: /\b[st]17(?:[a-z+]|\b)/ },
-  { id: 'antminer-s21', name: 'Antminer S21', art: 'box', says: /antminer\s*[st]21/, named: /\b[st]21(?:[a-z+]|\b)/ },
-  { id: 'antminer-s19', name: 'Antminer S19', art: 'box', says: /antminer/, named: /antminer|\b[st]19(?:[a-z+]|\b)/ },
+  { id: 'antminer-s17', name: 'Antminer S17', art: 's19', says: /antminer\s*[st]17/, named: /\b[st]17(?:[a-z+]|\b)/ },
+  { id: 'antminer-s21', name: 'Antminer S21', art: 's19', says: /antminer\s*[st]21/, named: /\b[st]21(?:[a-z+]|\b)/ },
+  { id: 'antminer-s19', name: 'Antminer S19', art: 's19', says: /antminer/, named: /antminer|\b[st]19(?:[a-z+]|\b)/ },
   { id: 'whatsminer', name: 'Whatsminer', art: 'box', says: /whatsminer/, named: /whatsminer|\bm(?:3|5|6)\d(?:s|\b)/ },
   { id: 'avalon', name: 'Avalon', art: 'box', says: /avalon/, named: /avalon/ },
-  { id: 'asic', name: 'ASIC', art: 'box', says: /innosilicon|iceriver|goldshell|ebang|vnish|luxos|braiins\s*os|hiveos/ },
+  { id: 'asic', name: 'ASIC', art: 's19', says: /innosilicon|iceriver|goldshell|ebang|vnish|luxos|braiins\s*os|hiveos/ },
   // and what is no miner of yours, or can't be told
   { id: 'rental', name: 'Rented hashrate', art: 'rack' },
   { id: 'unknown', name: 'Unknown miner', art: 'crate' },

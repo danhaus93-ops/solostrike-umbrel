@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const APP = new URL('../../danhaus93-solostrike/', import.meta.url).pathname, UI = path.join(APP, 'ui');
-const { CREW_ART, CATALOG, TO_PICK, minerKind, minerModel, guessModel, pickedModel, setMinerModels, setMinerModel } = await import(path.join(UI, 'src/miner-catalog.js'));
+const { CREW_ART, ART_SCALE, CATALOG, TO_PICK, minerKind, minerModel, guessModel, pickedModel, setMinerModels, setMinerModel } = await import(path.join(UI, 'src/miner-catalog.js'));
 const ADDR = 'bc1qtest0000000000000000000000000000000000.';
 
 test('every type the API can name has its picture', () => {
@@ -20,23 +20,23 @@ test('every type the API can name has its picture', () => {
   const types = [...src.matchAll(/type:\s*'([^']+)'(?:[^}]*?vendor:\s*'([^']*)')?/g)].map((m) => [m[1], m[2]]);
   assert.ok(types.length >= 25, 'read the list: ' + types.length);
   const want = (type, vendor) => vendor === 'Rented' ? 'rack'
-    : /nerdq/i.test(type) ? 'quad' : /nerdminer/i.test(type) ? 'pocket' : /axe/i.test(type) ? 'board'
-      : /nano|avalon q/i.test(type) ? 'heater' : /cgminer/i.test(type) ? 'crate' : 'box';
+    : /nerdq/i.test(type) ? 'nerdqaxe' : /nerdminer/i.test(type) ? 'pocket' : /hex|octaxe/i.test(type) ? 'quad' : /gekko|lucky/i.test(type) ? 'board' : /axe/i.test(type) ? 'bitaxe'
+      : /nano|avalon q/i.test(type) ? 'heater' : /cgminer/i.test(type) ? 'crate' : /[st]9\b|whatsminer|avalon/i.test(type) ? 'box' : 's19';
   for (const [type, vendor] of types) assert.equal(minerKind({ name: ADDR + 'one', minerType: type, minerVendor: vendor }), want(type, vendor), type);
 });
 
 test('what the miner says of itself comes first, then its type, then its name', () => {
-  assert.equal(minerKind({ name: ADDR + 'nerdminer', minerType: 'BitAxe Gamma', live: { model: 'NerdQAxe++' } }), 'quad');
-  assert.equal(minerKind({ name: ADDR + 'nerdminer', minerType: 'BitAxe Gamma' }), 'board');
+  assert.equal(minerKind({ name: ADDR + 'nerdminer', minerType: 'BitAxe Gamma', live: { model: 'NerdQAxe++' } }), 'nerdqaxe');
+  assert.equal(minerKind({ name: ADDR + 'nerdminer', minerType: 'BitAxe Gamma' }), 'bitaxe');
   assert.equal(minerKind({ name: ADDR + 'nerdminer' }), 'pocket');
 });
 
 test('from a name alone, only what hardly means anything else', () => {
-  for (const [name, kind] of Object.entries({ white1: 'crate', garage: 'crate', pay: 'crate', starbase19: 'crate', m1: 'crate', s19xp: 'box', 'S21-hydro': 'box', 'bitaxe-desk': 'board',
-    nerdqaxe2: 'quad', 'nerd_octaxe': 'quad', 'my-nerdminer': 'pocket', compacf: 'stick', 'avalon-nano3': 'heater', nano_3s: 'heater', m30s: 'box', 'white1 (SV2)': 'crate' })) {
+  for (const [name, kind] of Object.entries({ white1: 'crate', garage: 'crate', pay: 'crate', starbase19: 'crate', m1: 'crate', s19xp: 's19', 'S21-hydro': 's19', s9j: 'box', 'bitaxe-desk': 'bitaxe',
+    nerdqaxe2: 'nerdqaxe', 'nerd_octaxe': 'quad', 'my-nerdminer': 'pocket', compacf: 'stick', 'avalon-nano3': 'heater', nano_3s: 'heater', m30s: 'box', 'white1 (SV2)': 'crate' })) {
     assert.equal(minerKind({ name: ADDR + name }), kind, name);
   }
-  assert.equal(minerKind({ name: 'bitaxe' }), 'board', 'without an address before it');
+  assert.equal(minerKind({ name: 'bitaxe' }), 'bitaxe', 'without an address before it');
   assert.equal(minerKind(null), 'crate'); assert.equal(minerKind({}), 'crate');
 });
 
@@ -49,6 +49,8 @@ test('the list: every line has its picture, and an id the API takes', () => {
   assert.equal(new Set(CATALOG.map((m) => m.id)).size, CATALOG.length);
   for (const m of CATALOG) { assert.ok(CREW_ART[m.art], m.id); assert.match(m.id, /^[a-z0-9][a-z0-9-]{0,39}$/); assert.ok(m.name); }
   assert.deepEqual([...TO_PICK].map((m) => m.id).sort(), CATALOG.map((m) => m.id).sort(), 'all of them can be picked, once');
+  for (const k of Object.keys(CREW_ART)) assert.ok(CATALOG.some((m) => m.art === k), k + ': a picture nothing uses');
+  for (const k of Object.keys(ART_SCALE)) assert.ok(CREW_ART[k] && ART_SCALE[k] > 1 && ART_SCALE[k] <= 1.2, k);
 });
 
 test('told apart by model, not only by kind', () => {
