@@ -1,5 +1,5 @@
-// The Crew's painted miners (3.9.33, danhaus93-solostrike/ui/src/miner-art.js): the
-// picture each miner gets, for every type the API can name and for the workers' own
+// The miners LoneStrike knows (3.9.33, 3.9.34: danhaus93-solostrike/ui/src/miner-catalog.js):
+// the picture each miner gets, for every type the API can name and for the workers' own
 // names, and the picture files themselves: there, and under an address that changes
 // with them (nginx tells browsers to keep them).
 // Run: node --test tests/ui/test_miner_art.mjs
@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const APP = new URL('../../danhaus93-solostrike/', import.meta.url).pathname, UI = path.join(APP, 'ui');
-const { CREW_ART, minerKind } = await import(path.join(UI, 'src/miner-art.js'));
+const { CREW_ART, CATALOG, TO_PICK, minerKind, minerModel, guessModel, pickedModel, setMinerModels, setMinerModel } = await import(path.join(UI, 'src/miner-catalog.js'));
 const ADDR = 'bc1qtest0000000000000000000000000000000000.';
 
 test('every type the API can name has its picture', () => {
@@ -45,11 +45,35 @@ test('rented hashrate, however it is named', () => {
   assert.equal(minerKind({ name: ADDR + 'x', minerVendor: 'Rented' }), 'rack');
 });
 
+test('the list: every line has its picture, and an id the API takes', () => {
+  assert.equal(new Set(CATALOG.map((m) => m.id)).size, CATALOG.length);
+  for (const m of CATALOG) { assert.ok(CREW_ART[m.art], m.id); assert.match(m.id, /^[a-z0-9][a-z0-9-]{0,39}$/); assert.ok(m.name); }
+  assert.deepEqual([...TO_PICK].map((m) => m.id).sort(), CATALOG.map((m) => m.id).sort(), 'all of them can be picked, once');
+});
+
+test('told apart by model, not only by kind', () => {
+  const of = (o) => minerModel({ name: ADDR + 'x', ...o }).id;
+  for (const [type, id] of Object.entries({ 'Antminer S19 XP': 'antminer-s19', 'Antminer S21': 'antminer-s21', 'Antminer T21': 'antminer-s21', 'Antminer S9': 'antminer-s9', 'Avalon Nano 3S': 'avalon-nano', 'Avalon Q': 'avalon-q', Avalon: 'avalon',
+    'NerdQaxe++': 'nerdqaxe', 'BitAxe Gamma': 'bitaxe', 'BitAxe Hex': 'bitaxe-hex', GekkoAxe: 'gekko-axe', NerdMiner: 'nerdminer', Whatsminer: 'whatsminer' })) assert.equal(of({ minerType: type }), id, type);
+  assert.equal(of({ live: { model: 'BMM 101' } }), 'braiins-mini'); assert.equal(of({ live: { model: 'NerdOCTAXE-γ' } }), 'nerdoctaxe');
+});
+
+test('one picked by hand stays, on every state the API sends, until it is given back', () => {
+  const w = { name: ADDR + 'garage' }, s19 = { name: ADDR + 's19', minerType: 'Antminer S19 XP' };
+  setMinerModels({}); assert.equal(minerModel(w).id, 'unknown'); assert.equal(pickedModel(w), null);
+  setMinerModel(w.name, 'whatsminer'); assert.equal(minerModel(w).id, 'whatsminer'); assert.equal(minerKind(w), 'box');
+  setMinerModels({}); assert.equal(minerModel(w).id, 'whatsminer', 'the API has not said it yet');
+  setMinerModels({ [w.name]: 'whatsminer', [s19.name]: 'antminer-s21' }); assert.equal(minerModel(s19).id, 'antminer-s21'); assert.equal(guessModel(s19).id, 'antminer-s19', 'what the app makes of it is still known');
+  setMinerModel(w.name, null); assert.equal(minerModel(w).id, 'unknown');
+  setMinerModels({ [s19.name]: 'no-such-miner' }); assert.equal(minerModel(s19).id, 'antminer-s19', 'an id from a newer version');
+  assert.equal(minerModel({ name: 'constructor' }).id, 'unknown'); setMinerModels(null); assert.equal(pickedModel(s19), null);
+});
+
 test('each picture the app shows is there, under an address that changes with it', () => {
   const files = [], walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (f.isDirectory()) walk(path.join(d, f.name)); else if (/\.(jsx?|css|html)$/.test(f.name)) files.push(path.join(d, f.name)); } };
   walk(path.join(UI, 'src'));
   const named = new Map();
-  for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"`(]\/(crew|badges|year|mine)\/([a-z0-9-]+\.(?:webp|png|jpg))(?:\?v=([0-9a-f]+))?/g)) named.set(m[1] + '/' + m[2], m[3] || '');
+  for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"`(]\/(crew|badges|year|mine|vault|ore|gems)\/([a-z0-9-]+\.(?:webp|png|jpg))(?:\?v=([0-9a-f]+))?/g)) named.set(m[1] + '/' + m[2], m[3] || '');
   for (const v of Object.values(CREW_ART)) assert.ok(named.has(v.slice(1).split('?')[0]), v);
   assert.ok(named.size >= 15, [...named.keys()].join(' '));
   for (const [file, v] of named) {
@@ -59,5 +83,5 @@ test('each picture the app shows is there, under an address that changes with it
     assert.ok(v.length >= 8 && md5.startsWith(v), `${file}?v=${v}: its file begins ${md5.slice(0, 8)}`);
   }
   // and none that nothing shows
-  for (const dir of ['crew', 'badges', 'year', 'mine']) for (const f of fs.readdirSync(path.join(UI, 'public', dir))) assert.ok(named.has(dir + '/' + f), dir + '/' + f + ' is used');
+  for (const dir of ['crew', 'badges', 'year', 'mine', 'vault', 'ore', 'gems']) for (const f of fs.readdirSync(path.join(UI, 'public', dir))) assert.ok(named.has(dir + '/' + f), dir + '/' + f + ' is used');
 });

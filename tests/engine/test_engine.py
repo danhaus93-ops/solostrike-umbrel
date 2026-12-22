@@ -875,19 +875,13 @@ try:
     check('the job builds on the genesis block', prev[::-1].hex() == genesis, (job[1], genesis))
     check('the coinbase pays the miner and carries the pool signature',
           SPK.hex() in cb.hex() and b'LoneStrike on Umbrel/' in cb, cb.hex())
-    nbits = int(job[6], 16)
-    target = (nbits & 0xffffff) << (8 * ((nbits >> 24) - 3))
-    threads, t0, found = str(os.cpu_count() or 2), time.time(), None
-    for e2 in range(64):
-        en2 = e2.to_bytes(s.sub[2], 'big').hex()
-        hdr, cb, prev = header_for(s.sub, job, en2)
-        out = sh(miner, hdr.hex(), f'{target:064x}', threads, timeout=2400).stdout.split()
-        print(f'    extranonce2 {en2}: {" ".join(out)} after {time.time() - t0:.0f}s', flush=True)
-        if out and out[0] == 'FOUND':
-            found = (en2, out[1], hdr[:76] + struct.pack('<I', int(out[1], 16)))
-            break
-        if time.time() - t0 > 2400:
-            break
+    # on the newest job each time: the engine forgets one after ten minutes, and an
+    # unlucky search takes longer (3.9.33's run: a block found after 701 seconds)
+    solved, found = solve(s, job, fresh=True), None
+    if solved:
+        job = solved[2]
+        hdr, cb, prev = header_for(s.sub, job, solved[0])
+        found = (solved[0], solved[1], hdr[:76] + struct.pack('<I', int(solved[1], 16)))
     check('the miner finds a difficulty-1 solution for the engine\'s job', found is not None)
     if found is None:
         raise RuntimeError('no difficulty-1 solution found in the time allowed')
@@ -1170,10 +1164,11 @@ try:
     ufile, pfile = f'{od}/logs/users/{ADDR}', f'{od}/logs/pool/pool.status'
     so = Stratum(USER)
     ojob = so.job()
-    ofound = solve(so, ojob)
+    ofound = solve(so, ojob, fresh=True)
     check('update path: the old engine\'s miner finds a block', ofound is not None)
     old_uf, old_ps = {}, []
     if ofound:
+        ojob = ofound[2]
         so.send(60, 'mining.submit', [USER, ojob[0], ofound[0], ojob[7], ofound[1]])
         verdict = so.answer(60, 60)
         check('update path: the old engine accepts it', verdict.get('result') is True, verdict)

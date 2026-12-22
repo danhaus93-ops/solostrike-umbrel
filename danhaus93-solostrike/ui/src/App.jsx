@@ -22,12 +22,16 @@ import { COIN, IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION,
 import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
 import { HUNT_PIECE, HUNT_DRAWN, paintHuntPiece } from './holiday-hunt.js';
+import { paintOre, paintOrePiece, oreChip, ORE_GLOW } from './ore-art.js';
+import { classifyShareTier } from './near-strikes.js';
 import { SHEETS as HOLIDAY_SHEETS } from './holiday-sheets.js';
 import DesktopPages from './components/DesktopPages.jsx';
 import CashSplash from './components/CashSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
 import YearReviewCard from './components/YearReview.jsx';
 import MinerArt from './components/MinerArt.jsx';
+import MinerPicker, { MinerPictureButton } from './components/MinerPicker.jsx';
+import { pickedModel, setMinerModels } from './miner-catalog.js';
 import { yearReviewShows } from './year-review.js';
 import NewsPopup from './components/NewsPopup.jsx';
 import { pendingNews, readSeen, markSeen } from './news.js';
@@ -1092,6 +1096,8 @@ function displayName(fullName, aliases) {
 }
 
 function minerLabel(w) {
+  const own = pickedModel(w);                    // 3.9.34: picked in its details
+  if (own && own.id !== 'unknown') return own.name;
   const m = w && w.live && w.live.model;
   const generic = !m || m === 'ASIC' || m === 'BitAxe'
     || (typeof m === 'string' && m.indexOf('ASIC (') === 0);
@@ -3167,15 +3173,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress }) {
 // ── Closest Calls — pool-wide top 10 best-diff shares ever ──────────────────
 // iter28: rarity-tier system. Each share is rated by its % of network difficulty
 // (i.e., how close it came to actually being a block). Tier label + color reflect
-// rarity: NORMAL (background noise) → GOOD → RARE → EPIC → LEGENDARY.
-function classifyShareTier(pctOfBlock) {
-  if (pctOfBlock >= 10)   return { label:'LEGENDARY', color:'#ff5252', glow:true,  bgTint:'rgba(255,82,82,0.06)',  borderTint:'rgba(255,82,82,0.40)' };
-  if (pctOfBlock >= 1)    return { label:'EPIC',      color:'#ff8a3d', glow:true,  bgTint:'rgba(255,138,61,0.06)', borderTint:'rgba(255,138,61,0.35)' };
-  if (pctOfBlock >= 0.1)  return { label:'RARE',      color:'var(--amber)', glow:false, bgTint:'rgba(var(--amber-rgb),0.05)', borderTint:'rgba(var(--amber-rgb),0.25)' };
-  if (pctOfBlock >= 0.01) return { label:'GOOD',      color:'var(--cyan)',  glow:false, bgTint:'rgba(0,255,209,0.04)',  borderTint:'rgba(0,255,209,0.18)' };
-  return                       { label:'NORMAL',    color:'var(--text-2)', glow:false, bgTint:'transparent',         borderTint:'var(--border)' };
-}
-
+// rarity: NORMAL (background noise) → GOOD → RARE → EPIC → LEGENDARY (near-strikes.js).
 function fmtPctToBlock(pct) {
   if (!isFinite(pct) || pct <= 0) return '—';
   if (pct >= 1)     return pct.toFixed(2) + '%';
@@ -3227,6 +3225,8 @@ function ClosestCallsPanel({ closestCalls, aliases, networkDifficulty, tt = (x) 
                   color: tier.color, minWidth:22, flexShrink:0,
                   textShadow: tier.glow ? `0 0 6px ${tier.color}` : 'none',
                 }}>#{i+1}</span>
+                {tier.stone && <img src={tier.stone} data-stone={tier.label} width={32} height={32} alt="" draggable={false}
+                  style={{ width:32, height:32, margin:'-3px 0 -14px', flexShrink:0, filter: tier.glow ? `drop-shadow(0 0 5px ${tier.color}aa)` : 'drop-shadow(0 1px 2px rgba(0,0,0,.5))' }}/>}
                 <div style={{flex:1, minWidth:0, display:'flex', alignItems:'baseline', gap:5, flexWrap:'wrap'}}>
                   <span style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)', fontWeight:500, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', minWidth:0}} title={c.workerName}>
                     {disp}
@@ -3715,6 +3715,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       // the cadence feel ~25% snappier.
       const SPEED_MULT = 1.25;
       const spawnRate = (1.4 + Math.min(7, ths * 0.07)) * SPEED_MULT;
+      const roomy = Math.min(1, Math.max(0.66, Math.min(W / 300, H / 220)));   // smaller on a small card
       const expected = spawnRate * dt;
       let toSpawn = Math.floor(expected) + (Math.random() < (expected - Math.floor(expected)) ? 1 : 0);
       for (let i = 0; i < toSpawn; i++) {
@@ -3781,12 +3782,13 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
 
         // ── ORANGE BTC BLOCK with halo ──
         if (blockAlpha > 0.05) {
-          const haloR = bs * 1.3;
+          const haloR = bs * (s.ore ? 2.2 * roomy : 1.3);
           const haloAlpha = blockAlpha * 0.35 * (s.gold ? 1.4 : 1.0);
           const halo = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, haloR);
-          halo.addColorStop(0, `rgba(${s.tint ? s.tint.rgb : '255, 165, 60'}, ${haloAlpha})`);
-          halo.addColorStop(0.5, `rgba(${s.tint ? s.tint.rgb : '247, 147, 26'}, ${haloAlpha * 0.5})`);
-          halo.addColorStop(1, `rgba(${s.tint ? s.tint.rgb : '247, 147, 26'}, 0)`);
+          const glowRgb = s.tint ? s.tint.rgb : s.ore ? ORE_GLOW : '247, 147, 26';
+          halo.addColorStop(0, `rgba(${s.tint || s.ore ? glowRgb : '255, 165, 60'}, ${haloAlpha})`);
+          halo.addColorStop(0.5, `rgba(${glowRgb}, ${haloAlpha * 0.5})`);
+          halo.addColorStop(1, `rgba(${glowRgb}, 0)`);
           ctx.fillStyle = halo;
           ctx.beginPath(); ctx.arc(s.x, s.y, haloR, 0, Math.PI * 2); ctx.fill();
 
@@ -3797,7 +3799,10 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           // 3.9.23: the holiday's piece in the block's place, once it can be drawn
           ctx.save();
           ctx.translate(s.x, s.y);
-          const dressed = !!s.piece && paintHuntPiece(ctx, s.piece, bs, s.seed, s.tint);
+          // 3.9.34: without a holiday's, Gavin's painted ore: larger, as is its pickaxe
+          const ore = !s.piece && !s.tint && paintOre(ctx, bs * 2.35 * roomy, s.seed);
+          if (ore && !s.ore) { s.ore = true; s.size *= 1.85 * roomy; }
+          const dressed = ore || (!!s.piece && paintHuntPiece(ctx, s.piece, bs, s.seed, s.tint));
           ctx.restore();
           if (!dressed) {
             const g = ctx.createLinearGradient(bx, by, bx + bs, by + bs);
@@ -3821,14 +3826,15 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
             ctx.lineWidth = 0.8;
             ctx.stroke();
           }
-          if (strike > 0.2 && (!dressed || HUNT_DRAWN[s.piece])) {
+          if (strike > 0.2 && (!dressed || ore || HUNT_DRAWN[s.piece])) {
             const crackAlpha = (strike - 0.2) * 1.5 * (1 - fadeOut);
-            ctx.strokeStyle = `rgba(${s.tint ? s.tint.crack : '80, 30, 0'}, ${crackAlpha * 0.65})`;
-            ctx.lineWidth = 0.7;
+            const cs = ore ? bs * 2.2 * roomy : bs;
+            ctx.strokeStyle = ore ? `rgba(12, 8, 4, ${Math.min(1, crackAlpha)})` : `rgba(${s.tint ? s.tint.crack : '80, 30, 0'}, ${crackAlpha * 0.65})`;
+            ctx.lineWidth = ore ? 1.4 : 0.7;
             ctx.beginPath();
-            ctx.moveTo(s.x - bs * 0.3, s.y - bs * 0.1);
-            ctx.lineTo(s.x + bs * 0.1, s.y + bs * 0.2);
-            ctx.lineTo(s.x + bs * 0.3, s.y - bs * 0.05);
+            ctx.moveTo(s.x - cs * 0.3, s.y - cs * 0.1);
+            ctx.lineTo(s.x + cs * 0.1, s.y + cs * 0.2);
+            ctx.lineTo(s.x + cs * 0.3, s.y - cs * 0.05);
             ctx.stroke();
           }
           ctx.restore();
@@ -3854,15 +3860,17 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           const shardLife = 0.85;
           for (const sh of s.shards) {
             const px = s.x + sh.vx * shardElapsed;
-            const py = (s.y - bs * 0.2) + sh.vy * shardElapsed + 0.5 * 200 * shardElapsed * shardElapsed;
+            const py = (s.y - bs * (s.ore ? 0.9 : 0.2)) + sh.vy * shardElapsed + 0.5 * 200 * shardElapsed * shardElapsed;
             const alpha = Math.max(0, 1 - shardElapsed / shardLife) * (1 - fadeOut);
             if (alpha < 0.05) continue;
             ctx.save();
             ctx.translate(px, py);
             ctx.rotate(sh.rot + sh.spin * shardElapsed);
+            if (s.ore) ctx.scale(1.7, 1.7);
             ctx.globalAlpha = alpha;
             ctx.fillStyle = s.tint
               ? (sh.shade < 0.33 ? s.tint.light : sh.shade < 0.66 ? s.tint.mid : s.tint.dark)
+              : s.ore ? oreChip(sh.shade)
               : (sh.shade < 0.33 ? '#FFC25A' : sh.shade < 0.66 ? '#FF8C1A' : '#C9500F');
             ctx.beginPath();
             ctx.moveTo(sh.verts[0].x, sh.verts[0].y);
@@ -4895,6 +4903,10 @@ function drawBFMPickaxe(ctx, W, H, t, state) {
     halo.addColorStop(1, 'rgba(247, 147, 26, 0)');
     ctx.fillStyle = halo;
     ctx.beginPath(); ctx.arc(cx + blockOffsetX, cy + blockOffsetY, haloR, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(cx + blockOffsetX, cy + blockOffsetY);
+    const ore = paintOre(ctx, blockSize * 1.04, 0.5);      // 3.9.34: Gavin's rock with its veins of gold
+    ctx.restore();
     const g = ctx.createLinearGradient(bx, by, bx + blockSize, by + blockSize);
     g.addColorStop(0, '#FFB347');
     g.addColorStop(0.45, '#FF8C1A');
@@ -4911,7 +4923,7 @@ function drawBFMPickaxe(ctx, W, H, t, state) {
     ctx.lineTo(bx, by + r);
     ctx.quadraticCurveTo(bx, by, bx + r, by);
     ctx.closePath();
-    ctx.fill();
+    if (!ore) ctx.fill();
     if (t > 1.0) {
       // Crack pattern overlay
       ctx.strokeStyle = `rgba(80, 30, 0, ${blockAlpha * 0.85})`;
@@ -5055,6 +5067,7 @@ function drawBFMPickaxe(ctx, W, H, t, state) {
           rot: Math.random() * Math.PI * 2,
           spin: (Math.random() - 0.5) * 12,
           shade: Math.random(),
+          u: Math.random(), v: Math.random(),       // where in the block it was
         });
       }
       // 25 sparkles
@@ -5098,6 +5111,7 @@ function drawBFMPickaxe(ctx, W, H, t, state) {
       ctx.translate(px, py);
       ctx.rotate(sh.rot + sh.spin * shardT);
       ctx.globalAlpha = alpha;
+      if (paintOrePiece(ctx, sh.verts, targetBlockSize, 0.5, sh.u, sh.v)) { ctx.restore(); continue; }
       ctx.fillStyle = sh.shade < 0.33 ? '#FFC25A' : sh.shade < 0.66 ? '#FF8C1A' : '#C9500F';
       ctx.beginPath();
       ctx.moveTo(sh.verts[0].x, sh.verts[0].y);
@@ -16588,6 +16602,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
   const [aliasVal, setAliasVal] = useState(aliases[worker.name] || '');
   const [noteVal, setNoteVal] = useState(notes[worker.name] || '');
   const [dirty, setDirty] = useState(false);
+  const [picking, setPicking] = useState(false);      // 3.9.34: which miner it is, picked by hand
 
   useEffect(() => {
     setAliasVal(aliases[worker.name] || '');
@@ -16698,7 +16713,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:'0.75rem'}}>
           <div style={{flex:1,minWidth:0}}>
             <div style={{display:'flex',alignItems:'center',gap:'0.5rem',marginBottom:4}}>
-              <MinerArt w={w} size={56} style={{margin:'-4px 0'}}/>
+              <MinerPictureButton w={w} open={picking} onToggle={() => setPicking((v) => !v)} tt={tt}/>
               <span style={{fontFamily:'var(--fd)',fontSize:'1.1rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em'}}>{displayName(w.name, aliases)}</span>
             </div>
             <div style={{fontFamily:'var(--fd)',fontSize:'0.58rem',letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:6}}>
@@ -16712,6 +16727,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
           </div>
           <button onClick={onClose} style={{background:'none',border:'none',color:'var(--text-2)',cursor:'pointer',fontSize:22,padding:'0 4px',flexShrink:0}}>✕</button>
         </div>
+        {picking && <MinerPicker w={w} tt={tt} onDone={() => setPicking(false)}/>}
 
         <div style={{padding:'1rem 1.25rem'}}>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'0.5rem',marginBottom:'1rem'}}>
@@ -16914,6 +16930,7 @@ export default function App() {
   // them the privacy prefs via a window flag refreshed on every state update.
   useEffect(() => { try { window.__LS_PRIVACY = { lock: !!poolState?.privateMode, ...(poolState?.privacy || {}) }; } catch (e) {} }, [poolState]);
   TEMP_OVERRIDES = poolState?.tempOverrides || TEMP_OVERRIDES; // v3.1.1 per-miner thresholds sync
+  if (poolState?.minerModels) setMinerModels(poolState.minerModels);   // 3.9.34: the miners picked by hand
   const lastBlock = blockAlert; // alias — block alert IS the last block info
   const setBlockAlert = () => {}; // no-op since usePool auto-clears
   const refreshConfig = () => { fetch('/api/state').then(r=>r.json()).catch(()=>{}); };

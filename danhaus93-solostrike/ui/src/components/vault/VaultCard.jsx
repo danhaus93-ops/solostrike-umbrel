@@ -13,6 +13,7 @@ import { createVault } from './scene.js';
 import { vaultStats, money, workerOf } from './stats.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
+import { paintings, withPaintings } from '../rental/paintings.js';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', preview: 'Preview' };
 const SHORT = { braiins: 'Braiins', nicehash: 'NiceHash', mrr: 'MRR' };     // beside "1/2", where there is less room
@@ -102,6 +103,9 @@ function place({ mode, W, H, top, bottom, right }) {
   return { w: W, h: Math.round(bottom + 30), box: { l: 4, t: top - 4, r: W - 4, b: bottom - 6, top: 22 } };
 }
 
+// The paintings (their own address when they change: the browser keeps them)
+const loadPaintings = paintings({ wall: '/vault/wall.webp?v=2861e2b5', inside: '/vault/inside.webp?v=7285145a', wheel: '/vault/wheel.webp?v=783103e6', bolt: '/vault/bolt.webp?v=db967250', cash: '/vault/cash.webp?v=a7539c0b' });
+
 export default function VaultCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, tt = (x) => x }) {
   const [pick, setPick] = useState(null);
   const list = Array.isArray(rentals) ? rentals : [];
@@ -115,7 +119,8 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   const still = useReducedMotion();
   const up = (s) => tt(s).toLocaleUpperCase();
   const text = useMemo(() => ({ open: up('Vault open'), block: up('Block'), vault: up('Vault'), fresh: up('New combination') }), [tt]);
-  const { showing } = useRentalScene({ create: createVault, place, mode: '--vc-mode', canvas, slot, rental, net, reward, unit: 'BCH', hold, calm: calm || still, text });
+  const { showing } = useRentalScene({ create: createVault, place, mode: '--vc-mode', canvas, slot, rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
+    setup: withPaintings(loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
   if (!rental) return null;

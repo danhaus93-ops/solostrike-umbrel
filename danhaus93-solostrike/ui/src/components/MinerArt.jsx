@@ -1,8 +1,8 @@
-// A miner's picture (miner-art.js), where The Crew showed a small symbol until
+// A miner's picture (miner-catalog.js), where The Crew showed a small symbol until
 // 3.9.32. One that is offline stands in the dark. If the picture doesn't come,
 // the symbol does.
 import React, { useState } from 'react';
-import { CREW_ART, minerKind } from '../miner-art.js';
+import { CREW_ART, minerKind } from '../miner-catalog.js';
 
 export default function MinerArt({ w, size = 36, title, className, style }) {
   const kind = minerKind(w), off = !w || w.status === 'offline';

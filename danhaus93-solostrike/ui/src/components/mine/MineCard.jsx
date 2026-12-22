@@ -14,6 +14,7 @@ import { createMine, LAYER_COUNT, STRIKE } from './scene.js';
 import { mineStats, money, workerOf } from './stats.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
+import { paintings, withPaintings } from '../rental/paintings.js';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', preview: 'Preview' };
 const SHORT = { braiins: 'Braiins', nicehash: 'NiceHash', mrr: 'MRR' };     // beside "1/2", where there is less room
@@ -115,17 +116,7 @@ function place({ mode, W, H, top, bottom, right, root, at }) {
 }
 
 // The paintings (their own address when they change: the browser keeps them)
-const ART = { rig: '/mine/rig.webp?v=080e0116', heap: '/mine/heap.webp?v=e553ea1c', ground: '/mine/ground.webp?v=9e8e4dc8' };
-let paintings = null;
-function loadPaintings() {
-  if (!paintings) {
-    paintings = Promise.all(Object.entries(ART).map(([k, src]) => new Promise((done) => { const i = new Image(); i.onload = () => done([k, i]); i.onerror = () => done([k, null]); i.src = src; }))).then((all) => {
-      if (all.some(([, i]) => !i)) paintings = null;       // one didn't come: ask again next time
-      return Object.fromEntries(all);
-    });
-  }
-  return paintings;
-}
+const loadPaintings = paintings({ rig: '/mine/rig.webp?v=080e0116', heap: '/mine/heap.webp?v=e553ea1c', ground: '/mine/ground.webp?v=9e8e4dc8' });
 
 export default function MineCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, xmas = false, tt = (x) => x }) {
   const [pick, setPick] = useState(null);
@@ -140,11 +131,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
   const still = useReducedMotion();
   const text = useMemo(() => { const up = (s) => tt(s).toLocaleUpperCase(); return { deep: up('Shares this deep'), togo: tt('{n}× to go'), strike: up('Gold strike!') }; }, [tt]);
   const { showing, scene, wake } = useRentalScene({ create: createMine, place, mode: '--mc-mode', canvas, slot, rental, net, reward, unit: 'BTC', hold, calm: calm || still, text,
-    setup: (mine, draw) => {
-      let gone = false;
-      loadPaintings().then((art) => { if (!gone) { mine.setArt(art); draw(); } });
-      return () => { gone = true; };
-    } });
+    setup: withPaintings(loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
   useEffect(() => { if (scene.current) { scene.current.setLook({ xmas: !!xmas, snow: SNOW[xmas] ?? 1 }); wake.current(); } }, [xmas]);

@@ -39,6 +39,7 @@ const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState, computeBlockReward } = require('./state-transform');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
+const { mergeMinerModels }              = require('./miner-models');
 const {
   loadSnapshots,
   mergeSnapshots,
@@ -96,6 +97,7 @@ const state = {
   poolName: 'SoloStrike',
   privateMode: false,
   tempOverrides: {}, // v3.1.1: per-miner temp alert thresholds { name: { amber, red } }
+  minerModels: {},   // 3.9.34: the model picked for a miner { name: id } (miner-models.js)
   hashrate: { current: 0, history: [], week: [] },
   workers: {},
   network: { height: 0, difficulty: 0, hashrate: 0 },
@@ -317,6 +319,7 @@ function cfgPublic() {
     privateMode: !!cfg.privateMode,
     privacy: { ...(cfg.privacy || {}) },
     tempOverrides: cfg.tempOverrides || {},
+    minerModels: cfg.minerModels || {},
     hasAddress: !!cfg.payoutAddress,
   };
 }
@@ -1321,7 +1324,9 @@ app.post('/api/config', async (req, res) => {
     if (tempOverrides && typeof tempOverrides === 'object' && !Array.isArray(tempOverrides)) {
       cfg.tempOverrides = cfg.tempOverrides || {};
       for (const [name, v] of Object.entries(tempOverrides)) {
-        const key = String(name).slice(0, 64);
+        // the whole name, address and all: cut at 64 letters, a taproot address (62)
+        // left no room for the worker's own name, and its alerts never applied (3.9.34)
+        const key = String(name).slice(0, 160);
         if (v == null) { delete cfg.tempOverrides[key]; continue; }
         let amber = Math.round(Number(v.amber)), red = Math.round(Number(v.red));
         if (!Number.isFinite(amber) || !Number.isFinite(red)) continue;
@@ -1331,6 +1336,10 @@ app.post('/api/config', async (req, res) => {
         cfg.tempOverrides[key] = { amber, red };
       }
       state.tempOverrides = cfg.tempOverrides;
+    }
+    if (req.body && req.body.minerModels) {
+      cfg.minerModels = mergeMinerModels(cfg.minerModels, req.body.minerModels);
+      state.minerModels = cfg.minerModels;
     }
     await saveConfig();
     if (addressChanged) await writeCkpoolConf();
@@ -2158,6 +2167,7 @@ async function main() {
   state.privateMode = !!cfg.privateMode;
   state.privacy = { ...(cfg.privacy || {}) };
   state.tempOverrides = cfg.tempOverrides || {};
+  state.minerModels = cfg.minerModels || {};
   state.payoutAddress = cfg.payoutAddress || null;
 
   // v1.11.58: sync ckpool.conf to the saved payout address on every boot.

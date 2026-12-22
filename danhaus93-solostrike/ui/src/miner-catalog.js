@@ -1,0 +1,87 @@
+// The miners LoneStrike knows (3.9.34): one line each. To add one, add a line, and a
+// picture to public/crew if it looks like none of them.
+//
+//   id     never changes: a model picked by hand is saved by it (the API's minerModels)
+//   name   what it is called
+//   art    its picture, in CREW_ART
+//   says   how to tell it by what the miner says of itself (its model, read from it),
+//          or by the type the API made of its software or its name (miner-detect.js)
+//   named  how to tell it by its worker name alone. A name is anything its owner likes,
+//          so only what hardly means anything else
+//
+// The first line that fits is the one, so the more particular come first. No React in
+// here: tests/ui/test_miner_art.mjs runs it on its own.
+
+// Each picture under its own address when it changes: the browser keeps them
+export const CREW_ART = {
+  board: '/crew/board.webp?v=b3f0bb99',      // a single-chip board with a fan: a Bitaxe
+  quad: '/crew/quad.webp?v=73f4e67d',        // four chips, two fans: a NerdQAxe
+  stick: '/crew/stick.webp?v=5b134a8d',      // a USB stick
+  pocket: '/crew/pocket.webp?v=10fc2424',    // a pocket gadget: a NerdMiner
+  box: '/crew/box.webp?v=66665dd8',          // a big fan-cooled box: an Antminer, a Whatsminer
+  heater: '/crew/heater.webp?v=8f311c5a',    // a quiet one for the desk: an Avalon Nano
+  rack: '/crew/rack.webp?v=1ffc9a1a',        // rented hashrate
+  crate: '/crew/crate.webp?v=eba5f713',      // no telling
+};
+
+export const CATALOG = [
+  // boards with open plans
+  { id: 'bitaxe-hex', name: 'Bitaxe Hex', art: 'quad', says: /bitaxe\s*(?:supra\s*)?hex|\bhex\b/, named: /bitaxe[\s_-]*hex/ },
+  { id: 'nerdoctaxe', name: 'NerdOctaxe', art: 'quad', says: /octaxe/, named: /octaxe|nerd[\s_-]*oct/ },
+  { id: 'nerdqaxe', name: 'NerdQAxe', art: 'quad', says: /nerd\s*q/, named: /nerd[\s_-]*q/ },
+  { id: 'nerdminer', name: 'NerdMiner', art: 'pocket', says: /nerd\s*miner|esp32|cyd\b/, named: /nerd[\s_-]*miner/ },
+  { id: 'gekko-axe', name: 'GekkoAxe', art: 'board', says: /gekko\s*axe/, named: /gekko[\s_-]*axe/ },
+  { id: 'usb-stick', name: 'USB stick', art: 'stick', says: /compac|newpac|2pac|moonlander|\busb\b|\bstick\b|gekko/, named: /compac|newpac/ },
+  { id: 'lucky-miner', name: 'Lucky Miner', art: 'board', says: /lucky\s*miner|\blv0[678]\b/, named: /lucky[\s_-]*miner|\blv0[678]\b/ },
+  { id: 'bitaxe', name: 'Bitaxe', art: 'board', says: /axe|nerd\s*nos|\bgamma|\bsupra|\bultra\b/, named: /bitaxe|nerdaxe/ },
+  // for a desk or a living room
+  { id: 'avalon-nano', name: 'Avalon Nano', art: 'heater', says: /avalon\s*nano|nano\s*3/, named: /avalon[\s_-]*nano|nano[\s_-]*3s/ },
+  { id: 'avalon-mini', name: 'Avalon Mini', art: 'heater', says: /avalon\s*mini|mini\s*3/, named: /avalon[\s_-]*mini/ },
+  { id: 'avalon-q', name: 'Avalon Q', art: 'heater', says: /avalon\s*q\b/, named: /avalon[\s_-]*q\b/ },
+  { id: 'apollo', name: 'FutureBit Apollo', art: 'heater', says: /apollo|futurebit/, named: /apollo|futurebit/ },
+  { id: 'braiins-mini', name: 'Braiins Mini Miner', art: 'heater', says: /\bbmm\b|braiins\s*mini/, named: /\bbmm\d*\b/ },
+  { id: 'bitdsk', name: 'BitDSK', art: 'heater', says: /bitdsk/, named: /bitdsk/ },
+  { id: 'heatbit', name: 'Heatbit', art: 'heater', says: /heatbit|heater/, named: /heatbit/ },
+  // the big ones
+  { id: 'antminer-s9', name: 'Antminer S9', art: 'box', says: /antminer\s*[st]9\b/, named: /\b[st]9[ijk]?\b/ },
+  { id: 'antminer-s17', name: 'Antminer S17', art: 'box', says: /antminer\s*[st]17/, named: /\b[st]17(?:[a-z+]|\b)/ },
+  { id: 'antminer-s21', name: 'Antminer S21', art: 'box', says: /antminer\s*[st]21/, named: /\b[st]21(?:[a-z+]|\b)/ },
+  { id: 'antminer-s19', name: 'Antminer S19', art: 'box', says: /antminer/, named: /antminer|\b[st]19(?:[a-z+]|\b)/ },
+  { id: 'whatsminer', name: 'Whatsminer', art: 'box', says: /whatsminer/, named: /whatsminer|\bm(?:3|5|6)\d(?:s|\b)/ },
+  { id: 'avalon', name: 'Avalon', art: 'box', says: /avalon/, named: /avalon/ },
+  { id: 'asic', name: 'ASIC', art: 'box', says: /innosilicon|iceriver|goldshell|ebang|vnish|luxos|braiins\s*os|hiveos/ },
+  // and what is no miner of yours, or can't be told
+  { id: 'rental', name: 'Rented hashrate', art: 'rack' },
+  { id: 'unknown', name: 'Unknown miner', art: 'crate' },
+];
+const BY_ID = Object.fromEntries(CATALOG.map((m) => [m.id, m]));
+// the same, in the order to pick from: the common ones first
+const FIRST = ['bitaxe', 'nerdqaxe', 'nerdoctaxe', 'bitaxe-hex', 'gekko-axe', 'lucky-miner', 'nerdminer', 'usb-stick', 'avalon-nano', 'avalon-mini', 'avalon-q', 'braiins-mini', 'apollo', 'bitdsk', 'heatbit', 'antminer-s21', 'antminer-s19', 'antminer-s17', 'antminer-s9'];
+export const TO_PICK = [...FIRST.map((id) => BY_ID[id]), ...CATALOG.filter((m) => !FIRST.includes(m.id))];
+// rented, by the tags the API and the pool know (api/src/rentals.js)
+const RENTED = /(?:^|\.)(?:braiins|hashpower|nicehash|mrr|rental)/i;
+
+// picked by hand: { worker name: id }, from the API with every state. One just picked
+// here stays until the API's own list has changed: its next state may still be the old one
+let picked = {}, told = '{}';
+export function setMinerModels(map) {
+  const now = JSON.stringify(map && typeof map === 'object' ? map : {});
+  if (now !== told) { told = now; picked = JSON.parse(now); }
+}
+export function setMinerModel(name, id) { picked = { ...picked }; if (id) picked[name] = id; else delete picked[name]; }
+export const pickedModel = (w) => (w && w.name && Object.prototype.hasOwnProperty.call(picked, w.name) && BY_ID[picked[w.name]]) || null;
+
+// what the app makes of a miner by itself
+export function guessModel(w) {
+  if (!w) return BY_ID.unknown;
+  const full = String(w.name || ''), dot = full.indexOf('.'), own = (dot >= 0 ? full.slice(dot + 1) : full).replace(/ \(SV2\)$/, '');
+  if (w.minerVendor === 'Rented' || RENTED.test(dot >= 0 ? full.slice(dot) : full)) return BY_ID.rental;
+  for (const said of [w.live && w.live.model, w.minerType]) {
+    const s = String(said || '').toLowerCase(), m = s && CATALOG.find((x) => x.says && x.says.test(s));
+    if (m) return m;
+  }
+  const n = own.toLowerCase();
+  return CATALOG.find((x) => x.named && x.named.test(n)) || BY_ID.unknown;
+}
+export const minerModel = (w) => pickedModel(w) || guessModel(w);
+export const minerKind = (w) => minerModel(w).art;

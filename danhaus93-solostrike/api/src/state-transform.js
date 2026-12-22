@@ -258,6 +258,7 @@ function transformState(state, opts) {
     sync:                 state.sync      || null,
     privateMode:          state.privateMode || false,
     tempOverrides:        state.tempOverrides || {}, // v3.1.1: per-miner thresholds
+    minerModels:          state.minerModels || {},   // 3.9.34: the model picked for a miner
     localMempoolReachable: state.localMempoolReachable || false,
     topFinders:           computeTopFinders(state),
     blockReward:          computeBlockReward(state),
