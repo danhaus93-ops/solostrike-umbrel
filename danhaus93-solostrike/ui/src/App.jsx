@@ -7302,7 +7302,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto'}}>
+      <div className="ls-pop" style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
             <span style={{fontSize:16,color:'var(--amber)'}}>📊</span>
@@ -8083,7 +8083,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
       style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}}
       onClick={e => e.target === e.currentTarget && onClose()}
     >
-      <div style={{
+      <div className="ls-pop" style={{
         background:'var(--bg-surface)', border:'1px solid var(--border)',
         width:'100%', maxWidth:560, padding:'1.25rem 1.1rem 1rem',
         boxShadow:'0 0 40px rgba(0,0,0,0.6)',
@@ -8231,7 +8231,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.85)',zIndex:300,display:'flex',alignItems:'flex-start',justifyContent:'center',padding:'calc(env(safe-area-inset-top) + 1rem) 1rem 1rem',overflowY:'auto'}} onClick={onClose}>
-      <div onClick={e=>e.stopPropagation()} style={{background:'var(--bg-elevated, #15161a)',border:'1px solid var(--border)',maxWidth:680,width:'100%',padding:'1.4rem',marginTop:'2rem',marginBottom:'2rem'}}>
+      <div className="ls-pop" onClick={e=>e.stopPropagation()} style={{background:'var(--bg-elevated, #15161a)',border:'1px solid var(--border)',maxWidth:680,width:'100%',padding:'1.4rem',marginTop:'2rem',marginBottom:'2rem'}}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
           <h3 style={{margin:0,fontFamily:'var(--fd)',fontSize:'0.85rem',letterSpacing:'0.18em',color:'var(--amber)', display:'flex', alignItems:'center', gap:'0.5rem'}}>
             <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1rem', height:'1rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
@@ -13795,7 +13795,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
       {/* disclaimer gate (one-time) */}
       {showDisc && (
         <div style={{ position:'fixed', inset:0, background:'rgba(3,4,5,0.86)', backdropFilter:'blur(3px)', display:'flex', alignItems:'center', justifyContent:'center', padding:18, zIndex:300 }} onClick={e => e.target === e.currentTarget && setShowDisc(false)}>
-          <div style={{ background:'var(--bg-raised)', border:'1px solid var(--border-hot)', borderRadius:14, padding:'17px 16px', maxWidth:380, boxShadow:'0 20px 50px rgba(0,0,0,0.8)' }}>
+          <div className="ls-pop" style={{ background:'var(--bg-raised)', border:'1px solid var(--border-hot)', borderRadius:14, padding:'17px 16px', maxWidth:380, boxShadow:'0 20px 50px rgba(0,0,0,0.8)' }}>
             <div style={{ fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.82rem', color:'var(--amber)', marginBottom:11 }}>{'Tuning settings — use at your own risk'}</div>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('These settings are crowdsourced from other miners\u2019 hardware and shown for informational purposes only. Every chip, board, power supply, and cooling setup is different — settings that are stable on someone else\u2019s device may overheat, damage, destabilize, or shorten the life of yours.')}</p>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('Overclocking and voltage changes carry inherent risk, including hardware failure, fire, property damage, or data loss. You are solely responsible for any changes you make to your equipment and for operating it safely.')}</p>
@@ -14389,7 +14389,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
+      <div className="ls-pop" style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
             <span style={{fontSize:16,color:'var(--amber)'}}>📡</span>
@@ -15107,7 +15107,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div style={{width:'100%',maxWidth:600,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
+      <div className="ls-pop" style={{width:'100%',maxWidth:600,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
             <span style={{fontSize:18,color:'var(--amber)'}}>⚡</span>
@@ -16729,7 +16729,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto'}}>
+      <div className="ls-pop" style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:'0.75rem'}}>
           <div style={{flex:1,minWidth:0}}>
             <div style={{display:'flex',alignItems:'center',gap:'0.5rem',marginBottom:4}}>

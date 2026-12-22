@@ -67,7 +67,7 @@ export default function NewsPopup({ items, onClose, tt = (x) => x, pulse = null,
         padding:'calc(env(safe-area-inset-top) + 1rem) 1rem calc(env(safe-area-inset-bottom) + 1rem)'}}>
       {/* width, not maxWidth: global.css caps every element at 100vw with
           !important, which outranks an inline max-width */}
-      <div style={{background:'var(--bg-surface)', border:'1px solid var(--amber-dim)', width:'min(440px, 100%)',
+      <div className="ls-pop" style={{background:'var(--bg-surface)', border:'1px solid var(--amber-dim)', width:'min(440px, 100%)',
         maxHeight:'100%', overflowY:'auto', padding:'1.25rem 1.15rem 1.05rem',
         boxShadow:'0 0 40px rgba(0,0,0,0.6), 0 0 28px color-mix(in srgb, var(--amber) 16%, transparent)'}}>
         {items.map((n, i) => (

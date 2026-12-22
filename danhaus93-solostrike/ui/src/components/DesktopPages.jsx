@@ -18,6 +18,7 @@
 // ============================================================================
 
 import { fmtOddsInverse } from '../utils.js';
+import Nixie from './steam/Nixie.jsx';
 import { LS_PORTS, SHOWN_VERSION, Sv2Tag } from '../App';
 import { IS_CASH } from '../coin.js';
 import { svScale, svKind, SV_COLORS } from '../strike-velocity.js';
@@ -567,6 +568,7 @@ function Donut({ pool }){
   );
 }
 
+const isSteam = () => /steam/.test(document.documentElement.getAttribute('data-theme') || '');
 let _tt = (s)=>s; // set each render by DesktopPages so DL labels translate
 const DL=(k,v,cls)=> <div className="dl"><span className="k">{_tt(k)}</span><span className={`v ${cls||''}`}>{v}</span></div>;
 
@@ -733,7 +735,7 @@ export default function DesktopPages({
                 <div className="panel">
                   <div className="zlabel zlabel-row">{tt('Firepower')} — {fpTrend==='live'?_tt('Live'):fpTrend.toUpperCase()}<div className="fp-seg">{['live','1M','5M','15M','1H','6H','24H','7D'].map(r=><span key={r} className={fpTrend===r?'on':''} onClick={()=>setFpTrend(r)}>{r==='live'?'LIVE':r}</span>)}</div></div>
                   <div className="fp">
-                    <div className="fp-top"><span className="fp-num goldnum">{fmtTH(fpAvg)}<span className="unit" style={{fontSize:'.5em'}}> TH/s</span></span><span className="fp-peak" style={{textTransform:'uppercase'}}>{_tt('Peak')} {fmtTH(peak)} · {_tt('LIVE')} {liveW}/{totW}</span></div>
+                    <div className="fp-top">{isSteam()&&<Nixie text={fmtTH(fpAvg)} height={58} tone={IS_CASH?'cash':'btc'}/>}<span className="fp-num goldnum">{isSteam()?null:fmtTH(fpAvg)}<span className="unit" style={{fontSize:'.5em'}}> TH/s</span></span><span className="fp-peak" style={{textTransform:'uppercase'}}>{_tt('Peak')} {fmtTH(peak)} · {_tt('LIVE')} {liveW}/{totW}</span></div>
                     <div className="fp-chart"><svg key={`fp-${fpTrend}`} viewBox="0 0 400 70" preserveAspectRatio="none">{fp&&<><defs><linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1">{FP_FILL_STOPS.map(s=><stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity}/>)}</linearGradient></defs><path d={fp.fill} fill="url(#hrG)" style={{transition:'none'}}/><path d={fp.ln} fill="none" stroke="var(--amber)" strokeWidth="1.5" strokeOpacity="0.9" style={{transition:'none'}}/></>}</svg></div>
                   </div>
                 </div>

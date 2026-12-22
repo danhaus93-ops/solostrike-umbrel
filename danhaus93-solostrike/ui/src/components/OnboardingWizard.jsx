@@ -525,7 +525,7 @@ export default function OnboardingWizard({ onComplete, onSkip: onSkipProp, tt = 
         </div>
         <ProgressDots current={step - 1} total={totalSteps}/>
       </div>
-      <div style={layoutCard}>
+      <div className="ls-pop" style={layoutCard}>
         {step === 1 && <StepLanguage tt={tt} lang={lang} onLangChange={onLangChange} onNext={()=>setStep(2)}/>}
         {step === 2 && <StepWelcome tt={tt} onNext={()=>setStep(3)} onBack={()=>setStep(1)} onSkip={skip}/>}
         {step === 3 && <StepAddress
