@@ -13,6 +13,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createMine, LAYER_COUNT, STRIKE } from './scene.js';
 import { mineStats, money, workerOf } from './stats.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
+import Odds from '../rental/Odds.jsx';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', preview: 'Preview' };
 const SHORT = { braiins: 'Braiins', nicehash: 'NiceHash', mrr: 'MRR' };     // beside "1/2", where there is less room
@@ -168,12 +169,6 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
       <div className={'mc-val' + (cls ? ' ' + cls : '')}>{value}{unit ? <small>{unit}</small> : null}</div>
     </div>
   );
-  // "1 in 656", the number big, whichever side of it a language puts the rest
-  const odds = (c) => {
-    if (!c.oneIn) return c.pct;
-    const [before, after] = tt('1 in {n}').split('{n}').map((x) => x.trim());
-    return <>{before ? <small className="pre">{before}</small> : null}{c.oneIn}{after ? <small>{after}</small> : null}</>;
-  };
   const [everyN, everyU] = s.every;
   return (
     <div className="mc" data-rental={rental.kind}>
@@ -193,9 +188,9 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
           <div className="mc-num"><div className="mc-lab">{tt('Down there')}</div><div className="mc-big gold">{reward.toFixed(2)} BTC</div><div className="mc-sub">{money(reward * (Number(fiatPrice) || 0), currency) || '\u00a0'}</div></div>
         </div>
         <div className="mc-cells">
-          {cell('Chance so far', odds(s.chances[0]), 0, { first: true, cls: 'cy', title: tt('For this block, from the work done on it') })}
-          {cell('This hour', odds(s.chances[1]), 1, { first: true })}
-          {cell('Next 24 hours', odds(s.chances[2]), 2, { first: true })}
+          {cell('Chance so far', <Odds c={s.chances[0]} tt={tt}/>, 0, { first: true, cls: 'cy', title: tt('For this block, from the work done on it') })}
+          {cell('This hour', <Odds c={s.chances[1]} tt={tt}/>, 1, { first: true })}
+          {cell('Next 24 hours', <Odds c={s.chances[2]} tt={tt}/>, 2, { first: true })}
           {cell('Best share', s.top[0][0], 5, { first: true, unit: s.top[0][1], cls: 'amb', title: s.ofBlock ? tt('{p} of a block').replace('{p}', s.ofBlock) : undefined })}
           {cell('2nd best', s.top[1][0], 6, { unit: s.top[1][1] })}
           {cell('3rd best', s.top[2][0], 7, { unit: s.top[2][1] })}
@@ -209,7 +204,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
           {cell('Expected pay', s.paysFiat ? money(s.paysFiat, currency) : s.pays > 0 ? s.pays.toFixed(4) : '–', 4, { unit: !s.paysFiat && s.pays > 0 ? 'BTC' : '', title: tt('What this much work earns on average') })}
           {cell('Of your pool', s.share, 14)}
         </div>
-        <div className="mc-foot mc-sub"><span>{tt('worker')} <b>{worker}</b></span><span>{tt('{t} in').replace('{t}', s.time)}</span></div>
+        <div className="mc-foot mc-sub"><span>{tt('worker')} <b>{worker}</b></span><span>{tt('This rental')} · {tt('{t} in').replace('{t}', s.time)}</span></div>
       </div>
     </div>
   );

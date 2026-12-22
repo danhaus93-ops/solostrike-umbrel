@@ -4,6 +4,7 @@ const path = require('path');
 const { transformState } = require('./state-transform');
 const { detectMinerBest, workerHealth } = require('./miner-detect');
 const { getMetaForWorker } = require('./ua-tailer');
+const { poolBestSinceReset } = require('./snapshots');
 
 function parseHashrate(s) {
   if (!s) return 0;
@@ -313,10 +314,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
               // Sample SoloStrike's best-since-reset (max over share counters),
               // not ckpool's cumulative bestshare, so the Best Share Trend
               // resets cleanly and matches the rest of the best-diff displays.
-              let best = 0;
-              const _sc = state.shareCounters || {};
-              for (const _k in _sc) { const _v = (_sc[_k] && _sc[_k].bestSinceReset) || 0; if (_v > best) best = _v; }
-              state.shares.bestHistory.push({ ts: now, best });
+              state.shares.bestHistory.push({ ts: now, best: poolBestSinceReset(state) });
               if (state.shares.bestHistory.length > 1440) {
                 state.shares.bestHistory.splice(0, state.shares.bestHistory.length - 1440);
               }

@@ -27,6 +27,7 @@ import DesktopPages from './components/DesktopPages.jsx';
 import CashSplash from './components/CashSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
 import YearReviewCard from './components/YearReview.jsx';
+import MinerArt from './components/MinerArt.jsx';
 import { yearReviewShows } from './year-review.js';
 import NewsPopup from './components/NewsPopup.jsx';
 import { pendingNews, readSeen, markSeen } from './news.js';
@@ -495,7 +496,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.32'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.33'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2707,7 +2708,17 @@ export function fmtDiffShort(d) {
 // "{p} of a block" -> [before, after], so a language can put the value anywhere
 const splitAt = (s, key) => { const i = s.indexOf(key); return i < 0 ? [s + ' ', ''] : [s.slice(0, i), s.slice(i + key.length)]; };
 // bare: inside a panel that has its own title (the desktop Luck page), Reset best goes under the ring
-function ClosestStrike({ best, netDiff, tt = (x) => x, bare = false }) {
+// 3.9.33: by, whose it was and when: "Braiins, Dec 20". It is the best of every
+// miner since Reset best, and read as the rental's own that was mining (Gavin:
+// "Why these dont match?").
+const strikeWhen = (at, lang) => {
+  if (!(at > 0)) return '';
+  const d = new Date(at), today = d.toDateString() === new Date().toDateString();
+  try { return today ? d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString(lang, { month: 'short', day: 'numeric' }); }
+  catch (_) { return ''; }
+};
+function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x, bare = false }) {
+  const who = by && by.name ? displayName(by.name, aliases) : '', when = who ? strikeWhen(by.at, lang) : '';
   const ok = netDiff > 0 && best > 0;
   const frac = Math.min(1, Math.max(ok ? best / netDiff : 0, 0.004));
   const pct = ok ? (best / netDiff) * 100 : 0;
@@ -2759,7 +2770,8 @@ function ClosestStrike({ best, netDiff, tt = (x) => x, bare = false }) {
             {fmtDiffShort(best)}
           </div>
           <div data-closest-label="" style={{ fontFamily: 'var(--fm)', fontSize: 'min(0.46rem, 7.4px)', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--text-2)', width: 96, lineHeight: 1.3 }}>
-            {tt('best share diff')}
+            {who ? <div data-closest-by="" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who}</div> : tt('best share diff')}
+            {when && <div data-closest-when="">{when}</div>}
           </div>
         </div>
       </div>
@@ -3044,7 +3056,6 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress }) {
             const workRejected = w.rejected || 0;
             const totalWork = workAccepted + workRejected || 1;
             const healthC = HEALTH_COLOR[w.health] || 'var(--text-3)';
-            const icon = w.minerIcon || '▪';
             const disp = displayName(w.name, aliases);
             const lastShareAgo = w.lastSeen ? fmtAgoShort(w.lastSeen) : '—';
             return(
@@ -3064,12 +3075,13 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress }) {
                         : healthC === 'var(--red)'   ? 'ss-status-dot ss-status-dot-red'
                         : 'ss-status-dot ss-status-dot-green'
                       }/>
-                <span title={minerLabel(w)||'Unknown'} style={{fontSize:11,color:on?'var(--cyan)':'var(--text-3)',width:12,textAlign:'center',flexShrink:0}}>{icon}</span>
+                <MinerArt w={w} size={38} title={minerLabel(w)||'Unknown'} style={{margin:'-3px 1px -3px -2px'}}/>
                 {/* Middle: name + miner type stacked, with thin progress bar below */}
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{display:'flex',alignItems:'baseline',gap:6,minWidth:0}}>
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.72rem',color:'var(--text-1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',fontWeight:500,minWidth:0}} title={w.name}>{disp}</span>
-                    {minerLabel(w) && <span style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',color:'var(--text-3)',textTransform:'uppercase',whiteSpace:'nowrap',flexShrink:0}}>{minerLabel(w)}</span>}
+                    {/* the name first: on a narrow phone its type gives way */}
+                    {minerLabel(w) && <span style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',color:'var(--text-3)',textTransform:'uppercase',whiteSpace:'nowrap',flexShrink:1e6,minWidth:0,overflow:'hidden',textOverflow:'ellipsis'}}>{minerLabel(w)}</span>}
                     {(() => {
                       // v1.9.0: tiny pool-alignment badge — only renders when
                       // miner-poller has produced a result. Tap the row to see
@@ -7389,8 +7401,8 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
                      onClick={() => { onClose(); onWorkerSelect && onWorkerSelect(worker); }}
                      style={{...kvRow,cursor:'pointer',flexDirection:'column',alignItems:'stretch',gap:4}}>
                   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                    <span style={{fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:600,color:'var(--text-1)'}}>
-                      {worker.minerIcon || '▪'} {displayName(worker.name, aliases)}
+                    <span style={{fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:600,color:'var(--text-1)',display:'inline-flex',alignItems:'center',gap:6,minWidth:0}}>
+                      <MinerArt w={worker} size={22}/> {displayName(worker.name, aliases)}
                     </span>
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.75rem',fontWeight:700,color:health(ar)}}>{ar.toFixed(2)}%</span>
                   </div>
@@ -14040,17 +14052,18 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
 
   // v1.11.2: derive badges from already-broadcast peer data — no new
   // protocol fields needed. Returns array of badge IDs.
-  //   🥇 OG          → joined > 90 days ago
-  //   ⚡ WHALE       → top 10% of network hashrate (or top 1 if ≤10 peers)
-  //   🌍 GLOBETROTTER → has a loc pin, AND not in the common US/EU buckets
-  //   🆕 NEW         → joined < 7 days ago
-  //   💀 GHOST       → has hashrate but 0 workers broadcast (privacy mode)
+  //   OG           → joined > 90 days ago
+  //   WHALE        → top 10% of network hashrate (or top 1 if ≤10 peers)
+  //   GLOBETROTTER → has a loc pin, AND not in the common US/EU buckets
+  //   NEW          → joined < 7 days ago
+  //   GHOST        → has hashrate but 0 workers broadcast (privacy mode)
+  // 3.9.33: Gavin's painted badges (public/badges), where emojis were
   const BADGE_META = {
-    OG:           { emoji: '🥇', label: 'OG Striker',     desc: 'Broadcasting > 90 days' },
-    WHALE:        { emoji: '⚡', label: 'Whale',           desc: 'Top 10% network hashrate' },
-    GLOBETROTTER: { emoji: '🌍', label: 'Globetrotter',   desc: 'Outside common regions' },
-    NEW:          { emoji: '🆕', label: 'New Striker',    desc: 'Joined < 7 days ago' },
-    GHOST:        { emoji: '💀', label: 'Ghost',          desc: 'Hashrate without worker count' },
+    OG:           { art: '/badges/og.webp?v=30508fa6', label: 'OG Striker',     desc: 'Broadcasting > 90 days' },
+    WHALE:        { art: '/badges/whale.webp?v=615321b9', label: 'Whale',           desc: 'Top 10% network hashrate' },
+    GLOBETROTTER: { art: '/badges/globetrotter.webp?v=9161b0ad', label: 'Globetrotter',   desc: 'Outside common regions' },
+    NEW:          { art: '/badges/new.webp?v=e1d97fd1', label: 'New Striker',    desc: 'Joined < 7 days ago' },
+    GHOST:        { art: '/badges/ghost.webp?v=3790d212', label: 'Ghost',          desc: 'Hashrate without worker count' },
   };
 
   const deriveBadges = (p, allPeersSorted) => {
@@ -14218,7 +14231,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
   // Single row component — v1.11.x: rank badge, geo flag, % of network,
   // LAVA color stripe on left edge (when ≥3 Strikers so it matches the bar).
   // v1.12.x: Joined Nd ago badge.
-  // v1.11.2: earned badges (🥇⚡🌍🆕💀), tappable for drill-down.
+  // v1.11.2: earned badges, tappable for drill-down.
   const Row = ({ p, idx }) => {
     const isOwn = !!p.isOwn;
     const rank = rankByPubkey.get(p.pubkey) ?? idx;
@@ -14230,7 +14243,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
     const badges = deriveBadges(p, ranked);
     return (
       <div
-        onClick={() => setDrillPeer(p)}
+        onClick={() => setDrillPeer({ ...p, no: idx + 1 })}
         style={{
         display:'flex', alignItems:'center', justifyContent:'space-between',
         padding: isOwn ? '0.7rem 0.8rem' : '0.6rem 0.8rem',
@@ -14296,22 +14309,17 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             )}
             {/* v1.11.2: badges */}
             {/* v1.11.6: newly-earned badges (YOUR row only) get a pop-in animation */}
-            {badges.map(b => (
-              <span
+            {badges.length > 0 && <span style={{ display:'inline-flex', gap:3, flexShrink:0 }}>{badges.map(b => (
+              <img
                 key={b}
+                data-badge={b}
+                src={BADGE_META[b].art}
+                width={22} height={22} alt={BADGE_META[b].label} draggable={false}
                 title={`${BADGE_META[b].label} — ${BADGE_META[b].desc}`}
                 className={isOwn && newlyEarnedBadges.has(b) ? 'ss-badge-unlock' : ''}
-                style={{
-                  fontSize:'0.7rem', lineHeight:1,
-                  background:'rgba(var(--amber-rgb),0.08)',
-                  border:'1px solid rgba(var(--amber-rgb),0.2)',
-                  borderRadius:2, padding:'1px 4px',
-                  display: 'inline-block',
-                }}
-              >
-                {BADGE_META[b].emoji}
-              </span>
-            ))}
+                style={{ width:22, height:22, margin:'-3px 0', display:'block', flexShrink:0, filter:'drop-shadow(0 1px 2px rgba(0,0,0,.5))' }}
+              />
+            ))}</span>}
             {p.filtered && !isOwn && (
               <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.12em', background:'rgba(255,255,255,0.05)', border:'1px solid var(--border)', padding:'1px 6px'}}>{tt('FILTERED')}</span>
             )}
@@ -14766,7 +14774,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                     fontFamily:'var(--fd)', fontSize:'1rem',
                     fontWeight:700, letterSpacing:'0.08em',
                   }}>
-                    {isOwn ? 'YOU' : `STRIKER ${String(rank + 1).padStart(2, '0')}`}
+                    {isOwn ? 'YOU' : `STRIKER ${String(p.no).padStart(2, '0')}`}
                   </span>
                   {(() => {
                     const rf = p.rf ? normalizeRosterCode(p.rf) : null;
@@ -14837,7 +14845,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                         background:'var(--bg-raised)', border:'1px solid var(--border)',
                         marginBottom:4,
                       }}>
-                        <span style={{fontSize:'1.2rem'}}>{m.emoji}</span>
+                        <img src={m.art} width={44} height={44} alt="" draggable={false} style={{width:44,height:44,flexShrink:0,filter:'drop-shadow(0 2px 4px rgba(0,0,0,.5))'}}/>
                         <div style={{flex:1, minWidth:0}}>
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.7rem', fontWeight:600, color:'var(--text-1)', letterSpacing:'0.05em'}}>{m.label}</div>
                           <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)'}}>{m.desc}</div>
@@ -16690,7 +16698,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:'0.75rem'}}>
           <div style={{flex:1,minWidth:0}}>
             <div style={{display:'flex',alignItems:'center',gap:'0.5rem',marginBottom:4}}>
-              <span style={{fontSize:16,color:'var(--cyan)'}}>{w.minerIcon || '▪'}</span>
+              <MinerArt w={w} size={56} style={{margin:'-4px 0'}}/>
               <span style={{fontFamily:'var(--fd)',fontSize:'1.1rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em'}}>{displayName(w.name, aliases)}</span>
             </div>
             <div style={{fontFamily:'var(--fd)',fontSize:'0.58rem',letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:6}}>
@@ -17912,8 +17920,10 @@ export default function App() {
   const status = poolState?.status || 'loading';
   const ns = poolState?.networkStats || {};
 
-  // 3.9.23: the Year in Review leads the cards from Dec 26 to Jan 15, with Holidays on
-  const _yrActive = !IS_CASH && themeId === HOLIDAYS_ID && !holPreview && !!poolState?.yearReview && yearReviewShows(new Date());
+  // 3.9.23: the Year in Review leads the cards from Dec 26 to Jan 15, with Holidays on.
+  // 3.9.33: and with the New Year look tried in Settings → Themes, once the API has
+  // the year's numbers (from Dec 15)
+  const _yrActive = !IS_CASH && !!poolState?.yearReview && (holPreview ? holPreview === 'newyear' : themeId === HOLIDAYS_ID && yearReviewShows(new Date()));
 
   const cardComponents = {
     yearreview: _yrActive ? <YearReviewCard review={poolState.yearReview} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} lang={lang} cardStyle={card}/> : null,
@@ -17945,10 +17955,10 @@ export default function App() {
       current={poolState?.hashrate?.current||0}
       averages={poolState?.hashrate?.averages}
       tree={holidayDecor?.decor === 'christmas'}
-      strike={IS_CASH ? { best: Number(poolState?.bestshare) || 0, netDiff: Number(poolState?.network?.difficulty) || 0, tt } : null}
+      strike={IS_CASH ? { best: Number(poolState?.bestshare) || 0, netDiff: Number(poolState?.network?.difficulty) || 0, by: poolState?.bestshareBy, aliases, lang, tt } : null}
     />,
     // 3.9.21: Closest Strike for the desktop Luck page (Cash has no difficulty retarget to show there)
-    closeststrike: IS_CASH ? <ClosestStrike best={Number(poolState?.bestshare) || 0} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} bare/> : null,
+    closeststrike: IS_CASH ? <ClosestStrike best={Number(poolState?.bestshare) || 0} netDiff={Number(poolState?.network?.difficulty) || 0} by={poolState?.bestshareBy} aliases={aliases} lang={lang} tt={tt} bare/> : null,
     strikevel: <StrikeVelocityChart
       spsHistory={poolState?.shares?.spsHistory}
       currentSps={poolState?.shares?.sps1m}

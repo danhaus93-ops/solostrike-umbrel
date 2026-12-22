@@ -10,6 +10,7 @@
 //   store  'community' (installed from the LoneStrike community app store),
 //          'official' (the Umbrel App Store, or anywhere else), or absent
 //          for every install. The API says which (LS_STORE, /api/ports).
+//   until  optional 'YYYY-MM-DD', its last day: nothing old for a new install (3.9.33)
 //   title, lines   what it says; lines are paragraphs
 //   link   optional { label, href }
 //   action optional { kind, label }: a button that does something here.
@@ -76,6 +77,18 @@ export const NEWS = [
       'There is no new port. Rent on the ports you already use and name the worker braiins, nicehash or rental: the pool gives it a difficulty made for big hashrate. Your own miners can keep mining next to it.',
     ],
   },
+  // 3.9.33: Year in Review, on Gavin's paintings
+  {
+    id: 'year-review-2026-12',
+    coin: 'btc',
+    until: '2027-01-15',
+    tag: 'New',
+    title: 'Your 2026 in mining',
+    lines: [
+      'From December 26th to January 15th, with the Holidays look on, the first card is your year in mining: the hashes you made, the days you mined, your best share and how close it came to a block. Share makes a picture of it to send.',
+      'Want to see it now? Settings → Themes → Holidays · Preview → New Year.',
+    ],
+  },
   // 3.9.32: hashrate rentals on any of LoneStrike's ports, and their new card
   {
     id: 'strike-gold-2026-12',
@@ -124,11 +137,13 @@ export function markSeen(ids, storage = globalThis.localStorage) {
 
 // The items this install shows now, in order. store: 'community' or anything
 // else (official); coin: 'btc' or 'bch'.
-export function pendingNews({ coin, store, seen, items = NEWS }) {
+export function pendingNews({ coin, store, seen, items = NEWS, now = new Date() }) {
   if (seen === 'all') return [];
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const done = new Set(Array.isArray(seen) ? seen : []);
   const mine = store === 'community' ? 'community' : 'official';
   return items.filter((n) => n && n.id && !done.has(n.id)
     && (!n.coin || n.coin === coin)
-    && (!n.store || n.store === mine));
+    && (!n.store || n.store === mine)
+    && (!n.until || today <= n.until));
 }

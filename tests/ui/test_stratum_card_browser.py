@@ -70,6 +70,10 @@ And 3.9.23: the Year in Review leads the cards from December 26th (with Holidays
 on) and Share saves it as a picture; Settings → Themes → Holidays sets the
 decorations' level (Off keeps the colours) and which holidays show (Christmas
 turned off: December is Classic).
+
+And 3.9.33's paintings: each miner in The Crew with its own picture, on a phone, in
+its details and on a desktop; a striker's badges; and the Year in Review over the
+mine, tall or wide as its card is, no number over another.
 """
 import argparse
 import functools
@@ -709,6 +713,15 @@ def main():
                 pg.goto(f'http://{HOST}:{port}/')
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 check('December 20th: no Year in Review yet', pg.locator('[data-year-review]').count() == 0)
+                pg.evaluate("sessionStorage.setItem('ss_holiday_preview_v1', 'newyear')")
+                pg.reload()
+                pg.locator('[data-year-review]').first.wait_for(timeout=10000)
+                check('  but the New Year look tried in Settings shows it, first', pg.evaluate(first))
+                pg.evaluate("sessionStorage.setItem('ss_holiday_preview_v1', 'halloween')")
+                pg.reload()
+                pg.get_by_text('Stratum Connection').first.wait_for()
+                check("  and another holiday's doesn't", pg.locator('[data-year-review]').count() == 0)
+                pg.evaluate("sessionStorage.removeItem('ss_holiday_preview_v1')")
                 pg.clock.set_system_time(datetime.datetime(2026, 12, 28, 12, 0, 0))
                 pg.reload()
                 pg.get_by_text('Stratum Connection').first.wait_for()
@@ -769,6 +782,114 @@ def main():
                 API['/api/state'] = saved
         print('Holidays, next level')
         run(holidays_next)
+
+        def paintings():
+            now = int(time.time() * 1000)
+            addr = 'bc1qexampleexampleexampleexampleexample0'
+
+            def worker(name, hr, kind=None, vendor=None, model=None, off=False):
+                return {'name': f'{addr}.{name}', 'status': 'offline' if off else 'online', 'hashrate': 0 if off else hr, 'shares': 900,
+                        'rejected': 0, 'acceptRate': 0.9987, 'lastSeen': now - (3600000 if off else 4000), 'bestshare': 4.1e9,
+                        'minerType': kind, 'minerVendor': vendor, 'minerIcon': '▪', 'statusHistory': [],
+                        'live': {'model': model, 'tempC': 61, 'fanRpm': 4200, 'firmwareVersion': 'v2.13.1'} if model else {}}
+            crew = [worker('braiins', 10.2e15, 'Braiins Rental', 'Rented'), worker('S19XP', 141e12, 'Antminer S19 XP', 'Bitmain', 'Antminer S19 XP'),
+                    worker('white1', 4.8e12, model='NerdQAxe++'), worker('garage', 1e12, off=True)]
+            want = {'braiins': 'rack', 'S19XP': 'box', 'white1': 'quad', 'garage': 'crate'}
+            t = now // 1000
+            peer = {'version': '3.9.32', 'updated_at': t - 40, 'lastSeen': t - 40, 'blocks': 0, 'bd': None, 'os': 'umbrel'}
+            peers = [{**peer, 'pubkey': 'a' * 64, 'hashrate': 61e12, 'workers': 4, 'loc': [30, -97], 'firstSeen': t - 220 * 86400},
+                     {**peer, 'pubkey': 'b' * 64, 'hashrate': 6e12, 'workers': 0, 'loc': [35, 139], 'firstSeen': t - 40 * 86400},
+                     {**peer, 'pubkey': 'c' * 64, 'hashrate': 1.2e12, 'workers': 1, 'loc': None, 'firstSeen': t - 3 * 86400}]
+            net = {'enabled': True, 'pools': 3, 'hashrate': 68.2e12, 'workers': 5, 'blocks': 0, 'versions': {'3.9.32': 3}, 'relayStatus': {},
+                   'relaysConnected': 3, 'health': {'status': 'live', 'relaysConfigured': 3, 'relaysConnected': 3}, 'peers': peers, 'benchmarks': []}
+            review = {'year': 2026, 'from': '2026-01-04', 'to': '2026-12-28', 'daysMined': 338, 'avgHashrate': 1.38e14,
+                      'peakHashrate': 1.52e16, 'hashes': 4.07e21, 'bestShare': 4.87e11, 'streak': 338, 'blocks': 12, 'miners': 128}
+            API['/api/state'] = {'status': 'running', 'network': {'height': 979726, 'difficulty': 1.4509e14}, 'workers': crew,
+                                 'networkStats': net, 'yearReview': review}
+            API['/api/network-stats'] = net
+            came = "(k) => { const l = [...document.querySelectorAll(k)].filter((i) => i.offsetParent); return l.length > 0 && l.every((i) => i.complete && i.naturalWidth > 0); }"
+            ctx2 = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
+            ctx2.add_init_script(INIT + "localStorage.setItem('ss_pulse_onboard_seen_v1','1');")
+            ctx2.route('**/api/**', route)
+            ctx2.route('https://cdn.jsdelivr.net/**', lambda r: r.abort())
+            pg = ctx2.new_page()
+            pg.on('pageerror', lambda e: errors.append(str(e)[:160]))
+            try:
+                pg.goto(f'http://{HOST}:{port}/')
+                pg.locator('[data-miner-art]').first.wait_for(state='attached')
+                got = pg.evaluate("(n) => Object.fromEntries(n.map((k) => { const row = [...document.querySelectorAll('[data-miner-art]')].find((i) => i.parentElement.textContent.includes(k)); return [k, row && row.dataset.minerArt]; }))", list(want))
+                check('The Crew: every miner with its own picture', got == want, got)
+                pg.locator('[data-miner-art=box]').first.scroll_into_view_if_needed()
+                pg.wait_for_function(came, arg='[data-miner-art]', timeout=10000)
+                check('  and they load', True)
+                dim = pg.evaluate("() => [...document.querySelectorAll('[data-miner-art]')].map((i) => [i.dataset.minerArt, /grayscale/.test(getComputedStyle(i).filter)])")
+                check('  the one that is offline without its colours', all(g == (k == 'crate') for k, g in dim), dim)
+                pg.locator('[data-miner-art=box]').first.click()
+                big = pg.wait_for_function("() => { const i = [...document.querySelectorAll('[data-miner-art=box]')].find((e) => e.getBoundingClientRect().width >= 50); return i && i.complete && i.naturalWidth > 0; }", timeout=8000)
+                check('  and larger in its details', bool(big))
+
+                # Pulse: a striker's badges
+                pg.goto(f'http://{HOST}:{port}/')
+                pg.locator('.ls-pulse-badge').first.wait_for()
+                pg.get_by_text(re.compile('tap to see strikers', re.I)).first.click()
+                pg.locator('[data-badge]').first.wait_for()
+                pg.wait_for_function(came, arg='[data-badge]', timeout=10000)
+                rows = pg.evaluate("() => [...document.querySelectorAll('[data-badge]')].map((i) => i.dataset.badge)")
+                check("Pulse: the strikers' badges are pictures, and load", sorted(rows) == ['GHOST', 'GLOBETROTTER', 'NEW', 'OG', 'WHALE'], rows)
+                pg.locator('[data-badge=WHALE]').first.click()
+                pg.get_by_text('Top 10% network hashrate').first.wait_for()
+                title = pg.evaluate("() => { const h = [...document.querySelectorAll('span')].filter((e) => /^STRIKER \\d\\d$/.test(e.textContent.trim())); const row = [...document.querySelectorAll('[data-badge=WHALE]')][0].closest('div').textContent; return [h[h.length - 1].textContent.trim(), row]; }")
+                check('  one tapped keeps its number in its details', title[0] in title[1], title)
+
+                # Year in Review
+                ctx3 = browser.new_context(viewport={'width': 390, 'height': 844})
+                ctx3.add_init_script(INIT + "localStorage.setItem('ss_theme_v1','holidays');localStorage.setItem('ss_performance_mode_v1','true');")
+                ctx3.route('**/api/**', route)
+                ctx3.route('https://cdn.jsdelivr.net/**', lambda r: r.abort())
+                yr = ctx3.new_page()
+                yr.on('pageerror', lambda e: errors.append(str(e)[:160]))
+                yr.clock.install(time=datetime.datetime(2026, 12, 28, 12, 0, 0))
+                yr.clock.resume()
+                yr.goto(f'http://{HOST}:{port}/')
+                look = """async () => {
+                    const card = [...document.querySelectorAll('[data-year-review]')].find((e) => e.getBoundingClientRect().width > 50);
+                    const url = getComputedStyle(card.querySelector('.yr-art')).backgroundImage.match(/url\\("?([^")]+)/)[1];
+                    const r = await fetch(url), i = new Image(); i.src = url; await i.decode();
+                    const words = [...card.querySelectorAll('.yr-title,.yr-range,.yr-year,.yr-v,.yr-l,.yr-share')].filter((e) => e.offsetParent && e.textContent.trim()).map((e) => {
+                        const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(), v = e.getBoundingClientRect(), hid = getComputedStyle(e).overflow === 'hidden';
+                        const top = hid ? Math.max(b.top, v.top) : b.top, bottom = hid ? Math.min(b.bottom, v.bottom) : b.bottom, k = (bottom - top) * 0.2;
+                        return { t: e.textContent.slice(0, 30), l: Math.max(b.left, hid ? v.left : b.left), r: Math.min(b.right, hid ? v.right : b.right), a: top + k, z: bottom - k, cut: e.className === 'yr-v' && e.scrollWidth > e.clientWidth + 1 }; });
+                    const C = card.getBoundingClientRect(), bad = [];
+                    for (const w of words) { if (w.cut) bad.push(w.t + ' is cut'); if (w.l < C.left || w.r > C.right || w.a < C.top || w.z > C.bottom) bad.push(w.t + ' leaves the card'); }
+                    words.forEach((a, n) => words.slice(n + 1).forEach((b) => { if (a.l < b.r - 1 && b.l < a.r - 1 && a.a < b.z && b.a < a.z) bad.push(a.t + ' over ' + b.t); }));
+                    return { file: url.replace(/.*\\/year\\/|\\?.*/g, ''), status: r.status, type: r.headers.get('content-type'), w: i.naturalWidth, n: words.length, bad };
+                }"""
+                for (w, h), file in (((390, 844), 'tall.webp'), ((320, 568), 'tall.webp'), ((768, 1024), 'tall.webp'),
+                                     ((1440, 900), 'wide.webp'), ((1280, 640), 'wide.webp'), ((844, 390), 'wide.webp')):
+                    yr.set_viewport_size({'width': w, 'height': h})
+                    yr.locator('[data-year-review]').first.wait_for(state='attached', timeout=15000)
+                    yr.wait_for_timeout(700)
+                    d = yr.evaluate(look)
+                    check(f'Year in Review at {w}×{h}: over the {file.split(".")[0]} painting, every number clear of the others',
+                          d['file'] == file and d['status'] == 200 and d['w'] > 700 and d['n'] >= 18 and not d['bad'], d)
+
+                # a desktop: the crew's tiles and the fleet's table
+                yr.set_viewport_size({'width': 1440, 'height': 900})
+                yr.locator('.ssdesk .miner [data-miner-art]').first.wait_for()
+                yr.wait_for_function(came, arg='.ssdesk .miner [data-miner-art]', timeout=10000)
+                for w, h in ((1440, 900), (1280, 720), (1024, 768)):
+                    yr.set_viewport_size({'width': w, 'height': h})
+                    yr.wait_for_timeout(500)
+                    cut = yr.evaluate("() => [...document.querySelectorAll('.ssdesk .miner .tele b')].filter((b) => b.offsetParent && b.parentElement.scrollWidth > b.parentElement.clientWidth + 1).map((b) => b.textContent)")
+                    n = yr.locator('.ssdesk .miner [data-miner-art]').count()
+                    check(f'a desktop of {w}×{h}: a picture in every tile, the numbers beside it whole', n == 4 and not cut, (n, cut))
+                ctx3.close()
+            finally:
+                ctx2.close()
+                API['/api/state'] = {'status': 'running'}
+                API.pop('/api/network-stats', None)
+        print("Gavin's paintings")
+        run(paintings)
 
         def device_api():
             POSTS.clear()

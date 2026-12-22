@@ -50,7 +50,7 @@ NOW_MS = int(time.time() * 1000)
 SPS = [{'ts': NOW_MS - (59 - i) * 60000, 'sps': (1350 if i == 30 else 30 + (i * 7) % 9 - 4) / 60} for i in range(60)]
 STATE = {'status': 'running', 'network': {'height': 960200, 'difficulty': 6.1e11, 'hashrate': 4.1e18},
          'prices': {}, 'netBlocks': [NET_BLOCK], 'blocks': [], 'workers': [], 'hashrate': {'current': 1.5e14},
-         'bestshare': 306000, 'shares': {'sps1m': 29.5 / 60, 'spsHistory': SPS}}
+         'bestshare': 306000, 'bestshareBy': {'name': 'bitcoincash:qtest.Braiins-rental-long-name', 'at': int(time.time() * 1000) - 2 * 86400000}, 'shares': {'sps1m': 29.5 / 60, 'spsHistory': SPS}}
 CONFIG = {'payoutAddress': ADDR, 'privateMode': False}
 DIFF = {'ok': True, 'min': 1, 'start': 42, 'max': 0}
 SV2 = {'ok': True, 'enabled': True, 'address': ADDR, 'authorityPub': KEY, 'savedSpm': 18, 'activeSpm': 12,
@@ -249,6 +249,12 @@ def main():
             check('the best share as a percent of a block', pct == '0.000050% of a block', pct)
             best = cs.locator('[data-closest-best]').inner_text().strip()
             check('the best share since the last reset', best == '306K', best)
+            # 3.9.33: whose it was and when: the miner may have left since
+            who, when = cs.locator('[data-closest-by]'), cs.locator('[data-closest-when]').inner_text().strip()
+            day = time.localtime(time.time() - 2 * 86400)
+            check('whose it was, on one line inside the ring', who.inner_text().strip().upper() == 'BRAIINS-RENTAL-LONG-NAME'
+                  and who.bounding_box()['height'] < 14 and who.bounding_box()['width'] <= 98, (who.inner_text(), who.bounding_box()))
+            check('and when', when.upper() == f"{time.strftime('%b', day)} {day.tm_mday}".upper(), when)
             net = cs.locator('[data-closest-net]').inner_text().strip()
             check('what the network needs', net == 'network needs 610G to mine a block', net)
             # the arc: never less than a dot (0.4% of the ring)

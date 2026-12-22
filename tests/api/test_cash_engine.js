@@ -707,6 +707,42 @@ test('an SV2 worker keeps its uptime sparkline, across a restart too', async () 
   }
 });
 
+// Gavin, 2026-12-22: Closest Strike read 114M between two rentals of the same name, and the first
+// one's 6.27G when the second came
+test("Closest Strike keeps the best of an SV2 miner that has left, until it is reset", async () => {
+  const { createEngineBridge } = require(path.join(SRC, 'cash', 'engine-bridge.js'));
+  const { transformState } = require(path.join(SRC, 'state-transform.js'));
+  const { sampleBestTrend } = require(path.join(SRC, 'snapshots.js'));
+  const addr = 'bitcoincash:qqfms97qs68c4aeqsynaakzgv678r9866vcxtjmzsm', now = Math.floor(Date.now() / 1000);
+  const row = (name, best) => ({ name, proto: 'SV2', accepted: 10, best, hs: { '1m': 1e12 }, last: now - 2, idle: false });
+  let body = cashStatus({ workerList: [row('white1', 1.14e8), row('Braiins', 6.27e9)], sv2: { enabled: true, workers: 2, best: 6.27e9, bestBy: { name: 'Braiins', ts: 1797819572 } } });
+  const bridge = createEngineBridge({ url: 'http://engine.test', fetchImpl: async () => ({ ok: true, json: async () => body }) });
+  const state = { workers: {}, shareCounters: {} };
+  const look = async () => { await bridge.poll(); bridge.apply(state, { address: addr }); return transformState(state).bestshare; };
+  assert.equal(await look(), 6.27e9);
+  // it left: off the engine's list, which still has its best
+  body = cashStatus({ workerList: [row('white1', 1.14e8)], sv2: { enabled: true, workers: 1, best: 6.27e9, bestBy: { name: 'Braiins', ts: 1797819572 } } });
+  assert.equal(await look(), 6.27e9, 'the best since the reset, whoever made it');
+  assert.deepEqual(transformState(state).bestshareBy, { name: addr + '.Braiins', at: 1797819572000 }, 'whose it was, and when: Sunday 8:19 PM');
+  assert.equal(state.workers[addr + '.Braiins'], undefined);
+  const snapshots = {}; sampleBestTrend(snapshots, state);
+  assert.equal(snapshots.bestTrend[0].best, 6.27e9, 'the Best Share Trend too');
+  // a miner on SV1 that beats it
+  state.shareCounters[addr + '.s19'] = { bestSinceReset: 9e9 };
+  state.snapshots = { closestCalls: [{ workerName: addr + '.s19', diff: 9e9, ts: 1797900000000 }] };
+  assert.equal(await look(), 9e9);
+  assert.deepEqual(transformState(state).bestshareBy, { name: addr + '.s19', at: 1797900000000 }, 'its time is in Near Strikes');
+  state.snapshots.closestCalls[0].diff = 8e9;                 // not taken there yet
+  assert.deepEqual(transformState(state).bestshareBy, { name: addr + '.s19', at: null });
+  delete state.shareCounters[addr + '.s19'];
+  // Reset best: the engine has none for it any more
+  body = cashStatus({ workerList: [row('white1', 2e6)], sv2: { enabled: true, workers: 1, best: 2e6 } });
+  assert.equal(await look(), 2e6);
+  // LoneStrike, and an engine from before 1.5.20, which says the best of the miners it lists
+  assert.equal(transformState({ workers: {}, shareCounters: { a: { bestSinceReset: 5 }, b: { bestSinceReset: 7 } } }).bestshare, 7);
+  assert.equal(transformState({ workers: {}, shareCounters: {} }).bestshareBy, null);
+});
+
 test('server.js saves SV2 workers\' sparklines apart and gives them to the bridge', () => {
   const server = fs.readFileSync(path.join(SRC, 'server.js'), 'utf8');
   assert.ok(server.includes("(w.protocol === 'sv2' ? sv2StatusHistory : workersStatusHistory)[name] = w.statusHistory;"),

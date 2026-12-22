@@ -36,15 +36,17 @@ export function pct(p) {
 // The chance of at least one block from this much work (in blocks' worth of it)
 export const chanceOf = (blocks) => (blocks > 0 ? 1 - Math.exp(-blocks) : 0);
 
-// "1 in 65", as its number; null when it is better said as a percentage
-export function oneIn(p) {
+// 1 in how many: "656", "2,538", "15.8K", "1.7M"; null when a percentage says it better
+export function short1in(p) {
   if (!(p > 0)) return null;
   const n = 1 / p;
-  if (n < 1.95) return null;
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  if (n < 19.5) return null;                                   // over 5%
+  for (const [m, u] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M']]) if (n >= m * 0.9995) return (n / m).toFixed(n / m >= 99.95 ? 0 : 1) + u;
+  if (n >= 9999.5) return (n / 1e3).toFixed(n >= 99950 ? 0 : 1) + 'K';
   return Math.round(n).toLocaleString('en-US');
 }
+// A chance both ways: components/rental/Odds.jsx says it the one that reads better
+const odds = (p) => ({ oneIn: short1in(p), pct: p > 0 ? pct(p) : '–' });
 
 // How long a block takes at this speed, on average: [number, 'min' | 'hours' |
 // 'days' | 'years'], in years from so many days on
@@ -81,10 +83,7 @@ export function rentalStats({ rental, net, reward, price, years, now = Date.now(
   return {
     found: r.blocks.length,
     won: r.blocks.reduce((a, b) => a + (Number(b.amount) || Number(reward) || 0), 0),
-    soFar, inHour, inDay,                                      // the chances of a block, 0 to 1
-    chance: D ? pct(soFar) : '–',
-    hourOneIn: oneIn(inHour), hour: inHour ? pct(inHour) : '–',
-    day: inDay ? pct(inDay) : '–',
+    chances: [odds(soFar), odds(inHour), odds(inDay)],         // of a block: so far, this hour, the next 24 hours
     every: D && hr ? every(perBlock / hr, years) : ['–', ''],
     top: [0, 1, 2].map((i) => diffParts(top[i])),
     ofBlock: D && top[0] ? pct(Math.min(top[0] / D, 1)) : null,

@@ -202,11 +202,32 @@ function syncBlockEffort(snapshots, state) {
 // Pool-wide best share diff since the last best-diff reset = max over workers
 // of share-watcher's bestSinceReset. Used so the trend + pool best reflect the
 // resettable value rather than ckpool's cumulative lifetime best.
+// 3.9.33 (Cash): and the best its engine has for SV2 since that reset, which is
+// that of miners that have left too. An SV2 worker's own counters go with it when
+// the engine takes it off its list, an hour after it left: a rental's 6.27 G went
+// from Closest Strike with the rental, and was back when the next one came.
 function poolBestSinceReset(state) {
-  let m = 0;
+  const cash = state.cashEngine && state.cashEngine.sv2;
+  let m = Number(cash && cash.best) || 0;
   const sc = state.shareCounters || {};
   for (const k in sc) { const v = (sc[k] && sc[k].bestSinceReset) || 0; if (v > m) m = v; }
   return m;
+}
+
+// Whose share that is, and when it came in (ms; null: not known), or null.
+// Closest Strike says so: "Braiins, Dec 20" under the number.
+function poolBestBy(state) {
+  const best = poolBestSinceReset(state);
+  if (!(best > 0)) return null;
+  const cash = state.cashEngine && state.cashEngine.sv2;
+  if (cash && cash.bestBy && cash.bestBy.name && Number(cash.best) === best) {
+    return { name: cash.bestBy.key || cash.bestBy.name, at: cash.bestBy.ts > 0 ? cash.bestBy.ts * 1000 : null };
+  }
+  const sc = state.shareCounters || {}, name = Object.keys(sc).find((k) => sc[k] && sc[k].bestSinceReset === best);
+  if (!name) return null;
+  const calls = (state.snapshots && state.snapshots.closestCalls) || [];      // Near Strikes: every worker's best, with its time
+  const c = Array.isArray(calls) && calls.find((x) => x && x.workerName === name && x.diff === best);
+  return { name, at: (c && Number(c.ts)) || null };
 }
 
 // v1.12.0: sample the current pool bestshare into the persisted best-share
@@ -326,6 +347,8 @@ module.exports = {
   updateClosestCalls,
   syncBlockEffort,
   sampleBestTrend,
+  poolBestSinceReset,
+  poolBestBy,
   startSnapshotScheduler,
   MAX_DAILY_SNAPSHOTS,
   MAX_CLOSEST_CALLS,

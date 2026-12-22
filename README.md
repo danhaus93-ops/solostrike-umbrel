@@ -562,6 +562,16 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 
 See `.github/workflows/build.yml` for the exact CI pipeline.
 
+### Releasing
+
+The community store reads `main`, so a version arrives there with its images already built and pinned:
+
+```bash
+git push origin release-X                          # its tests run
+gh workflow run build.yml --ref release-X          # builds the images and pins them on the branch
+git push origin release-X:main                     # the version and its images, in one step
+```
+
 -----
 
 ## Roadmap

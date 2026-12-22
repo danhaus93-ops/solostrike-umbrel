@@ -27,10 +27,40 @@ env:
 
 jobs:
   # ═══════════════════════════════════════════════════════════════════
+  # 3.9.33: a release comes to main with its images already built and pinned:
+  #     gh workflow run build.yml --ref release-X     (builds them, and pins them there)
+  #     ... its tests ...
+  #     git push origin release-X:main
+  # so the store gets the new version and the new images in one step, and nothing
+  # is left to build here. Pushed first and built after, the store had the new
+  # version with the OLD images for two minutes, and an Umbrel that updated right
+  # then ran the old app under the new number (3.9.9, 3.9.32).
+  # A push whose images aren't there, or whose code changed after they were
+  # built, is built as before.
+  # ═══════════════════════════════════════════════════════════════════
+  pinned:
+    name: Are this version's images already pinned?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.look.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+        run: python3 -I scripts/images_pinned.py >> "$GITHUB_OUTPUT"
+
+  # ═══════════════════════════════════════════════════════════════════
   # API — build on native runners, one per arch, then merge manifest
   # ═══════════════════════════════════════════════════════════════════
   build-api:
     name: Build API (${{ matrix.platform }})
+    needs: pinned
+    if: needs.pinned.outputs.build == 'true'
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -110,6 +140,8 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════
   build-ui:
     name: Build UI (${{ matrix.platform }})
+    needs: pinned
+    if: needs.pinned.outputs.build == 'true'
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -189,6 +221,8 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════
   build-stunnel:
     name: Build Stunnel (${{ matrix.platform }})
+    needs: pinned
+    if: needs.pinned.outputs.build == 'true'
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read

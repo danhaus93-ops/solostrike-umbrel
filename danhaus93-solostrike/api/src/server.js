@@ -134,7 +134,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.32',
+  version: '3.9.33',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -1475,6 +1475,7 @@ app.post('/api/reset-best-diff', async (req, res) => {
       if (state.snapshots) { state.snapshots.closestCalls = []; state.snapshots.bestTrend = []; }
       if (state.shares && Array.isArray(state.shares.bestHistory)) state.shares.bestHistory = [];
       if (Array.isArray(state.closestCalls)) state.closestCalls = [];
+      if (state.cashEngine && state.cashEngine.sv2) state.cashEngine.sv2.best = 0;   // until the engine says so itself
     }
     savePersist({
       shareCounters: state.shareCounters,

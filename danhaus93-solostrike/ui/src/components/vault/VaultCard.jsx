@@ -12,6 +12,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createVault } from './scene.js';
 import { vaultStats, money, workerOf } from './stats.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
+import Odds from '../rental/Odds.jsx';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', preview: 'Preview' };
 const SHORT = { braiins: 'Braiins', nicehash: 'NiceHash', mrr: 'MRR' };     // beside "1/2", where there is less room
@@ -42,9 +43,12 @@ const CSS = `
 .vc-cell{display:flex;flex-direction:column;gap:clamp(0px,.4cqh,4px);min-width:0}
 .vc-val{font-family:var(--fm);font-size:var(--val);font-weight:700;line-height:1.2;white-space:nowrap}
 .vc-val small{font-size:var(--unit);font-weight:500;color:var(--mut);margin-left:.45em}
+.vc-val small.pre{margin:0 .5em 0 0}
 .vc .good{color:#5ff0c0}.vc .gold{color:#FCD34D}.vc .fair{color:#fcd34d}.vc .bad{color:#fb7185}
 .vc-foot{grid-area:foot;display:flex;justify-content:space-between;gap:12px;border-top:1px solid rgba(95,240,192,.22);margin-top:clamp(5px,1.6cqh,13px);padding-top:clamp(4px,1.25cqh,10px)}
 .vc-foot > *{min-width:0;overflow:hidden;text-overflow:ellipsis}.vc-foot b{font-weight:500;color:#ecfdf5}.vc-foot > :last-child{flex-shrink:0}
+/* the smallest phones: room for a longer title */
+@container vault (max-width:310px){.vc-title{letter-spacing:.1em}}
 /* a short phone (Safari's own bars take a third of it): the vault beside its three big numbers */
 @container vault (max-height:559px) and (max-width:699px){
   .vc-in{grid-template-columns:54% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head head" "scene nums" "cells cells" "foot foot"}
@@ -65,8 +69,9 @@ const CSS = `
   .vc-in{padding:clamp(8px,3.3cqh,22px) clamp(12px,2cqw,26px) clamp(8px,3.3cqh,22px) 0;grid-template-columns:min(46cqw,99cqh) minmax(0,1fr);column-gap:clamp(16px,1.5cqw,24px);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"scene head" "scene nums" "scene cells" "scene foot"}
   .vc-scene{--vc-mode:wide}
   .vc-nums{align-self:center}
-  .vc-cells{grid-template-columns:1.1fr 1.02fr 1.05fr 1.03fr 1.03fr;gap:clamp(5px,4.4cqh,30px) clamp(6px,.8cqw,14px);margin-top:0}
-  .vc-lab{letter-spacing:.06em}
+  .vc-cells{grid-template-columns:1.09fr 1.01fr 1.05fr 1.062fr 1.022fr;gap:clamp(5px,4.4cqh,30px) clamp(6px,.8cqw,14px);margin-top:0}
+  .vc-lab{letter-spacing:.05em}
+  .vc-val small{margin-left:.36em}.vc-val small.pre{margin:0 .32em 0 0}
   .vc-foot{margin-top:clamp(5px,3.6cqh,26px)}
   .vc-cell{order:var(--o)}
   .vc-in{--lab:clamp(7.8px,min(2.28cqh,1.07cqw),14px);--val:clamp(12.2px,min(4.03cqh,1.93cqw),27px);--unit:clamp(8px,min(2.54cqh,1.22cqw),16px);--big:clamp(20px,min(7.75cqh,3.72cqw),52px);--sub:clamp(8.6px,min(2.84cqh,1.36cqw),17px);--ttl:clamp(9.4px,min(2.84cqh,1.36cqw),16px)}
@@ -143,9 +148,9 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
           <div className="vc-num"><div className="vc-lab">{tt('In the vault')}</div><div className="vc-big gold">{reward.toFixed(2)} BCH</div><div className="vc-sub">{money(reward * (Number(fiatPrice) || 0), currency) || '\u00a0'}</div></div>
         </div>
         <div className="vc-cells">
-          {cell('Chance so far', s.chance, 0, { first: true, cls: 'good', title: tt('For this vault, from the work done on it') })}
-          {cell('This hour', s.hourOneIn ? tt('1 in {n}').replace('{n}', s.hourOneIn) : s.hour, 1, { first: true })}
-          {cell('Next 24 hours', s.day, 2, { first: true })}
+          {cell('Chance so far', <Odds c={s.chances[0]} tt={tt}/>, 0, { first: true, cls: 'good', title: tt('For this vault, from the work done on it') })}
+          {cell('This hour', <Odds c={s.chances[1]} tt={tt}/>, 1, { first: true })}
+          {cell('Next 24 hours', <Odds c={s.chances[2]} tt={tt}/>, 2, { first: true })}
           {cell('Best try', s.top[0][0], 5, { first: true, unit: s.top[0][1], cls: 'gold', title: s.ofBlock ? tt('{p} of a block').replace('{p}', s.ofBlock) : undefined })}
           {cell('2nd best', s.top[1][0], 6, { unit: s.top[1][1] })}
           {cell('3rd best', s.top[2][0], 7, { unit: s.top[2][1] })}
@@ -159,7 +164,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
           {cell('Expected pay', s.paysFiat ? money(s.paysFiat, currency) : s.pays > 0 ? s.pays.toFixed(3) : '–', 4, { unit: !s.paysFiat && s.pays > 0 ? 'BCH' : '', title: tt('What this much work earns on average') })}
           {cell('Of your pool', s.share, 14)}
         </div>
-        <div className="vc-foot vc-sub"><span>{tt('worker')} <b>{worker}</b></span><span>{tt('{t} in').replace('{t}', s.time)}</span></div>
+        <div className="vc-foot vc-sub"><span>{tt('worker')} <b>{worker}</b></span><span>{tt('This rental')} · {tt('{t} in').replace('{t}', s.time)}</span></div>
       </div>
     </div>
   );

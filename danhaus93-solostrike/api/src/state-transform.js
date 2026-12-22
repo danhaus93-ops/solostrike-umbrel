@@ -129,7 +129,7 @@ function enhanceAlignmentWithShares(alignment, shareCounters, workerName) {
   };
 }
 
-const { yearSummary, reviewYear } = require('./snapshots');
+const { yearSummary, reviewYear, poolBestSinceReset, poolBestBy } = require('./snapshots');
 
 function transformState(state, opts) {
   const compact = opts && opts.compact === true;
@@ -193,10 +193,7 @@ function transformState(state, opts) {
   // consistently and they don't refill from ckpool. ckpool's cumulative best is
   // preserved as `bestshareLifetime` for the small lifetime readout.
   const _wBestReset = (n) => (((shareCounters || {})[n] || {}).bestSinceReset) || 0;
-  let _poolBestReset = 0;
-  for (const _k in (shareCounters || {})) {
-    const _v = _wBestReset(_k); if (_v > _poolBestReset) _poolBestReset = _v;
-  }
+  const _poolBestReset = poolBestSinceReset(state);
 
   return {
     ...rest,
@@ -204,6 +201,7 @@ function transformState(state, opts) {
     zmq: withZmqStatus(state.zmq, _stateZmqTip),
     // best-diff: show resettable since-reset value; keep ckpool lifetime aside
     bestshare: _poolBestReset,
+    bestshareBy: poolBestBy(state),
     bestshareLifetime: rest.bestshare || 0,
     pool: statePool ? (compact ? (() => {
       const { workersHistory, ...rest_p } = statePool;

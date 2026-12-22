@@ -1,0 +1,15 @@
+// A miner's picture (miner-art.js), where The Crew showed a small symbol until
+// 3.9.32. One that is offline stands in the dark. If the picture doesn't come,
+// the symbol does.
+import React, { useState } from 'react';
+import { CREW_ART, minerKind } from '../miner-art.js';
+
+export default function MinerArt({ w, size = 36, title, className, style }) {
+  const kind = minerKind(w), off = !w || w.status === 'offline';
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span className={className} title={title} style={{ width: size, textAlign: 'center', flexShrink: 0, fontSize: Math.round(size * 0.45), color: off ? 'var(--text-3)' : 'var(--cyan)', ...style }}>{(w && w.minerIcon) || '▪'}</span>;
+  return (
+    <img src={CREW_ART[kind]} data-miner-art={kind} className={className} width={size} height={size} alt="" title={title} draggable={false} decoding="async" onError={() => setFailed(true)}
+      style={{ width: size, height: size, flexShrink: 0, display: 'block', objectFit: 'contain', filter: off ? 'grayscale(1) brightness(.8)' : 'drop-shadow(0 1px 2px rgba(0,0,0,.55))', opacity: off ? 0.85 : 1, transition: 'filter .4s, opacity .4s', ...style }}/>
+  );
+}

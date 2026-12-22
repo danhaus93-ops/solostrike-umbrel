@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.32"
+version: "3.9.33"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.33 — Painted miners, painted badges and your Year in Review
+
+
+  🎆 Your Year in Review, painted. From December 26th to January 15th, with the Holidays look on, the first card is your year in mining, now under fireworks over a gold mine: the hashes you made, the days you mined, your best share and how close it came to a block. Share makes a picture of it to send. To see it now: Settings → Themes → Holidays · Preview → New Year.
+
+
+  ⛏️ The Crew has faces. Every miner shows as what it is: a Bitaxe, a NerdQAxe, a NerdMiner, a USB stick, an Avalon Nano, an Antminer, rented hashrate, or a mystery crate when nothing tells. One that is offline loses its colors. On a phone, on a computer and in each miner's details.
+
+
+  🏅 Pulse's badges are painted too: OG, Whale, Globetrotter, New Striker and Ghost. And a striker keeps its number when you tap it.
+
+
+  📱 On a narrow phone a miner's name shows whole; its type gives way.
+
+
+  🚚 An update reaches the store together with its images now. For two minutes 3.9.32 could install the old app under the new number.
+
+
   v3.9.32 — Strike Gold, a gold mine for hashrate rentals
 
 

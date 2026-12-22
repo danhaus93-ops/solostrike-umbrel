@@ -113,6 +113,11 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
     return out;
   }
 
+  // The SV2 pool's totals, with the worker that has the best share under the name
+  // the shared state (and an alias) knows it by
+  const sv2Totals = (t, addr) => (t && t.bestBy && t.bestBy.name
+    ? { ...t, bestBy: { ...t.bestBy, key: addr ? `${addr}.${t.bestBy.name}` : t.bestBy.name } } : t || null);
+
   // Fold the latest snapshot into the shared state. Called right after each
   // status poll, so the engine's SV1 numbers are already in place.
   function apply(state, { address } = {}) {
@@ -202,7 +207,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       state._sharesAtLastBlock = 0;
     }
     state.cashEngine = {
-      ok: true, at, sv2: snap.sv2 || null, diff: snap.diff || null, logShares: !!snap.logShares,
+      ok: true, at, sv2: sv2Totals(snap.sv2, addr), diff: snap.diff || null, logShares: !!snap.logShares,
       workers: Number(snap.workers) || 0, users: Number(snap.users) || 0,
     };
     return true;

@@ -13,7 +13,7 @@ globalThis.Path2D = class { addPath() {} };
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 
 const { createVault, CRACK, nearBlock, locksOpened, lockAt, shortDiff, LOCK_COUNT } = await import('../../danhaus93-solostrike/ui/src/components/vault/scene.js');
-const { vaultStats, pct, oneIn, every, howLong, withUnit } = await import('../../danhaus93-solostrike/ui/src/components/vault/stats.js');
+const { vaultStats, pct, short1in, every, howLong, withUnit } = await import('../../danhaus93-solostrike/ui/src/components/vault/stats.js');
 
 const NET = 559.11e9, T232 = 4294967296;
 
@@ -42,9 +42,8 @@ const stats = (o, x = {}) => { const r = rental(o); return vaultStats({ rental: 
 test('the numbers for 10.2 PH/s after 6 h 12 m', () => {
   const s = stats();
   // work = 10.2e15 * 22320 / 2^32 = 53.0e9 of difficulty: 9.48 % of a block's worth
-  assert.equal(s.chance, '9.0%');                     // 1 - e^-0.0948
-  assert.equal(s.hourOneIn, '66');                    // e^-(10.2e15*3600/(net*2^32)) : 1 in 65.9
-  assert.equal(s.day, '31%');
+  // 1 - e^-0.0948; e^-(10.2e15*3600/(net*2^32)): 1 in 65.9; a day
+  assert.deepEqual(s.chances.map((c) => c.oneIn || c.pct), ['9.0%', '66', '31%']);
   assert.deepEqual(s.every, ['~2.7', 'days']);
   assert.equal(s.locks, 3);
   assert.deepEqual(s.top, [['41.2', 'G'], ['18.9', 'G'], ['12.0', 'G']]);
@@ -64,7 +63,7 @@ test('the numbers for 10.2 PH/s after 6 h 12 m', () => {
 
 test('a block: the chance and the tries are the new vault\'s, the pay is the whole rental\'s', () => {
   const s = stats({ vaultWork: 0.03 * NET, top: [4.4e7], blocks: [{ height: 1, amount: 3.1312 }, { height: 2, amount: null }] });
-  assert.equal(s.chance, '3.0%');
+  assert.equal(s.chances[0].oneIn, '34');             // 3.0%
   assert.equal(s.cracked, 2);
   assert.ok(Math.abs(s.won - 6.2624) < 1e-9);          // one with no amount counts as a block now
   assert.equal(s.locks, 0);
@@ -78,14 +77,14 @@ test('a try harder than the block is never five locks: the last opens on a block
 
 test('nothing is made up where there is nothing to go on', () => {
   const s = stats({ secs: 20, acc: 0, rej: 0, top: [] , hr: 0 }, { net: 0, reward: 0, price: 0 });
-  assert.equal(s.chance, '–'); assert.equal(s.hour, '–'); assert.equal(s.day, '–'); assert.deepEqual(s.every, ['–', '']);
+  assert.deepEqual(s.chances.map((c) => c.oneIn ?? c.pct), ['–', '–', '–']); assert.deepEqual(s.every, ['–', '']);
   assert.equal(s.rejected, '–'); assert.equal(s.perMin, '–'); assert.equal(s.paysFiat, null); assert.equal(s.ofBlock, null);
   for (const v of Object.values(s)) assert.ok(!/NaN|Infinity|undefined/.test(JSON.stringify(v) || ''), JSON.stringify(s));
 });
 
 test('numbers as they are written', () => {
   assert.deepEqual([0, 0.00001, 0.0004, 0.0123, 0.123, 0.99123, 0.9999].map(pct), ['0%', '<0.01%', '0.04%', '1.2%', '12%', '99.1%', '>99.9%']);
-  assert.deepEqual([0, 0.9, 0.5, 1 / 66, 1 / 12345.6, 1 / 2.5e6].map(oneIn), [null, null, '2', '66', '12,346', '2.5M']);
+  assert.deepEqual([0, 0.9, 0.06, 1 / 66, 1 / 12345.6, 1 / 2.5e6].map(short1in), [null, null, null, '66', '12.3K', '2.5M']);
   assert.deepEqual([0, 600, 9000, 86400 * 2.7, 86400 * 45, 86400 * 4000].map((s) => every(s).join(' ')), ['– ', '~10 min', '~2.5 hours', '~2.7 days', '~45 days', '~11 years']);
   assert.deepEqual([0, 59e3, 754e3, 22320e3, 9 * 864e5].map(howLong), ['0m', '0m', '12m', '6h 12m', '9d 0h']);
   // three figures, and the next unit rather than "1000"
