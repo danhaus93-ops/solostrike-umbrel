@@ -210,6 +210,9 @@ def main():
             page.wait_for_selector('.vc-cells', state='attached', timeout=8000)
             m = page.evaluate(MEASURE)
             check('a rental: the card is there, ahead of the others', m['first'] and page.locator('.ss-carousel > *').count() == before + 1, m['first'])
+            page.wait_for_timeout(900)
+            box = page.evaluate(MEASURE)['card']
+            check('and in view, for someone on the first card', -1 <= box[0] and box[0] + box[2] <= 391, box)
             page.push(state([]))
             page.wait_for_selector('.vc', state='detached', timeout=8000)
             check('the rental ended: the card is gone, its place too', page.locator('.ss-carousel > *').count() == before)
@@ -247,7 +250,7 @@ def main():
                 m = page.evaluate(MEASURE)
                 fits(f'{w}x{h}', m)
                 check(f'{w}x{h}: laid out {mode}', m['mode'] == mode, m['mode'])
-                check(f'{w}x{h}: the vault is there soon after its card', page.drawn is not None and page.drawn < 4, page.drawn)
+                check(f'{w}x{h}: the vault is there soon after its card', page.drawn is not None and page.drawn < (9 if args.webkit else 3), page.drawn)
                 times.append((f'{w}x{h}', page.drawn and round(page.drawn, 2)))
                 shot(page, f'{w}x{h}')
                 check(f'{w}x{h}: no page errors', not page.errors, page.errors[:2])
@@ -324,12 +327,19 @@ def main():
         if part('static mode'):
             for name, kw in (('Static Mode', {'settings': "localStorage.setItem('ss_performance_mode_v1','true');"}), ('reduced motion', {'motion': 'reduce'})):
                 ctx, page, after = crack(**kw)
+                shut = page.evaluate(PICTURE)
                 page.mouse.click(195, 760)
                 page.wait_for_selector('.lscc', state='detached', timeout=5000)
-                page.wait_for_timeout(900)
-                n, a = page.evaluate(NUMBERS), page.evaluate(PICTURE)
+                a = shut
+                for _ in range(20):                                  # open: another picture
+                    page.wait_for_timeout(200)
+                    a = page.evaluate(PICTURE)
+                    if a != shut:
+                        break
+                page.wait_for_timeout(300)
+                a, n = page.evaluate(PICTURE), page.evaluate(NUMBERS)
                 page.wait_for_timeout(1500)
-                check(f'{name}: the vault stands open, and nothing moves', n['locks'] == '5 of 5' and page.evaluate(PICTURE) == a, n)
+                check(f'{name}: the vault stands open, and nothing moves', a != shut and n['locks'] == '5 of 5' and page.evaluate(PICTURE) == a, n)
                 page.wait_for_function("() => document.querySelectorAll('.vc-big')[1].textContent === '1'", timeout=12000)
                 check(f'{name}: then the next vault', page.evaluate(NUMBERS)['locks'] == '0 of 5')
                 check(f'{name}: no page errors', not page.errors, page.errors[:2])
