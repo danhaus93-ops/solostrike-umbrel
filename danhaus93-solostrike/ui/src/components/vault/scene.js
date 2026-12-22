@@ -528,7 +528,7 @@ export function createVault(options = {}) {
         const since = t - r.t0 - r.run * (p / r.f); if (since < 0) continue;
         const e = Math.exp(-since / (r.best ? 0.55 : 0.2)); b = Math.max(b, e); if (r.best && e > 0.3) gold = Math.max(gold, e);
       }
-      if (blk > 0.4 && blk < CRACK.closed) { const w = calm ? 1 : 0.5 + 0.5 * Math.sin(t * 9 - p * 14); b = Math.max(b, 0.45 + 0.55 * w); gold = w; }
+      if (blk > (calm ? -0.5 : 0.4) && blk < CRACK.closed) { const w = calm ? 1 : 0.5 + 0.5 * Math.sin(t * 9 - p * 14); b = Math.max(b, 0.45 + 0.55 * w); gold = w; }
       if (b < 0.03) continue;
       for (const a of [angL(p), angR(p)]) {
         x.save(); x.translate(Math.cos(a) * LED, Math.sin(a) * LED); x.rotate(a + Math.PI / 2);
