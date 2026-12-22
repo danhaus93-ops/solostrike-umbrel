@@ -257,22 +257,52 @@ jobs:
       # ledger on bigger ones, where the chart takes the slot's height
       - name: Strike Force on wide screens, in Chrome
         run: python3 tests/ui/test_strike_force_fit_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
-      # 3.9.31: LoneStrike Cash's card for a hashrate rental: there only while one
-      # mines, fitting 20 screen sizes and every language, and a block found
-      # mid-rental, from the celebration to the next vault
-      - name: Crack the Vault, in Chrome
-        run: python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)" --shots "$RUNNER_TEMP/vault-shots"
-      # and in Safari's engine: an iPhone's, where most of this card is new CSS
-      - name: Crack the Vault, in Safari's engine
-        if: ${{ !cancelled() }}
+
+  vault:
+    # 3.9.31: LoneStrike Cash's card for a hashrate rental: there only while one
+    # mines and in view when it comes, fitting 20 screen sizes and every
+    # language, and a block found mid-rental, from the celebration to the next
+    # vault. In Chrome, and in Safari's engine: an iPhone's, where most of this
+    # card is new CSS.
+    name: Crack the Vault (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: Chrome, args: --chrome /usr/bin/google-chrome }
+          - { engine: Safari, args: --webkit --only "comes and goes|sizes|shares|a block|static mode|two rentals|settings preview" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
         run: |
-          python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1 || { tail -40 "$RUNNER_TEMP/webkit-install.log"; exit 1; }
-          python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --webkit --only "comes and goes|sizes|shares|a block|static mode|two rentals" --shots "$RUNNER_TEMP/vault-shots"
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow numpy
+      # what it needs comes from mirrors that stall now and then (for 15 minutes
+      # once, until the job's time was up): give up on a stalled try, and try again
+      - name: Safari's engine
+        if: matrix.engine == 'Safari'
+        run: |
+          for i in 1 2 3; do
+            if timeout 300 python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1; then exit 0; fi
+            tail -20 "$RUNNER_TEMP/webkit-install.log"
+            sudo pkill -9 apt-get || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
+      - name: The card, in this browser
+        run: python3 -u tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }} --shots "$RUNNER_TEMP/vault-shots"
       - name: What the vault looked like
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: vault-shots
+          name: vault-shots-${{ matrix.engine }}
           path: ${{ runner.temp }}/vault-shots
           if-no-files-found: ignore
           retention-days: 7
