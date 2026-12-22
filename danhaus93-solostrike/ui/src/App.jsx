@@ -7,7 +7,6 @@ import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metr
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
 import BestDiffTab from './components/BestDiffTab';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import StrikeForceCards from './components/StrikeForceCard.jsx';
 import { createGlobeWebGL, bakeWorldMapTexture } from './globe-webgl.js';
 import { createConstellationCube } from './constellation-cube.js';
 import { createLightningWebGL } from './lightning-webgl.js';
@@ -42,9 +41,10 @@ import {
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
-import { isRentalWorker } from './rental.js';
 import VaultCard from './components/vault/VaultCard.jsx';
 import VaultPreview from './components/vault/preview.jsx';
+import MineCard from './components/mine/MineCard.jsx';
+import MinePreview from './components/mine/preview.jsx';
 import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
 import { svScale, svKind, SV_COLORS } from './strike-velocity.js';
@@ -7025,7 +7025,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         <div style={{...helperStyle, fontSize:'0.5rem', marginTop:5}}>
           <span style={{color:'var(--cyan)'}}>{tt('Renting hashrate?')}</span> {IS_CASH
             ? tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.')
-            : tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Force card opens while it mines.')}
+            : tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Gold card opens while it mines.')}
         </div>
       </div>
 
@@ -8159,7 +8159,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
 }
 
 // ── Settings Modal ────────────────────────────────────────────────────────────
-function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewVault = null, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
+function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewRental = null, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
   const [tab, setTab] = useState(() => (typeof initialTab === 'string' ? initialTab : 'main'));
   const tt = useMemo(() => makeTT(lang), [lang]);
   const [addr, setAddr] = useState(currentConfig?.payoutAddress || '');
@@ -8244,7 +8244,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
             rosterFlag={rosterFlag} onRosterFlagChange={onRosterFlagChange}/>
         )}
         {tab==='hunt' && (
-          <HuntTab tt={tt} huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange} onPreviewCelebration={onPreviewCelebration} onPreviewVault={onPreviewVault}/>
+          <HuntTab tt={tt} huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange} onPreviewCelebration={onPreviewCelebration} onPreviewRental={onPreviewRental}/>
         )}
         {tab==='pool' && IS_CASH && (
           <CashPoolTab tt={tt}/>
@@ -9246,7 +9246,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
   );
 }
 
-function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewVault }) {
+function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewRental }) {
   return (
     <>
       <div style={{
@@ -9315,11 +9315,11 @@ function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, 
         </>
       )}
 
-      {/* 3.9.31: LoneStrike Cash's rental card, for a look without a rental */}
-      {onPreviewVault && (
+      {/* 3.9.31: the rental card, for a look without a rental: LoneStrike Cash's, and LoneStrike's since 3.9.32 */}
+      {onPreviewRental && (
         <>
           <button
-            onClick={onPreviewVault}
+            onClick={onPreviewRental}
             style={{
               width: '100%', padding: '0.7rem 1rem', marginTop: '1.1rem',
               background: 'linear-gradient(180deg, rgba(var(--amber-rgb),0.10), rgba(var(--amber-rgb),0.04))',
@@ -9329,7 +9329,7 @@ function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, 
               letterSpacing: '0.14em', textTransform: 'uppercase',
               cursor: 'pointer',
             }}
-          >▸ {tt('Preview')}: {tt('Crack the Vault')}</button>
+          >▸ {tt('Preview')}: {IS_CASH ? tt('Crack the Vault') : tt('Strike Gold')}</button>
           <div style={{
             fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',
             marginTop: 6, lineHeight: 1.5,
@@ -17407,11 +17407,11 @@ export default function App() {
     };
     setBlockFoundCelebration({ animType: huntAnim, block: mock });
   }, [poolState, huntAnim]);
-  // 3.9.31: Settings → Hunt's preview of Crack the Vault: its start time while it runs
-  const [vaultPreview, setVaultPreview] = useState(0);
-  const endVaultPreview = useCallback(() => setVaultPreview(0), []);
-  const onPreviewVault = useCallback(() => {
-    setShowSettings(false); setSettingsTab(null); setVaultPreview(Date.now());
+  // 3.9.31: Settings → Hunt's preview of the rental card: its start time while it runs
+  const [rentalPreview, setRentalPreview] = useState(0);
+  const endRentalPreview = useCallback(() => setRentalPreview(0), []);
+  const onPreviewRental = useCallback(() => {
+    setShowSettings(false); setSettingsTab(null); setRentalPreview(Date.now());
   }, []);
   const useCarousel = isMobile && carouselEnabled;
   // v1.12.x: in desktop card mode there's no DesktopPages apphead, so the
@@ -17423,11 +17423,13 @@ export default function App() {
   const footerRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // 3.9.31: a rental's card (Strike Force, or Crack the Vault) comes in ahead of
-  // the others, and Safari then keeps in view the one that was: the new card came
-  // up out of sight, to the left. Someone on the first card, or who asked for
-  // the preview, is taken to it; anyone further along stays where they are.
-  const rentalCard = IS_CASH ? !!vaultPreview || (Array.isArray(poolState?.rentals) && poolState.rentals.length > 0) : workers.some(isRentalWorker);
+  // 3.9.31: a rental's card (Strike Gold, or LoneStrike Cash's Crack the Vault)
+  // comes in ahead of the others, and Safari then keeps in view the one that was:
+  // the new card came up out of sight, to the left. Someone on the first card, or
+  // who asked for the preview, is taken to it; anyone further along stays where
+  // they are. Which workers are rentals is the API's to say (rentals.js).
+  const rentals = Array.isArray(poolState?.rentals) ? poolState.rentals : null;
+  const rentalCard = !!rentalPreview || !!rentals?.length;
   const rentalCardWas = useRef({ on: false, preview: 0 });
   // Which card they are on is read off the row here, while the new one is not in
   // it yet: activeIndex follows a swipe by a frame or two, on a busy phone by more.
@@ -17435,8 +17437,8 @@ export default function App() {
   const onFirst = !(rentalCard && !rentalCardWas.current.on && rowEl) || rowEl.scrollLeft < rowEl.clientWidth / 2;
   useLayoutEffect(() => {                                // in the same step as the card, so no touch falls between the two
     const was = rentalCardWas.current;
-    rentalCardWas.current = { on: rentalCard, preview: vaultPreview };
-    const asked = vaultPreview && vaultPreview !== was.preview;
+    rentalCardWas.current = { on: rentalCard, preview: rentalPreview };
+    const asked = rentalPreview && rentalPreview !== was.preview;
     if (!asked && !(rentalCard && !was.on && onFirst)) return undefined;
     // It does that as it draws the row, which a busy phone gets to late: hold the
     // front until it has stayed there for a second of drawn frames (counted: a
@@ -17453,7 +17455,7 @@ export default function App() {
     HANDS.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
     front();
     return stop;
-  }, [rentalCard, vaultPreview]);
+  }, [rentalCard, rentalPreview]);
 
   // v1.7.22-iter: tag the body AND html with the active layout mode so CSS
   // can apply different sizing rules without needing :has() support
@@ -17909,23 +17911,22 @@ export default function App() {
   const status = poolState?.status || 'loading';
   const ns = poolState?.networkStats || {};
 
-  // v2.1.0 Strike Force: compute rental-active BEFORE the registry so the
-  // entry itself is null when no rental is hashing. DesktopPages uses this
-  // null as the signal to restore Strike Velocity in its slot. Which workers
-  // are rentals: rental.js (a rental name, NiceHash's software or a rental's
-  // hashrate on any port, or the rental port), the same rule the card itself uses.
-  // 3.9.31: LoneStrike Cash's card for a rental is Crack the Vault, in the same
-  // places. Its API says which workers are rentals (cash/rentals.js): Cash has
-  // no rental port, so it goes by the worker's name, software and hashrate.
-  const _cashRentals = IS_CASH && Array.isArray(poolState?.rentals) ? poolState.rentals : [];
-  const _csActive = IS_CASH ? _cashRentals.length > 0 || !!vaultPreview : Array.isArray(workers) && workers.some(isRentalWorker);
   // 3.9.23: the Year in Review leads the cards from Dec 26 to Jan 15, with Holidays on
   const _yrActive = !IS_CASH && themeId === HOLIDAYS_ID && !holPreview && !!poolState?.yearReview && yearReviewShows(new Date());
 
   const cardComponents = {
-    // v2.1.0 Strike Force — rental ascent card (pinned to front when active).
     yearreview: _yrActive ? <YearReviewCard review={poolState.yearReview} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} lang={lang} cardStyle={card}/> : null,
-    strikeforce: !_csActive ? null : IS_CASH ? (vaultPreview ? <VaultPreview key="preview" t0={vaultPreview} onEnd={endVaultPreview} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD} currency={(poolState?.prices || {})[currency] ? currency : 'USD'} aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}/> : <VaultCard rentals={_cashRentals} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD} currency={(poolState?.prices || {})[currency] ? currency : 'USD'} aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}/>) : <StrikeForceCards xmas={holidayDecor?.decor === 'christmas' ? decorLevel : false} workers={workers} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD || 0} currency={currency} t={tt} GLYPH_SRC="/btc-glyph.png" />,
+    // A hashrate rental's card: LoneStrike's Strike Gold (3.9.32, Strike Force
+    // before it), LoneStrike Cash's Crack the Vault (3.9.31). null when none is
+    // mining: DesktopPages then gives its place back to Strike Velocity.
+    rental: !rentalCard ? null : (() => {
+      const Card = rentalPreview ? (IS_CASH ? VaultPreview : MinePreview) : IS_CASH ? VaultCard : MineCard;
+      const prices = poolState?.prices || {};
+      return <Card key={rentalPreview ? 'preview' : 'card'} {...(rentalPreview ? { t0: rentalPreview, onEnd: endRentalPreview } : { rentals })}
+        network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={prices[currency] || prices.USD} currency={prices[currency] ? currency : 'USD'}
+        aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}
+        {...(IS_CASH ? null : { xmas: holidayDecor?.decor === 'christmas' ? decorLevel : false })}/>;
+    })(),
     // ── ERROR BOUNDARY TEST ────────────────────────────────────────────────
     // Always throws when rendered. Only inserted into renderableOrder when
     // the URL contains ?testcrash=1 (see below). To dismiss: remove the
@@ -18010,11 +18011,10 @@ export default function App() {
   // Removes the surprise of Stratum jumping to front on first launch.
   // ── ERROR BOUNDARY TEST: prepend testbomb when URL has ?testcrash=1 ─────
   const _testBombActive = typeof window !== 'undefined' && window.location.search.includes('testcrash=1');
-  // v2.1.0 Strike Force: pin the rental card to the FRONT whenever a rented /
-  // Braiins worker is online (mobile carousel / vertical grid / desktop card
-  // grid). _csActive computed above the registry. Not gated by visibleCards.
+  // The rental card goes to the FRONT while a rental mines (mobile carousel /
+  // vertical grid / desktop card grid). Not gated by visibleCards.
   let renderableOrder = baseOrder;
-  if (_csActive) renderableOrder = ['strikeforce', ...renderableOrder];
+  if (rentalCard) renderableOrder = ['rental', ...renderableOrder];
   if (_yrActive) renderableOrder = ['yearreview', ...renderableOrder];
   if (_testBombActive) renderableOrder = ['testbomb', ...renderableOrder];
 
@@ -18117,14 +18117,14 @@ export default function App() {
             cardComponents={Object.fromEntries(Object.keys(cardComponents).map(id => [id,
               // v2.3.2: only wrap real cards. Wrapping a null value produced a
               // truthy <ErrorBoundary>{null}</ErrorBoundary>, which made
-              // DesktopPages' `cardComponents['strikeforce'] ? …` always true —
-              // so when a rental ended the empty Strike Force slot stuck around
-              // and Strike Velocity never returned. Keep null as null.
+              // DesktopPages' `cardComponents['rental'] ? …` always true — so
+              // when a rental ended its empty slot stuck around and Strike
+              // Velocity never returned. Keep null as null.
               cardComponents[id] == null ? null : <ErrorBoundary label={id}>{cardComponents[id]}</ErrorBoundary>
             ]))}
             ticker={<Ticker pillsSource={tickerPillsSource} enabled={tickerSettings.enabled && (tickerSettings.metricIds || []).length > 0} speedSec={tickerSettings.speedSec} lang={lang}/>}
             onOpenSettings={()=>setShowSettings(true)}
-            front={vaultPreview}
+            front={rentalPreview}
             crewTree={holidayDecor?.decor === 'christmas' ? <CardTree on max={300} down={8}/> : null}
             status={status === 'connected' ? 'Mining Live' : (status || 'Mining Live')}
             zmq={poolState?.zmq}
@@ -18230,7 +18230,7 @@ export default function App() {
           huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange}
             poolPin={poolPin} onPoolPinChange={onPoolPinChange}
           rosterFlag={rosterFlag} onRosterFlagChange={onRosterFlagChange}
-          onPreviewCelebration={onPreviewCelebration} onPreviewVault={IS_CASH ? onPreviewVault : null}
+          onPreviewCelebration={onPreviewCelebration} onPreviewRental={onPreviewRental}
           debugSettings={debugSettings} onDebugSettingsChange={onDebugSettingsChange}
             themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
         />

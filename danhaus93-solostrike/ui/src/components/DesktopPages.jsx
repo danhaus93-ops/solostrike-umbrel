@@ -196,51 +196,13 @@ const CSS = `
 .ssdesk .band.b-data,.ssdesk .band.b-cols{position:relative;background:color-mix(in srgb, var(--bg-surface) var(--card-fill, 60%), transparent);backdrop-filter:blur(var(--card-blur-desk,7px));-webkit-backdrop-filter:blur(var(--card-blur-desk,7px));border:1px solid var(--hair);border-radius:10px;padding:11px 13px}
 .ssdesk .b-live{grid-template-columns:1.35fr 1fr;min-height:0;overflow:hidden}
 .ssdesk .live-left{display:grid;grid-template-rows:1fr 1fr;gap:16px;min-height:0}
-.ssdesk .live-left .cs-slot{min-height:0;overflow-y:auto;border-radius:10px}
+.ssdesk .live-left .rent-slot{min-height:0;overflow:hidden;border-radius:10px}
 .ssdesk .live-left .yr-slot{min-height:0;overflow:hidden;border-radius:10px;display:flex;flex-direction:column}
 .ssdesk .live-left .yr-slot .yr-card{flex:1;margin-bottom:0}
 .ssdesk .live-left .yr-slot .yr-year{font-size:2.6rem!important;margin:0.2rem 0 0!important}
 .ssdesk .live-left .yr-slot .yr-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:1rem 0.8rem!important;margin-top:0.7rem!important}
 .ssdesk .live-left .yr-slot .yr-wide{grid-column:auto!important}
 .ssdesk .live-left .yr-slot .yr-v{font-size:1.6rem!important}
-.ssdesk .live-left .cs-slot .cs-card{display:grid;grid-template-columns:1.08fr 1fr;gap:12px;min-height:100%;margin-bottom:0;align-content:start}
-.ssdesk .live-left .cs-slot .cs-main{min-width:0;display:flex;flex-direction:column}
-.ssdesk .live-left .cs-slot .cs-hist{flex:1;height:auto;min-height:120px;margin-bottom:0.3rem}
-.ssdesk .live-left .cs-slot .cs-lgnd{display:none}
-.ssdesk .live-left .cs-slot .cs-ledger{min-width:0}
-.ssdesk .live-left .cs-slot .cs-grid{gap:4px}
-.ssdesk .live-left .cs-slot .cs-kv{padding:0.24rem 0.45rem}
-.ssdesk .live-left .cs-slot .cs-kv .v{font-size:0.6rem}
-.ssdesk .live-left .cs-slot .cs-kv .k{font-size:0.4rem}
-.ssdesk .live-left .cs-slot .sf-divider{margin:0.18rem 0 0.12rem}
-.ssdesk .live-left .cs-slot .sf-odds{padding:0.24rem 0.45rem;margin-top:4px}
-.ssdesk .live-left .cs-slot .sf-odds .v{font-size:0.62rem}
-.ssdesk .live-left .cs-slot .sf-top{margin-top:0.2rem}
-.ssdesk .live-left .cs-slot .sf-row{padding:2px 0}
-.ssdesk .live-left .cs-slot .sf-track{height:7px}
-.ssdesk .live-left .cs-slot::-webkit-scrollbar{width:5px}
-.ssdesk .live-left .cs-slot::-webkit-scrollbar-thumb{background:var(--hair);border-radius:3px}
-.ssdesk .live-left .cs-slot .cs-card{margin-bottom:0;min-height:100%}
-/* 3.9.30: Top Strikes (its own block after the ledger) goes under the ledger
-   where the slot is tall enough, and under the chart where it isn't: on
-   1366x768 and smaller laptop screens the ledger ran past the slot and Top
-   Strikes was cut off. The slot is a size container, so this follows the
-   slot's own height, whatever the screen and the bands around it. Where the
-   slot is taller than the card, the chart takes the rest of the height (it
-   stopped at the ledger's, and left the slot's bottom empty on big screens).
-   */
-.ssdesk .live-left .cs-slot{container:sfslot/size}
-.ssdesk .live-left .cs-slot .cs-card{grid-template-rows:auto 1fr;row-gap:0;align-content:stretch}
-.ssdesk .live-left .cs-slot .cs-main{grid-column:1;grid-row:1/span 2}
-.ssdesk .live-left .cs-slot .cs-ledger{grid-column:2;grid-row:1}
-.ssdesk .live-left .cs-slot .sf-topwrap{grid-column:2;grid-row:2;min-width:0;align-self:start}
-@container sfslot (max-height:372px){
-  .ssdesk .live-left .cs-slot .cs-card{grid-template-rows:1fr auto}
-  .ssdesk .live-left .cs-slot .cs-main{grid-row:1}
-  .ssdesk .live-left .cs-slot .cs-ledger{grid-row:1/span 2}
-  .ssdesk .live-left .cs-slot .sf-topwrap{grid-column:1;grid-row:2}
-  .ssdesk .live-left .cs-slot .sf-topwrap .sf-divider{margin-top:0.05rem}
-}
 .ssdesk .b-field{grid-template-columns:1fr 1fr;min-height:0;overflow:hidden}
 .ssdesk .b-charts{grid-template-columns:1fr 1fr;min-height:0;overflow:hidden}
 .ssdesk .b-feat{grid-template-columns:218px 320px 1fr;min-height:0;overflow:hidden}
@@ -773,12 +735,12 @@ export default function DesktopPages({
                     <div className="fp-chart"><svg key={`fp-${fpTrend}`} viewBox="0 0 400 70" preserveAspectRatio="none">{fp&&<><defs><linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1">{FP_FILL_STOPS.map(s=><stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity}/>)}</linearGradient></defs><path d={fp.fill} fill="url(#hrG)" style={{transition:'none'}}/><path d={fp.ln} fill="none" stroke="var(--amber)" strokeWidth="1.5" strokeOpacity="0.9" style={{transition:'none'}}/></>}</svg></div>
                   </div>
                 </div>
-                {/* v2.1.0 Strike Force: during an active rental this card takes
-                    Strike Velocity's slot; when the rental ends the registry
-                    entry goes null and Strike Velocity returns. Firepower and
-                    The Crew are never touched. */}
-                {cardComponents['strikeforce'] ? (
-                  <div className="cs-slot">{cardComponents['strikeforce']}</div>
+                {/* While a hashrate rental mines, its card (Strike Gold, or LoneStrike
+                    Cash's Crack the Vault) takes Strike Velocity's slot; when it
+                    ends the registry entry goes null and Strike Velocity returns.
+                    Firepower and The Crew are never touched. */}
+                {cardComponents['rental'] ? (
+                  <div className="rent-slot">{cardComponents['rental']}</div>
                 ) : cardComponents['yearreview'] ? (
                   // 3.9.23: New Year's week, the Year in Review takes Strike Velocity's slot
                   <div className="yr-slot">{cardComponents['yearreview']}</div>

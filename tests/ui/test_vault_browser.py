@@ -86,7 +86,7 @@ def state(rentals, blocks=(), coin='bch'):
 # whether the vault is drawn where its place is.
 MEASURE = """() => {
   const card = document.querySelector('.vc'); if (!card) return null;
-  const R = card.getBoundingClientRect(), slot = card.closest('.cs-slot, .ss-carousel > *');
+  const R = card.getBoundingClientRect(), slot = card.closest('.rent-slot, .ss-carousel > *');
   const words = [...card.querySelectorAll('.vc-lab,.vc-val,.vc-big,.vc-sub,.vc-title,.vc-chip')].filter((e) => e.offsetParent && e.textContent.trim()).map((e) => {
     const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(), k = (b.bottom - b.top) * 0.22;
     return {t: e.textContent.slice(0, 24), l: b.left, r: b.right, tp: b.top + k, b: b.bottom - k, end: b.bottom, cut: e.scrollWidth > e.clientWidth + 1};
@@ -99,7 +99,7 @@ MEASURE = """() => {
   let lit = 0; for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) if (at(i / 20, j / 20) > 260) lit++;
   return {card: [R.left, R.top, R.width, R.height], view: [innerWidth, innerHeight], scroll: slot ? slot.scrollHeight - slot.clientHeight : 0,
     inner: card.scrollHeight - card.clientHeight, canvas: [q.width, q.height], lit, out, over, cut: words.filter((w) => w.cut).map((w) => w.t),
-    first: !!slot && (slot.classList.contains('cs-slot') || slot === slot.parentElement.firstElementChild),
+    first: !!slot && (slot.classList.contains('rent-slot') || slot === slot.parentElement.firstElementChild),
     mode: getComputedStyle(card.querySelector('.vc-scene')).getPropertyValue('--vc-mode').trim()};
 }"""
 
@@ -260,13 +260,13 @@ def main():
             check('no page errors', not page.errors, page.errors[:2])
             ctx.close()
             ctx, page = open_app(1440, 900, state([]), wait='.ssdesk')
-            check('wide, no rental: Strike Velocity has its place', page.locator('.cs-slot').count() == 0 and page.locator('.vc').count() == 0)
+            check('wide, no rental: Strike Velocity has its place', page.locator('.rent-slot').count() == 0 and page.locator('.vc').count() == 0)
             page.push(state([rental(since)]))
-            page.wait_for_selector('.cs-slot .vc-cells', timeout=8000)
+            page.wait_for_selector('.rent-slot .vc-cells', timeout=8000)
             check('wide, a rental: the card takes it', True)
             page.push(state([]))
             page.wait_for_selector('.vc', state='detached', timeout=8000)
-            check('wide, it ended: Strike Velocity is back', page.locator('.cs-slot').count() == 0)
+            check('wide, it ended: Strike Velocity is back', page.locator('.rent-slot').count() == 0)
             check('wide: no page errors', not page.errors, page.errors[:2])
             ctx.close()
             ctx, page = open_app(390, 844, state([rental(since)], coin='btc'), coin='btc', wait='.ss-carousel > *')

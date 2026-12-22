@@ -327,7 +327,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
         <div style={{fontFamily:'var(--fm)', fontSize:'0.68rem', color:'var(--text-1)', lineHeight:1.6}}>
           {IS_CASH
             ? tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.')
-            : tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Force card opens while it mines.')}
+            : tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Gold card opens while it mines.')}
         </div>
       </div>
       <div style={{background:'var(--bg-deep)', border:'1px solid var(--border)',

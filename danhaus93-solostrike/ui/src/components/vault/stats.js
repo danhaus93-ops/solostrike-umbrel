@@ -1,99 +1,11 @@
-// The numbers on LoneStrike Cash's "Crack the Vault" card (3.9.31), worked out
-// from one rental (api/src/cash/rentals.js) and the network. No DOM in here:
-// tests/ui/test_vault.mjs runs it on its own.
+// The numbers on LoneStrike Cash's "Crack the Vault" card (3.9.31): the rental
+// cards' own (rental/numbers.js), and how many locks the best try has opened.
 import { locksOpened, LOCK_COUNT } from './scene.js';
+import { rentalStats } from '../rental/numbers.js';
 
-const T232 = 4294967296;
-const HOUR = 3600, DAY = 86400;
+export * from '../rental/numbers.js';
 
-// [number, unit], for a small unit beside a big number
-export function withUnit(v, units, digits = 3) {
-  if (!(v > 0)) return ['–', ''];
-  for (const [m, u] of units) {
-    if (v >= m * 0.9995) {
-      const q = v / m, d = Math.max(0, digits - String(Math.floor(q + 1e-9)).length);
-      return [q >= 1000 ? Math.round(q).toLocaleString('en-US') : q.toFixed(d), u];
-    }
-  }
-  return [v >= 1 ? String(Math.round(v)) : v.toPrecision(2), ''];
-}
-const SI = [[1e21, 'Z'], [1e18, 'E'], [1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'K']];
-export const diffParts = (d) => withUnit(d, SI);
-export const rateParts = (h) => { const [n, u] = withUnit(h, SI); return [n, n === '–' ? '' : u + 'H/s']; };
-export const workParts = (w) => { const [n, u] = withUnit(w * T232, SI); return [n, n === '–' ? '' : u + 'H']; };
-
-// A chance (0..1) as a percentage: no more digits than it means
-export function pct(p) {
-  if (!(p > 0)) return '0%';
-  const v = p * 100;
-  if (v > 99.9) return '>99.9%';
-  if (v >= 99) return v.toFixed(1) + '%';
-  if (v >= 10) return Math.round(v) + '%';
-  if (v >= 0.995) return v.toFixed(1) + '%';
-  if (v >= 0.01) return v.toFixed(2) + '%';
-  return '<0.01%';
-}
-// The chance of at least one block from this much work (in blocks' worth of it)
-export const chanceOf = (blocks) => (blocks > 0 ? 1 - Math.exp(-blocks) : 0);
-
-// "1 in 65", as its number; null when it is better said as a percentage
-export function oneIn(p) {
-  if (!(p > 0)) return null;
-  const n = 1 / p;
-  if (n < 1.95) return null;
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
-  return Math.round(n).toLocaleString('en-US');
-}
-
-// How long a block takes at this speed, on average: [number, 'min' | 'hours' | 'days' | 'years']
-export function every(secs) {
-  if (!(secs > 0) || !Number.isFinite(secs)) return ['–', ''];
-  const f = (v) => (v >= 100 ? Math.round(v).toLocaleString('en-US') : v >= 10 ? String(Math.round(v)) : v.toFixed(1));
-  if (secs < 5400) return ['~' + Math.max(1, Math.round(secs / 60)), 'min'];
-  if (secs < 48 * HOUR) return ['~' + f(secs / HOUR), 'hours'];
-  if (secs < 1000 * DAY) return ['~' + f(secs / DAY), 'days'];
-  return ['~' + f(secs / DAY / 365.25), 'years'];
-}
-
-export function howLong(ms) {
-  const m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60), d = Math.floor(h / 24);
-  if (d >= 3) return `${d}d ${h % 24}h`;
-  if (h > 0) return `${h}h ${m % 60}m`;
-  return `${m}m`;
-}
-
-// Everything the card says. rental: one entry of poolState.rentals; net: the
-// network's difficulty; reward: what a block pays now, in BCH; price: of 1 BCH
-export function vaultStats({ rental, net, reward, price, now = Date.now() }) {
-  const r = rental, D = net > 0 ? net : 0;
-  const perBlock = D * T232;                                   // hashes a block takes, on average
-  const hr = r.hashrate > 0 ? r.hashrate : 0;
-  const top = (r.vault && r.vault.top) || [];
-  const mins = Math.max(r.last - r.since, 0) / 60000;
-  const tries = r.accepted + r.rejected;
-  const inHour = D && hr ? chanceOf((hr * HOUR) / perBlock) : 0;
-  const pays = D && reward > 0 ? (r.work / D) * reward : 0;    // what this much work earns on average, in BCH
-  const perMin = mins >= 1 ? r.accepted / mins : null;
-  const rej = tries > 0 ? r.rejected / tries : 0;
-  return {
-    locks: Math.min(locksOpened(top[0], D), LOCK_COUNT - 1),   // the last one opens on a block, not on a share
-    cracked: r.blocks.length,
-    won: r.blocks.reduce((a, b) => a + (Number(b.amount) || Number(reward) || 0), 0),
-    chance: D ? pct(chanceOf(((r.vault && r.vault.work) || 0) / D)) : '–',
-    hourOneIn: oneIn(inHour), hour: inHour ? pct(inHour) : '–',
-    day: D && hr ? pct(chanceOf((hr * DAY) / perBlock)) : '–',
-    every: D && hr ? every(perBlock / hr) : ['–', ''],
-    top: [0, 1, 2].map((i) => diffParts(top[i])),
-    ofBlock: D && top[0] ? pct(Math.min(top[0] / D, 1)) : null,
-    speed: rateParts(hr), average: r.average > 0 ? rateParts(r.average) : ['–', ''],
-    rejected: tries > 0 ? (rej > 0 && rej < 0.001 ? '<0.1%' : (rej * 100).toFixed(1) + '%') : '–',
-    rejectLevel: rej < 0.01 ? 'good' : rej < 0.03 ? 'fair' : 'bad',
-    tries: r.accepted.toLocaleString('en-US'),
-    perMin: perMin == null ? '–' : perMin >= 10 ? Math.round(perMin).toLocaleString('en-US') : perMin.toFixed(1),
-    work: workParts(r.work),
-    pays, paysFiat: pays > 0 && price > 0 ? pays * price : null,
-    share: r.share > 0 ? (r.share >= 0.995 ? '>99%' : r.share >= 0.1 ? Math.round(r.share * 100) + '%' : (r.share * 100).toFixed(1) + '%') : '–',
-    time: howLong(Math.max(now - r.since, 0)),
-  };
+export function vaultStats(o) {
+  const s = rentalStats(o), best = ((o.rental.vault && o.rental.vault.top) || [])[0];
+  return { ...s, cracked: s.found, locks: Math.min(locksOpened(best, o.net > 0 ? o.net : 0), LOCK_COUNT - 1) };   // the last one opens on a block, not on a share
 }

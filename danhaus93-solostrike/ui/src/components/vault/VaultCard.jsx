@@ -4,13 +4,14 @@
 // screen, and has the whole height of its slot: nothing on it scrolls.
 //
 // scene.js draws the vault and stats.js works out the numbers; this feeds both
-// from poolState.rentals (api/src/cash/rentals.js) and lays them out. A share
-// goes to the scene as it comes in; a block opens the vault once the full-screen
+// from poolState.rentals (api/src/rentals.js) and lays them out. A share goes to
+// the scene as it comes in; a block opens the vault once the full-screen
 // celebration over it is gone, and the numbers keep the cracked vault's until
-// its door has shut.
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+// its door has shut (rental/useRentalScene.js).
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createVault } from './scene.js';
-import { vaultStats } from './stats.js';
+import { vaultStats, money, workerOf } from './stats.js';
+import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', fast: 'Big hashrate', preview: 'Preview' };
 const SHORT = { braiins: 'Braiins', nicehash: 'NiceHash', mrr: 'MRR' };     // beside "1/2", where there is less room
@@ -19,7 +20,7 @@ const CSS = `
 .vc{container:vault/size;direction:ltr;text-align:left;position:relative;height:640px;border-radius:16px;overflow:hidden;background:#06201a;color:#ecfdf5;box-shadow:0 8px 24px rgba(0,0,0,.6)}
 .vc-in{--lab:clamp(8.2px,1.41cqh,10.4px);--val:clamp(12.6px,2.42cqh,18px);--unit:clamp(8.6px,1.54cqh,11.4px);--big:clamp(19px,3.96cqh,30px);--sub:clamp(8.8px,1.61cqh,12px);--ttl:clamp(9.6px,1.64cqh,12px);--gap:clamp(4px,1.32cqh,11px);--mut:#a3d9c3}
 .ss-carousel .ss-card > .vc{flex:1 1 0;height:auto;min-height:340px}
-.cs-slot > .vc{height:100%;border-radius:10px;box-shadow:none}
+.rent-slot > .vc{height:100%;border-radius:10px;box-shadow:none}
 .vc::after{content:'';position:absolute;inset:0;border-radius:inherit;border:1px solid rgba(52,211,153,.38);pointer-events:none}
 .vc-cv{position:absolute;left:0;top:0;display:block;pointer-events:none;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
 .vc-in{position:relative;box-sizing:border-box;height:100%;padding:clamp(11px,2.35cqh,17px) clamp(15px,5.6cqw,22px) clamp(9px,2.2cqh,16px);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;grid-template-areas:"head" "scene" "nums" "cells" "foot"}
@@ -87,141 +88,13 @@ const CSS = `
 }
 `;
 
-function money(v, currency) {
-  if (!(v > 0)) return null;
-  try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD', maximumFractionDigits: v < 10 ? 2 : 0 }).format(v); }
-  catch (_) { return '$' + (v < 10 ? v.toFixed(2) : Math.round(v)); }
-}
-const workerOf = (name) => { const s = String(name || '').replace(/ \(SV2\)$/, ''), i = s.indexOf('.'); return i >= 0 ? s.slice(i + 1) : s; };
-
-// The vault on its canvas: sized to the room it has, fed with shares and blocks,
-// and drawn only while something on it moves. Returns whether a cracked vault is
-// still open (its numbers stay up until the door has shut).
-function useVault({ canvas, slot, rental, net, reward, hold, calm, text }) {
-  const vault = useRef(null), feed = useRef({ q: [], pay: [], n: 0, blocks: 0, key: null, raf: 0, seen: true, last: 0, showing: false });
-  const [showing, setShowing] = useState(null);         // the cracked vault's numbers, while its door is open
-  const latest = useRef({}); latest.current = { hold };
-
-  // the loop: runs from an event until nothing moves any more
-  const wake = useRef(() => {});
-  useLayoutEffect(() => {
-    const V = vault.current = createVault({ calm, text }), f = feed.current;
-    const frame = (ms) => {
-      f.raf = 0;
-      const cv = canvas.current;
-      if (!cv || document.hidden || !f.seen) return;     // woken again when it can be seen
-      if (ms - f.last < 28) { f.raf = requestAnimationFrame(frame); return; }
-      f.last = ms;
-      const t = ms / 1000, wait = latest.current.hold;
-      if (f.pay.length && !wait && f.pay[0][0] <= t) { V.block(t, f.pay.shift()[1]); f.opened = true; }
-      const old = f.q.filter((x) => x[0] < t - 3);       // from while the card was out of sight: the hardest will do
-      if (old.length > 1) f.q.splice(0, old.length, [t, Math.max(...old.map((x) => x[1]))]);
-      while (!f.pay.length && f.q.length && f.q[0][0] <= t) V.share(f.q.shift()[1], t);
-      const busy = V.frame(cv.getContext('2d'), t), paying = V.state(t).paying;
-      // the door has shut: on to the next vault's numbers
-      if (f.showing && f.opened && !f.pay.length && !paying) { f.showing = f.opened = false; setShowing(null); }
-      if (busy || (f.pay.length ? !wait : f.q.length)) f.raf = requestAnimationFrame(frame);
-      else if (paying) { clearTimeout(f.nap); f.nap = setTimeout(() => wake.current(), 500); }   // Static Mode: open, and nothing moves
-    };
-    wake.current = () => { if (!f.raf) f.raf = requestAnimationFrame(frame); };
-    const vis = () => { if (!document.hidden) wake.current(); };
-    document.addEventListener('visibilitychange', vis);
-    let io = null;
-    if (typeof IntersectionObserver !== 'undefined' && canvas.current) {
-      io = new IntersectionObserver((e) => { f.seen = e[e.length - 1].isIntersecting; if (f.seen) wake.current(); });
-      io.observe(canvas.current);
-    }
-    return () => { cancelAnimationFrame(f.raf); clearTimeout(f.nap); f.raf = 0; document.removeEventListener('visibilitychange', vis); if (io) io.disconnect(); vault.current = null; f.key = null; };
-  }, []);
-
-  // its size, in the layout the card is in now
-  useLayoutEffect(() => {
-    const cv = canvas.current, el = slot.current, root = cv && cv.parentElement;
-    if (!root || !el) return undefined;
-    let timer = 0;
-    const fit = () => {
-      const V = vault.current; if (!V) return;
-      const R = root.getBoundingClientRect(), S = el.getBoundingClientRect();
-      const k = R.width / (root.offsetWidth || R.width) || 1;    // a scaled page (the desktop layout can be)
-      const mode = getComputedStyle(el).getPropertyValue('--vc-mode').trim() || 'tall';
-      const top = (S.top - R.top) / k, bottom = (S.bottom - R.top) / k, right = (S.right - R.left) / k, W = root.clientWidth, H = root.clientHeight;
-      if (!(W > 0) || !(H > 0) || bottom - top < 40) return;
-      let w = W, h, box;
-      // the wall's fade is 24px on a wide screen, 30 below the vault on a phone (the masks above)
-      if (mode === 'wide') { w = Math.round(right + 14); h = H; box = { l: 6, t: H * 0.026, r: w - 26, b: H * 0.966, top: 22, hug: true }; }
-      else if (mode === 'strip') { w = Math.round(right + 12); h = H; box = { l: 4, t: 3, r: w - 24, b: H - 5, top: 14, labels: false, hug: true }; }
-      else if (mode === 'short') { h = Math.round(bottom + 14); box = { l: 4, t: top, r: right + 4, b: bottom - 2, top: 17, labels: false, hug: true }; }
-      else { h = Math.round(bottom + 30); box = { l: 4, t: top - 4, r: W - 4, b: bottom - 6, top: 22 }; }
-      const dpr = Math.min(window.devicePixelRatio || 1, 2), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
-      V.resize({ w, h, dpr, box });                      // draws its parts, which takes a moment: the old picture stays up
-      if (cv.width !== pw || cv.height !== ph) {
-        cv.width = pw; cv.height = ph;                   // which blanks it: a new picture at once, not at the next frame
-        cv.style.width = w + 'px'; cv.style.height = h + 'px';
-        V.frame(cv.getContext('2d'), performance.now() / 1000);
-      }
-      wake.current();
-    };
-    fit();
-    // the vault's lettering is drawn: once more when the app's own fonts are in
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (vault.current) { vault.current.setText({}); wake.current(); } });
-    const later = () => { clearTimeout(timer); timer = setTimeout(fit, 90); };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(later) : null;
-    if (ro) { ro.observe(root); ro.observe(el); }
-    window.addEventListener('resize', later);
-    return () => { clearTimeout(timer); if (ro) ro.disconnect(); window.removeEventListener('resize', later); };
-  }, []);
-
-  useEffect(() => { const V = vault.current; if (V) { V.setCalm(calm); V.setText(text); wake.current(); } }, [calm, text]);
-  useEffect(() => { if (vault.current) { vault.current.setNet(net); wake.current(); } }, [net]);
-
-  // what is new since the last look
-  useEffect(() => {
-    const V = vault.current, f = feed.current;
-    if (!V || !rental) return;
-    const tries = rental.tries || [], blocks = rental.blocks || [], best = (rental.vault.top || [])[0] || 0;
-    const lastN = tries.length ? tries[tries.length - 1][0] : f.n;
-    const key = rental.name + '|' + rental.since;
-    if (f.key !== key) {                                 // another rental, or the first look: as it stands
-      f.key = key; f.q = []; f.pay = []; f.n = lastN; f.blocks = blocks.length; f.vault = rental.vault; f.showing = f.opened = false;
-      V.setNet(net); V.load({ best, cracked: blocks.length }); setShowing(null); wake.current();
-      return;
-    }
-    const now = performance.now() / 1000;
-    let fresh = tries.filter((x) => x[0] > f.n).map((x) => x[1]);
-    f.n = Math.max(f.n, lastN);
-    if (blocks.length < f.blocks) f.blocks = blocks.length;       // one was taken back, or the count started over
-    if (blocks.length > f.blocks) {
-      // a moment for the full-screen celebration to come up: the vault waits behind it
-      for (const b of blocks.slice(f.blocks)) f.pay.push([now + 1.2, `+${(Number(b.amount) || reward).toFixed(2)} BCH`]);
-      f.blocks = blocks.length; f.showing = true; f.opened = false;
-      f.q = [];                                          // what comes now is for the next vault
-      // the cracked vault's numbers, with the share that cracked it if it is new
-      const was = f.vault || rental.vault, solve = Math.max(0, ...fresh.filter((d) => net > 0 && d >= net * 0.999));
-      setShowing({ vault: solve ? { ...was, top: [solve, ...was.top].slice(0, 3) } : was, blocks: blocks.slice(0, blocks.length - 1) });
-      fresh = fresh.filter((d) => d !== solve);
-    }
-    f.vault = rental.vault;
-    // a rental can send a dozen shares a second: show the hardest and a few of
-    // the rest, spread over the time until the next look
-    if (fresh.length > 8) {
-      const max = Math.max(...fresh);
-      fresh = fresh.filter((d, i) => d === max || i % Math.ceil(fresh.length / 7) === 0).slice(-8);
-    }
-    const step = fresh.length ? Math.min(0.5, 2.8 / fresh.length) : 0;
-    fresh.forEach((d, i) => f.q.push([now + 0.05 + i * step, d]));
-    if (f.q.length > 24) f.q = f.q.slice(-24);
-    // caught up with the best the API has, whatever was missed on the way
-    if (!f.pay.length && !V.state(now).celebrating) {
-      const shown = Math.max(V.state(now).best, ...f.q.map((x) => x[1]), 0);
-      if (best > shown) f.q.push([now + 0.1 + fresh.length * step, best]);
-      else if (best < V.state(now).best && !blocks.length === !V.state(now).cracked) { f.q = []; V.load({ best, cracked: blocks.length }); }
-    }
-    wake.current();
-  }, [rental, net]);
-
-  // the full-screen celebration is gone: open the vault
-  useEffect(() => { if (!hold && feed.current.pay.length) wake.current(); }, [hold]);
-  return showing;
+// Where the vault goes in the layout the card is in. The wall fades out into the
+// card: 24px on a wide screen, 30 below the vault on a phone (the masks above)
+function place({ mode, W, H, top, bottom, right }) {
+  if (mode === 'wide') { const w = Math.round(right + 14); return { w, h: H, box: { l: 6, t: H * 0.026, r: w - 26, b: H * 0.966, top: 22, hug: true } }; }
+  if (mode === 'strip') { const w = Math.round(right + 12); return { w, h: H, box: { l: 4, t: 3, r: w - 24, b: H - 5, top: 14, labels: false, hug: true } }; }
+  if (mode === 'short') return { w: W, h: Math.round(bottom + 14), box: { l: 4, t: top, r: right + 4, b: bottom - 2, top: 17, labels: false, hug: true } };
+  return { w: W, h: Math.round(bottom + 30), box: { l: 4, t: top - 4, r: W - 4, b: bottom - 6, top: 22 } };
 }
 
 export default function VaultCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, tt = (x) => x }) {
@@ -234,17 +107,10 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   const net = Number(network && network.difficulty) || 0;
   const reward = Number(blockReward && blockReward.totalBtc) || 3.125;
   const canvas = useRef(null), slot = useRef(null);
-  const [still, setStill] = useState(() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } });
-  useEffect(() => {
-    let mq; try { mq = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (_) { return undefined; }
-    const on = () => setStill(mq.matches);
-    if (!mq.addEventListener) return undefined;
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
+  const still = useReducedMotion();
   const up = (s) => tt(s).toLocaleUpperCase();
   const text = useMemo(() => ({ open: up('Vault open'), block: up('Block'), vault: up('Vault'), fresh: up('New combination') }), [tt]);
-  const showing = useVault({ canvas, slot, rental, net, reward, hold, calm: calm || still, text });
+  const { showing } = useRentalScene({ create: createVault, place, mode: '--vc-mode', canvas, slot, rental, net, reward, unit: 'BCH', hold, calm: calm || still, text });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
   if (!rental) return null;

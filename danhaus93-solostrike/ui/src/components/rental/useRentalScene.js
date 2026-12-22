@@ -1,0 +1,151 @@
+// A rental card's picture on its canvas (Crack the Vault, Strike Gold): sized to
+// the room it has, fed with the rental's shares and blocks as the API reports
+// them, and drawn only while something on it moves and it can be seen.
+//
+// create()  makes the scene (vault/scene.js, mine/scene.js): resize, setNet,
+//           load, share, block, frame, state, setCalm, setText
+// place()   says where it goes, from the card's layout: { w, h, box }
+// mode      the custom property its CSS names the layout in
+//
+// Returns the finished round's numbers while a block pays out (paying: the scene
+// is at it, the full-screen celebration gone): they stay on the card until the
+// scene has moved on to the next round, else null.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+export function useRentalScene({ create, place, mode, canvas, slot, rental, net, reward, unit, hold, calm, text, setup = null }) {
+  const scene = useRef(null), feed = useRef({ q: [], pay: [], n: 0, blocks: 0, key: null, raf: 0, seen: true, last: 0, showing: false });
+  const [showing, setShowing] = useState(null);         // the finished round's numbers, while its block pays out
+  const latest = useRef({}); latest.current = { hold, place };
+
+  // the loop: runs from an event until nothing moves any more
+  const wake = useRef(() => {});
+  useLayoutEffect(() => {
+    const V = scene.current = create({ calm, text }), f = feed.current;
+    V.setNet(net);
+    const frame = (ms) => {
+      f.raf = 0;
+      const cv = canvas.current;
+      if (!cv || document.hidden || !f.seen) return;     // woken again when it can be seen
+      if (ms - f.last < 28) { f.raf = requestAnimationFrame(frame); return; }
+      f.last = ms;
+      const t = ms / 1000, wait = latest.current.hold;
+      if (f.pay.length && !wait && f.pay[0][0] <= t) { V.block(t, f.pay.shift()[1]); f.opened = true; setShowing((s) => s && { ...s, paying: true }); }
+      const old = f.q.filter((x) => x[0] < t - 3);       // from while the card was out of sight: the hardest will do
+      if (old.length > 1) f.q.splice(0, old.length, [t, Math.max(...old.map((x) => x[1]))]);
+      while (!f.pay.length && f.q.length && f.q[0][0] <= t) V.share(f.q.shift()[1], t);
+      const busy = V.frame(cv.getContext('2d'), t), paying = V.state(t).paying;
+      // it is over: on to the next round's numbers
+      if (f.showing && f.opened && !f.pay.length && !paying) { f.showing = f.opened = false; setShowing(null); }
+      if (busy || (f.pay.length ? !wait : f.q.length)) f.raf = requestAnimationFrame(frame);
+      else if (paying) { clearTimeout(f.nap); f.nap = setTimeout(() => wake.current(), 500); }   // Static Mode: it stands open, and nothing moves
+    };
+    wake.current = () => { if (!f.raf) f.raf = requestAnimationFrame(frame); };
+    const undo = setup ? setup(V, () => wake.current()) : null;
+    const vis = () => { if (!document.hidden) wake.current(); };
+    document.addEventListener('visibilitychange', vis);
+    let io = null;
+    if (typeof IntersectionObserver !== 'undefined' && canvas.current) {
+      io = new IntersectionObserver((e) => { f.seen = e[e.length - 1].isIntersecting; if (f.seen) wake.current(); });
+      io.observe(canvas.current);
+    }
+    return () => { cancelAnimationFrame(f.raf); clearTimeout(f.nap); f.raf = 0; document.removeEventListener('visibilitychange', vis); if (io) io.disconnect(); if (undo) undo(); scene.current = null; f.key = null; };
+  }, []);
+
+  // its size, in the layout the card is in now
+  useLayoutEffect(() => {
+    const cv = canvas.current, el = slot.current, root = cv && cv.parentElement;
+    if (!root || !el) return undefined;
+    let timer = 0;
+    const fit = () => {
+      const V = scene.current; if (!V) return;
+      const R = root.getBoundingClientRect(), S = el.getBoundingClientRect();
+      const k = R.width / (root.offsetWidth || R.width) || 1;    // a scaled page (the desktop layout can be)
+      const W = root.clientWidth, H = root.clientHeight, top = (S.top - R.top) / k, bottom = (S.bottom - R.top) / k;
+      if (!(W > 0) || !(H > 0) || bottom - top < 40) return;
+      const at = (e) => { const r = e.getBoundingClientRect(); return { l: (r.left - R.left) / k, r: (r.right - R.left) / k, t: (r.top - R.top) / k, b: (r.bottom - R.top) / k }; };
+      const { w, h, box } = latest.current.place({ mode: getComputedStyle(el).getPropertyValue(mode).trim(), W, H, top, bottom, right: (S.right - R.left) / k, root, at });
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      V.resize({ w, h, dpr, box });                      // draws its parts, which takes a moment: the old picture stays up
+      if (cv.width !== pw || cv.height !== ph) {
+        cv.width = pw; cv.height = ph;                   // which blanks it: a new picture at once, not at the next frame
+        cv.style.width = w + 'px'; cv.style.height = h + 'px';
+        V.frame(cv.getContext('2d'), performance.now() / 1000);
+      }
+      wake.current();
+    };
+    fit();
+    // the app's own fonts are in: the words around it have their real widths, and its own lettering is drawn again
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (scene.current) { fit(); scene.current.setText({}); wake.current(); } });
+    const later = () => { clearTimeout(timer); timer = setTimeout(fit, 90); };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(later) : null;
+    if (ro) for (const e of [root, el, ...root.querySelectorAll('[data-fit]')]) ro.observe(e);   // [data-fit]: words the picture keeps clear of
+    window.addEventListener('resize', later);
+    return () => { clearTimeout(timer); if (ro) ro.disconnect(); window.removeEventListener('resize', later); };
+  }, []);
+
+  useEffect(() => { const V = scene.current; if (V) { V.setCalm(calm); V.setText(text); wake.current(); } }, [calm, text]);
+  useEffect(() => { if (scene.current) { scene.current.setNet(net); wake.current(); } }, [net]);
+
+  // what is new since the last look
+  useEffect(() => {
+    const V = scene.current, f = feed.current;
+    if (!V || !rental) return;
+    const tries = rental.tries || [], blocks = rental.blocks || [], best = (rental.vault.top || [])[0] || 0, deep = rental.vault.deep || {};
+    const lastN = tries.length ? tries[tries.length - 1][0] : f.n;
+    const key = rental.name + '|' + rental.since;
+    if (f.key !== key) {                                 // another rental, or the first look: as it stands
+      f.key = key; f.q = []; f.pay = []; f.n = lastN; f.blocks = blocks.length; f.vault = rental.vault; f.showing = f.opened = false;
+      V.setNet(net); V.load({ best, cracked: blocks.length, deep, tries }); setShowing(null); wake.current();
+      return;
+    }
+    const now = performance.now() / 1000;
+    let fresh = tries.filter((x) => x[0] > f.n).map((x) => x[1]);
+    f.n = Math.max(f.n, lastN);
+    if (blocks.length < f.blocks) f.blocks = blocks.length;       // one was taken back, or the count started over
+    if (blocks.length > f.blocks) {
+      // a moment for the full-screen celebration to come up: the card waits behind it
+      for (const b of blocks.slice(f.blocks)) f.pay.push([now + 1.2, `+${(Number(b.amount) || reward).toFixed(2)} ${unit}`]);
+      f.blocks = blocks.length; f.showing = true; f.opened = false;
+      f.q = [];                                          // what comes now is for the next round
+      // the finished round's numbers, with the share that solved it if it is new
+      const was = f.vault || rental.vault, solve = Math.max(0, ...fresh.filter((d) => net > 0 && d >= net * 0.999));
+      setShowing({ vault: solve ? { ...was, top: [solve, ...was.top].slice(0, 3) } : was, blocks: blocks.slice(0, blocks.length - 1) });
+      fresh = fresh.filter((d) => d !== solve);
+    }
+    f.vault = rental.vault;
+    // a rental can send a dozen shares a second: show the hardest and a few of
+    // the rest, spread over the time until the next look
+    if (fresh.length > 8) {
+      const max = Math.max(...fresh);
+      fresh = fresh.filter((d, i) => d === max || i % Math.ceil(fresh.length / 7) === 0).slice(-8);
+    }
+    const step = fresh.length ? Math.min(0.5, 2.8 / fresh.length) : 0;
+    fresh.forEach((d, i) => f.q.push([now + 0.05 + i * step, d]));
+    if (f.q.length > 24) f.q = f.q.slice(-24);
+    if (V.setDeep) V.setDeep(deep, f.q.map((x) => x[1]));
+    // caught up with the best the API has, whatever was missed on the way
+    if (!f.pay.length && !V.state(now).celebrating) {
+      const shown = Math.max(V.state(now).best, ...f.q.map((x) => x[1]), 0);
+      if (best > shown) f.q.push([now + 0.1 + fresh.length * step, best]);
+      else if (best < V.state(now).best && !blocks.length === !V.state(now).cracked) { f.q = []; V.load({ best, cracked: blocks.length, deep, tries }); }
+    }
+    wake.current();
+  }, [rental, net]);
+
+  // the full-screen celebration is gone: now the card's own
+  useEffect(() => { if (!hold && feed.current.pay.length) wake.current(); }, [hold]);
+  return { showing, scene, wake };
+}
+
+// Does this device ask for less motion?
+export function useReducedMotion() {
+  const [still, setStill] = useState(() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } });
+  useEffect(() => {
+    let mq; try { mq = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (_) { return undefined; }
+    const on = () => setStill(mq.matches);
+    if (!mq.addEventListener) return undefined;
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return still;
+}
