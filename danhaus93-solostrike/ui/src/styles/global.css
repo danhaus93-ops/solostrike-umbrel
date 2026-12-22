@@ -1460,3 +1460,44 @@ body.ss-in-iframe .ss-app-header {
   stroke-width: 1;
   stroke-opacity: 0.65;
 }
+
+
+/* ── The Steampunk theme (themes.js steampunk, cash-steam) ────────────────── */
+:root[data-theme="steampunk"] {
+  --bg-void:#0c0907;--bg-deep:#120d0a;--bg-surface:#19130e;--bg-raised:#221a13;--bg-elevated:#2c2119;
+  --amber:#E7A65A;--amber-hot:#FFD9A0;--amber-dim:#8A5A2B;--amber-rgb:231,166,90;
+  --btc-orange:#F7931A;--btc-orange-glow:rgba(247,147,26,0.45);
+  --cyan:#6FD3B8;--red:#F0624A;--green:#A5CF6B;
+  --text-1:#F3E3CC;--text-2:#C4A47F;--text-3:#8C6F50;
+  --border:rgba(231,166,90,0.20);--border-hot:rgba(231,166,90,0.45);
+  --chart1:#FF9A3C;--chart2:#6FD3B8;--glow-a:0 0 24px rgba(255,140,50,0.28);
+  --steam-frame:url(/steam/frame.webp);--steam-iron:#1a130e;--steam-iron2:#100b08;
+}
+:root[data-theme="cash-steam"] {
+  --bg-void:#050d0a;--bg-deep:#08140f;--bg-surface:#0c1c16;--bg-raised:#11261e;--bg-elevated:#173228;
+  --amber:#5FD0A2;--amber-hot:#E3FFF2;--amber-dim:#2F7A5F;--amber-rgb:95,208,162;
+  --btc-orange:#10B981;--btc-orange-glow:rgba(16,185,129,0.45);
+  --cyan:#8FE3CB;--red:#FB7185;--green:#5FD0A2;--sv-anomaly:#FCD34D;
+  --text-1:#E9FBF3;--text-2:#92C6B0;--text-3:#4D8A72;
+  --border:rgba(95,208,162,0.20);--border-hot:rgba(95,208,162,0.45);
+  --chart1:#5FD0A2;--chart2:#FCD34D;--glow-a:0 0 24px rgba(52,211,153,0.28);--gold:#FCD34D;--gold-rgb:252,211,77;
+  --steam-frame:url(/steam/frame-cash.webp);--steam-iron:#0e1c17;--steam-iron2:#07100d;
+}
+:root[data-theme*="steam"] #ss-animated-bg { display:none; }
+:root[data-theme*="steam"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:url(/steam/wall.webp) center 34% / cover no-repeat, var(--bg-void); }
+:root[data-theme="cash-steam"] body::before { filter:hue-rotate(95deg) saturate(.62) brightness(.9); }
+:root[data-theme*="steam"] .ss-card-chrome {
+  border:9px solid transparent !important; border-image:var(--steam-frame) 90 / 30px / 0 round !important; border-radius:6px !important; padding:.9rem .85rem !important;
+  background:radial-gradient(ellipse 90% 60% at 50% 0%, rgba(var(--amber-rgb),.10), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) 94%, transparent), color-mix(in srgb, var(--steam-iron2) 96%, transparent)) !important;
+  box-shadow:0 12px 30px rgba(0,0,0,.7), inset 0 0 34px rgba(0,0,0,.65) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+:root[data-theme*="steam"] .ss-card-chrome::before { inset:0; background:url(/steam/iron.webp); mix-blend-mode:overlay; opacity:.5; }
+:root[data-theme*="steam"] .ls-bfm-head { position:absolute; left:0; right:0; top:12.5%; z-index:3; text-align:center; font-family:var(--fd); font-weight:700; font-size:min(10.2vw,64px); letter-spacing:.09em; color:#FFE3BD;
+  background:linear-gradient(180deg,#FFF3DE 8%,#FFC98A 46%,#D9822F 54%,#FFC07A 92%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(0 2px 0 #2a1408) drop-shadow(0 0 16px rgba(255,140,40,.6)); animation:lsBfmHead .6s 1.05s both cubic-bezier(.2,1.5,.4,1); }
+@keyframes lsBfmHead { from { opacity:0; transform:scale(1.5) } to { opacity:1; transform:none } }
+:root[data-theme*="steam"] .ls-bfm-info, :root[data-theme*="steam"] .ls-bfm-go { position:relative; z-index:3; margin:0 14px; background:linear-gradient(180deg, rgba(26,19,14,.93), rgba(16,11,8,.95)); border:9px solid transparent; border-image:var(--steam-frame) 90 / 30px / 0 round; }
+:root[data-theme*="steam"] .ls-bfm-info { border-bottom:0; padding:12px 16px 8px !important; border-image-width:30px 30px 0; }
+:root[data-theme*="steam"] .ls-bfm-go { border-top:0; margin-bottom:22px; padding:4px 14px 12px !important; border-image-width:0 30px 30px; }
+:root[data-theme*="steam"] .ls-bfm-go button { padding:12px !important; }
+:root[data-theme*="steam"] header { border-bottom:4px solid transparent !important; border-image:linear-gradient(180deg, #1a0f08, var(--amber-hot) 24%, var(--amber) 42%, var(--amber-dim) 78%, #0d0805) 1 !important; background:linear-gradient(180deg, var(--steam-iron), var(--steam-iron2)) !important; }
+:root[data-theme*="steam"] footer { border-top:3px solid transparent !important; border-image:linear-gradient(180deg, #1a0f08, var(--amber) 34%, var(--amber-dim) 80%, #0d0805) 1 !important; background:linear-gradient(180deg, var(--steam-iron), var(--steam-iron2)) !important; }

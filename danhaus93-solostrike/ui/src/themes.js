@@ -700,20 +700,49 @@ export const THEMES = {
       flash: { ringRgb: [110,231,183], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] },
     },
   },
+  // Steampunk: copper, brass and lamplight. Its cards, digits, furnace and found-block
+  // scene are in components/steam and the end of global.css
+  steampunk: {
+    id: 'steampunk',
+    label: 'Steampunk',
+    description: 'Copper, brass and lamplight',
+    css: { '--bg-void': '#0c0907', '--bg-deep': '#120d0a', '--bg-surface': '#19130e', '--bg-raised': '#221a13', '--bg-elevated': '#2c2119', '--amber': '#E7A65A', '--amber-hot': '#FFD9A0', '--amber-dim': '#8A5A2B', '--btc-orange': '#F7931A', '--btc-orange-glow': 'rgba(247,147,26,0.45)', '--cyan': '#6FD3B8', '--red': '#F0624A', '--green': '#A5CF6B' },
+    bg: { bgBase: [0.035, 0.022, 0.014], blockBase: [0.16, 0.095, 0.05], blockPulse: [0.95, 0.52, 0.18], blockBevel: [0.22, 0.13, 0.07], topRadial: [0.12, 0.07, 0.03] },
+    lightning: { core: [1.0, 0.97, 0.9], glow: [1.0, 0.76, 0.42], bloom: [0.94, 0.45, 0.12] },
+    nonce: { bg: [0.030, 0.020, 0.013], dim: [0.15, 0.09, 0.045], mid: [0.95, 0.56, 0.20], dark: [0.42, 0.24, 0.10], light: [1.0, 0.86, 0.62] },
+    ticker: { bg: 'rgba(24, 17, 12, 0.88)', head: [255, 190, 110], trail: [160, 102, 50], gold: [255, 226, 176] },
+    constellation: { ownHalo: 'rgba(255,190,110,VAR)', peerCube: 'rgba(231,166,90,VAR)', peerHighlight: 'rgba(255,240,215,VAR)', connect: 'rgba(231,166,90,VAR)', connectHi: 'rgba(255,226,176,VAR)' },
+    globe: { ocean: 'rgb(18, 13, 10)', land: 'rgb(214,142,66)', landDeep: 'rgba(138,90,43,0.35)', polar: 'rgb(235, 210, 170)', cities: 'rgb(255, 226, 160)' },
+    constellationCube: { own: { top: [255,217,160], left: [231,166,90], right: [138,90,43], deep: [60,38,18] }, peer: { top: [240,170,90], left: [196,120,52], right: [118,70,30], deep: [58,34,16] }, flash: { ringRgb: [255,170,80], sparkInnerRgb: [255,236,200], idleRingRgb: [90,72,56] } },
+  },
+  // LoneStrike Cash's: the same machine hall in aged green copper
+  'cash-steam': {
+    id: 'cash-steam',
+    label: 'Steampunk',
+    description: 'Aged green copper',
+    css: { '--bg-void': '#050d0a', '--bg-deep': '#08140f', '--bg-surface': '#0c1c16', '--bg-raised': '#11261e', '--bg-elevated': '#173228', '--amber': '#5FD0A2', '--amber-hot': '#E3FFF2', '--amber-dim': '#2F7A5F', '--btc-orange': '#10B981', '--btc-orange-glow': 'rgba(16,185,129,0.45)', '--cyan': '#8FE3CB', '--red': '#FB7185', '--green': '#5FD0A2' },
+    bg: { bgBase: [0.012, 0.035, 0.026], blockBase: [0.05, 0.15, 0.11], blockPulse: [0.18, 0.72, 0.48], blockBevel: [0.07, 0.20, 0.15], topRadial: [0.03, 0.10, 0.07] },
+    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46] },
+    nonce: { bg: [0.012, 0.035, 0.026], dim: [0.05, 0.14, 0.10], mid: [0.30, 0.80, 0.60], dark: [0.10, 0.36, 0.26], light: [0.85, 1.0, 0.94] },
+    ticker: { bg: 'rgba(8, 24, 18, 0.88)', head: [140, 240, 200], trail: [52, 140, 104], gold: [220, 255, 240] },
+    constellation: { ownHalo: 'rgba(110,231,183,VAR)', peerCube: 'rgba(52,211,153,VAR)', peerHighlight: 'rgba(236,253,245,VAR)', connect: 'rgba(52,211,153,VAR)', connectHi: 'rgba(209,250,229,VAR)' },
+    globe: { ocean: 'rgb(6, 20, 15)', land: 'rgb(70,170,130)', landDeep: 'rgba(30,90,70,0.35)', polar: 'rgb(210, 240, 228)', cities: 'rgb(220, 255, 240)' },
+    constellationCube: { own: { top: [227,255,242], left: [95,208,162], right: [47,122,95], deep: [18,52,40] }, peer: { top: [110,220,175], left: [60,160,120], right: [34,98,74], deep: [16,48,36] }, flash: { ringRgb: [110,231,183], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] } },
+  },
   // 3.9.7: the Holidays theme's looks (holiday-themes.js), shown through Holidays
   ...HOLIDAY_THEMES,
 };
 
 // 3.9.7: Emerald is back, next to Sapphire (3.9.6), and Holidays changes its
 // look with the month (holidays.js).
-export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', HOLIDAYS_ID];
+export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk', HOLIDAYS_ID];
 export const DEFAULT_THEME_ID = 'classic';
 export const LS_THEME_KEY = 'ss_theme_v1';
 
 // The look a saved choice shows right now: Holidays is this month's holiday
 // look (or June's and August's surprise); any other choice is itself.
 export function activeThemeId(id, date = new Date()) {
-  if (IS_CASH) return 'cash';   // LoneStrike Cash has one look, so it is never mistaken for LoneStrike
+  if (IS_CASH) return id === 'steampunk' ? 'cash-steam' : 'cash';   // always green, so it is never mistaken for LoneStrike
   return id === HOLIDAYS_ID ? holidayFor(date).themeId : id;
 }
 
@@ -722,7 +751,7 @@ export function getThemeById(id) {
 }
 
 export function loadTheme() {
-  if (IS_CASH) return 'cash';
+  if (IS_CASH) { try { return localStorage.getItem(LS_THEME_KEY) === 'steampunk' ? 'steampunk' : 'cash'; } catch { return 'cash'; } }
   try {
     const v = localStorage.getItem(LS_THEME_KEY);
     if (v && (THEMES[v] || v === HOLIDAYS_ID)) return v;
@@ -733,7 +762,7 @@ export function loadTheme() {
 // 3.9.17: the look in use in this tab: a holiday's look being previewed
 // (Settings → Themes → Holidays · Preview), or the saved choice
 export function shownThemeId() {
-  if (IS_CASH) return 'cash';
+  if (IS_CASH) return loadTheme();
   return loadHolidayPreview() || loadTheme();
 }
 

@@ -2,6 +2,9 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMe
 import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { usePool } from './hooks/usePool.js';
+import Nixie from './components/steam/Nixie.jsx';
+import Furnace from './components/steam/Furnace.jsx';
+import SteamFound from './components/steam/SteamFound.jsx';
 import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtBtc, fmtFiat, CURRENCIES, blockTimeAgo } from './utils.js';
 import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metrics.js';
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
@@ -99,6 +102,7 @@ function _ssAmberRgb() {
 
 // v1.11.48: read current theme id from data-theme attribute for selecting
 // the matching pre-baked pulse-map-{themeId}.png in Performance Mode.
+const isSteam = () => /steam/.test(document.documentElement.getAttribute('data-theme') || '');
 function _ssCurrentThemeId() {
   try {
     return (document.documentElement.getAttribute('data-theme')) || 'classic';
@@ -2904,12 +2908,12 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
             unit (p1) stays solid amber-dim because units look better not
             metallic. text-shadow doesn't apply to clipped text so glow
             comes from filter:drop-shadow on the wrapper. */}
-        <span style={{
+        {isSteam() ? <span style={{display:'block', marginTop:8}}><Nixie text={p0} height={72} tone={IS_CASH ? 'cash' : 'btc'}/></span> : <span style={{
           background:'linear-gradient(180deg, var(--amber-hot) 0%, var(--amber) 50%, var(--amber-dim) 100%)',
           WebkitBackgroundClip:'text', backgroundClip:'text',
           WebkitTextFillColor:'transparent',
           filter:'drop-shadow(0 0 30px rgba(var(--amber-rgb),0.35))',
-        }}>{p0}</span>
+        }}>{p0}</span>}
         <span style={{ fontSize: compact ? '0.85rem' : '1rem', color:'var(--amber-dim)', marginLeft:4 }}>{p1}</span>
         <HashrateTrend history={history} current={current}/>
       </div>
@@ -2970,7 +2974,7 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
     // 3.9.22: and it shrinks to fit the slot first (fit.k above)
     <div ref={cardRef} data-fit-scale={hasStrike ? fit.k : undefined} style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', ...(strike ? { minHeight:'100%' } : { height:'100%' })}} className="fade-in ss-card-chrome">
       {hasStrike ? fitBox(topRef, fit.top, inner) : inner}
-      <CardTree on={tree}/>
+      {isSteam() && !strike ? <div className="ls-bay" style={{flex:'1 1 0', minHeight:0, marginTop:8, position:'relative'}}><Furnace level={peak > 0 ? current / peak : 0}/></div> : <CardTree on={tree}/>}
       {hasStrike && fitBox(lowRef, fit.low, <ClosestStrike {...strike}/>)}
     </div>
   );
@@ -5588,8 +5592,10 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
         }}
       >✕</div>
 
+      {isSteam() && <SteamFound/>}
+      {isSteam() && <div className="ls-bfm-head">{'BLOCK FOUND'}</div>}
       <div ref={containerRef} style={{
-        flex: 1, minHeight: 0, position: 'relative',
+        flex: 1, minHeight: 0, position: 'relative', opacity: isSteam() ? 0 : 1,
         // v1.11.51: Paper Light + lightning gets a gray-blue bg so WebGL
         // additive-blend bolts brighten visibly (white-on-white is invisible).
         // v1.11.52: darkened from #C9D4E2 → #8FB1D1 for crisper bolts.
@@ -5623,7 +5629,7 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
         margin: '0 24px',
       }} />
 
-      <div style={{ padding: '20px 24px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="ls-bfm-info" style={{ padding: '20px 24px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ fontFamily: 'var(--fd)', fontSize: 10, letterSpacing: '0.18em', color: 'var(--text-2)', textTransform: 'uppercase' }}>
           Block Height
         </div>
@@ -5642,7 +5648,7 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
         </div>
       </div>
 
-      <div style={{ padding: '0 24px 28px' }}>
+      <div className="ls-bfm-go" style={{ padding: '0 24px 28px' }}>
         <button
           onClick={handleDismiss}
           style={{
