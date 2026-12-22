@@ -1471,7 +1471,7 @@ body.ss-in-iframe .ss-app-header {
   --text-1:#F3E3CC;--text-2:#C4A47F;--text-3:#8C6F50;
   --border:rgba(231,166,90,0.20);--border-hot:rgba(231,166,90,0.45);
   --chart1:#FF9A3C;--chart2:#7FE3C8;--glow-a:0 0 24px rgba(255,140,50,0.28);
-  --steam-frame:url(/steam/frame.webp?v=00a42017);--steam-iron:#1a130e;--steam-iron2:#100b08;
+  --steam-frame:url(/steam/frame.webp?v=00a42017);--steam-gears:url(/steam/gears.webp?v=8715fbb1);--steam-iron:#1a130e;--steam-iron2:#100b08;
 }
 :root[data-theme="cash-steam"] {
   --bg-void:#050d0a;--bg-deep:#08140f;--bg-surface:#0c1c16;--bg-raised:#11261e;--bg-elevated:#173228;
@@ -1481,14 +1481,14 @@ body.ss-in-iframe .ss-app-header {
   --text-1:#E9FBF3;--text-2:#92C6B0;--text-3:#4D8A72;
   --border:rgba(95,208,162,0.20);--border-hot:rgba(95,208,162,0.45);
   --chart1:#5FD0A2;--chart2:#FCD34D;--glow-a:0 0 24px rgba(52,211,153,0.28);--gold:#FCD34D;--gold-rgb:252,211,77;
-  --steam-frame:url(/steam/frame-cash.webp?v=5a8b1890);--steam-iron:#0e1c17;--steam-iron2:#07100d;
+  --steam-frame:url(/steam/frame-cash.webp?v=5a8b1890);--steam-gears:url(/steam/gears-cash.webp?v=271d11e0);--steam-iron:#0e1c17;--steam-iron2:#07100d;
 }
 :root[data-theme*="steam"] #ss-animated-bg { display:none; }
 :root[data-theme*="steam"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:url(/steam/wall.webp?v=d4c2e60e) center 34% / cover no-repeat, var(--bg-void); }
 :root[data-theme="cash-steam"] body::before { background-image:url(/steam/wall-cash.webp?v=8f409358); }
 :root[data-theme*="steam"] .ss-card-chrome, :root[data-theme*="steam"] .ssdesk .panel {
   border:9px solid transparent !important; border-image:var(--steam-frame) 90 / 30px / 0 round !important; border-radius:6px !important;
-  background:radial-gradient(ellipse 90% 60% at 50% 0%, rgba(var(--amber-rgb),.09), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) 88%, transparent), color-mix(in srgb, var(--steam-iron2) 93%, transparent)), url(/steam/iron.webp?v=c4f0ad90) !important;
+  background:var(--steam-gears) right 0 bottom 0 / min(88%, 340px) auto no-repeat, radial-gradient(ellipse 90% 60% at 50% 0%, rgba(var(--amber-rgb),.09), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) 88%, transparent), color-mix(in srgb, var(--steam-iron2) 93%, transparent)), url(/steam/iron.webp?v=c4f0ad90) !important;
   box-shadow:0 12px 30px rgba(0,0,0,.7), inset 0 0 34px rgba(0,0,0,.65) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
 }
 :root[data-theme*="steam"] .ss-card-chrome { padding:.9rem .85rem !important; }
@@ -1509,10 +1509,16 @@ body.ss-in-iframe .ss-app-header {
   background:linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) 95%, transparent), color-mix(in srgb, var(--steam-iron2) 97%, transparent)), url(/steam/iron.webp?v=c4f0ad90) !important;
   box-shadow:0 20px 60px rgba(0,0,0,.85) !important;
 }
+/* the gauge's needle: it swings up to its value, then trembles a little, as with steam behind it */
+.ls-needle { transition:transform 1.3s cubic-bezier(.3,1.45,.5,1); animation:lsNeedleIn 1.5s cubic-bezier(.3,1.35,.5,1); }
+.ls-needle-live { animation:lsNeedle 2.8s ease-in-out infinite; }
+@keyframes lsNeedleIn { from { transform:rotate(-132deg) } }
+@keyframes lsNeedle { 0%,100% { transform:rotate(-.5deg) } 30% { transform:rotate(.7deg) } 55% { transform:rotate(-.2deg) } 78% { transform:rotate(.45deg) } }
 :root[data-theme*="steam"] .ls-bfm-head { position:absolute; left:0; right:0; top:12.5%; z-index:3; text-align:center; font-family:var(--fd); font-weight:700; font-size:min(10.2vw,64px); letter-spacing:.09em; color:#FFE3BD;
   background:linear-gradient(180deg,#FFF3DE 8%,#FFC98A 46%,#D9822F 54%,#FFC07A 92%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(0 2px 0 #2a1408) drop-shadow(0 0 16px rgba(255,140,40,.6)); animation:lsBfmHead .6s 1.05s both cubic-bezier(.2,1.5,.4,1); }
 @keyframes lsBfmHead { from { opacity:0; transform:scale(1.5) } to { opacity:1; transform:none } }
-:root[data-theme*="steam"] .ls-bfm-info, :root[data-theme*="steam"] .ls-bfm-go { position:relative; z-index:3; margin:0 14px; background:linear-gradient(180deg, rgba(26,19,14,.93), rgba(16,11,8,.95)); border:9px solid transparent; border-image:var(--steam-frame) 90 / 30px / 0 round; }
+:root[data-theme*="steam"] .ls-bfm-info, :root[data-theme*="steam"] .ls-bfm-go { position:relative; z-index:3; margin:0 auto; width:min(560px, calc(100% - 28px)); box-sizing:border-box; background:linear-gradient(180deg, rgba(26,19,14,.93), rgba(16,11,8,.95)); border:9px solid transparent; border-image:var(--steam-frame) 90 / 30px / 0 round; }
+:root[data-theme*="steam"] .lscc-meta { border:9px solid transparent; border-image:var(--steam-frame) 90 / 30px / 0 round; background:linear-gradient(180deg, rgba(14,28,23,.94), rgba(7,16,13,.96)); }
 :root[data-theme*="steam"] .ls-bfm-info { border-bottom:0; padding:12px 16px 8px !important; border-image-width:30px 30px 0; }
 :root[data-theme*="steam"] .ls-bfm-go { border-top:0; margin-bottom:22px; padding:4px 14px 12px !important; border-image-width:0 30px 30px; }
 :root[data-theme*="steam"] .ls-bfm-go button { padding:12px !important; }

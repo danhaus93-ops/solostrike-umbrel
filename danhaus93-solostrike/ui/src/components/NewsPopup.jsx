@@ -10,6 +10,7 @@
 // button that turns on Pulse broadcasting, as Settings → Pulse does. `pulse`
 // says where this pool stands: { on, canJoin, blocked }.
 import React, { useState } from 'react';
+import { emo } from './steam/Icon.jsx';
 
 function JoinPulse({ pulse, onAction, label, tt }) {
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,7 @@ function JoinPulse({ pulse, onAction, label, tt }) {
       <button type="button" data-ls-news-action="join-pulse" onClick={go} disabled={busy}
         style={{...box, cursor: busy ? 'default' : 'pointer', color:'var(--amber)', background:'color-mix(in srgb, var(--amber) 12%, transparent)',
           border:'1px solid var(--amber)'}}>
-        📡 {busy ? tt('Joining…') : tt(label || 'Join Pulse')}
+        {emo('📡')} {busy ? tt('Joining…') : tt(label || 'Join Pulse')}
       </button>
       {err && (
         <p style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--red)', margin:'-0.35rem 0 0.7rem'}}>
@@ -73,7 +74,7 @@ export default function NewsPopup({ items, onClose, tt = (x) => x, pulse = null,
         {items.map((n, i) => (
           <section key={n.id} data-ls-news-item={n.id} style={i ? {marginTop:'1.1rem', paddingTop:'1.1rem', borderTop:'1px solid var(--border)'} : undefined}>
             <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.22em', textTransform:'uppercase',
-              color:'var(--amber)', marginBottom:'0.55rem'}}>📣 {tt(n.tag || 'News')}</div>
+              color:'var(--amber)', marginBottom:'0.55rem'}}>{emo('📣')} {tt(n.tag || 'News')}</div>
             <h2 id={i === 0 ? 'ls-news-title' : undefined} style={{fontFamily:'var(--fd)', fontSize:'1.08rem', fontWeight:700,
               letterSpacing:'0.03em', color:'var(--text-1)', margin:'0 0 0.65rem', lineHeight:1.3}}>{n.title}</h2>
             {(n.lines || []).map((l, j) => (

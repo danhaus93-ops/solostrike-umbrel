@@ -3,7 +3,11 @@
 // cracks open in its top, and bills geyser out of it and tip over the rim,
 // over "BLOCK FOUND" with the block's height, solve difficulty and protocol.
 // It stays up for screenshots until tapped (or a minute passes).
+// In the Steampunk theme it happens in the painted machine hall instead: the B is struck
+// on its green medal, and the pipes on both sides blow the bills up.
 import React, { useEffect, useRef, useState } from 'react';
+import SteamFound, { headSize, place } from './steam/SteamFound.jsx';
+import { isSteam } from './steam/calm.js';
 import { fmtDiff } from '../utils.js';
 
 // The Cash mark (the same path as /cash-mark.svg), drawn on each bill
@@ -11,7 +15,7 @@ const MARK_D = 'M945 1409H972Q1230 1409 1362.5 1319.5Q1495 1230 1495 1055Q1495 9
 
 const CSS = `
 .lscc{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;background:rgba(4,20,15,.88);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-.lscc canvas{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.lscc .lscc-bills{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
 .lscc-flash{position:absolute;inset:0;background:rgba(52,211,153,0);z-index:1}
 .lscc-wrap{position:relative;z-index:2;text-align:center;pointer-events:none}
 .lscc-dismiss{position:absolute;bottom:34px;left:0;right:0;text-align:center;font-size:11px;color:var(--text-2);z-index:5;letter-spacing:.1em;text-transform:uppercase;opacity:0;transition:opacity .6s;font-family:var(--fm)}
@@ -48,6 +52,12 @@ const CSS = `
 @keyframes lsccswing{0%{opacity:0;transform:translate(96px,-230px) rotate(112deg)}22%{opacity:1}100%{opacity:1;transform:translate(-2px,-138px) rotate(-18deg)}}
 .lscc.struck .lscc-pick{animation:lsccrec .8s .02s ease-out forwards}
 @keyframes lsccrec{0%{opacity:1;transform:translate(-2px,-138px) rotate(-18deg)}30%{transform:translate(30px,-176px) rotate(40deg)}100%{opacity:0;transform:translate(86px,-224px) rotate(96deg)}}
+/* Steampunk: the hall fills the screen, words above the machine, numbers on a plate below */
+.lscc.steam{background:#07100d;-webkit-backdrop-filter:none;backdrop-filter:none}
+.lscc.steam .lscc-wrap{position:absolute;inset:0;z-index:3}
+.lscc.steam .lscc-kick{position:absolute;left:0;right:0;top:9%;color:#9FF0CF;text-shadow:0 1px 3px #000}
+.lscc.steam .lscc-head{position:absolute;left:0;right:0;top:11.8%;margin:0;font-family:var(--fd);font-size:min(10.2vw,64px);font-weight:700;letter-spacing:.09em;text-shadow:none;background:linear-gradient(180deg,#F2FFF9 8%,#A8F5D5 46%,#2FB98A 54%,#9BEFCB 92%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #04140e) drop-shadow(0 0 16px rgba(52,211,153,.55))}
+.lscc.steam .lscc-meta{position:absolute;left:0;right:0;bottom:70px;margin:0 auto;width:max-content;max-width:calc(100vw - 28px);box-sizing:border-box;padding:12px 18px}
 @media (prefers-reduced-motion: reduce){.lscc *{animation-duration:.01s !important;animation-iteration-count:1 !important;transition:none !important}}
 `;
 
@@ -62,6 +72,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
   const flashRef = useRef(null);
   const cubeTopRef = useRef(null);
   const [struck, setStruck] = useState(false);
+  const [steam] = useState(isSteam);
 
   const sv2 = block && (block.protocol === 'sv2' || block.worker === 'SV2');
   const proto = sv2 ? 'SV2' : 'SV1';
@@ -73,7 +84,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
     if (!ctx) return undefined;
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mark = typeof window.Path2D === 'function' ? new window.Path2D(MARK_D) : null;
-    let bills = [], raf = 0, last = 0, emit = 0, storm = false, hx = 0, hy = 0;
+    let bills = [], raf = 0, last = 0, emit = 0, storm = false, hx = 0, hy = 0, lean = 0;
     const timers = [];
 
     const size = () => {
@@ -81,7 +92,12 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       cv.width = window.innerWidth * dpr; cv.height = window.innerHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
+    let side = 0;
     const locate = () => {
+      if (steam) {   // one pipe, then the other, each leaning a little toward the middle
+        const { at } = place(window.innerWidth, window.innerHeight); side = 1 - side;
+        [hx, hy] = side ? at(178, 905) : at(606, 885); lean = side ? 0.2 : -0.2; return;
+      }
       const tf = cubeTopRef.current; if (!tf) return;
       const r = tf.getBoundingClientRect();
       hx = r.left + r.width * 0.52; hy = r.top + r.height * 0.42;
@@ -91,7 +107,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       sway: Math.random() * 6, life: 1 });
     const geyser = (n, power, spread) => {
       for (let i = 0; i < n; i++) {
-        const a = -Math.PI / 2 + (Math.random() - 0.5) * spread;
+        const a = -Math.PI / 2 + lean + (Math.random() - 0.5) * spread;
         const sp = power * (0.55 + Math.random() * 0.8);
         bills.push(bill(hx + (Math.random() - 0.5) * 16, hy, Math.cos(a) * sp, Math.sin(a) * sp));
       }
@@ -135,7 +151,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
         drawBill(b);
       }
       bills = bills.filter((b) => b.life > 0 && b.y < H + 60);
-      if (storm) { emit += dt; if (emit > 34) { emit = 0; locate(); geyser(4, 12, 0.5); if (Math.random() < 0.5) spill(1); } }
+      if (storm) { emit += dt; if (emit > 34) { emit = 0; locate(); geyser(4, 12, 0.5); if (!steam && Math.random() < 0.5) spill(1); } }
       raf = requestAnimationFrame(frame);
     };
     const impact = () => {
@@ -147,32 +163,34 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       }
       locate();
       if (reduce) { geyser(18, 9, 0.5); return; }   // a short burst, no storm
-      geyser(70, 15, 0.55); spill(6); storm = true;
+      if (steam) { geyser(36, 15, 0.55); locate(); geyser(36, 15, 0.55); } else { geyser(70, 15, 0.55); spill(6); }
+      storm = true;
       timers.push(setTimeout(() => { storm = false; }, 2300));
     };
 
     size();
     window.addEventListener('resize', size);
     raf = requestAnimationFrame(frame);
-    timers.push(setTimeout(impact, reduce ? 60 : 620));
+    timers.push(setTimeout(impact, reduce ? 60 : steam ? 900 : 620));
     timers.push(setTimeout(() => onDismiss && onDismiss(), 60000));   // stays up for screenshots; closes on unattended screens
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', size);
       timers.forEach(clearTimeout);
     };
-  }, [onDismiss]);
+  }, [onDismiss, steam]);
 
   return (
-    <div ref={rootRef} className={'lscc' + (struck ? ' struck' : '')} onClick={() => onDismiss && onDismiss()}
+    <div ref={rootRef} className={'lscc' + (steam ? ' steam' : '') + (struck ? ' struck' : '')} onClick={() => onDismiss && onDismiss()}
       role="dialog" aria-label={tt('Block found')}>
       <style>{CSS}</style>
-      <canvas ref={canvasRef}/>
+      {steam && <SteamFound cash/>}
+      <canvas ref={canvasRef} className="lscc-bills"/>
       <div ref={flashRef} className="lscc-flash"/>
       <div className="lscc-wrap">
         <div className="lscc-kick">{sv2 ? 'Stratum V2' : 'Stratum V1'} · solo</div>
-        <div className="lscc-head">BLOCK FOUND</div>
-        <div className="lscc-scene">
+        <div className="lscc-head" style={{ fontSize: headSize(tt('BLOCK FOUND'), steam ? 10.2 : 13) }}>{tt('BLOCK FOUND')}</div>
+        {!steam && <div className="lscc-scene">
           <div className="lscc-glow"/>
           <div className="lscc-stage"><div className="lscc-cube">
             <div ref={cubeTopRef} className="lscc-face lscc-top">
@@ -190,7 +208,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
             <div className="lscc-face lscc-bot"/>
           </div></div>
           <div className="lscc-pick" aria-hidden="true">{'\u26CF\uFE0F'}</div>
-        </div>
+        </div>}
         <div className="lscc-meta">
           height <b>{block && block.height != null ? Number(block.height).toLocaleString() : '—'}</b>
           {'\u00a0\u00b7\u00a0 '}solve diff <b>{solve ? fmtDiff(solve) : '—'}</b>

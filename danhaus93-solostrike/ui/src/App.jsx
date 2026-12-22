@@ -4,7 +4,11 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'rec
 import { usePool } from './hooks/usePool.js';
 import Nixie from './components/steam/Nixie.jsx';
 import Furnace from './components/steam/Furnace.jsx';
-import SteamFound from './components/steam/SteamFound.jsx';
+import SteamFound, { headSize } from './components/steam/SteamFound.jsx';
+import { isSteam } from './components/steam/calm.js';
+import { Icon, Medal, Prize, emo } from './components/steam/Icon.jsx';
+import NodeEngine from './components/steam/NodeEngine.jsx';
+import Gauge, { RetargetGauge } from './components/steam/Gauge.jsx';
 import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtBtc, fmtFiat, CURRENCIES, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
 import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metrics.js';
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
@@ -102,7 +106,6 @@ function _ssAmberRgb() {
 
 // v1.11.48: read current theme id from data-theme attribute for selecting
 // the matching pre-baked pulse-map-{themeId}.png in Performance Mode.
-const isSteam = () => /steam/.test(document.documentElement.getAttribute('data-theme') || '');
 function _ssCurrentThemeId() {
   try {
     return (document.documentElement.getAttribute('data-theme')) || 'classic';
@@ -1591,12 +1594,12 @@ function Header({ connected, status, onSettings, privateMode, minimalMode, perfo
             <span style={{ fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em', textTransform:'uppercase', color:st.c, textShadow:`0 0 6px ${st.c}`, animation:'pulse 2s ease-in-out infinite', willChange:'opacity', flexShrink:0 }}>{st.t}</span>
             <ZmqBadge zmq={zmq}/>
             {privateMode && (
-              <span title="Private Mode" style={{ display:'inline-flex', alignItems:'center', gap:3, color:'var(--cyan)', fontFamily:'var(--fd)', fontSize:'0.54rem', letterSpacing:'0.12em', textTransform:'uppercase', textShadow:'0 0 6px rgba(0,255,209,0.4)', animation:'pulse 3s ease-in-out infinite', willChange:'opacity', flexShrink:0, marginLeft:4 }}>🔒</span>
+              <span title="Private Mode" style={{ display:'inline-flex', alignItems:'center', gap:3, color:'var(--cyan)', fontFamily:'var(--fd)', fontSize:'0.54rem', letterSpacing:'0.12em', textTransform:'uppercase', textShadow:'0 0 6px rgba(0,255,209,0.4)', animation:'pulse 3s ease-in-out infinite', willChange:'opacity', flexShrink:0, marginLeft:4 }}>{emo('🔒')}</span>
             )}
             {/* Strikes counter — total blocks found by this install */}
             {blocksFound != null && (
               <span key={strikesPulseKey} className={strikesPulseKey > 0 ? 'ss-strikes-celebrate' : ''} title="Total blocks struck" style={{ display:'inline-flex', alignItems:'center', gap:3, fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color: blocksFound > 0 ? 'var(--amber)' : 'var(--text-2)', textShadow: blocksFound > 0 ? '0 0 6px rgba(var(--amber-rgb),0.5)' : 'none', flexShrink:0, marginLeft:4 }}>
-                STRIKES <span style={{fontWeight:700}}>{blocksFound}</span>{blocksFound > 0 && <span>⚡</span>}
+                STRIKES <span style={{fontWeight:700}}>{blocksFound}</span>{blocksFound > 0 && <span>{emo('⚡')}</span>}
               </span>
             )}
             {/* RETARGET moved to ticker in v1.11.46 (id: 'retarget_pct') */}
@@ -2769,7 +2772,8 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           {reset}
         </div>
       )}
-      <div style={{ position: 'relative', width: 168, height: 168, margin: '0.6rem auto 0' }}>
+      {isSteam() ? <div style={{ margin: '0.5rem auto 0' }}><Gauge cash v={ok ? best / netDiff : 0} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} good={[.9, 1]} big={fmtDiffShort(best)} small={`${p0}${pctText}${p1}`} label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`} size={bare ? 160 : 186}/>
+        <div data-closest-by="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.6rem', color: 'var(--text-2)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div></div> : <div style={{ position: 'relative', width: 168, height: 168, margin: '0.6rem auto 0' }}>
         <svg viewBox="0 0 168 168" width="168" height="168" role="img"
           aria-label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`}>
           <defs>
@@ -2797,7 +2801,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
             {when && <div data-closest-when="">{when}</div>}
           </div>
         </div>
-      </div>
+      </div>}
       <div data-closest-net="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', marginTop: '0.55rem' }}>
         {n0}<b style={{ color: '#FCD34D', fontWeight: 600 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}
       </div>
@@ -3152,7 +3156,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, tt = (x) =
                   )}
                   {(w.bestever||0) > (w.bestshare||0) && (
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',whiteSpace:'nowrap',opacity:0.85,lineHeight:1.2}}>
-                      🏆 {fmtDiff(w.bestever)}
+                      {emo('🏆')} {fmtDiff(w.bestever)}
                     </span>
                   )}
                   {(() => {
@@ -3323,7 +3327,7 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
       <div style={{height:1,background:'var(--border)',margin:'0.7rem 0',flexShrink:0}}/>
       {blockReward && (
         <div style={{...statRow, background:'var(--bg-deep)', borderColor:'rgba(var(--amber-rgb),0.25)'}}>
-          <span style={{...label, color:'var(--amber)'}}>🏆 {tt('Next Block Prize')}</span>
+          <span style={{...label, color:'var(--amber)', ...(isSteam() ? {display:'flex', alignItems:'center', gap:10} : null)}}>{isSteam() ? <Prize size={62}/> : '🏆'} {tt('Next Block Prize')}</span>
           <span style={{fontFamily:'var(--fd)',fontSize:'1.2rem',fontWeight:700,color:'var(--amber)',textShadow:'0 0 12px rgba(var(--amber-rgb),0.4)',textAlign:'right'}}>
             {fmtBtc(blockReward.totalBtc, 3)}
             {rewardUsd!=null && <div style={{fontFamily:'var(--fm)',fontSize:'0.75rem',color:'var(--green)',fontWeight:600,marginTop:2,textShadow:'0 0 8px rgba(57,255,106,0.2)'}}>{fmtFiat(rewardUsd, currency)}</div>}
@@ -3355,7 +3359,9 @@ function NetworkStats({ network, blockReward, mempool, prices, currency, private
 }
 
 // ── Bitcoin Node panel ────────────────────────────────────────────────────────
-function BitcoinNodePanel({ nodeInfo, tt = (x) => x }) {
+// Steampunk: a picture on each of the settings' tabs
+const TAB_ICON = { main:'safe', pool:'bag', display:'bulb', language:'globe', privacy:'lock', pulse:'dish', hunt:'trophy', themes:'chest', aliases:'key', webhooks:'bell', debug:'bolt' };
+function BitcoinNodePanel({ nodeInfo, sync = null, zmq = null, tt = (x) => x }) {
   const ni = nodeInfo || {};
   const client = parseClient(ni.subversion);
   const connected = ni.connected;
@@ -3388,7 +3394,7 @@ function BitcoinNodePanel({ nodeInfo, tt = (x) => x }) {
       <div style={statRow}><span style={label}>{tt('Relay Fee')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{relayStr}</span></div>
       <div style={statRow}><span style={label}>{tt('Mempool TXs')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(ni.mempoolCount || 0)}</span></div>
       <div style={statRow}><span style={label}>{tt('Mempool Size')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--cyan)'}}>{fmtBytes(ni.mempoolBytes || 0)}</span></div>
-      <div style={{flex:1,minHeight:0}}/>
+      {isSteam() ? <NodeEngine connected={!!connected} sync={sync} zmq={zmq} tt={tt}/> : <div style={{flex:1,minHeight:0}}/>}
     </div>
   );
 }
@@ -4398,6 +4404,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
           {/* Row 1: label + BTC value (left) · fiat (right) */}
           <div style={{display:'flex', alignItems:'baseline', justifyContent:'space-between', gap:10}}>
             <div style={{display:'flex', alignItems:'baseline', gap:8, flex:1, minWidth:0}}>
+              {isSteam() && <Icon k={IS_CASH ? 'cash' : 'ore'} size={28} style={{alignSelf:'center', margin:'-7px -2px -7px -4px'}}/>}
               <span style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.13em', textTransform:'uppercase', color:'var(--text-2)', whiteSpace:'nowrap'}}>
                 {tt('Block Reward')}
               </span>
@@ -4448,7 +4455,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
         {!IS_CASH && (feeFast || feeMid || feeLow) && (
           <div style={{display:'flex', gap:6, flexShrink:0}}>
             <div style={{flex:1, background:'transparent', border:'1px solid transparent', padding:'0.4rem 0.35rem', textAlign:'center'}}>
-              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--green)', textTransform:'uppercase'}}>⚡ {tt('Fast')}</div>
+              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--green)', textTransform:'uppercase'}}>{emo('⚡')} {tt('Fast')}</div>
               <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', color:'var(--text-1)', fontWeight:700, marginTop:3}}>
                 {feeFast != null ? feeFast : '—'}
               </div>
@@ -5610,7 +5617,7 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss, tt = (x
       >✕</div>
 
       {isSteam() && <SteamFound/>}
-      {isSteam() && <div className="ls-bfm-head">{'BLOCK FOUND'}</div>}
+      {isSteam() && <div className="ls-bfm-head" style={{ fontSize: headSize(tt('BLOCK FOUND'), 10.2) }}>{tt('BLOCK FOUND')}</div>}
       <div ref={containerRef} style={{
         flex: 1, minHeight: 0, position: 'relative', opacity: isSteam() ? 0 : 1,
         // v1.11.51: Paper Light + lightning gets a gray-blue bg so WebGL
@@ -7182,12 +7189,12 @@ function LuckGauge({ luck, tt = (x) => x }) {
   return (
     <div style={{...card, display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Hot Streak')}</div>
-      <div style={{position:'relative', height:22, background:'var(--bg-deep)', border:'1px solid var(--border)', overflow:'hidden', marginBottom:8, flexShrink:0}}>
+      {isSteam() ? <div style={{padding:'6px 0 14px', flexShrink:0}}><Gauge cash={IS_CASH} v={pct / 100} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} warm={[.85, 1]} big={`${pct.toFixed(1)}%`} small={tt('{p} to next').replace('{p}', '').trim()} label={tt('{p} to next').replace('{p}', pct.toFixed(1) + '%')} size={216}/></div> : <div style={{position:'relative', height:22, background:'var(--bg-deep)', border:'1px solid var(--border)', overflow:'hidden', marginBottom:8, flexShrink:0}}>
         <div style={{ height:'100%', width:`${pct}%`, background:'linear-gradient(90deg, var(--amber-glow, rgba(var(--amber-rgb),0.4)) 0%, var(--amber) 100%)', boxShadow:'0 0 8px rgba(var(--amber-rgb),0.4)', transition:'width 0.4s ease' }}/>
         <div style={{position:'absolute', inset:0, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'var(--fd)', fontSize:'0.72rem', letterSpacing:'0.1em', color:'#000', fontWeight:700, mixBlendMode:'screen'}}>
           {tt('{p} to next').replace('{p}', pct.toFixed(1) + '%')}
         </div>
-      </div>
+      </div>}
       <div style={statRow}>
         <span style={label}>{tt('Expected')}</span>
         <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{(luck.blocksExpected||0).toFixed(2)}</span>
@@ -7221,10 +7228,12 @@ function RetargetPanel({ retarget, tt = (x) => x }) {
       <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Difficulty Retarget')}</div>
       <div style={{display:'flex',flexDirection:'column',gap:'0.5rem'}}>
         <div style={{textAlign:'center',padding:'0.25rem 0'}}>
+          {isSteam() ? <div style={{padding:'2px 0 8px'}}><RetargetGauge change={difficultyChange} size={216} tt={tt}/></div> : <>
           <div style={{fontFamily:'var(--fd)',fontSize:'2rem',fontWeight:700,color:changeColor,textShadow:`0 0 14px ${changeColor}50`,lineHeight:1}}>
             {difficultyChange>=0?'+':''}{difficultyChange.toFixed(2)}%
           </div>
           <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.15em',textTransform:'uppercase',color:'var(--text-2)',marginTop:4}}>{tt('estimated change')}</div>
+          </>}
           {/* iter26: previous epoch comparison */}
           {prevDifficultyChange != null && (
             <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-2)', marginTop:6}}>
@@ -7581,13 +7590,13 @@ function BestShareLeaderboard({ tt = (x) => x, workers, poolBest, aliases }) {
             return (
               <div key={w.name} style={{padding:'0.55rem 0.7rem',background:'transparent',border:`1px solid ${i===0?'rgba(var(--amber-rgb),0.3)':'var(--border)'}`,opacity:on?1:0.55, minWidth:0, overflow:'hidden'}}>
                 <div style={{display:'flex',alignItems:'center',gap:'0.5rem',marginBottom:3}}>
-                  <span style={{fontFamily:'var(--fd)',fontSize:'0.78rem',fontWeight:700,color:i===0?'var(--amber)':'var(--text-2)',minWidth:22, flexShrink:0}}>#{i+1}</span>
+                  {isSteam() && i < 3 ? <span style={{margin:'-6px 0 -20px', flexShrink:0}}><Medal place={i+1} size={48}/></span> : <span style={{fontFamily:'var(--fd)',fontSize:'0.78rem',fontWeight:700,color:i===0?'var(--amber)':'var(--text-2)',minWidth:isSteam()?32:22, flexShrink:0, textAlign:isSteam()?'center':undefined}}>#{i+1}</span>}
                   <div style={{flex:1,minWidth:0,fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={w.name}>{displayName(w.name, aliases)}</div>
                   <span style={{fontFamily:'var(--fd)',fontSize:'0.92rem',fontWeight:700,color:i===0?'var(--amber)':'var(--cyan)', flexShrink:0}}>{fmtDiff(w.bestshare || 0)}</span>
                   <button onClick={(e)=>{ e.stopPropagation(); resetBestDiff(w.name); }} title="Reset this miner's best difficulty"
                     style={{background:'none',border:'1px solid var(--border-hot)',color:'var(--text-3)',fontSize:'0.72rem',lineHeight:1,padding:'2px 6px',borderRadius:3,cursor:'pointer',flexShrink:0,marginLeft:2}}>⟲</button>
                 </div>
-                <div style={{display:'flex',alignItems:'center',gap:'0.5rem',paddingLeft:27,fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)'}}>
+                <div style={{display:'flex',alignItems:'center',gap:'0.5rem',paddingLeft:isSteam()?40:27,fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)'}}>
                   <div title={w.health||'unknown'} style={{width:6,height:6,borderRadius:'50%',background:on?healthC:'var(--text-3)',boxShadow:on?`0 0 4px ${healthC}`:'none',flexShrink:0}}/>
                   {minerLabel(w) && <><span style={{color:'var(--text-3)',letterSpacing:'0.05em',textTransform:'uppercase',fontSize:'0.58rem'}}>{minerLabel(w)}</span><span style={{color:'var(--text-3)'}}>·</span></>}
                   <span style={{color: on?'var(--amber)':'var(--text-3)'}}>{on ? fmtHr(w.hashrate) : 'offline'}</span>
@@ -7681,7 +7690,7 @@ function BlockFeed({ tt = (x) => x, blocks, issues, aliases, blockAlert, compact
             const hot = blockAlert && newestFound && r.key === newestFound.key;
             return (
               <div key={r.key} className="ls-block-found" style={{display:'flex',alignItems:'center',gap:'0.75rem',padding: compact ? '0.5rem 0.75rem' : '0.7rem 1rem',background:'var(--bg-raised)',border:`1px solid ${hot?'var(--green)':'rgba(57,255,106,0.15)'}`,animation:hot?'blockBoom 0.6s ease':'none', minWidth:0}}>
-                <span style={{fontSize:16, flexShrink:0}}>💎</span>
+                <span style={{fontSize:16, flexShrink:0}}>{emo('💎', 34)}</span>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontFamily:'var(--fd)',fontSize: compact ? '0.78rem' : '0.88rem',fontWeight:600,color:'var(--green)'}}>#{fmtNum(b.height)}{b.finder && <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',fontWeight:400,color:'var(--text-2)',marginLeft:6}}>{displayName(b.finder, aliases)}</span>}</div>
                   <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{linkableHash(b.hash) ? `${b.hash.slice(0,24)}…` : tt('hash unknown')}</div>
@@ -7713,11 +7722,11 @@ function RecentBlocksPanel({ tt = (x) => x, netBlocks, privateMode }) {
   if (!list.length) {
     return (
       <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-        <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>{tt('▸ The Ledger — Solo Winners ⚡')}</div>
+        <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>{emo(tt('▸ The Ledger — Solo Winners ⚡'))}</div>
         <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',padding:'1rem'}}>
           <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',textAlign:'center',lineHeight:1.6,maxWidth:'32ch'}}>
             {privateMode
-              ? <>🔒 {tt('Private Mode — the network block feed is off. Your pool runs fully local; this card resumes if Private Mode is disabled.')}</>
+              ? <>{emo('🔒')} {tt('Private Mode — the network block feed is off. Your pool runs fully local; this card resumes if Private Mode is disabled.')}</>
               : tt('Waiting for network blocks…')}
           </div>
         </div>
@@ -7726,11 +7735,11 @@ function RecentBlocksPanel({ tt = (x) => x, netBlocks, privateMode }) {
   }
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>{tt('▸ The Ledger — Solo Winners ⚡')}</div>
+      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>{emo(tt('▸ The Ledger — Solo Winners ⚡'))}</div>
       <div style={{display:'flex',flexDirection:'column',gap:'0.35rem',flex:1,minHeight:0,overflowY:'auto'}}>
         {list.slice(0,15).map(b=>(
           <div key={b.id} style={{display:'flex',alignItems:'center',gap:'0.6rem',padding:'0.55rem 0.8rem',background:'transparent',border:`1px solid ${b.isSolo?'rgba(var(--amber-rgb),0.35)':'var(--border)'}`,boxShadow:b.isSolo?'0 0 10px rgba(var(--amber-rgb),0.12)':'none', minWidth:0}}>
-            <span style={{fontSize:13,color:b.isSolo?'var(--amber)':'var(--text-3)',flexShrink:0}}>{b.isSolo?'⚡':'▪'}</span>
+            <span style={{fontSize:13,color:b.isSolo?'var(--amber)':'var(--text-3)',flexShrink:0,...(isSteam()?{width:22,textAlign:'center'}:null)}}>{b.isSolo?emo('⚡'):'▪'}</span>
             <div style={{flex:1,minWidth:0}}>
               <div style={{display:'flex',alignItems:'center',gap:8}}>
                 <span style={{fontFamily:'var(--fd)',fontSize:'0.78rem',fontWeight:600,color:b.isSolo?'var(--amber)':'var(--text-1)'}}>#{fmtNum(b.height)}</span>
@@ -7770,7 +7779,7 @@ function BlockAlert({ tt = (x) => x, show, block, onDismiss }) {
       <Confetti/>
       <div onClick={onDismiss} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.85)',zIndex:999,display:'flex',alignItems:'center',justifyContent:'center',padding:'1rem',cursor:'pointer'}}>
         <div style={{textAlign:'center',background:'var(--bg-elevated, #15161a)',border:'1px solid var(--amber)',padding:'2.4rem 2rem',maxWidth:420,boxShadow:'0 0 50px rgba(var(--amber-rgb),0.5)'}}>
-          <div style={{fontSize:60,animation:'pulse 1.2s infinite',willChange:'opacity'}}>⚡</div>
+          <div style={{fontSize:60,animation:'pulse 1.2s infinite',willChange:'opacity'}}>{emo('⚡')}</div>
           <div style={{fontFamily:'var(--fd)',fontSize:'2rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em',marginTop:14,textShadow:'0 0 25px var(--amber)'}}>{tt('BLOCK STRUCK!')}</div>
           <div style={{fontFamily:'var(--fm)',fontSize:'1.05rem',color:'var(--text-1)',marginTop:8}}>Block #{fmtNum(block.height||0)}</div>
           <div style={{fontFamily:'var(--fd)',fontSize:'1.4rem',color:'var(--green)',fontWeight:700,marginTop:14,textShadow:'0 0 14px rgba(57,255,106,0.45)'}}>+{(block.reward||0).toFixed(3)} {TICKER}</div>
@@ -8261,7 +8270,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
               color:tab===id?'var(--amber)':'var(--text-2)',
               fontFamily:'var(--fd)', fontSize:'0.65rem', letterSpacing:'0.12em',
               cursor:'pointer', textTransform:'uppercase'
-            }}>{tt(label)}</button>
+            }}>{isSteam() && <Icon k={TAB_ICON[id]} size={20} style={{ verticalAlign:'middle', margin:'-4px 6px -2px -4px' }}/>}{tt(label)}</button>
           ))}
         </div>
 
@@ -8855,7 +8864,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
       </div>
       {performanceMode && (
         <div style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--cyan)', marginBottom:'0.5rem', padding:'0.4rem 0.6rem', background:'rgba(0,255,209,0.04)', border:'1px dashed rgba(0,255,209,0.2)'}}>
-          {tt('⚡ Performance Mode is on — animations frozen for older or battery-throttled iPhones, budget Android, Pi 4/5, and DIY Umbrel hosts. Live strikes still pulse.')}
+          {emo(tt('⚡ Performance Mode is on — animations frozen for older or battery-throttled iPhones, budget Android, Pi 4/5, and DIY Umbrel hosts. Live strikes still pulse.'))}
         </div>
       )}
 
@@ -9437,7 +9446,7 @@ function ApiKeySection({ tt = (x) => x }) {
   const btn     = {padding:'6px 12px',fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'1px solid var(--border)',background:'var(--bg-raised)',color:'var(--text-1)'};
   return (
     <div style={{padding:'0.85rem 1rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginTop:14}}>
-      <div style={eyebrow}>🔑 {tt('API Key')}</div>
+      <div style={eyebrow}>{emo('🔑')} {tt('API Key')}</div>
       <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',lineHeight:1.55,marginBottom:14}}>
         {tt("Every request to the pool API is authenticated with this key. Devices don't share it \u2014 each one needs the key once.")}
       </div>
@@ -9573,7 +9582,7 @@ function PairGate({ tt = (x) => x }) {
   return (
     <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'1.2rem',background:'var(--bg)'}}>
       <div style={{maxWidth:440,width:'100%',padding:'1.4rem',background:'var(--bg-raised)',border:'1px solid var(--border)'}} className="fade-in">
-        <div style={{fontFamily:'var(--fd)',fontSize:'1rem',fontWeight:700,letterSpacing:'0.06em',color:'var(--amber)',marginBottom:10}}>🔑 {tt('Pair this device')}</div>
+        <div style={{fontFamily:'var(--fd)',fontSize:'1rem',fontWeight:700,letterSpacing:'0.06em',color:'var(--amber)',marginBottom:10}}>{emo('🔑')} {tt('Pair this device')}</div>
         <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',lineHeight:1.6,marginBottom:14}}>
           {tt("Your pool is running normally \u2014 this browser just doesn't have the API key yet. Pair once and this screen won't come back.")}
         </div>
@@ -9631,7 +9640,7 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
       <div onClick={()=>setPrivateMode(!privateMode)} style={{padding:'0.85rem 1rem',background:'var(--bg-raised)',border:'1px solid ' + (privateMode ? 'var(--cyan)' : 'var(--border)'),marginBottom:14,display:'flex',alignItems:'flex-start',gap:'0.75rem',cursor:'pointer'}}>
         <input type="checkbox" checked={privateMode} onChange={e=>setPrivateMode(e.target.checked)} onClick={e=>e.stopPropagation()} style={{accentColor:'var(--cyan)',marginTop:2}}/>
         <div style={{flex:1}}>
-          <div style={{fontFamily:'var(--fd)',fontSize:'0.74rem',fontWeight:700,color:'var(--cyan)',letterSpacing:'0.05em'}}>🔒 {tt('Complete Privacy')}</div>
+          <div style={{fontFamily:'var(--fd)',fontSize:'0.74rem',fontWeight:700,color:'var(--cyan)',letterSpacing:'0.05em'}}>{emo('🔒')} {tt('Complete Privacy')}</div>
           <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',marginTop:3,lineHeight:1.5}}>
             {IS_CASH
               ? tt('Nothing leaves your node. All external connections below are cut immediately — live sockets closed, not just future ones.')
@@ -9655,7 +9664,7 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
                 <div style={{fontFamily:'var(--fm)',fontSize:'0.56rem',color:'var(--text-3)',marginTop:2}}>{svc.dest}</div>
                 {!on && <div style={{fontFamily:'var(--fm)',fontSize:'0.56rem',color:'var(--green, #67d17c)',marginTop:3}}>{privateMode ? tt('cut by lockdown') : svc.off}</div>}
               </div>
-              {privateMode && <div style={{fontSize:'0.7rem',color:'var(--cyan)',flexShrink:0}}>🔒</div>}
+              {privateMode && <div style={{fontSize:'0.7rem',color:'var(--cyan)',flexShrink:0}}>{emo('🔒')}</div>}
             </div>
           );
         })}
@@ -9746,7 +9755,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
       <div style={{padding:'0.85rem 1rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginBottom:'0.6rem',display:'flex',alignItems:'center',gap:'0.75rem'}}>
         <input type="checkbox" id="pulse-on" checked={enabled} onChange={toggle} style={{accentColor:'var(--amber)'}}/>
         <div style={{flex:1}}>
-          <label htmlFor="pulse-on" style={{display:'block',fontFamily:'var(--fd)',fontSize:'0.74rem',fontWeight:700,color:'var(--amber)',cursor:'pointer',letterSpacing:'0.05em'}}>📡 {tt('Join Pulse')}</label>
+          <label htmlFor="pulse-on" style={{display:'block',fontFamily:'var(--fd)',fontSize:'0.74rem',fontWeight:700,color:'var(--amber)',cursor:'pointer',letterSpacing:'0.05em'}}>{emo('📡')} {tt('Join Pulse')}</label>
           <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',marginTop:3,lineHeight:1.5}}>
             {tt("Broadcast your pool's anonymous stats to the LoneStrike Pulse network. See how many other solo pools exist. Opt-in, can be turned off any time.")}
           </div>
@@ -9760,7 +9769,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
             <div style={{fontFamily:'var(--fd)',fontSize:'0.58rem',letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:8}}>{tt('Privacy')}</div>
             <div style={{display:'flex',alignItems:'center',gap:'0.75rem',marginBottom:6}}>
               <div style={{flex:1}}>
-                <div style={{fontFamily:'var(--fd)',fontSize:'0.72rem',fontWeight:700,color:'var(--text-1)',letterSpacing:'0.05em',marginBottom:3}}>{'🧅 '}{tt('Route via Tor')}</div>
+                <div style={{fontFamily:'var(--fd)',fontSize:'0.72rem',fontWeight:700,color:'var(--text-1)',letterSpacing:'0.05em',marginBottom:3}}>{emo('🧅')}{' '}{tt('Route via Tor')}</div>
                 <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',lineHeight:1.45}}>
                   {isStartOS()
                     ? tt('Send broadcasts through Tor so no relay learns your IP address. Adds latency. Requires the Tor service on StartOS.')
@@ -10486,7 +10495,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
               padding: '0.4rem 0.7rem', borderRadius: 3, cursor: 'pointer',
               textTransform: 'uppercase',
             }}
-          >{'⚡ '}{tt('Burst')}</button>
+          >{emo('⚡')}{' '}{tt('Burst')}</button>
         </div>
       </div>
     </div>,
@@ -12898,7 +12907,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.12em', color:'var(--text-3)', marginRight:14}}>{tt('OFF')}</span>
         </div>
         <div style={{textAlign:'center', padding:'1.5rem 0.75rem', color:'var(--text-2)'}}>
-          <div style={{ fontSize: '1.8rem', marginBottom: 6 }}>📡</div>
+          <div style={{ fontSize: '1.8rem', marginBottom: 6 }}>{emo('📡')}</div>
           <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', color:'var(--text-1)', marginBottom: 6, fontWeight:600}}>{tt('Pulse is offline')}</div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-2)', lineHeight:1.5, maxWidth:300, margin:'0 auto'}}>
             {tt('See how many other solo pools are running, combined hashrate, and miner count across the network.')}
@@ -13685,7 +13694,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
 
       {/* champion banner (A) */}
       <div style={{ background:'linear-gradient(135deg,rgba(57,255,106,0.10),rgba(0,255,209,0.03))', border:'1px solid rgba(57,255,106,0.32)', borderRadius:11, padding:'12px 13px', marginBottom:12, position:'relative' }}>
-        <div style={{ fontFamily:'var(--fd)', fontSize:'0.46rem', letterSpacing:'0.15em', color:'var(--green)', textTransform:'uppercase', marginBottom:6 }}>{tt('⚡ Most efficient · sustained')}</div>
+        <div style={{ fontFamily:'var(--fd)', fontSize:'0.46rem', letterSpacing:'0.15em', color:'var(--green)', textTransform:'uppercase', marginBottom:6 }}>{emo(tt('⚡ Most efficient · sustained'))}</div>
         <div style={{ fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.92rem', color: champL.color, marginBottom:2 }}>
           {champL.text}{champL.badge ? ' ' + champL.badge : ''}{champ.isOwn ? ' (' + tt('you') + ')' : ''}
         </div>
@@ -14396,7 +14405,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
       <div className="ls-pop" style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
-            <span style={{fontSize:16,color:'var(--amber)'}}>📡</span>
+            <span style={{fontSize:16,color:'var(--amber)'}}>{emo('📡')}</span>
             <span style={{fontFamily:'var(--fd)',fontSize:'1rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em'}}>{tt('Pulse')}</span>
             {/* v1.11.2: help icon → opens onboarding */}
             <button
@@ -14756,7 +14765,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                   <button type="button" data-ls-onboard="join" onClick={joinFromOnboard}
                     style={{flex:1, padding:'0.6rem', background:'var(--amber)', color:'#000', border:'none', borderRadius:3,
                       fontFamily:'var(--fd)', fontSize:'0.7rem', letterSpacing:'0.15em', cursor:'pointer', fontWeight:700}}>
-                    {onboardJoin === 'busy' ? tt('JOINING…') : '📡 ' + tt('JOIN PULSE')}
+                    {onboardJoin === 'busy' ? tt('JOINING…') : <>{emo('📡')} {tt('JOIN PULSE')}</>}
                   </button>
                 </div>
                 {onboardJoin === 'failed' && (
@@ -15114,7 +15123,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
       <div className="ls-pop" style={{width:'100%',maxWidth:600,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
-            <span style={{fontSize:18,color:'var(--amber)'}}>⚡</span>
+            <span style={{fontSize:18,color:'var(--amber)'}}>{emo('⚡')}</span>
             <span style={{fontFamily:'var(--fd)',fontSize:'1.05rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em'}}>{tt('The Reckoning')}</span>
           </div>
           <button onClick={onClose} style={{background:'none',border:'none',color:'var(--text-2)',cursor:'pointer',fontSize:22,padding:'0 4px'}}>✕</button>
@@ -16428,7 +16437,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
           <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-3)', textAlign: 'right', marginBottom: 6 }}>{tt('acknowledged')} {seen} / 3</div>
           <h3 style={{ margin: '0 0 11px', fontFamily: 'var(--fd)', fontSize: '0.82rem', color: 'var(--amber)' }}>⚠ {tt('Before you tune — read this')}</h3>
           <p style={{ margin: '0 0 11px', fontSize: '0.78rem', color: 'var(--text-1)', lineHeight: 1.5 }}>{tt('These controls write frequency, voltage, fan, and pool settings directly to your miner. LoneStrike only relays the values — it can\u2019t verify they\u2019re safe for your hardware.')}</p>
-          <div style={warnStrip}><span style={{ color: 'var(--red,#ff5a5a)' }}>⚡</span><span style={{ fontSize: '0.74rem', color: '#ffd9d3', lineHeight: 1.5 }}>{tt('This is overclocking / undervolting. It can crash the miner, corrupt shares, shorten chip lifespan, and may void your warranty. Custom firmware and some hardware respond differently — not every setting applies.')}</span></div>
+          <div style={warnStrip}><span style={{ color: 'var(--red,#ff5a5a)' }}>{emo('⚡')}</span><span style={{ fontSize: '0.74rem', color: '#ffd9d3', lineHeight: 1.5 }}>{tt('This is overclocking / undervolting. It can crash the miner, corrupt shares, shorten chip lifespan, and may void your warranty. Custom firmware and some hardware respond differently — not every setting applies.')}</span></div>
           <p style={{ margin: '0 0 11px', fontSize: '0.78rem', color: 'var(--text-1)', lineHeight: 1.5, borderLeft: '2px solid var(--cyan)', paddingLeft: 11 }}><b style={{ color: 'var(--cyan)' }}>{tt('Cooling is on you.')}</b> {tt('More frequency/voltage means more heat. Make sure your cooling can handle it and watch your temps — sustained overtemperature can permanently damage a chip. Never apply settings you can\u2019t cool.')}</p>
           <p style={{ margin: '0 0 13px', fontSize: '0.74rem', color: 'var(--text-2)', lineHeight: 1.5 }}><b style={{ color: 'var(--cyan)' }}>{tt('Champion settings are unverified')}</b> — {tt('other people\u2019s rigs, different silicon/cooling/PSU. A hint, not a guarantee. Pool changes restart the miner.')}</p>
           <button style={btnPrimary(true)} onClick={acknowledge}>{tt('I understand — show controls')}</button>
@@ -16500,7 +16509,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
               <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                 <button onClick={() => setPool(p => ({ ...p, url: defaultStratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x',
                   // v3.9.15: on Cash the username has to start with the payout address
-                  ...(IS_CASH && payoutAddress ? { user: cashMinerUser(payoutAddress, p.user, name) } : {}) }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>⚡ {tt('Point at LoneStrike')}</button>
+                  ...(IS_CASH && payoutAddress ? { user: cashMinerUser(payoutAddress, p.user, name) } : {}) }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>{emo('⚡')} {tt('Point at LoneStrike')}</button>
                 <button onClick={() => setPool(p => ({ ...p, tls: !p.tls, port: !p.tls ? LS_PORTS.tls : LS_PORTS.main }))} style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 11px', borderRadius: 8, border: `1px solid ${pool.tls ? 'var(--cyan)' : 'var(--border)'}`, background: pool.tls ? 'rgba(0,255,209,0.1)' : 'var(--bg-raised)', color: pool.tls ? 'var(--cyan)' : 'var(--text-2)', cursor: 'pointer' }}>{pool.tls ? 'TLS · ' + LS_PORTS.tls : tt('TLS off')}</button>
               </div>
               {[['url', 'Stratum URL', 'text'], ['port', 'Port', 'numeric'], ['user', 'Worker · addr.name', 'text'], ['pass', 'Password', 'text']].map(([k, lbl, im]) => (
@@ -16798,7 +16807,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
                 textDecoration:'none', cursor:'pointer',
                 boxShadow:'0 0 12px rgba(0,255,209,0.08)',
               }}>
-                <span style={{fontSize:22, flexShrink:0}}>🌐</span>
+                <span style={{fontSize:22, flexShrink:0}}>{emo('🌐')}</span>
                 <div style={{flex:1, minWidth:0}}>
                   <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.15em', textTransform:'uppercase', color:'var(--cyan)', marginBottom:2}}>{tt('OPEN MINER WEB UI')}</div>
                   <div style={{fontFamily:'var(--fm)', fontSize:'0.82rem', color:'var(--text-1)', fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>{minerUrl}</div>
@@ -18030,7 +18039,7 @@ export default function App() {
     />,
     workers: <WorkerGrid tt={tt} workers={workers} aliases={aliases} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
     network: <NetworkStats tt={tt} network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock}/>,
-    node: <BitcoinNodePanel tt={tt} nodeInfo={poolState?.nodeInfo}/>,
+    node: <BitcoinNodePanel tt={tt} nodeInfo={poolState?.nodeInfo} sync={poolState?.sync} zmq={poolState?.zmq}/>,
     stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
     hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
     luck: <LuckGauge tt={tt} luck={poolState?.luck}/>,

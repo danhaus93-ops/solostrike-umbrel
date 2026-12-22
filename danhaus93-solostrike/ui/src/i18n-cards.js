@@ -123,6 +123,11 @@ const WORDS = {
   'synced': ['sincronizado', '已同步', 'सिंक', 'متزامن', 'sincronizado', 'synchronisé', 'synchron', '同期済み', 'синхронно', 'sincronizzato', '동기화됨', 'tersinkron', 'đã đồng bộ', 'eşitlendi', 'ซิงก์แล้ว', 'zsynchronizowany', 'gesynchroniseerd', 'синхронно'],
   'of {n} rejected shares · last 24h': ['de {n} shares rechazadas · últimas 24 h', '共 {n} 个被拒份额 · 过去 24 小时', '{n} अस्वीकृत शेयर में से · पिछले 24 घंटे', 'من {n} حصة مرفوضة · آخر 24 ساعة', 'de {n} shares rejeitadas · últimas 24 h', 'sur {n} parts rejetées · 24 dernières h', 'von {n} abgelehnten Shares · letzte 24 h', '拒否されたシェア {n} 件中・過去24時間', 'из {n} отклонённых шар · за 24 ч', 'di {n} quote rifiutate · ultime 24 h', '거부된 셰어 {n}개 중 · 최근 24시간', 'dari {n} share ditolak · 24 jam terakhir', 'trong {n} share bị từ chối · 24 giờ qua', '{n} reddedilen pay içinde · son 24 sa', 'จาก {n} แชร์ที่ถูกปฏิเสธ · 24 ชม. ล่าสุด', 'z {n} odrzuconych udziałów · ostatnie 24 h', 'van {n} afgewezen shares · laatste 24 u', 'із {n} відхилених шар · за 24 год'],
   'Ports': ['Puertos', '端口', 'पोर्ट', 'المنافذ', 'Portas', 'Ports', 'Ports', 'ポート', 'Порты', 'Porte', '포트', 'Port', 'Cổng', 'Portlar', 'พอร์ต', 'Porty', 'Poorten', 'Порти'],
+  // the Steampunk theme
+  'Node': ['Nodo', '节点', 'नोड', 'العقدة', 'Nó', 'Nœud', 'Node', 'ノード', 'Нода', 'Nodo', '노드', 'Node', 'Node', 'Node', 'โหนด', 'Węzeł', 'Node', 'Нода'],
+  'Sync': ['Sinc.', '同步', 'सिंक', 'المزامنة', 'Sinc.', 'Synchro', 'Sync', '同期', 'Синхр.', 'Sinc.', '동기화', 'Sinkron', 'Đồng bộ', 'Eşitleme', 'ซิงค์', 'Synchro', 'Sync', 'Синхр.'],
+  'BLOCK FOUND': ['BLOQUE ENCONTRADO', '发现区块', 'ब्लॉक मिला', 'تم العثور على كتلة', 'BLOCO ENCONTRADO', 'BLOC TROUVÉ', 'BLOCK GEFUNDEN', 'ブロック発見', 'БЛОК НАЙДЕН', 'BLOCCO TROVATO', '블록 발견', 'BLOK DITEMUKAN', 'ĐÃ TÌM THẤY KHỐI', 'BLOK BULUNDU', 'พบบล็อกแล้ว', 'BLOK ZNALEZIONY', 'BLOK GEVONDEN', 'БЛОК ЗНАЙДЕНО'],
+  'Steampunk': ['Steampunk', '蒸汽朋克', 'स्टीमपंक', 'ستيم بانك', 'Steampunk', 'Steampunk', 'Steampunk', 'スチームパンク', 'Стимпанк', 'Steampunk', '스팀펑크', 'Steampunk', 'Steampunk', 'Steampunk', 'สตีมพังก์', 'Steampunk', 'Steampunk', 'Стімпанк'],
 };
 
 export const CARDS_DICT = Object.fromEntries(LANGS.map((l, i) => [l, Object.fromEntries(Object.entries(WORDS).map(([k, v]) => [k, v[i]]))]));

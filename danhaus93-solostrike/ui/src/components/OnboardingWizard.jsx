@@ -1,5 +1,6 @@
 import { LS_PORTS } from '../App';
 import React, { useState, useEffect, useRef } from 'react';
+import { emo } from './steam/Icon.jsx';
 import { QRCodeSVG } from 'qrcode.react';
 import { isValidBtcAddress } from '../utils.js';
 import { IS_CASH, APP_NAME } from '../coin.js';
@@ -99,7 +100,7 @@ function StepLanguage({ tt = (x)=>x, lang = 'en', onLangChange, onNext }) {
   return (
     <>
       <div style={{textAlign:'center', marginBottom:'1.25rem'}}>
-        <div style={{fontSize:40, marginBottom:'0.4rem'}}>🌐</div>
+        <div style={{fontSize:40, marginBottom:'0.4rem'}}>{emo('🌐')}</div>
         <div style={heading}>{tt('Choose your language')}</div>
         <div style={subheading}>{tt('You can change this later in Settings')}</div>
       </div>
@@ -149,7 +150,7 @@ function StepWelcome({ tt = (x)=>x, onNext, onBack, onSkip }) {
         {features.map(([icon, title, desc]) => (
           <div key={title} style={{display:'flex', gap:'0.75rem', alignItems:'flex-start',
             padding:'0.75rem', background:'var(--bg-raised)', border:'1px solid var(--border)'}}>
-            <div style={{fontSize:22, flexShrink:0}}>{icon}</div>
+            <div style={{fontSize:22, flexShrink:0}}>{emo(icon)}</div>
             <div>
               <div style={{fontFamily:'var(--fd)', fontSize:'0.72rem', letterSpacing:'0.12em',
                 textTransform:'uppercase', color:'var(--amber)', fontWeight:700, marginBottom:3}}>{title}</div>
@@ -180,7 +181,7 @@ function StepAddress({ tt = (x)=>x, addr, setAddr, onNext, onBack, onSkip, loadi
       <div style={{background:'rgba(0,255,209,0.04)', border:'1px solid rgba(0,255,209,0.2)',
         padding:'0.6rem 0.8rem', marginBottom:'1rem'}}>
         <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.12em',
-          textTransform:'uppercase', color:'var(--cyan)', marginBottom:4}}>💡 {tt('Tip')}</div>
+          textTransform:'uppercase', color:'var(--cyan)', marginBottom:4}}>{emo('💡')} {tt('Tip')}</div>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-1)', lineHeight:1.5}}>
           {IS_CASH
             ? tt('Use a fresh, dedicated address from your own wallet — not an exchange. A CashAddr address (starts with bitcoincash:q…) works best.')
@@ -407,7 +408,7 @@ function StepWaiting({ tt = (x)=>x, onNext, onBack, onSkip }) {
           </>
         ) : (
           <>
-            <div style={{fontSize:56, marginBottom:'0.5rem', animation:'pulse 1.5s ease-in-out infinite'}}>📡</div>
+            <div style={{fontSize:56, marginBottom:'0.5rem', animation:'pulse 1.5s ease-in-out infinite'}}>{emo('📡')}</div>
             <div style={{fontFamily:'var(--fd)', fontSize:'0.9rem', fontWeight:600,
               color:'var(--text-1)', marginBottom:'0.25rem'}}>
               {tt('Listening for stratum connections…')}
@@ -460,7 +461,7 @@ function StepTour({ tt = (x)=>x, onDone, onBack }) {
         {features.map(([icon, title, desc]) => (
           <div key={title} style={{display:'flex', gap:'0.75rem', alignItems:'flex-start',
             padding:'0.75rem', background:'var(--bg-raised)', border:'1px solid var(--border)'}}>
-            <div style={{fontSize:22, flexShrink:0}}>{icon}</div>
+            <div style={{fontSize:22, flexShrink:0}}>{emo(icon)}</div>
             <div>
               <div style={{fontFamily:'var(--fd)', fontSize:'0.72rem', letterSpacing:'0.12em',
                 textTransform:'uppercase', color:'var(--amber)', fontWeight:700, marginBottom:3}}>{title}</div>
