@@ -1460,9 +1460,6 @@ app.post('/api/reset-best-diff', async (req, res) => {
     if (worker) {
       if (state.shareCounters && state.shareCounters[worker]) {
         state.shareCounters[worker].bestSinceReset = 0;
-        // v2.1.0 Strike Force: clear the share-diff ring so the histogram's
-        // best bar can't disagree with the zeroed best-since-reset.
-        state.shareCounters[worker].recentSdiffs = [];
       }
       // drop this worker from the Near Strikes leaderboard
       if (state.snapshots && Array.isArray(state.snapshots.closestCalls)) {
@@ -1472,7 +1469,6 @@ app.post('/api/reset-best-diff', async (req, res) => {
       if (state.shareCounters) {
         for (const n of Object.keys(state.shareCounters)) {
           state.shareCounters[n].bestSinceReset = 0;
-          state.shareCounters[n].recentSdiffs = [];
         }
       }
       // clear pool-wide derived stores so the trend + Near Strikes restart clean
@@ -1485,7 +1481,7 @@ app.post('/api/reset-best-diff', async (req, res) => {
       snapshots: state.snapshots,
       closestCalls: state.closestCalls,
     });
-    if (cashRentals) cashRentals.reset('best', worker);
+    if (rentals) rentals.reset('best', worker);
     const engine = isCash ? await cashEngineReset(worker ? cashBridge && cashBridge.nameFor(worker) : 'all', 'best') : null;
     res.json({ ok: true, scope: worker || 'all', ...(engine == null ? {} : { engine }) });
   } catch (e) {
@@ -1501,7 +1497,6 @@ app.post('/api/reset-share-stats', async (req, res) => {
         const c = state.shareCounters[name];
         c.accepted = 0; c.rejected = 0; c.stale = 0; c.bestSdiff = 0;
         c.sdiffSum = 0;
-        c.recentSdiffs = [];
         c.rejectReasons = {}; c.lastRejectReason = null; c.lastRejectAt = null;
       }
     }
@@ -1519,7 +1514,7 @@ app.post('/api/reset-share-stats', async (req, res) => {
       sharelogCursors: state.sharelogCursors,
       shareStatsStartedAt: state.shareStatsStartedAt,
     });
-    if (cashRentals) cashRentals.reset('stats');
+    if (rentals) rentals.reset('stats');
     const engine = isCash ? await cashEngineReset('all', 'counts') : null;
     res.json({ ok: true, resetAt: state.shareStatsStartedAt, ...(engine == null ? {} : { engine }) });
   } catch (e) {
@@ -2000,21 +1995,24 @@ function startSnapshotScheduler() {
 // accounting and its block record; the bridge reads it every 5 seconds. New
 // local blocks are announced the way LoneStrike's are.
 let cashBridge = null;
-// 3.9.31: the hashrate rentals mining now, for its "Crack the Vault" card
-// (state.rentals), kept in a file so an update doesn't start their count over
-let cashRentals = null;
+// The hashrate rentals mining now (state.rentals), for the dashboard's rental
+// card: 3.9.31 LoneStrike Cash's "Crack the Vault", 3.9.32 LoneStrike's "Strike
+// Gold". Kept in a file so an update doesn't start their count over.
+let rentals = null;
+function startRentals() {
+  rentals = require('./rentals').createRentals({ file: path.join(CONFIG_DIR, 'rentals.json'), highPort: isCash ? 0 : 4000 });
+  rentals.load();
+  setInterval(() => rentals.save(), 15000);
+}
 function startCashEngineBridge() {
   const { createEngineBridge } = require('./cash/engine-bridge');
   const { toSharedBlock, createBlockAnnouncer } = require('./cash/blocks');
-  cashRentals = require('./cash/rentals').createRentals({ file: path.join(CONFIG_DIR, 'rentals.json') });
-  cashRentals.load();
-  setInterval(() => cashRentals.save(), 15000);
   cashBridge = createEngineBridge({
     url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000', key: APP_PASSWORD,
     // 3.9.16: an SV2 miner's IP (Cash 1.5.6+) goes to the miner poller, as an
     // SV1 miner's does from its shares, so its telemetry is read too
     onIp: (worker, ip) => upsertMetaForWorker(worker, { ip }),
-    onRental: (worker, totals, boot) => cashRentals.fromEngine(worker, totals, boot),
+    onRental: (worker, totals, boot) => rentals.fromEngine(worker, totals, boot),
   });
   const announce = createBlockAnnouncer();
   const tick = async () => {
@@ -2024,8 +2022,8 @@ function startCashEngineBridge() {
     state.blocks = list.map(toSharedBlock);
     let reward = 0;
     try { reward = (computeBlockReward(state) || {}).totalBtc; } catch (_) {}
-    cashRentals.blocks(list, reward);
-    state.rentals = cashRentals.list(state);
+    rentals.blocks(list, reward);
+    state.rentals = rentals.list(state);
     for (const b of announce(list)) {
       const block = toSharedBlock(b);
       console.log('[cash] 🎉 BLOCK FOUND:', block.height, block.hash || '(no hash)', 'by', block.finder || '(unknown)');
@@ -2263,14 +2261,18 @@ async function main() {
   // v3.7.10: worker online/offline and new-best-share webhooks, from the
   // poller's view of the workers. Until now nothing sent the worker events.
   const workerAlerts = webhooks.createWorkerAlerts({ fire: fireHooks });
+  startRentals();
   if (isCash) startCashEngineBridge();
   startStatusPoller(state, broadcast, CKPOOL_LOG_DIR, (st) => {
     // Cash: SV2 workers, the round's work and the engine's settings, on top of
     // what the engine's own files gave this poll
     if (cashBridge) {
       try { cashBridge.apply(st, { address: cfg.payoutAddress }); } catch (e) { console.warn('[cash] bridge:', e.message); }
-      try { st.rentals = cashRentals.list(st); } catch (e) { console.warn('[cash] rentals:', e.message); }
     }
+    try {
+      if (!isCash) rentals.blocks((st.blocks || []).slice(0, 20));      // Cash's come from its engine, above
+      st.rentals = rentals.list(st);
+    } catch (e) { console.warn('[rentals]', e.message); }
     try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
   }, { extraHashrate: () => (cashBridge ? { ...cashBridge.sv2Hashrate(), ...cashBridge.sv2Sps() } : null) });
   startSnapshotScheduler();
@@ -2279,7 +2281,7 @@ async function main() {
     lookupBlock: makeLookupBlock(rpc, process.env.POOL_SIGNATURE || 'LoneStrike on Umbrel/'),
     findFinder: (diff) => findShareByDiff(diff) });
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast,
-    onShare: isCash ? (worker, line) => cashRentals.share(worker, line) : null });
+    onShare: (worker, line) => rentals.share(worker, line) });
   // 3.9.24: made here, with savePersist, once the share watcher has loaded the
   // workers' counts it may start from (it reads shares only from its first
   // tick on). It used to be made by the first accepted share, without
@@ -2325,7 +2327,7 @@ async function main() {
   // everything else that is saved on a timer, as it is at this moment.
   const onShutdown = async (sig) => {
     console.log(`[shutdown] ${sig} received, saving…`);
-    if (cashRentals) cashRentals.save(true);
+    if (rentals) rentals.save(true);
     try {
       await Promise.all([
         saveHistoryBuffers({

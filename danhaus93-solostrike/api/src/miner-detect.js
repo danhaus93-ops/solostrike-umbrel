@@ -4,7 +4,7 @@
 // workers like "bc1q...address.s19jpro".
 
 const { detectFromUserAgent } = require('./ua-patterns');
-const { RENTAL_NAME } = require('./rental');
+const { RENTAL_NAME } = require('./rentals');
 
 // Legacy workername-suffix patterns (kept as fallback).
 const WORKERNAME_PATTERNS = [
@@ -26,7 +26,7 @@ const WORKERNAME_PATTERNS = [
   { match: /\.bitaxe[\s_.-]*ultra/i,                           type: 'BitAxe Ultra',         icon: '◆',  vendor: 'OSS' },
   { match: /\.gekko[\s_.-]*axe|\.gekko/i,                       type: 'GekkoAxe',             icon: '❖',  vendor: 'GekkoScience' },
   { match: /\.bitaxe/i,                                        type: 'BitAxe',               icon: '◆',  vendor: 'OSS' },
-  // 3.9.32: every tag that makes a worker a rental (rental.js), by its marketplace
+  // 3.9.32: every tag that makes a worker a rental (rentals.js), by its marketplace
   { match: /\.nicehash/i,                                      type: 'NiceHash',             icon: '⚡', vendor: 'Rented' },
   { match: /\.mrr/i,                                           type: 'MiningRigRentals',     icon: '⚡', vendor: 'Rented' },
   { match: RENTAL_NAME,                                        type: 'Braiins Rental',       icon: '⚡', vendor: 'Rented' },

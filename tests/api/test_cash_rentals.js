@@ -1,4 +1,4 @@
-// LoneStrike Cash's rentals (api/src/cash/rentals.js, 3.9.31), for the "Crack
+// LoneStrike Cash's rentals (api/src/rentals.js, 3.9.31), for the "Crack
 // the Vault" card: which workers are one, and what the card is told about it --
 // through connections and engines that restart, a block found ten minutes in,
 // and an update of the app -- on both protocols.
@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 
 const API = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api');
-const { createRentals, kindByName } = require(path.join(API, 'src', 'cash', 'rentals.js'));
+const { createRentals, kindByName } = require(path.join(API, 'src', 'rentals.js'));
 const { createEngineBridge } = require(path.join(API, 'src', 'cash', 'engine-bridge.js'));
 const { toSharedBlock } = require(path.join(API, 'src', 'cash', 'blocks.js'));
 

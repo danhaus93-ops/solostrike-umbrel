@@ -1,23 +1,28 @@
 'use strict';
-// LoneStrike Cash: hashrate rentals, for the dashboard's "Crack the Vault" card
-// (3.9.31). What each one has done since it started: its work, its shares and
-// how hard they were, and the blocks it found.
+// Hashrate rentals, for the dashboard's rental card: LoneStrike Cash's "Crack
+// the Vault" (3.9.31) and LoneStrike's "Strike Gold" (3.9.32). What each one has
+// done since it started: its work, its shares and how hard they were, and the
+// blocks it found.
 //
-// Cash has one port for every SV1 miner and one for SV2, so a rental isn't told
-// apart by its port. It is one if
+// A rental comes in on the ports your own miners use. A worker is one if
 //   - its worker name has a rental tag (the renter chooses the name), or
 //   - its software says NiceHash, or
-//   - it runs at 1 PH/s or more, which no home miner does. It stays one until
-//     it has been under half of that for a while, so a rate that wavers round
-//     1 PH/s doesn't make the card come and go.
-// The SV1 pool starts the first two at a rental's difficulty, on the same rule
-// (umbrel-bch-apps: sslabs-solostrike-cash/pool/patches/rental-difficulty.patch),
-// and Cash's engine sends an SV2 rental's shares on it (dashboard/server.js).
+//   - it runs at 1 PH/s or more, which no home miner does (it is also Braiins
+//     Hashpower's smallest order). It stays one until it has been under half of
+//     that for a while, so a rate that wavers round 1 PH/s doesn't make the card
+//     come and go, or
+//   - in LoneStrike, it is on the high-difficulty port (4334): the way every V1
+//     rental came until 3.9.31, and pools saved on a marketplace still do.
+// Both pools start the first two at a rental's difficulty, on the same rule
+// (umbrel-bch-apps: sslabs-solostrike-cash/pool/patches/rental-difficulty.patch;
+// lonestrike-ckpool: rental-difficulty.patch), and Cash's engine sends an SV2
+// rental's shares on it (dashboard/server.js).
 //
 // A run is one rental from its first share to an hour of silence: marketplaces
 // drop connections and come back, and an order is often topped up. A block ends
 // a vault, not the run: the rental mines on, and what counts towards the next
-// block (the vault's best tries and work) starts over.
+// block (its best tries, its work, how many got how deep) starts over. That
+// round is `vault` in here and in what the dashboard gets, in both apps.
 
 const fs = require('fs');
 
@@ -39,25 +44,33 @@ const T232 = 4294967296;
 
 // The rental a worker name says it is ('braiins', 'nicehash', 'mrr', 'rental'), or null
 function kindByName(name) {
-  const s = String(name || '');
+  const s = String(name || '').replace(/ \(SV2\)$/, '');
   const dot = s.indexOf('.');
   const worker = dot >= 0 ? s.slice(dot) : '.' + s;      // "address.worker", or the worker alone
   for (const [re, kind] of TAGS) if (re.test(worker)) return kind;
   return null;
 }
+// The same tags in one pattern, for miner-detect.js
+const RENTAL_NAME = new RegExp(TAGS.map(([re]) => re.source).join('|'), 'i');
 const shortName = (key) => {
   const s = String(key || '').replace(/ \(SV2\)$/, '');
   const dot = s.indexOf('.');
   return dot >= 0 ? s.slice(dot + 1) : s;
 };
 
-function createRentals({ file = null, now = Date.now } = {}) {
+// highPort: on a port above this one, a worker is a rental whatever its name
+// (LoneStrike: 4000. Cash has no port of that kind: 0)
+function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
   let runs = new Map();                                  // worker key -> run
   let dirty = false;
+  // Every worker has a run, as one can turn out to be a rental by its hashrate.
+  // Only the ones that are rentals are worth keeping over a restart (3.9.32: a
+  // home fleet's shares were written to disk every 15 seconds too).
+  const kept = (s) => !!(s.fastAt || s.nicehash || s.port || kindByName(s.key));
 
-  const newVault = (t) => ({ since: t, work: 0, top: [] });
+  const newVault = (t) => ({ since: t, work: 0, top: [], deep: {} });
   function newRun(key, proto, t) {
-    return { key, proto, since: t, last: t, acc: 0, rej: 0, work: 0, n: 0, tries: [], recent: [], vault: newVault(t), blocks: [], nicehash: false, fastAt: 0 };
+    return { key, proto, since: t, last: t, acc: 0, rej: 0, work: 0, n: 0, tries: [], recent: [], vault: newVault(t), blocks: [], nicehash: false, port: false, fastAt: 0 };
   }
   // Its speed now, from the work it was credited in the last 5 minutes, or since
   // it started while it is younger. The pool lists a new worker only after up to
@@ -79,11 +92,12 @@ function createRentals({ file = null, now = Date.now } = {}) {
     return (work * T232) / secs;
   }
   // The worker's run at time t, a new one after a long silence (what it knows of
-  // the engine's counters goes with it: those only ever grow)
+  // the engine's counters goes with it: those only ever grow). Its protocol is
+  // the latest share's: a rental can be moved from one to the other.
   function runFor(key, proto, t) {
     let s = runs.get(key);
-    if (!s || t - s.last > RUN_GAP_MS || s.proto !== proto) {
-      const e = s && s.proto === proto ? s.e : undefined;
+    if (!s || t - s.last > RUN_GAP_MS) {
+      const e = s && s.e;
       s = newRun(key, proto, t);
       if (e) s.e = e;
       runs.set(key, s);
@@ -93,9 +107,15 @@ function createRentals({ file = null, now = Date.now } = {}) {
         if (old) runs.delete(old.key);
       }
     }
+    s.proto = proto;
     return s;
   }
-  function keepTop(top, d) {
+  // One share counts for the round: among its three best, and with how many got
+  // that deep ({ 9: 53 }: 53 of 1 G to 10 G, for the rock layers of Strike Gold)
+  function keep(v, d) {
+    const k = Math.floor(Math.log10(d) + 1e-9);
+    v.deep[k] = (v.deep[k] || 0) + 1;
+    const top = v.top;
     if (top.length >= TOP && d <= top[top.length - 1]) return;
     top.push(d); top.sort((a, b) => b - a); if (top.length > TOP) top.length = TOP;
   }
@@ -106,21 +126,23 @@ function createRentals({ file = null, now = Date.now } = {}) {
     if (!(d > 0)) return;
     s.tries.push([++s.n, Math.round(d), t]);
     if (s.tries.length > RING) s.tries.shift();
-    if (t >= s.vault.since && !solvedIt(s.vault, d, t)) keepTop(s.vault.top, Math.round(d));
+    if (t >= s.vault.since && !solvedIt(s.vault, d, t)) keep(s.vault, Math.round(d));
   }
 
-  // SV1: one line of asicseer-pool's share log
+  // One line of the pool's share log: asicseer-pool's (Cash: SV1 only) or
+  // ckpool's (LoneStrike: both protocols, its SV2 shares by their own parser)
   function share(key, obj) {
     if (!key || !obj) return;
     const [sec, nsec] = String(obj.createdate || '').split(',').map(Number);
     const t = sec > 1e9 ? Math.min(sec * 1000 + Math.floor((nsec || 0) / 1e6), now()) : now();
-    const s = runFor(key, 'sv1', t);
+    const s = runFor(key, obj.createcode === 'stratifier_sv2_submit_share' ? 'sv2' : 'sv1', t);
     // read again after a restart (the share log is followed from where it was
     // last saved to have been read): already in what was loaded
     if (s.loaded && t <= s.loaded) return;
     if (t > s.last) s.last = t;
     if (/nicehash/i.test(String(obj.agent || ''))) s.nicehash = true;
-    dirty = true;
+    if (highPort) { const m = /:(\d+)$/.exec(String(obj.createinet || '')); if (m) s.port = Number(m[1]) > highPort; }
+    if (kept(s)) dirty = true;
     if (obj.result !== true) { s.rej++; return; }
     const work = Number(obj.diff) || 0;
     credit(s, t, work, 1);
@@ -165,24 +187,27 @@ function createRentals({ file = null, now = Date.now } = {}) {
     if (last > s.last) { s.last = last; dirty = true; }
   }
 
-  // Our blocks, as Cash's engine records them: each one a rental found opens its
-  // vault, and the next vault starts from that moment
+  // Our blocks: each one a rental found opens its vault, and the next vault
+  // starts from that moment. Either as Cash's engine records them, which names
+  // the finder without its address, or as LoneStrike's block-watcher does
+  // (state.blocks), with the worker's whole name and what the block paid.
   function blocks(list, reward) {
     for (const b of Array.isArray(list) ? list : []) {
       if (!b || b.external || b.state === 'orphaned') continue;
       const finder = b.finder || (b.worker && b.worker !== 'SV2' && b.worker !== 'external' ? b.worker : null);
       if (!finder) continue;
-      const proto = b.worker === 'SV2' || b.source === 'sv2-bridge' ? 'sv2' : 'sv1';
-      const t = (Number(b.foundAt) || Number(b.time) || 0) * 1000;
+      const own = b.ts > 0, proto = b.worker === 'SV2' || b.source === 'sv2-bridge' ? 'sv2' : 'sv1';
+      const t = own ? Number(b.ts) : (Number(b.foundAt) || Number(b.time) || 0) * 1000;
       for (const s of runs.values()) {
-        if (s.proto !== proto || shortName(s.key) !== finder) continue;
+        if (own ? s.key !== finder : s.proto !== proto || shortName(s.key) !== finder) continue;
         if (t < s.since - 120000 || t > s.last + 120000 || s.blocks.some((x) => x.height === b.height)) continue;
-        s.blocks.push({ height: b.height, ts: t, amount: Number(reward) > 0 ? Number(reward) : null });
+        const pays = (own ? Number(b.reward) : Number(b.reward) / 1e8) || Number(reward) || 0;   // its record is in satoshis
+        s.blocks.push({ height: b.height, ts: t, amount: pays > 0 ? pays : null });
         if (s.blocks.length > 50) s.blocks.shift();
         if (t >= s.vault.since) {
           s.vault = newVault(t);
-          s.vault.net = Number(b.netdiff) || 0;
-          for (const [, d, at] of s.tries) if (at > t && !solvedIt(s.vault, d, at)) keepTop(s.vault.top, d);
+          s.vault.net = Number(b.netdiff) || Number(b.difficulty) || 0;
+          for (const [, d, at] of s.tries) if (at > t && !solvedIt(s.vault, d, at)) keep(s.vault, d);
         }
         dirty = true;
       }
@@ -198,9 +223,10 @@ function createRentals({ file = null, now = Date.now } = {}) {
   }
 
   function kindOf(s, hashrate, at) {
-    const named = kindByName(s.key.replace(/ \(SV2\)$/, ''));
+    const named = kindByName(s.key);
     if (named) return named;
     if (s.nicehash) return 'nicehash';
+    if (s.port) return 'rental';
     if (hashrate >= FAST) { s.fastAt = at; return 'fast'; }
     if (s.fastAt && hashrate >= FAST / 2) s.fastAt = Math.max(s.fastAt, at - FAST_KEEP_MS / 2);
     return s.fastAt && at - s.fastAt < FAST_KEEP_MS ? 'fast' : null;
@@ -226,7 +252,7 @@ function createRentals({ file = null, now = Date.now } = {}) {
         average: secs >= 120 && s.acc > 1 ? (s.work * ((s.acc - 1) / s.acc) * T232) / secs : null,
         accepted: s.acc, rejected: s.rej, work: s.work,
         share: hr > 0 ? hr / (hr + Math.max(pool - listed, 0)) : null,
-        vault: { since: s.vault.since, work: s.vault.work, top: s.vault.top.slice() },
+        vault: { since: s.vault.since, work: s.vault.work, top: s.vault.top.slice(), deep: { ...s.vault.deep } },
         blocks: s.blocks.slice(),
         tries: s.tries.slice(-SENT).map(([n, d]) => [n, d]),
       });
@@ -239,10 +265,10 @@ function createRentals({ file = null, now = Date.now } = {}) {
     const t = now();
     for (const s of [...runs.values()]) {
       if (key && s.key !== key) continue;
-      if (kind === 'best') s.vault.top = [];
+      if (kind === 'best') { s.vault.top = []; s.vault.deep = {}; }
       else {
         const next = newRun(s.key, s.proto, t);
-        next.last = s.last; next.n = s.n; next.e = s.e; next.nicehash = s.nicehash; next.fastAt = s.fastAt;
+        next.last = s.last; next.n = s.n; next.e = s.e; next.nicehash = s.nicehash; next.port = s.port; next.fastAt = s.fastAt;
         runs.set(s.key, next);
       }
       dirty = true;
@@ -261,11 +287,12 @@ function createRentals({ file = null, now = Date.now } = {}) {
         if (!r || typeof r.key !== 'string' || !(num(r.since) > 0) || at - num(r.last) > RUN_GAP_MS) continue;
         const s = newRun(r.key, r.proto === 'sv2' ? 'sv2' : 'sv1', num(r.since));
         s.last = s.loaded = num(r.last); s.acc = num(r.acc); s.rej = num(r.rej); s.work = num(r.work); s.n = num(r.n);
-        s.nicehash = !!r.nicehash; s.fastAt = num(r.fastAt);
+        s.nicehash = !!r.nicehash; s.port = !!r.port; s.fastAt = num(r.fastAt);
         s.tries = (Array.isArray(r.tries) ? r.tries : []).filter((x) => Array.isArray(x) && x.length === 3 && x.every(Number.isFinite)).slice(-RING);
         const v = r.vault || {};
         s.recent = (Array.isArray(r.recent) ? r.recent : []).filter((x) => Array.isArray(x) && x.length === 3 && x.every(Number.isFinite)).slice(-100);
-        s.vault = { since: num(v.since) || s.since, work: num(v.work), top: (Array.isArray(v.top) ? v.top : []).map(num).filter((d) => d > 0).slice(0, TOP) };
+        s.vault = { since: num(v.since) || s.since, work: num(v.work), top: (Array.isArray(v.top) ? v.top : []).map(num).filter((d) => d > 0).slice(0, TOP), deep: {} };
+        for (const [k, n] of Object.entries(v.deep || {})) if (Number.isInteger(Number(k)) && num(n) > 0) s.vault.deep[k] = num(n);
         s.blocks = (Array.isArray(r.blocks) ? r.blocks : []).filter((b) => b && num(b.height) > 0).slice(-50);
         if (r.e && typeof r.e === 'object') s.e = { boot: num(r.e.boot), w: num(r.e.w), a: num(r.e.a), r: num(r.e.r), n: num(r.e.n), t: num(r.e.t) };
         runs.set(s.key, s);
@@ -279,7 +306,8 @@ function createRentals({ file = null, now = Date.now } = {}) {
     try {
       const at = now();
       for (const s of [...runs.values()]) if (at - s.last > RUN_GAP_MS * 2) runs.delete(s.key);
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ v: 1, savedAt: at, runs: [...runs.values()] }));
+      const keep = [...runs.values()].filter(kept).map((s) => ({ ...s, tries: s.tries.slice(-SENT) }));
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ v: 1, savedAt: at, runs: keep }));
       fs.renameSync(file + '.tmp', file);
       dirty = false;
       return true;
@@ -289,4 +317,4 @@ function createRentals({ file = null, now = Date.now } = {}) {
   return { share, fromEngine, blocks, list, reset, load, save, _runs: () => runs };
 }
 
-module.exports = { createRentals, kindByName, FAST };
+module.exports = { createRentals, kindByName, RENTAL_NAME, FAST };

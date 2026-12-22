@@ -32,7 +32,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { isRental } = require('./rental');
 const { getMetaForWorker, upsertMetaForWorker } = require('./ua-tailer');
 
 const STALE_RE = /stale|invalid.?jobid|old.?job|expired/i;
@@ -116,8 +115,8 @@ function findRecentSharelogs(root, now = Date.now()) {
   return out;
 }
 
-// onShare(workername, line): called with every share, for LoneStrike Cash's
-// rentals (cash/rentals.js)
+// onShare(workername, line): called with every share, for the rentals
+// (rentals.js)
 function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = null }) {
   if (!fs.existsSync(logDir)) {
     console.warn('[share-watcher] logDir not found:', logDir);
@@ -172,6 +171,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
         let pruned = 0;
         for (const name of Object.keys(state.shareCounters)) {
           const c = state.shareCounters[name];
+          delete c.recentSdiffs;   // Strike Force's, until 3.9.31: rentals.js keeps a rental's shares now
           if (typeof c.lastShareAt !== 'number') {
             // Upgrade backfill: give grace period from now, not from firstSeen
             c.lastShareAt = Date.now();
@@ -266,7 +266,6 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
       for (const name of Object.keys(state.shareCounters)) {
         const c = state.shareCounters[name];
         c.accepted = 0; c.rejected = 0; c.stale = 0; c.bestSdiff = 0; c.sdiffSum = 0;
-        c.recentSdiffs = [];
         c.rejectReasons = {}; c.lastRejectReason = null; c.lastRejectAt = null;
       }
     }
@@ -291,13 +290,6 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
         // displays so a reset clears them consistently. ckpool's cumulative
         // best stays available separately as the worker's lifetime value.
         bestSinceReset: 0,
-        // v1.12.x Strike Force: bounded ring of recent ACCEPTED share diffs
-        // (achieved sdiff), retained only for rentals (see rental.js: the V1
-        // rental port, or an SV2 rental name or hashrate) so the Strike Force
-        // card can render a real per-share histogram. Capped at 512; owned
-        // miners never populate this, so the compact shareEvents payload
-        // stays tiny for the whole fleet.
-        recentSdiffs: [],
         rejectReasons: {}, lastRejectReason: null, lastRejectAt: null,
         // v3.8.3: the difficulty of the latest accepted share, so the miner
         // panel can work out how many shares a minute the miner really sends.
@@ -369,15 +361,6 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
       // v3.7.0 Best Diff leaderboard: feed the pool-wide tracker (keeps the
       // all-time best WITH a timestamp; counters have only the value).
       try { const t = require('./best-diff').getBestDiffTracker({ state }); if (t) t.record(sd); } catch (_) {}
-      // v1.12.x Strike Force: retain per-share achieved diff for the histogram,
-      // but ONLY for rentals (rental.js): by name, software or hashrate on any
-      // port, or by the rental port. Owned miners skip this so payload stays small.
-      const w = state.workers && state.workers[name];
-      if (isRental({ port: c.port, name, hashrate: w && w.hashrate, agent: obj.agent })) {
-        if (!Array.isArray(c.recentSdiffs)) c.recentSdiffs = [];
-        c.recentSdiffs.push(sd);
-        if (c.recentSdiffs.length > 512) c.recentSdiffs.shift();
-      }
       // v1.8.3-rev24: sum TARGET difficulties (obj.diff), not achieved sdiff.
       // sdiff includes a luck factor (sdiff >= diff for accepted shares;
       // lucky shares can have sdiff orders of magnitude higher than diff).
