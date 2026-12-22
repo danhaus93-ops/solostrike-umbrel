@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.34"
+version: "3.9.35"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.35 — Every card in your language
+
+
+  🌍 The cards speak your language. On a phone, many of their words stayed in English whatever language you chose: titles, labels, buttons, the times and the odds. All of them are translated now, in all 18 languages, and so are the last leftovers on the big screen.
+
+
+  🎁 At Christmas the pickaxe strikes only presents, the big one too. Each holiday strikes its own thing the same way: a big egg at Easter, a big pumpkin at Halloween. The other themes have their plain blocks back.
+
+
+  🏆 When you find a block, the coin stays until the screen closes. The picture went black after five seconds, with ten more to go.
+
+
+  🟢 On LoneStrike Cash the pickaxe's blocks are emerald, no longer Bitcoin's orange, and the five places that still said BTC say BCH.
+
+
   v3.9.34 — Your miners as they really look, and your Year in Review
 
 

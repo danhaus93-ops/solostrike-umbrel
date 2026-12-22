@@ -17,6 +17,7 @@
 // template's fit(). Single track translateX between pages. Desktop only (≥600).
 // ============================================================================
 
+import { fmtOddsInverse } from '../utils.js';
 import { LS_PORTS, SHOWN_VERSION, Sv2Tag } from '../App';
 import { IS_CASH } from '../coin.js';
 import { svScale, svKind, SV_COLORS } from '../strike-velocity.js';
@@ -33,9 +34,6 @@ function hrShort(h){ if(h==null||h<=0)return '—'; const u=['H','K','M','G','T'
 function fmtTH(h){ return TH(h).toFixed(1); }
 function fmtUptime(s){ if(s==null)return '—'; if(s<60)return Math.floor(s)+'s'; if(s<3600)return Math.floor(s/60)+'m'; if(s<86400)return Math.floor(s/3600)+'h '+Math.floor((s%3600)/60)+'m'; return Math.floor(s/86400)+'d '+Math.floor((s%86400)/3600)+'h'; }
 function fmtDurationMs(ms){ if(!ms||ms<0)return '—'; const s=Math.floor(ms/1000); const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60); if(d>0)return `${d}d ${h}h`; if(h>0)return `${h}h ${m}m`; return `${m}m`; }
-// "1 in X" inverse formatting for very small probabilities — intuitive for
-// solo-mining odds, and used CONSISTENTLY everywhere (never scientific notation).
-function fmtOddsInverse(p){ if(p==null||isNaN(p)||p<=0)return '—'; if(p>=1)return '1 in 1'; const inv=1/p; if(inv<1000)return `1 in ${inv.toFixed(0)}`; if(inv<1e6)return `1 in ${(inv/1e3).toFixed(1)}K`; if(inv<1e9)return `1 in ${(inv/1e6).toFixed(2)}M`; if(inv<1e12)return `1 in ${(inv/1e9).toFixed(2)}B`; if(inv<1e15)return `1 in ${(inv/1e12).toFixed(2)}T`; return `1 in ${(inv/1e15).toFixed(2)}Q`; }
 function fmtNum(n){ return n==null?'—':Number(n).toLocaleString(); }
 const avgKeyFor = lab => ({'1M':'hr1m','5M':'hr5m','15M':'hr15m','1H':'hr1h','6H':'hr6h','24H':'hr24h','7D':'hr7d'}[lab]||'hr1h');
 // v1.12.x: stable color per mining pool for the Ledger chips
@@ -84,7 +82,7 @@ function TsLine({ data, color='var(--chart1)', H=80, fmt, unit, fill=true }){
           </>}
         </svg>
       </div>
-      {p && fmt && <div className="tsc-cap"><span className="lo">lo {fmt(p.lo)}</span><span className="now" style={{color}}>now {fmt(p.now)}{unit?' '+unit:''}</span><span className="hi">hi {fmt(p.hi)}</span></div>}
+      {p && fmt && <div className="tsc-cap"><span className="lo">{_tt('lo')} {fmt(p.lo)}</span><span className="now" style={{color}}>{_tt('now')} {fmt(p.now)}{unit?' '+unit:''}</span><span className="hi">{_tt('hi')} {fmt(p.hi)}</span></div>}
     </>
   );
 }
@@ -128,7 +126,7 @@ function ShareProximity({ series, calls, netDifficulty, tt=(x)=>x }){
           <div className="sp-target"><span>{tt('TARGET (block)')}</span><span className="sp-tline"/></div>
           <div className="sp-bars">
             {ordered.map((c,i)=>{const h=visH(c);const ratio=ratioOf(c);const isHot=h>=92;
-              return <div className="sp-col" key={(c.ts||i)+'_'+i} title={`${(c.workerName||'—')} · ${ratio>0?fmtOddsInverse(ratio)+' of target':'—'}`}>
+              return <div className="sp-col" key={(c.ts||i)+'_'+i} title={`${(c.workerName||'—')} · ${ratio>0?tt('{o} of target').replace('{o}', fmtOddsInverse(ratio)):'—'}`}>
                 <i className={isHot?'hot':''} style={{height:mounted?`${h}%`:'0%',background:colFor(h),transitionDelay:`${Math.min(i*22,500)}ms`}}/>
               </div>;})}
           </div>
@@ -426,7 +424,7 @@ const CSS = `
 /* ---------- AppHead (real ticker in marquee slot) ---------- */
 function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
   const statusTxt = page===1?_tt('The Field'):page===2?_tt('Intel'):page===3?_tt('Pool Internals'):page===4?_tt('Luck & Analytics'):_tt(status);
-  const zmqTxt = page===1?'census':page===2?'node':page===3?(IS_CASH?'asicseer':'ckpool'):page===4?'stats':`ZMQ ${zmqOk?'●':'○'}`;
+  const zmqTxt = page===1?_tt('census'):page===2?_tt('node'):page===3?(IS_CASH?'asicseer':'ckpool'):page===4?_tt('stats'):`ZMQ ${zmqOk?'●':'○'}`;
   return (
     <div className="apphead">
       <div className="ah-left">
@@ -517,9 +515,9 @@ function FleetTable({ workers, aliases, displayName, onWorkerClick }){
           {sorted.length===0 && <tr><td colSpan={10} style={{textAlign:'center',color:'var(--text-3)',padding:18}}>{_tt('No miners connected yet.')}</td></tr>}
         </tbody>
         {sorted.length>0 && <tfoot><tr>
-          <td><b>FLEET</b></td><td><b>{fmtTH(totHr)} T</b></td>
-          <td colSpan={2}>{avgT!=null?<>avg <b>{avgT}°</b> {_tt('· max')} <b className={maxT>=70?'cell-hot':''}>{maxT}°</b></>:'—'}</td>
-          <td colSpan={2}>{live.length}/{rows.length} online</td>
+          <td><b>{_tt('FLEET')}</b></td><td><b>{fmtTH(totHr)} T</b></td>
+          <td colSpan={2}>{avgT!=null?<>{_tt('avg')} <b>{avgT}°</b> {_tt('· max')} <b className={maxT>=70?'cell-hot':''}>{maxT}°</b></>:'—'}</td>
+          <td colSpan={2}>{live.length}/{rows.length} {_tt('online')}</td>
           <td colSpan={4}>{_tt('tap any rig for full single-rig telemetry')} →</td>
         </tr></tfoot>}
       </table>
@@ -733,9 +731,9 @@ export default function DesktopPages({
             <div className="band b-live">
               <div className="live-left">
                 <div className="panel">
-                  <div className="zlabel zlabel-row">{tt('Firepower')} — {fpTrend==='live'?'Live':fpTrend.toUpperCase()}<div className="fp-seg">{['live','1M','5M','15M','1H','6H','24H','7D'].map(r=><span key={r} className={fpTrend===r?'on':''} onClick={()=>setFpTrend(r)}>{r==='live'?'LIVE':r}</span>)}</div></div>
+                  <div className="zlabel zlabel-row">{tt('Firepower')} — {fpTrend==='live'?_tt('Live'):fpTrend.toUpperCase()}<div className="fp-seg">{['live','1M','5M','15M','1H','6H','24H','7D'].map(r=><span key={r} className={fpTrend===r?'on':''} onClick={()=>setFpTrend(r)}>{r==='live'?'LIVE':r}</span>)}</div></div>
                   <div className="fp">
-                    <div className="fp-top"><span className="fp-num goldnum">{fmtTH(fpAvg)}<span className="unit" style={{fontSize:'.5em'}}> TH/s</span></span><span className="fp-peak">PEAK {fmtTH(peak)} · LIVE {liveW}/{totW}</span></div>
+                    <div className="fp-top"><span className="fp-num goldnum">{fmtTH(fpAvg)}<span className="unit" style={{fontSize:'.5em'}}> TH/s</span></span><span className="fp-peak" style={{textTransform:'uppercase'}}>{_tt('Peak')} {fmtTH(peak)} · {_tt('LIVE')} {liveW}/{totW}</span></div>
                     <div className="fp-chart"><svg key={`fp-${fpTrend}`} viewBox="0 0 400 70" preserveAspectRatio="none">{fp&&<><defs><linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1">{FP_FILL_STOPS.map(s=><stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity}/>)}</linearGradient></defs><path d={fp.fill} fill="url(#hrG)" style={{transition:'none'}}/><path d={fp.ln} fill="none" stroke="var(--amber)" strokeWidth="1.5" strokeOpacity="0.9" style={{transition:'none'}}/></>}</svg></div>
                   </div>
                 </div>
@@ -752,11 +750,11 @@ export default function DesktopPages({
                 <div className="panel">
                   <div className="zlabel zlabel-row">{tt('Strike Velocity')}{spsHist.length>0&&<span className="sv-samples">{spsHist.length} {_tt('samples')}</span>}</div>
                   <div className="sv">
-                    <div className="sv-top"><span className="sv-num">{sps>=1000?(sps/1000).toFixed(2)+'k':sps.toFixed(1)}<span className="unit" style={{fontSize:'.42em'}}> shares/s</span></span><div className="sv-rng">{['1H','6H','24H'].map(r=><span key={r} className={svRange===r?'on':''} onClick={()=>setSvRange(r)}>{r}</span>)}</div></div>
+                    <div className="sv-top"><span className="sv-num">{sps>=1000?(sps/1000).toFixed(2)+'k':sps.toFixed(1)}<span className="unit" style={{fontSize:'.42em'}}> {_tt('shares/s')}</span></span><div className="sv-rng">{['1H','6H','24H'].map(r=><span key={r} className={svRange===r?'on':''} onClick={()=>setSvRange(r)}>{r}</span>)}</div></div>
                     {spsHist.length===0
                       ? <div className="sv-empty">{cur>0?'COLLECTING SAMPLES…':_tt('NO MINERS')}</div>
                       : <div className="sv-hist">{spsHist.map((p,i)=>{const v=p.sps||0,cap=v>svSc.top;return <i key={i} className={cap?'cap':undefined} data-kind={svKind(v,svMedian)} title={svFmt(v)+(cap?' · above the scale':'')} style={{height:`${cap?100:Math.max(3,(v/svSc.yMax)*100)}%`,background:svColor(v),...(cap?{boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)'}:null)}}/>;})}</div>}
-                    <div className="sv-leg"><span>each bar = {svBarMin} min</span><span><b data-kind="normal" style={{background:SV_COLORS.normal}}/>{_tt('normal')}</span><span><b data-kind="anomaly" style={{background:SV_COLORS.anomaly}}/>{_tt('anomaly')}</span><span><b data-kind="offline" style={{background:SV_COLORS.offline}}/>{_tt('offline')}</span><span className="sv-median">median ≈ {svFmt(svMedian)}</span></div>
+                    <div className="sv-leg"><span>{_tt('Each bar = {n} min').replace('{n}', svBarMin)}</span><span><b data-kind="normal" style={{background:SV_COLORS.normal}}/>{_tt('normal')}</span><span><b data-kind="anomaly" style={{background:SV_COLORS.anomaly}}/>{_tt('anomaly')}</span><span><b data-kind="offline" style={{background:SV_COLORS.offline}}/>{_tt('offline')}</span><span className="sv-median">{_tt('median')} ≈ {svFmt(svMedian)}</span></div>
                   </div>
                 </div>
                 )}
@@ -795,7 +793,7 @@ export default function DesktopPages({
             {/* BAND 3 — 7 data cols (Stratum removed — ports live in the footer) */}
             <div className="band b-data b-data-7">
               <div className="col"><div className="ch">{tt('Bitcoin Network')}</div>{DL(_tt('Difficulty'),net.difficulty?hrShort(net.difficulty):'—')}{DL(_tt('Hashrate'),net.hashrate?hrShort(net.hashrate):'—')}{DL(_tt('Mempool'),poolState?.nodeInfo?.mempoolCount!=null?fmtNum(poolState.nodeInfo.mempoolCount):'—')}{!IS_CASH&&DL(_tt('Retarget'),retarget.difficultyChange!=null?(retarget.difficultyChange>=0?'+':'')+retarget.difficultyChange.toFixed(1)+'%':'—',retarget.difficultyChange>=0?'red':'green')}</div>
-              <div className="col"><div className="ch">{tt('Bitcoin Node')}</div>{DL(_tt('Status'),poolState?.nodeInfo?.connected?'LIVE':'—',poolState?.nodeInfo?.connected?'green':'')}{DL(_tt('Height'),net.height!=null?fmtNum(net.height):'—')}{DL(_tt('Peers'),poolState?.nodeInfo?.peers!=null?fmtNum(poolState.nodeInfo.peers):'—')}{DL(_tt('ZMQ'),zmqOk?'● sync':'○',zmqOk?'green':'')}</div>
+              <div className="col"><div className="ch">{tt('Bitcoin Node')}</div>{DL(_tt('Status'),poolState?.nodeInfo?.connected?'LIVE':'—',poolState?.nodeInfo?.connected?'green':'')}{DL(_tt('Height'),net.height!=null?fmtNum(net.height):'—')}{DL(_tt('Peers'),poolState?.nodeInfo?.peers!=null?fmtNum(poolState.nodeInfo.peers):'—')}{DL(_tt('ZMQ'),zmqOk?'● '+_tt('synced'):'○',zmqOk?'green':'')}</div>
               <div className="col"><div className="ch">{tt('Strikes')}</div>{DL(_tt('Closest'),cc[0]?.pct!=null?cc[0].pct.toFixed(4)+'%':'—','cyan')}{DL(_tt('Near-misses'),cc.length||0)}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Yours'),ns.totalStrikesEver??snap.totalStrikes??0,'amber')}</div>
               <div className="col"><div className="ch">{tt('Near Strikes')}</div>{cc.length?(()=>{const netDiff=net.difficulty>0?net.difficulty:null;const top=Math.max(...cc.slice(0,4).map(c=>c.diff||0),1);return cc.slice(0,4).map((c,i)=>{const pct=netDiff?(c.diff/netDiff)*100:null;const w=Math.max(5,Math.min(100,((c.diff||0)/top)*100));const nm=((displayName?displayName(c.workerName,aliases):c.workerName)||'—').slice(0,7);const st=pct!=null?classifyShareTier(pct):null;return <div className="dbar" key={i}>{st&&<img className="dgem" src={st.stone} data-stone={st.label} alt="" title={tt(st.label)} draggable={false}/>}<span className="dnm">{nm}</span><span className="dtrack"><i className={i===0?'hot':''} style={{width:w+'%'}}/></span><span className="dval">{pct!=null?pct.toFixed(3)+'%':hrShort(c.diff)}</span></div>;});})():<div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('No near-misses yet.')}</div>}</div>
               <div className="col"><div className="ch">{tt('Top Miners')}</div>{topMiners.length?(()=>{const top=Math.max(...topMiners.map(w=>w.bestshare||0),1);return <>{topMiners.map((w,i)=>{const bw=Math.max(6,Math.min(100,((w.bestshare||0)/top)*100));const nm=(i+1)+'·'+((displayName?displayName(w.name,aliases):w.name)||'—').slice(0,6);return <div className="dbar" key={i}><span className="dnm">{nm}</span><span className="dtrack"><i className={i===0?'hot':''} style={{width:bw+'%'}}/></span><span className="dval">{hrShort(w.bestshare)}</span></div>;})}{DL(_tt('Pool best'),poolState?.bestshare?hrShort(poolState.bestshare):'—')}</>;})():<div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('No shares submitted yet.')}</div>}</div>
@@ -811,7 +809,7 @@ export default function DesktopPages({
                   {blocks.length===0&&<div className="dl" style={{border:0}}><span className="k">—</span><span className="v">{_tt('waiting')}</span></div>}
                 </div>
                 {/* pool tally — who's claiming the last N blocks, as a stacked share bar */}
-                {blocks.length>0&&(()=>{const tally={};blocks.slice(0,20).forEach(b=>{const who=(b.miner||b.pool||'—').toString().slice(0,12);tally[who]=(tally[who]||0)+1;});const entries=Object.entries(tally).sort((a,b)=>b[1]-a[1]).slice(0,6);const total=entries.reduce((s,[,n])=>s+n,0)||1;return <div style={{marginTop:'auto',paddingTop:8}}><div style={{fontSize:'.46rem',letterSpacing:'.1em',textTransform:'uppercase',color:'var(--text-3)',marginBottom:5}}>Last {Math.min(20,blocks.length)} blocks · pool share</div><div style={{display:'flex',height:9,borderRadius:5,overflow:'hidden',background:'var(--bg-deep)'}}>{entries.map(([who,n],i)=><div key={i} title={`${who} · ${n}`} style={{width:`${(n/total)*100}%`,background:poolColor(who)}}/>)}</div><div style={{display:'flex',flexWrap:'wrap',gap:'2px 12px',marginTop:6}}>{entries.map(([who,n],i)=><span key={i} style={{display:'inline-flex',alignItems:'center',gap:4,fontSize:'.5rem',color:'var(--text-2)'}}><span className="lchip" style={{background:poolColor(who),marginRight:0}}/>{who} <b style={{color:'var(--text-1)'}}>{n}</b></span>)}</div></div>;})()}
+                {blocks.length>0&&(()=>{const tally={};blocks.slice(0,20).forEach(b=>{const who=(b.miner||b.pool||'—').toString().slice(0,12);tally[who]=(tally[who]||0)+1;});const entries=Object.entries(tally).sort((a,b)=>b[1]-a[1]).slice(0,6);const total=entries.reduce((s,[,n])=>s+n,0)||1;return <div style={{marginTop:'auto',paddingTop:8}}><div style={{fontSize:'.46rem',letterSpacing:'.1em',textTransform:'uppercase',color:'var(--text-3)',marginBottom:5}}>{_tt('Last {n} blocks · pool share').replace('{n}', Math.min(20,blocks.length))}</div><div style={{display:'flex',height:9,borderRadius:5,overflow:'hidden',background:'var(--bg-deep)'}}>{entries.map(([who,n],i)=><div key={i} title={`${who} · ${n}`} style={{width:`${(n/total)*100}%`,background:poolColor(who)}}/>)}</div><div style={{display:'flex',flexWrap:'wrap',gap:'2px 12px',marginTop:6}}>{entries.map(([who,n],i)=><span key={i} style={{display:'inline-flex',alignItems:'center',gap:4,fontSize:'.5rem',color:'var(--text-2)'}}><span className="lchip" style={{background:poolColor(who),marginRight:0}}/>{who} <b style={{color:'var(--text-1)'}}>{n}</b></span>)}</div></div>;})()}
               </div>
               <div className="col clk" onClick={M('System Health')} style={{display:'flex',flexDirection:'column'}}><div className="ch">{tt('System Health')}</div>
                 <div className="status" style={{marginBottom:10}}>{healthItems.map(([l,ok],i)=><div className={`st${ok?'':' bad'}`} key={i}><span className="dot"/>{l}</div>)}</div>
@@ -823,7 +821,7 @@ export default function DesktopPages({
                   {IS_CASH
                     ? (LS_PORTS.sv2Pubkey ? DL(_tt('SV2')+' :'+LS_PORTS.sv2,H.ports&&H.ports[LS_PORTS.sv2]?.status==='healthy'?'● up':(portUp(LS_PORTS.sv2)?'…':'○ down'),H.ports&&H.ports[LS_PORTS.sv2]?.status==='healthy'?'green':'') : null)
                     : DL(_tt('TLS :4333').replace('4333',LS_PORTS.tls),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'● secure':(H.tls!==false?'● up':'○'),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'green':'')}
-                  {DL(_tt('ZMQ'),zmqOk?'● synced':'○',zmqOk?'green':'red')}
+                  {DL(_tt('ZMQ'),zmqOk?'● '+_tt('synced'):'○',zmqOk?'green':'red')}
                   {DL(_tt('Workers live'),`${liveW}/${totW}`,liveW>0?'green':'')}
                 </div>
                 <div style={{marginTop:'auto',paddingTop:8,fontSize:'.5rem',color:'var(--text-3)',letterSpacing:'.06em'}}>{_tt('Tap for full diagnostics')} ▸</div>
@@ -857,7 +855,7 @@ export default function DesktopPages({
           <div className="viewport p4">
             <AppHead page={4} zmqOk={zmqOk} ticker={page===4?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
             <div className="band" style={{gridTemplateColumns:'1.3fr 1fr 1fr',minHeight:0}}>
-              <div className="panel"><div className="zlabel">{tt('Block Effort / Luck — per strike')} <span style={{color:'var(--text-3)',fontSize:'.85em'}}>(shares-to-find vs expected · &lt;100% = lucky)</span></div>
+              <div className="panel"><div className="zlabel">{tt('Block Effort / Luck — per strike')} <span style={{color:'var(--text-3)',fontSize:'.85em'}}>{tt('(shares-to-find vs expected · <100% = lucky)')}</span></div>
                 <div className="effortwrap">{(()=>{
                   // No per-round effort history exists (no blockEffort field). The
                   // only real effort signal is luck.progress = current open round's
@@ -869,7 +867,7 @@ export default function DesktopPages({
                   const arr=[...past, open];
                   const col=p=>p==null?'var(--bg-raised)':p<100?'var(--green)':p<=200?'var(--amber)':'var(--red)';
                   return arr.map((p,i)=>{const h=p==null?14:Math.max(4,Math.min(100,(p/250)*100));
-                    return <div className="ebar" key={i}><div className="pct" style={{color:col(p)}}>{p==null?'':(p<1?p.toFixed(2):Math.round(p))+'%'}</div><div className="col2" style={{height:`${h}%`,background:col(p)}}/><div className="lab">{i===6?'NOW':'—'}</div></div>;});
+                    return <div className="ebar" key={i}><div className="pct" style={{color:col(p)}}>{p==null?'':(p<1?p.toFixed(2):Math.round(p))+'%'}</div><div className="col2" style={{height:`${h}%`,background:col(p)}}/><div className="lab">{i===6?_tt('NOW'):'—'}</div></div>;});
                 })()}</div>
                 {(!luck.progress)&&<div className="effort-note">{_tt('No blocks found yet — history fills in as you strike. The NOW bar shows the current open round\u2019s effort.')}</div>}
               </div>
@@ -890,7 +888,7 @@ export default function DesktopPages({
             </div>
             <div className="band" style={{gridTemplateColumns:'1fr 1fr 1fr',minHeight:0}}>
               <div className="panel"><div className="zlabel">{tt('Reject Reasons — Trend (24h)')}</div>
-                <div className="rejtrend">{(()=>{const rr=shares.rejectReasons||{};const ent=Object.entries(rr).sort((a,b)=>b[1]-a[1]).slice(0,3);const tot=ent.reduce((s,[,n])=>s+n,0)||1;const cols=['var(--amber)','var(--cyan)','var(--text-2)'];return ent.length?<>{ent.map(([n,c],i)=>{const p=Math.round((c/tot)*100);return <div className="rejrow" key={n}><span className="rl">{n}</span><span className="rbar"><i style={{width:p+'%',background:cols[i]}}/></span><span className="rv">{p}%</span></div>;})}<div style={{fontSize:'.54rem',color:'var(--text-3)',marginTop:2}}>of {fmtNum(shares.rejectedCount)} rejected shares · last 24h</div></>:<div style={{fontSize:'.6rem',color:'var(--text-3)'}}>No rejected shares recorded.</div>;})()}</div>
+                <div className="rejtrend">{(()=>{const rr=shares.rejectReasons||{};const ent=Object.entries(rr).sort((a,b)=>b[1]-a[1]).slice(0,3);const tot=ent.reduce((s,[,n])=>s+n,0)||1;const cols=['var(--amber)','var(--cyan)','var(--text-2)'];return ent.length?<>{ent.map(([n,c],i)=>{const p=Math.round((c/tot)*100);return <div className="rejrow" key={n}><span className="rl">{_tt(n)}</span><span className="rbar"><i style={{width:p+'%',background:cols[i]}}/></span><span className="rv">{p}%</span></div>;})}<div style={{fontSize:'.54rem',color:'var(--text-3)',marginTop:2}}>{_tt('of {n} rejected shares · last 24h').replace('{n}', fmtNum(shares.rejectedCount))}</div></>:<div style={{fontSize:'.6rem',color:'var(--text-3)'}}>{_tt('No rejected shares recorded.')}</div>;})()}</div>
               </div>
               <div className="panel"><div className="zlabel">{tt('Your Edge — Network Position')}</div>
                 <div style={{display:'flex',flexDirection:'column',justifyContent:'center',gap:11,flex:1}}>
@@ -911,9 +909,9 @@ export default function DesktopPages({
               ) : (
               <div className="panel"><div className="zlabel">{tt('Difficulty Retarget')}</div>
                 <div style={{display:'flex',flexDirection:'column',justifyContent:'center',gap:9,flex:1}}>
-                  <div style={{textAlign:'center'}}><div style={{fontFamily:'var(--fd)',fontSize:'1.7rem',fontWeight:700,color:retarget.difficultyChange>=0?'var(--red)':'var(--green)',lineHeight:1}}>{retarget.difficultyChange!=null?(retarget.difficultyChange>=0?'+':'')+retarget.difficultyChange.toFixed(2)+'%':'—'}</div><div style={{fontSize:'.55rem',letterSpacing:'.15em',textTransform:'uppercase',color:'var(--text-2)',marginTop:3}}>{_tt('estimated change')}</div>{retarget.prevDifficultyChange!=null&&<div style={{fontFamily:'var(--fm)',fontSize:'.62rem',color:'var(--text-2)',marginTop:4}}>Last epoch: <span style={{color:retarget.prevDifficultyChange>=0?'var(--red)':'var(--green)',fontWeight:600}}>{(retarget.prevDifficultyChange>=0?'+':'')+retarget.prevDifficultyChange.toFixed(2)+'%'}</span></div>}</div>
-                  {retarget.progressPercent!=null&&<div><div style={{display:'flex',justifyContent:'space-between',fontFamily:'var(--fd)',fontSize:'.52rem',letterSpacing:'.1em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:3}}><span>Epoch progress</span><span style={{color:'var(--cyan)'}}>{retarget.progressPercent.toFixed(1)}%</span></div><div style={{height:3,background:'var(--bg-deep)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:`${Math.max(0,Math.min(100,retarget.progressPercent))}%`,background:'var(--cyan)',boxShadow:'0 0 8px rgba(0,255,209,0.5)'}}/></div></div>}
-                  {retarget.remainingBlocks!=null&&<div style={{display:'flex',justifyContent:'space-between',fontSize:'.6rem',fontFamily:'var(--fm)'}}><span style={{color:'var(--text-2)'}}>Remaining Blocks <b style={{color:'var(--text-1)',fontWeight:600}}>{fmtNum(retarget.remainingBlocks)}</b></span></div>}
+                  <div style={{textAlign:'center'}}><div style={{fontFamily:'var(--fd)',fontSize:'1.7rem',fontWeight:700,color:retarget.difficultyChange>=0?'var(--red)':'var(--green)',lineHeight:1}}>{retarget.difficultyChange!=null?(retarget.difficultyChange>=0?'+':'')+retarget.difficultyChange.toFixed(2)+'%':'—'}</div><div style={{fontSize:'.55rem',letterSpacing:'.15em',textTransform:'uppercase',color:'var(--text-2)',marginTop:3}}>{_tt('estimated change')}</div>{retarget.prevDifficultyChange!=null&&<div style={{fontFamily:'var(--fm)',fontSize:'.62rem',color:'var(--text-2)',marginTop:4}}>{_tt('Last epoch')}: <span style={{color:retarget.prevDifficultyChange>=0?'var(--red)':'var(--green)',fontWeight:600}}>{(retarget.prevDifficultyChange>=0?'+':'')+retarget.prevDifficultyChange.toFixed(2)+'%'}</span></div>}</div>
+                  {retarget.progressPercent!=null&&<div><div style={{display:'flex',justifyContent:'space-between',fontFamily:'var(--fd)',fontSize:'.52rem',letterSpacing:'.1em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:3}}><span>{_tt('Epoch progress')}</span><span style={{color:'var(--cyan)'}}>{retarget.progressPercent.toFixed(1)}%</span></div><div style={{height:3,background:'var(--bg-deep)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:`${Math.max(0,Math.min(100,retarget.progressPercent))}%`,background:'var(--cyan)',boxShadow:'0 0 8px rgba(0,255,209,0.5)'}}/></div></div>}
+                  {retarget.remainingBlocks!=null&&<div style={{display:'flex',justifyContent:'space-between',fontSize:'.6rem',fontFamily:'var(--fm)'}}><span style={{color:'var(--text-2)'}}>{_tt('Remaining Blocks')} <b style={{color:'var(--text-1)',fontWeight:600}}>{fmtNum(retarget.remainingBlocks)}</b></span></div>}
                   {retarget.remainingTime!=null&&retarget.remainingTime>0&&<div style={{display:'flex',justifyContent:'space-between',fontSize:'.6rem',fontFamily:'var(--fm)'}}><span style={{color:'var(--text-2)'}}>{_tt('ETA')}</span><b style={{color:'var(--amber)',fontWeight:600}}>{fmtDurationMs(retarget.remainingTime)}</b></div>}
                 </div>
               </div>
@@ -935,7 +933,7 @@ export default function DesktopPages({
         <a className="ff-gh" href="https://github.com/danhaus93-ops/solostrike-umbrel" target="_blank" rel="noopener noreferrer" title={_tt("View source on GitHub")}>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
         </a>
-        <span className="ff-r">Ports
+        <span className="ff-r">{_tt('Ports')}
           {/* 3.9.21: each port with its own tag. The tags went by position (the third was TLS), so Cash, with no hobby
               or TLS port, showed an empty port and a TLS tag before SV2 (and two React keys of undefined). */}
           {[[LS_PORTS.main,null],...(IS_CASH?[]:[[LS_PORTS.hobby,null],[LS_PORTS.tls,'TLS']]),...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,'SV2']]:[])].filter(([p])=>p).map(([p,tag],i)=>{const lbl=p;const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--amber)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(tag==='TLS'?<span className="tls">{_tt('TLS')}</span>:tag==='SV2'?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(245,166,35,0.45)'}}>{_tt('SV2')}</span>:<span style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${window.location.hostname}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${window.location.hostname}:${p}`);}} title={st?`Port ${p} — ${st}`:`Port ${p} — checking…`}>{lbl}</b></React.Fragment>;})}

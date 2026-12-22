@@ -1,4 +1,4 @@
-// The block the pickaxe strikes (3.9.34), painted by Gavin: rock with veins of gold on
+// The block the pickaxe strikes in the Steampunk theme (3.9.34), painted by Gavin: rock with veins of gold on
 // LoneStrike, of emerald on LoneStrike Cash. Small ones on the Hunt card, one large
 // one in the celebration of a found block, which breaks it up. Until its picture has
 // come these draw nothing and say so, and the plain block is drawn as before.
@@ -37,8 +37,13 @@ function scaled(i, px) {
   return c;
 }
 
+// 3.9.35: for the Steampunk theme only (Gavin). Every other look has its plain block,
+// so nothing is painted and no picture is fetched
+const shown = () => typeof document !== 'undefined' && /steam/.test(document.documentElement.getAttribute('data-theme') || '');
+
 // A block round the origin, s across; false until its picture is there
 export function paintOre(ctx, s, seed = 0) {
+  if (!shown()) return false;
   load();
   const i = which(seed);
   if (!pics[i] || !(s > 0)) return false;

@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'danhaus93-solostrike', 'ui', 'src');
 const load = (f) => import(pathToFileURL(path.join(SRC, f)).href);
 
-const { presentFor, paintHuntPiece, HUNT_PIECE, HUNT_DRAWN } = await load('holiday-hunt.js');
+const { presentFor, paintHuntPiece, huntStrike, HUNT_PIECE, HUNT_DRAWN } = await load('holiday-hunt.js');
 const { SHEETS } = await load('holiday-sheets.js');
 const { HOLIDAY_THEMES } = await load('holiday-themes.js');
 
@@ -43,6 +43,24 @@ function recorder() {
 test('Christmas: the pickaxe strikes presents, and they crack like the blocks', () => {
   assert.equal(HUNT_PIECE.christmas, 'present');
   assert.equal(HUNT_DRAWN.present, true);
+});
+
+// 3.9.35 (Gavin's phone, December 22nd): one strike in twenty was still the gold block,
+// in the middle of the presents
+test('in a holiday look the big gold strike is the holiday\'s own thing too, and larger', () => {
+  for (const [decor, piece] of Object.entries(HUNT_PIECE)) {
+    const small = huntStrike(false, decor), big = huntStrike(true, decor);
+    assert.equal(small.piece, piece); assert.equal(big.piece, piece, decor);
+    assert.ok(big.blockSize >= 1.8 * small.blockSize && big.size > small.size, decor);
+  }
+  assert.ok(huntStrike(true, 'christmas', 0.66).blockSize < huntStrike(true, 'christmas', 1).blockSize, 'smaller on a small card');
+});
+
+test('without a holiday the strikes are the plain blocks, the gold one a little larger', () => {
+  for (const decor of [undefined, null, 'none']) {
+    assert.deepEqual(huntStrike(false, decor), { piece: null, size: 22, blockSize: 13 });
+    assert.deepEqual(huntStrike(true, decor), { piece: null, size: 28, blockSize: 18 });
+  }
 });
 
 test('a red block becomes one of the red presents, a green block one of the green ones', () => {

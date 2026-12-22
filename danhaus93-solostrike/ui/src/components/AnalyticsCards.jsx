@@ -154,9 +154,9 @@ export function TrendChart({ tt = (x) => x, points, colorVar = 'var(--chart1)', 
       {hasData && (
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline',
                       fontFamily:'var(--fd)', fontSize:'0.55rem', padding:'3px 2px 0' }}>
-          <span style={{ color:'var(--text-3)', opacity:0.8 }}>lo {fmt(lo)}</span>
-          <span style={{ color:stroke, fontWeight:700, fontSize:'0.66rem' }}>now {fmt(cur)}{unit ? ' '+unit : ''}</span>
-          <span style={{ color:'var(--text-3)', opacity:0.8 }}>hi {fmt(hi)}</span>
+          <span style={{ color:'var(--text-3)', opacity:0.8 }}>{tt('lo')} {fmt(lo)}</span>
+          <span style={{ color:stroke, fontWeight:700, fontSize:'0.66rem' }}>{tt('now')} {fmt(cur)}{unit ? ' '+unit : ''}</span>
+          <span style={{ color:'var(--text-3)', opacity:0.8 }}>{tt('hi')} {fmt(hi)}</span>
         </div>
       )}
     </div>
@@ -294,7 +294,7 @@ export function BlockEffortPanel({ tt = (x) => x, snapshots, sharesThisRound, ne
   return (
       <Shell>
     <div style={{ display:'flex', flexDirection:'column', height:'100%' }}>
-      <div style={cardTitle}>{tt('▸ Block Effort / Luck')} <span style={{ color:'var(--text-3)', fontSize:'0.85em', letterSpacing:0, textTransform:'none' }}>{tt('(shares-to-find vs expected · &lt;100% = lucky)')}</span></div>
+      <div style={cardTitle}>{tt('▸ Block Effort / Luck')} <span style={{ color:'var(--text-3)', fontSize:'0.85em', letterSpacing:0, textTransform:'none' }}>{tt('(shares-to-find vs expected · <100% = lucky)')}</span></div>
       <div style={{ flex:1, display:'flex', alignItems:'flex-end', gap:6, minHeight:90, paddingTop:8 }}>
         {bars.map((b, i) => {
           const h = b.pct == null ? 14 : Math.min(100, (b.pct/250)*100);
@@ -310,7 +310,7 @@ export function BlockEffortPanel({ tt = (x) => x, snapshots, sharesThisRound, ne
       </div>
       {effort.length === 0 && (
         <div style={{ fontSize:'0.56rem', color:'var(--text-3)', lineHeight:1.5, marginTop:6 }}>
-          {tt("No blocks found yet — history fills in as you strike. The NOW bar shows the current open round's effort.")}
+          {tt("No blocks found yet — history fills in as you strike. The NOW bar shows the current open round’s effort.")}
         </div>
       )}
     </div>
@@ -381,7 +381,7 @@ export function RejectTrend({ tt = (x) => x, shares }) {
             const p = Math.round((n/total)*100);
             return (
               <div key={name} style={{ display:'flex', alignItems:'center', gap:8, fontSize:'0.6rem' }}>
-                <span style={{ fontFamily:'var(--fd)', width:84, color:'var(--text-2)', textTransform:'uppercase', letterSpacing:'0.06em', fontSize:'0.52rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{name}</span>
+                <span style={{ fontFamily:'var(--fd)', width:102, flexShrink:0, color:'var(--text-2)', textTransform:'uppercase', letterSpacing:'0.06em', fontSize:'0.52rem', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{tt(name)}</span>
                 <span style={{ flex:1, height:7, background:'var(--bg-deep)', borderRadius:4, overflow:'hidden' }}>
                   <i style={{ display:'block', height:'100%', width:`${p}%`, background:colors[i%colors.length], borderRadius:4 }}/>
                 </span>
