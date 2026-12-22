@@ -491,7 +491,7 @@ def main():
 
         if part('how to rent'):
             ctx, page = open_app(390, 844, state([]), wait='.ss-card')
-            page.wait_for_function("() => document.body.textContent.includes('Full USER string')", timeout=20000)
+            page.wait_for_function("() => document.body.textContent.includes('Full username')", timeout=20000)
             text = page.evaluate("() => document.body.textContent")
             opens = re.findall(r'and the ([A-Z][A-Za-z ]+) card opens while it mines', text)
             check('the Stratum card says how to name a rental, and which card that opens',
