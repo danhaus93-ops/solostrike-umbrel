@@ -20,8 +20,8 @@ test('every type the API can name has its picture', () => {
   const types = [...src.matchAll(/type:\s*'([^']+)'(?:[^}]*?vendor:\s*'([^']*)')?/g)].map((m) => [m[1], m[2]]);
   assert.ok(types.length >= 25, 'read the list: ' + types.length);
   const want = (type, vendor) => vendor === 'Rented' ? 'rack'
-    : /nerdq/i.test(type) ? 'nerdqaxe' : /nerdminer/i.test(type) ? 'pocket' : /hex|octaxe/i.test(type) ? 'quad' : /gekko|lucky/i.test(type) ? 'board' : /axe/i.test(type) ? 'bitaxe'
-      : /nano|avalon q/i.test(type) ? 'heater' : /cgminer/i.test(type) ? 'crate' : /antminer/i.test(type) ? 's19' : 'box';
+    : /nerdq/i.test(type) ? 'nerdqaxe' : /nerdminer/i.test(type) ? 'pocket' : /octaxe/i.test(type) ? 'octaxe' : /hex/i.test(type) ? 'quad' : /gekko|lucky/i.test(type) ? 'board' : /axe/i.test(type) ? 'bitaxe'
+      : /nano/i.test(type) ? 'nano3s' : /avalon q/i.test(type) ? 'avalonq' : /cgminer/i.test(type) ? 'crate' : /antminer/i.test(type) ? 's19' : 'box';
   for (const [type, vendor] of types) assert.equal(minerKind({ name: ADDR + 'one', minerType: type, minerVendor: vendor }), want(type, vendor), type);
 });
 
@@ -33,7 +33,7 @@ test('what the miner says of itself comes first, then its type, then its name', 
 
 test('from a name alone, only what hardly means anything else', () => {
   for (const [name, kind] of Object.entries({ white1: 'crate', garage: 'crate', pay: 'crate', starbase19: 'crate', m1: 'crate', s19xp: 's19', 'S21-hydro': 's19', s9j: 'box', 'bitaxe-desk': 'bitaxe',
-    nerdqaxe2: 'nerdqaxe', 'nerd_octaxe': 'quad', 'my-nerdminer': 'pocket', compacf: 'stick', 'avalon-nano3': 'heater', nano_3s: 'heater', m30s: 'box', 'white1 (SV2)': 'crate' })) {
+    nerdqaxe2: 'nerdqaxe', 'nerd_octaxe': 'octaxe', 'bitaxe-hex': 'quad', 'my-nerdminer': 'pocket', compacf: 'stick', 'avalon-nano3': 'nano3s', nano_3s: 'nano3s', 'avalon-q': 'avalonq', 'avalon-mini3': 'heater', m30s: 'box', 'white1 (SV2)': 'crate' })) {
     assert.equal(minerKind({ name: ADDR + name }), kind, name);
   }
   assert.equal(minerKind({ name: 'bitaxe' }), 'bitaxe', 'without an address before it');

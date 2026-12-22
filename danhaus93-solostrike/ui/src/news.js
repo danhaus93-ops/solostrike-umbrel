@@ -84,7 +84,7 @@ export const NEWS = [
     tag: 'New',
     title: 'Your miners, as they look',
     lines: [
-      'The Crew now shows each miner as what it is. A Bitaxe, a NerdQAxe and an Antminer are photos of the real thing. The others are painted until a photo of one comes in.',
+      'The Crew now shows each miner as what it is. A Bitaxe, a NerdQAxe, a NerdOctaxe, an Avalon Nano, an Avalon Q and an Antminer are photos of the real thing. The others are painted until a photo of one comes in.',
       'Is one of yours shown as something else? Tap it, then tap its picture, and pick the right one from the list. Every device you use shows the same.',
     ],
   },
