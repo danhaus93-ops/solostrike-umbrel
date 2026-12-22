@@ -17431,8 +17431,6 @@ export default function App() {
   const rentalCardWas = useRef({ on: false, preview: 0 });
   useEffect(() => {
     const was = rentalCardWas.current;
-    const LOG = (window.__rc = window.__rc || []), L = (...x) => { if (LOG.length < 400) LOG.push([Math.round(performance.now()), ...x]); };
-    L('effect', rentalCard, was.on, 'active', activeIndex, 'el', !!carouselRef.current, carouselRef.current && carouselRef.current.scrollLeft, carouselRef.current && carouselRef.current.children.length);
     rentalCardWas.current = { on: rentalCard, preview: vaultPreview };
     const asked = vaultPreview && vaultPreview !== was.preview;
     if (!asked && !(rentalCard && !was.on && activeIndex === 0)) return undefined;
@@ -17516,7 +17514,6 @@ export default function App() {
           if (!w) return;
           const idx = Math.round(el.scrollLeft / w);
           setActiveIndex(prev => prev === idx ? prev : Math.max(0, idx));
-          (window.__rc = window.__rc || []).push([Math.round(performance.now()), 'scroll', el.scrollLeft, w, idx, el.children.length]);
         });
       };
       el.addEventListener('scroll', onScroll, { passive: true });

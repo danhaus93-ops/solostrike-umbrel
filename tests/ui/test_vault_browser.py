@@ -117,10 +117,6 @@ NUMBERS = """() => {
 PICTURE = """() => { const c = document.querySelector('.vc canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 404) h = (h * 31 + d[i] + d[i + 1] * 3) | 0; return h; }"""
 
 
-def page_box(page):
-    return page.box['socks']
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
@@ -182,7 +178,6 @@ def main():
                 for s in box['socks']:
                     s.send(json.dumps({'type': 'STATE_UPDATE', 'data': new}))
             page.push = push
-            page.box = box
             page.goto(base)
             if wait:
                 page.wait_for_selector(wait, state='attached', timeout=20000)
@@ -223,7 +218,6 @@ def main():
             ctx, page = open_app(390, 844, state([]), wait='.ss-carousel > *')
             check('no rental: no card', page.locator('.vc').count() == 0)
             before = page.locator('.ss-carousel > *').count()
-            print('       PUSH', page.evaluate('() => performance.now()'), 'sockets', len(page_box(page)))
             page.push(state([rental(since)]))
             page.wait_for_selector('.vc-cells', state='attached', timeout=8000)
             m = page.evaluate(MEASURE)
