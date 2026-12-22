@@ -21,7 +21,7 @@ test('every type the API can name has its picture', () => {
   assert.ok(types.length >= 25, 'read the list: ' + types.length);
   const want = (type, vendor) => vendor === 'Rented' ? 'rack'
     : /nerdq/i.test(type) ? 'nerdqaxe' : /nerdminer/i.test(type) ? 'pocket' : /hex|octaxe/i.test(type) ? 'quad' : /gekko|lucky/i.test(type) ? 'board' : /axe/i.test(type) ? 'bitaxe'
-      : /nano|avalon q/i.test(type) ? 'heater' : /cgminer/i.test(type) ? 'crate' : /[st]9\b|whatsminer|avalon/i.test(type) ? 'box' : 's19';
+      : /nano|avalon q/i.test(type) ? 'heater' : /cgminer/i.test(type) ? 'crate' : /antminer/i.test(type) ? 's19' : 'box';
   for (const [type, vendor] of types) assert.equal(minerKind({ name: ADDR + 'one', minerType: type, minerVendor: vendor }), want(type, vendor), type);
 });
 

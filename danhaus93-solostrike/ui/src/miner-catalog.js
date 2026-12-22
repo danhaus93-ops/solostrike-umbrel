@@ -23,7 +23,7 @@ export const CREW_ART = {
   quad: '/crew/quad.webp?v=73f4e67d',        // several chips, two fans
   stick: '/crew/stick.webp?v=5b134a8d',      // a USB stick
   pocket: '/crew/pocket.webp?v=10fc2424',    // a pocket gadget: a NerdMiner
-  box: '/crew/box.webp?v=66665dd8',          // a big fan-cooled box: a Whatsminer, an Antminer S9
+  box: '/crew/box.webp?v=66665dd8',          // a big fan-cooled box: a Whatsminer, or one whose make isn't told
   heater: '/crew/heater.webp?v=8f311c5a',    // a quiet one for the desk: an Avalon Nano
   rack: '/crew/rack.webp?v=1ffc9a1a',        // rented hashrate
   crate: '/crew/crate.webp?v=eba5f713',      // no telling
@@ -56,7 +56,7 @@ export const CATALOG = [
   { id: 'antminer-s19', name: 'Antminer S19', art: 's19', says: /antminer/, named: /antminer|\b[st]19(?:[a-z+]|\b)/ },
   { id: 'whatsminer', name: 'Whatsminer', art: 'box', says: /whatsminer/, named: /whatsminer|\bm(?:3|5|6)\d(?:s|\b)/ },
   { id: 'avalon', name: 'Avalon', art: 'box', says: /avalon/, named: /avalon/ },
-  { id: 'asic', name: 'ASIC', art: 's19', says: /innosilicon|iceriver|goldshell|ebang|vnish|luxos|braiins\s*os|hiveos/ },
+  { id: 'asic', name: 'ASIC', art: 'box', says: /innosilicon|iceriver|goldshell|ebang|vnish|luxos|braiins\s*os|hiveos/ },
   // and what is no miner of yours, or can't be told
   { id: 'rental', name: 'Rented hashrate', art: 'rack' },
   { id: 'unknown', name: 'Unknown miner', art: 'crate' },
