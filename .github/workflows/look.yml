@@ -1,0 +1,37 @@
+name: Look
+on:
+  push:
+    branches: ['look-*']
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          cd danhaus93-solostrike/ui && npm ci --no-audit --no-fund > /dev/null && npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir | tail -1
+          pip install playwright pillow > /dev/null
+          python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1 || { tail -40 "$RUNNER_TEMP/webkit-install.log"; exit 1; }
+      - run: python3 tests/ui/test_vault_browser.py --dist "$RUNNER_TEMP/ui-dist" --webkit --only "comes and goes|sizes|shares|a block|static mode|two rentals" --shots "$RUNNER_TEMP/shots"
+      - if: always()
+        run: |
+          python3 - "$RUNNER_TEMP/shots" <<'PY'
+          import base64, glob, io, os, sys
+          from PIL import Image
+          d = sys.argv[1]; want = ['390x844', 'open', 'next', '390x664', '844x390', '1440x900']
+          ims = [Image.open(p).convert('RGB') for p in (os.path.join(d, f'webkit-{w}.png') for w in want) if os.path.exists(p)]
+          ims = [i.resize((round(i.width * 620 / i.height), 620), Image.LANCZOS) for i in ims]
+          if ims:
+              s = Image.new('RGB', (sum(i.width for i in ims) + 8 * len(ims), 620)); x = 0
+              for i in ims: s.paste(i, (x, 0)); x += i.width + 8
+              b = io.BytesIO(); s.save(b, 'JPEG', quality=80); t = base64.b64encode(b.getvalue()).decode()
+              print('SHEET-BEGIN')
+              for k in range(0, len(t), 4000): print(t[k:k + 4000])
+              print('SHEET-END', len(t))
+          print(sorted(os.listdir(d)) if os.path.isdir(d) else 'no shots')
+          PY
