@@ -405,7 +405,8 @@ def main():
                 page.wait_for_function("() => document.body.textContent.includes('Full USER string')", timeout=20000)
                 text = page.evaluate("() => document.body.textContent")
                 has = 'name the worker braiins, nicehash or rental' in text
-                check(f"{coin}: the Stratum card {'says how to name a rental' if coin == 'bch' else 'has nothing of the kind'}", has == (coin == 'bch'))
+                vault, strike = 'the Crack the Vault card opens' in text, 'the Strike Force card opens' in text
+                check(f"{coin}: the Stratum card says how to name a rental, and which card that opens", has and (vault, strike) == (coin == 'bch', coin == 'btc'), (has, vault, strike))
                 ctx.close()
         if part('settings preview'):
             for (w, h, front) in ((1440, 900, '.ssdesk'), (390, 844, '.ss-carousel > *')):
