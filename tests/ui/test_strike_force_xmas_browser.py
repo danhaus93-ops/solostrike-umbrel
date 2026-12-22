@@ -197,9 +197,12 @@ def main():
             if look:
                 christmas(look, 'Full')
                 check('Full: snow falls through the card\'s sky', 18 <= look['flakes'] <= 60, look['flakes'])
-                y0 = look['flakeY']
-                page.wait_for_timeout(700)
-                y1 = page.evaluate(LOOK)['flakeY']
+                y0 = y1 = look['flakeY']
+                for _ in range(12):                          # a busy machine can go a second without a frame
+                    page.wait_for_timeout(350)
+                    y1 = page.evaluate(LOOK)['flakeY']
+                    if y1 != y0:
+                        break
                 check('Full: the snow moves (down)', y0 is not None and y1 is not None and y1 != y0, (y0, y1))
 
                 print('Static Mode, switched on and off while the card shows')
