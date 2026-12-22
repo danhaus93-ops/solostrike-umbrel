@@ -94,16 +94,25 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
-  v3.9.32 — Rent hashrate on any port
+  v3.9.32 — Strike Gold, a gold mine for hashrate rentals
 
 
-  ⚡ Rented hashrate works on the ports you already use, V1 or V2. Name the rental's worker braiins, nicehash or rental (like yourpayoutaddress.braiins) and it starts at 500,000 difficulty, before its first job, on any port. NiceHash gets it by its software too. The miners next to it keep their own difficulty.
+  ⛏️ Strike Gold takes Strike Force's place. While a hashrate rental mines, a drilling rig stands over a cut-away of the ground: seven rock layers, each 10× harder than the last, and a cave of gold at the bottom. Every share is a shot down the shaft, and the drill sits at the best one.
 
 
-  ✈️ Strike Force comes up for a rental on any port: by its name, by NiceHash's software, or by a hashrate of 1 PH/s or more. A V1 rental on the main port had no card before.
+  💥 A block blows the gold out of the top of the rig, after the full-screen celebration. The rental mines on, so the ground moves on too and the drill starts a new shaft; a gold bar stays beside the rig for every block it has found. Strike Force only flashed and stood still.
 
 
-  🔌 Port 4334 stays as it was, so a pool saved on a marketplace keeps working.
+  📊 All of a rental's numbers in one place: its chance so far, this hour and in 24 hours, its three best shares and how many got how deep, its speed now and on average, rejects, work done, what it should earn and its part of your pool. They start with the rental and stay through an update of the app.
+
+
+  ⚡ Rent on the ports you already use, V1 or V2. Name the rental's worker braiins, nicehash or rental (like yourpayoutaddress.braiins). On V1 it starts at 500,000 difficulty on any port, always before its first job, and NiceHash gets that by its software too. On V2 its difficulty follows the speed it says it has, as before. The miners next to it keep their own, and port 4334 works as it did.
+
+
+  👀 No rental right now? Settings → Hunt → Preview: Strike Gold shows the card for a minute.
+
+
+  🎄 At Christmas, with the Holidays look and its decorations on, the derrick wears lights and a star, the drill is a candy cane and it snows on the desert. And on a computer the garland and lights hang under the header from the first moment: they hung across the middle of the screen for two seconds.
 
 
   v3.9.30 — Christmas extras, and Pulse in one tap

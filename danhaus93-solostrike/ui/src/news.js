@@ -76,6 +76,17 @@ export const NEWS = [
       'There is no new port. Rent on the ports you already use and name the worker braiins, nicehash or rental: the pool gives it a difficulty made for big hashrate. Your own miners can keep mining next to it.',
     ],
   },
+  // 3.9.32: hashrate rentals on any of LoneStrike's ports, and their new card
+  {
+    id: 'strike-gold-2026-12',
+    coin: 'btc',
+    tag: 'New',
+    title: 'Renting hashrate? Strike Gold',
+    lines: [
+      'While a hashrate rental mines here, a new card comes up in place of Strike Force: a drilling rig over a gold mine. Every rock layer is 10× harder than the last, every share is a shot down the shaft, and a block blows the gold out of the top of the rig. Then it starts a new shaft. No rental? Settings → Hunt shows it for a minute.',
+      'There is no special port any more. Rent on the ports you already use and name the worker braiins, nicehash or rental: the pool gives it a difficulty made for big hashrate. Your own miners can keep mining next to it. A rental on port 4334 keeps working as it is.',
+    ],
+  },
   // 3.9.30: Pulse broadcasting is opt-in, and few pools have opted in. For every
   // install, both apps: written without either app's name, and shown as written
   {

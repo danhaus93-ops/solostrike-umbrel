@@ -18,10 +18,6 @@ Checks:
     key (both read back from a secure page);
   * a refused copy doesn't say COPIED and opens the key in a box instead.
 
-And the Strike Force card (3.8.8): it shows for a rental on the V1 rental
-port and, since 3.8.8, for one on Stratum V2 (a rental worker name or 1 PH/s
-or more), but never for a home miner on either protocol.
-
 And the header's ZMQ badge (3.8.9): one text per state the API reports.
 
 And found and lost blocks (3.9.0): a lost block shows a red alert at the top
@@ -250,37 +246,6 @@ def main():
             page.remove_listener('dialog', on_dialog)
         print('a refused copy')
         run(refused)
-
-        def strike_force():
-            now = int(time.time() * 1000)
-
-            def worker(name, hashrate, port_no, protocol):
-                return {'name': name, 'status': 'online', 'hashrate': hashrate, 'shares': 40, 'rejected': 0,
-                        'shareEvents': {'port': port_no, 'protocol': protocol, 'accepted': 40, 'rejected': 0,
-                                        'stale': 0, 'bestSinceReset': 61000, 'recentSdiffs': [52000, 61000],
-                                        'sdiffSum': 40 * 11642, 'firstSeen': now - 600000, 'lastShareAt': now}}
-            bitaxe = worker('bc1qexample.bitaxe', 1.3e12, 3336, 'sv2')     # Gavin's SV2 Bitaxe
-            s21 = worker('bc1qexample.s21', 270e12, 3333, 'sv1')           # a big home miner on V1
-
-            def cards(*workers):
-                API['/api/state'] = {'status': 'running', 'network': {'difficulty': 145.09e12, 'height': 979726},
-                                     'workers': list(workers)}
-                page.goto(f'http://{HOST}:{port}/')
-                page.get_by_text('Stratum Connection').first.wait_for()
-                page.wait_for_timeout(2500)  # the state has loaded and the card list has settled
-                return page.locator('.cs-title', has_text='Strike Force').count()
-
-            n = cards(bitaxe, s21, worker('bc1qexample.nh', 500e12, 4334, 'sv1'))
-            check('a V1 rental on the rental port shows the Strike Force card', n == 1, n)
-            n = cards(bitaxe, s21, worker('bc1qexample.braiins', 0, 3336, 'sv2'))
-            check('an SV2 rental named .braiins shows the card', n == 1, n)
-            n = cards(bitaxe, s21, worker('bc1qexample.x', 2e15, 3336, 'sv2'))
-            check('an SV2 rental at 2 PH/s shows the card', n == 1, n)
-            n = cards(bitaxe, s21)
-            check('home miners on SV2 and V1 show no Strike Force card', n == 0, n)
-            API['/api/state'] = {'status': 'running'}
-        print('the Strike Force card')
-        run(strike_force)
 
         def zmq_badge():
             now = int(time.time() * 1000)

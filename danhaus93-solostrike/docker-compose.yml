@@ -202,7 +202,7 @@ services:
   # has a rental tag (.braiins, .nicehash, .rental, .hashpower, .mrr). Port
   # 4334 still does it for everyone on it, and other miners are unaffected.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r7@sha256:f0e3e763524eb4f4f43883c8fbb96f6f2c0dcc65918bc83f9d1ce2589e12ecc7
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r8@sha256:df7d0e68d2ccb525d941825436e75ec0b21aff3af1a99a766abf911dd06e3120
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog

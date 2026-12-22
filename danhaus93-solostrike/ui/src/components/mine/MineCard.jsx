@@ -66,15 +66,16 @@ const CSS = `
 }
 /* a wide screen: the rig on the left, everything else beside it on more of the same ground */
 @container mine (min-width:700px){
-  .mc-in{padding:clamp(8px,3.35cqh,22px) clamp(12px,2.2cqw,26px) clamp(8px,3.35cqh,22px) 0;grid-template-columns:min(47cqw,101cqh) minmax(0,1fr);column-gap:clamp(10px,1.4cqw,22px);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"scene head" "scene nums" "scene cells" "scene foot"}
+  .mc-in{padding:clamp(8px,3.35cqh,22px) clamp(12px,2.2cqw,26px) clamp(8px,3.35cqh,22px) 0;grid-template-columns:min(46cqw,101cqh) minmax(0,1fr);column-gap:clamp(10px,1.4cqw,22px);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"scene head" "scene nums" "scene cells" "scene foot"}
   .mc-scene{--mc-mode:wide}
   .mc-head{background:linear-gradient(90deg,rgba(245,166,35,.7),rgba(245,166,35,.52) 30%,rgba(245,166,35,.15) 70%,rgba(245,166,35,0)) bottom left/100% 1px no-repeat}
   .mc-nums{align-self:center}
-  .mc-cells{grid-template-columns:1.02fr 1.02fr 1.1fr .97fr 1.02fr;gap:clamp(5px,4.4cqh,30px) clamp(5px,.75cqw,14px);margin-top:0}
-  .mc-lab{letter-spacing:.06em}
+  .mc-cells{grid-template-columns:1.04fr 1.04fr 1.1fr .96fr 1fr;gap:clamp(5px,4.4cqh,30px) clamp(5px,.75cqw,14px);margin-top:0}
+  .mc-lab{letter-spacing:.05em}
+  .mc-val small{margin-left:.36em}.mc-val small.pre{margin:0 .32em 0 0}
   .mc-foot{margin-top:clamp(5px,3.6cqh,26px)}
   .mc-cell{order:var(--o)}
-  .mc-in{--lab:clamp(7.6px,min(2.2cqh,1.01cqw),14px);--val:clamp(12px,min(3.8cqh,1.8cqw),26px);--unit:clamp(7.8px,min(2.4cqh,1.15cqw),15px);--big:clamp(20px,min(7.75cqh,3.72cqw),52px);--sub:clamp(8.6px,min(2.84cqh,1.36cqw),17px);--ttl:clamp(9.4px,min(2.84cqh,1.36cqw),16px)}
+  .mc-in{--lab:clamp(7.6px,min(2.2cqh,1.01cqw),14px);--val:clamp(12px,min(3.8cqh,1.77cqw),26px);--unit:clamp(7.8px,min(2.4cqh,1.08cqw),15px);--big:clamp(20px,min(7.75cqh,3.72cqw),52px);--sub:clamp(8.6px,min(2.84cqh,1.36cqw),17px);--ttl:clamp(9.4px,min(2.84cqh,1.36cqw),16px)}
 }
 /* a phone on its side, a very small window: a strip with the numbers that matter most */
 @container mine (max-height:199px) or ((max-height:269px) and (max-width:699px)){

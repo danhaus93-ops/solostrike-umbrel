@@ -681,6 +681,9 @@ try:
           'and SV2 shares confirmed at once',
           '  sv2-sharelog.patch' in src and '  sv2-target-grace.patch' in src
           and '  sv2-ack-each-share.patch' in src, src)
+    # 3.9.32 (r7, r8): a rental's difficulty on any port, and always before its first job
+    check('and the rentals\' difficulty on any port, sent before the first job',
+          '  rental-difficulty.patch' in src and '  one-sender.patch' in src, src)
     # 3.9.0: the dashboard tells a found block from a lost one by these messages
     # (api/src/block-watcher.js); they must be in the engine it ships with.
     eng = engine_bytes(NEW_ENGINE)
@@ -842,6 +845,30 @@ try:
         m = Stratum(f'{ADDR}.anything', port=4334, agent='')
         check('port 4334: everyone at 500,000, as before', m.first_job_diff() == 500000, m.msgs[:4])
         m.close()
+        # r8: with several sender threads the first job could overtake the difficulty,
+        # and up to 1 in 100 rentals then mined it at 1 (one-sender.patch)
+        left, diffs, lock = [400], [], threading.Lock()
+        def rent():
+            while True:
+                with lock:
+                    if left[0] <= 0:
+                        return
+                    left[0] -= 1
+                try:
+                    r = Stratum(f'{ADDR}.braiins', agent='')
+                    v = r.first_job_diff()
+                    r.close()
+                except Exception as e:                       # noqa: BLE001 -- counted as what it is
+                    v = type(e).__name__
+                with lock:
+                    diffs.append(v)
+        crowd = [threading.Thread(target=rent) for _ in range(24)]
+        for c in crowd:
+            c.start()
+        for c in crowd:
+            c.join()
+        check('400 rentals, 24 at a time: every one gets its difficulty before its first job',
+              diffs == [500000] * 400, {v: diffs.count(v) for v in set(diffs)})
     rentals_next_to_home_miners()
     check('the miner that was there keeps its difficulty', [x['params'][0] for x in s.msgs if x.get('method') == 'mining.set_difficulty'][-1] == 1)
     hdr, cb, prev = header_for(s.sub, job, '00' * s.sub[2])
@@ -1093,11 +1120,39 @@ try:
         check('lost blocks: dismissing needs the API key', http(pw_port, 'POST', '/api/block-issues/ack', {'all': True})[0] == 401)
         code, body = http(pw_port, 'POST', '/api/block-issues/ack', {'all': True}, key=key)
         check('lost blocks: all at once', code == 200 and (body or {}).get('open') == 0, (code, body))
+        # 3.9.32: a hashrate rental on the dashboard, from the engine's own share-log line. Its
+        # difficulty (500,000) is more than this machine can mine, so the lines are the winning
+        # share's, with a rental's name, difficulty and time.
+        def lines(rig, sdiffs, **more):
+            at = time.time() - len(sdiffs)
+            return ''.join(json.dumps({**win, 'workername': f'{ADDR}.{rig}', 'diff': 500000, 'sdiff': v,
+                                       'createdate': f'{int(at + i)},{i}', **more}) + '\n' for i, v in enumerate(sdiffs))
+        folder = os.path.dirname(find_files(f'{d}/logs', '*.sharelog')[0])
+        sudo('tee', f'{folder}/00000000000000ff.sharelog',
+             input=lines('braiins', [7.7e6, 48.7e9, 2.1e7]) + lines('nicehash', [6e5, 9e5], createcode='stratifier_sv2_submit_share')
+             + lines('bitaxe', [900.0]))
+        def rentals():
+            r = {x['name'].split('.')[-1]: x for x in (api_state() or {}).get('rentals') or []}
+            return r if len(r) == 2 else None
+        try:
+            rr_ = wait(rentals, 60, 'the rentals on the dashboard')
+        except Exception as e:
+            rr_ = {}
+            print(f'    {e}', flush=True)
+        b_, n_ = rr_.get('braiins') or {}, rr_.get('nicehash') or {}
+        check('rentals: both are there, by name, each with its protocol, and no home miner', sorted(rr_) == ['braiins', 'nicehash']
+              and (b_.get('kind'), b_.get('proto'), n_.get('kind'), n_.get('proto')) == ('braiins', 'sv1', 'nicehash', 'sv2'), rr_)
+        check('rentals: their shares, their work, the best ones and how deep they got', b_.get('accepted') == 3 and b_.get('work') == 1500000
+              and (b_.get('vault') or {}).get('top') == [48700000000, 21000000, 7700000]
+              and (b_.get('vault') or {}).get('deep') == {'6': 1, '7': 1, '10': 1}, b_)
+        time.sleep(16)                                       # they are saved every 15 seconds
         docker('restart', '-t', '10', 'api-pass')
         wait(lambda: http(pw_port, 'GET', '/api/health')[0] == 200, 120, 'api-pass after a restart')
         kept = (api_state() or {}).get('blockIssues') or []
         check('lost blocks: kept across a restart, dismissed', len(kept) == 2 and all(i.get('ack') is True for i in kept),
               [(i.get('height'), i.get('ack')) for i in kept])
+        rr_ = rentals() or {}
+        check('rentals: kept across a restart, and counted once', {k: v.get('accepted') for k, v in rr_.items()} == {'braiins': 3, 'nicehash': 2}, rr_)
         # ckpool logs a solve more than once ("BLOCK ACCEPTED!", "Block solved after …")
         nb = rx.find(JSON_PATH, lambda j: j.get('event') == 'block_found')
         check('webhooks: the block is sent once', len(nb) == 1, [j['json'].get('block') for j in nb])

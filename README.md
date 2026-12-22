@@ -396,7 +396,7 @@ ckpool reports difficulty-weighted share values, not raw share counts. A BitAxe 
 Yes. Each major card (The Crew, Solo Strikes) has a CSV export button. For automated export, use the Prometheus `/metrics` endpoint.
 
 **Q: Does this work with Braiins rentals?**
-Yes. Point the rental at your stratum URL, on any port, and end its worker name in `.braiins`, `.nicehash` or `.rental` (like `yourpayoutaddress.braiins`): it starts at 500,000 difficulty and the Strike Force card comes up. Port 4334 does the same whatever the name. Rented hashrate counts the same as your own — found blocks pay your address regardless of who supplied the hashpower.
+Yes. Point the rental at your stratum URL, on any port, and end its worker name in `.braiins`, `.nicehash` or `.rental` (like `yourpayoutaddress.braiins`): on Stratum V1 it starts at 500,000 difficulty (on V2 the difficulty follows the speed it reports), and the Strike Gold card comes up while it mines: how close it has come, what it delivers, its chances and what it should earn. Port 4334 does the same whatever the name. Rented hashrate counts the same as your own — found blocks pay your address regardless of who supplied the hashpower.
 
 **Q: What are the 5 Pulse animations?**
 Sluice Box (flowing water + gold flakes), Cave Glimmers (gold glints flashing on dark cave wall), Hash Ticker (Matrix-style hex character rain with gold winners), Conveyor of Ore (chunks scrolling on a mining belt), Forge Embers (sparks rising from a smelter). All scale visually with network hashrate. Optional toggle replaces gold particles with Bitcoin (₿) symbols.

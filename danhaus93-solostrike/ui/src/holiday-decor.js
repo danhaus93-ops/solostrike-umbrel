@@ -3829,7 +3829,7 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
   preload(PAINTED[holiday.decor] || []);
   const env = { W: 0, H: 0, top: 0, ground: 0, level: opts.level || 'full',
                 colors: (holiday.colors && holiday.colors.length) ? holiday.colors : ['#FFFFFF'], lights: holiday.lights || null };
-  let current = null, raf = 0, last = 0, stopped = false, since = 0;
+  let current = null, raf = 0, last = 0, stopped = false, since = 0, quiet = 0;
   const size = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     measure(env);
@@ -3873,10 +3873,15 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     since += dt;
-    if (since > 2) {                                // the header, footer and screen can change size
+    quiet += dt;
+    // The header, the footer and the screen can change size. While the page still
+    // settles, look often: a wide screen lays its pages out after the first picture,
+    // and until 3.9.31 the lights hung across the middle of it for two seconds.
+    if (since >= (quiet < 0.5 ? 0 : quiet < 3 ? 0.12 : 1)) {
       since = 0;
-      const w = env.W, h = env.H;
+      const { W: w, H: h, top, ground } = env;
       measure(env);
+      if (Math.abs(env.top - top) > 1 || Math.abs(env.ground - ground) > 1) quiet = 0;
       if (env.W !== w || env.H !== h) size();
     }
     for (let i = shares.length - 1; i >= 0; i--) if ((shares[i] -= dt) <= 0) { shares.splice(i, 1); run(look.share, false); }

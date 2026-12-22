@@ -26,7 +26,7 @@ const BROWSER = [
   'performance', 'alert', 'confirm', 'prompt', 'innerWidth', 'innerHeight', 'devicePixelRatio', 'screen', 'Blob',
   'FileReader', 'Notification', 'ResizeObserver', 'IntersectionObserver', 'MutationObserver', 'AbortController',
   'Audio', 'AudioContext', 'webkitAudioContext', 'OffscreenCanvas', 'Worker', 'Event', 'CustomEvent', 'KeyboardEvent',
-  'DOMParser', 'XMLSerializer', 'Path2D', 'ImageData', 'createImageBitmap', 'caches', 'self', 'crypto',
+  'DOMParser', 'XMLSerializer', 'Path2D', 'DOMMatrix', 'ImageData', 'createImageBitmap', 'caches', 'self', 'crypto',
   'TextEncoder', 'TextDecoder', 'URL', 'URLSearchParams', 'Headers', 'Request', 'Response', 'FormData', 'scrollTo',
   'NodeFilter', 'Node', 'Element', 'HTMLElement', 'SVGElement', 'visualViewport', 'origin', 'isSecureContext',
   'queueMicrotask', 'structuredClone', 'WebGLRenderingContext', 'WebGL2RenderingContext', 'PointerEvent',

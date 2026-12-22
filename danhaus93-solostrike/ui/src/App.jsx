@@ -5536,6 +5536,7 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss }) {
 
   return (
     <div
+      className="ls-bfm"
       onClick={handleDismiss}
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
