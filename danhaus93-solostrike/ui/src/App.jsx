@@ -17433,7 +17433,7 @@ export default function App() {
   // it yet: activeIndex follows a swipe by a frame or two, on a busy phone by more.
   const rowEl = carouselRef.current;
   const onFirst = !(rentalCard && !rentalCardWas.current.on && rowEl) || rowEl.scrollLeft < rowEl.clientWidth / 2;
-  useEffect(() => {
+  useLayoutEffect(() => {                                // in the same step as the card, so no touch falls between the two
     const was = rentalCardWas.current;
     rentalCardWas.current = { on: rentalCard, preview: vaultPreview };
     const asked = vaultPreview && vaultPreview !== was.preview;
