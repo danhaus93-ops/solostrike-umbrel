@@ -121,7 +121,7 @@ export function createVault(options = {}) {
     const layer = (x0, y0, x1, y1, draw, k = R) => {
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.ceil((x1 - x0) * k)); c.height = Math.max(1, Math.ceil((y1 - y0) * k));
-      const x = c.getContext('2d'); x.scale(k, k); x.translate(-x0, -y0); draw(x);
+      const x = c.getContext('2d'); x.scale(k, k); x.translate(-x0, -y0); const T0 = performance.now(); draw(x); x.getImageData(0, 0, 1, 1); (window.__vc = window.__vc || []).push([c.width + 'x' + c.height, Math.round(performance.now() - T0)]);
       return { c, x0, y0, w: c.width / k, h: c.height / k };
     };
     const disc = (r, draw) => layer(-r, -r, r, r, draw);
@@ -477,6 +477,7 @@ export function createVault(options = {}) {
 
   function frame(x, t) {
     if (!view || !art) return false;
+    const F0 = performance.now();
     while (steps.length && steps[0][0] <= t) steps.shift()[1]();
     while (runs.length && t - runs[0].t0 > 1.6) runs.shift();
     shakes = shakes.filter((s) => t - s < 0.5);
@@ -575,7 +576,7 @@ export function createVault(options = {}) {
     if (fl > -0.08 && fl < 0.8) { x.fillStyle = `rgba(220,255,240,${0.5 * Math.exp(-(fl + 0.08) * 7)})`; x.fillRect(view.x0 - 9, view.y0 - 9, view.x1 - view.x0 + 18, view.y1 - view.y0 + 18); }
     x.restore();
 
-    dirty = false;
+    dirty = false; (window.__vf = window.__vf || []).push(Math.round(performance.now() - F0));
     return busy(t);
   }
   // Is anything still moving? When not, the card stops drawing until the next share
