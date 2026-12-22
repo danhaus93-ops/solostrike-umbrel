@@ -162,12 +162,12 @@ jobs:
           done
           echo "PULSE_PREV_API=$RUNNER_TEMP/prev-3.9.27/danhaus93-solostrike/api" >> "$GITHUB_ENV"
           echo "PULSE_PREV_API_APP_STORE=$RUNNER_TEMP/prev-3.9.3/danhaus93-solostrike/api" >> "$GITHUB_ENV"
-      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS, Pulse past 10 PH/s, hashrate rentals
+      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS, Pulse past 10 PH/s, hashrate rentals, miners picked by hand
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
           PULSE_PREV_API="$PULSE_PREV_API_APP_STORE" node --test --test-name-pattern="before 3.9.28" ../../tests/api/test_pulse_hashrate.js
-          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js ../../tests/api/test_cash_rentals.js
+          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js ../../tests/api/test_cash_rentals.js ../../tests/api/test_miner_models.js
       # 3.9.24: the real API stopped and started again, the way every update
       # does: its saved history, Near Strikes, Pulse records and hashrate
       # charts, a block found while it was stopped, Reset share stats, a save
@@ -249,6 +249,11 @@ jobs:
       # 3.9.30: the wide screen's Christmas tree under The Crew
       - name: The Hunt card's holiday look, in Chrome
         run: python3 tests/ui/test_holiday_hunt_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
+      # 3.9.34: a miner picked by hand from the list, the stones of the Near
+      # Strikes, the ore the pickaxe strikes, the painted vault; and that a
+      # missing picture breaks nothing
+      - name: The list of miners and the paintings, in Chrome
+        run: python3 tests/ui/test_paintings_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
 
   rental-card:
     # The card for a hashrate rental, LoneStrike's Strike Gold (3.9.32) and

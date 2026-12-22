@@ -48,6 +48,7 @@ const CSS = `
 .vc .good{color:#5ff0c0}.vc .gold{color:#FCD34D}.vc .fair{color:#fcd34d}.vc .bad{color:#fb7185}
 .vc-foot{grid-area:foot;display:flex;justify-content:space-between;gap:12px;border-top:1px solid rgba(95,240,192,.22);margin-top:clamp(5px,1.6cqh,13px);padding-top:clamp(4px,1.25cqh,10px)}
 .vc-foot > *{min-width:0;overflow:hidden;text-overflow:ellipsis}.vc-foot b{font-weight:500;color:#ecfdf5}.vc-foot > :last-child{flex-shrink:0}
+.rent-slot .vc-foot{justify-content:flex-start;gap:clamp(18px,5cqw,34px)}   /* the desktop's page dots come up over the card's right end */
 /* the smallest phones: room for a longer title */
 @container vault (max-width:310px){.vc-title{letter-spacing:.1em}}
 /* a short phone (Safari's own bars take a third of it): the vault beside its three big numbers */
@@ -104,7 +105,7 @@ function place({ mode, W, H, top, bottom, right }) {
 }
 
 // The paintings (their own address when they change: the browser keeps them)
-const loadPaintings = paintings({ wall: '/vault/wall.webp?v=2861e2b5', inside: '/vault/inside.webp?v=7285145a', wheel: '/vault/wheel.webp?v=783103e6', bolt: '/vault/bolt.webp?v=db967250', cash: '/vault/cash.webp?v=a7539c0b' });
+const loadPaintings = paintings({ wall: '/vault/wall.webp?v=2861e2b5', inside: '/vault/inside.webp?v=7285145a', wheel: '/vault/wheel.webp?v=783103e6', bolt: '/vault/bolt.webp?v=db967250', cash: '/vault/cash.webp?v=a7539c0b', pin: '/vault/pin.webp?v=e3dfb791', arm: '/vault/arm.webp?v=9964c6be', leaf: '/vault/leaf.webp?v=c9e108ee' });
 
 export default function VaultCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, tt = (x) => x }) {
   const [pick, setPick] = useState(null);

@@ -1,11 +1,11 @@
 // A miner's picture (miner-catalog.js), where The Crew showed a small symbol until
 // 3.9.32. One that is offline stands in the dark. If the picture doesn't come,
 // the symbol does.
-import React, { useState } from 'react';
-import { CREW_ART, minerKind } from '../miner-catalog.js';
+import React, { useState, useSyncExternalStore } from 'react';
+import { CREW_ART, minerKind, onMinerPick } from '../miner-catalog.js';
 
 export default function MinerArt({ w, size = 36, title, className, style }) {
-  const kind = minerKind(w), off = !w || w.status === 'offline';
+  const kind = useSyncExternalStore(onMinerPick, () => minerKind(w)), off = !w || w.status === 'offline';
   const [failed, setFailed] = useState(false);
   if (failed) return <span className={className} title={title} style={{ width: size, textAlign: 'center', flexShrink: 0, fontSize: Math.round(size * 0.45), color: off ? 'var(--text-3)' : 'var(--cyan)', ...style }}>{(w && w.minerIcon) || '▪'}</span>;
   return (

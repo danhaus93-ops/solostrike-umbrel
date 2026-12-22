@@ -41,7 +41,13 @@ const MINT = [95, 240, 192], GREEN = [52, 211, 153], GOLD = [252, 211, 77], RED 
 // at 661.5, 662.5; the groove round the door, where the lights run, 349 to 366; the
 // door's dark middle 293.
 const FO = 150, PX = 435 / FO, MID = [661.5, 662.5];
-const FI = 120.6, DR = 120, LED = 123.3, DISC = 100.5, WH = 70, NLED = 34, DEEP = 640, THICK = 30;
+const FI = 120.6, DR = 120, LED = 123.3, DISC = 100.5, WH = 70, NLED = 34, DEEP = 760, THICK = 30;
+// The door hangs on two hinges at its left: a pin that a plate holds on the frame, and an
+// arm from the pin over the frame, bolted on the door's rim. The door turns round the pins
+// and takes the arms with it. HX, HY: where the pins stand; SWING: how far it opens. The
+// arms cover whole studs of the painting, and pass between the sockets of the bolts
+const HX = -FO - 8.5, HY = 63, SWING = 1.33;
+const ARM = { x: -6, y: -12.5, w: 86, h: 25, thick: 4.2 }, LEAF = { x: -4, y: -16.5, w: 42, h: 33 }, PIN = { w: 14.6, h: 47 };
 // a bolt: how long and high, where its inner end is when shut and when open, and the
 // lamp on it: how far along, and its glass
 const BOLT = { len: 47, high: 12.9, shut: 94, open: 71.5, lamp: 0.699, glass: 0.077 };
@@ -123,13 +129,17 @@ export function createVault(options = {}) {
     };
     const wall = layer(v.x0, v.y0, v.x1, v.y1, (x) => {
       if (P.wall) painted(x); else plainWall(x);
-      for (const dy of [-58, 58]) {            // the hinges
-        const hx = -FO - 8.5; let g = x.createLinearGradient(hx - 7, 0, hx + 7, 0);
-        g.addColorStop(0, '#4f381a'); g.addColorStop(0.35, '#e6c481'); g.addColorStop(0.6, '#a67c3e'); g.addColorStop(1, '#3b2912');
-        x.fillStyle = 'rgba(0,0,0,.45)'; rr(x, hx - 5, dy - 19, 16, 44, 4); x.fill();
-        rr(x, hx - 6.5, dy - 21, 13, 42, 3.6); x.fillStyle = g; x.fill(); x.strokeStyle = INK; x.lineWidth = 1.1; x.stroke();
-        for (const k of [-8, 8]) { x.beginPath(); x.moveTo(hx - 6.5, dy + k); x.lineTo(hx + 6.5, dy + k); x.strokeStyle = 'rgba(27,20,9,.85)'; x.lineWidth = 1.3; x.stroke(); x.beginPath(); x.moveTo(hx - 6, dy + k + 1.2); x.lineTo(hx + 6, dy + k + 1.2); x.strokeStyle = 'rgba(255,232,180,.4)'; x.lineWidth = 0.7; x.stroke(); }
+      // the plates that hold the hinges' pins go in under the frame's edge
+      x.save(); x.beginPath(); x.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0); x.arc(0, 0, FO - 0.3, 0, TAU, true); x.clip();
+      for (const dy of [-HY, HY]) {
+        x.save(); x.translate(HX, dy); x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 5 * R; x.shadowOffsetY = 2 * R;
+        if (P.leaf) x.drawImage(P.leaf, LEAF.x, LEAF.y, LEAF.w, LEAF.h);
+        else { rr(x, LEAF.x, LEAF.y + 1, LEAF.w, LEAF.h - 2, 2.5); x.fillStyle = '#235445'; x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = '#a67c3e'; x.lineWidth = 2; x.stroke(); }
+        x.restore();
+        const y = Math.asin((HY + 16) / FO), z = Math.asin((HY - 16) / FO);
+        x.beginPath(); x.arc(0, 0, FO + 0.9, dy > 0 ? Math.PI - y : Math.PI + z, dy > 0 ? Math.PI - z : Math.PI + y); x.strokeStyle = 'rgba(4,10,7,.6)'; x.lineWidth = 2.4; x.stroke();
       }
+      x.restore();
       for (let i = 0; i < NLED; i++) { const p = (i + 0.5) / NLED; for (const a of [angL(p), angR(p)]) onRing(x, a, LED, () => { ledBar(x); x.fillStyle = 'rgba(20,64,50,.85)'; x.fill(); }); }
       // the sockets the bolts slide out of
       LOCKS.forEach((f, j) => { for (const a of boltsAt(j)) {
@@ -144,6 +154,27 @@ export function createVault(options = {}) {
       rr(x, 136.2, -10.4, 5, 20.8, 1.6); x.strokeStyle = INK; x.lineWidth = 0.8; x.stroke();
       for (const y of [-8.6, 8.6]) { x.beginPath(); x.arc(138.7, y, 1.15, 0, TAU); x.fillStyle = '#f3d69a'; x.fill(); x.strokeStyle = 'rgba(27,20,9,.8)'; x.lineWidth = 0.5; x.stroke(); }
     }, R * 1.3);
+    // the hinges' arms: as they are, all in the dark steel of their sides, and lying on
+    // the shut door with the shadow they throw. And the pins, which stay where they are
+    const armsArt = (x) => {
+      for (const dy of [-HY, HY]) {
+        x.save(); x.translate(HX, dy);
+        if (P.arm) x.drawImage(P.arm, ARM.x, ARM.y, ARM.w, ARM.h);
+        else { x.beginPath(); x.arc(67.5, 0, 11, -2.4, 2.4); x.lineTo(-5, 8.2); x.lineTo(-5, -8.2); x.closePath(); x.fillStyle = '#2b6351'; x.fill(); x.strokeStyle = '#a67c3e'; x.lineWidth = 2; x.stroke(); x.beginPath(); x.arc(67.5, 0, 4.6, 0, TAU); x.fillStyle = '#e0ba74'; x.fill(); }
+        x.restore();
+      }
+    };
+    const AX = HX + ARM.x - 1, AY = HY - ARM.y + 1, armBox = [AX, -AY, HX + ARM.x + ARM.w + 1, AY];
+    const arms = layer(...armBox, armsArt), armNow = document.createElement('canvas'); armNow.width = arms.c.width; armNow.height = arms.c.height;
+    const armSide = layer(...armBox, (x) => { armsArt(x); x.globalCompositeOperation = 'source-in'; const g = x.createLinearGradient(0, -AY, 0, AY); g.addColorStop(0, '#2c3f33'); g.addColorStop(1, '#0c1a14'); x.fillStyle = g; x.fillRect(AX, -AY, ARM.w + 2, AY * 2); });
+    const armsFlat = layer(AX - 8, -AY - 8, HX + ARM.x + ARM.w + 12, AY + 14, (x) => { x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 5 * R; x.shadowOffsetX = 1.4 * R; x.shadowOffsetY = 3 * R; put(x, layer(...armBox, armsArt)); });
+    const pins = layer(HX - 14, -HY - 32, HX + 16, HY + 36, (x) => {
+      x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 5 * R; x.shadowOffsetX = 1.6 * R; x.shadowOffsetY = 2.4 * R;
+      for (const dy of [-HY, HY]) {
+        if (P.pin) x.drawImage(P.pin, HX - PIN.w / 2, dy - PIN.h / 2, PIN.w, PIN.h);
+        else { rr(x, HX - 6.5, dy - 22, 13, 44, 4); const g = x.createLinearGradient(HX - 7, 0, HX + 7, 0); g.addColorStop(0, '#4f381a'); g.addColorStop(0.35, '#e6c481'); g.addColorStop(0.6, '#a67c3e'); g.addColorStop(1, '#3b2912'); x.fillStyle = g; x.fill(); }
+      }
+    });
     // the frame's inner rim, over the light that leaks round the door
     const rim = disc(FI + 2, (x) => {
       const g = x.createRadialGradient(0, 0, FI - 7, 0, 0, FI + 1);
@@ -222,7 +253,7 @@ export function createVault(options = {}) {
     }, R * 1.3);
     // a flat picture of the whole door, to bend in perspective as it swings
     const door = document.createElement('canvas'); door.width = door.height = Math.ceil((DR + 2) * 2 * R);
-    return { wall, strap, rim, inside, face, dial, spokes, spokeShade, hub, bolt: [[boltPic(false, false), boltPic(false, true)], [boltPic(true, false), boltPic(true, true)]], mint: led(MINT), gold: led(GOLD), bill, loot, door };
+    return { wall, strap, arms, armSide, armNow, armsFlat, pins, rim, inside, face, dial, spokes, spokeShade, hub, bolt: [[boltPic(false, false), boltPic(false, true)], [boltPic(true, false), boltPic(true, true)]], mint: led(MINT), gold: led(GOLD), bill, loot, door };
   }
 
   const billRnd = rng(41);
@@ -351,22 +382,33 @@ export function createVault(options = {}) {
     x.save(); x.globalCompositeOperation = 'lighter'; glow(x, 18, 0, 210, [255, 224, 140], 0.42 * open); x.restore();
     const R = view.dpr * view.s, E = DR + 2, d = art.door, dx = d.getContext('2d');
     dx.setTransform(1, 0, 0, 1, 0, 0); dx.clearRect(0, 0, d.width, d.height); dx.setTransform(R, 0, 0, R, E * R, E * R); drawDoorFlat(dx, t);
-    const hx = -DR - 2, c = Math.cos(th), s = Math.sin(th);
-    const pt = (u, v, k) => { const X = hx + u * c + k * s, Z = u * s - k * c, q = DEEP / (DEEP - Z); return [X * q, v * q]; };
-    const ring = (k, r) => { x.beginPath(); for (let i = 0; i <= 56; i++) { const a = (i / 56) * TAU, p = pt(DR + Math.cos(a) * r, Math.sin(a) * r, k); if (i) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); } x.closePath(); };
+    const c = Math.cos(th), s = Math.sin(th);
+    // u: how far from the pins, v: how far down, k: how far behind the door's face
+    const pt = (u, v, k) => { const X = HX + u * c + k * s, Z = u * s - k * c, q = DEEP / (DEEP - Z); return [X * q, v * q]; };
+    const ring = (k, r) => { x.beginPath(); for (let i = 0; i <= 56; i++) { const a = (i / 56) * TAU, p = pt(-HX + Math.cos(a) * r, Math.sin(a) * r, k); if (i) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); } x.closePath(); };
     for (let k = THICK; k >= 0; k -= 1.5) {       // its thick edge, stepped like a real one
       const step = k > THICK * 0.62 ? 0.90 : k > THICK * 0.3 ? 0.95 : 1, v = 0.35 + 0.5 * (1 - k / THICK) + (k % 9 < 1.5 ? -0.22 : 0);
       const eg = x.createLinearGradient(0, -DR, 0, DR), lo = lerpC([8, 26, 20], [44, 74, 58], clamp(v, 0, 1)), hi = lerpC([30, 62, 50], [150, 168, 124], clamp(v, 0, 1));
       eg.addColorStop(0, rgba(lo, 1)); eg.addColorStop(0.32, rgba(hi, 1)); eg.addColorStop(0.62, rgba(lerpC(lo, hi, 0.6), 1)); eg.addColorStop(1, rgba(lerpC([6, 22, 17], lo, 0.5), 1));
       ring(k, DR * step); x.fillStyle = eg; x.fill();
     }
-    const N = 76, span = DR * 2, off = 2 * R;
-    for (let i = 0; i < N; i++) {
-      const u0 = (i / N) * span, u1 = ((i + 1) / N) * span, a = pt(u0, -DR, 0), b = pt(u1, -DR, 0), e = pt((u0 + u1) / 2, -DR, 0);
-      x.drawImage(d, off + u0 * R, off, (u1 - u0) * R + 1, span * R, a[0], e[1], b[0] - a[0] + 0.7, -e[1] * 2);
-    }
+    // a flat picture, bent into place strip by strip. from: how far from the pins it begins
+    const bend = (pic, N, from, w, half, k, sx, sy, sw, sh) => {
+      for (let i = 0; i < N; i++) {
+        const u0 = from + (i / N) * w, u1 = u0 + w / N, a = pt(u0, -half, k), b = pt(u1, -half, k), e = pt((u0 + u1) / 2, -half, k);
+        if (b[0] > a[0]) x.drawImage(pic, sx + (i / N) * sw, sy, sw / N + 1, sh, a[0], e[1], b[0] - a[0] + 0.7, -e[1] * 2);
+      }
+    };
+    bend(d, 76, -HX - DR, DR * 2, DR, 0, 2 * R, 2 * R, DR * 2 * R, DR * 2 * R);
     ring(0, DR); x.fillStyle = `rgba(2,14,10,${0.5 * s})`; x.fill();
     ring(0, DR - 0.6); x.strokeStyle = `rgba(255,236,170,${0.75 * open})`; x.lineWidth = 1.4; x.stroke();
+    // the hinges' arms on its face, as thick as they are
+    const A = art.arms, arm = (pic, k) => bend(pic, 24, A.x0 - HX, A.w, A.h / 2, k, 0, 0, A.c.width - 1, A.c.height);
+    for (const k of [0, 0.3, 0.6, 0.9]) arm(art.armSide.c, -ARM.thick * k);
+    const n = art.armNow, nx = n.getContext('2d');  // darker as they turn away, like the door
+    nx.globalCompositeOperation = 'copy'; nx.globalAlpha = 1; nx.drawImage(A.c, 0, 0);
+    nx.globalCompositeOperation = 'source-atop'; nx.globalAlpha = 0.45 * s; nx.drawImage(art.armSide.c, 0, 0);
+    arm(n, -ARM.thick);
   }
   // Words over the door, on a dark patch so they read on anything
   function drawWords(x, a, sc, big, small, bigPx, smallPx) {
@@ -389,9 +431,9 @@ export function createVault(options = {}) {
     shakes = shakes.filter((s) => t - s < 0.5);
     const blk = crack ? t - crack.t0 : -1;
     const calmOpen = calm && crack;
-    const th = calmOpen ? 1.36 : blk > CRACK.shut ? 1.36 * (1 - EASE.io((blk - CRACK.shut) / (CRACK.closed - CRACK.shut)))
-      : blk > CRACK.open ? 1.36 * EASE.io((blk - CRACK.open) / 1.7) : 0;
-    const open = th / 1.36, px = 1 / view.s;    // px: one CSS pixel, in vault units
+    const th = calmOpen ? SWING : blk > CRACK.shut ? SWING * (1 - EASE.io((blk - CRACK.shut) / (CRACK.closed - CRACK.shut)))
+      : blk > CRACK.open ? SWING * EASE.io((blk - CRACK.open) / 1.7) : 0;
+    const open = th / SWING, px = 1 / view.s;    // px: one CSS pixel, in vault units
     let shake = 0;
     for (const s of shakes) { const d = t - s; if (d > 0) shake += Math.sin(d * 70) * 2.4 * Math.exp(-d * 9); }
 
@@ -459,8 +501,9 @@ export function createVault(options = {}) {
       if (n > 6) { x.font = `700 ${11 * px}px ${FM}`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#FCD34D'; x.fillText('×' + n, L + 3 * w + 4, B - 8); }
     }
 
-    if (th <= 0.001) { drawDoorFlat(x, t); drawStraps(x); }
+    if (th <= 0.001) { drawDoorFlat(x, t); drawStraps(x); put(x, art.armsFlat); }
     else { drawStraps(x); drawSwinging(x, t, th, open); }
+    put(x, art.pins);
 
     if (blk > 1.2 && !calm) {
       const fade = blk > CRACK.shut - 0.6 ? 1 - EASE.io(blk - CRACK.shut + 0.6) : 1;
@@ -490,7 +533,7 @@ export function createVault(options = {}) {
   }
   return {
     resize, setNet, load, share, block, frame, busy,
-    // the paintings: { wall, inside, wheel, bolt, cash }, pictures that have loaded
+    // the paintings: { wall, inside, wheel, bolt, cash, pin, arm, leaf }, pictures that have loaded
     setArt: (a) => { pics = a || null; if (view) art = paint(view); dirty = true; },
     setCalm: (v) => { calm = !!v; dirty = true; },
     setText: (o) => { Object.assign(text, o || {}); dirty = true; },

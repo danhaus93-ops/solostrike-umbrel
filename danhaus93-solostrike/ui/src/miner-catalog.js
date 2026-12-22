@@ -68,7 +68,10 @@ export function setMinerModels(map) {
   const now = JSON.stringify(map && typeof map === 'object' ? map : {});
   if (now !== told) { told = now; picked = JSON.parse(now); }
 }
-export function setMinerModel(name, id) { picked = { ...picked }; if (id) picked[name] = id; else delete picked[name]; }
+// its pictures on screen change at once
+const pictures = new Set();
+export const onMinerPick = (fn) => { pictures.add(fn); return () => pictures.delete(fn); };
+export function setMinerModel(name, id) { picked = { ...picked }; if (id) picked[name] = id; else delete picked[name]; pictures.forEach((fn) => fn()); }
 export const pickedModel = (w) => (w && w.name && Object.prototype.hasOwnProperty.call(picked, w.name) && BY_ID[picked[w.name]]) || null;
 
 // what the app makes of a miner by itself

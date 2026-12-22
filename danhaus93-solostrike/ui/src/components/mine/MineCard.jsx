@@ -52,6 +52,7 @@ const CSS = `
 .mc .amb{color:#FFB534}.mc .gold{color:#FFC94D}.mc .cy{color:#00FFD1}.mc .good{color:#5BFF86}.mc .fair{color:#FFD257}.mc .bad{color:#FF7A6B}
 .mc-foot{grid-area:foot;display:flex;justify-content:space-between;gap:12px;border-top:1px solid rgba(245,166,35,.26);margin-top:clamp(4px,1.32cqh,11px);padding-top:clamp(3px,1.03cqh,8px)}
 .mc-foot > *{min-width:0;overflow:hidden;text-overflow:ellipsis}.mc-foot b{font-weight:500;color:#F3E6D2}.mc-foot > :last-child{flex-shrink:0}
+.rent-slot .mc-foot{justify-content:flex-start;gap:clamp(18px,5cqw,34px)}   /* the desktop's page dots come up over the card's right end */
 /* a very short phone (a small one, under Safari's own bars): the rig beside its three big numbers */
 @container mine (max-height:429px) and (max-width:699px){
   .mc-in{grid-template-columns:54% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head head" "scene nums" "cells cells" "foot foot"}
