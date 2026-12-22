@@ -4,6 +4,7 @@
 export const CASH_DICT = {
  "es": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Muestra durante un minuto la tarjeta de un alquiler de hashrate, con números inventados y un bloque.",
   "Crack the Vault": "Abre la bóveda",
   "Braiins rental": "Alquiler Braiins",
   "NiceHash rental": "Alquiler NiceHash",
@@ -95,6 +96,7 @@ export const CASH_DICT = {
  },
  "zh": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "显示一分钟租用算力时的卡片，数字是虚构的，还会挖到一个区块。",
   "Crack the Vault": "破解金库",
   "Braiins rental": "Braiins 租用",
   "NiceHash rental": "NiceHash 租用",
@@ -186,6 +188,7 @@ export const CASH_DICT = {
  },
  "hi": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "hashrate किराये वाला कार्ड एक मिनट के लिए दिखाता है, बनाए हुए नंबरों और एक ब्लॉक के साथ।",
   "Crack the Vault": "तिजोरी खोलो",
   "Braiins rental": "Braiins किराया",
   "NiceHash rental": "NiceHash किराया",
@@ -277,6 +280,7 @@ export const CASH_DICT = {
  },
  "ar": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "يعرض بطاقة استئجار الـ hashrate لمدة دقيقة، بأرقام غير حقيقية وكتلة.",
   "Crack the Vault": "افتح الخزنة",
   "Braiins rental": "استئجار Braiins",
   "NiceHash rental": "استئجار NiceHash",
@@ -368,6 +372,7 @@ export const CASH_DICT = {
  },
  "pt": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Mostra por um minuto o cartão de um aluguel de hashrate, com números inventados e um bloco.",
   "Crack the Vault": "Abra o cofre",
   "Braiins rental": "Aluguel Braiins",
   "NiceHash rental": "Aluguel NiceHash",
@@ -459,6 +464,7 @@ export const CASH_DICT = {
  },
  "fr": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Affiche pendant une minute la carte d'une location de hashrate, avec des chiffres inventés et un bloc.",
   "Crack the Vault": "Ouvrez le coffre",
   "Braiins rental": "Location Braiins",
   "NiceHash rental": "Location NiceHash",
@@ -550,6 +556,7 @@ export const CASH_DICT = {
  },
  "de": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Zeigt eine Minute lang die Karte für gemietete Hashrate, mit erfundenen Zahlen und einem Block.",
   "Crack the Vault": "Knack den Tresor",
   "Braiins rental": "Braiins-Miete",
   "NiceHash rental": "NiceHash-Miete",
@@ -641,6 +648,7 @@ export const CASH_DICT = {
  },
  "ja": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "hashrate レンタル用のカードを1分間表示します。数字は架空のもので、ブロックも1つ見つかります。",
   "Crack the Vault": "金庫を破れ",
   "Braiins rental": "Braiins レンタル",
   "NiceHash rental": "NiceHash レンタル",
@@ -732,6 +740,7 @@ export const CASH_DICT = {
  },
  "ru": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Минуту показывает карточку аренды hashrate с вымышленными числами и одним блоком.",
   "Crack the Vault": "Взломай сейф",
   "Braiins rental": "Аренда Braiins",
   "NiceHash rental": "Аренда NiceHash",
@@ -823,6 +832,7 @@ export const CASH_DICT = {
  },
  "it": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Mostra per un minuto la scheda di un noleggio di hashrate, con numeri inventati e un blocco.",
   "Crack the Vault": "Apri il caveau",
   "Braiins rental": "Noleggio Braiins",
   "NiceHash rental": "Noleggio NiceHash",
@@ -914,6 +924,7 @@ export const CASH_DICT = {
  },
  "ko": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "hashrate 대여 카드를 1분 동안 보여 줍니다. 숫자는 가상이며 블록도 하나 찾습니다.",
   "Crack the Vault": "금고를 열어라",
   "Braiins rental": "Braiins 대여",
   "NiceHash rental": "NiceHash 대여",
@@ -1005,6 +1016,7 @@ export const CASH_DICT = {
  },
  "id": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Menampilkan kartu sewa hashrate selama satu menit, dengan angka rekaan dan satu blok.",
   "Crack the Vault": "Bobol brankas",
   "Braiins rental": "Sewa Braiins",
   "NiceHash rental": "Sewa NiceHash",
@@ -1096,6 +1108,7 @@ export const CASH_DICT = {
  },
  "vi": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Hiện thẻ thuê hashrate trong một phút, với số liệu giả và một khối.",
   "Crack the Vault": "Phá két sắt",
   "Braiins rental": "Thuê Braiins",
   "NiceHash rental": "Thuê NiceHash",
@@ -1187,6 +1200,7 @@ export const CASH_DICT = {
  },
  "tr": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Hashrate kiralama kartını bir dakika boyunca uydurma sayılarla ve bir blokla gösterir.",
   "Crack the Vault": "Kasayı aç",
   "Braiins rental": "Braiins kiralama",
   "NiceHash rental": "NiceHash kiralama",
@@ -1278,6 +1292,7 @@ export const CASH_DICT = {
  },
  "th": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "แสดงการ์ดเช่า hashrate เป็นเวลาหนึ่งนาที ด้วยตัวเลขสมมติและบล็อกหนึ่งบล็อก",
   "Crack the Vault": "เจาะตู้เซฟ",
   "Braiins rental": "เช่า Braiins",
   "NiceHash rental": "เช่า NiceHash",
@@ -1312,7 +1327,7 @@ export const CASH_DICT = {
   "worker": "worker",
   "{t} in": "ผ่านไป {t}",
   "min": "นาที",
-  "hours": "ชั่วโมง",
+  "hours": "ชม.",
   "days": "วัน",
   "years": "ปี",
   "Vault open": "ตู้เซฟเปิดแล้ว",
@@ -1369,6 +1384,7 @@ export const CASH_DICT = {
  },
  "pl": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Przez minutę pokazuje kartę najmu hashrate, ze zmyślonymi liczbami i jednym blokiem.",
   "Crack the Vault": "Otwórz sejf",
   "Braiins rental": "Najem Braiins",
   "NiceHash rental": "Najem NiceHash",
@@ -1460,6 +1476,7 @@ export const CASH_DICT = {
  },
  "nl": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Toont een minuut lang de kaart voor gehuurde hashrate, met verzonnen cijfers en een blok.",
   "Crack the Vault": "Kraak de kluis",
   "Braiins rental": "Braiins-huur",
   "NiceHash rental": "NiceHash-huur",
@@ -1551,6 +1568,7 @@ export const CASH_DICT = {
  },
  "uk": {
   // 3.9.31: Crack the Vault, the card for a hashrate rental
+  "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Хвилину показує картку оренди hashrate з вигаданими числами та одним блоком.",
   "Crack the Vault": "Зламай сейф",
   "Braiins rental": "Оренда Braiins",
   "NiceHash rental": "Оренда NiceHash",

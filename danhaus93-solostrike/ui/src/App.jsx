@@ -44,6 +44,7 @@ import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
 import { isRentalWorker } from './rental.js';
 import VaultCard from './components/vault/VaultCard.jsx';
+import VaultPreview from './components/vault/preview.jsx';
 import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
 import { svScale, svKind, SV_COLORS } from './strike-velocity.js';
@@ -8158,7 +8159,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
 }
 
 // ── Settings Modal ────────────────────────────────────────────────────────────
-function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
+function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewVault = null, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
   const [tab, setTab] = useState(() => (typeof initialTab === 'string' ? initialTab : 'main'));
   const tt = useMemo(() => makeTT(lang), [lang]);
   const [addr, setAddr] = useState(currentConfig?.payoutAddress || '');
@@ -8243,7 +8244,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
             rosterFlag={rosterFlag} onRosterFlagChange={onRosterFlagChange}/>
         )}
         {tab==='hunt' && (
-          <HuntTab tt={tt} huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange} onPreviewCelebration={onPreviewCelebration}/>
+          <HuntTab tt={tt} huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange} onPreviewCelebration={onPreviewCelebration} onPreviewVault={onPreviewVault}/>
         )}
         {tab==='pool' && IS_CASH && (
           <CashPoolTab tt={tt}/>
@@ -9245,7 +9246,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
   );
 }
 
-function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration }) {
+function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewVault }) {
   return (
     <>
       <div style={{
@@ -9310,6 +9311,30 @@ function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration }
             marginTop: 6, lineHeight: 1.5,
           }}>
             {IS_CASH ? tt('Replays the fullscreen celebration that fires on a real block discovery.') : tt('Replays the fullscreen celebration that fires on a real block discovery, using the animation theme selected above.')}
+          </div>
+        </>
+      )}
+
+      {/* 3.9.31: LoneStrike Cash's rental card, for a look without a rental */}
+      {onPreviewVault && (
+        <>
+          <button
+            onClick={onPreviewVault}
+            style={{
+              width: '100%', padding: '0.7rem 1rem', marginTop: '1.1rem',
+              background: 'linear-gradient(180deg, rgba(var(--amber-rgb),0.10), rgba(var(--amber-rgb),0.04))',
+              border: '1px solid var(--amber)',
+              color: 'var(--amber)',
+              fontFamily: 'var(--fd)', fontSize: '0.7rem', fontWeight: 700,
+              letterSpacing: '0.14em', textTransform: 'uppercase',
+              cursor: 'pointer',
+            }}
+          >▸ {tt('Preview')}: {tt('Crack the Vault')}</button>
+          <div style={{
+            fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',
+            marginTop: 6, lineHeight: 1.5,
+          }}>
+            {tt('Shows the card for a hashrate rental for a minute, with made-up numbers and a block.')}
           </div>
         </>
       )}
@@ -17382,6 +17407,13 @@ export default function App() {
     };
     setBlockFoundCelebration({ animType: huntAnim, block: mock });
   }, [poolState, huntAnim]);
+  // 3.9.31: Settings → Hunt's preview of Crack the Vault: its start time while it runs
+  const [vaultPreview, setVaultPreview] = useState(0);
+  const endVaultPreview = useCallback(() => setVaultPreview(0), []);
+  const onPreviewVault = useCallback(() => {
+    setShowSettings(false); setSettingsTab(null); setVaultPreview(Date.now());
+  }, []);
+  useEffect(() => { if (vaultPreview && carouselRef.current) carouselRef.current.scrollLeft = 0; }, [vaultPreview]);
   const useCarousel = isMobile && carouselEnabled;
   // v1.12.x: in desktop card mode there's no DesktopPages apphead, so the
   // global Header + footer must show (same as mobile).
@@ -17855,14 +17887,14 @@ export default function App() {
   // places. Its API says which workers are rentals (cash/rentals.js): Cash has
   // no rental port, so it goes by the worker's name, software and hashrate.
   const _cashRentals = IS_CASH && Array.isArray(poolState?.rentals) ? poolState.rentals : [];
-  const _csActive = IS_CASH ? _cashRentals.length > 0 : Array.isArray(workers) && workers.some(isRentalWorker);
+  const _csActive = IS_CASH ? _cashRentals.length > 0 || !!vaultPreview : Array.isArray(workers) && workers.some(isRentalWorker);
   // 3.9.23: the Year in Review leads the cards from Dec 26 to Jan 15, with Holidays on
   const _yrActive = !IS_CASH && themeId === HOLIDAYS_ID && !holPreview && !!poolState?.yearReview && yearReviewShows(new Date());
 
   const cardComponents = {
     // v2.1.0 Strike Force — rental ascent card (pinned to front when active).
     yearreview: _yrActive ? <YearReviewCard review={poolState.yearReview} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} lang={lang} cardStyle={card}/> : null,
-    strikeforce: !_csActive ? null : IS_CASH ? <VaultCard rentals={_cashRentals} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD} currency={(poolState?.prices || {})[currency] ? currency : 'USD'} aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}/> : <StrikeForceCards xmas={holidayDecor?.decor === 'christmas' ? decorLevel : false} workers={workers} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD || 0} currency={currency} t={tt} GLYPH_SRC="/btc-glyph.png" />,
+    strikeforce: !_csActive ? null : IS_CASH ? (vaultPreview ? <VaultPreview key="preview" t0={vaultPreview} onEnd={endVaultPreview} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD} currency={(poolState?.prices || {})[currency] ? currency : 'USD'} aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}/> : <VaultCard rentals={_cashRentals} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD} currency={(poolState?.prices || {})[currency] ? currency : 'USD'} aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}/>) : <StrikeForceCards xmas={holidayDecor?.decor === 'christmas' ? decorLevel : false} workers={workers} network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={(poolState?.prices || {})[currency] || (poolState?.prices || {}).USD || 0} currency={currency} t={tt} GLYPH_SRC="/btc-glyph.png" />,
     // ── ERROR BOUNDARY TEST ────────────────────────────────────────────────
     // Always throws when rendered. Only inserted into renderableOrder when
     // the URL contains ?testcrash=1 (see below). To dismiss: remove the
@@ -18061,6 +18093,7 @@ export default function App() {
             ]))}
             ticker={<Ticker pillsSource={tickerPillsSource} enabled={tickerSettings.enabled && (tickerSettings.metricIds || []).length > 0} speedSec={tickerSettings.speedSec} lang={lang}/>}
             onOpenSettings={()=>setShowSettings(true)}
+            front={vaultPreview}
             crewTree={holidayDecor?.decor === 'christmas' ? <CardTree on max={300} down={8}/> : null}
             status={status === 'connected' ? 'Mining Live' : (status || 'Mining Live')}
             zmq={poolState?.zmq}
@@ -18166,7 +18199,7 @@ export default function App() {
           huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange}
             poolPin={poolPin} onPoolPinChange={onPoolPinChange}
           rosterFlag={rosterFlag} onRosterFlagChange={onRosterFlagChange}
-          onPreviewCelebration={onPreviewCelebration}
+          onPreviewCelebration={onPreviewCelebration} onPreviewVault={IS_CASH ? onPreviewVault : null}
           debugSettings={debugSettings} onDebugSettingsChange={onDebugSettingsChange}
             themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
         />

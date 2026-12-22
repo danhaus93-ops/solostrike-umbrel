@@ -21,6 +21,8 @@ What it checks:
   - the same with Static Mode on, with nothing moving
   - with two rentals, one tap goes to the other and it stays on it
   - the Stratum card says how to name a rental, in Cash only
+  - Settings' preview: the card over a made-up rental, for a minute, with a
+    block in it; then the dashboard is as it was
 """
 import argparse
 import functools
@@ -101,6 +103,11 @@ MEASURE = """() => {
     mode: getComputedStyle(card.querySelector('.vc-scene')).getPropertyValue('--vc-mode').trim()};
 }"""
 
+# the vault is on its canvas: a wall alone, or nothing yet, has no light in it
+DRAWN = """() => { const cv = document.querySelector('.vc canvas'); if (!cv || cv.width < 40) return false; const x = cv.getContext('2d'); let n = 0;
+  for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) { const d = x.getImageData(Math.round(cv.width * i / 20), Math.round(cv.height * j / 20), 1, 1).data; if (d[0] + d[1] + d[2] > 260) n++; }
+  return n >= 12; }"""
+
 NUMBERS = """() => {
   const card = document.querySelector('.vc'), big = [...card.querySelectorAll('.vc-big')].map((e) => e.textContent);
   const cells = Object.fromEntries([...card.querySelectorAll('.vc-cell')].map((c) => [c.querySelector('.vc-lab').textContent, c.querySelector('.vc-val').textContent]));
@@ -174,7 +181,17 @@ def main():
             page.goto(base)
             if wait:
                 page.wait_for_selector(wait, state='attached', timeout=20000)
-            page.wait_for_timeout(900)
+            page.drawn = None
+            if wait == '.vc-cells':
+                # how long the vault takes to be there once its card is (Safari's
+                # engine draws it without a graphics card on GitHub's machines)
+                t0 = time.time()
+                try:
+                    page.wait_for_function(DRAWN, timeout=10000, polling=100)
+                    page.drawn = time.time() - t0
+                except Exception:  # noqa: BLE001 -- said by the check that follows
+                    pass
+            page.wait_for_timeout(700)
             return ctx, page
 
         def part(name):
@@ -221,6 +238,7 @@ def main():
             check(f'{name}: the vault is drawn', m and m['lit'] >= 12 and m['canvas'][1] > 80, m and (m['lit'], m['canvas']))
 
         if part('sizes'):
+            times = []
             for (w, h, mode) in ((390, 844, 'tall'), (430, 932, 'tall'), (360, 740, 'tall'), (390, 664, 'short'), (375, 600, 'short'),
                                  (320, 568, 'short'), (844, 390, 'strip'), (932, 430, 'strip'), (768, 1024, 'short'), (820, 1180, 'short'),
                                  (1024, 600, 'strip'), (1024, 768, 'short'), (1180, 820, 'short'), (1280, 640, 'wide'), (1280, 720, 'wide'),
@@ -229,9 +247,12 @@ def main():
                 m = page.evaluate(MEASURE)
                 fits(f'{w}x{h}', m)
                 check(f'{w}x{h}: laid out {mode}', m['mode'] == mode, m['mode'])
+                check(f'{w}x{h}: the vault is there soon after its card', page.drawn is not None and page.drawn < 4, page.drawn)
+                times.append((f'{w}x{h}', page.drawn and round(page.drawn, 2)))
                 shot(page, f'{w}x{h}')
                 check(f'{w}x{h}: no page errors', not page.errors, page.errors[:2])
                 ctx.close()
+            print(f'  seconds from the card to the vault in it, {engine}: {times}')
 
         if part('languages'):
             # the longest numbers a rental can have: a long run on a fast one, with blocks
@@ -343,6 +364,39 @@ def main():
                 text = page.evaluate("() => document.body.textContent")
                 has = 'name the worker braiins, nicehash or rental' in text
                 check(f"{coin}: the Stratum card {'says how to name a rental' if coin == 'bch' else 'has nothing of the kind'}", has == (coin == 'bch'))
+                ctx.close()
+        if part('settings preview'):
+            for (w, h, front) in ((1440, 900, '.ssdesk'), (390, 844, '.ss-carousel > *')):
+                ctx, page = open_app(w, h, state([]), wait=front)
+                before = page.locator('.ss-carousel > *').count()
+                if w > 1000:                                         # from another page of the wide screen
+                    page.keyboard.press('ArrowRight')
+                    page.wait_for_timeout(700)
+                gears = page.locator('button', has_text='⚙')         # each page of the wide screen has one
+                next(g for g in (gears.nth(i) for i in range(gears.count())) if 0 <= (g.bounding_box() or {'x': -1})['x'] < w).click()
+                page.locator('button', has_text=re.compile(r'^\s*Hunt\s*$', re.I)).first.click()
+                page.locator('button', has_text=re.compile('Preview: Crack the Vault', re.I)).click()
+                t0 = time.time()
+                page.wait_for_selector('.vc-cells', timeout=8000)
+                page.wait_for_timeout(900)
+                n, m = page.evaluate(NUMBERS), page.evaluate(MEASURE)
+                check(f'{w}x{h}: it opens on the card, which says it is a preview', n['chip'].startswith('Preview') and m['first']
+                      and page.locator('button', has_text=re.compile('Preview: Crack', re.I)).count() == 0, n['chip'])
+                check(f'{w}x{h}: in view', m['card'][0] >= 0 and m['card'][0] + m['card'][2] <= m['view'][0] + 1, m['card'])
+                fits(f'{w}x{h}: the preview', m)
+                check(f'{w}x{h}: three locks open', n['locks'] == '3 of 5', n['locks'])
+                page.wait_for_timeout(int(max(0, 15 - (time.time() - t0)) * 1000))
+                check(f'{w}x{h}: a try opens the fourth', page.evaluate(NUMBERS)['locks'] == '4 of 5', page.evaluate(NUMBERS)['locks'])
+                page.wait_for_function("() => document.querySelectorAll('.vc-big')[0].textContent === '5 of 5'", timeout=20000)
+                page.wait_for_timeout(5000)
+                shot(page, f'preview-{w}')
+                page.wait_for_function("() => document.querySelectorAll('.vc-big')[1].textContent === '1'", timeout=15000)
+                check(f'{w}x{h}: a block, then the next vault', page.evaluate(NUMBERS)['won'].startswith('+3.13'))
+                check(f'{w}x{h}: no block of ours is announced', page.locator('.lscc').count() == 0)
+                page.wait_for_selector('.vc', state='detached', timeout=40000)
+                check(f'{w}x{h}: over after about a minute, and nothing is left of it', 55 < time.time() - t0 < 75
+                      and page.locator('.ss-carousel > *').count() == before, round(time.time() - t0))
+                check(f'{w}x{h}: no page errors', not page.errors, page.errors[:2])
                 ctx.close()
         browser.close()
 
