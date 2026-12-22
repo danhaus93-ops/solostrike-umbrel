@@ -318,7 +318,7 @@ def main():
             check('once dismissed, no alert on any reload', page.locator('.ls-block-alert').count() == 0)
 
             API['/api/state'] = {'status': 'running', 'blockIssues': [],
-                                 'blockSubmit': {'status': 'retrying', 'since': now - 30000}}
+                                 'blockSubmit': {'status': 'retrying', 'since': int(time.time() * 1000) - 30000}}
             page.goto(f'http://{HOST}:{port}/')
             alert = page.locator('.ls-block-alert[data-tone="retrying"]')
             alert.wait_for()

@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.35"
+version: "3.9.36"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.36 — A rental that looks like one
+
+
+  🏭 Rented hashrate has a new picture in The Crew: a mining farm's shelves, full of real S19s. Its details leave out what a rental doesn't have here: temperature alerts and tuning.
+
+
+  🗺️ On LoneStrike Cash, Pulse's Solo Strike Map shows in Performance Mode too.
+
+
   v3.9.35 — Every card in your language
 
 

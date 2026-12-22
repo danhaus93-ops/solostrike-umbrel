@@ -21,6 +21,7 @@ export const CREW_ART = {
   s19: '/crew/s19.webp?v=bc37356a',            // his Antminer S19 XP: every Antminer of its kind
   nano3s: '/crew/nano-3s.webp?v=dad853ec',     // his Avalon Nano 3S
   avalonq: '/crew/avalon-q.webp?v=86a12727',   // his Avalon Q
+  rack: '/crew/rack.webp?v=c2683adc',          // rented hashrate: a mining farm's shelves, made of his S19 photo
   // and painted, for those there is no photo of yet
   board: '/crew/board.webp?v=b3f0bb99',      // a single-chip board with a fan
   quad: '/crew/quad.webp?v=73f4e67d',        // several chips, two fans
@@ -28,11 +29,10 @@ export const CREW_ART = {
   pocket: '/crew/pocket.webp?v=10fc2424',    // a pocket gadget: a NerdMiner
   box: '/crew/box.webp?v=66665dd8',          // a big fan-cooled box: a Whatsminer, or one whose make isn't told
   heater: '/crew/heater.webp?v=8f311c5a',    // a quiet one for the desk
-  rack: '/crew/rack.webp?v=1ffc9a1a',        // rented hashrate
   crate: '/crew/crate.webp?v=eba5f713',      // no telling
 };
 // the narrow and the flat ones a little larger than their square, or they look small in it
-export const ART_SCALE = { bitaxe: 1.15, nerdqaxe: 1.15, octaxe: 1.1, s19: 1.12, avalonq: 1.18, nano3s: 1.06 };
+export const ART_SCALE = { bitaxe: 1.15, nerdqaxe: 1.15, octaxe: 1.1, s19: 1.12, avalonq: 1.18, nano3s: 1.06, rack: 1.12 };
 
 export const CATALOG = [
   // boards with open plans
