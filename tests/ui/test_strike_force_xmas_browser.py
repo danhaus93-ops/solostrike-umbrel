@@ -212,11 +212,20 @@ def main():
                   const b = l && l.parentElement && l.parentElement.parentElement && l.parentElement.parentElement.querySelector(':scope > button');
                   if (!b) return false; b.click(); return true; }"""
                 check('Settings → Display has the Static Mode switch', page.evaluate(toggle))
-                page.wait_for_timeout(600)
-                plain(page.evaluate(LOOK), 'Static Mode on')
+
+                def settled():
+                    # the bars' colors fade over, for longer on a slow machine: the look once they hold
+                    was = None
+                    for _ in range(20):
+                        page.wait_for_timeout(300)
+                        now = page.evaluate(LOOK)
+                        if was and all(was[k] == now[k] for k in ('barBg', 'bestBg', 'swBest', 'big', 'top1')):
+                            break
+                        was = now
+                    return now
+                plain(settled(), 'Static Mode on')
                 page.evaluate(toggle)
-                page.wait_for_timeout(600)
-                back = page.evaluate(LOOK)
+                back = settled()
                 christmas(back, 'Static Mode off again')
                 check('Static Mode off again: the snow is back', 18 <= back['flakes'] <= 60, back['flakes'])
             check('no page errors', not errs, errs[:2])
