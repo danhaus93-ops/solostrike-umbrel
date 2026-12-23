@@ -121,7 +121,7 @@ const HOLE_SVG = (
 );
 
 export default function CashSplash({ label = 'Connecting to pool' }) {
-  if (isNote() || isVault()) return <LookSplash note={isNote()} text={arguments[0]}/>;
+  if (isNote() || isVault()) return <LookSplash note={isNote()} text={label}/>;
   const css = useMemo(() => cashSplashCss(), []);
   const bills = useMemo(() => Array.from({ length: GEYSER + SPILL }, (_, i) => (
     <img key={i} className={`lsc-bill lscb${i}`} src="/cash-bill.png" alt="" draggable={false}/>

@@ -14,6 +14,7 @@ const mark = (c, h, colour) => {
   if (!glyph) return; if (!tints[colour]) { const cv = canvasOf(glyph.width, glyph.height), k = cv.getContext('2d'); k.drawImage(glyph, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = colour; k.fillRect(0, 0, cv.width, cv.height); tints[colour] = cv; }
   const w = h * 1.11; c.drawImage(tints[colour], -w / 2, -w / 2, w, w);                      // the glyph fills 0.9 of its picture's height
 };
+export const noteMark = (c, h, colour) => mark(c, h, colour);
 // the face of a note, 520 x 230. k: 1 with the B, 0 before that picture is there
 export const NOTE = [520, 230];
 export const noteFace = once(() => {

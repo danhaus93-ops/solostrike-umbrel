@@ -17,6 +17,7 @@ import { BANK_H, FOOT, HOUSE_H, bankDrum, bankPorts, drawBank, drawHouse } from 
 import { OVER, drawCapsule, drawTube, route } from './tubes.js';
 import { once as onceFor } from './solid.js';
 import { STACK, drawNote, drawStack, layersOf, useGlyph } from './stack.js';
+import { PRESS, createWorks } from './press.js';
 
 const TAU = Math.PI * 2;
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -278,7 +279,30 @@ const HOUSE = {
   },
 };
 
+// the money printer (press.js), drawn by the graphics chip; without one, the bank in ink above
+const printer = () => {
+  let W = createWorks(() => useGlyph(NOTE.pic('glyph'))); if (!W) return null;
+  return {
+    ...AROUND, ready: () => NOTE.ready() + useGlyph(NOTE.pic('glyph')), over: [PRESS.over, PRESS.over * MANY], close: () => W && W.destroy(),
+    tower: { own: { ...PRESS.own, foot: 1, top: 0 }, other: { ...PRESS.other, foot: 1, top: 0 }, high: { own: [PRESS.own.h * FLAT, PRESS.own.h * MANY * FLAT], other: [PRESS.other.h * FLAT, PRESS.other.h * MANY * FLAT] } },
+    miner: { high: { own: 0.225, other: 0.19 } },
+    whole(E, t, bolts) {
+      if (W && W.lost()) { W.destroy(); W = createWorks(() => useGlyph(NOTE.pic('glyph'))); } if (!W) return;
+      const c = E.ctx, u = E.unit(), last = E.floors[E.floors.length - 1], o = E.at(0, 0, last.y), R = last.R * u;
+      // the shadow it throws on the card
+      c.save(); c.translate(o.x, o.y + 0.26 * u); c.scale(1, E.cs.p); const g = c.createRadialGradient(0, 0, R * 0.72, 0, 0, R * 1.12); g.addColorStop(0, 'rgba(8,38,26,.55)'); g.addColorStop(1, 'rgba(8,38,26,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 1.12, 0, TAU); c.fill(); c.restore();
+      const busy = bolts.map((b) => ({ p: E.pools[b.from], q: (t - b.t) / b.long })).filter((b) => b.p && b.q >= 0 && b.q < 1);
+      c.drawImage(W.draw(E, t, busy, scaleOf(E)), 0, 0, E.W, E.H);
+      // and what is lit shines
+      c.globalCompositeOperation = 'lighter'; for (const b of busy) if (b.q > 0.07 && b.q < 0.3 && u > 14) { const f = E.at(b.p.x, b.p.z, b.p.y + 0.36 * scaleOf(E)), k = b.q < 0.11 ? (b.q - 0.07) / 0.04 : 1 - (b.q - 0.11) / 0.19; glow(c, f.x, f.y, 0.34 * u, '255,226,140', 0.75 * k); }
+      if (u > 7.5 && !E.quiet) for (const p of E.pools) for (const b of p.bulbs) { const on = E.clamp(1 - (t - b.lit) / 1100, 0, 1); if (on <= 0) continue; const f = E.at(b.x, b.z, b.y + b.h * 0.34); glow(c, f.x, f.y, b.h * u * 1.15, '96,255,176', 0.5 * on * on); } c.globalCompositeOperation = 'source-over';
+    },
+    strike: { lands: 0.86, long: (E, p) => 1500 + 260 * Math.min(2, p.f), draw() {} },
+  };
+};
+
 export const createBankDeck = (canvas) => createDeck(canvas, BANK);
-export const createHouseDeck = (canvas) => createDeck(canvas, HOUSE);
+export const createHouseDeck = (canvas) => createDeck(canvas, printer() || HOUSE);
+export const createInkDeck = (canvas) => createDeck(canvas, HOUSE);
 export const whenBankPainted = VAULT.wait;
 export const whenHousePainted = NOTE.wait;

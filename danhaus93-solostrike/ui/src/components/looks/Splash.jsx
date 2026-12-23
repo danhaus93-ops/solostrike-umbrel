@@ -1,8 +1,8 @@
 // The loading screens of the two looks: the safe's dial being tried, or a note's portrait in its turning lathe-work
 import React from 'react';
-export default function LookSplash({ note }) {
+export default function LookSplash({ note, text }) {
   return (
-    <div className={`lk-splash ${note ? 'note' : 'vault'}`} role="status">
+    <div className={`lk-splash ${note ? 'note' : 'vault'}`} role="status" aria-label={text}>
       {note && <><i className="lscc-ros a"/><i className="lscc-ros b"/></>}
       <div className="lk-mid">
         {note ? (
@@ -12,7 +12,7 @@ export default function LookSplash({ note }) {
         ) : <><img className="lk-dial" src="/vault/dial.webp" alt=""/><i className="lk-mark"/></>}
       </div>
       <div className="lk-word">LONESTRIKE CASH</div>
-      <div className="lk-sub">{note ? 'printing' : 'trying the combination'}</div>
+      <div className="lk-sub">{text}</div>
     </div>
   );
 }

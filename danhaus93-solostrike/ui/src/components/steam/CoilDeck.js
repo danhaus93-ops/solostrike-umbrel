@@ -468,12 +468,13 @@ export function createDeck(canvas, S) {
       const F = floors.map((f) => ({ f: f.f, c: at(0, 0, f.y), R: f.R * u }));
       seen = shown.filter((s) => { const p = pools[s.i]; return s.z >= 0 || !F.some((g) => { const d = (s.top.x - g.c.x) / g.R; return g.f < p.f && Math.abs(d) < 0.99 && s.top.y > g.c.y - Math.sqrt(1 - d * d) * g.R * cs.p; }); }).map((s) => s.i);
       // in the other looks: whose lamps stand behind something
-      if (S && lamps) for (const p of pools) for (const b of p.bulbs) {
+      if (S && lamps && !S.whole) for (const p of pools) for (const b of p.bulbs) {
         const f = at(b.x, b.z, b.y), y = f.y - b.h * u * 0.45;
         b.hid = shown.some((s) => s.z > f.z && Math.abs(f.x - s.foot.x) < s.w * 0.46 && y > s.y && y < s.foot.y) || (p.f > 1 && f.z < 0 && F.some((g) => { const d = (f.x - g.c.x) / g.R; return g.f < p.f && Math.abs(d) < 0.99 && y > g.c.y - Math.sqrt(1 - d * d) * g.R * cs.p; }));
       }
     };
-    if (pools.length <= 9) { place(); all(); }
+    if (S && S.whole) { place(); S.whole(E, t, bolts); }              // a look that draws the lot in one go
+    else if (pools.length <= 9) { place(); all(); }
     else {
       // many: what stands still is drawn once, and again only when it moves; while it
       // moves, with fewer pixels where that takes too long, and sharp again when it stops
@@ -562,7 +563,7 @@ export function createDeck(canvas, S) {
   return {
     isReady: () => !gone,
     update,
-    destroy() { gone = true; pools = []; bolts = []; runs = []; corona = []; shown = []; due = []; rest = lit = null; },
+    destroy() { gone = true; if (S && S.close) S.close(); pools = []; bolts = []; runs = []; corona = []; shown = []; due = []; rest = lit = null; },
     finger,
     addRotation(dx = 0, dy = 0) { drag(dx, dy); },
     multiplyZoom(f = 1, x, y) { zoomAt(f, x, y); },
