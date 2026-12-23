@@ -5,6 +5,8 @@
 // window. The bills' flights are worked out here, once, from a fixed seed,
 // instead of shipping a stylesheet with every keyframe written out.
 import React, { useMemo } from 'react';
+import { isNote, isVault } from './looks/look.js';
+import LookSplash from './looks/Splash.jsx';
 
 const LOOP = 2.6;      // seconds per strike
 const IMPACT = 0.24;   // where in the loop the head lands
@@ -119,6 +121,7 @@ const HOLE_SVG = (
 );
 
 export default function CashSplash({ label = 'Connecting to pool' }) {
+  if (isNote() || isVault()) return <LookSplash note={isNote()} text={arguments[0]}/>;
   const css = useMemo(() => cashSplashCss(), []);
   const bills = useMemo(() => Array.from({ length: GEYSER + SPILL }, (_, i) => (
     <img key={i} className={`lsc-bill lscb${i}`} src="/cash-bill.png" alt="" draggable={false}/>

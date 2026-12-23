@@ -28,7 +28,7 @@ export default function ClaimCard({ topFinders, soloSeen, blocks, issues, blockA
       )}
       <Part grow title={tt('Solo Strikes — {n} total').replace('{n}', n)} right={n > 0 ? <a href="/api/export/blocks.csv" download style={{ color: 'var(--cyan)', textDecoration: 'none', padding: '4px 0 4px 10px' }}>{tt('⬇ CSV')}</a> : null}>
         <Case lit={!!newest} n={found.length} plate={newest ? [`#${fmtNum(newest.block.height)}${found.length > 3 ? ` +${found.length - 1}` : ''}`, [newest.block.finder ? nameOf(newest.block.finder) : '', newest.ts ? day(newest.ts) : ''].filter(Boolean).join(' · ')] : [tt('Reserved for your first block'), 'No. ________']}>
-          {newest ? found.slice(0, 3).map((r, i) => <Trophy key={r.key} main={i === 0} hot={!!blockAlert && i === 0}/>) : <Ghost/>}
+          {newest ? found.slice(0, 3).map((r, i) => <Trophy key={r.key} r={r} i={i} main={i === 0} hot={!!blockAlert && i === 0}/>) : <Ghost/>}
         </Case>
         {rows.length > 0 && (
           <div className="lc-scroll" style={{ flex: '0 1 auto', maxHeight: '22cqh', marginTop: 'clamp(3px,1cqh,8px)' }}>

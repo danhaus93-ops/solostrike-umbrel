@@ -1,0 +1,133 @@
+/* LoneStrike Cash: two looks being tried (Dec 23, 2026). Greenback, an engraved banknote, and The Vault, a bank's */
+@font-face { font-family:'Abril Fatface'; src:url(../fonts-looks/abril-fatface-latin-400-normal.woff2) format('woff2'); font-display:block; }
+@font-face { font-family:'Old Standard TT'; font-weight:400; src:url(../fonts-looks/old-standard-tt-latin-400-normal.woff2) format('woff2'); font-display:block; }
+@font-face { font-family:'Old Standard TT'; font-weight:700; src:url(../fonts-looks/old-standard-tt-latin-700-normal.woff2) format('woff2'); font-display:block; }
+@font-face { font-family:'Courier Prime'; font-weight:400; src:url(../fonts-looks/courier-prime-latin-400-normal.woff2) format('woff2'); font-display:block; }
+@font-face { font-family:'Courier Prime'; font-weight:700; src:url(../fonts-looks/courier-prime-latin-700-normal.woff2) format('woff2'); font-display:block; }
+@font-face { font-family:'Josefin Sans'; font-weight:400; src:url(../fonts-looks/josefin-sans-latin-400-normal.woff2) format('woff2'); font-display:block; }
+@font-face { font-family:'Josefin Sans'; font-weight:600; src:url(../fonts-looks/josefin-sans-latin-600-normal.woff2) format('woff2'); font-display:block; }
+@font-face { font-family:'Josefin Sans'; font-weight:700; src:url(../fonts-looks/josefin-sans-latin-700-normal.woff2) format('woff2'); font-display:block; }
+@font-face { font-family:'Oswald'; font-weight:500; src:url(../fonts-looks/oswald-latin-500-normal.woff2) format('woff2'); font-display:block; }
+
+/* ── Greenback ─────────────────────────────────────────────────────────────────────── */
+:root[data-theme="cash-note"] {
+  --fd:'Old Standard TT','Times New Roman',serif; --fm:'Courier Prime','Courier New',monospace;
+  --bg-void:#08201710; --bg-void:#082017; --bg-deep:#0b2a1e; --bg-surface:#0f3426; --bg-raised:#143f2f; --bg-elevated:#1a4b39;
+  --amber:#a9d9b9; --amber-hot:#eff7e8; --amber-dim:#5f9b7c; --amber-rgb:169,217,185; --btc-orange:#a9d9b9; --btc-orange-glow:rgba(169,217,185,.4);
+  --cyan:#c8ead2; --red:#e58a74; --green:#a9d9b9; --sv-anomaly:#d9a441; --text-1:#eef5e6; --text-2:#b4d3bd; --text-3:#7fa98d;
+  --border:rgba(169,217,185,.25); --border-hot:rgba(169,217,185,.55); --chart1:#a9d9b9; --chart2:#d9a441; --glow-a:none; --gold:#d9a441; --gold-rgb:217,164,65;
+}
+:root[data-theme="cash-note"] #ss-animated-bg { display:none; }
+:root[data-theme="cash-note"] body { background:none; }
+:root[data-theme="cash-note"] body::before, :root[data-theme="cash-note"] body::after { content:''; position:fixed; z-index:-1; border-radius:50%; background:center/100% 100% no-repeat; pointer-events:none; }
+:root[data-theme="cash-note"] { background:radial-gradient(120% 80% at 50% 20%, #17513b, #0b3023 55%, #061c14); }
+:root[data-theme="cash-note"] body::before { width:150vmin; height:150vmin; max-width:none !important; left:-52vmin; top:-20vmin; background-image:url(/note/rosette-a.svg); animation:lsTurn 420s linear infinite; }
+:root[data-theme="cash-note"] body::after { width:170vmin; height:170vmin; max-width:none !important; right:-80vmin; bottom:-50vmin; background-image:url(/note/rosette-b.svg); animation:lsTurn 560s linear infinite reverse; }
+:root[data-theme="cash-note"] .ss-card-chrome, :root[data-theme="cash-note"] .ssdesk .panel {
+  --text-1:#0f3022; --text-2:#33614b; --text-3:#5f8570; --amber:#164a35; --amber-hot:#0c2f21; --amber-dim:#2f6b4f; --amber-rgb:22,74,53; --cyan:#1c6249; --green:#1f6b46; --red:#a5341f; --gold:#8c5a12; --gold-rgb:140,90,18; --unit:#a5341f;
+  --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#a5341f; --btc-orange:#1f6b46; --glow-a:none;
+  color:var(--text-1);
+  border:13px solid transparent !important; border-image:url(/note/frame.svg) 120 / 40px / 0 round !important; border-radius:3px !important;
+  background:radial-gradient(ellipse 75% 46% at 42% 26%, rgba(250,253,243,.95), rgba(250,253,243,0) 72%), url(/note/paper.webp) 0 0 / 300px 300px, #d6e1cb !important; background-clip:border-box !important; background-origin:border-box !important;
+  box-shadow:0 14px 34px rgba(0,0,0,.55), 0 2px 0 #98ac90 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; text-shadow:none !important;
+}
+:root[data-theme="cash-note"] .ss-card-chrome { padding:.7rem .72rem !important; }
+:root[data-theme="cash-note"] .ss-card-chrome::before { display:none; }
+:root[data-theme="cash-note"] .ss-card-chrome * { text-shadow:none !important; }
+:root[data-theme="cash-note"] .ss-drag-handle { top:15px; right:32px; color:#164a35 !important; }
+/* the averages: engraved bars, ink lines on paper */
+:root[data-theme="cash-note"] div:has(> [data-avg]) { height:9px !important; background:repeating-linear-gradient(0deg, rgba(18,58,43,.16) 0 .8px, transparent .8px 2.4px), #e3ebd9 !important; border:1px solid #123a2b !important; }
+:root[data-theme="cash-note"] [data-avg] { background:repeating-linear-gradient(90deg, #123a2b 0 1.5px, rgba(18,58,43,.45) 1.5px 2.5px) !important; border-right:1.6px solid #123a2b; box-sizing:border-box; }
+:root[data-theme="cash-note"] header, :root[data-theme="cash-note"] footer { background:linear-gradient(180deg, #0d3526, #08241a) !important; }
+:root[data-theme="cash-note"] header { border-bottom:0 !important; box-shadow:0 1px 0 #eef5e6, 0 4px 0 #123a2b, 0 5px 0 #a9d9b9, 0 10px 18px rgba(0,0,0,.4); }
+:root[data-theme="cash-note"] footer { border-top:2px solid #a9d9b9 !important; }
+.nb-mark { position:absolute; pointer-events:none; }
+
+/* the cards' own boxes: a second, darker ink, with lathe-work in it */
+:root[data-theme="cash-note"] .lc { --well:rgba(18,58,43,.07); --back1:#cfdcc6; --back2:#bccdb3; }
+:root[data-theme="cash-note"] .lc-box { border:1.4px solid #123a2b !important; border-radius:2px !important; outline:.6px solid #123a2b; outline-offset:-4px; background:url(/note/wash.svg) right -104px center / 208px 208px no-repeat, #edf3e5 !important; }
+/* what must stay light on a dark ground, and dark on a light one */
+:root[data-theme="cash-note"] .lc-plate, :root[data-theme="cash-note"] .lc button[type=submit] { color:#eef5e6 !important; background:#123a2b !important; }
+:root[data-theme="cash-note"] .lc-case { border:1.4px solid #123a2b !important; outline:.6px solid #123a2b; outline-offset:-4px; border-radius:2px !important; background:repeating-linear-gradient(0deg, rgba(18,58,43,.10) 0 .8px, transparent .8px 3px), #dbe6d1 !important; box-shadow:none !important; }
+/* the podium: engraved columns */
+:root[data-theme="cash-note"] .lc-block { border-radius:0 !important; background:repeating-linear-gradient(90deg, rgba(223,232,212,.26) 0 .7px, transparent .7px 3.4px), linear-gradient(180deg, #0c2f21, #1d5a42) !important; border:1.2px solid #0c2f21; border-top:0; box-shadow:0 -3px 0 #e8efdf, 0 -4.6px 0 #0c2f21, inset 0 0 0 3px #164a35, inset 0 0 0 3.8px rgba(223,232,212,.6) !important; }
+:root[data-theme="cash-note"] .lc-block b { color:#f3f8ec !important; font-family:'Abril Fatface'; font-weight:400; } :root[data-theme="cash-note"] .lc-block span { text-shadow:none !important; }
+/* bars of ink lines */
+:root[data-theme="cash-note"] .ss-sv-bar[data-kind="normal"] { background:repeating-linear-gradient(0deg, #123a2b 0 1.3px, rgba(18,58,43,.40) 1.3px 2.6px) !important; opacity:1 !important; }
+:root[data-theme="cash-note"] .lc-bars i { background:repeating-linear-gradient(0deg, #123a2b 0 1.2px, rgba(18,58,43,.40) 1.2px 2.4px) !important; }
+:root[data-theme="cash-note"] .ss-sv-chart { background:repeating-linear-gradient(0deg, rgba(18,58,43,.10) 0 .8px, transparent .8px 5px), #e6eedd !important; border:1.3px solid #123a2b !important; }
+/* where something glows, a dark plate for it, cut into the note */
+:root[data-theme="cash-note"] .lp-view, :root[data-theme="cash-note"] [data-hunt-view] { background:radial-gradient(ellipse at 50% 45%, #174a37, #0b2a1e 78%) !important; outline:1.4px solid #123a2b; outline-offset:2.4px; border-radius:2px; --text-1:#eef5e6; --text-2:#b4d3bd; --text-3:#8fb79c; --amber:#a9d9b9; --amber-hot:#eff7e8; --amber-rgb:169,217,185; --cyan:#c8ead2; --unit:#d9a441; }
+:root[data-theme="cash-note"] .lp { --reach:0px; }
+/* the printed note */
+.nb-bill { box-sizing:border-box; border:15px solid transparent; border-image:url(/note/frame.svg) 120 / 46px / 0 round; background:radial-gradient(ellipse 60% 80% at 50% 45%, #f6faee, rgba(246,250,238,0) 75%), url(/note/paper.webp) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; box-shadow:0 10px 24px rgba(0,0,0,.45); }
+.lc-case .nb-bill { border-width:8px; border-image-width:25px; }
+.lscc.note { background:radial-gradient(110% 70% at 50% 40%, #1c6146, #0c3324 52%, #05180f) !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
+.lscc-ros { position:absolute; border-radius:50%; background:center/100% 100% no-repeat; pointer-events:none; }
+.lscc-ros.a { width:190vmin; height:190vmin; max-width:none !important; left:calc(50% - 95vmin); top:calc(43% - 95vmin); background-image:url(/note/rosette-a.svg); opacity:.55; animation:lsTurn 90s linear infinite; }
+.lscc-ros.b { width:130vmin; height:130vmin; max-width:none !important; left:calc(50% - 65vmin); top:calc(43% - 65vmin); background-image:url(/note/rosette-b.svg); opacity:.5; animation:lsTurn 70s linear infinite reverse; }
+.lscc-print { position:absolute; left:50%; top:43%; width:min(94vw, 760px); z-index:3; transform:translate(-50%,120vh) rotate(16deg) scale(.7); }
+.lscc.struck .lscc-print { transform:translate(-50%,-50%) rotate(-4deg); transition:transform .75s cubic-bezier(.2,1.25,.35,1); }
+.lscc.note .lscc-bills { z-index:2 !important; }
+.lscc.look .lscc-wrap { position:absolute; inset:0; z-index:5; }
+.lscc.look .lscc-kick { position:absolute; left:0; right:0; top:9%; font-family:var(--fd); letter-spacing:.3em; }
+.lscc.look .lscc-head { position:absolute; left:0; right:0; top:11.6%; margin:0; font-family:var(--fd); font-weight:700; letter-spacing:.07em; }
+.lscc.look .lscc-meta { position:absolute; left:0; right:0; bottom:84px; margin:0 auto; width:max-content; max-width:calc(100vw - 28px); box-sizing:border-box; padding:14px 20px; }
+.lscc.note .lscc-kick { color:#b9dcc4; }
+.lscc.note .lscc-head { font-family:'Abril Fatface'; font-weight:400; background:linear-gradient(180deg,#ffffff,#d5e6cb 60%,#9cc4a5); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 2px 0 #05180f) drop-shadow(0 0 14px rgba(200,240,210,.35)); }
+.lscc.note .lscc-meta { color:#33614b; border:11px solid transparent; border-image:url(/note/frame.svg) 120 / 34px / 0 round; background:url(/note/paper.webp) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; }
+.lscc.note .lscc-meta b { color:#a5341f; } .lscc.note .lscc-meta .lscc-proto { color:#164a35; font-weight:700; }
+.lscc.vault { background:#040806 !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
+.lscc-hall { position:absolute; inset:0; overflow:hidden; }
+.lscc-hall i { position:absolute; left:50%; top:43%; width:max(100vw, 56.25vh); aspect-ratio:756/1344; max-width:none !important; background:url(/vault/hall.webp) center/100% 100%; transform-origin:47.2% 50.4%; margin-left:calc(max(100vw, 56.25vh) * -.472); margin-top:calc(max(100vw, 56.25vh) * -.896); animation:lsVaultIn 1.5s cubic-bezier(.5,0,.2,1) both; }
+@keyframes lsVaultIn { from { transform:scale(1.02); filter:brightness(.55) } to { transform:scale(2.15); filter:brightness(1.18) } }
+.lscc-hall::after { content:''; position:absolute; left:50%; top:43%; width:170vmax; height:170vmax; margin:-85vmax 0 0 -85vmax; background:radial-gradient(closest-side, rgba(214,255,226,.85), rgba(120,240,170,.34) 12%, rgba(60,200,130,.10) 30%, transparent 55%), repeating-conic-gradient(rgba(190,255,215,.13) 0 5deg, transparent 5deg 12deg); -webkit-mask:radial-gradient(closest-side, #000 20%, transparent 62%); mask:radial-gradient(closest-side, #000 20%, transparent 62%); opacity:0; }
+.lscc.vault.struck .lscc-hall::after { opacity:1; transition:opacity .35s; animation:lsTurn 80s linear infinite; }
+.lscc.vault .lscc-kick { color:#bfe9d1; text-shadow:0 1px 4px #000; }
+.lscc.vault .lscc-head { background:linear-gradient(180deg,#fff6d8 6%,#f0cd84 45%,#a97a30 55%,#f0cd84 94%); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 2px 0 #1c1204) drop-shadow(0 0 18px rgba(0,0,0,.8)); }
+.lscc.vault .lscc-meta { border:12px solid transparent; border-image:url(/vault/frame.webp) 120 / 36px / 0 stretch; background:linear-gradient(180deg, rgba(20,30,26,.72), rgba(8,13,11,.82)), url(/vault/plate.webp) center / 400px 300px; background-clip:border-box; background-origin:border-box; }
+
+/* ── The Vault ─────────────────────────────────────────────────────────────────────── */
+:root[data-theme="cash-vault"] {
+  --fd:'Josefin Sans','Chakra Petch',sans-serif;
+  --bg-void:#060a08; --bg-deep:#070d0a; --bg-surface:#101815; --bg-raised:#18231f; --bg-elevated:#20302a;
+  --amber:#6fe3ab; --amber-hot:#e9fff4; --amber-dim:#3f9a72; --amber-rgb:111,227,171; --btc-orange:#6fe3ab; --btc-orange-glow:rgba(111,227,171,.4);
+  --cyan:#a7efd0; --red:#ff7d78; --green:#6fe3ab; --sv-anomaly:#e6bd6a; --text-1:#eef7f2; --text-2:#a9c0b5; --text-3:#6f8a7e;
+  --border:rgba(170,205,188,.20); --border-hot:rgba(230,189,106,.55); --chart1:#6fe3ab; --chart2:#e6bd6a; --glow-a:0 0 24px rgba(80,240,170,.25); --gold:#e6bd6a; --gold-rgb:230,189,106; --unit:#e6bd6a;
+}
+:root[data-theme="cash-vault"] #ss-animated-bg { display:none; }
+:root[data-theme="cash-vault"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(3,7,5,.10), rgba(3,7,5,.34)), url(/vault/hall.webp) center 46% / cover no-repeat, #060a08; }
+:root[data-theme="cash-vault"] .ss-card-chrome, :root[data-theme="cash-vault"] .ssdesk .panel {
+  border:13px solid transparent !important; border-image:url(/vault/frame.webp) 120 / 40px / 0 stretch !important; border-radius:4px !important;
+  background:radial-gradient(ellipse 90% 46% at 50% 0%, rgba(120,240,180,.13), transparent 70%), linear-gradient(180deg, rgba(20,30,26,.62), rgba(8,13,11,.74)), url(/vault/plate.webp) center / 400px 300px !important; background-clip:border-box !important; background-origin:border-box !important;
+  box-shadow:0 16px 36px rgba(0,0,0,.75) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+:root[data-theme="cash-vault"] .ss-card-chrome { padding:.7rem .72rem !important; }
+:root[data-theme="cash-vault"] .ss-card-chrome::before { display:none; }
+:root[data-theme="cash-vault"] .ss-drag-handle { top:15px; right:32px; color:#e6bd6a !important; }
+/* the averages: locking bolts, slid out of their brass collars */
+:root[data-theme="cash-vault"] div:has(> [data-avg]) { height:11px !important; background:linear-gradient(180deg, #010302, #0c1411 60%, #1a2621) !important; border:0 !important; border-radius:2px; box-shadow:inset 0 1px 2px #000, 0 1px 0 rgba(255,255,255,.08); }
+:root[data-theme="cash-vault"] [data-avg] { box-sizing:border-box; border-radius:0 5.5px 5.5px 0; border-left:7px solid #c79a4b; background:linear-gradient(180deg, #4c5752 0, #dfe9e4 24%, #a9b5af 46%, #5b6660 78%, #2d3531 100%) !important; box-shadow:0 0 7px rgba(80,240,170,.35); }
+:root[data-theme="cash-vault"] header, :root[data-theme="cash-vault"] footer { background:linear-gradient(180deg, rgba(20,29,25,.97), rgba(7,11,9,.97)) !important; }
+:root[data-theme="cash-vault"] header { border-bottom:3px solid transparent !important; border-image:linear-gradient(180deg, #2a1c08, #f3d690 35%, #b98a3c 70%, #2a1c08) 1 !important; }
+:root[data-theme="cash-vault"] footer { border-top:2px solid transparent !important; border-image:linear-gradient(180deg, #f3d690, #7d5a22) 1 !important; }
+/* bars and podium: banded stacks of notes */
+:root[data-theme="cash-vault"] .ss-sv-bar[data-kind="normal"] { background:linear-gradient(90deg, rgba(0,0,0,.34), transparent 26% 74%, rgba(0,0,0,.42)), linear-gradient(0deg, transparent 44%, rgba(226,204,164,.92) 44% 56%, transparent 56%) 0 100% / 100% 26px, repeating-linear-gradient(0deg, #2c5a40 0 1px, #86c394 1px 2.4px) !important; opacity:1 !important; border-radius:1px 1px 0 0; }
+:root[data-theme="cash-vault"] .lc-bars i { background:repeating-linear-gradient(0deg, #2c5a40 0 1px, #8fce9e 1px 2.4px) !important; }
+:root[data-theme="cash-vault"] .lc-block { border-radius:3px 3px 0 0 !important; background:linear-gradient(90deg, rgba(0,0,0,.38), transparent 14% 86%, rgba(0,0,0,.45)), linear-gradient(90deg, transparent 36%, #d9c49b 36% 64%, transparent 64%), linear-gradient(0deg, rgba(0,0,0,.55) 0 1.4px, transparent 1.4px) 0 100% / 100% 25px, repeating-linear-gradient(0deg, #2f6146 0 1px, #8dc79a 1px 2.6px) !important; box-shadow:0 -5px 0 #b6dcb6, 0 -6px 0 #1f4430, 0 6px 12px rgba(0,0,0,.5) !important; }
+:root[data-theme="cash-vault"] .lc-block b { color:#241703 !important; } :root[data-theme="cash-vault"] .lc-block span { background:linear-gradient(180deg,#0e1613,#060a08); border:1px solid #c79a4b; border-radius:3px; padding:2px 6px; color:#f3f8f5 !important; }
+:root[data-theme="cash-vault"] .lc-box { border:1px solid rgba(199,154,75,.6) !important; border-radius:3px !important; background:linear-gradient(180deg, rgba(5,9,7,.75), rgba(16,25,21,.6)) !important; box-shadow:inset 0 2px 6px rgba(0,0,0,.7); }
+:root[data-theme="cash-vault"] .lc-case { border:3px solid transparent !important; border-image:linear-gradient(135deg,#f3d690,#8a6326 50%,#f3d690) 1 !important; border-radius:0 !important; background:radial-gradient(ellipse 70% 60% at 50% 30%, rgba(120,240,180,.20), transparent 70%), linear-gradient(180deg,#0b120f,#030504) !important; box-shadow:inset 0 0 26px #000 !important; }
+:root[data-theme="cash-vault"] .lc-plate { background:url(/vault/brass.webp) 0 0 / 100% 100% !important; color:#241703 !important; }
+/* the loading screens */
+.lk-splash { position:fixed; inset:0; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; }
+.lk-splash.vault { background:linear-gradient(180deg, rgba(3,7,5,.5), rgba(3,7,5,.72)), url(/vault/hall.webp) center 46%/cover no-repeat, #060a08; }
+.lk-splash.note { background:radial-gradient(110% 70% at 50% 40%, #1c6146, #0c3324 52%, #05180f); }
+.lk-mid { position:relative; z-index:2; } .lk-splash.vault .lk-mid { width:min(62vw, 300px); aspect-ratio:1; border-radius:50%; box-shadow:0 0 70px 8px rgba(80,240,170,.30), 0 18px 40px rgba(0,0,0,.8); } .lk-splash.note .lk-mid { width:min(52vw, 230px); filter:drop-shadow(0 14px 26px rgba(0,0,0,.5)); }
+.lk-dial { width:100%; height:100%; display:block; animation:lkDial 5.2s cubic-bezier(.6,0,.3,1) infinite; }
+@keyframes lkDial { 0% { transform:rotate(0) } 22% { transform:rotate(250deg) } 28% { transform:rotate(250deg) } 48% { transform:rotate(-60deg) } 54% { transform:rotate(-60deg) } 70% { transform:rotate(130deg) } 78% { transform:rotate(130deg) } 100% { transform:rotate(360deg) } }
+.lk-mark { position:absolute; left:50%; top:-14px; margin-left:-11px; border:11px solid transparent; border-top:20px solid #e3b75f; filter:drop-shadow(0 2px 2px #000); }
+.lk-word { position:relative; z-index:2; margin-top:10px; font-family:var(--fd); font-weight:700; font-size:min(7.6vw, 32px); letter-spacing:.2em; padding-left:.2em; color:#eef7f2; }
+.lk-splash.vault .lk-word { background:linear-gradient(180deg,#fff6d8 6%,#f0cd84 45%,#a97a30 55%,#f0cd84 94%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.lk-sub { position:relative; z-index:2; font-family:var(--fm); font-size:.72rem; letter-spacing:.24em; text-transform:uppercase; color:#b4d3bd; }
+.lscc.look .lscc-meta { font-size:12.4px; white-space:nowrap; }

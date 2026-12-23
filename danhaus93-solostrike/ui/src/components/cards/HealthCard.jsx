@@ -1,5 +1,7 @@
 // System Health (3.9.37): its six checks as lamps and four gauges: the disk, the memory the
 // app uses, and how long since the last share and the last block.
+import { isNote } from '../looks/look.js';
+import { LookPiece } from '../looks/Found.jsx';
 import React from 'react';
 import { fmtDurationMs } from './num.js';
 import { IS_CASH } from '../../coin.js';
@@ -33,6 +35,7 @@ export default function HealthCard({ health, errored = false, onOpen, lastShareA
       <div className="lc-grow" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', alignContent: 'space-evenly', justifyItems: 'center', gap: 2 }}>
         {G.map(({ k, small, ...g }) => <div key={k} data-gauge={k} style={{ textAlign: 'center' }}><AnyGauge {...g} label={`${g.big} ${small}`} size={size}/><span className="lc-lab" style={{ marginTop: isSteam() ? -2 : -8 }}>{small}</span></div>)}
       </div>
+      <div className="t2" style={{ minHeight: 0 }}><LookPiece k="health" h={isNote() ? 116 : 124}/></div>
       <div className="lc-row t3" style={{ justifyContent: 'space-between' }}><span className="lc-note lc-cut">{D.uptime > 0 ? tt('up {n}').replace('{n}', fmtDurationMs(D.uptime)) : ''}</span>{onOpen && <span className="lc-note lc-c" style={{ whiteSpace: 'nowrap' }}>{tt('Tap for the details')} ▸</span>}</div>
     </Card>
   );

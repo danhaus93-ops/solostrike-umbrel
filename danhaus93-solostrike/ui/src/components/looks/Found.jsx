@@ -1,0 +1,53 @@
+// A block you found: in Greenback a banknote of its own, printed with its height, what it
+// paid, who found it and when; in The Vault a drawer of cash
+import React from 'react';
+import { fmtNum } from '../cards/num.js';
+import { isNote, isVault } from './look.js';
+const N = '/note/', V = '/vault/', INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
+
+const lastPart = (s) => { const t = String(s || '').replace(/ \(SV2\)$/, ''); return t.slice(t.lastIndexOf('.') + 1); };
+export function NoteBill({ block, at, style }) {
+  const h = block && block.height != null ? Number(block.height) : 0, sum = block && (Number(block.reward) > 1e5 ? Number(block.reward) / 1e8 : Number(block.reward)) || 3.125, who = lastPart(block && (block.finder || block.worker)) || 'solo';
+  const d = new Date(at || (block && (block.ts || (block.foundAt || block.time || 0) * 1000)) || Date.now()), serial = `LS ${String(h).padStart(6, '0').replace(/(\d{3})(\d+)/, '$1 $2')} A`;
+  const pay = sum.toFixed(3), T = { textAnchor: 'middle', fill: INK };
+  return (
+    <div className="nb-bill" style={style} role="img" aria-label={`Block ${fmtNum(h)}, ${pay} BCH, ${who}`}>
+      <svg viewBox="0 -7 640 276" width="100%" style={{ display: 'block' }}>
+        <image href={`${N}wash.svg`} x="175" y="-14" width="290" height="290" opacity=".9"/>
+        <image href={`${N}wash.svg`} x="-90" y="-10" width="290" height="290" opacity=".55"/><image href={`${N}wash.svg`} x="440" y="-10" width="290" height="290" opacity=".55"/>
+        <text {...T} x="321" y="25" fontFamily="Old Standard TT" fontWeight="700" fontSize="24" letterSpacing="5.6">LONESTRIKE CASH</text>
+        <text {...T} x="320" y="40" fontFamily="Old Standard TT" fontSize="9.6" letterSpacing="2.6">MINED SOLO, ON MY OWN NODE</text>
+        <text x="38" y="47" fontFamily="Courier Prime" fontWeight="700" fontSize="17.5" fill={RED}>{serial}</text><text x="600" y="247" textAnchor="end" fontFamily="Courier Prime" fontWeight="700" fontSize="17.5" fill={RED}>{serial}</text>
+        <image href={`${N}medal.svg`} x="-2" y="60" width="226" height="113"/>
+        <text x="113.5" y="135" textAnchor="middle" fontFamily="Abril Fatface" fontSize="50" fill="#071d14" stroke="#071d14" strokeWidth="6" strokeLinejoin="round">{pay}</text>
+        <text x="111" y="132.5" textAnchor="middle" fontFamily="Abril Fatface" fontSize="50" fill={PAPER} stroke={INK} strokeWidth="5" strokeLinejoin="round" paintOrder="stroke">{pay}</text>
+        <rect x="27" y="168" width="168" height="19" rx="1.5" fill={PAPER} stroke={INK} strokeWidth="1.3"/><text {...T} x="111" y="181.4" fontFamily="Old Standard TT" fontWeight="700" fontSize="10.6" letterSpacing="2">BITCOIN CASH</text>
+        <clipPath id="nbf"><ellipse cx="320" cy="128" rx="55.5" ry="67.5"/></clipPath>
+        <g clipPath="url(#nbf)"><rect x="262" y="58" width="116" height="140" fill="#c9d8bf"/>{Array.from({ length: 54 }, (_, i) => <rect key={i} x="262" y={58 + i * 2.6} width="116" height=".8" fill={INK} opacity=".5"/>)}<image href={`${N}miner.webp`} x="231" y="66" width="168" height="152.5"/></g>
+        <image href={`${N}oval.svg`} x="241" y="34.6" width="158" height="189.6"/>
+        <image href={`${N}seal.svg`} x="444" y="44" width="146" height="146" style={{ filter: 'sepia(1) saturate(6) hue-rotate(-32deg) brightness(.86)' }}/>
+        {Array.from({ length: 40 }, (_, i) => { const t = i / 40 * 6.2832; return <circle key={i} cx={517 + 46.5 * Math.cos(t)} cy={117 + 46.5 * Math.sin(t)} r="3.5" fill={RED}/>; })}<circle cx="517" cy="117" r="46.5" fill={RED}/>
+        <circle cx="517" cy="117" r="42" fill="#e6eedd" stroke={RED} strokeWidth="1.6"/><image href={`${N}picks.webp`} x="477" y="82" width="80" height="70.3"/>
+        <text {...T} x="320" y="247" fontFamily="Abril Fatface" fontSize="25" letterSpacing="1.4">BLOCK {fmtNum(h)}</text>
+        <path d="M40 226H186M440 211H604" stroke={INK} strokeWidth="1"/>
+        <text x="113" y="220.5" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="19" fill={INK}>{who.slice(0, 14)}</text><text {...T} x="113" y="237" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">FOUND BY</text>
+        <text x="522" y="206" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="17" fill={INK}>{d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}</text><text {...T} x="522" y="222" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">SERIES OF {d.getFullYear()}</text>
+      </svg>
+    </div>
+  );
+}
+export function LookTrophy({ r, main, i = 0 }) {
+  const b = r && r.block;
+  if (isNote()) return <div data-trophy={main ? 'main' : ''} style={{ position: 'absolute', left: '50%', top: '50%', width: 'min(94cqw, 212cqh)', transform: `translate(-50%, -50%) rotate(${main ? -2 : i % 2 ? 5 : -7}deg)`, zIndex: 3 - i }}><NoteBill block={b} at={r && r.ts}/></div>;
+  return (
+    <div data-trophy={main ? 'main' : ''} style={{ position: 'relative', height: main ? 'min(92cqh, 74cqw, 210px)' : 'min(50cqh, 30cqw, 110px)', aspectRatio: '450 / 422', alignSelf: 'flex-end', marginBottom: 2 }}>
+      <img src={`${V}drawer.webp`} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', filter: 'drop-shadow(0 9px 12px rgba(0,0,0,.8)) drop-shadow(0 0 16px rgba(80,240,170,.35))' }}/>
+    </div>
+  );
+}
+// a picture in the room a card leaves
+const PIECE = { note: { stratum: ['mine.webp', 1.08], health: ['bank.webp', 1.42], near: ['anvil.webp', .7] }, vault: { stratum: ['keys.webp', .83], health: ['timelock.webp', 1.33], near: ['bell.webp', .58] } };
+export function LookPiece({ k, h = 110, style }) {
+  const set = isNote() ? PIECE.note : isVault() ? PIECE.vault : null, p = set && set[k]; if (!p) return null;
+  return <img src={(isNote() ? N : V) + p[0]} alt="" draggable={false} data-look-piece={k} style={{ height: h, width: h * p[1], display: 'block', margin: '0 auto', flexShrink: 0, pointerEvents: 'none', filter: isVault() ? 'drop-shadow(0 6px 8px rgba(0,0,0,.75))' : undefined, ...style }}/>;
+}

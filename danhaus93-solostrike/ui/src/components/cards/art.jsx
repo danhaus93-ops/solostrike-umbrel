@@ -58,11 +58,14 @@ export const Podium = ({ place, h, children }) => <div className={`lc-block p${p
 
 export const Lamp = ({ color }) => (isSteam() ? <Bulb color={color}/> : <i className="lc-lamp" aria-hidden="true" style={{ '--l': color }}/>);
 
+import { isNote, isVault } from '../looks/look.js';
+import { LookTrophy } from '../looks/Found.jsx';
 // what stands in the case: a block you found, or where the first one goes. The painted ore
 // is the Steampunk theme's; every other has its cube
 const GLYPH = IS_CASH ? '/cash-glyph.png' : '/btc-glyph.png';
-export function Trophy({ main, hot }) {
+export function Trophy({ main, hot, r, i }) {
   const steam = isSteam();
+  if (isNote() || isVault()) return <LookTrophy r={r} main={main} i={i}/>;
   return (
     <div data-trophy={main ? 'main' : ''} data-ore={steam ? '' : undefined} style={{ position: 'relative', height: main ? 'min(88cqh, 62cqw, 170px)' : 'min(50cqh, 30cqw, 100px)', aspectRatio: steam ? '1' : '100 / 90', alignSelf: 'flex-end', marginBottom: 4, animation: hot ? 'blockBoom .6s ease' : undefined }}>
       {steam ? <img src={ORE[main ? 1 : 0]} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.7))' }}/>

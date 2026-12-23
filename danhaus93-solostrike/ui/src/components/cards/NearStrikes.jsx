@@ -2,6 +2,7 @@
 // its top (by the number of digits: every step up is ten times as hard), each with its
 // stone (near-strikes.js), and the best of the last 48 hours. Best Share Trend was a card
 // of its own until then, and in LoneStrike it read "0.00 P" for a miner at home.
+import { LookPiece } from '../looks/Found.jsx';
 import React, { useMemo } from 'react';
 import { fmtDiff, timeAgo } from './num.js';
 import { classifyShareTier } from '../../near-strikes.js';
@@ -88,7 +89,7 @@ export default function NearStrikes({ closestCalls, netDiff = 0, workers, trend,
   }
   return (
     <Card id="near" title={tt('Near Strikes')} right={<span className="lc-hr" style={{ color: 'var(--text-2)' }}>{tt('fleet-wide')}</span>}>
-      <div className="lc-grow"><Column list={list} netDiff={netDiff} workers={workers} nameOf={nameOf} tt={tt}/></div>
+      <div className="lc-grow" style={{ position: 'relative' }}><LookPiece k="near" h={64} style={{ position: 'absolute', right: 6, bottom: -4 }}/><Column list={list} netDiff={netDiff} workers={workers} nameOf={nameOf} tt={tt}/></div>
       <Part title={tt('Best share, 48 hours')} right={steps.rose ? tt('new best {t}').replace('{t}', timeAgo(steps.rose)) : null} className="t3">
         {steps.pts.length > 1 ? <Steps pts={steps.pts} rose={steps.rose}/> : <div className="lc-note">{tt('Collecting data…')}</div>}
       </Part>
