@@ -391,16 +391,18 @@ def main():
                 check(f'the globe turns in its stand, an old map on it ({coin})', app.until(lambda: min(paper()[:2]) > 90 and paper()[0 if coin == 'btc' else 1] >= paper()[2] + 15, 20), paper())
             check(f'  the map came from the app ({coin})', not [u for u in app.away if 'atlas' in u or 'jsdelivr' in u], app.away[:3])
             app.shot('globe')
+            def lamp():              # yours: a golden bead. The globe turns on while we look, so anywhere above the airship's way
+                im = app.look(pg.locator('body'))
+                yy, xx = np.mgrid[0:im.shape[0], 0:im.shape[1]] / 2.0
+                on = (np.hypot(xx - cx, yy - cy) < r * .92) & (yy < cy - r * .16)
+                return int((on & (im[..., 0] > 225) & (im[..., 1] > 165) & (im[..., 2] < 130)).sum())
+            bare = lamp()
             card.get_by_text('📍').click()
             pg.wait_for_timeout(500)
             x, y = cx - r * .3, cy - r * .42              # above the airship's way
             pg.mouse.click(x, y)
             check('  a pin is put on it', app.until(lambda: pg.evaluate("() => !!localStorage.getItem('ss_pool_pin_v1')"), 6))
-
-            def lamp():              # yours: a golden bead; it snaps to five degrees, a few pixels away
-                im = app.look(pg.locator('body'))[int((y - 22) * 2):int((y + 22) * 2), int((x - 22) * 2):int((x + 30) * 2)]
-                return int(((im[..., 0] > 225) & (im[..., 1] > 165) & (im[..., 2] < 130)).sum())
-            check('  and lights where it was put', app.until(lambda: lamp() > 12, 6), lamp())
+            check('  and its lamp is lit there', app.until(lambda: lamp() > bare + 12, 6), (bare, lamp()))
             app.shot('pin')
             app.close()
 
