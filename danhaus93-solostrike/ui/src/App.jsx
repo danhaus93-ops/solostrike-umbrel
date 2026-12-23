@@ -16,6 +16,9 @@ import BestDiffTab from './components/BestDiffTab';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { createGlobeWebGL, bakeWorldMapTexture } from './globe-webgl.js';
 import { createConstellationCube } from './constellation-cube.js';
+import { createCoilDeck, places as coilPlaces } from './components/steam/CoilDeck.js';
+import StillDeck from './components/steam/StillDeck.jsx';
+import { oldMap, globePlace, drawStand, drawLamp, drawBolt, drawAirship } from './components/steam/OldGlobe.js';
 import { createLightningWebGL } from './lightning-webgl.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
@@ -32,6 +35,7 @@ import { HUNT_DRAWN, paintHuntPiece, huntStrike } from './holiday-hunt.js';
 import { paintOre, paintOrePiece, oreChip, ORE_GLOW } from './ore-art.js';
 import { classifyShareTier } from './near-strikes.js';
 import { SHEETS as HOLIDAY_SHEETS } from './holiday-sheets.js';
+import { HOLIDAY_PIECES, hasPiece } from './holiday-pieces.js';
 import DesktopPages from './components/DesktopPages.jsx';
 import CashSplash from './components/CashSplash.jsx';
 import SteamSplash from './components/steam/SteamSplash.jsx';
@@ -115,6 +119,10 @@ function _ssCurrentThemeId() {
   }
 }
 
+// 3.9.37: what draws the Strike Mesh: in the Steampunk theme Tesla coils on an iron
+// deck (components/steam/CoilDeck.js), in every other the cubes
+const meshRenderer = () => (isSteam() ? createCoilDeck : createConstellationCube);
+
 // v1.11.47: map theme.globe object → bakeWorldMapTexture palette format
 function _ssGlobePalette(theme) {
   if (!theme || !theme.globe) return undefined;
@@ -137,6 +145,12 @@ function _ssGlobePalette(theme) {
   };
 }
 
+// The globe's map: in the Steampunk theme an old printed one, painted again when its
+// compass roses have loaded
+function _ssBakeGlobe(rings, renderer) {
+  if (!isSteam()) return bakeWorldMapTexture(rings, { palette: _ssGlobePalette(_ssCurrentTheme()) });
+  return oldMap(rings, () => { try { if (renderer.isReady()) renderer.setTexture(oldMap(rings)); } catch (e) { /* the map without them stays */ } });
+}
 
 // ── BTC glyph image (canvas-rendered animations use this in place of ₿) ──────
 // Loaded once at module level. Falls back to fillText('₿') if not yet ready or
@@ -1743,6 +1757,7 @@ const Ticker = React.memo(function Ticker({ pillsSource, enabled, speedSec, lang
           { duration: durationMs, easing: 'linear', fill: 'forwards' }
         );
         anim.onfinish = () => pill.remove();
+        pill.__pps = pps;
       } catch (e) {
         pill.style.setProperty('--start-x', startX + 'px');
         pill.style.setProperty('--end-x', (-pillW) + 'px');
@@ -1753,8 +1768,28 @@ const Ticker = React.memo(function Ticker({ pillsSource, enabled, speedSec, lang
       lastPill = pill;
     };
 
-    const tick = () => {
+    // 3.9.37: a slow machine can start an item's animation late, and the one after
+    // it, sent off by where it seemed to be, ran over it all the way across. Now
+    // and then: any two over each other are put apart (all go at one speed, so once
+    // is enough).
+    let looked = 0;
+    const apart = () => {
+      let end = null;
+      for (const p of marquee.children) {
+        const r = p.getBoundingClientRect(), over = end == null ? 0 : end - r.left;
+        end = r.right;
+        const a = over > 1.5 && p.__pps && p.getAnimations && p.getAnimations()[0];
+        if (a && a.currentTime > 0) {
+          const back = Math.min(a.currentTime, ((over + SAFETY_GAP_PX) / p.__pps) * 1000);
+          a.currentTime -= back;
+          end += (back / 1000) * p.__pps;
+        }
+      }
+    };
+
+    const tick = (now) => {
       if (cancelled) return;
+      if (now - looked > 400) { looked = now; apart(); }
       if (!lastPill || !lastPill.isConnected) {
         spawn();
       } else {
@@ -2679,19 +2714,24 @@ export const TREE_PRESENTS = [[1, -0.62, 0.24], [3, -0.4, 0.3], [2, -0.2, 0.21],
 // ... would allow it to be bigger"), and shows only when there's room for a
 // tree at least 64 px tall, with the decorations on; never in the way of a tap.
 const TREE_DOWN = 14;                // px into the card's 1.3rem bottom padding
+// the spare width and height of a box, as it changes
+function useRoom(on) {
+  const ref = useRef(null);
+  const [room, setRoom] = useState([0, 0]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver((es) => { for (const e of es) setRoom([Math.floor(e.contentRect.width), Math.floor(e.contentRect.height)]); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [on]);
+  return [ref, room];
+}
 // 3.9.30: the wide screen's tree stands in the room under The Crew (Gavin: "It
 // could have went beneath the crew!"), bigger: up to `max` px tall, `down` px
 // into that panel's padding.
 function CardTree({ on, max = 190, down = TREE_DOWN }) {
-  const ref = useRef(null);
-  const [room, setRoom] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!on || !el || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver((es) => { for (const e of es) setRoom(Math.floor(e.contentRect.height)); });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [on]);
+  const [ref, [, room]] = useRoom(on);
   const h = Math.min(max, room + down - 6);
   const tree = HOLIDAY_SHEETS.tree, pr = HOLIDAY_SHEETS.presents;
   const show = on && tree && pr && h >= 64;
@@ -2713,6 +2753,31 @@ function CardTree({ on, max = 190, down = TREE_DOWN }) {
           </div>
         );
       })()}
+    </div>
+  );
+}
+
+// 3.9.37: every look has a centerpiece in that room, not Christmas alone: one painted
+// still life (holiday-pieces.js), its lights glowing a little. As the tree, it shows
+// only when there's room for one at least 64 px tall, and never takes a tap.
+function HolidayPiece({ decor, max = 190, down = TREE_DOWN }) {
+  const P = HOLIDAY_PIECES[decor];
+  const [ref, [width, height]] = useRoom(!!P);
+  if (!P) return <CardTree on={decor === 'christmas'} max={max} down={down}/>;
+  const k = Math.min(Math.min(max, height + down - 6) / P.h, (width * 0.96) / P.w);
+  const w = P.w * k, h = P.h * k;
+  return (
+    <div ref={ref} aria-hidden="true" style={{ flex: 1, minHeight: 0, position: 'relative', pointerEvents: 'none' }}>
+      {h >= 64 && (
+        <div data-card-piece={decor} style={{ position: 'absolute', left: '50%', bottom: 2 - down, width: w, height: h, transform: 'translateX(-50%)' }}>
+          <div style={{ position: 'absolute', left: '4%', right: '4%', bottom: -h * 0.035, height: h * 0.13, borderRadius: '50%', background: 'radial-gradient(ellipse closest-side, rgba(0,0,0,0.5), rgba(0,0,0,0))' }}/>
+          <img src={`/holiday/pieces/${decor}.webp?v=${P.v}`} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}/>
+          {(P.glow || []).map(([x, y, r, rgb, s], i) => (
+            <div key={i} className="ls-piece-glow" style={{ position: 'absolute', left: x * w - r * h, top: y * h - r * h, width: 2 * r * h, height: 2 * r * h, borderRadius: '50%', animationDuration: `${s || 2.6}s`, animationDelay: `${-0.7 * i}s`,
+              background: `radial-gradient(circle, rgba(${rgb},0.55) 0%, rgba(${rgb},0.2) 42%, rgba(${rgb},0) 70%)` }}/>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -2814,7 +2879,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
 // 3.9.22 (Cash): the smallest the Firepower card shrinks to fit its slot
 export const STRIKE_FIT_MIN = 0.6;
 
-function HashrateChart({ history, week, current, averages, compact = false, tree = false, strike = null, tt = (x) => x }) {
+function HashrateChart({ history, week, current, averages, compact = false, piece = null, strike = null, tt = (x) => x }) {
   // iter27b: range now controlled by clicking labels inside the
   // HashrateAverages strip below the chart. Default = 1h.
   const [range, setRange] = useState('1h');
@@ -2992,7 +3057,7 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
     // 3.9.22: and it shrinks to fit the slot first (fit.k above)
     <div ref={cardRef} data-fit-scale={hasStrike ? fit.k : undefined} style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', ...(strike ? { minHeight:'100%' } : { height:'100%' })}} className="fade-in ss-card-chrome">
       {hasStrike ? fitBox(topRef, fit.top, inner) : inner}
-      {isSteam() && !strike ? <div className="ls-bay" style={{flex:'1 1 0', minHeight:0, marginTop:8, position:'relative'}}><Furnace level={peak > 0 ? current / peak : 0}/></div> : <CardTree on={tree}/>}
+      {isSteam() && !strike ? <div className="ls-bay" style={{flex:'1 1 0', minHeight:0, marginTop:8, position:'relative'}}><Furnace level={peak > 0 ? current / peak : 0}/></div> : <HolidayPiece decor={piece}/>}
       {hasStrike && fitBox(lowRef, fit.low, <ClosestStrike {...strike}/>)}
     </div>
   );
@@ -10142,7 +10207,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const r = createConstellationCube(canvas, { theme: _ssCurrentTheme() });
+    const r = meshRenderer()(canvas, { theme: _ssCurrentTheme() });
     rendererRef.current = r;
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
@@ -10342,7 +10407,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
       {/* Cube canvas */}
       <div ref={containerRef} style={{
         flex: 1, position: 'relative',
-        background: '#050505', overflow: 'hidden',
+        background: isSteam() ? 'radial-gradient(ellipse 80% 60% at 50% 55%, var(--bg-elevated), var(--bg-void) 78%)' : '#050505', overflow: 'hidden',
       }}>
         <canvas
           ref={canvasRef}
@@ -10368,7 +10433,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
           fontSize: '0.6rem', letterSpacing: '0.15em',
           textTransform: 'uppercase', pointerEvents: 'none',
         }}>
-          {peerCount > 999 ? (peerCount / 1000).toFixed(0) + 'K' : peerCount} peers · {tt(stageName)}
+          {peerCount > 999 ? (peerCount / 1000).toFixed(0) + 'K' : peerCount} {isSteam() ? <>· {tt('Floors')} {coilPlaces(peerCount).floors}</> : <>peers · {tt(stageName)}</>}
         </div>
         {/* Reset overlay (bottom-left) */}
         <div
@@ -10857,6 +10922,15 @@ function buildCubeFaces(cx, cy, sizePx, isOwn) {
 }
 
 function StaticPulseMesh({ peers, ownPin, tt = (x) => x }) {
+  // 3.9.37, Steampunk: the coils on their deck, standing still
+  if (isSteam()) {
+    const list = meshPeers(peers, 1), counts = list.length ? list.map((p) => Math.max(0, p.workers | 0)) : [1];
+    return (
+      <StillDeck counts={counts}>
+        <span style={{ position:'absolute', left:0, right:0, bottom:8, textAlign:'center', fontFamily:'var(--fm)', fontSize:'0.55rem', letterSpacing:'0.06em', color:'var(--text-2)', opacity:0.75 }}>{counts.length} {counts.length === 1 ? tt('NODE') : tt('NODES')}</span>
+      </StillDeck>
+    );
+  }
   // Build node list — own peer always shown (synthetic if not in peers).
   const nodes = [];
   let ownIncluded = false;
@@ -11226,7 +11300,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     const rings = (typeof window !== 'undefined') ? window.__ssGlobeRings : null;
     if (renderer && renderer.isReady() && Array.isArray(rings) && rings.length) {
       try {
-        const texCanvas = bakeWorldMapTexture(rings, { palette: _ssGlobePalette(_ssCurrentTheme()) });
+        const texCanvas = _ssBakeGlobe(rings, renderer);
         renderer.setTexture(texCanvas);
         webglTextureReadyRef.current = true;
       } catch (e) { /* keep last good texture */ }
@@ -11264,7 +11338,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   useEffect(() => {
     if (!constellationCanvasRef.current) return;
     if (pulseAnim !== 'block') return;
-    const factory = createConstellationCube;
+    const factory = meshRenderer();
     const renderer = factory(constellationCanvasRef.current, { theme: _ssCurrentTheme() });
     if (renderer && !renderer.failed) {
       constellationRendererRef.current = renderer;
@@ -11348,7 +11422,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       return;
     }
 
-    const { cx, cy, radius, useWebGL } = globeGeomRef.current;
+    const { cx, cy, radius, useWebGL, disk } = globeGeomRef.current;
     if (!radius) return;
     // v1.8.8-rev31: when WebGL is active, the visible globe disk has
     // radius = canvas-HEIGHT * 0.36 (matches uScale 0.72 in the vertex
@@ -11359,9 +11433,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     // legacy `radius` field uses 0.42 for the 2D fallback.
     // Both in CSS pixels (matching gBCR).
     // rev52: matches atmRadius formula. Disk radius = min(W,H) * 0.46.
-    const tapRadius = useWebGL
-      ? Math.min(rect.width, rect.height) * 0.46
-      : radius;
+    const tapRadius = disk || radius;
     const nx = (clickX - cx) / tapRadius;
     const ny = -(clickY - cy) / tapRadius;
     const r2 = nx * nx + ny * ny;
@@ -12006,7 +12078,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
             try {
               const renderer = webglRendererRef.current;
               if (renderer && renderer.isReady()) {
-                const texCanvas = bakeWorldMapTexture(rings, { palette: _ssGlobePalette(_ssCurrentTheme()) });
+                const texCanvas = _ssBakeGlobe(rings, renderer);
                 renderer.setTexture(texCanvas);
                 webglTextureReadyRef.current = true;
                 // v1.11.47: stash rings + renderer ref for theme re-bake
@@ -12047,7 +12119,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         const r = webglRendererRef.current;
         if (r && r.isReady()) {
           try {
-            const texCanvas = bakeWorldMapTexture(canvas._globeRings, { palette: _ssGlobePalette(_ssCurrentTheme()) });
+            const texCanvas = _ssBakeGlobe(canvas._globeRings, r);
             r.setTexture(texCanvas);
             webglTextureReadyRef.current = true;
             if (typeof window !== 'undefined') {
@@ -12060,8 +12132,9 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
 
       canvas._globeT += dt;
       const t = canvas._globeT;
-      const cx = W / 2, cy = H / 2;
-      const radius = Math.min(W, H) * 0.42;
+      const old = isSteam() ? globePlace(W, H) : null;      // the Steampunk globe, in its stand
+      const cx = old ? old.cx : W / 2, cy = old ? old.cy : H / 2;
+      const radius = old ? old.r : Math.min(W, H) * 0.42;
       // Advance YAW (auto-spin) only when not in pin-placement mode AND
       // not currently being dragged. Freezing during placement gives the
       // user a stable target to tap; freezing during drag keeps user
@@ -12079,7 +12152,6 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                           && webglRendererRef.current.isReady()
                           && webglTextureReadyRef.current);
       globeRotYRef.current = rotY;
-      globeGeomRef.current = { cx, cy, radius, useWebGL };
 
       // v1.8.8-rev25: atmospheric halo ALWAYS drawn on 2D canvas as a
       // halo OUTSIDE the disk. In WebGL mode this is the "atmosphere" the
@@ -12088,7 +12160,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       // rev52: atmRadius = min(W,H) * 0.46. Bumped from 0.42. Halo
       // outer ratio further reduced to 1.08 to compensate (0.46 *
       // 1.08 = 0.497, just inside canvas edge at 0.5).
-      const atmRadius = useWebGL ? Math.min(W, H) * 0.46 : radius;
+      const atmRadius = old ? old.r : useWebGL ? Math.min(W, H) * 0.46 : radius;
+      globeGeomRef.current = { cx, cy, radius, useWebGL, disk: atmRadius };
 
       if (useWebGL) {
         // Drive the WebGL renderer with the same rotation.
@@ -12104,19 +12177,20 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           dpr: dprRef.current || 1,
           width: W,
           height: H,
+          disk: old,
         });
         // Clear 2D canvas to transparent so WebGL shows through behind.
         ctx.clearRect(0, 0, W, H);
       } else {
         // ─── Legacy 2D path (fallback if WebGL fails to init) ──────────
         ctx.fillStyle = 'rgba(4,5,8,1)';
-        ctx.fillRect(0, 0, W, H);
+        if (old) ctx.clearRect(0, 0, W, H); else ctx.fillRect(0, 0, W, H);
       }
 
       // rev27 atmospheric halo. Drawn on the 2D canvas (which sits in
       // front of the WebGL canvas with a transparent background) as a
       // radial gradient ring centered on the globe.
-      if (useWebGL) {
+      if (useWebGL && !old) {
         const haloInner = atmRadius * 0.96;
         const haloOuter = atmRadius * 1.08;
         const halo = ctx.createRadialGradient(cx, cy, haloInner, cx, cy, haloOuter);
@@ -12404,7 +12478,35 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       const sinYaw = Math.sin(rotY);
 
       const pools = canvas._globePools;
-      for (const p of pools) {
+      if (old) {
+        // 3.9.37, Steampunk: lamps for the pools, lightning between them, the stand, the airship
+        const put = (v) => {
+          const yx = v[0] * cosYaw + v[2] * sinYaw, yz = -v[0] * sinYaw + v[2] * cosYaw, tx = yx * cosTilt - v[1] * sinTilt, ty = yx * sinTilt + v[1] * cosTilt;
+          return [cx + tx * markerRadius, cy - (ty * cosPitch - yz * sinPitch) * markerRadius, ty * sinPitch + yz * cosPitch];
+        };
+        const at = (p) => [Math.cos(p.lat) * Math.sin(p.lon), Math.sin(p.lat), Math.cos(p.lat) * Math.cos(p.lon)];
+        const now = performance.now(), bolts = canvas._globeBolts || (canvas._globeBolts = []), lit = canvas._globeLit || (canvas._globeLit = new Map());
+        for (const tag of pendingFlashesRef.current) {
+          const from = String(tag).startsWith('peer:') ? pools.find((p) => p.pubkey === tag.slice(5)) : pools.find((p) => p.isOwn);
+          if (!from) continue;
+          lit.set(from.pubkey, now);
+          const others = pools.filter((p) => p !== from && put(at(p))[2] > 0.05);
+          if (bolts.length < 4 && others.length && put(at(from))[2] > 0.05) bolts.push({ a: at(from), to: others[Math.floor(Math.random() * others.length)], t: now, seed: (Math.random() * 1e6) | 0 });
+        }
+        pendingFlashesRef.current = [];
+        const base = { cx, cy, r: markerRadius, inner: old.inner };
+        drawAirship(ctx, old, t, false);
+        if (useWebGL) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+        drawStand(ctx, old, tiltRad);
+        const seen = pools.map((p) => ({ p, q: put(at(p)) })).filter((s) => s.q[2] > -0.02).sort((a, b) => (a.p.isOwn ? 1 : 0) - (b.p.isOwn ? 1 : 0));
+        for (const { p, q } of seen) drawLamp(ctx, q[0], q[1], base, { own: p.isOwn, t, small: pools.length > 40, lit: Math.max(0, 1 - (now - (lit.get(p.pubkey) || -1e9)) / 700) });
+        for (let i = bolts.length - 1; i >= 0; i--) {
+          const b = bolts[i], q = (now - b.t) / 520;
+          if (q >= 1) { bolts.splice(i, 1); lit.set(b.to.pubkey, now - 250); continue; }
+          drawBolt(ctx, b.a, at(b.to), put, base, Math.min(1, (1 - q) * 1.6), b.seed + Math.floor(now / 62));
+        }
+        drawAirship(ctx, old, t, true);
+      } else for (const p of pools) {
         // Object-space position from lat/lon
         const ox = Math.cos(p.lat) * Math.sin(p.lon);
         const oy = Math.sin(p.lat);
@@ -12457,10 +12559,12 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         }
       }
 
+      if (!old) pendingFlashesRef.current = [];      // this globe shows no strikes: they are not kept for later
       // Pin-placement overlay — dim the globe and prompt to tap
       if (placingPinRef.current) {
         ctx.fillStyle = 'rgba(0,0,0,0.4)';
-        ctx.fillRect(0, 0, W, H);
+        if (old) { ctx.fillStyle = 'rgba(12,5,1,0.6)'; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); }
+        else ctx.fillRect(0, 0, W, H);
         const _ar = _ssAmberRgb();
         ctx.fillStyle = `rgba(${_ar},0.95)`;
         ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -12481,6 +12585,9 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       // NonceField — keeps animation responsive on scroll-back without
       // burning GPU on invisible slots.
       if (!isVisibleRef.current || (typeof document !== 'undefined' && document.hidden)) {
+        // 3.9.37: nobody saw these strikes; kept, they grew by the thousand and all
+        // went off at once when the card came back
+        if (pendingFlashesRef.current.length > 12) pendingFlashesRef.current.splice(0, pendingFlashesRef.current.length - 12);
         animationFrameRef.current = requestAnimationFrame(draw);
         return;
       }
@@ -18008,7 +18115,7 @@ export default function App() {
       week={poolState?.hashrate?.week}
       current={poolState?.hashrate?.current||0}
       averages={poolState?.hashrate?.averages}
-      tree={holidayDecor?.decor === 'christmas'}
+      piece={holidayDecor?.decor || null}
       strike={IS_CASH ? { best: Number(poolState?.bestshare) || 0, netDiff: Number(poolState?.network?.difficulty) || 0, by: poolState?.bestshareBy, aliases, lang, tt } : null}
     />,
     // 3.9.21: Closest Strike for the desktop Luck page (Cash has no difficulty retarget to show there)
@@ -18191,7 +18298,7 @@ export default function App() {
             ticker={<Ticker pillsSource={tickerPillsSource} enabled={tickerSettings.enabled && (tickerSettings.metricIds || []).length > 0} speedSec={tickerSettings.speedSec} lang={lang}/>}
             onOpenSettings={()=>setShowSettings(true)}
             front={rentalPreview}
-            crewTree={holidayDecor?.decor === 'christmas' ? <CardTree on max={300} down={8}/> : null}
+            crewTree={hasPiece(holidayDecor?.decor) ? <HolidayPiece decor={holidayDecor.decor} max={300} down={8}/> : null}
             status={status === 'connected' ? 'Mining Live' : (status || 'Mining Live')}
             zmq={poolState?.zmq}
             strikes={poolState?.snapshots?.totalStrikes ?? 0}

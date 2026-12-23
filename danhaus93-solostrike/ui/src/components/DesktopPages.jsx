@@ -757,8 +757,8 @@ export default function DesktopPages({
                   <div className="sv">
                     <div className="sv-top"><span className="sv-num">{sps>=1000?(sps/1000).toFixed(2)+'k':sps.toFixed(1)}<span className="unit" style={{fontSize:'.42em'}}> {_tt('shares/s')}</span></span><div className="sv-rng">{['1H','6H','24H'].map(r=><span key={r} className={svRange===r?'on':''} onClick={()=>setSvRange(r)}>{r}</span>)}</div></div>
                     {spsHist.length===0
-                      ? <div className="sv-empty">{cur>0?'COLLECTING SAMPLES…':_tt('NO MINERS')}</div>
-                      : <div className="sv-hist">{spsHist.map((p,i)=>{const v=p.sps||0,cap=v>svSc.top;return <i key={i} className={cap?'cap':undefined} data-kind={svKind(v,svMedian)} title={svFmt(v)+(cap?' · above the scale':'')} style={{height:`${cap?100:Math.max(3,(v/svSc.yMax)*100)}%`,background:svColor(v),...(cap?{boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)'}:null)}}/>;})}</div>}
+                      ? <div className="sv-empty">{cur>0?_tt('Collecting samples…'):_tt('NO MINERS')}</div>
+                      : <div className="sv-hist">{spsHist.map((p,i)=>{const v=p.sps||0,cap=v>svSc.top;return <i key={i} className={cap?'cap':undefined} data-kind={svKind(v,svMedian)} title={svFmt(v)+(cap?' · '+_tt('above the scale'):'')} style={{height:`${cap?100:Math.max(3,(v/svSc.yMax)*100)}%`,background:svColor(v),...(cap?{boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)'}:null)}}/>;})}</div>}
                     <div className="sv-leg"><span>{_tt('Each bar = {n} min').replace('{n}', svBarMin)}</span><span><b data-kind="normal" style={{background:SV_COLORS.normal}}/>{_tt('normal')}</span><span><b data-kind="anomaly" style={{background:SV_COLORS.anomaly}}/>{_tt('anomaly')}</span><span><b data-kind="offline" style={{background:SV_COLORS.offline}}/>{_tt('offline')}</span><span className="sv-median">{_tt('median')} ≈ {svFmt(svMedian)}</span></div>
                   </div>
                 </div>

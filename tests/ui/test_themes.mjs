@@ -20,6 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'danhaus93-solostrike');
@@ -37,6 +38,13 @@ const { HOLIDAY_THEMES } = await import(pathToFileURL(path.join(UI, 'src', 'holi
 const { SCENES, createHolidayDecor } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-decor.js')).href);
 const { SHEETS } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-sheets.js')).href);
 const HOLIDAY_IDS = Object.keys(HOLIDAY_THEMES);
+// a webp's own width and height
+const webpSize = (b) => {
+  const kind = b.toString('latin1', 12, 16);
+  if (kind === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+  if (kind === 'VP8L') { const n = b.readUInt32LE(21); return [1 + (n & 0x3fff), 1 + ((n >> 14) & 0x3fff)]; }
+  return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+};
 const PICKER_THEMES = T.THEME_IDS.filter((id) => id !== T.HOLIDAYS_ID);
 
 test('Emerald, Sapphire and Steampunk are in the picker, with Holidays last', () => {
@@ -853,7 +861,7 @@ test('the fireworks burst every kind of shell, whole, under the header, within t
       const show = SCENES[id](env).layers.find((l) => typeof l.stats === 'function');
       assert.ok(show, id + ' has fireworks');
       let whiteHot = 0, checked = 0;
-      for (let f = 0; f < 30 * 240; f++) {      // 3.9.37: a calmer show: four minutes for what two had
+      for (let f = 0; f < 30 * 120; f++) {
         show.step(1 / 30);
         if (f % 90 === 0) {
           // a star thrown out a moment ago starts white-hot (drawn from its life)
@@ -862,10 +870,10 @@ test('the fireworks burst every kind of shell, whole, under the header, within t
       }
       const st = show.stats();
       for (const k of ['peony', 'chrysanthemum', 'willow', 'palm', 'ring', 'crackle', 'crossette', 'strobe', 'kamuro', 'dahlia']) {
-        assert.ok(st.kinds[k] > 0, `${id} ${W}px: a ${k} in four minutes (${JSON.stringify(st.kinds)})`);
+        assert.ok(st.kinds[k] > 0, `${id} ${W}px: a ${k} in two minutes (${JSON.stringify(st.kinds)})`);
       }
       const n = Object.values(st.kinds).reduce((a, b) => a + b, 0);
-      assert.ok(n >= 55 && n <= 150, `${id} ${W}px: a burst every two or three seconds (${n} in four minutes)`);
+      assert.ok(n >= 55 && n <= 150, `${id} ${W}px: a burst every second or two (${n} in two minutes)`);
       assert.ok(st.most <= st.max, `${id}: never more than ${st.max} stars (${st.most})`);
       for (const [x, y] of st.bursts) {
         assert.ok(y >= st.top - 1 && y <= st.low + 1, `${id}: bursts between ${st.top.toFixed(0)} and ${st.low.toFixed(0)} px down (${y.toFixed(0)})`);
@@ -958,8 +966,10 @@ test('the snowman\'s scarf is drawn round his neck, not the picture of a scarf l
   assert.ok(app.includes('const TREE_DOWN = 14;') && app.includes('function CardTree({ on, max = 190, down = TREE_DOWN })') &&
             app.includes('bottom: 2 - down'), 'the tree down into the card\'s padding');
   assert.ok(app.includes('const h = Math.min(max, room + down - 6);'), 'and bigger with it');
-  assert.ok(app.includes("crewTree={holidayDecor?.decor === 'christmas' ? <CardTree on max={300} down={8}/> : null}"),
+  // 3.9.37: every look's centerpiece stands there, Christmas's tree among them
+  assert.ok(app.includes("crewTree={hasPiece(holidayDecor?.decor) ? <HolidayPiece decor={holidayDecor.decor} max={300} down={8}/> : null}"),
             'and, on a wide screen, under The Crew');
+  assert.ok(app.includes("if (!P) return <CardTree on={decor === 'christmas'} max={max} down={down}/>;"), 'at Christmas it is the tree');
 });
 
 // ── 3.9.23: the holidays, next level ─────────────────────────────────
@@ -1391,4 +1401,63 @@ test('the snowman\'s balls roll in turning and are lifted on; he melts solid, co
       assert.ok(onHim && Math.abs(onHim.a) < 0.05 && onHim.y < env.H - 60, 'the hat on his head when he starts');
     });
   })().finally(() => { delete globalThis.Image; });
+});
+
+// ── 3.9.37: what stands still goes behind the words ──────────────────
+
+test('what stands still goes behind the words on the cards; what falls or passes by goes over them, in its own order', () => withSeed(0x3937, () => {
+  const STILL = { tropical: 1, midautumn: 1, stpatricks: 1, muertos: 1, halloween: 1, diwali: 1 };
+  for (const id of HOLIDAY_IDS) {
+    const env = { W: 390, H: 844, top: 118, room: 24, ground: 806, colors: HOLIDAY_THEMES[id].holiday.colors, lights: null };
+    const scene = DECOR.SCENES[id](env), seen = [];
+    for (const l of scene.layers) l.draw = () => seen.push(l);
+    const still = scene.layers.filter((l) => l.still), rest = scene.layers.filter((l) => !l.still);
+    assert.equal(still.length, STILL[id] || 0, id + ': what stands still in it');
+    scene.draw({}, () => seen.push('veil'));
+    assert.deepEqual(seen, still.length ? [...still, 'veil', ...rest] : rest, id);
+    seen.length = 0;
+    scene.draw({});
+    assert.deepEqual(seen, [...still, ...rest], id + ': without the words\' places');
+    const visitor = env.hooks && env.hooks.visitor;
+    if (visitor) assert.ok(!visitor.still, id + ': who passes by');
+  }
+  assert.equal(DECOR.wordsOn({ W: 390, H: 844 }), null, 'no page, no words');
+  const m = DECOR.edgeMoon({ W: 390, H: 844, top: 118, room: 24 }), down = DECOR.edgeMoon({ W: 390, H: 844, top: 118, room: 24, sky: 90 });
+  assert.deepEqual([down.x, down.y - m.y, down.r], [m.x, 90, m.r], 'the moon moves down to a clear stretch of sky');
+}));
+
+// Gavin, about Pizza Day: "I don't think we need to make less ... They fluttered down anyway"
+test('as many pieces fall as always', () => {
+  const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
+  assert.ok(decor.includes('const FALL = { full: 1, calm: 0.45, lights: 0 };'));
+});
+
+test('every centerpiece has its picture, at its size, and its lights inside it', async () => {
+  const { HOLIDAY_PIECES, hasPiece } = await import(pathToFileURL(path.join(UI, 'src', 'holiday-pieces.js')).href);
+  const dir = path.join(UI, 'public', 'holiday', 'pieces');
+  for (const [id, p] of Object.entries(HOLIDAY_PIECES)) {
+    assert.ok(HOLIDAY_IDS.includes(id) && id !== 'christmas', id);
+    const f = fs.readFileSync(path.join(dir, id + '.webp'));
+    assert.equal(createHash('md5').update(f).digest('hex').slice(0, 8), p.v, id + "'s address changes with its picture");
+    assert.ok(f.length < 90 * 1024, `${id}: ${f.length} bytes`);
+    assert.deepEqual(webpSize(f), [p.w, p.h], id);
+    for (const [x, y, r, rgb] of p.glow || []) assert.ok(x > 0 && x < 1 && y > -0.05 && y < 1 && r > 0 && r < 0.6 && /^\d+,\d+,\d+$/.test(rgb), id);
+  }
+  if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) assert.ok(HOLIDAY_PIECES[f.replace('.webp', '')], f + ' is used');
+  assert.ok(hasPiece('christmas') && !hasPiece('classic') && !hasPiece(undefined));
+});
+
+test('Peak and the units can be read in every holiday look', () => {
+  const css = fs.readFileSync(path.join(UI, 'src', 'styles', 'global.css'), 'utf8');
+  const rule = /:root:is\(([^)]*)\) \{ --unit:color-mix\(in srgb, var\(--amber\) 78%, var\(--bg-surface\)\); \}/.exec(css);
+  assert.ok(rule, 'their own shade');
+  const lum = (h) => { const f = (v) => (v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92); return [0.2126, 0.7152, 0.0722].reduce((a, k, i) => a + k * f(h[i]), 0); };
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  for (const id of HOLIDAY_IDS) {
+    assert.ok(rule[1].includes(`[data-theme="${id}"]`), id);
+    const a = css.indexOf(`:root[data-theme="${id}"] {`), b = css.slice(a, css.indexOf('}', a));
+    const amber = hex(/--amber:(#[0-9A-Fa-f]{6})/.exec(b)[1]), card = hex(/--bg-surface:(#[0-9A-Fa-f]{6})/.exec(b)[1]);
+    const mix = amber.map((v, i) => v * 0.78 + card[i] * 0.22), [x, y] = [lum(mix), lum(card)].sort((p, q) => q - p);
+    assert.ok((x + 0.05) / (y + 0.05) > 3, `${id}: ${((x + 0.05) / (y + 0.05)).toFixed(2)}:1`);
+  }
 });

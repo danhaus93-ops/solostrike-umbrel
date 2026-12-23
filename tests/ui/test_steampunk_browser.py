@@ -9,6 +9,13 @@
   - a found block opens the machine hall, its title in the app's language inside the screen
   - LoneStrike Cash has its own pictures, all of them, and its bills
   - with every picture missing nothing breaks
+  - the loading screen: the great gear turns and the needle climbs (LoneStrike Cash: its cube and bills
+    in the green hall); it stands in Performance Mode
+  - while the node catches up, the banner names the app's own node, in the app's language
+  - on a computer a pop-up is a window, not the width of the screen
+  - Pulse: Tesla coils stand on their deck and strike; Find Me goes up to yours; the globe turns
+    in its stand, an old map on it, and a pin lands where it was put; in Performance Mode both
+    stand still. The world map comes from the app, from nowhere else
 
     python3 tests/ui/test_steampunk_browser.py --dist DIR --chrome PATH
     python3 tests/ui/test_steampunk_browser.py --dist DIR --webkit      (Safari's engine: an iPhone's)
@@ -81,25 +88,31 @@ def main():
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run'])
 
         class App:
-            def __init__(self, coin, theme='steampunk', size=(390, 844), pictures=True, still=False, lang='en', **more):
+            def __init__(self, coin, theme='steampunk', size=(390, 844), pictures=True, still=False, lang='en', loading=False, pulse='', **more):
                 self.st, self.errors, self.socks, self.asked, self.coin = state(coin, **more), [], [], {}, coin
                 self.ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=2)
                 self.ctx.add_init_script("localStorage.setItem('ls_news_seen_v1','all');localStorage.setItem('ss_wizard_completed_v1','true');"
                                          f"localStorage.setItem('ss_lang_v1','{lang}');localStorage.setItem('ss_api_key_v1','k');localStorage.setItem('ss_pulse_onboard_seen_v1','1');"
                                          f"localStorage.setItem('ss_theme_v1','{theme}');localStorage.setItem('ss_last_celebrated_block_height_v1','928100');"
-                                         + ("localStorage.setItem('ss_performance_mode_v1','true');" if still else ''))
+                                         + ("localStorage.setItem('ss_performance_mode_v1','true');" if still else '')
+                                         + (f"localStorage.setItem('ss_pulse_anim_v1','{pulse}');" if pulse else ''))
                 self.ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
-                self.ctx.route('https://**', lambda r: r.abort())
+                self.away = []          # what it asked of any other server
+                self.ctx.route('https://**', lambda r: (self.away.append(r.request.url), r.abort()))
                 if not pictures:
                     self.ctx.route(STEAM, lambda r: r.abort())
                 self.ctx.route('**/api/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(
                     {'/api/state': self.st, '/api/config': {'payoutAddress': self.st['payoutAddress']}, '/api/ports': {'main': '3333', 'sv2': '3336', 'platform': 'umbrel', 'coin': coin},
                      '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}}.get(r.request.url.split(f':{port}', 1)[-1].split('?')[0], {}))))
+                if loading:      # the pool never answers
+                    self.ctx.route('**/api/state', lambda r: None)
                 self.page = self.ctx.new_page()
                 self.page.on('pageerror', lambda e: self.errors.append(str(e)[:200]))
                 self.page.on('response', lambda r: self.asked.__setitem__(STEAM.search(r.url).group(1), r.status) if STEAM.search(r.url) else None)
-                self.page.route_web_socket(re.compile(r'.*/api/ws.*'), self.sock)
+                self.page.route_web_socket(re.compile(r'.*/api/ws.*'), (lambda s: self.socks.append(s)) if loading else self.sock)
                 self.page.goto(base)
+                if loading:
+                    return
                 self.page.wait_for_selector('.ssdesk' if size[0] > 900 else '.ss-carousel > *', timeout=20000)
                 self.page.wait_for_timeout(900)
 
@@ -254,6 +267,40 @@ def main():
             check('  and all of them this app\'s own', not both, both)
             app.close()
 
+        print('--- the loading screen', flush=True)
+        app = App('btc', loading=True, lang='es')
+        splash = app.page.locator('.ls-splash')
+        splash.wait_for(timeout=15000)
+        check('its needle climbs to the red', app.until(lambda: app.page.locator('.ls-splash .ls-needle').evaluate(ANGLE) > 80, 8), app.page.locator('.ls-splash .ls-needle').evaluate(ANGLE))
+        gear = app.page.locator('.ls-splash-gear')
+        a0 = gear.evaluate(ANGLE)
+        app.page.wait_for_timeout(900)
+        check('  the great gear turns', abs(gear.evaluate(ANGLE) - a0) > 5, (a0, gear.evaluate(ANGLE)))
+        check('  in the app\'s language', 'LONESTRIKE' in splash.inner_text() and 'CONECTANDO CON EL POOL' in splash.inner_text().upper(), splash.inner_text())
+        box = splash.evaluate("(s) => [...s.children].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; })")
+        check('  all of it on the screen, nothing over anything', all(l >= 0 and r <= 390 for l, r, _, _ in box) and all(box[i][3] <= box[i + 1][2] + 1 for i in range(len(box) - 1)) and box[-1][3] <= 844, box)
+        app.shot('loading')
+        app.close()
+        app = App('btc', loading=True, still=True)
+        app.page.locator('.ls-splash').wait_for(timeout=15000)
+        app.page.wait_for_timeout(700)
+        check('in Performance Mode it stands', app.moves(app.page.locator('.ls-splash'), 900) == 0)
+        app.close()
+        app = App('bch', loading=True)
+        app.page.locator('.lsc-splash').wait_for(timeout=15000)
+        check('LoneStrike Cash keeps its cube and its bills, in the green hall', app.page.locator('.lsc-cube').count() == 1 and app.page.locator('.lsc-bill').count() > 20
+              and app.until(lambda: 'wall-cash' in app.asked), sorted(app.asked))
+        app.shot('loading')
+        app.close()
+
+        print('--- while the node catches up', flush=True)
+        for coin, lang, want in (('btc', 'en', ['BITCOIN CORE SYNCING', '80.00% VERIFIED', '129,000 BLOCKS BEHIND', 'MINED BLOCKS MAY BE STALE']),
+                                 ('bch', 'en', ['BITCOIN CASH NODE SYNCING']), ('btc', 'es', ['BITCOIN CORE SINCRONIZANDO', 'BLOQUES POR DETR'])):
+            app = App(coin, lang=lang, sync={'blocks': 800000, 'headers': 929000, 'progress': .8, 'warn': True})
+            text = app.page.locator('body').inner_text().upper().replace('.', ',') if lang != 'en' else app.page.locator('body').inner_text().upper()
+            check(f'the banner names the app\'s own node ({coin}, {lang})', all(w in text for w in want), [w for w in want if w not in text])
+            app.close()
+
         print('--- the hall\'s title in other languages, on the smallest phone', flush=True)
         for coin in ('btc', 'bch'):
             wide = []
@@ -269,6 +316,70 @@ def main():
                     wide.append((lang, w))
                 app.ctx.close()
             check(f'one line, inside the screen, translated ({coin})', not wide, wide)
+
+        print('--- Pulse', flush=True)
+        for coin in ('btc', 'bch'):
+            pools = [{'pubkey': f'p{i}', 'hashrate': 5e13, 'workers': 1 + i, 'lastSeenAgoSec': 9, 'loc': [10 * i - 20, 25 * i - 60], 'isOwn': i == 0, 'version': '3.9.37'} for i in range(5)]
+            census = {'enabled': True, 'health': {'status': 'live'}, 'pools': 5, 'workers': 15, 'hashrate': 2.5e14, 'peers': pools}
+            app = App(coin, pulse='block', networkStats=census)
+            pg = app.page
+            card = app.card('Pulse')
+            mesh = card.locator('canvas').nth(1)
+            pg.wait_for_timeout(1500)
+            app.shot('coils')
+
+            def ink(low=0, high=1):   # how much of a band of the card is drawn on (the coils' canvas is see-through)
+                return card.evaluate("(c, [a, b]) => { let most = 0; for (const cv of c.querySelectorAll('canvas')) { const x = cv.getContext('2d'); if (!x || cv.width < 50) continue; const y0 = Math.floor(cv.height * a), h = Math.max(1, Math.floor(cv.height * (b - a))), d = x.getImageData(0, y0, cv.width, h).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; most = Math.max(most, n / (d.length / 4)); } return most; }", [low, high])
+            check(f'the coils stand on their deck ({coin})', app.until(lambda: ink() > .2), ink())
+            check('  with air above them', ink(0, .08) < .02, ink(0, .08))
+
+            def sparks():            # the white-hot middle of a bolt
+                im = app.look(card)
+                return int((im.min(axis=2) > 244).sum())
+            seen = []
+            check('  lightning jumps between them', app.until(lambda: (seen.append(sparks()), max(seen) - min(seen) > 120)[1], 25), (min(seen), max(seen)))
+            was = ink()
+            card.get_by_text('Find Me').click()
+            check('  Find Me goes up to yours', app.until(lambda: ink() > was * 1.35, 8), (was, ink()))
+            check('  and nothing but the app was asked for anything', not [u for u in app.away if 'atlas' in u or 'jsdelivr' in u], app.away[:3])
+            check('  every picture it asked for was there', set(app.asked.values()) <= {200, 304} and {'coil' + ('-cash' if coin == 'bch' else ''), 'bulb' + ('-cash' if coin == 'bch' else '')} <= set(app.asked), app.asked)
+            app.close()
+
+            app = App(coin, pulse='globe', networkStats=census)
+            pg = app.page
+            card = app.card('Pulse')
+            pg.wait_for_timeout(1500)
+            gl = pg.evaluate("() => !!document.createElement('canvas').getContext('webgl')")
+            box = card.locator('canvas').first.bounding_box()
+            k = min(box['width'] * .985 / 724, box['height'] * .985 / 872)
+            cx, cy, r = box['x'] + (box['width'] - 724 * k) / 2 + 361.6 * k, box['y'] + (box['height'] - 872 * k) / 2 + 362.5 * k, 307 * k
+
+            def paper():             # the middle of the globe: old paper, or land
+                im = app.look(pg.locator('body'))
+                p_ = im[int((cy - r * .5) * 2):int((cy + r * .5) * 2), int((cx - r * .5) * 2):int((cx + r * .5) * 2)].reshape(-1, 3).mean(axis=0)
+                return [round(float(v)) for v in p_]
+            if gl:
+                check(f'the globe turns in its stand, an old map on it ({coin})', app.until(lambda: min(paper()[:2]) > 90 and paper()[0 if coin == 'btc' else 1] >= paper()[2] + 15, 20), paper())
+            check(f'  the map came from the app ({coin})', not [u for u in app.away if 'atlas' in u or 'jsdelivr' in u], app.away[:3])
+            app.shot('globe')
+            card.get_by_text('📍').click()
+            pg.wait_for_timeout(500)
+            x, y = cx - r * .35, cy + r * .3
+            pg.mouse.click(x, y)
+            check('  a pin is put on it', app.until(lambda: pg.evaluate("() => !!localStorage.getItem('ss_pool_pin_v1')"), 6))
+
+            def lamp():              # yours: a golden bead; it snaps to five degrees, a few pixels away
+                im = app.look(pg.locator('body'))[int((y - 22) * 2):int((y + 22) * 2), int((x - 22) * 2):int((x + 30) * 2)]
+                return int(((im[..., 0] > 225) & (im[..., 1] > 165) & (im[..., 2] < 130)).sum())
+            check('  and lights where it was put', app.until(lambda: lamp() > 12, 6), lamp())
+            app.shot('pin')
+            app.close()
+
+            app = App(coin, pulse='block', still=True, networkStats=census)
+            card = app.card('Pulse')
+            deck = card.locator('[data-still-deck] canvas')
+            check(f'in Performance Mode the coils stand still ({coin})', app.until(lambda: app.look(deck).std() > 20) and app.moves(deck, 900) == 0, deck.count())
+            app.close()
 
         print('--- Performance Mode, and no pictures', flush=True)
         app = App('btc', still=True)
@@ -300,6 +411,12 @@ def main():
             check(f'the engine runs there too ({coin})', engine.count() == 1 and app.runs(engine, .005))
             app.shot('wide')
             check('  with medals by the best miners', pg.locator('.ssdesk .ls-ico[data-ico^=medal]').count() == 3)
+            pg.locator('.ah-gear').first.dispatch_event('click')
+            pop = pg.locator('.ls-pop').first
+            pop.wait_for(timeout=5000)
+            w = pop.bounding_box()
+            check('  the settings are a window in the middle, not the width of the screen', 500 < w['width'] <= 720 and abs(w['x'] + w['width'] / 2 - 720) < 12, w)
+            pg.locator('.ls-pop button', has_text='✕').first.click()
             pg.locator('.pagedots i').nth(4).dispatch_event('click')
             check('  and the gauge', *app.needle(pg.locator('.ssdesk'), 264 * 2.41 / 8 if coin == 'btc' else -132 + 264 * 41.2 / 559.11))
             app.close()

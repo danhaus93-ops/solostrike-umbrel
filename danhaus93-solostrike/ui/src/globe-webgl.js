@@ -317,18 +317,19 @@ export function createGlobeWebGL(canvas, opts = {}) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     },
 
-    update({ rotY = 0, rotX = 0, dpr = 1, width = 100, height = 100 }) {
+    // disk (3.9.37): { cx, cy, r } in CSS px, where the sphere is, if not in the middle
+    update({ rotY = 0, rotX = 0, dpr = 1, width = 100, height = 100, disk = null }) {
       if (_destroyed || !_ready) return;
       const W = Math.round(width * dpr);
       const H = Math.round(height * dpr);
       if (canvas.width !== W) canvas.width = W;
       if (canvas.height !== H) canvas.height = H;
-      gl.viewport(0, 0, W, H);
+      gl.viewport(disk ? Math.round((disk.cx - width / 2) * dpr) : 0, disk ? Math.round((height / 2 - disk.cy) * dpr) : 0, W, H);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
       // rev52: dynamic uScale so disk size = min(W,H) * 0.46 in pixels.
       // Pixel disk radius = uScale * H / 2, so uScale = 0.92 * min(W,H)/H.
-      const dynScale = 0.92 * Math.min(W, H) / H;
+      const dynScale = disk ? (2 * disk.r) / height : 0.92 * Math.min(W, H) / H;
 
       // Main pass — solid sphere
       gl.useProgram(program);

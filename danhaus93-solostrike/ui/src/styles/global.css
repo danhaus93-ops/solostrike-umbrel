@@ -1491,10 +1491,14 @@ body.ss-in-iframe .ss-app-header {
 }
 
 
+/* the lights in a holiday's centerpiece (App.jsx, HolidayPiece) */
+.ls-piece-glow { mix-blend-mode:screen; animation:lsPieceGlow 2.6s ease-in-out infinite; }
+@keyframes lsPieceGlow { 0%,100% { opacity:.62 } 35% { opacity:1 } 60% { opacity:.74 } 80% { opacity:.94 } }
+
 /* 3.9.37: Peak and the units, in a holiday look: a quieter shade of its own accent.
    Their dim colour was made for bars and lines, and as words it all but vanished
    (dark blue on blue on the 4th of July, dark red on green at Christmas) */
-:root:is([data-theme="newyear"],[data-theme="valentines"],[data-theme="stpatricks"],[data-theme="easter"],[data-theme="memorial"],[data-theme="july4"],[data-theme="laborday"],[data-theme="halloween"],[data-theme="thanksgiving"],[data-theme="christmas"],[data-theme="lunarnewyear"],[data-theme="pizzaday"],[data-theme="diwali"],[data-theme="midautumn"],[data-theme="muertos"],[data-theme="beach"],[data-theme="tropical"],[data-theme="fireflies"]) { --unit:color-mix(in srgb, var(--amber) 64%, var(--bg-surface)); }
+:root:is([data-theme="newyear"],[data-theme="valentines"],[data-theme="stpatricks"],[data-theme="easter"],[data-theme="memorial"],[data-theme="july4"],[data-theme="laborday"],[data-theme="halloween"],[data-theme="thanksgiving"],[data-theme="christmas"],[data-theme="lunarnewyear"],[data-theme="pizzaday"],[data-theme="diwali"],[data-theme="midautumn"],[data-theme="muertos"],[data-theme="beach"],[data-theme="tropical"],[data-theme="fireflies"]) { --unit:color-mix(in srgb, var(--amber) 78%, var(--bg-surface)); }
 
 /* ── The holiday preview's bar (App.jsx, HolidayPreviewBar) ────────────────── */
 .ls-hol-bar { display:flex; flex-wrap:nowrap; align-items:center; justify-content:center; gap:.35rem; padding:.3rem .5rem;

@@ -28,8 +28,7 @@ const TAU = Math.PI * 2;
 // 3.9.23: Settings → Themes → Holidays → Decorations: env.level 'full', 'calm'
 // (fewer pieces falling, fewer visitors, a slower show) or 'lights' (what
 // hangs and stands only: nothing falls or crosses, no show of its own)
-// 3.9.37: a third fewer of them ("dont make it like a carnival"), and all of it passes behind the words (wordsOn)
-const FALL = { full: 0.65, calm: 0.35, lights: 0 };
+const FALL = { full: 1, calm: 0.45, lights: 0 };
 const fallShare = (env) => (env.level in FALL ? FALL[env.level] : 1);
 const calm = (env) => (env.level === 'calm' ? 1.8 : 1);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -684,10 +683,6 @@ function drifting(env, cfg) {
       }
     },
     draw(ctx) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, env.top, env.W, Math.max(0, env.H - env.top));      // from under the header, not over it
-      ctx.clip();
       for (const p of ps.length && extra.length ? ps.concat(extra) : (extra.length ? extra : ps)) {
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -696,7 +691,6 @@ function drifting(env, cfg) {
         cfg.shape(ctx, p);
         ctx.restore();
       }
-      ctx.restore();
     },
   };
 }
@@ -1045,19 +1039,9 @@ function fireworks(env, colors, opts = {}) {
   };
   // bursts high on the screen, far enough under the header to open whole
   const top = env.top + 80 * scale, low = env.top + (env.ground - env.top) * 0.45;
-  // 3.9.37: of a few places, the one with the fewest words behind it (lower on the
-  // screen too, where a card has room)
-  const aim = () => {
-    let best = null;
-    for (let i = 0; i < (env.words ? 9 : 1); i++) {
-      const x = rnd(env.W * 0.15, env.W * 0.85), y = rnd(top, Math.max(top + 20, env.words ? env.top + (env.ground - env.top) * 0.7 : low));
-      const n = env.words ? env.words.share(x, y, 70 * scale) : 0;
-      if (!best || n < best.n) best = { x, y, n };
-    }
-    return best;
-  };
   const launch = () => {
-    const { x, y: stop } = aim();
+    const x = rnd(env.W * 0.15, env.W * 0.85);
+    const stop = rnd(top, Math.max(top + 20, low));
     // fast enough to coast up to `stop` (and a little more, so it bursts there
     // still rising), slowing as it goes: about 2.7 s on a phone
     const h = env.H + 8 - stop;
@@ -1078,7 +1062,7 @@ function fireworks(env, colors, opts = {}) {
   };
   const sprite = (c, r) => glowSprite(c, Math.max(2, Math.round(r)));
   return {
-    pop() { const at = aim(); mini(at.x, at.y); },
+    pop() { mini(rnd(env.W * 0.12, env.W * 0.88), rnd(top - 30 * scale, Math.max(top, low - 40 * scale))); },
     // n rockets, about `over` seconds from first to last
     salvo(n = 3, over = 1.5) { for (let i = 0; i < n && queue.length < 40; i++) queue.push((i / Math.max(1, n - 1)) * over + rnd(0, 0.15)); },
     setAuto(v) { auto = !!v && env.level !== 'lights'; },
@@ -1089,7 +1073,7 @@ function fireworks(env, colors, opts = {}) {
       if (auto && wait <= 0 && rockets.length < 3 && stars.length < MAX * 0.7) {
         launch();
         if (Math.random() < 0.15) second = rnd(0.15, 0.35);
-        wait = rnd(1.4, 3) * (env.level === 'calm' ? 2 : 1);
+        wait = rnd(0.7, 1.7) * (env.level === 'calm' ? 2 : 1);
       }
       if (second > 0 && (second -= dt) <= 0) launch();
       for (let i = queue.length - 1; i >= 0; i--) {
@@ -1798,7 +1782,6 @@ function visitor(env, { every, speed, ground, draw, size, firstIn = 2.5, yBand =
           y: ground ? 0 : at != null ? at : env.top + (env.ground - env.top) * rnd(yBand[0], yBand[1]) };
   };
   return {
-    over: 1,
     cfg: { every, speed, ground, draw, size, firstIn, yBand, lead, yAt },
     visible: () => !!v,
     place(x) { start(); v.x = x; },
@@ -1943,6 +1926,7 @@ function pumpkins(env) {
   let t = 0, flick = 1;
   const at = () => (env.W > 700 ? [0.06, 0.5, 0.93] : [0.08, 0.9]);
   return {
+    still: true,
     step(dt) { t += dt; flick = clamp(flick + rnd(-1, 1) * dt * 6, 0.55, 1); },
     draw(ctx) {
       at().forEach((fx, i) => {
@@ -2091,6 +2075,7 @@ function rainbowGold(env) {
   let t = 0;
   const bands = ['#FF3B3B', '#FF8C1A', '#FFD700', '#2BD94F', '#3BA3FF', '#7A5CFF'];
   return {
+    still: true,
     step(dt) { t += dt; },
     draw(ctx) {
       const r0 = clamp(env.W * 0.16, 52, 110);
@@ -2418,6 +2403,7 @@ function beach(env, colors) {
 function palms(env) {
   let t = 0;
   return {
+    still: true,
     step(dt) { t += dt; },
     draw(ctx) {
       // 3.9.12: two painted palms on the footer at the edges, leaning out
@@ -2695,6 +2681,7 @@ function diyas(env) {
   let t = 0;
   const flick = [1, 1, 1, 1, 1, 1];
   return {
+    still: true,
     step(dt) {
       t += dt;
       for (let i = 0; i < flick.length; i++) flick[i] = clamp(flick[i] + rnd(-1, 1) * dt * 7, 0.5, 1);
@@ -2897,6 +2884,7 @@ function ofrenda(env) {
     ctx.stroke();
   };
   return {
+    still: true,
     step(dt) {
       t += dt;
       for (let i = 0; i < flick.length; i++) flick[i] = clamp(flick[i] + rnd(-1, 1) * dt * 7, 0.5, 1);
@@ -3080,6 +3068,7 @@ function jadeMoon(env) {
 // a sprig of osmanthus on the footer, at the right
 function osmanthusProp(env) {
   return {
+    still: true,
     step() {},
     draw(ctx) {
       const w = clamp(env.W * 0.2, 62, 110);
@@ -3352,7 +3341,6 @@ function newYearMoment(env, show) {
   };
   let font = null;
   return {
-    over: 2,
     step(dt) {
       const d = clock(env), y = d.getFullYear(), mo = d.getMonth(), day = d.getDate();
       const midnight = new Date(y + 1, 0, 1).getTime();
@@ -3499,21 +3487,20 @@ function finaleScene(env, decor) {
 }
 
 // ── the scenes ─────────────────────────────────────────────────────────────
-// 3.9.37: the words on the cards show through all of it (wordsOn): a layer goes
-// behind them, but for one marked `over`: 1, whoever passes by (the sleigh, the
-// turkey): half; 2, New Year's countdown: not at all
+// 3.9.37: what stands still in a look (the palms, the rainbow: `still`) is drawn
+// first, and the words on the cards show through it (wordsOn): on the Hunt card the
+// palms stood on its lowest numbers for good. What falls or passes by goes over them,
+// as always: a moment later the number is back.
 function scene(...layers) {
   const show = (ctx, l) => { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; l.draw(ctx); };
+  const still = layers.filter((l) => l.still), rest = layers.filter((l) => !l.still);
   return {
     layers,
     step(dt) { for (const l of layers) l.step(dt); },
     draw(ctx, veil = null) {
-      if (!veil) { for (const l of layers) show(ctx, l); return; }
-      for (const [over, much] of [[0, 0.86], [1, 0.5], [2, 0]]) {
-        const some = layers.filter((l) => (l.over || 0) === over);
-        for (const l of some) show(ctx, l);
-        if (much && some.length) veil(ctx, much);
-      }
+      for (const l of still) show(ctx, l);
+      if (veil && still.length) veil(ctx);
+      for (const l of rest) show(ctx, l);
     },
   };
 }
@@ -3822,9 +3809,9 @@ function roomBelow(env) {
   return 21;
 }
 
-// 3.9.37: where the words are on the screen, so the decorations pass behind them
-// and never sit on a number: a coarse map of it (12 px cells), and the veil, a
-// small soft picture of the words that takes away what was drawn over them
+// 3.9.37: where the words are on the screen, so nothing that stands still sits on a
+// number: a coarse map of it (12 px cells), and the veil, a small soft picture of
+// the words that takes away what was drawn over them
 const CELL = 12, VEIL = 4;
 export function wordsOn(env) {
   if (!hasDom || !document.createTreeWalker || !document.createRange) return null;
@@ -3923,10 +3910,10 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
   const env = { W: 0, H: 0, top: 0, ground: 0, level: opts.level || 'full',
                 colors: (holiday.colors && holiday.colors.length) ? holiday.colors : ['#FFFFFF'], lights: holiday.lights || null };
   let current = null, raf = 0, last = 0, stopped = false, since = 0, quiet = 0, veil = null;
-  const behind = (c, much) => {
+  const behind = (c) => {
     if (!veil || !veil.on) return;
     c.globalCompositeOperation = 'destination-out';
-    c.globalAlpha = much;
+    c.globalAlpha = 0.86;
     c.drawImage(veil.cv, 0, 0, veil.cv.width * VEIL, veil.cv.height * VEIL);
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;

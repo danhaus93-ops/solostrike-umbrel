@@ -12,6 +12,11 @@ What it checks (3.9.25), in the Christmas look on a desktop window:
     (public/holiday/presents.webp) are served.
   - (3.9.30) On a wide screen the Christmas tree, with its presents, stands in
     the room under The Crew; in any other look there is no tree there.
+  - (3.9.37) What stands still goes behind the words: on a phone's Hunt card in
+    the Tropical look, whose palms stand over its lowest numbers, next to
+    nothing is left of them there (a flower falling past may cover one for a
+    moment); the palms themselves are drawn. The
+    preview's bar is one line on a phone, and on a computer leaves the header be.
 """
 import argparse
 import functools
@@ -179,6 +184,49 @@ def main():
         print('Any other look (Classic), wide screen')
         ctx, page, clip, errs, _ = open_hunt('lightning', 'classic')
         check('no tree under The Crew', page.locator('.has-tree, [data-card-tree]').count() == 0)
+        check('no page errors', not errs, errs[:2])
+        ctx.close()
+        print('Behind the words: the Tropical look, a phone')
+
+        def preview(look, size):
+            ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=2 if size[0] < 700 else 1)
+            ctx.add_init_script("localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_api_key_v1','k');"
+                                "localStorage.setItem('ss_pulse_onboard_seen_v1','1');localStorage.setItem('ls_news_seen_v1','all');"
+                                f"localStorage.setItem('ss_theme_v1','sapphire');sessionStorage.setItem('ss_holiday_preview_v1','{look}');")
+            ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body="window.__LS_COIN='btc';"))
+            ctx.route('**/api/**', api)
+            ctx.route('https://**', lambda r: r.abort())
+            page = ctx.new_page()
+            errs = []
+            page.on('pageerror', lambda e: errs.append(str(e)[:200]))
+            page.route_web_socket(re.compile(r'.*/api/ws.*'), ws)
+            page.goto(base)
+            page.wait_for_selector('.ssdesk' if size[0] > 900 else '.ss-carousel > *', timeout=30000)
+            return ctx, page, errs
+
+        ctx, page, errs = preview('tropical', (390, 844))
+        page.evaluate("() => { const c = document.querySelector('.ss-carousel'); const i = [...c.children].findIndex((k) => /per-block odds/i.test(k.textContent)); c.scrollTo({ left: i * c.clientWidth, behavior: 'instant' }); }")
+        page.wait_for_timeout(4000)
+        look = ("""() => { const cv = document.getElementById('ss-holiday-decor'), k = cv.width / innerWidth, c = cv.getContext('2d');
+            const mean = (l, t, r, b) => { const d = c.getImageData(Math.round(l * k), Math.round(t * k), Math.max(1, Math.round((r - l) * k)), Math.max(1, Math.round((b - t) * k))).data; let n = 0, most = 0; for (let i = 3; i < d.length; i += 4) { n += d[i]; if (d[i] > most) most = d[i]; } return [n / (d.length / 4), most]; };
+            const card = [...document.querySelectorAll('.ss-carousel > *')].find((x) => /per-block odds/i.test(x.textContent)), walk = document.createTreeWalker(card, 4), range = document.createRange(), words = [];
+            while (walk.nextNode()) { if (!walk.currentNode.textContent.trim()) continue; range.selectNodeContents(walk.currentNode); for (const r of range.getClientRects()) if (r.width > 4 && r.left > 0 && r.right < innerWidth && r.top > innerHeight * 0.7 && r.bottom < innerHeight * 0.94) words.push([walk.currentNode.textContent.trim().slice(0, 12), Math.round(mean(r.left + 2, r.top + 3, r.right - 2, r.bottom - 3)[1])]); }
+            return { words, palms: mean(0, innerHeight * 0.76, 30, innerHeight * 0.94)[1] }; }""")
+        ink = None
+        for _ in range(9):         # a flower on its way down is over a word for a second or two
+            now = page.evaluate(look)
+            ink = now if ink is None else {'words': [[a[0], min(a[1], b[1])] for a, b in zip(ink['words'], now['words'])], 'palms': max(ink['palms'], now['palms'])}
+            page.wait_for_timeout(900)
+        check('the palms are drawn', ink['palms'] > 200, ink['palms'])
+        check('  the words over them show through (at most a fifth is left there)', len(ink['words']) >= 6 and max(n for _, n in ink['words']) <= 60, ink['words'])
+        bar = page.evaluate("() => { const b = document.querySelector('[data-holiday-preview]').getBoundingClientRect(); return [b.height, b.width]; }")
+        check('the preview\'s bar is one line', bar[0] <= 40, bar)
+        check('no page errors', not errs, errs[:2])
+        ctx.close()
+        ctx, page, errs = preview('halloween', (1440, 900))
+        page.wait_for_timeout(1500)
+        at = page.evaluate("() => [document.querySelector('[data-holiday-preview]').getBoundingClientRect(), document.querySelector('.ssdesk .apphead').getBoundingClientRect(), document.querySelector('.ssdesk .ah-gear').getBoundingClientRect()].map((r) => [r.left, r.top, r.right, r.bottom])")
+        check('on a computer it is a pill in the middle of the header, which stays at the top', at[1][1] <= 20 and at[0][0] > 350 and at[0][2] < at[2][0] - 40, at)
         check('no page errors', not errs, errs[:2])
         ctx.close()
         browser.close()
