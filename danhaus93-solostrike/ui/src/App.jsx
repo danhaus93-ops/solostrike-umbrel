@@ -10433,7 +10433,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
           fontSize: '0.6rem', letterSpacing: '0.15em',
           textTransform: 'uppercase', pointerEvents: 'none',
         }}>
-          {peerCount > 999 ? (peerCount / 1000).toFixed(0) + 'K' : peerCount} {isSteam() ? <>· {tt('Floors')} {coilPlaces(peerCount).floors}</> : <>peers · {tt(stageName)}</>}
+          {peerCount > 999 ? (peerCount / 1000).toFixed(0) + 'K' : peerCount} {isSteam() ? <>· {tt('Floors')} {coilPlaces(peerCount).floors}</> : <>{tt('Peers')} · {tt(stageName)}</>}
         </div>
         {/* Reset overlay (bottom-left) */}
         <div
@@ -11089,6 +11089,7 @@ function PulseJoinButton({ join, onJoin, onOpenSettings, tt = (x) => x }) {
 
 const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSettings, onOpenStrikers, onJoinPulse = null, pulseAnim = 'block', performanceMode = false, compact = false, poolPin = null, onPoolPinChange = null, lastShareAt = null, acceptedCount = 0, workers = null, lang = 'en', showStamp = true, onRebuild = null }) {
   const tt = useMemo(() => makeTT(lang), [lang]);
+  const wordsRef = useRef(null); wordsRef.current = { tt, lang };      // for what is written on the canvas
   // v1.11.47: re-create constellation cube when theme changes.
   const [_pulsePanelThemeTick, _setPulsePanelThemeTick] = useState(0);
   useEffect(() => {
@@ -12565,15 +12566,20 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         ctx.fillStyle = 'rgba(0,0,0,0.4)';
         if (old) { ctx.fillStyle = 'rgba(12,5,1,0.6)'; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); }
         else ctx.fillRect(0, 0, W, H);
-        const _ar = _ssAmberRgb();
-        ctx.fillStyle = `rgba(${_ar},0.95)`;
-        ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const _ar = _ssAmberRgb(), { tt: say, lang: tongue } = wordsRef.current;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('TAP ANYWHERE ON THE GLOBE', cx, cy - 8);
-        ctx.fillStyle = `rgba(${_ar},0.55)`;
-        ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillText('Snapped to ~500km region', cx, cy + 8);
+        // smaller letters where a language needs more room than the globe has
+        const line = (text, weight, size, y) => {
+          const face = (px) => `${weight} ${px}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.font = face(size); const room = old ? old.r * 1.85 : W - 24, wide = ctx.measureText(text).width;
+          if (wide > room) ctx.font = face(size * room / wide);
+          ctx.fillText(text, cx, y);
+        };
+        ctx.fillStyle = `rgba(${_ar},0.95)`;
+        line(say('Tap anywhere on the globe').toLocaleUpperCase(tongue), 600, 11, cy - 8);
+        ctx.fillStyle = `rgba(${_ar},0.75)`;
+        line(say('Snapped to ~500km region'), 500, 9, cy + 8);
       }
     };
     // ─── Master draw — picks the right one ────────────────────
