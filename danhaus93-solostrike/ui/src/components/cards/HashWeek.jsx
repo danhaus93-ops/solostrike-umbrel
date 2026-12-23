@@ -2,20 +2,20 @@
 // was off then, and its averages. Until then two cards had this, each mostly empty: Hashrate
 // Windows (the averages, which Firepower shows too) and Hashrate Stability (a day's line).
 import React, { useMemo } from 'react';
-import { fmtHr, fmtDurationMs, parts } from './num.js';
+import { fmtHr, fmtDurationMs, ltr, parts } from './num.js';
 import { Card, Part, Stats, redTheme } from './kit.jsx';
-import { hashDips, heat, steadiness, weekMap } from './stats.js';
+import { barScale, hashDips, heat, steadiness, usualHr, weekMap } from './stats.js';
 
 const WINDOWS = [['1M', 'hr1m'], ['5M', 'hr5m'], ['15M', 'hr15m'], ['1H', 'hr1h'], ['6H', 'hr6h'], ['1D', 'hr1d'], ['7D', 'hr7d']];
 const say = (d, lang, how) => { try { return d.toLocaleString(lang, how); } catch (_) { return d.toLocaleString('en', how); } };
 
 export default function HashWeek({ hashrate, pool, outages, crew = 0, nameOf = (x) => x, lang = 'en', tt = (x) => x }) {
   const week = hashrate && hashrate.week, history = hashrate && hashrate.history, last = week && week.length ? Math.floor(week[week.length - 1].ts / 60e3) : 0;
-  const { map, dips, even } = useMemo(() => {
-    const now = Date.now(), m = weekMap(week, now);
-    return { map: m, dips: hashDips(week, outages, m, now, 3), even: steadiness(history) };
+  const { map, dips, even, usual } = useMemo(() => {
+    const now = Date.now(), m = weekMap(week, now), often = usualHr(week);
+    return { map: m, dips: hashDips(week, outages, m, now, 3), even: steadiness(history, often), usual: often };
   }, [last, week && week.length, outages, Math.floor(Date.now() / 36e5)]);      // a new point, a new outage, a new hour
-  const w = (pool && pool.hashrateWindows) || {}, pct = (pool && pool.hashrateWindowPct) || {};
+  const w = (pool && pool.hashrateWindows) || {}, bar = barScale(WINDOWS.map(([, k]) => w[k] || 0), { usual });
   const white = redTheme(), hr = (v) => parts(fmtHr(v));
   const who = (d) => (!d.who.length ? '' : crew > 1 && d.who.length >= crew ? tt('the whole crew') : d.who.slice(0, 2).map(nameOf).join(', ') + (d.who.length > 2 ? ` +${d.who.length - 2}` : ''));
   return (
@@ -52,12 +52,12 @@ export default function HashWeek({ hashrate, pool, outages, crew = 0, nameOf = (
       </Part>
       <Part title={tt('Averages')} right={tt('of your peak')}>
         <div className="lc-avg">
-          {WINDOWS.map(([l, k]) => (
+          {WINDOWS.map(([l, k]) => [l, k, bar(w[k] || 0)]).map(([l, k, b]) => (
             <div key={k} className="lc-row" style={{ gap: 6 }}>
               <span className="lc-lab" style={{ width: 23, flex: 'none' }}>{l}</span>
-              <span className="lc-bar"><i style={{ width: `${Math.max(0, Math.min(100, pct[k] || 0))}%` }}/></span>
+              <span className="lc-bar"><i className={b.over ? 'ls-over' : undefined} style={{ width: `${b.pct}%` }}/></span>
               <span className="lc-mono" style={{ fontSize: '.64rem', fontWeight: 600, whiteSpace: 'nowrap', minWidth: 58, textAlign: 'end' }}>{fmtHr(w[k])}</span>
-              <span className="lc-mono lc-pct">{(pct[k] || 0).toFixed(0)}%</span>
+              <span className="lc-mono lc-pct">{ltr(b.says)}</span>
             </div>
           ))}
         </div>

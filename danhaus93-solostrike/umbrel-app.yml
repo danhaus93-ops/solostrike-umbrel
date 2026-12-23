@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.37"
+version: "3.9.38"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.38 — A decimal point you can see
+
+
+  💡 In Steampunk, the decimal point on the Edison bulbs is a lamp of its own now, as bright as the numbers: 6.51 TH/s no longer looks like 651. The 1 glows like the other numbers too.
+
+
+  📊 After a hashrate rental, the 24H and 7D averages are so large that the bars of your own miners were empty. Yours are drawn to scale again, in every theme, and the rental's run off the end, drawn broken. Hashrate, 7 days says how many times larger they are, and a rental's hours no longer make your miners look unsteady.
+
+
   v3.9.37 — Steampunk, and cards without empty space
 
 

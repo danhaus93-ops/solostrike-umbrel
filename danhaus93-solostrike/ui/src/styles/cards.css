@@ -38,6 +38,9 @@
 .lc-note { font-family:var(--fm); font-size:.58rem; line-height:1.42; color:var(--text-2); }
 .lc-bar { flex:1; min-width:0; height:7px; border-radius:4px; background:var(--bg-deep); overflow:hidden; }
 .lc-bar i { display:block; height:100%; border-radius:4px; background:var(--chart1); transition:width .6s ease; }
+/* a bar that runs off the scale (stats.js, barScale) is drawn broken */
+.ls-over { position:relative; }
+.ls-over::after { content:''; position:absolute; inset-inline-end:16px; top:-2px; bottom:-2px; width:3px; background:var(--bg-deep); box-shadow:7px 0 var(--bg-deep); transform:skewX(-26deg); }
 .lc-box { border:1px solid rgba(var(--amber-rgb),.24); border-radius:8px; background:var(--well); padding:clamp(5px, 1.5cqh, 10px) 10px; }
 .lc-line { border-bottom:1px solid rgba(var(--amber-rgb),.1); }
 .lc-scroll { overflow-y:auto; overscroll-behavior-y:contain; scrollbar-width:none; }

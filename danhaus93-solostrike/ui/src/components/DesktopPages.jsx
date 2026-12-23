@@ -32,6 +32,8 @@ import { makeTT } from '../i18n.js';
 import { lsCopyOrShow } from '../clipboard.js';
 import MinerArt from './MinerArt.jsx';
 import Tier from './cards/Tier.jsx';
+import { ltr } from './cards/num.js';
+import { barScale, usualHr } from './cards/stats.js';
 import { classifyShareTier } from '../near-strikes.js';
 
 /* ---------- formatters ---------- */
@@ -532,18 +534,18 @@ function FleetTable({ workers, aliases, displayName, onWorkerClick }){
 }
 
 /* ---------- Gauges (real hashrate windows) ---------- */
-function Gauges({ windows, pct }){
+function Gauges({ windows, usual }){
   const W=[['1M','hr1m'],['5M','hr5m'],['15M','hr15m'],['1HR','hr1h'],['6HR','hr6h'],['1D','hr1d'],['7D','hr7d']];
-  const peak=Math.max(...W.map(([,k])=>windows?.[k]||0),1);
+  const bar=barScale(W.map(([,k])=>windows?.[k]||0),{usual});      // 3.9.38: a rental's day no longer empties the others
   return (
     <div className="gauges">
       {W.map(([lab,key])=>{
-        const v=windows?.[key]; const p=pct?.[key]!=null?Math.round(pct[key]):(Number.isFinite(v)?Math.round((v/peak)*100):0);
-        const r=34,c=Math.PI*r,off=c*(1-Math.max(0,Math.min(100,p))/100);
+        const v=windows?.[key],{pct:p,over,says}=bar(v||0);
+        const r=34,c=Math.PI*r,off=c*(1-p/100);
         return (
           <div className="gauge" key={key}>
-            <svg viewBox="0 0 80 48"><path d={"M6 44 A34 34 0 0 1 74 44"} fill="none" stroke="var(--bg-deep)" strokeWidth="7" strokeLinecap="round"/><path d="M6 44 A34 34 0 0 1 74 44" fill="none" stroke="var(--amber)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={off} style={{filter:'drop-shadow(0 0 4px rgba(var(--amber-rgb),.4))'}}/></svg>
-            <div className="gw">{lab}</div><div className="gv">{Number.isFinite(v)?hrShort(v):'—'}</div><div className="gp">{p}%</div>
+            <svg viewBox="0 0 80 48"><path d={"M6 44 A34 34 0 0 1 74 44"} fill="none" stroke="var(--bg-deep)" strokeWidth="7" strokeLinecap="round"/><path d="M6 44 A34 34 0 0 1 74 44" fill="none" stroke="var(--amber)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={off} style={{filter:'drop-shadow(0 0 4px rgba(var(--amber-rgb),.4))'}}/>{over&&<path d="M65.4 30L74.6 25M67 33.4L76.6 29.6" stroke="var(--bg-deep)" strokeWidth="2.4"/>}</svg>
+            <div className="gw">{lab}</div><div className="gv">{Number.isFinite(v)?hrShort(v):'—'}</div><div className="gp">{ltr(says)}</div>
           </div>
         );
       })}
@@ -617,7 +619,7 @@ export default function DesktopPages({
   const net=poolState?.network||{}, snap=poolState?.snapshots||{}, odds=poolState?.odds||{}, reward=poolState?.blockReward||{}, mp=poolState?.mempool||{}, retarget=poolState?.retarget||{}, luck=poolState?.luck||{};
   const blocks=Array.isArray(poolState?.netBlocks)?poolState.netBlocks:(Array.isArray(poolState?.blocks)?poolState.blocks:[]);
   const cur=hr.current||0, peak=pool.hashratePeak||hr.peak||0;
-  const windows=pool.hashrateWindows||{}, wpct=pool.hashrateWindowPct||{};
+  const windows=pool.hashrateWindows||{}, usualNow=usualHr(hr.week);
   const liveW=(workers||[]).filter(w=>(w.hashrate||0)>0 && w.status!=='offline').length, totW=(workers||[]).length;
   const zmqOk=!!(zmq&&(zmq.enabled||zmq.connected||zmq.synced||zmq===true));
 
@@ -840,7 +842,7 @@ export default function DesktopPages({
           <div className="viewport p3">
             <AppHead page={3} zmqOk={zmqOk} ticker={page===3?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
             <div className="band" style={{gridTemplateColumns:'1.5fr 1fr 1fr',minHeight:0}}>
-              <div className="panel"><div className="zlabel">{tt('Hashrate Windows — % of Pool Peak')}</div><Gauges windows={windows} pct={wpct}/></div>
+              <div className="panel"><div className="zlabel">{tt('Hashrate Windows — % of Pool Peak')}</div><Gauges windows={windows} usual={usualNow}/></div>
               <div className="panel"><div className="zlabel">{tt('Shares / Second — Windows')}</div>
                 <div className="spswins">{[['1M','sps1m'],['5M','sps5m'],['15M','sps15m'],['1H','sps1h']].map(([l,k])=>{const v=pool.spsWindows?.[k]||0;const mx=Math.max(...Object.values(pool.spsWindows||{}).filter(Number.isFinite),1);return <div className="spsrow" key={k}><span className="sl">{l}</span><span className="sbar"><i style={{width:`${Math.min(100,(v/mx)*100)}%`}}/></span><span className="sv">{v>=1000?(v/1000).toFixed(2)+'k':v.toFixed(1)} sh/s</span></div>;})}</div>
               </div>

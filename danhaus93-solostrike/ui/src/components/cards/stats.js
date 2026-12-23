@@ -6,6 +6,33 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const median = (l) => { if (!l.length) return 0; const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const DIP = 0.75, BURST = 1.6;                  // under three quarters of what is usual around then; far over it (a rental)
 
+// ── the averages, 1M to 7D ───────────────────────────────────────────────────────────
+// what the pool usually makes: the middle one of its week's minutes, so that neither a
+// rental nor an outage of a few days changes it
+export function usualHr(week) {
+  const l = Array.isArray(week) ? week : [], by = Math.max(1, Math.floor(l.length / 400)), some = [];
+  for (let i = l.length - 1; i >= 0; i -= by) if (l[i] && l[i].hr > 0) some.push(l[i].hr);
+  return some.length < 10 ? 0 : median(some);
+}
+// How long each average's bar is, → { pct, over, says }. They were all measured by the
+// largest: a day after a hashrate rental, 24H and 7D filled the card and what was mined at
+// home was a row of empty bars. Where three or more of them are together, at what is usual
+// here, and the next is four times as large, those are drawn to scale, two thirds of the way
+// at most, and the larger ones run off the end (over: drawn broken). refs: what else belongs
+// on the scale (now, the peak). says: how much of the largest on the scale it is, or how
+// many times that
+export function barScale(values, { usual = 0, refs = [] } = {}) {
+  const s = values.filter((v) => v > 0).sort((a, b) => a - b);
+  let i = 2; while (i < s.length - 1 && s[i + 1] < 4 * s[i]) i++;
+  const split = i < s.length - 1 && usual > 0 && s[i] >= 0.4 * usual, top = split ? s[i] : s[s.length - 1] || 0, cap = split ? top : Infinity;
+  const full = Math.max(top, ...refs.filter((v) => v > 0 && v < 4 * cap)) || 1, reach = split ? 68 : 100;
+  return (v) => {
+    if (!(v > 0)) return { pct: 0, over: false, says: '0%' };
+    if (v > cap) { const t = v / top; return { pct: 100, over: true, says: `${t < 9.5 ? +t.toFixed(1) : Math.round(t)}×` }; }
+    return { pct: Math.max(2.5, Math.min(reach, (v / full) * reach)), over: false, says: `${Math.round((v / top) * 100)}%` };
+  };
+}
+
 // ── the hashrate's week ──────────────────────────────────────────────────────────────
 // Seven rows of 24 hours, the last one today, in the reader's own time zone. Each hour:
 // { at, v (its mean), q (against what was usual in the half day around it), dip, burst,
@@ -65,9 +92,10 @@ export function hashDips(week, outages, map, now = Date.now(), max = 6) {
   }).reverse().slice(0, max);
 }
 
-// Of the last 24 hours: how even the hashrate was, 0..100, and how far it swings
-export function steadiness(history) {
-  const v = (Array.isArray(history) ? history : []).map((p) => p && p.hr).filter(Number.isFinite);
+// Of the last 24 hours: how even the hashrate was, 0..100, and how far it swings. The hours
+// of a rental (four times what is usual here, and more) say nothing of the miners at home
+export function steadiness(history, usual = 0) {
+  const all = (Array.isArray(history) ? history : []).map((p) => p && p.hr).filter(Number.isFinite), home = usual > 0 ? all.filter((x) => x < 4 * usual) : all, v = home.length > 9 ? home : all;
   if (v.length < 2) return null;
   const mean = v.reduce((a, b) => a + b, 0) / v.length, sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
   return { pct: mean > 0 ? clamp((1 - sd / mean) * 100, 0, 100) : 0, sd, mean };

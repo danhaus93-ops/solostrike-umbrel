@@ -52,6 +52,7 @@ import { minerReadProblem, minerHasNoApi, NO_API_TEXT } from './minerRead.js';
 import { card } from './components/cards/shell.js';
 import { ALL_CARDS, MINIMAL_PRESET, DEFAULT_PRESET, EVERYTHING_PRESET, DEFAULT_ORDER, orderFrom, visibleFrom } from './card-ids.js';
 import HashWeek from './components/cards/HashWeek.jsx';
+import { barScale, usualHr } from './components/cards/stats.js';
 import ShareCard from './components/cards/ShareCard.jsx';
 import Connections from './components/cards/Connections.jsx';
 import LuckCard from './components/cards/LuckCard.jsx';
@@ -509,7 +510,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.37'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.38'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2268,7 +2269,7 @@ function HashrateTrend({ history, current }) {
 // iter27b: when `onRangeChange` is provided, the leftmost label in each row
 // becomes a clickable button that switches the parent chart's time window.
 // The currently-active range gets highlighted (amber border + amber text).
-function HashrateAverages({ averages, current, peak, range, onRangeChange , tt = (x) => x, grow = 0 }) {
+function HashrateAverages({ averages, current, peak, range, onRangeChange , tt = (x) => x, grow = 0, usual = 0 }) {
   if (!averages) return null;
   const rows = [
     { key: 'hr1m',  label: '1M',  rangeKey: '1m'  },
@@ -2281,9 +2282,9 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange , tt =
   ];
   // Normalize bars against the largest of: peak, current, and any avg —
   // keeps every bar < 100% width so values never get clipped on the right.
+  // 3.9.38: but a rental's day and week no longer leave the rest empty (barScale).
   const vals = rows.map(r => averages[r.key] || 0);
-  const maxAvg = Math.max(0, ...vals);
-  const denom  = Math.max(maxAvg, peak || 0, current || 0) || 1;
+  const bar = barScale(vals, { usual, refs: [peak || 0, current || 0] });
   const anyData = vals.some(v => v > 0);
   if (!anyData) return null;
   const interactive = typeof onRangeChange === 'function';
@@ -2316,7 +2317,7 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange , tt =
       <div style={{display:'flex', flexDirection:'column', gap:'0.32rem', ...(grow ? { flex: '1 0 auto', justifyContent: 'space-between' } : null)}}>
         {rows.map(r => {
           const v = averages[r.key] || 0;
-          const pct = denom > 0 ? Math.min(100, (v / denom) * 100) : 0;
+          const { pct, over } = bar(v);
           const formatted = fmtHr(v);
           const isActive = interactive && range === r.rangeKey;
           // Label cell — button when interactive, span otherwise. Box size
@@ -2364,7 +2365,7 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange , tt =
                 overflow:'hidden',
                 minWidth:0,
               }}>
-                <div style={{
+                <div className={over ? 'ls-over' : undefined} data-avg={r.label} style={{
                   width:`${pct}%`,
                   height:'100%',
                   background: isActive
@@ -2801,6 +2802,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   // iter27b: range now controlled by clicking labels inside the
   // HashrateAverages strip below the chart. Default = 1h.
   const [range, setRange] = useState('1h');
+  const usual = useMemo(() => usualHr(week), [Math.floor(((week && week.length && week[week.length - 1].ts) || 0) / 6e5)]);      // looked at again every ten minutes
 
   // 3.9.22 (Cash): the card fits its carousel slot without scrolling (Gavin:
   // "Can we shrink everything on the card just enough to make it all fit?").
@@ -2962,7 +2964,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
        </div>
       </div>
       {!compact && averages && (
-        <HashrateAverages averages={averages} current={current} peak={peak} range={range} onRangeChange={setRange} tt={tt} grow={fills && !stands ? 0.7 : 0}/>
+        <HashrateAverages averages={averages} current={current} peak={peak} range={range} onRangeChange={setRange} tt={tt} grow={fills && !stands ? 0.7 : 0} usual={usual}/>
       )}
     </>
   );

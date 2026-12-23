@@ -78,6 +78,39 @@ test('how steady: 100 without a change, never under 0', () => {
   assert.equal(S.steadiness([{ hr: 1 }]), null); assert.equal(S.steadiness(null), null);
 });
 
+// Gavin, Dec 23, on 6.51 TH/s: 24H 694 TH/s and 7D 777 TH/s after a rental, and every other
+// bar empty
+test('after a rental the averages of the miners at home still have their bars, and the rental runs off the scale', () => {
+  const T = 1e12, his = [5.49, 4.84, 4.68, 5.42, 5.39, 694, 777].map((v) => v * T), week = Array.from({ length: 10080 }, (_, i) => ({ ts: i * 60e3, hr: (i % 1440 > 1300 && i > 7000 ? 22000 : 5 + (i % 7) / 10) * T }));
+  const usual = S.usualHr(week);
+  assert.ok(usual > 5 * T && usual < 5.7 * T, `usual ${usual}`);
+  const b = his.map(S.barScale(his, { usual, refs: [6.51 * T, 6.87 * T] }));
+  b.slice(0, 5).forEach((x, i) => assert.ok(!x.over && x.pct > 44 && x.pct <= 68, `${i}: ${x.pct}`));
+  assert.ok(b[0].pct > b[1].pct && b[1].pct > b[2].pct, 'to scale among themselves');
+  assert.deepEqual(b.slice(5).map((x) => [x.pct, x.over, x.says]), [[100, true, '126×'], [100, true, '142×']]);
+  assert.deepEqual(b.slice(0, 3).map((x) => x.says), ['100%', '88%', '85%']);
+  // while it runs, everything is measured by it
+  const renting = [22000, 21900, 22100, 21000, 7000, 1800, 250].map((v) => v * T), r = renting.map(S.barScale(renting, { usual }));
+  assert.ok(r.every((x) => !x.over) && r[2].pct === 100 && r[6].pct === 2.5 && Math.abs(r[4].pct - 31.7) < 0.1);
+  // an ordinary week: as it always was, a part of the largest
+  const plain = [245, 245, 244, 243, 242, 240, 239].map((v) => v * T), p = plain.map(S.barScale(plain, { usual: 243 * T, refs: [244 * T, 254 * T] }));
+  assert.ok(p.every((x, i) => !x.over && Math.abs(x.pct - (plain[i] / (254 * T)) * 100) < 1e-9));
+  // the miners just went off: that is not a rental, and the bars show it
+  const off = [0, 0.1, 0.2, 5, 5.4, 5.4, 5.5].map((v) => v * T), o = off.map(S.barScale(off, { usual }));
+  assert.ok(o.every((x) => !x.over) && o[0].pct === 0 && o[1].pct === 2.5 && o[6].pct === 100);
+  const part = [9, 9, 9, 120, 134, 134, 134].map((v) => v * T); assert.ok(part.map(S.barScale(part, { usual: 134 * T })).every((x) => !x.over));
+  // nothing known of the week, or nothing at all
+  assert.ok(his.map(S.barScale(his)).every((x) => !x.over)); assert.equal(S.usualHr([{ hr: 5 }]), 0); assert.equal(S.usualHr(null), 0);
+  assert.deepEqual(S.barScale([0, 0])(0), { pct: 0, over: false, says: '0%' });
+});
+
+test('nor does a rental make them unsteady', () => {
+  const T = 1e12, day = Array.from({ length: 1440 }, (_, i) => ({ ts: i * 60e3, hr: (i > 200 && i < 400 ? 22000 : 5 + (i % 2) / 5) * T }));
+  assert.equal(S.steadiness(day).pct, 0);
+  const s = S.steadiness(day, 5.1 * T); assert.ok(s.pct > 97 && s.sd < 0.2 * T);
+  assert.ok(S.steadiness(day.slice(201, 400), 5.1 * T).mean > 21000 * T, 'nothing but the rental: then that');
+});
+
 test('shares: a day in bars of shares a minute, with nothing where nothing was kept', () => {
   const h = Array.from({ length: 720 }, (_, k) => ({ ts: NOW - k * MIN, sps: 0.5 })), b = S.shareBars(h, 72, NOW);
   assert.equal(b.length, 72); near(b[71], 30); near(b[36], 30); assert.equal(b[10], null);

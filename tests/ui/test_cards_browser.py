@@ -354,6 +354,25 @@ def main():
             check(f'{look}: its centerpiece stands under them', got['line'] and got['chart'] >= 95 and bool(got['piece']) and got['piece'][0] >= 80 and got['piece'][1] and got['piece'][2], got)
             pg.context.close()
 
+        # Gavin's own numbers after a rental: every bar but the last two was empty
+        print('[11b] the averages after a rental')
+        after = state('btc')
+        weeks = [{'ts': int(time.time() * 1000) - (2016 - i) * 300000, 'hr': (22e15 if 1500 < i < 1540 or 1800 < i < 1830 else 5.2e12 + (i % 9) * 6e10)} for i in range(2016)]
+        his = {'hr1m': 5.49e12, 'hr5m': 4.84e12, 'hr15m': 4.68e12, 'hr1h': 5.42e12, 'hr6h': 5.39e12, 'hr24h': 694e12, 'hr1d': 694e12, 'hr7d': 777e12}
+        after['hashrate'] = {'current': 6.51e12, 'peak': 6.87e12, 'week': weeks, 'history': weeks[-288:], 'averages': his}
+        after['pool'] = {**after.get('pool', {}), 'hashrateWindows': his, 'hashrateWindowPct': {k: v / 7.77e12 for k, v in his.items()}}
+        pg = visit('btc', after, (430, 932))
+        bars = pg.evaluate("() => [...document.querySelectorAll('[data-avg]')].map((e) => [e.dataset.avg, Math.round(100 * e.getBoundingClientRect().width / e.parentElement.clientWidth), e.classList.contains('ls-over')])")
+        check('Firepower: the miners at home have their bars', len(bars) == 7 and all(45 <= b[1] <= 68 and not b[2] for b in bars[:5]), bars)
+        check('  and the day and the week run off the scale, drawn broken', all(b[1] >= 99 and b[2] for b in bars[5:]), bars)
+        pg.evaluate(at, 'hashweek')
+        pg.wait_for_timeout(800)
+        rows = pg.evaluate("() => [...document.querySelectorAll('.lc-avg .lc-row')].map((r) => { const i = r.querySelector('.lc-bar i'); return [Math.round(100 * i.getBoundingClientRect().width / i.parentElement.clientWidth), i.classList.contains('ls-over'), r.querySelector('.lc-pct').textContent]; })")
+        check('Hashrate, 7 days: the same, and how many times', [r[2] for r in rows] == ['100%', '88%', '85%', '99%', '98%', '126×', '142×'] and [r[1] for r in rows] == [False] * 5 + [True] * 2 and all(55 <= r[0] <= 68 for r in rows[:5]), rows)
+        steady = pg.locator('[data-lc="hashweek"] .lc-hr').inner_text()
+        check('  and they are as steady as they were', float(re.search(r'([\d.]+)%', steady).group(1)) > 90, steady)
+        pg.context.close()
+
         # "Can we make the globe bigger? so it fits just inside the screen space without
         # clipping/cutting?" (Gavin, Dec 23)
         print('[12] Pulse on a phone: as wide as the card, and every word in its place')
