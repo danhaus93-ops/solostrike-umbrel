@@ -9,9 +9,16 @@
 // circle is full the next one opens on a wider floor below it, so the network becomes
 // a tower with your coil at the top, and each floor's coils stay in sight.
 //
+// "It will move off screen and unable to re center using finger/s." So it turns on its
+// axis like the globe does, and never leaves the middle of the card: a finger drags
+// what is under it round the tower, and up and down it when close; two fingers zoom
+// where they are; zoomed out again, the whole of it is back in the middle.
+//
+// "Why cant the lights be there for upto 100+ pools? It has zoom." Every pool has its
+// bulbs: points of light on a big tower, and bulbs again when you come closer.
+//
 // Drawn on a 2D canvas, with the same methods as constellation-cube.js, so the Pulse
-// card and its simulator use either one (App.jsx, meshRenderer). Dragging turns the
-// deck; the coils stay upright.
+// card and its simulator use either one (App.jsx, meshRenderer). The coils stay upright.
 import { IS_CASH } from '../../coin.js';
 import { calm } from './calm.js';
 import { SPARK, rng, jag, strike as bolt, glow as shine } from './spark.js';
@@ -58,6 +65,51 @@ const bulbOff = () => {
   c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height * 0.72);
   return (offBulb = cv);
 };
+// a bulb at rest with its glow, as one picture, and the point of light it is from afar:
+// hundreds of them cost as many stamps, not as many gradients
+const REST = { m: 0.75, w: 60, h: 114 };                                    // margin round it, in bulb heights; the bulb's own size in it
+let restBulb = null, dot = null;
+const bulbAtRest = () => {
+  const off = bulbOff();
+  if (restBulb || !off) return restBulb;
+  const cv = document.createElement('canvas'), m = REST.m * REST.h, c = cv.getContext('2d'), x = m + REST.w / 2, y = m + REST.h * BULB.glass;
+  cv.width = Math.round(REST.w + 2 * m); cv.height = Math.round(REST.h + 2 * m);
+  c.drawImage(off, m, m, REST.w, REST.h);
+  c.globalCompositeOperation = 'lighter';
+  shine(c, x, y + REST.h * 0.05, REST.h * 0.32, METAL.lamp, 0.62); shine(c, x, y, REST.h * 0.7, METAL.lamp, 0.16);
+  return (restBulb = cv);
+};
+// a coil's seat: its brass plate with the shadow under it and the dark of the coil on it
+let seat = null;
+const plateSeat = () => {
+  const im = picture('plate');
+  if (seat || !im) return seat;
+  const cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = 214; c.translate(107, 107);
+  c.fillStyle = 'rgba(0,0,0,.42)'; c.beginPath(); c.arc(0, 84 * 0.14, 84 * 1.08, 0, Math.PI * 2); c.fill();
+  c.drawImage(im, -107, -107, 214, 214);
+  const g = c.createRadialGradient(0, 0, 84 * 0.35, 0, 0, 84 * 0.98); g.addColorStop(0, 'rgba(0,0,0,.72)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 84, 0, Math.PI * 2); c.fill();
+  return (seat = cv);
+};
+// a picture at half, a quarter, an eighth of its size, whichever is just big enough for
+// px pixels of height: small things are quick to draw, and smooth
+const halves = new Map();
+const sized = (im, px) => {
+  let list = halves.get(im), k = 0, h = im.naturalHeight || im.height;
+  if (!list) halves.set(im, (list = [im]));
+  while (h / 2 >= px && k < 4) {
+    k++; h /= 2;
+    if (!list[k]) { const a = list[k - 1], cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round((a.naturalWidth || a.width) / 2)); cv.height = Math.max(1, Math.round((a.naturalHeight || a.height) / 2)); const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(a, 0, 0, cv.width, cv.height); list[k] = cv; }
+  }
+  return list[k];
+};
+const lightDot = () => {
+  if (dot) return dot;
+  dot = document.createElement('canvas'); dot.width = dot.height = 24;
+  const c = dot.getContext('2d'), g = c.createRadialGradient(12, 12, 0, 12, 12, 12);
+  g.addColorStop(0, 'rgba(255,250,232,.95)'); g.addColorStop(0.22, `rgba(${METAL.lamp},.85)`); g.addColorStop(0.5, `rgba(${METAL.lamp},.26)`); g.addColorStop(1, `rgba(${METAL.lamp},0)`);
+  c.fillStyle = g; c.fillRect(0, 0, 24, 24);
+  return dot;
+};
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -99,13 +151,15 @@ export function createCoilDeck(canvas) {
   ready();
   const quiet = calm();
   const PITCH = 0.43;                       // how far down the deck is seen from (radians)
-  let W = 0, H = 0, sig = '', gone = false;
-  let yaw = 0, pitch = PITCH, zoom = 1, panX = 0, panY = 0, fly = null;
-  let pools = [], floors = [], U = 60, ox = 0, oy = 0, rim = 1, tall = 0;
+  const TILT = [0.24, 0.95];
+  let W = 0, H = 0, D = 1, sig = '', gone = false, past = 0, stir = -1e9, slow = false;      // D: how many pixels one of the page's is drawn with
+  let yaw = 0, pitch = PITCH, zoom = 1, panY = 0, fly = null, spin = 0;
+  let pools = [], floors = [], radii = [0], U = 60, oy = 0, rim = 1, tall = 0;
   let bolts = [], runs = [], shown = [], seen = [], nextCorona = 0, corona = [], rest = null, restKey = '', resting = false;
 
   function lay(counts) {
-    const n = counts.length, P = places(n), many = n > 60, few = P.floors <= 1, K = P.floors;
+    const n = counts.length, P = places(n), few = P.floors <= 1, K = P.floors;
+    radii = P.radii;
     // how high a floor is: as much as the card has room for, its coils in full if it can
     rim = P.radii[K - 1] + (n > 1 ? 0.62 : 0.95);
     const s = Math.sin(PITCH), u = (W * 0.474) / rim, room = (H * 0.9) / Math.max(1, u) - rim * s - 0.12 - 1.5;
@@ -113,7 +167,7 @@ export function createCoilDeck(canvas) {
     floors = P.radii.map((r, i) => ({ f: i + 1, R: i === K - 1 ? rim : r + 0.55, y: (K - 1 - i) * tall }));
     const taps = P.list.filter((p) => !p.own && p.f === 1).map((p) => p.a);
     pools = P.list.map((p, i) => {
-      const r = rng(i + 7), hall = Math.max(0, counts[i] | 0), most = many ? 0 : p.own ? (few ? 14 : 8) : few ? 5 : 3, m = Math.min(hall, most), bulbs = [];
+      const r = rng(i + 7), hall = Math.max(0, counts[i] | 0), most = p.own ? (few ? 14 : 8) : few ? 5 : 3, m = Math.min(hall, most), bulbs = [];
       if (p.own) {
         // yours fill the gaps between the pipes, evenly
         const slots = [], g = taps.length, wide = 0.66;
@@ -134,11 +188,12 @@ export function createCoilDeck(canvas) {
     const s = Math.sin(PITCH), c = Math.cos(PITCH), r1 = floors.length ? Math.max(0, floors[0].R - 0.55) : 0;
     const top = floors.length > 1 ? tall * (floors.length - 1) * c + 1.5 : Math.max(1.68, r1 * s + 1.1), bottom = rim * s + 0.12;
     U = Math.min((W * 0.474) / rim, (H * 0.93) / (top + bottom));
-    ox = W / 2; oy = (H + (top - bottom) * U) / 2;
+    oy = (H + (top - bottom) * U) / 2;
+    keep();
   }
   // a point of the deck on the screen; z: how near it is
   const cs = { c: 1, s: 0, p: Math.sin(PITCH), h: Math.cos(PITCH), up: 1 };
-  const at = (x, z, y = 0) => { const X = x * cs.c - z * cs.s, Z = x * cs.s + z * cs.c; return { x: W / 2 + (ox + X * U - W / 2) * zoom + panX, y: H / 2 + (oy + (Z * cs.p - y * cs.h) * U - H / 2) * zoom + panY, z: Z }; };
+  const at = (x, z, y = 0) => { const X = x * cs.c - z * cs.s, Z = x * cs.s + z * cs.c; return { x: W / 2 + X * U * zoom, y: H / 2 + (oy + (Z * cs.p - y * cs.h) * U - H / 2) * zoom + panY, z: Z }; };
   const unit = () => U * zoom;
   // draw something that lies on the deck
   const flat = (x, z, y, turn, fn) => { const p = at(x, z, y); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, cs.p); ctx.rotate(yaw + turn); fn(unit()); ctx.restore(); };
@@ -146,6 +201,81 @@ export function createCoilDeck(canvas) {
   const box = (p) => { const k = p.own ? COIL.own : COIL.other, f = at(p.x, p.z, p.y), h = p.h * unit() * near(f.z) * cs.up, w = (h / cs.up) * (k.w / k.h); return { x: f.x - w / 2, y: f.y - h * k.foot, w, h, z: f.z, top: { x: f.x, y: f.y - h * (k.foot - k.top) }, foot: f }; };
 
   const strike = (pts, k, w) => bolt(ctx, pts, k, w), glow = (x, y, r, rgb, a) => shine(ctx, x, y, r, rgb, a);
+  const away = (x, y, w, h) => x > W || y > H || x + w < 0 || y + h < 0;      // off the card: not drawn
+
+  // ── moving it ──────────────────────────────────────────────────────────
+  // Up and down it goes from its top coil to its lowest, no further, and only as far as
+  // it is zoomed in: the whole tower on the card is always in the middle.
+  function keep() {
+    const s = Math.sin(pitch), c = Math.cos(pitch), r1 = floors.length > 1 || pools.length > 1 ? radii[0] : 0, last = radii[radii.length - 1];
+    const top = Math.min(-(floors[0] ? floors[0].y : 0) * c - 0.6, -(floors[0] ? floors[0].y : 0) * c - r1 * s - 0.42), low = last * s - 0.42;
+    const k = clamp((zoom - 1) / 0.5, 0, 1), w = k * k * (3 - 2 * k), y = (v) => (oy + v * U - H / 2) * zoom;
+    panY = clamp(panY, Math.min(0, -y(low)) * w, Math.max(0, -y(top)) * w);
+  }
+  const most = () => clamp((H * 1.25) / Math.max(1, 1.1 * U), 4, 60);         // a coil a little higher than the card
+  const reach = (y) => {
+    // how far from the axis what is under a finger stands: the floor whose front is nearest to it
+    let R = 1, least = Infinity;
+    floors.forEach((F, i) => { const d = Math.abs(at(0, 0, F.y).y + (radii[i] * Math.sin(pitch) - 0.42) * U * zoom - y); if (d < least) { least = d; R = Math.max(1, radii[i]); } });
+    return Math.max(56, R * U * zoom);
+  };
+  // the front of the tower goes where the finger goes; up and down: along it when close, else it tilts
+  function drag(dx, dy, y = H / 2) {
+    const R = reach(y);
+    stir = performance.now(); yaw -= dx / R;
+    if (zoom > 1.12) panY += dy; else pitch = clamp(pitch + dy / Math.max(80, R * Math.cos(pitch)), TILT[0], TILT[1]);
+    keep();
+  }
+  // closer to, or away from, what is at x, y: that stays where it is
+  function zoomAt(f, x = W / 2, y = H / 2) {
+    const was = zoom, R = reach(y);
+    stir = performance.now(); zoom = clamp(zoom * (f > 0 ? f : 1), 0.7, most());
+    const g = zoom / was, d = x - W / 2;
+    if (Math.abs(d) < R) yaw += Math.asin(d / R) - Math.asin(clamp(d / (R * g), -1, 1));
+    panY = (y - H / 2) * (1 - g) + panY * g;
+    keep();
+  }
+  const whole = () => ({ yaw, pitch: PITCH, zoom: 1, panY: 0 });
+  // up to a coil: it comes round to the front, until it is most of the card's height
+  const near2 = (a, b) => b + Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const facing = (p) => { const z = clamp((H * 0.72) / Math.max(1, p.h * U), 1.5, most()), y = oy + ((p.own ? 0 : p.r) * Math.sin(PITCH) - p.y * Math.cos(PITCH) - p.h * 0.425) * U; return { yaw: p.own ? yaw : near2(Math.PI / 2 - p.a, yaw), pitch: PITCH, zoom: z, panY: -(y - H / 2) * z }; };
+  const go = (to) => { spin = 0; fly = { to, from: { yaw, pitch, zoom, panY }, t: performance.now() }; };
+
+  // Fingers (and the mouse), for the card and its simulator: 'down', 'move', 'up' with the
+  // pointer event. Returns 'tap' or 'tap2' when that was one.
+  const down = new Map();
+  let hand = null, touch = null, tapped = null;
+  const middle = () => { const [a, b] = [...down.values()]; return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) } : { x: a.x, y: a.y, d: 0 }; };
+  function finger(kind, e) {
+    const r = canvas.getBoundingClientRect(), now = performance.now(), q = { x: ((e.clientX - r.left) * W) / (r.width || 1), y: ((e.clientY - r.top) * H) / (r.height || 1) };
+    if (kind === 'down') {
+      fly = null; spin = 0;
+      if (!down.size) touch = { x: q.x, y: q.y, t: now, far: 0, v: 0, at: now };
+      down.set(e.pointerId, q); hand = middle();
+      if (down.size > 1) touch.far = 99;
+      return null;
+    }
+    if (!down.has(e.pointerId)) return null;
+    if (kind === 'move') {
+      down.set(e.pointerId, q);
+      const m = middle(), dx = m.x - hand.x, dy = m.y - hand.y;
+      if (m.d && hand.d) zoomAt(m.d / hand.d, m.x, m.y);
+      const before = yaw; drag(dx, dy, m.y);
+      touch.far = Math.max(touch.far, Math.hypot(q.x - touch.x, q.y - touch.y));
+      const ms = Math.max(4, now - touch.at); touch.v = touch.v * 0.6 + (m.d ? 0 : ((yaw - before) / ms) * 0.4); touch.at = now;
+      hand = m; return null;
+    }
+    down.delete(e.pointerId);
+    if (down.size) { hand = middle(); touch.v = 0; return null; }               // the finger that stays goes on from where it is
+    if (zoom < 1) { go({ yaw, pitch, zoom: 1, panY: 0 }); return null; }       // smaller than whole it springs back
+    if (kind === 'up' && touch.far < 8 && now - touch.t < 450) {
+      const twice = tapped && now - tapped.t < 340 && Math.hypot(q.x - tapped.x, q.y - tapped.y) < 34;
+      tapped = twice ? null : { ...q, t: now };
+      return twice ? 'tap2' : 'tap';
+    }
+    if (kind === 'up' && !quiet && now - touch.at < 60) spin = clamp(touch.v, -0.006, 0.006);      // it runs on a little
+    return null;
+  }
 
   // a share: its bulb lights, a spark runs to the coil, and the coil strikes another
   function share(i, bulb, t) {
@@ -162,6 +292,7 @@ export function createCoilDeck(canvas) {
 
   function floor(F) {
     const c = at(0, 0, F.y), R = F.R * unit(), last = F.f === floors.length, T = last ? Math.max(4, 0.1 * unit()) : tall * unit() * cs.h, gear = picture('gear');
+    if (away(c.x - R * 1.2, c.y - R * 1.2 * cs.p, R * 2.4, R * 2.4 * cs.p + T * 2)) return;
     ctx.save(); ctx.translate(c.x, c.y + T * (last ? 1.9 : 1)); ctx.scale(1, cs.p); const sh = ctx.createRadialGradient(0, 0, R * 0.7, 0, 0, R * 1.16); sh.addColorStop(0, 'rgba(0,0,0,.62)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, R * 1.16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     const r = R * 0.985, wall = (y0, y1, cols) => { const g = ctx.createLinearGradient(c.x - r, 0, c.x + r, 0); cols.forEach(([q, col]) => g.addColorStop(q, col)); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(c.x, c.y + y1, r, r * cs.p, 0, 0, Math.PI); ctx.lineTo(c.x - r, c.y + y0); ctx.ellipse(c.x, c.y + y0, r, r * cs.p, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill(); };
     if (last) wall(0, T, METAL.brass);
@@ -180,11 +311,13 @@ export function createCoilDeck(canvas) {
     }
     flat(0, 0, F.y, 0, () => {
       const g = ctx.createRadialGradient(-R * 0.2, -R * 0.3, 0, 0, 0, R); g.addColorStop(0, METAL.plate2); g.addColorStop(1, METAL.plate); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 0.98, 0, Math.PI * 2); ctx.fill();
-      if (gear) { ctx.drawImage(gear, -R * 1.02, -R * 1.02, R * 2.04, R * 2.04); ctx.fillStyle = METAL.dim; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill(); }
+      if (gear) { ctx.drawImage(sized(gear, R * 2.04 * D), -R * 1.02, -R * 1.02, R * 2.04, R * 2.04); ctx.fillStyle = METAL.dim; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill(); }
     });
   }
   // a copper pipe on the floor: from your coil to the first circle's, from the wall above to the others'
   function pipe(p) {
+    const f = at(p.x, p.z, p.y);
+    if (away(f.x - 1.2 * unit(), f.y - 1.2 * unit(), 2.4 * unit(), 2.4 * unit())) return;
     const u = unit(), w = Math.max(1.2, 0.082 * u), s = (p.f === 1 ? 0.5 : floors[p.f - 2].R - 0.02) * u, t = (p.r - 0.34) * u, arm = picture('arm');
     if (t <= s) return;
     flat(0, 0, p.y, p.a, () => {
@@ -193,7 +326,21 @@ export function createCoilDeck(canvas) {
     });
   }
   function bulb(p, b, t) {
-    const f = at(b.x, b.z, b.y), h = b.h * unit() * near(f.z) * (0.4 + 0.6 * cs.up), w = h * (BULB.w / BULB.h), im = picture('bulb'), off = bulbOff(), on = resting ? 0 : clamp(1 - (t - b.lit) / 1100, 0, 1), gx = f.x, gy = f.y - h * (BULB.foot - BULB.glass);
+    const f = at(b.x, b.z, b.y), h = b.h * unit() * near(f.z) * (0.4 + 0.6 * cs.up), w = h * (BULB.w / BULB.h), on = resting ? 0 : clamp(1 - (t - b.lit) / 1100, 0, 1), gx = f.x, gy = f.y - h * (BULB.foot - BULB.glass);
+    if (away(gx - h, gy - h, 2 * h, 2.4 * h)) return;
+    if (resting) {
+      // at rest: a stamp. From afar a point of light, which fades into the bulb as you come closer
+      const r = h > 6 ? bulbAtRest() : null, afar = r ? clamp((30 - h) / 23, 0, 1) : 1, q = Math.max(1.5, h * 0.62);
+      if (r) { const k = h / REST.h, m = REST.m * REST.h; ctx.drawImage(sized(r, r.height * k * D), f.x - (m + REST.w / 2) * k, f.y - (m + REST.h * BULB.foot) * k, r.width * k, r.height * k); }
+      if (afar > 0) { ctx.globalAlpha = afar; ctx.drawImage(lightDot(), gx - q, gy - q, 2 * q, 2 * q); ctx.globalAlpha = 1; }
+      return;
+    }
+    if (on > 0 && pools.length > 9 && (h < 7 || behind(p, f, h))) {
+      // it lights up over a picture that is already there: only its light, where the coil hides the bulb or it is a speck
+      ctx.globalCompositeOperation = 'lighter'; glow(gx, gy, Math.max(3.4, h * (0.7 + 0.5 * on)), METAL.lamp, 0.95 * on); if (h < 7) glow(gx, gy, Math.max(1.5, h * 0.4), '255,250,235', on); ctx.globalCompositeOperation = 'source-over';
+      return;
+    }
+    const im = picture('bulb'), off = bulbOff();
     if (im) {
       if (on < 1) ctx.drawImage(off || im, f.x - w / 2, f.y - h * BULB.foot, w, h);
       if (on > 0) { ctx.globalAlpha = Math.sqrt(on); ctx.drawImage(im, f.x - w / 2, f.y - h * BULB.foot, w, h); ctx.globalAlpha = 1; }
@@ -204,9 +351,12 @@ export function createCoilDeck(canvas) {
     if (on > 0) { const e = on * on; glow(gx, gy, h * (0.62 + 0.55 * e), METAL.lamp, 0.95 * e); glow(gx, gy, h * 0.34, '255,250,235', e); }
     ctx.globalCompositeOperation = 'source-over';
   }
+  const behind = (p, f, h) => { const c = at(p.x, p.z, p.y); return f.z < c.z && Math.abs(f.x - c.x) < 0.24 * unit() + h * 0.2; };
   function coil(p, t) {
-    const B = box(p), im = picture(p.own ? 'coil' : 'coil2'), hot = resting ? 0 : clamp(1 - (t - p.hot) / 420, 0, 1);
-    if (im) ctx.drawImage(im, B.x, B.y, B.w, B.h);
+    const B = box(p);
+    if (away(B.x - B.w * 0.3, B.y - B.w * 0.6, B.w * 1.6, B.h + B.w)) return;
+    const im = picture(p.own ? 'coil' : 'coil2'), hot = resting ? 0 : clamp(1 - (t - p.hot) / 420, 0, 1);
+    if (im) ctx.drawImage(sized(im, B.h * D), B.x, B.y, B.w, B.h);
     else { ctx.fillStyle = METAL.pipe; ctx.fillRect(B.foot.x - B.w * 0.12, B.top.y, B.w * 0.24, B.h * 0.7); }
     if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; glow(B.top.x, B.top.y, B.w * (0.75 + 0.3 * hot), SPARK.far, 0.55 * hot); ctx.globalCompositeOperation = 'source-over'; }
   }
@@ -217,20 +367,16 @@ export function createCoilDeck(canvas) {
     const wantW = Math.floor(W * dpr), wantH = Math.floor(H * dpr);
     if (canvas.width !== wantW) canvas.width = wantW;
     if (canvas.height !== wantH) canvas.height = wantH;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); D = dpr;
     const key = W + 'x' + H + '|' + poolWorkers.join();
     if (key !== sig) { sig = key; lay(poolWorkers); fit(); }
-    const t = performance.now();
+    const t = performance.now(), dt = Math.min(50, t - past); past = t;
+    if (fly || spin) stir = t;
     if (fly) {
-      const k = clamp((t - fly.t) / 800, 0, 1), e = ease(k), p = pools[fly.i];
-      if (!p) fly = null;
-      else {
-        const z = fly.zoom, save = [zoom, panX, panY]; zoom = 1; panX = panY = 0; cs.c = Math.cos(yaw); cs.s = Math.sin(yaw); const B = box(p); [zoom, panX, panY] = save;
-        const px = -(B.x + B.w / 2 - W / 2) * z, py = -(B.y + B.h / 2 - H / 2) * z;
-        zoom = fly.z0 + (z - fly.z0) * e; panX = fly.x0 + (px - fly.x0) * e; panY = fly.y0 + (py - fly.y0) * e;
-        if (k >= 1) fly = null;
-      }
-    }
+      const k = clamp((t - fly.t) / 800, 0, 1), e = quiet ? 1 : ease(k), v = (n) => fly.from[n] + (fly.to[n] - fly.from[n]) * e;
+      yaw = v('yaw'); pitch = v('pitch'); zoom = fly.from.zoom * Math.pow(fly.to.zoom / fly.from.zoom, e); panY = v('panY');
+      if (k >= 1 || quiet) { fly = null; keep(); }
+    } else if (spin && !down.size) { yaw += spin * dt; spin *= Math.exp(-dt / 260); if (Math.abs(spin) < 2e-5) spin = 0; }
     cs.c = Math.cos(yaw); cs.s = Math.sin(yaw); cs.p = Math.sin(pitch); cs.h = Math.cos(pitch); cs.up = Math.cos(pitch) / Math.cos(PITCH);
 
     for (const e of flashStrikerEvents || []) if (e && typeof e.poolIdx === 'number') share(e.poolIdx, e.strikerIdx | 0, t);
@@ -239,17 +385,16 @@ export function createCoilDeck(canvas) {
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, W, H);
     ctx.imageSmoothingQuality = 'high';
-    const u = unit(), plate = picture('plate');
+    const u = unit(), seat = plateSeat(), lamps = u > 7.5;
+    const off = (p) => { const f = at(p.x, p.z, p.y); return away(f.x - u, f.y - u, 2 * u, 2 * u); };
     // what lies on a floor: its pipes, the bulbs' wires, the plates, the light of the last strike, the sparks
     const lie = (ps) => {
       for (const p of ps) if (!p.own) pipe(p);
-      if (u > 20) for (const p of ps) for (const b of p.bulbs) { const A = at(b.x, b.z, b.y), B = at(p.x, p.z, p.y), m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = Math.max(1, 0.026 * u); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(m.x, m.y + 0.03 * u, B.x, B.y); ctx.stroke(); ctx.strokeStyle = METAL.pipe; ctx.lineWidth = Math.max(0.5, 0.012 * u); ctx.stroke(); }
-      for (const p of ps) flat(p.x, p.z, p.y, p.own ? 0 : p.a, () => {
+      if (u > 20) for (const p of ps) if (!off(p)) for (const b of p.bulbs) { const A = at(b.x, b.z, b.y), B = at(p.x, p.z, p.y), m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = Math.max(1, 0.026 * u); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(m.x, m.y + 0.03 * u, B.x, B.y); ctx.stroke(); ctx.strokeStyle = METAL.pipe; ctx.lineWidth = Math.max(0.5, 0.012 * u); ctx.stroke(); }
+      for (const p of ps) if (!off(p)) flat(p.x, p.z, p.y, p.own ? 0 : p.a, () => {
         const R = (p.own ? 0.56 : 0.375) * u, k = R / 84;
-        ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.beginPath(); ctx.arc(0, R * 0.14, R * 1.08, 0, Math.PI * 2); ctx.fill();
-        if (u < 16) return;
-        if (plate) ctx.drawImage(plate, -107 * k, -107 * k, 214 * k, 214 * k);
-        const g = ctx.createRadialGradient(0, 0, R * 0.35, 0, 0, R * 0.98); g.addColorStop(0, 'rgba(0,0,0,.72)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+        if (seat) ctx.drawImage(sized(seat, 214 * k * D), -107 * k, -107 * k, 214 * k, 214 * k);
+        else { ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.beginPath(); ctx.arc(0, R * 0.14, R * 1.08, 0, Math.PI * 2); ctx.fill(); }
       });
       ctx.globalCompositeOperation = 'lighter';
       for (const p of ps) { const hot = resting ? 0 : clamp(1 - (t - p.hot) / 420, 0, 1); if (hot > 0) { const f = at(p.x, p.z, p.y); ctx.save(); ctx.translate(f.x, f.y); ctx.scale(1, cs.p); glow(0, 0, 1.25 * u, SPARK.far, 0.34 * hot); ctx.restore(); } }
@@ -260,7 +405,7 @@ export function createCoilDeck(canvas) {
     // what stands on it, from the back to the front; front: this side of the tower
     const stand = (ps, front) => {
       const q = [];
-      for (const p of ps) { const z = at(p.x, p.z).z; if ((z >= 0) === front || front == null) { q.push([z, () => coil(p, t)]); if (u > 20) for (const b of p.bulbs) q.push([at(b.x, b.z).z, () => bulb(p, b, t)]); } }
+      for (const p of ps) { const z = at(p.x, p.z).z; if ((z >= 0) === front || front == null) { q.push([z, () => coil(p, t)]); if (lamps) for (const b of p.bulbs) q.push([at(b.x, b.z).z, () => bulb(p, b, t)]); } }
       q.sort((a, b) => a[0] - b[0]).forEach((x) => x[1]());
     };
     const all = () => {
@@ -277,17 +422,19 @@ export function createCoilDeck(canvas) {
     };
     if (pools.length <= 9) { place(); all(); }
     else {
-      // many: what stands still is drawn once, and again only when the deck turns
-      const key = [sig, yaw, pitch, zoom, panX, panY, dpr, ready()].join();
+      // many: what stands still is drawn once, and again only when it moves; while it
+      // moves, with fewer pixels where that takes too long, and sharp again when it stops
+      const moving = t - stir < 140, q = moving && slow ? Math.min(dpr, 1.25) : dpr, key = [sig, yaw, pitch, zoom, panY, q, moving, ready()].join();
       if (key !== restKey || !rest) {
-        restKey = key; rest = rest || document.createElement('canvas'); rest.width = wantW; rest.height = wantH;
-        const c = rest.getContext('2d');
-        if (c) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingQuality = 'high'; ctx = c; resting = true; place(); all(); resting = false; ctx = main; }
+        restKey = key; rest = rest || document.createElement('canvas'); rest.width = Math.floor(W * q); rest.height = Math.floor(H * q);
+        const c = rest.getContext('2d'), from = performance.now();
+        if (c) { c.setTransform(q, 0, 0, q, 0, 0); c.imageSmoothingQuality = moving ? 'low' : 'high'; ctx = c; D = q; resting = true; place(); all(); resting = false; ctx = main; D = dpr; }
+        if (moving && performance.now() - from > 9) slow = true;
       }
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(rest, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(rest, 0, 0, wantW, wantH); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       for (const i of seen) {
         const p = pools[i], hot = clamp(1 - (t - p.hot) / 420, 0, 1), B = shown[i];
-        if (u > 20 && (B.z >= 0 || p.f === 1)) for (const b of p.bulbs) if (t - b.lit < 1100) bulb(p, b, t);
+        if (lamps && (B.z >= 0 || p.f === 1)) for (const b of p.bulbs) if (t - b.lit < 1100) bulb(p, b, t);
         if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; glow(B.top.x, B.top.y, B.w * (0.75 + 0.3 * hot), SPARK.far, 0.6 * hot); glow(B.top.x, B.top.y, B.w * 0.28, SPARK.mid, 0.8 * hot); ctx.globalCompositeOperation = 'source-over'; }
       }
     }
@@ -320,6 +467,15 @@ export function createCoilDeck(canvas) {
       glow(from.x, from.y, 0.2 * u, SPARK.mid, 0.6 * a);
       if (B) glow(to.x, to.y, 0.17 * u, SPARK.mid, 0.6 * a);
     }
+    // close up, it fades out towards the edges of the card, and what is written there can be read
+    if (zoom > 1.02) {
+      const k = clamp((zoom - 1.02) / 0.4, 0, 1), side = Math.min(20, W * 0.06), end = Math.min(44, H * 0.13);
+      ctx.globalCompositeOperation = 'destination-out';
+      for (const [x0, y0, x1, y1, x, y, w, h] of [[0, 0, side, 0, 0, 0, side, H], [W, 0, W - side, 0, W - side, 0, side, H], [0, 0, 0, end, 0, 0, W, end], [0, H, 0, H - end, 0, H - end, W, end]]) {
+        const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(0,0,0,${k})`); g.addColorStop(0.35, `rgba(0,0,0,${0.7 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      }
+    }
     ctx.globalCompositeOperation = 'source-over';
   }
 
@@ -327,15 +483,20 @@ export function createCoilDeck(canvas) {
     isReady: () => !gone,
     update,
     destroy() { gone = true; pools = []; bolts = []; runs = []; corona = []; shown = []; },
-    // turn the deck, or move over it when close up (the app's own drag directions)
-    addRotation(dx = 0, dy = 0) {
-      if (zoom > 1.5) { panX -= dx; panY -= dy; } else { yaw -= dx * 0.01; pitch = clamp(pitch - dy * 0.006, 0.24, 0.95); }
+    finger,
+    addRotation(dx = 0, dy = 0) { drag(dx, dy); },
+    multiplyZoom(f = 1, x, y) { zoomAt(f, x, y); },
+    // the wheel, at the mouse
+    wheel(e) { fly = null; spin = 0; const r = canvas.getBoundingClientRect(); zoomAt(Math.max(1 / zoom, Math.exp(clamp(-e.deltaY * 0.0025, -0.4, 0.4))), ((e.clientX - r.left) * W) / (r.width || 1), ((e.clientY - r.top) * H) / (r.height || 1)); },
+    // twice on the same spot: closer there, or back to the whole of it
+    closer(e) {
+      const r = canvas.getBoundingClientRect(), x = ((e.clientX - r.left) * W) / (r.width || 1), y = ((e.clientY - r.top) * H) / (r.height || 1);
+      if (zoom > 1.12) { go(whole()); return; }
+      const was = { yaw, pitch, zoom, panY }; zoomAt(2.6, x, y); const to = { yaw, pitch, zoom, panY }; ({ yaw, pitch, zoom, panY } = was); go(to);
     },
-    multiplyZoom(f = 1) { zoom = clamp(zoom * (f || 1), 0.6, 8); },
-    resetView() { yaw = 0; pitch = PITCH; zoom = 1; panX = panY = 0; fly = null; },
+    resetView() { yaw = 0; pitch = PITCH; zoom = 1; panY = 0; fly = null; spin = 0; },
     pingInteraction() {},
-    // up to a coil, until it is most of the card's height
-    focusPeer(i) { const p = pools[i]; if (p) fly = { i, zoom: clamp((H * 0.72) / Math.max(1, p.h * U), 1.2, 8), t: performance.now(), z0: zoom, x0: panX, y0: panY }; },
+    focusPeer(i) { const p = pools[i]; if (p) go(facing(p)); },
     hitTestPeer(x, y) { let best = -1, z = -1e9; for (const s of shown) if (x > s.x - 8 && x < s.x + s.w + 8 && y > s.y - 8 && y < s.y + s.h + 8 && s.z > z) { z = s.z; best = s.i; } return best; },
     getPoolScreenPositions: () => [],         // it draws its own lightning
     getZoom: () => zoom,

@@ -341,6 +341,35 @@ def main():
             was = ink()
             card.get_by_text('Find Me').click()
             check('  Find Me goes up to yours', app.until(lambda: ink() > was * 1.35, 8), (was, ink()))
+
+            # it follows the finger, and is never lost: away out again the whole of it is in the middle
+            def middle():            # where the middle of what is drawn is, across the card (0..1), and how wide it is
+                return mesh.evaluate("(cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, n = new Uint32Array(cv.width); for (let i = 3, k = 0; i < d.length; i += 4, k++) if (d[i] > 200) n[k % cv.width]++; let a = 0, b = cv.width - 1; while (a < b && n[a] < 3) a++; while (b > a && n[b] < 3) b--; return [(a + b) / 2 / cv.width, (b - a) / cv.width]; }")
+            card.get_by_text('Reset').click()
+            pg.wait_for_timeout(400)
+            b0 = mesh.bounding_box()
+            mx, my = b0['x'] + b0['width'] / 2, b0['y'] + b0['height'] / 2
+            before = app.look(card)
+            pg.mouse.move(mx - 40, my + 50); pg.mouse.down()
+            for i in range(10):
+                pg.mouse.move(mx - 40 + i * 9, my + 50); pg.wait_for_timeout(16)
+            pg.wait_for_timeout(150); pg.mouse.up(); pg.wait_for_timeout(300)
+            check('  a finger turns it', float(np.abs(app.look(card).astype(int) - before.astype(int)).mean()) > 1.5)
+            pg.mouse.move(mx - 70, my + 40)
+            for _ in range(6):
+                pg.mouse.wheel(0, -160); pg.wait_for_timeout(60)
+            check('  closer where it points', app.until(lambda: ink() > was * 1.3, 6), (was, ink()))
+            for x, y in ((0, 700), (900, -900), (-900, 300)):      # dragged as far as it goes
+                pg.mouse.move(mx, my); pg.mouse.down()
+                for i in range(6):
+                    pg.mouse.move(mx + x * (i + 1) / 6, my + y * (i + 1) / 6); pg.wait_for_timeout(16)
+                pg.wait_for_timeout(120); pg.mouse.up()
+            pg.mouse.move(mx + 30, my + 30)
+            for _ in range(9):
+                pg.mouse.wheel(0, 200); pg.wait_for_timeout(50)
+            pg.wait_for_timeout(500)
+            at = middle()
+            check('  and out again: all of it, in the middle, without Reset', at and abs(at[0] - .5) < .03 and .75 < at[1] < 1, at)
             check('  and nothing but the app was asked for anything', not [u for u in app.away if 'atlas' in u or 'jsdelivr' in u], app.away[:3])
             check('  every picture it asked for was there', set(app.asked.values()) <= {200, 304} and {'coil' + ('-cash' if coin == 'bch' else ''), 'bulb' + ('-cash' if coin == 'bch' else '')} <= set(app.asked), app.asked)
             app.close()
@@ -364,7 +393,7 @@ def main():
             app.shot('globe')
             card.get_by_text('📍').click()
             pg.wait_for_timeout(500)
-            x, y = cx - r * .35, cy + r * .3
+            x, y = cx - r * .3, cy - r * .42              # above the airship's way
             pg.mouse.click(x, y)
             check('  a pin is put on it', app.until(lambda: pg.evaluate("() => !!localStorage.getItem('ss_pool_pin_v1')"), 6))
 

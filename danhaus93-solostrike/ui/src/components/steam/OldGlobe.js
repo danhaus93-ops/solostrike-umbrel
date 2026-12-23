@@ -1,21 +1,21 @@
 // The Steampunk theme's globe for Pulse's Solo Strike Map (3.9.37): an old printed map
 // on a sphere, in Gavin's painted brass stand. The sphere is the same WebGL one
 // (globe-webgl.js), with this map on it; the stand, the pools' lamps, the lightning
-// between them and the one airship are drawn over it (App.jsx, drawGlobe).
+// between them and an airship cruising in front are drawn over it (App.jsx, drawGlobe).
 import { IS_CASH } from '../../coin.js';
 import { calm } from './calm.js';
 import { SPARK, rng, strike, glow } from './spark.js';
 
-const ART = IS_CASH ? { stand: '/steam/stand-cash.webp?v=c0968807', airship: '/steam/airship-cash.webp?v=e3d7ea2d', rose: '/steam/rose-cash.webp?v=b735124a' }
-  : { stand: '/steam/stand.webp?v=f3e285fa', airship: '/steam/airship.webp?v=ef46613d', rose: '/steam/rose.webp?v=5398dcff' };
+const ART = IS_CASH ? { stand: '/steam/stand-cash.webp?v=c0968807', ship: '/steam/ship-cash.webp?v=0ac3573c', rose: '/steam/rose-cash.webp?v=b735124a' }
+  : { stand: '/steam/stand.webp?v=f3e285fa', ship: '/steam/ship.webp?v=36c0b525', rose: '/steam/rose.webp?v=5398dcff' };
 // the stand's picture, and the opening of its ring in it
 const STAND = { w: 724, h: 872, x: 361.6, y: 362.5, r: 307, out: 360 };
 const INK = IS_CASH ? {
   sea: [176, 196, 170], stain: '74,108,78', deep: '30,74,60', land: [84, 142, 108], land2: '52,104,92', land3: '142,152,86', edge: '#123c2c', line: '24,62,48', ice: [214, 224, 204],
-  bead: ['#eafff4', '#3fd09a', '#0c5a40'], mine: ['#fffbe0', '#ffd24a', '#a86a00'], ring: '255,214,90', body: ['#d9fbea', '#3c9c78', '#0c3326'],
+  lamp: '200,255,205', blade: '#8c7a3c', bead: ['#eafff4', '#3fd09a', '#0c5a40'], mine: ['#fffbe0', '#ffd24a', '#a86a00'], ring: '255,214,90', body: ['#d9fbea', '#3c9c78', '#0c3326'],
 } : {
   sea: [214, 190, 146], stain: '128,84,40', deep: '96,60,30', land: [176, 114, 62], land2: '150,64,40', land3: '142,122,60', edge: '#3b1f0d', line: '78,46,22', ice: [232, 216, 184],
-  bead: ['#ffe9dc', '#d8301c', '#5a0c04'], mine: ['#fffbe6', '#ffc43c', '#a45a00'], ring: '255,140,30', body: ['#ffe9c4', '#b07a3a', '#3a220e'],
+  lamp: '255,205,120', blade: '#94612f', bead: ['#ffe9dc', '#d8301c', '#5a0c04'], mine: ['#fffbe6', '#ffc43c', '#a45a00'], ring: '255,140,30', body: ['#ffe9c4', '#b07a3a', '#3a220e'],
 };
 const loaded = {};
 const picture = (k, then) => {
@@ -143,17 +143,56 @@ export function drawBolt(c, a, b, put, P, k, seed) {
   const width = Math.max(0.55, P.r / 190);
   for (const pts of runs) if (pts.length > 1) { c.lineJoin = c.lineCap = 'round'; c.strokeStyle = `rgba(16,14,60,${0.34 * k})`; c.lineWidth = 6 * width; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.stroke(); strike(c, pts, k, width * 1.1); }
 }
-// the airship: once round the globe in a little over a minute, slowly; behind it, it is hidden
-export function drawAirship(c, P, t, front) {
-  const im = picture('airship');
-  if (!im) return;
-  const a = calm() ? 1.15 : (t * Math.PI * 2) / 76, z = Math.sin(a), x = Math.cos(a);
-  if (z >= 0 !== front) return;
-  const k = 1 + 0.16 * z, w = P.r * 0.6 * k, h = w * (im.naturalHeight / im.naturalWidth), turn = Math.max(0.16, Math.min(1, Math.abs(z) * 1.9)) * (z >= 0 ? 1 : -1);
-  const px = P.cx + x * P.out * 0.9, py = P.cy - P.r * (0.2 - 0.3 * x) + (calm() ? 0 : Math.sin(t * 0.9) * P.r * 0.012);
-  c.save();
-  if (front) { c.save(); c.beginPath(); c.arc(P.cx, P.cy, P.r, 0, Math.PI * 2); c.clip(); c.fillStyle = 'rgba(20,8,0,.26)'; c.beginPath(); c.ellipse(px - P.r * 0.07 * z, py + P.r * 0.34 * z, w * 0.4 * Math.abs(turn), h * 0.16, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
-  c.translate(px, py); c.scale(turn, 1); c.rotate(calm() ? 0 : Math.sin(t * 0.7) * 0.018 + 0.06);
-  c.drawImage(im, -w / 2, -h / 2, w, h);
+
+// ── the airship ──────────────────────────────────────────────────────────
+// "The airship on the globe is disappearing/flickering and looks flat. No 3d shape to
+// it." It was one flat picture that went round behind the globe. Now it is a model in
+// the round, wearing the skin of the painting, seen from 61 sides three degrees apart:
+// from its tail towards us (-90) over its side (0) to its nose towards us (90); its other
+// side is the same in a mirror. It cruises in front of the globe, always in sight,
+// nearer and larger one way, farther and smaller back, and turns at each end. What
+// moves on it is drawn: the propeller, and the glow of its lamps.
+const SHIP = { w: 224, h: 155, cols: 8, last: 60, x: 112, y: 65.15, long: 215, unit: 0.5485, far: 1290, up: 0.15708, lift: 26, mid: 76 };
+const LAP = 58;                               // seconds for one round
+// where it is at t: x, y and z (towards us) in radii of the globe; turn: its nose towards us (+) or away (-)
+export function sail(t) {
+  const a = calm() ? 0.72 : (t * Math.PI * 2) / LAP + 1.05, A = 0.6, B = 0.36, vx = -A * Math.sin(a), vz = B * Math.cos(a), z = B * Math.sin(a);
+  return { x: A * Math.cos(a), y: 0.2 + 0.25 * z + (calm() ? 0 : Math.sin(t * 0.83) * 0.014), z, turn: Math.asin(vz / Math.hypot(vx, vz)), right: vx > 0, size: 2.4 / (2.4 - z) };
+}
+// a point of the model on its picture (x from nose to tail, y up, z to its near side), at that turn
+const onShip = (x, y, z, turn) => {
+  const c = Math.cos(turn), s = Math.sin(turn), h = y + SHIP.lift, d = z * c - x * s, k = (SHIP.unit * SHIP.far) / (SHIP.far - h * Math.sin(SHIP.up) - d * Math.cos(SHIP.up));
+  return [SHIP.x + (x * c + z * s) * k, SHIP.y - (h * Math.cos(SHIP.up) - d * Math.sin(SHIP.up)) * k];
+};
+const BLADE = [[9, 2], [22, 8], [38, 10], [49, 7], [54, 0], [49, -6], [38, -8], [22, -6], [9, -2]];
+function propeller(c, turn, spin) {
+  for (let k = 0; k < 8; k++) {
+    // each blade stands at an angle to its circle, so that it is seen from the side too
+    const a = spin + (k * Math.PI) / 4, up = Math.cos(a), out = Math.sin(a), face = 0.5 + 0.5 * Math.cos(a - 0.7);
+    c.beginPath();
+    BLADE.forEach(([r, w], i) => { const [x, y] = onShip(186 + w * 0.62, r * up - w * 0.78 * out, r * out + w * 0.78 * up, turn); if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+    c.closePath(); c.fillStyle = INK.blade; c.fill(); c.fillStyle = `rgba(255,226,176,${0.24 * face})`; c.fill(); c.fillStyle = `rgba(24,10,2,${0.5 * (1 - face)})`; c.fill();
+    c.strokeStyle = INK.body[2]; c.lineWidth = 1; c.stroke();
+  }
+}
+export function drawAirship(c, P, t, seen = 1) {
+  const im = picture('ship');
+  if (!im || seen <= 0) return;
+  const S = sail(t), still = calm(), at = (s) => [P.cx + s.x * P.r, P.cy + s.y * P.r, ((P.r * 0.62) / SHIP.long) * s.size], [px, py, k] = at(S), h = 70 * k;
+  c.save(); c.globalAlpha = seen;
+  // its shadow on the globe, further off the nearer it is to us
+  c.save(); c.beginPath(); c.arc(P.cx, P.cy, P.r, 0, Math.PI * 2); c.clip();
+  c.translate(px + P.r * (0.07 + 0.08 * S.z), py + P.r * (0.3 + 0.14 * S.z)); c.scale(k * (34 + 62 * Math.cos(S.turn)), k * 21);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 1.15); g.addColorStop(0, 'rgba(24,9,0,.46)'); g.addColorStop(0.55, 'rgba(24,9,0,.3)'); g.addColorStop(1, 'rgba(24,9,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1.15, 0, Math.PI * 2); c.fill(); c.restore();
+  const on = (s, x, y, z) => { const q = onShip(x, y, z, s.turn), [ax, ay, kk] = at(s); return [ax + (q[0] - SHIP.x) * kk * (s.right ? -1 : 1), ay + (q[1] - SHIP.mid) * kk]; };
+  // the ship: the two nearest of its sides, one fading into the other as it turns
+  c.save(); c.translate(px, py); c.scale(S.right ? -k : k, k); if (!still) c.rotate(Math.sin(t * 0.61) * 0.022); c.translate(-SHIP.x, -SHIP.mid);
+  const n = Math.max(0, Math.min(SHIP.last, ((S.turn * 180) / Math.PI + 90) / 3)), i = Math.min(SHIP.last - 1, Math.floor(n)), side = (j, a) => { c.globalAlpha = seen * a; c.drawImage(im, (j % SHIP.cols) * SHIP.w, Math.floor(j / SHIP.cols) * SHIP.h, SHIP.w, SHIP.h, 0, 0, SHIP.w, SHIP.h); c.globalAlpha = seen; }, spin = still ? 0.3 : t * 2.6;
+  if (S.turn > 0) propeller(c, S.turn, spin);
+  side(i, 1); if (n > i) side(i + 1, n - i);
+  if (S.turn <= 0) propeller(c, S.turn, spin);
+  c.restore();
+  c.globalCompositeOperation = 'lighter';
+  for (const x of [-101, 88]) { const [a, b] = on(S, x, -108, 0); glow(c, a, b, h * 0.3, INK.lamp, 0.5); }
   c.restore();
 }

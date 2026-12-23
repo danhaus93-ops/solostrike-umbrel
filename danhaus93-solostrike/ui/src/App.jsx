@@ -10305,15 +10305,19 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
   const pinchStateRef = useRef({ active: false, lastDist: 0 });
 
   const onPointerDown = (e) => {
-    const ps = pointerStateRef.current;
+    const ps = pointerStateRef.current, r = rendererRef.current;
+    if (r?.finger) { e.target.setPointerCapture?.(e.pointerId); r.finger('down', e); return; }
     ps.down = true;
     ps.lastX = e.clientX; ps.lastY = e.clientY;
     ps.dsX = e.clientX; ps.dsY = e.clientY; ps.didDrag = false;
     e.target.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e) => {
+    if (rendererRef.current?.finger) { rendererRef.current.finger('move', e); return; }
     const ps = pointerStateRef.current;
     if (!ps.down) return;
+    // two fingers zoom (below); turning by first one and then the other made it jump about
+    if (pinchStateRef.current.active) { ps.lastX = e.clientX; ps.lastY = e.clientY; ps.didDrag = true; return; }
     const dx = e.clientX - ps.lastX, dy = e.clientY - ps.lastY;
     const tdx = e.clientX - ps.dsX, tdy = e.clientY - ps.dsY;
     if (tdx * tdx + tdy * tdy > 25) ps.didDrag = true;
@@ -10322,6 +10326,13 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
     ps.lastX = e.clientX; ps.lastY = e.clientY;
   };
   const onPointerUp = (e) => {
+    const deck = rendererRef.current;
+    if (deck?.finger) {
+      const was = deck.finger(e.type === 'pointerup' ? 'up' : 'cancel', e);
+      if (was === 'tap2') deck.closer(e);
+      else if (was === 'tap') { const b = canvasRef.current.getBoundingClientRect(), i = deck.hitTestPeer(e.clientX - b.left, e.clientY - b.top); if (i >= 0) deck.focusPeer(i); }
+      return;
+    }
     const ps = pointerStateRef.current;
     ps.down = false;
     if (!ps.didDrag) {
@@ -10343,6 +10354,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
     }
   };
   const onTouchMove = (e) => {
+    if (rendererRef.current?.finger) return;      // it has them already
     const ps = pinchStateRef.current;
     if (e.touches.length === 2 && ps.active) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -10359,7 +10371,8 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
   const onWheel = (e) => {
     e.preventDefault();
     const r = rendererRef.current;
-    if (r && typeof r.multiplyZoom === 'function') r.multiplyZoom(e.deltaY < 0 ? 1.12 : 0.89);
+    if (r?.wheel) r.wheel(e);
+    else if (r && typeof r.multiplyZoom === 'function') r.multiplyZoom(e.deltaY < 0 ? 1.12 : 0.89);
   };
 
   return (
@@ -10414,7 +10427,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => { pointerStateRef.current.down = false; }}
+          onPointerCancel={(e) => { rendererRef.current?.finger?.('cancel', e); pointerStateRef.current.down = false; }}
           onTouchStart={onTouchStart}
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
@@ -11611,12 +11624,20 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   // (CSS) is a tap and routes to handleCanvasTap (only does anything in
   // pin-placement mode); 6px+ is a drag and consumes the gesture so it
   // does NOT also fire a pin tap.
+  // 3.9.37: the Steampunk coils take the fingers themselves (CoilDeck.js); true when they did
+  const meshFinger = (kind, e) => {
+    const r = pulseAnimRef.current === 'block' ? constellationRendererRef.current : null;
+    if (!r || !r.finger) return false;
+    if (r.finger(kind, e) === 'tap2') r.closer(e);
+    return true;
+  };
   const handlePointerDown = useCallback((e) => {
     // Mouse: only respond to primary button. Touch/pen: always.
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.stopPropagation();
     const target = e.currentTarget;
     try { target.setPointerCapture(e.pointerId); } catch { /* old Safari */ }
+    if (meshFinger('down', e)) return;
 
     // rev70k: track pointer for pinch-zoom in any mode (only constellation
     // uses it for now, but cheap to keep state).
@@ -11654,6 +11675,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   }, []);
 
   const handlePointerMove = useCallback((e) => {
+    if (meshFinger('move', e)) return;
     // rev70k: keep pointer position fresh for pinch-zoom calc, regardless
     // of mode. Cheap (Map.set is O(1)).
     if (pointersRef.current.has(e.pointerId)) {
@@ -11722,6 +11744,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   }, []);
 
   const handlePointerUp = useCallback((e) => {
+    if (meshFinger('up', e)) return;
     // rev70k: remove pointer from tracking map. If pinch was active and
     // we drop below 2 pointers, end pinch — but don't restart drag (user
     // would need to lift and re-press to drag).
@@ -11745,6 +11768,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   }, [handleCanvasTap]);
 
   const handlePointerCancel = useCallback((e) => {
+    if (meshFinger('cancel', e)) return;
     // rev70k: clear pointer tracking + pinch state on cancel too.
     pointersRef.current.delete(e.pointerId);
     if (pinchRef.current.active && pointersRef.current.size < 2) {
@@ -11766,6 +11790,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     if (pulseAnimRef.current !== 'block') return;
     if (!constellationRendererRef.current) return;
     e.preventDefault();
+    if (constellationRendererRef.current.wheel) { constellationRendererRef.current.wheel(e); return; }
     // deltaY > 0 = scroll down = zoom out.
     // Convert to multiplicative factor with damping.
     const factor = Math.exp(-e.deltaY * 0.0025);
@@ -11781,6 +11806,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   const handleConstellationPointerDown = useCallback((e) => {
     if (!constellationRendererRef.current) return;
     e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId);
+    if (meshFinger('down', e)) return;
     constellationPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     // v1.11.0: track start position so pointerUp can detect a tap
     // (movement < 5px from start) vs a drag. Used by Strike Mesh
@@ -11802,6 +11828,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   }, []);
 
   const handleConstellationPointerMove = useCallback((e) => {
+    if (meshFinger('move', e)) return;
     const pts = constellationPointersRef.current;
     const prev = pts.get(e.pointerId);
     if (!prev) return;
@@ -11839,6 +11866,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   }, []);
 
   const handleConstellationPointerUp = useCallback((e) => {
+    if (meshFinger('up', e)) return;
     constellationPointersRef.current.delete(e.pointerId);
     // If we drop from 2 to 1 pointer, reset pinch reference distance so
     // the remaining pointer's next move doesn't get treated as a huge zoom.
@@ -11870,6 +11898,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     const renderer = constellationRendererRef.current;
     if (!renderer) return;
     e.preventDefault();
+    if (renderer.wheel) { renderer.wheel(e); return; }
     // Negative deltaY = wheel up = zoom in (factor > 1). Tuned for trackpads.
     const factor = Math.exp(-e.deltaY * 0.0015);
     renderer.multiplyZoom(factor);
@@ -12496,7 +12525,6 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         }
         pendingFlashesRef.current = [];
         const base = { cx, cy, r: markerRadius, inner: old.inner };
-        drawAirship(ctx, old, t, false);
         if (useWebGL) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
         drawStand(ctx, old, tiltRad);
         const seen = pools.map((p) => ({ p, q: put(at(p)) })).filter((s) => s.q[2] > -0.02).sort((a, b) => (a.p.isOwn ? 1 : 0) - (b.p.isOwn ? 1 : 0));
@@ -12506,7 +12534,9 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           if (q >= 1) { bolts.splice(i, 1); lit.set(b.to.pubkey, now - 250); continue; }
           drawBolt(ctx, b.a, at(b.to), put, base, Math.min(1, (1 - q) * 1.6), b.seed + Math.floor(now / 62));
         }
-        drawAirship(ctx, old, t, true);
+        // it makes way while a pin is placed
+        canvas._shipSeen = Math.max(0, Math.min(1, (canvas._shipSeen ?? 1) + (placingPinRef.current ? -dt * 5 : dt * 2)));
+        drawAirship(ctx, old, t, canvas._shipSeen);
       } else for (const p of pools) {
         // Object-space position from lat/lon
         const ox = Math.cos(p.lat) * Math.sin(p.lon);
