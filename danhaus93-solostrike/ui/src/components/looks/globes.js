@@ -127,7 +127,7 @@ void main() {${LIFTED}
 const loaded = {};
 const pic = (src) => { if (!loaded[src]) { const im = new Image(); im.decoding = 'async'; im.src = src; loaded[src] = im; } const im = loaded[src]; return im.complete && im.naturalWidth > 0 ? im : null; };
 // its picture (w, h), and in it the middle and the radius of the opening of its ring
-const STAND = { note: { src: '/note/stand.webp?v=1b75c357', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, vault: { src: '/vault/stand.webp?v=641a4ecc', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, roll: { src: '/roll/stand.webp?v=b645002d', w: 937, h: 1138, x: 468, y: 468, r: 382.8, out: 467 }, jade: { src: '/jade/stand.webp?v=6ef61984', w: 932, h: 1149, x: 476.6, y: 422.7, r: 387, out: 450 } };
+const STAND = { note: { src: '/note/stand.webp?v=1b75c357', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, vault: { src: '/vault/stand.webp?v=641a4ecc', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, roll: { src: '/roll/stand.webp?v=95914b7f', w: 937, h: 1138, x: 468, y: 468, r: 382.8, out: 467 }, jade: { src: '/jade/stand.webp?v=d034ef7d', w: 932, h: 1149, x: 476.6, y: 422.7, r: 387, out: 450 } };
 const placeIn = (S) => (W, H) => { const k = Math.min((W * 0.985) / S.w, (H * 0.985) / S.h), x = (W - S.w * k) / 2, y = (H - S.h * k) / 2; return { k, x, y, cx: x + S.x * k, cy: y + S.y * k, r: S.r * k * 0.975, inner: S.r * k, out: S.out * k }; };
 // until its picture is there: a ring on a foot
 function plainStand(c, P, S, dark, mid, light) {

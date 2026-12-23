@@ -20,6 +20,11 @@ def fit(im, w=None, h=None):
 def square(im, n): m = max(im.size); s = Image.new('RGBA', (m, m)); s.paste(im, ((m - im.width) // 2, (m - im.height) // 2)); return fit(s, n)
 def piece(look, name, to=None, w=None, h=None, q=86, sq=None, fix=None):
     im = cut(look, name); im = fix(im) if fix else im; save(square(im, sq) if sq else fit(im, w, h), f'{look}/{to or name}.webp', q)
+def clean(im, r=3.2, y0=0):
+    """its outline without the teeth the ground left on it, from y0 down"""
+    a = F(im); q = cv2.GaussianBlur(a[..., 3], (0, 0), r); q = smooth(q, 96, 176) * 255; k = np.clip((np.arange(a.shape[0]) - y0) / 24 + 1, 0, 1)[:, None] if y0 else 1; a[..., 3] = a[..., 3] * (1 - k) + np.minimum(q, np.maximum(a[..., 3], q * .9)) * k
+    # what the new outline takes in has the color of what lies next to it
+    m = (a[..., 3] > 4) & (F(im)[..., 3] < 200); w = (F(im)[..., 3] > 235).astype(np.float32); b = cv2.GaussianBlur(w, (0, 0), 4) + 1e-4; c = np.dstack([cv2.GaussianBlur(a[..., i] * w, (0, 0), 4) / b for i in range(3)]); a[..., :3] = np.where((m & (b > .12))[..., None], c, a[..., :3]); return I(a)
 def smooth(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def blur(f, sx, sy=None):
     p = int(3 * max(sx, sy or sx)) + 2; return cv2.GaussianBlur(np.pad(f, p, mode='wrap'), (0, 0), sx, sigmaY=sy or sx)[p:-p, p:-p]      # a tile's, over its edges
@@ -81,7 +86,7 @@ def r_block():
     a = F(cut('roll', 'podium').crop((362, 0, 836, 584))); a[106:500, :33, 3] = a[106:500, 438:, 3] = 0; a[78:106, :17, 3] = a[78:106, 456:, 3] = 0; save(fit(I(a), 236), 'roll/block.webp', 88)
 def r_stand():
     im = bronze(cut('roll', 'ring'), (0, 930, 937, 1215), (1.0, .80, .50), .5); c = (468.7, 474.3); p = unroll(im, c, 470); S = 936; o = shade_ring(ring(p, [((265, 283), (.818, .846)), ((357, 437), (.846, .952)), ((437, 466), (.952, .998))], S), .3)
-    foot = F(im.crop((0, 926, 937, 1215)).resize((937, 226), Image.LANCZOS)); H = S - 16 + 226 - 8; cv = np.zeros((H, 937, 4), np.float32); cv[H - 226:, :] = foot; base = I(cv); base.alpha_composite(I(o), (0, 0)); save(fit(base, 1000), 'roll/stand.webp', 86); print('  opening', S / 2, S / 2, .818 * S / 2, 'outer', .998 * S / 2, 'of', base.size)
+    foot = F(im.crop((0, 926, 937, 1215)).resize((937, 226), Image.LANCZOS)); H = S - 16 + 226 - 8; cv = np.zeros((H, 937, 4), np.float32); cv[H - 226:, :] = foot; base = I(cv); base = clean(base, 3.2, 940); base.alpha_composite(I(o), (0, 0)); save(fit(base, 1000), 'roll/stand.webp', 86); print('  opening', S / 2, S / 2, .818 * S / 2, 'outer', .998 * S / 2, 'of', base.size)
 def r_plane():
     a = F(cut('roll', 'plane')); p = a[165:300, 375:680]; left = np.clip(np.minimum(p[..., 0], p[..., 2]) - p[..., 1], 0, None); p[..., 0] -= left; p[..., 2] -= left
     # its propeller turns (globes.js), so the painted one comes off; behind its upper blade the wing goes on
@@ -134,7 +139,7 @@ def j_glass():
     light = np.clip(.62 * rim + soft + .8 * shine, 0, 1); al = np.clip(.20 + .8 * light, 0, 1); c = np.array([214, 240, 226], np.float32) * (light / np.maximum(al, .01))[..., None] + np.array([14, 36, 27], np.float32) * (1 - light / np.maximum(al, .01))[..., None]
     o = a.copy(); o[..., :3] = a[..., :3] * (1 - m[..., None]) + c * m[..., None]; o[..., 3] = a[..., 3] * (1 - m) + 255 * al * m; pink = np.clip(np.minimum(o[..., 0], o[..., 2]) - o[..., 1], 0, None); o[..., 0] -= pink; o[..., 2] -= pink; save(fit(I(o), h=480), 'jade/glass.webp', 88)
 def j_stand():
-    im = bronze(cut('jade', 'ring'), (0, 850, 932, 1149), (.86, .74, .58), .40); a = F(im); y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32); d = np.hypot(x - 476.6, y - 422.7); a[..., 3] *= smooth(d, 383, 387); keep = a[..., 3] > 40; n, lab, st, cen = cv2.connectedComponentsWithStats(keep.astype(np.uint8)); big = 1 + np.argmax(st[1:, 4]); a[..., 3] *= cv2.dilate((lab == big).astype(np.uint8), np.ones((5, 5), np.uint8)); im = I(a); save(im, 'jade/stand.webp', 88); print('  opening', 476.6, 422.7, 387, 'of', im.size)
+    im = bronze(cut('jade', 'ring'), (0, 850, 932, 1149), (.86, .74, .58), .40); a = F(im); y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32); d = np.hypot(x - 476.6, y - 422.7); a[..., 3] *= smooth(d, 383, 387); keep = a[..., 3] > 40; n, lab, st, cen = cv2.connectedComponentsWithStats(keep.astype(np.uint8)); big = 1 + np.argmax(st[1:, 4]); a[..., 3] *= cv2.dilate((lab == big).astype(np.uint8), np.ones((5, 5), np.uint8)); im = clean(clean(I(a), 1.6), 3.2, 880); save(im, 'jade/stand.webp', 88); print('  opening', 476.6, 422.7, 387, 'of', im.size)
 def j_bird():
     a = F(cut('jade', 'bird')); r, g, b = a[..., 0].copy(), a[..., 1], a[..., 2]; y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]; beak = (x < 75) & (y > 480) & (y < 540); red = np.clip(r - g * .92, 0, None) * ~beak; a[..., 0] -= red; a[..., 1] += red * .22; a[..., 2] += red * .10; a[..., :3] = 255 * (a[..., :3].clip(0, 255) / 255) ** .84; save(fit(I(a), 560), 'jade/bird.webp', 88)
 JADE = {
