@@ -19,6 +19,7 @@ import { once as onceFor } from './solid.js';
 import { STACK, drawNote, drawStack, layersOf, useGlyph } from './stack.js';
 import { PRESS, createWorks } from './press.js';
 import { CASINO, createCasino } from './casino.js';
+import { DOOR, FRONT_JADE, ORB, RUINS, BIG as GREAT, createRuins } from './ruins.js';
 
 const TAU = Math.PI * 2;
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -328,6 +329,54 @@ const casino = () => {
     strike: { lands: 0.84, long: (E, p) => 2150 + 220 * Math.min(3, p.f), draw() {} },
   };
 };
+
+// ── Jade Temple ──────────────────────────────────────────────────────────────────────
+const JADE = pictures({ temple: '/jade/temple.webp', shrine: '/jade/shrine.webp', door: '/jade/door.webp' });
+// a flame of green fire, in twelve pictures: its foot is in the middle of the lower edge
+const FLAMES = 12, flames = onceFor((i) => {
+  const W = 96, H = 144, cv = canvasOf(W, H), c = cv.getContext('2d'), a = (i / FLAMES) * TAU; c.translate(W / 2, H - 6); c.globalCompositeOperation = 'lighter';
+  const tongue = (w, h, lean, cols) => { const g = c.createRadialGradient(0, -h * 0.22, 0, 0, -h * 0.34, h * 0.78); cols.forEach(([q, v]) => g.addColorStop(q, v)); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-w * 1.25, -h * 0.05, -w * 0.95, -h * 0.46, -w * 0.28 + lean * 0.5, -h * 0.66); c.quadraticCurveTo(lean * 0.6, -h * 0.82, lean, -h); c.quadraticCurveTo(w * 0.32 + lean, -h * 0.72, w * 0.62, -h * 0.5); c.bezierCurveTo(w * 1.15, -h * 0.3, w * 1.1, -h * 0.03, 0, 0); c.fill(); };
+  c.filter = 'blur(3px)'; tongue(27, 118 + 9 * Math.sin(a), 9 * Math.sin(a + 1), [[0, 'rgba(150,255,200,.95)'], [0.45, 'rgba(38,214,134,.75)'], [1, 'rgba(6,110,66,0)']]);
+  c.filter = 'blur(1.4px)'; c.save(); c.translate(7 * Math.sin(a * 2 + 2), 0); tongue(14, 76 + 13 * Math.sin(a * 2 + 0.6), -7 * Math.cos(a), [[0, 'rgba(255,255,236,.98)'], [0.5, 'rgba(190,255,206,.85)'], [1, 'rgba(70,235,150,0)']]); c.restore();
+  c.filter = 'none'; return cv;
+});
+// a shaft of light, soft at its sides, brightest at its foot
+const beam = once(() => { const cv = canvasOf(96, 192), c = cv.getContext('2d'), g = c.createLinearGradient(0, 0, 96, 0); for (const [q, v] of [[0, 0], [0.22, 0.05], [0.38, 0.34], [0.5, 1], [0.62, 0.34], [0.78, 0.05], [1, 0]]) g.addColorStop(q, `rgba(150,255,212,${v})`); c.fillStyle = g; c.fillRect(0, 0, 96, 192); c.globalCompositeOperation = 'destination-in'; const f = c.createLinearGradient(0, 0, 0, 192); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.55, 'rgba(0,0,0,.3)'); f.addColorStop(0.96, 'rgba(0,0,0,.95)'); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.fillRect(0, 0, 96, 192); return cv; });
+const ruins = () => {
+  let W = createRuins(JADE.pic, JADE.ready); if (!W) return null; const GLOW = '96,255,186', SUN = '255,226,150';
+  return {
+    ...AROUND, hub: { first: 1.56, half: 0.62, door: 0.30, side: 0.36 }, wide: 0.92, apart: 0.53, ready: JADE.ready, over: [RUINS.own.h + 0.1, (RUINS.own.h + 0.1) * MANY], close: () => W && W.destroy(),
+    tower: { own: { ...RUINS.own, foot: 1, top: 0 }, other: { ...RUINS.other, foot: 1, top: 0 }, high: { own: [RUINS.own.h * FLAT, RUINS.own.h * MANY * FLAT], other: [RUINS.other.h * FLAT, RUINS.other.h * MANY * FLAT] } },
+    miner: { high: { own: 0.24, other: 0.22 } },
+    whole(E, t, bolts) {
+      if (W && W.lost()) { W.destroy(); W = createRuins(JADE.pic, JADE.ready); } if (!W) return;
+      const c = E.ctx, u = E.unit(), k = scaleOf(E), last = E.floors[E.floors.length - 1], o = E.at(0, 0, last.y), R = last.R * u, lit = E.lit;
+      c.save(); c.translate(o.x, o.y + 0.3 * u); c.scale(1, E.cs.p); const g = c.createRadialGradient(0, 0, R * 0.72, 0, 0, R * 1.14); g.addColorStop(0, 'rgba(0,0,0,.66)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 1.14, 0, TAU); c.fill(); c.restore();
+      const busy = bolts.map((b) => ({ p: E.pools[b.from], q: (t - b.t) / b.long, b })).filter((b) => b.p && b.q >= 0 && b.q < 1);
+      c.drawImage(W.draw(E, t, busy, k), 0, 0, E.W, E.H); c.globalCompositeOperation = 'lighter';
+      // what stands in front of a point hides its light
+      const B = E.pools.map((p) => ({ ...E.box(p), own: p.own })), hid = (x, y, z, me) => B.some((b, i) => i !== me && b.z > z + 0.12 && y > b.y && y < b.foot.y && Math.abs(x - b.foot.x) < b.w * 0.5 * (1 - (b.own ? 0.78 : 0.5) * ((b.foot.y - y) / b.h)));
+      // the fires
+      if (u > 7.5) for (const p of E.pools) for (const b of p.bulbs) {
+        const f = E.at(b.x, b.z, b.y + 0.092 * k * 1.15); if (p.f > 1 && f.z < 0) continue; const on = E.quiet ? 0 : E.clamp(1 - (t - b.lit) / 1100, 0, 1), h = (0.155 + 0.20 * on * on) * u * k; if (h < 2 || E.away(f.x - h, f.y - 1.4 * h, 2 * h, 2 * h) || hid(f.x, f.y - h * 0.4, f.z, -1)) continue;
+        const i = E.quiet ? 3 : Math.floor(t / 70 + b.tone * 40) % FLAMES, im = flames(i), w = (h * im.width) / im.height; c.drawImage(im, f.x - w / 2, f.y - h, w, h); if (h > 7) glow(c, f.x, f.y - h * 0.36, h * (0.9 + 0.8 * on), GLOW, 0.20 + 0.5 * on);
+      }
+      if (u > 9) for (const p of E.pools) if (!p.own && p.glow > 0.03) { for (let q = 0; q < 4; q++) { const a = p.a + (q * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a), s = x * E.cs.s + z * E.cs.c; if (s < 0.12) continue; const f = E.at(p.x + x * ORB[2] * k, p.z + z * ORB[2] * k, p.y + ORB[0] * k); if ((p.f > 1 && f.z < 0) || hid(f.x, f.y, f.z, p.i)) continue; glow(c, f.x, f.y, 0.36 * u * k, GLOW, 0.72 * p.glow * s); glow(c, f.x, f.y, 0.15 * u * k, '236,255,244', 0.55 * p.glow * s); } }
+      for (const b of busy) { const w = E.quiet ? null : W.runner(E, b.p, b.q, k); if (!w) continue; const f = E.at(w[0], w[1], b.p.y + 0.02); if (!hid(f.x, f.y, f.z, -1)) { glow(c, f.x, f.y, 0.22 * u, GLOW, 0.6); glow(c, f.x, f.y, 0.06 * u, '240,255,246', 0.8); } }
+      // the temple wakes: light at its doors, and up into the air
+      if (lit > 0.03) {
+        const q0 = E.pools[0], K = k * GREAT; for (let q = 0; q < 4; q++) { const a = FRONT_JADE + (q * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a), s = x * E.cs.s + z * E.cs.c; if (s < 0.15) continue; const f = E.at(q0.x + x * DOOR[1] * K, q0.z + z * DOOR[1] * K, q0.y + DOOR[0] * K); if (!hid(f.x, f.y, f.z, 0)) glow(c, f.x, f.y, 0.40 * u * K, SUN, 0.62 * lit * s); }
+        const f = E.at(q0.x, q0.z, q0.y + RUINS.own.h * k * 0.94), hh = 1.5 * u * k, ww = 0.5 * u * k; c.globalAlpha = Math.min(1, 0.85 * lit); c.drawImage(beam(), f.x - ww / 2, f.y - hh, ww, hh); c.globalAlpha = 1; glow(c, f.x, f.y, 0.34 * u * k, GLOW, 0.7 * lit);
+      }
+      // fireflies
+      if (!E.quiet) for (let i = 0; i < 13; i++) { const r = rng(i * 71 + 5), a = r() * TAU + t / (9000 + 9000 * r()), q = E.rim * (0.5 + 0.55 * r()), f = E.at(Math.cos(a) * q, Math.sin(a * 1.3 + i) * q, E.floors[0].y + 0.25 + 0.75 * r() + 0.12 * Math.sin(t / 900 + i)), v = Math.max(0, Math.sin(t / (700 + 600 * r()) + i * 2)); if (v > 0.05) { glow(c, f.x, f.y, Math.max(2.4, 0.05 * u), '214,255,150', 0.65 * v); } }
+      c.globalCompositeOperation = 'source-over';
+    },
+    strike: { lands: 0.70, long: (E, p) => 1900 + 260 * Math.min(3, p.f), draw() {} },
+  };
+};
+export const createRuinDeck = (canvas) => createDeck(canvas, ruins() || BANK);
+export const whenRuinPainted = JADE.wait;
 
 export const createBankDeck = (canvas) => createDeck(canvas, BANK);
 export const createCasinoDeck = (canvas) => createDeck(canvas, casino() || BANK);

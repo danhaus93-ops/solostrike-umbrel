@@ -200,7 +200,7 @@ export function createDeck(canvas, S) {
         slots.sort((s, t) => s[2] - t[2] || Math.sin(t[0]) - Math.sin(s[0]));
         for (let k = 0; k < m; k++) { const s = slots[k % slots.length]; bulbs.push({ x: Math.cos(s[0]) * (s[1] + Math.floor(k / slots.length) * 0.16), z: Math.sin(s[0]) * (s[1] + Math.floor(k / slots.length) * 0.16) }); }
       } else {
-        for (let k = 0; k < m; k++) { const a = p.a + (m > 1 ? (k / (m - 1) - 0.5) * Math.min(3.1, 0.75 * m) : 0.5), q = 0.43; bulbs.push({ x: p.x + Math.cos(a) * q, z: p.z + Math.sin(a) * q }); }
+        for (let k = 0; k < m; k++) { const a = p.a + (m > 1 ? (k / (m - 1) - 0.5) * Math.min(3.1, 0.75 * m) : 0.5), q = (S && S.apart) || 0.43; bulbs.push({ x: p.x + Math.cos(a) * q, z: p.z + Math.sin(a) * q }); }
       }
       return { ...p, i, n: hall, y: floors[p.f - 1].y, h: T.high[p.own ? 'own' : 'other'][few ? 0 : 1], bulbs: bulbs.map((b) => ({ ...b, y: floors[p.f - 1].y, h: p.own ? M.own : M.other, lit: -1e9, tone: r() })), hot: -1e9, heat: 0, glow: 0 };
     });
