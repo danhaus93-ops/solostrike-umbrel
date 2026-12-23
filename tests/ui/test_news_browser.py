@@ -44,7 +44,7 @@ def check(name, ok, detail=''):
 
 
 OWN_PK = 'ab12' + 'f' * 60
-OLD_NEWS = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12']
+OLD_NEWS = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12', 'themes-soon-btc-2026-12', 'themes-soon-bch-2026-12']
 
 
 def pulse(enabled, status='live'):
@@ -174,6 +174,11 @@ def main():
                 text = pop(page).inner_text() if pop(page).count() else ''
                 check(f'{app} from the Umbrel App Store: no community-store news',
                       'is in the Umbrel App Store' not in text and '33335' not in text, text[:200])
+                # 3.9.36: themes on the way, with the app's own picture
+                pic = pop(page).locator('[data-ls-news-item^="themes-soon"] img')
+                check(f'{app}: themes on the way, with its own picture', pic.count() == 1 and 'New themes are on the way' in text
+                      and pic.get_attribute('src').startswith('/news/steampunk' + ('-cash' if coin == 'bch' else '') + '.webp')
+                      and pic.evaluate('(i) => i.complete && i.naturalWidth === 880 && Math.abs(i.clientWidth / i.clientHeight - 2) < 0.02'))
                 # 3.9.28: Pulse past 10 PH/s is news for every install
                 check(f'{app} from the Umbrel App Store: only the news for everyone, Pulse in full',
                       pop(page).count() == 1 and 'Pulse shows big pools in full' in text, text[:200])

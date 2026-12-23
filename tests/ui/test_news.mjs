@@ -4,6 +4,8 @@
 //   cd danhaus93-solostrike/api && node --test ../../tests/ui/test_news.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { NEWS, pendingNews, readSeen, markSeen } from '../../danhaus93-solostrike/ui/src/news.js';
 
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
@@ -23,13 +25,13 @@ test('every item has a unique id, a title and its paragraphs', () => {
 });
 
 test('a community install of each app gets its own app\'s store news, an App Store install only the news for everyone', () => {
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
-  assert.deepEqual(ids(pending({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'themes-soon-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'themes-soon-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
   // 3.9.28: Pulse past 10 PH/s is news for every install
   // 3.9.30: and so is the invite to join Pulse
-  assert.deepEqual(ids(pending({ coin: 'btc', store: undefined, seen: [] })), ['pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: undefined, seen: [] })), ['themes-soon-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   // 3.9.31: and Crack the Vault, for every LoneStrike Cash
-  assert.deepEqual(ids(pending({ coin: 'bch', store: 'official', seen: [] })), ['pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'bch', store: 'official', seen: [] })), ['themes-soon-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
 });
 
 test('items for everyone, or for one coin or store', () => {
@@ -44,9 +46,9 @@ test('closed on this device: not shown again; a new item still is', () => {
   assert.deepEqual(readSeen(store), []);
   markSeen(['app-store-btc-2026-12'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12']);
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['themes-soon-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   const items = [...NEWS, { id: 'next', title: 't', lines: ['x'] }];
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12', 'next']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['themes-soon-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12', 'next']);
   markSeen(['next'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12', 'next']);
 });
@@ -76,7 +78,7 @@ test('3.9.30: the invite to join Pulse, for every install of both apps', () => {
   assert.ok(!/LoneStrike/.test(text), text);
   assert.ok(text.includes('Settings → Pulse') && text.includes('100% yours'));
   // an install that has seen all the old news gets it alone
-  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12'];
+  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'themes-soon-btc-2026-12', 'themes-soon-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12'];
   for (const coin of ['btc', 'bch']) for (const store of ['community', undefined]) {
     assert.deepEqual(ids(pending({ coin, store, seen: old })), ['pulse-join-2026-12'], coin + ' ' + store);
   }
@@ -114,4 +116,29 @@ test('3.9.32: Strike Gold, for every install of LoneStrike and no LoneStrike Cas
   const text = v.title + ' ' + v.lines.join(' ');
   for (const name of ['braiins', 'nicehash', 'rental', 'port 4334', 'Settings → Hunt']) assert.ok(text.includes(name), name);
   assert.ok(!/vault|BCH|Cash/i.test(text), text);
+});
+
+test('3.9.36: themes on the way, each app with its own picture and words, for every install', () => {
+  for (const coin of ['btc', 'bch']) {
+    const v = NEWS.find((n) => n.id === `themes-soon-${coin}-2026-12`);
+    assert.ok(v && v.coin === coin && !v.store && v.tag === 'Coming soon', coin);
+    const text = v.title + ' ' + v.lines.join(' ');
+    assert.ok(text.includes('Steampunk') && /stays\.$/.test(text), text);
+    // LoneStrike Cash has one look until then: nothing about a Themes tab it doesn't have
+    assert.equal(text.includes('Settings → Themes'), coin === 'btc');
+  }
+});
+
+test('a picture in the news is a real file, asked for by its own hash, and small', () => {
+  const PUB = new URL('../../danhaus93-solostrike/ui/public', import.meta.url), withOne = NEWS.filter((n) => n.picture);
+  assert.ok(withOne.length >= 2);
+  for (const n of withOne) {
+    const [path, v] = n.picture.src.split('?v='), file = fs.readFileSync(new URL('./public' + path, PUB));
+    assert.equal(createHash('md5').update(file).digest('hex').slice(0, 8), v, n.id);
+    assert.ok(file.length < 80000, n.id);
+    assert.ok(n.picture.alt && !/\.webp/.test(n.picture.alt), n.id);
+  }
+  // every picture in the folder belongs to a news item
+  const used = withOne.map((n) => n.picture.src.split('?')[0].split('/').pop()).sort();
+  assert.deepEqual(fs.readdirSync(new URL('./public/news', PUB)).sort(), used);
 });

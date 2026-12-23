@@ -73,6 +73,8 @@ export default function NewsPopup({ items, onClose, tt = (x) => x, pulse = null,
         boxShadow:'0 0 40px rgba(0,0,0,0.6), 0 0 28px color-mix(in srgb, var(--amber) 16%, transparent)'}}>
         {items.map((n, i) => (
           <section key={n.id} data-ls-news-item={n.id} style={i ? {marginTop:'1.1rem', paddingTop:'1.1rem', borderTop:'1px solid var(--border)'} : undefined}>
+            {n.picture && <img src={n.picture.src} alt={n.picture.alt} draggable={false}
+              style={{display:'block', width:'100%', aspectRatio:'2 / 1', objectFit:'cover', borderRadius:6, border:'1px solid var(--border)', margin:'0 0 0.85rem', background:'var(--bg-deep)'}}/>}
             <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.22em', textTransform:'uppercase',
               color:'var(--amber)', marginBottom:'0.55rem'}}>{emo('📣')} {tt(n.tag || 'News')}</div>
             <h2 id={i === 0 ? 'ls-news-title' : undefined} style={{fontFamily:'var(--fd)', fontSize:'1.08rem', fontWeight:700,
