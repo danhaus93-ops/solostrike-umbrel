@@ -675,7 +675,7 @@ body .ls-fit-box * {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: rgba(245,166,35,0.32);
+  background: rgba(var(--amber-rgb),0.32);
   cursor: pointer;
   border: none;
   padding: 0;
@@ -695,7 +695,7 @@ body .ls-fit-box * {
   /* iter28: active pill grows to 14x7 (was 10x4) — clearer "you are here". */
   width: 14px;
   border-radius: 2px;
-  box-shadow: 0 0 5px rgba(245,166,35,0.55);
+  box-shadow: 0 0 5px rgba(var(--amber-rgb),0.55);
 }
 
 /* Carousel area is positioned relative so dots can absolutely position */

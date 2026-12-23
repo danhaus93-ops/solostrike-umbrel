@@ -10,6 +10,7 @@
 // one to another when a share comes in, and a balloon or a silver airship cruising in front.
 import { calm } from '../steam/calm.js';
 import { glow } from '../steam/spark.js';
+import { NOTE as SIZE, noteFace, useGlyph } from './stack.js';
 
 const TAU = Math.PI * 2;
 export const WORLD = '/looks/world.webp';
@@ -134,11 +135,11 @@ const NOTE = {
   // a banknote crosses the sea, with a dotted line behind it
   bolt(c, a, b, put, P, q, seed) {
     const pts = overGlobe(a, b, put, P, 0.34); if (!pts) return;
-    const s = smooth(q / 0.94), fade = q > 0.94 ? (1 - q) / 0.06 : 1, w = Math.max(15, P.r * 0.17), h = w * 0.5, im = pic('/cash-bill.png');
+    const s = smooth(q / 0.94), fade = q > 0.94 ? (1 - q) / 0.06 : 1, w = Math.max(18, P.r * 0.21), h = (w * SIZE[1]) / SIZE[0], im = noteFace(useGlyph(pic('/cash-glyph.png')));
     for (const [v, l] of [[`rgba(238,244,229,${0.9 * fade})`, 4.2], [`rgba(${RED},${0.95 * fade})`, 1.7]]) { c.strokeStyle = v; c.lineWidth = Math.max(1, (l * P.r) / 170); c.lineCap = 'round'; c.setLineDash([0.1, Math.max(4, P.r * 0.034)]); trace(c, pts, 0, s); c.stroke(); } c.setLineDash([]);
     const [x, y, , on] = along(pts, Math.min(0.999, s)); if (!on || s > 0.985) return;
     const flip = Math.cos(s * 8 + seed), k = 0.4 + 0.6 * Math.abs(flip); c.save(); c.translate(x, y); c.rotate(Math.sin(s * 6 + seed) * 0.4); c.transform(1, 0, 0.16 * flip, k, 0, 0);
-    c.fillStyle = PAPER; c.fillRect(-w / 2, -h / 2, w, h); if (im) c.drawImage(im, -w / 2, -h / 2, w, h); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 1; c.strokeRect(-w / 2, -h / 2, w, h); c.restore();
+    c.imageSmoothingQuality = 'high'; c.fillStyle = `rgba(${INK},.28)`; c.fillRect(-w / 2 + 1.5, -h / 2 + 2.5, w, h); c.drawImage(im, -w / 2, -h / 2, w, h); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 1; c.strokeRect(-w / 2, -h / 2, w, h); c.restore();
   },
   // a balloon drifting past
   ship(c, P, t, seen = 1) {
@@ -192,7 +193,7 @@ const VAULT = {
   },
 };
 export const noteGlobe = NOTE, vaultGlobe = VAULT;
-export const wakeLookGlobe = (G) => [WORLD, ...(G === NOTE ? [STAND.note.src, '/note/balloon.webp', '/cash-bill.png'] : [STAND.vault.src, SHIP.src, '/vault/capsule.webp'])].forEach(pic);
+export const wakeLookGlobe = (G) => [WORLD, ...(G === NOTE ? [STAND.note.src, '/note/balloon.webp', '/cash-glyph.png'] : [STAND.vault.src, SHIP.src, '/vault/capsule.webp'])].forEach(pic);
 
 // The map for the sphere: the field of the coasts; until its picture is here, open sea
 export function worldSkin(renderer, then) {
