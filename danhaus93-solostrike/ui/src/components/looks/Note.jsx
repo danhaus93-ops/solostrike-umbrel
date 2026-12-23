@@ -5,7 +5,7 @@ const P = '/note/', INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
 const WORDS = { 'H/s': 'HASHES PER SECOND', 'KH/s': 'KILOHASH PER SECOND', 'MH/s': 'MEGAHASH PER SECOND', 'GH/s': 'GIGAHASH PER SECOND', 'TH/s': 'TERAHASH PER SECOND', 'PH/s': 'PETAHASH PER SECOND', 'EH/s': 'EXAHASH PER SECOND' };
 
 export function NoteHero({ text, unit, note = '', up = true }) {
-  const id = useId().replace(/:/g, ''), size = text.length > 4 ? 56 : text.length > 3 ? 68 : 76, num = { x: 115.5, y: 65 + size * .345, textAnchor: 'middle', fontFamily: 'Abril Fatface', fontSize: size, letterSpacing: 1.5 };
+  const id = useId().replace(/:/g, ''), size = text.length > 5 ? 50 : text.length > 4 ? 59 : text.length > 3 ? 68 : 76, num = { x: 115.5, y: 65 + size * .345, textAnchor: 'middle', fontFamily: 'Abril Fatface', fontSize: size, letterSpacing: 1.5 };
   return (
     <svg viewBox="0 0 343 142" width="100%" style={{ display: 'block', overflow: 'visible' }} role="img" aria-label={`${text} ${unit}${note ? `, ${note}` : ''}`}>
       <defs>

@@ -1,23 +1,32 @@
 // The Vault: the hashrate on the drums of a counter in brushed steel, beside the
 // combination dial it turns; and Closest Strike on a dial of its own
-import React, { useId } from 'react';
-const P = '/vault/', DRUMS = 3, DW = 63, PW = 15;
-const CH = '0123456789';
+import React, { useEffect, useId, useRef } from 'react';
+import { calm } from '../steam/calm.js';
+const P = '/vault/';
+// how wide a wheel and the point's strip are, and how large their figures, for so many wheels
+const WHEEL = { 3: [62, 18, 56], 4: [45.5, 16, 47], 5: [36.6, 14, 39] };
+
+// One wheel of the counter. It turns to its new figure the short way round, 9 to 0 too
+function Wheel({ v, x, w, size, ink }) {
+  const last = useRef(null), was = last.current == null ? v : last.current, now = was + ((((v - was) % 10) + 15) % 10) - 5, row = size * 1.13, still = calm();
+  useEffect(() => { last.current = now; });
+  const rows = []; for (let i = Math.min(was, now) - 1; i <= Math.max(was, now) + 1; i++) rows.push(i);
+  return <g style={{ transform: `translateY(${(-now * row).toFixed(2)}px)`, transition: still ? 'none' : 'transform .85s cubic-bezier(.35,1.25,.5,1)' }}>{rows.map((i) => <text key={i} x={x + w / 2} y={33 + size * 0.356 + i * row} textAnchor="middle" fontFamily="Oswald" fontWeight="500" fontSize={size} fill={ink}>{((i % 10) + 10) % 10}</text>)}</g>;
+}
 
 export function VaultHero({ text, unit, level = 1, note = '', up = true }) {
-  const id = useId().replace(/:/g, ''), chars = text.split(''), digits = chars.filter((c) => c !== '.').length, cells = [...Array(Math.max(0, DRUMS - digits)).fill(''), ...chars];
-  const wide = cells.reduce((w, c) => w + (c === '.' ? PW : DW), 0), k = 204 / wide; let x = 0;
+  const id = useId().replace(/:/g, ''), chars = text.split(''), n = chars.filter((c) => c !== '.').length, [DW, PW, size] = WHEEL[Math.max(3, Math.min(5, n))], cells = [...Array(Math.max(0, 3 - n)).fill(''), ...chars];
+  const wide = cells.reduce((w, c) => w + (c === '.' ? PW : DW), 0), k = 204 / wide; let x = 0, place = cells.filter((c) => c !== '.').length;
   return (
     <svg viewBox="0 0 343 134" width="100%" style={{ display: 'block', overflow: 'visible' }} role="img" aria-label={`${text} ${unit}${note ? `, ${note}` : ''}`}>
       <defs>
         <linearGradient id={`${id}d`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#020403"/><stop offset=".2" stopColor="#1c2320"/><stop offset=".46" stopColor="#58635d"/><stop offset=".56" stopColor="#4c5751"/><stop offset=".82" stopColor="#161c19"/><stop offset="1" stopColor="#020403"/></linearGradient>
-        <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity=".92"/><stop offset=".2" stopColor="#000" stopOpacity=".3"/><stop offset=".36" stopColor="#000" stopOpacity="0"/><stop offset=".66" stopColor="#000" stopOpacity="0"/><stop offset=".82" stopColor="#000" stopOpacity=".34"/><stop offset="1" stopColor="#000" stopOpacity=".94"/></linearGradient>
+        <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#000" stopOpacity=".97"/><stop offset=".12" stopColor="#000" stopOpacity=".62"/><stop offset=".3" stopColor="#000" stopOpacity=".22"/><stop offset=".48" stopColor="#000" stopOpacity="0"/><stop offset=".7" stopColor="#000" stopOpacity=".2"/><stop offset=".88" stopColor="#000" stopOpacity=".62"/><stop offset="1" stopColor="#000" stopOpacity=".97"/></linearGradient>
         <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#dfffee" stopOpacity=".20"/><stop offset=".34" stopColor="#dfffee" stopOpacity=".05"/><stop offset=".36" stopColor="#dfffee" stopOpacity="0"/></linearGradient>
-        <linearGradient id={`${id}i`} x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stopColor="#8f8a76"/><stop offset=".5" stopColor="#fffbe9"/><stop offset=".85" stopColor="#8f8a76"/></linearGradient>
-        <linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f6dc9a"/><stop offset=".45" stopColor="#c79a4b"/><stop offset="1" stopColor="#6d4a18"/></linearGradient>
+                <linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f6dc9a"/><stop offset=".45" stopColor="#c79a4b"/><stop offset="1" stopColor="#6d4a18"/></linearGradient>
         <filter id={`${id}q`} x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="7"/></filter>
         <radialGradient id={`${id}y`} gradientUnits="userSpaceOnUse" cx="286" cy="30" r="170" gradientTransform="translate(0 6) scale(1 .8)"><stop offset="0" stopColor="#fff3c4" stopOpacity=".75"/><stop offset=".4" stopColor="#ffe9a8" stopOpacity=".26"/><stop offset="1" stopColor="#ffe9a8" stopOpacity="0"/></radialGradient>
-        <radialGradient id={`${id}z`}><stop offset="0" stopColor="#7dffb4" stopOpacity=".55"/><stop offset="1" stopColor="#3dd98a" stopOpacity="0"/></radialGradient>
+        <radialGradient id={`${id}p`}><stop offset=".35" stopColor="#7dffb4" stopOpacity=".95"/><stop offset="1" stopColor="#3dd98a" stopOpacity="0"/></radialGradient><radialGradient id={`${id}z`}><stop offset="0" stopColor="#7dffb4" stopOpacity=".55"/><stop offset="1" stopColor="#3dd98a" stopOpacity="0"/></radialGradient>
         <radialGradient id={`${id}l`}><stop offset=".55" stopColor="#42e69c" stopOpacity=".5"/><stop offset="1" stopColor="#42e69c" stopOpacity="0"/></radialGradient>
         <clipPath id={`${id}w`}><rect x="10" y="17" width="204" height="66" rx="2.5"/></clipPath>
         <clipPath id={`${id}h`}><path d="M4 7H78L83 2H141L146 7H220Q224 7 224 11V107Q224 111 220 111H4Q0 111 0 107V11Q0 7 4 7Z"/></clipPath>
@@ -30,10 +39,10 @@ export function VaultHero({ text, unit, level = 1, note = '', up = true }) {
       <g clipPath={`url(#${id}w)`}>
         <g transform={`translate(10 17) scale(${k} 1)`}>
           {cells.map((c, i) => {
-            const at = x, w = c === '.' ? PW : DW; x += w; if (c === '.') return <g key={i}><rect x={at} width={w} height="66" fill="#050807"/><circle cx={at + w / 2} cy="50" r="8" fill="#42e69c" opacity=".25"/><circle cx={at + w / 2} cy="50" r="4.4" fill="#fffbe9"/></g>;
-            const v = CH.indexOf(c), f = { textAnchor: 'middle', fontFamily: 'Oswald', fontWeight: 500, fontSize: 56, x: at + w / 2 };
-            return <g key={i}><rect x={at + .8} width={w - 1.6} height="66" fill={`url(#${id}d)`}/>
-              {v >= 0 && <><text {...f} y="-10" fill="#d8d3c0">{CH[(v + 9) % 10]}</text><text {...f} y="53" fill={`url(#${id}i)`}>{c}</text><text {...f} y="116" fill="#d8d3c0">{CH[(v + 1) % 10]}</text></>}
+            const at = x, w = c === '.' ? PW : DW; x += w; if (c === '.') return <g key="point"><rect x={at} width={w} height="66" fill="#050807"/><circle cx={at + w / 2} cy="47.6" r="12" fill={`url(#${id}p)`}/><circle cx={at + w / 2} cy="47.6" r="5.6" fill="#fffef4" stroke="#8dffc6" strokeWidth="1.2"/></g>;
+            place -= 1; const v = c === '' ? -1 : Number(c);          // keyed from the right: the last wheel stays the last
+            return <g key={`w${place}`}><rect x={at + .8} width={w - 1.6} height="66" fill={`url(#${id}d)`}/>
+              {v >= 0 && <Wheel v={v} x={at} w={w} size={size} ink="#fff8e4"/>}
               <rect x={at + .8} width={w - 1.6} height="66" fill={`url(#${id}s)`}/></g>;
           })}
         </g>

@@ -149,8 +149,8 @@
    to its frame, and all the height the words leave; the words stand close together under it.
    --reach: how far it goes past the words, on both sides; --tall: its height for that width */
 .lp { container:lp / size; flex:1 1 0; min-height:0; margin:-6px 0 -5px; display:flex; flex-direction:column; justify-content:space-evenly; --reach:15px; --tall:1.02; }
-:root[data-theme*="steam"] .lp { --reach:10px; }
-:root[data-theme*="steam"] .lp[data-view="globe"] { --tall:1.2044; }   /* the globe on its stand */
+:root .lp[data-deck] { --reach:10px; }
+:root .lp[data-deck][data-view="globe"] { --tall:1.2044; }   /* the globe on its stand */
 .lp > * { flex:none; }
 .lp > .lp-view { flex:1 1 0; min-height:0; max-height:calc((100cqw + 2 * var(--reach)) * var(--tall)); margin:0 calc(-1 * var(--reach)); position:relative; overflow:hidden; }
 .lp[data-flat] > .lp-view { max-height:100cqw; margin:0; }
@@ -159,7 +159,7 @@
 .ss-grid .lp > .lp-view { flex:none; height:calc((100cqw + 2 * var(--reach)) * var(--tall)); }
 .ss-grid .lp-stats { padding:.6rem 0; } .ss-grid .lp-stats span { font-size:.55rem; } .ss-grid .lp-stats b { font-size:1.8rem; } .ss-grid .lp-stats > :nth-child(2) b { font-size:1.2rem; }
 /* the glow round the mesh's cubes ends softly, not at a line */
-:root:not([data-theme*="steam"]) .lp[data-view="block"] canvas { -webkit-mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+:root .lp:not([data-deck])[data-view="block"] canvas { -webkit-mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); }
 .lp > .ls-pulse-note { order:1; margin:0 0 .4rem !important; } .lp > .lp-low { order:2; }
 .lp-stats { display:grid; grid-template-columns:1fr 1.5fr 1fr; gap:.5rem; align-items:start; position:relative; padding:.3rem 0 .4rem; text-align:center; font-family:var(--fd); }
 .lp-stats > div { min-width:0; }
@@ -172,14 +172,14 @@
 .lp-links > span { cursor:pointer; user-select:none; white-space:nowrap; }
 .lp-open { color:var(--amber); text-transform:uppercase; }
 .lp-again { color:var(--text-2); font-weight:600; margin-inline-start:auto; }
-:root[data-theme*="steam"] .lp .ls-pin { top:2px !important; bottom:auto !important; }
+:root .lp[data-deck] .ls-pin { top:2px !important; bottom:auto !important; }
 /* where the stand would have to be smaller for the row under it: the pools and the miners
    stand beside its foot, and the hashrate has a line of its own */
 @container lp (min-aspect-ratio: 62/100) {
-  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats { display:block; padding:2px 0 .3rem; }
-  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(2) { display:flex; justify-content:center; align-items:baseline; gap:8px; }
-  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(2) span { margin:0; }
-  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :not(:nth-child(2)) { position:absolute; bottom:calc(100% + 3px); inset-inline-start:calc(-1 * var(--reach)); width:calc((100% + 2 * var(--reach)) * .23); pointer-events:none; }
-  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :not(:nth-child(2)) span { letter-spacing:.06em; margin-inline:-6px; }
-  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(3) { inset-inline-start:auto; inset-inline-end:calc(-1 * var(--reach)); }
+  :root .lp[data-deck][data-view="globe"]:not([data-flat]) .lp-stats { display:block; padding:2px 0 .3rem; }
+  :root .lp[data-deck][data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(2) { display:flex; justify-content:center; align-items:baseline; gap:8px; }
+  :root .lp[data-deck][data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(2) span { margin:0; }
+  :root .lp[data-deck][data-view="globe"]:not([data-flat]) .lp-stats > :not(:nth-child(2)) { position:absolute; bottom:calc(100% + 3px); inset-inline-start:calc(-1 * var(--reach)); width:calc((100% + 2 * var(--reach)) * .23); pointer-events:none; }
+  :root .lp[data-deck][data-view="globe"]:not([data-flat]) .lp-stats > :not(:nth-child(2)) span { letter-spacing:.06em; margin-inline:-6px; }
+  :root .lp[data-deck][data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(3) { inset-inline-start:auto; inset-inline-end:calc(-1 * var(--reach)); }
 }

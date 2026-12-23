@@ -7,6 +7,7 @@ import SteamFound, { headSize } from './components/steam/SteamFound.jsx';
 import { isSteam } from './components/steam/calm.js';
 import { isNote, isVault } from './components/looks/look.js';
 import { NoteHero, NoteSeal } from './components/looks/Note.jsx';
+import { figure } from './components/looks/figure.js';
 import { VaultHero, VaultDial } from './components/looks/Vault.jsx';
 import { LookPiece } from './components/looks/Found.jsx';
 import { Icon, emo } from './components/steam/Icon.jsx';
@@ -19,9 +20,8 @@ import BestDiffTab from './components/BestDiffTab';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { createGlobeWebGL, bakeWorldMapTexture } from './globe-webgl.js';
 import { createConstellationCube } from './constellation-cube.js';
-import { createCoilDeck, places as coilPlaces } from './components/steam/CoilDeck.js';
+import { pulseArt, floorsOf } from './components/looks/pulse.js';
 import StillDeck from './components/steam/StillDeck.jsx';
-import { globeSkin, globePlace, drawStand, drawLamp, drawBolt, drawAirship } from './components/steam/OldGlobe.js';
 import { createLightningWebGL } from './lightning-webgl.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
@@ -134,8 +134,9 @@ function _ssCurrentThemeId() {
 }
 
 // 3.9.37: what draws the Strike Mesh: in the Steampunk theme Tesla coils on an iron
-// deck (components/steam/CoilDeck.js), in every other the cubes
-const meshRenderer = () => (isSteam() ? createCoilDeck : createConstellationCube);
+// deck (components/steam/CoilDeck.js), in LoneStrike Cash's Greenback mine towers and in The
+// Vault safes (components/looks/decks.js), in every other the cubes
+const meshRenderer = () => { const art = pulseArt(); return art ? art.deck : createConstellationCube; };
 
 // v1.11.47: map theme.globe object → bakeWorldMapTexture palette format
 function _ssGlobePalette(theme) {
@@ -162,7 +163,8 @@ function _ssGlobePalette(theme) {
 // The globe's map: in the Steampunk theme an old printed one
 function _ssBakeGlobe(rings, renderer) {
   const plain = () => bakeWorldMapTexture(rings, { palette: _ssGlobePalette(_ssCurrentTheme()) });
-  return isSteam() ? globeSkin(renderer, plain) : plain();
+  const art = pulseArt();
+  return art && !(art.frag && !renderer.hasOwn) ? art.skin(renderer, plain) : plain();
 }
 
 // ── BTC glyph image (canvas-rendered animations use this in place of ₿) ──────
@@ -2927,7 +2929,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         <span>▸ {tt('Firepower')} — {tt('Live')}</span>
         {peak > 0 && <span style={{color:'var(--unit, var(--amber-dim, #b37a1a))', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
       </div>
-      {(isNote() || isVault()) && !compact ? <div style={{ margin: '4px 0 0.6rem', flexShrink: 0 }}>{React.createElement(isNote() ? NoteHero : VaultHero, { text: fmtHr(current || 0).split(' ')[0], unit: fmtHr(current || 0).split(' ')[1], level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
+      {(isNote() || isVault()) && !compact ? <div style={{ margin: '4px 0 0.6rem', flexShrink: 0 }}>{React.createElement(isNote() ? NoteHero : VaultHero, { ...figure(current), level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
       <div style={{ fontFamily:'var(--fd)', fontSize:numberSize, fontWeight:700, letterSpacing:'0.01em', lineHeight:1, marginBottom:numberMarginBottom, display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.4rem', fontVariantNumeric:'tabular-nums' }}>
         {/* rev62 premium pass — metallic gold gradient on hero hashrate
             number (the most-stared-at element in the app). Flat #F5A623
@@ -9809,8 +9811,8 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
       {/* Cube canvas */}
       <div ref={containerRef} style={{
         flex: 1, position: 'relative',
-        background: isSteam() ? 'radial-gradient(ellipse 80% 60% at 50% 55%, var(--bg-elevated), var(--bg-void) 78%)' : '#050505', overflow: 'hidden',
-      }}>
+        background: pulseArt() ? 'radial-gradient(ellipse 80% 60% at 50% 55%, var(--bg-elevated), var(--bg-void) 78%)' : '#050505', overflow: 'hidden',
+      }} className="ls-sim">
         <canvas
           ref={canvasRef}
           onPointerDown={onPointerDown}
@@ -9835,7 +9837,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
           fontSize: '0.6rem', letterSpacing: '0.15em',
           textTransform: 'uppercase', pointerEvents: 'none',
         }}>
-          {peerCount > 999 ? (peerCount / 1000).toFixed(0) + 'K' : peerCount} {isSteam() ? <>· {tt('Floors')} {coilPlaces(peerCount).floors}</> : <>{tt('Peers')} · {tt(stageName)}</>}
+          {peerCount > 999 ? (peerCount / 1000).toFixed(0) + 'K' : peerCount} {pulseArt() ? <>· {tt('Floors')} {floorsOf(peerCount)}</> : <>{tt('Peers')} · {tt(stageName)}</>}
         </div>
         {/* Reset overlay (bottom-left) */}
         <div
@@ -10324,8 +10326,8 @@ function buildCubeFaces(cx, cy, sizePx, isOwn) {
 }
 
 function StaticPulseMesh({ peers, ownPin, tt = (x) => x }) {
-  // 3.9.37, Steampunk: the coils on their deck, standing still
-  if (isSteam()) {
+  // 3.9.37, Steampunk: the coils on their deck, standing still; and LoneStrike Cash's own two looks
+  if (pulseArt()) {
     const list = meshPeers(peers, 1), counts = list.length ? list.map((p) => Math.max(0, p.workers | 0)) : [1];
     return (
       <StillDeck counts={counts}>
@@ -10654,7 +10656,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     if (!webglCanvasRef.current) return;
     const debugMode = typeof window !== 'undefined'
       && window.location.hash.includes('debug-globe');
-    const renderer = createGlobeWebGL(webglCanvasRef.current, { debug: debugMode });
+    const renderer = createGlobeWebGL(webglCanvasRef.current, { debug: debugMode, frag: debugMode ? null : (pulseArt() || {}).frag });
     if (renderer) {
       webglRendererRef.current = renderer;
     } else {
@@ -11551,7 +11553,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
 
       canvas._globeT += dt;
       const t = canvas._globeT;
-      const old = isSteam() ? globePlace(W, H) : null;      // the Steampunk globe, in its stand
+      const art = pulseArt(), old = art ? art.place(W, H) : null;      // the globes that stand in something of their own
       const cx = old ? old.cx : W / 2, cy = old ? old.cy : H / 2;
       const radius = old ? old.r : Math.min(W, H) * 0.42;
       // Advance YAW (auto-spin) only when not in pin-placement mode AND
@@ -11910,22 +11912,23 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           if (!from) continue;
           lit.set(from.pubkey, now);
           const others = pools.filter((p) => p !== from && put(at(p))[2] > 0.05);
-          if (bolts.length < 4 && others.length && put(at(from))[2] > 0.05) bolts.push({ a: at(from), to: others[Math.floor(Math.random() * others.length)], t: now, seed: (Math.random() * 1e6) | 0 });
+          if (bolts.length < art.most && others.length && put(at(from))[2] > 0.05) bolts.push({ a: at(from), to: others[Math.floor(Math.random() * others.length)], t: now, seed: (Math.random() * 1e6) | 0 });
         }
         pendingFlashesRef.current = [];
         const base = { cx, cy, r: markerRadius, inner: old.inner };
         if (useWebGL) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
-        drawStand(ctx, old, tiltRad);
+        art.stand(ctx, old, tiltRad);
         const seen = pools.map((p) => ({ p, q: put(at(p)) })).filter((s) => s.q[2] > -0.02).sort((a, b) => (a.p.isOwn ? 1 : 0) - (b.p.isOwn ? 1 : 0));
-        for (const { p, q } of seen) drawLamp(ctx, q[0], q[1], base, { own: p.isOwn, t, small: pools.length > 40, lit: Math.max(0, 1 - (now - (lit.get(p.pubkey) || -1e9)) / 700) });
+        for (const { p, q } of seen) art.lamp(ctx, q[0], q[1], base, { own: p.isOwn, t, small: pools.length > 40, lit: Math.max(0, 1 - (now - (lit.get(p.pubkey) || -1e9)) / 700) });
         for (let i = bolts.length - 1; i >= 0; i--) {
-          const b = bolts[i], q = (now - b.t) / 520;
+          const b = bolts[i], q = (now - b.t) / art.long;
           if (q >= 1) { bolts.splice(i, 1); lit.set(b.to.pubkey, now - 250); continue; }
-          drawBolt(ctx, b.a, at(b.to), put, base, Math.min(1, (1 - q) * 1.6), b.seed + Math.floor(now / 62));
+          if (art.frag) art.bolt(ctx, b.a, at(b.to), put, base, q, b.seed);
+          else art.bolt(ctx, b.a, at(b.to), put, base, Math.min(1, (1 - q) * 1.6), b.seed + Math.floor(now / 62));
         }
         // it makes way while a pin is placed
         canvas._shipSeen = Math.max(0, Math.min(1, (canvas._shipSeen ?? 1) + (placingPinRef.current ? -dt * 5 : dt * 2)));
-        drawAirship(ctx, old, t, canvas._shipSeen);
+        art.ship(ctx, old, t, canvas._shipSeen);
       } else for (const p of pools) {
         // Object-space position from lat/lon
         const ox = Math.cos(p.lat) * Math.sin(p.lon);
@@ -11983,9 +11986,9 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       // Pin-placement overlay — dim the globe and prompt to tap
       if (placingPinRef.current) {
         ctx.fillStyle = 'rgba(0,0,0,0.4)';
-        if (old) { ctx.fillStyle = 'rgba(12,5,1,0.6)'; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); }
+        if (old) { ctx.fillStyle = art.dim; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); }
         else ctx.fillRect(0, 0, W, H);
-        const _ar = _ssAmberRgb(), { tt: say, lang: tongue } = wordsRef.current;
+        const _ar = art && art.say ? art.say : _ssAmberRgb(), { tt: say, lang: tongue } = wordsRef.current;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         // smaller letters where a language needs more room than the globe has
@@ -12748,6 +12751,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         // height the words leave (styles/cards.css, .lp)
         className={phone ? 'lp' : undefined}
         data-view={phone ? pulseAnim : undefined}
+        data-deck={phone && pulseArt() ? '' : undefined}
         data-flat={phone && performanceMode ? '' : undefined}
         style={phone ? undefined : {
           // v1.11.41: Restored flex:1 always — the inner containerRef now

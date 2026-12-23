@@ -213,8 +213,11 @@ export function createGlobeWebGL(canvas, opts = {}) {
   } catch {}
   if (!gl) return null;
 
+  // opts.frag: a surface of a look's own (components/looks/globes.js). Its lines are as sharp
+  // as the screen only where the graphics chip can say how fast something changes
+  const own = opts.frag && gl.getExtension('OES_standard_derivatives') ? opts.frag : null;
   const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SHADER);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SHADER);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, own || FRAG_SHADER);
   if (!vs || !fs) return null;
 
   const program = gl.createProgram();
@@ -309,6 +312,7 @@ export function createGlobeWebGL(canvas, opts = {}) {
 
   return {
     isReady() { return _ready && !_destroyed; },
+    hasOwn: !!own,
 
     setTexture(source) {
       if (_destroyed) return;

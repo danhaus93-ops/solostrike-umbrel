@@ -143,11 +143,17 @@ function openest(m, r) {
   return best;
 }
 
-export function createCoilDeck(canvas) {
+export const createCoilDeck = (canvas) => createDeck(canvas, null);
+
+// The deck itself: how the pools stand, how it turns under a finger, what is drawn when.
+// S: another look's pieces instead of the coils (LoneStrike Cash's Greenback and The
+// Vault, components/looks/decks.js); null: the coils above
+export function createDeck(canvas, S) {
   const main = canvas && canvas.getContext('2d');
   if (!main) return null;
   let ctx = main;                           // or, while it draws what stands still, that picture's
-  const ready = () => Object.keys(ART).filter(picture).length;
+  const T = S ? S.tower : { ...COIL, high: { own: [1.68, 1.45], other: [1.1, 0.98] } }, M = S ? S.miner.high : { own: 0.36, other: 0.27 };
+  const ready = S ? S.ready : () => Object.keys(ART).filter(picture).length;
   ready();
   const quiet = calm();
   const PITCH = 0.43;                       // how far down the deck is seen from (radians)
@@ -162,7 +168,7 @@ export function createCoilDeck(canvas) {
     radii = P.radii;
     // how high a floor is: as much as the card has room for, its coils in full if it can
     rim = P.radii[K - 1] + (n > 1 ? 0.62 : 0.95);
-    const s = Math.sin(PITCH), u = (W * 0.474) / rim, room = (H * 0.9) / Math.max(1, u) - rim * s - 0.12 - 1.5;
+    const s = Math.sin(PITCH), u = (W * 0.474) / rim, room = (H * 0.9) / Math.max(1, u) - rim * s - 0.12 - T.high.own[1] - 0.05;
     tall = K > 1 ? clamp(room / (K - 1), 0.55, 1.3) : 0;
     floors = P.radii.map((r, i) => ({ f: i + 1, R: i === K - 1 ? rim : r + 0.55, y: (K - 1 - i) * tall }));
     const taps = P.list.filter((p) => !p.own && p.f === 1).map((p) => p.a);
@@ -180,13 +186,13 @@ export function createCoilDeck(canvas) {
       } else {
         for (let k = 0; k < m; k++) { const a = p.a + (m > 1 ? (k / (m - 1) - 0.5) * Math.min(3.1, 0.75 * m) : 0.5), q = 0.43; bulbs.push({ x: p.x + Math.cos(a) * q, z: p.z + Math.sin(a) * q }); }
       }
-      return { ...p, i, y: floors[p.f - 1].y, h: p.own ? (few ? 1.68 : 1.45) : few ? 1.1 : 0.98, bulbs: bulbs.map((b) => ({ ...b, y: floors[p.f - 1].y, h: p.own ? 0.36 : 0.27, lit: -1e9, tone: r() })), hot: -1e9 };
+      return { ...p, i, y: floors[p.f - 1].y, h: T.high[p.own ? 'own' : 'other'][few ? 0 : 1], bulbs: bulbs.map((b) => ({ ...b, y: floors[p.f - 1].y, h: p.own ? M.own : M.other, lit: -1e9, tone: r() })), hot: -1e9 };
     });
     bolts = []; runs = []; corona = [];
   }
   function fit() {
     const s = Math.sin(PITCH), c = Math.cos(PITCH), r1 = floors.length ? Math.max(0, floors[0].R - 0.55) : 0;
-    const top = floors.length > 1 ? tall * (floors.length - 1) * c + 1.5 : Math.max(1.68, r1 * s + 1.1), bottom = rim * s + 0.12;
+    const top = floors.length > 1 ? tall * (floors.length - 1) * c + T.high.own[1] + 0.05 : Math.max(T.high.own[0], r1 * s + T.high.other[0]), bottom = rim * s + 0.12;
     U = Math.min((W * 0.474) / rim, (H * 0.93) / (top + bottom));
     oy = (H + (top - bottom) * U) / 2;
     keep();
@@ -198,7 +204,7 @@ export function createCoilDeck(canvas) {
   // draw something that lies on the deck
   const flat = (x, z, y, turn, fn) => { const p = at(x, z, y); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, cs.p); ctx.rotate(yaw + turn); fn(unit()); ctx.restore(); };
   const near = (z) => 1 + (z / Math.max(1, rim)) * 0.05;                    // a little bigger in front
-  const box = (p) => { const k = p.own ? COIL.own : COIL.other, f = at(p.x, p.z, p.y), h = p.h * unit() * near(f.z) * cs.up, w = (h / cs.up) * (k.w / k.h); return { x: f.x - w / 2, y: f.y - h * k.foot, w, h, z: f.z, top: { x: f.x, y: f.y - h * (k.foot - k.top) }, foot: f }; };
+  const box = (p) => { const k = p.own ? T.own : T.other, f = at(p.x, p.z, p.y), h = p.h * unit() * near(f.z) * cs.up, w = (h / cs.up) * (k.w / k.h); return { x: f.x - w / 2, y: f.y - h * k.foot, w, h, z: f.z, top: { x: f.x, y: f.y - h * (k.foot - k.top) }, foot: f }; };
 
   const strike = (pts, k, w) => bolt(ctx, pts, k, w), glow = (x, y, r, rgb, a) => shine(ctx, x, y, r, rgb, a);
   const away = (x, y, w, h) => x > W || y > H || x + w < 0 || y + h < 0;      // off the card: not drawn
@@ -287,10 +293,17 @@ export function createCoilDeck(canvas) {
     if (bolts.length >= (pools.length > 9 ? 4 : 6) || (seen.length && !seen.includes(i))) { p.hot = t; return; }
     let to = -1;
     if (seen.length > 1) for (let k = 0; k < 8 && (to < 0 || to === i); k++) to = seen[Math.floor(Math.random() * seen.length)];
-    bolts.push({ from: i, to: to === i ? -1 : to, t: t + (b ? 190 : 0), long: 430 + Math.random() * 160, seed: (Math.random() * 1e6) | 0, a: Math.random() * Math.PI * 2 });
+    bolts.push({ from: i, to: to === i ? -1 : to, t: t + (b ? 190 : 0), long: S ? S.strike.long * (0.88 + Math.random() * 0.24) : 430 + Math.random() * 160, seed: (Math.random() * 1e6) | 0, a: Math.random() * Math.PI * 2 });
   }
 
+  // what another look's pieces are drawn with
+  const E = {
+    get ctx() { return ctx; }, get D() { return D; }, get W() { return W; }, get H() { return H; }, get rim() { return rim; }, get tall() { return tall; },
+    get floors() { return floors; }, get pools() { return pools; }, get resting() { return resting; }, get yaw() { return yaw; }, get zoom() { return zoom; },
+    cs, at, unit, flat, near, box, away, quiet, sized, clamp, ease,
+  };
   function floor(F) {
+    if (S) { S.floor(E, F, F.f === floors.length); return; }
     const c = at(0, 0, F.y), R = F.R * unit(), last = F.f === floors.length, T = last ? Math.max(4, 0.1 * unit()) : tall * unit() * cs.h, gear = picture('gear');
     if (away(c.x - R * 1.2, c.y - R * 1.2 * cs.p, R * 2.4, R * 2.4 * cs.p + T * 2)) return;
     ctx.save(); ctx.translate(c.x, c.y + T * (last ? 1.9 : 1)); ctx.scale(1, cs.p); const sh = ctx.createRadialGradient(0, 0, R * 0.7, 0, 0, R * 1.16); sh.addColorStop(0, 'rgba(0,0,0,.62)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, R * 1.16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -316,6 +329,7 @@ export function createCoilDeck(canvas) {
   }
   // a copper pipe on the floor: from your coil to the first circle's, from the wall above to the others'
   function pipe(p) {
+    if (S) { S.way(E, p); return; }
     const f = at(p.x, p.z, p.y);
     if (away(f.x - 1.2 * unit(), f.y - 1.2 * unit(), 2.4 * unit(), 2.4 * unit())) return;
     const u = unit(), w = Math.max(1.2, 0.082 * u), s = (p.f === 1 ? 0.5 : floors[p.f - 2].R - 0.02) * u, t = (p.r - 0.34) * u, arm = picture('arm');
@@ -326,6 +340,7 @@ export function createCoilDeck(canvas) {
     });
   }
   function bulb(p, b, t) {
+    if (S) { S.miner.draw(E, p, b, t, resting ? 0 : clamp(1 - (t - b.lit) / 1100, 0, 1)); return; }
     const f = at(b.x, b.z, b.y), h = b.h * unit() * near(f.z) * (0.4 + 0.6 * cs.up), w = h * (BULB.w / BULB.h), on = resting ? 0 : clamp(1 - (t - b.lit) / 1100, 0, 1), gx = f.x, gy = f.y - h * (BULB.foot - BULB.glass);
     if (away(gx - h, gy - h, 2 * h, 2.4 * h)) return;
     if (resting) {
@@ -355,6 +370,7 @@ export function createCoilDeck(canvas) {
   function coil(p, t) {
     const B = box(p);
     if (away(B.x - B.w * 0.3, B.y - B.w * 0.6, B.w * 1.6, B.h + B.w)) return;
+    if (S) { S.tower.draw(E, p, B, t, resting ? 0 : clamp(1 - (t - p.hot) / 420, 0, 1)); return; }
     const im = picture(p.own ? 'coil' : 'coil2'), hot = resting ? 0 : clamp(1 - (t - p.hot) / 420, 0, 1);
     if (im) ctx.drawImage(sized(im, B.h * D), B.x, B.y, B.w, B.h);
     else { ctx.fillStyle = METAL.pipe; ctx.fillRect(B.foot.x - B.w * 0.12, B.top.y, B.w * 0.24, B.h * 0.7); }
@@ -385,11 +401,12 @@ export function createCoilDeck(canvas) {
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, W, H);
     ctx.imageSmoothingQuality = 'high';
-    const u = unit(), seat = plateSeat(), lamps = u > 7.5;
+    const u = unit(), seat = S ? null : plateSeat(), lamps = u > 7.5;
     const off = (p) => { const f = at(p.x, p.z, p.y); return away(f.x - u, f.y - u, 2 * u, 2 * u); };
     // what lies on a floor: its pipes, the bulbs' wires, the plates, the light of the last strike, the sparks
     const lie = (ps) => {
       for (const p of ps) if (!p.own) pipe(p);
+      if (S) { S.under(E, ps.filter((p) => !off(p)), t, resting ? [] : runs); return; }
       if (u > 20) for (const p of ps) if (!off(p)) for (const b of p.bulbs) { const A = at(b.x, b.z, b.y), B = at(p.x, p.z, p.y), m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = Math.max(1, 0.026 * u); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(m.x, m.y + 0.03 * u, B.x, B.y); ctx.stroke(); ctx.strokeStyle = METAL.pipe; ctx.lineWidth = Math.max(0.5, 0.012 * u); ctx.stroke(); }
       for (const p of ps) if (!off(p)) flat(p.x, p.z, p.y, p.own ? 0 : p.a, () => {
         const R = (p.own ? 0.56 : 0.375) * u, k = R / 84;
@@ -435,14 +452,26 @@ export function createCoilDeck(canvas) {
       for (const i of seen) {
         const p = pools[i], hot = clamp(1 - (t - p.hot) / 420, 0, 1), B = shown[i];
         if (lamps && (B.z >= 0 || p.f === 1)) for (const b of p.bulbs) if (t - b.lit < 1100) bulb(p, b, t);
+        if (S) { if (hot > 0) S.tower.hot(E, p, B, hot); continue; }
         if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; glow(B.top.x, B.top.y, B.w * (0.75 + 0.3 * hot), SPARK.far, 0.6 * hot); glow(B.top.x, B.top.y, B.w * 0.28, SPARK.mid, 0.8 * hot); ctx.globalCompositeOperation = 'source-over'; }
       }
     }
 
     // the lightning, over everything
     const tops = new Map(shown.map((s) => [s.i, s]));
+    if (S) {
+      for (let k = bolts.length - 1; k >= 0; k--) {
+        const b = bolts[k], q = (t - b.t) / b.long, A = tops.get(b.from), B = tops.get(b.to);
+        if (q < 0) continue;
+        if (q >= 1 || !A) { bolts.splice(k, 1); continue; }
+        if (!b.hit) { b.hit = true; pools[b.from].hot = t; }
+        if (B && !b.came && q > S.strike.lands) { b.came = true; pools[b.to].hot = t; }
+        S.strike.draw(E, b, q, A, B, t);
+      }
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    }
     ctx.globalCompositeOperation = 'lighter';
-    if (!quiet && t > nextCorona && pools.length < 60) {
+    if (!S && !quiet && t > nextCorona && pools.length < 60) {
       nextCorona = t + 260 + Math.random() * 520;
       const i = Math.random() < 0.45 || !seen.length ? 0 : seen[Math.floor(Math.random() * seen.length)];
       corona.push({ i, t, a: -Math.PI * Math.random(), n: (Math.random() * 1e6) | 0, l: 0.16 + Math.random() * 0.2 });
@@ -453,7 +482,7 @@ export function createCoilDeck(canvas) {
       const R = s.w * (c.i ? 0.19 : 0.46), a = { x: s.top.x + Math.cos(c.a) * R, y: s.top.y + Math.sin(c.a) * R * (c.i ? 1 : 0.42) };
       strike(jag(a, { x: a.x + Math.cos(c.a) * c.l * u, y: a.y + Math.sin(c.a) * c.l * u }, c.n + Math.floor(t / 45), 0.55, 0), 0.6 * (1 - q), 0.5);
     }
-    for (let k = bolts.length - 1; k >= 0; k--) {
+    for (let k = S ? -1 : bolts.length - 1; k >= 0; k--) {
       const b = bolts[k], q = (t - b.t) / b.long, A = tops.get(b.from), B = tops.get(b.to);
       if (q < 0) continue;
       if (q >= 1 || !A) { bolts.splice(k, 1); continue; }

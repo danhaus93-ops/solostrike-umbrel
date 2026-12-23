@@ -1,0 +1,202 @@
+// Pulse's Solo Strike Map in LoneStrike Cash's own two looks, on the same sphere every theme
+// turns (globe-webgl.js) with a surface of their own:
+//
+// Greenback: a globe an engraver cut for a banknote. Its shading is made of lines, drawn
+//   anew for every pixel, so they stay sharp at any size and thicken towards the shade
+// The Vault: a globe of black steel with the continents laid on it in brass
+//
+// Both are made from one small picture (public/looks/world.webp, tools/world_field.py): how
+// far each point is from a coast. Over the sphere come the stand, the pools, what flies from
+// one to another when a share comes in, and a balloon or a silver airship cruising in front.
+import { calm } from '../steam/calm.js';
+import { glow } from '../steam/spark.js';
+
+const TAU = Math.PI * 2;
+export const WORLD = '/looks/world.webp';
+
+// ── the two surfaces ─────────────────────────────────────────────────────────────────
+const HEAD = `
+#extension GL_OES_standard_derivatives : enable
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uMap;
+varying vec3 vNormal;
+varying vec3 vObjectPos;
+const float PI = 3.14159265359;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1) * 0.29 + noise(p * 4.3) * 0.16; }
+// lines at every whole v, as wide as the tone (0 none, 1 all of it), sharp at any size
+float lines(float v, float tone) { float w = max(fwidth(v), 1e-4), d = abs(fract(v) - 0.5) * 2.0; return mix(1.0 - smoothstep(tone - w * 1.3, tone + w * 1.3, 1.0 - d), tone, smoothstep(0.45, 0.8, w)); }
+void place(out float lon, out float lat, out float coast) {
+  vec3 o = normalize(vObjectPos); lon = atan(o.x, o.z); lat = asin(clamp(o.y, -1.0, 1.0));
+  coast = (texture2D(uMap, vec2(fract(lon / (2.0 * PI) + 0.5), 0.5 - lat / PI)).r * 255.0 - 128.0) / 127.0 * 40.0;      // map pixels from the coast, land above 0
+}
+// the net of the map: every 15 degrees, 1 on a line
+float net(float lon, float lat, float px) {
+  vec2 g = vec2(lon, lat) * 180.0 / PI / 15.0, w = max(fwidth(g), vec2(1e-5)); w.x = min(w.x, 0.5);
+  vec2 d = abs(fract(g + 0.5) - 0.5) / w; float v = 1.0 - smoothstep(px - 0.5, px + 0.7, d.y); if (abs(lat) < 1.31) v = max(v, 1.0 - smoothstep(px - 0.5, px + 0.7, d.x)); return v;
+}
+`;
+const ENGRAVED = `${HEAD}
+void main() {
+  float lon, lat, s; place(lon, lat, s);
+  vec3 n = normalize(vNormal); float shade = 1.0 - clamp(dot(n, normalize(vec3(-0.45, 0.55, 0.78))), 0.0, 1.0), px = max(fwidth(s), 0.02);
+  if (px > 6.0) px = 6.0;
+  float wild = fbm(vec2(lon * 9.0 * max(cos(lat), 0.3), lat * 9.0) + 7.0);
+  // the sea: lines along the parallels, thicker in the shade, and lines along every coast
+  float sea = lines(lat * 40.0, 0.13 + 0.62 * pow(shade, 1.25));
+  float d = max(-s, 0.0), along = lines(pow(d * 0.62, 0.78) - 0.35, 0.36) * (1.0 - smoothstep(9.0, 24.0, d));
+  sea = max(sea * smoothstep(1.0, 9.0, d + shade * 5.0), along * 0.9);
+  // the land: slanting lines with its hills in them, crossed by a second set where it is dark
+  float slant = (lat + lon * max(cos(lat), 0.2)) * 33.0, tone = clamp(0.17 + 0.52 * shade + (wild - 0.5) * 0.75, 0.05, 0.82);
+  float land = lines(slant + (wild - 0.5) * 1.5, tone);
+  land = max(land, lines((lat - lon * max(cos(lat), 0.2)) * 33.0, clamp((shade - 0.42) * 1.5 + (wild - 0.55) * 1.1, 0.0, 0.62)));
+  land = max(land * smoothstep(0.5, 3.5, s), 0.0);
+  float on = smoothstep(-0.6, 0.6, s / px), ink = mix(sea, land, on);
+  ink = max(ink, net(lon, lat, 0.8) * mix(0.75, 0.35, on));
+  ink = max(ink, 1.0 - smoothstep(1.1, 2.1, abs(s) / px));                             // the coast itself
+  ink = max(ink, smoothstep(0.30, 0.06, n.z) * 0.86);                                    // round the edge it closes up
+  gl_FragColor = vec4(mix(mix(vec3(0.925, 0.950, 0.880), vec3(0.965, 0.980, 0.930), on), vec3(0.070, 0.227, 0.168), clamp(ink, 0.0, 1.0)), 1.0);
+}`;
+const METAL = `${HEAD}
+// the lights of the hall, as polished metal shows them: a bright strip above, a glow of green below
+vec3 hall(vec3 r) {
+  float up = r.y; vec3 c = mix(vec3(0.015, 0.035, 0.026), vec3(0.10, 0.17, 0.14), smoothstep(-0.4, 0.9, up));
+  c += vec3(1.0, 0.98, 0.90) * smoothstep(0.52, 0.62, up) * (1.0 - smoothstep(0.80, 0.92, up)) * smoothstep(-0.95, -0.2, -r.x) * 0.62;
+  c += vec3(0.95, 0.85, 0.62) * smoothstep(0.72, 1.0, dot(r, normalize(vec3(-0.62, 0.30, 0.72)))) * 0.42;
+  c += vec3(0.16, 0.62, 0.38) * smoothstep(0.35, 0.95, -up) * 0.34; return c;
+}
+void main() {
+  float lon, lat, s; place(lon, lat, s);
+  vec3 n = normalize(vNormal); vec2 g = vec2(dFdx(s), dFdy(s)); float px = clamp(length(g), 0.02, 6.0), on = smoothstep(-0.6, 0.6, s / px);
+  float brush = noise(vec2(lon * 5.0, lat * 190.0)) - 0.5, grain = fbm(vec2(lon * 11.0 * max(cos(lat), 0.3), lat * 11.0) + 3.0) - 0.5;
+  // the brass stands up from the steel: its edge is rounded, and lit accordingly
+  float edge = (1.0 - smoothstep(0.0, 4.2 + px * 1.2, abs(s))) * mix(0.55, 1.0, on); vec3 m = normalize(n - vec3(g / max(length(g), 1e-4) * edge * 0.85, 0.0));
+  vec3 r = reflect(vec3(0.0, 0.0, -1.0), m); float l = max(dot(m, normalize(vec3(-0.42, 0.62, 0.66))), 0.0);
+  vec3 steel = vec3(0.020, 0.042, 0.034) * (1.0 + brush * 1.1) + hall(r) * 0.30 + vec3(0.05, 0.10, 0.08) * l;
+  steel = mix(steel, vec3(0.80, 0.60, 0.28) * (0.30 + 0.95 * l), net(lon, lat, 0.62) * 0.62);
+  steel *= mix(0.35, 1.0, smoothstep(0.0, 5.5, -s));                                    // the shadow the land throws
+  float b = clamp(0.14 + 0.66 * l + grain * 0.36 + brush * 0.18, 0.0, 1.0);
+  vec3 brass = b < 0.5 ? mix(vec3(0.16, 0.085, 0.015), vec3(0.62, 0.42, 0.15), b * 2.0) : mix(vec3(0.62, 0.42, 0.15), vec3(1.0, 0.86, 0.54), b * 2.0 - 1.0);
+  brass += hall(r) * vec3(1.0, 0.82, 0.48) * 0.42; brass = mix(brass, brass * 0.62, net(lon, lat, 0.5) * 0.55);
+  vec3 c = mix(steel, brass, on); c = mix(c, vec3(0.03, 0.02, 0.005), (1.0 - smoothstep(0.5, 1.5, abs(s + px * 0.7) / px)) * 0.75);
+  c *= mix(0.30, 1.0, smoothstep(0.02, 0.52, n.z)); c += vec3(0.25, 0.75, 0.48) * pow(1.0 - n.z, 4.0) * 0.30;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+// ── what stands round it ─────────────────────────────────────────────────────────────
+const loaded = {};
+const pic = (src) => { if (!loaded[src]) { const im = new Image(); im.decoding = 'async'; im.src = src; loaded[src] = im; } const im = loaded[src]; return im.complete && im.naturalWidth > 0 ? im : null; };
+// its picture (w, h), and in it the middle and the radius of the opening of its ring
+const STAND = { note: { src: '/note/stand.webp', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, vault: { src: '/vault/stand.webp', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 } };
+const placeIn = (S) => (W, H) => { const k = Math.min((W * 0.985) / S.w, (H * 0.985) / S.h), x = (W - S.w * k) / 2, y = (H - S.h * k) / 2; return { k, x, y, cx: x + S.x * k, cy: y + S.y * k, r: S.r * k * 0.975, inner: S.r * k, out: S.out * k }; };
+// until its picture is there: a ring on a foot
+function plainStand(c, P, S, dark, mid, light) {
+  const b = P.y + S.h * P.k, w = P.out * 0.5, top = P.cy + P.out; c.lineJoin = 'round';
+  const g = c.createLinearGradient(P.cx - w, 0, P.cx + w, 0); g.addColorStop(0, dark); g.addColorStop(0.38, light); g.addColorStop(0.6, mid); g.addColorStop(1, dark);
+  c.fillStyle = g; c.strokeStyle = dark; c.lineWidth = Math.max(1, P.r * 0.008);
+  for (const [y0, y1, k] of [[top - P.out * 0.05, top + (b - top) * 0.45, 0.26], [top + (b - top) * 0.4, top + (b - top) * 0.74, 0.66], [top + (b - top) * 0.72, b - 1, 1]]) { c.beginPath(); c.rect(P.cx - w * k, y0, 2 * w * k, y1 - y0); c.fill(); c.stroke(); }
+  c.lineWidth = P.out - P.inner; const q = c.createLinearGradient(P.cx - P.out, P.cy - P.out, P.cx + P.out, P.cy + P.out); q.addColorStop(0, light); q.addColorStop(0.45, mid); q.addColorStop(0.7, light); q.addColorStop(1, dark);
+  c.strokeStyle = q; c.beginPath(); c.arc(P.cx, P.cy, (P.inner + P.out) / 2, 0, TAU); c.stroke(); c.strokeStyle = dark; c.lineWidth = Math.max(1, P.r * 0.008); for (const r of [P.inner, P.out]) { c.beginPath(); c.arc(P.cx, P.cy, r, 0, TAU); c.stroke(); }
+}
+// the points on the way from a to b over the curve of the globe: [x, y, seen], bowed out by up to `high` radii
+function overGlobe(a, b, put, P, high, n = 34) {
+  const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), w = Math.acos(dot); if (w < 0.03 || w > 3.05) return null;
+  const pts = []; for (let i = 0; i <= n; i++) { const t = i / n, s1 = Math.sin((1 - t) * w) / Math.sin(w), s2 = Math.sin(t * w) / Math.sin(w), h = 1 + Math.sin(Math.PI * t) * Math.min(high, 0.06 + w * 0.13), [x, y, z] = put([0, 1, 2].map((m) => (a[m] * s1 + b[m] * s2) * h)), d = Math.hypot(x - P.cx, y - P.cy); pts.push([x, y, !(z < 0 && d < P.r) && d < P.inner * 1.02]); }
+  return pts;
+}
+const trace = (c, pts, from, to) => { const n = pts.length - 1; let pen = false; c.beginPath(); for (let i = Math.ceil(from * n); i <= Math.floor(to * n); i++) { const [x, y, on] = pts[i]; if (!on) { pen = false; continue; } if (pen) c.lineTo(x, y); else c.moveTo(x, y); pen = true; } };
+const along = (pts, s) => { const n = pts.length - 1, i = Math.min(n - 1, Math.floor(s * n)), f = s * n - i, a = pts[i], b = pts[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0]), a[2] && b[2]]; };
+const smooth = (t) => { const q = Math.max(0, Math.min(1, t)); return q * q * (3 - 2 * q); };
+
+// a slow round in front of the globe, always in sight: over to one side and back, nearer and farther
+const cruise = (t, lap, start) => { const a = calm() ? start : (t * TAU) / lap + start, vx = -Math.sin(a), vz = Math.cos(a); return { x: Math.cos(a) * 0.62, z: Math.sin(a) * 0.36, vx, vz, bob: calm() ? 0 : Math.sin(t * 0.83) }; };
+
+// ── Greenback ────────────────────────────────────────────────────────────────────────
+const INK = '18,58,43', RED = '165,52,31', PAPER = '#eef4e5';
+const NOTE = {
+  frag: ENGRAVED, dim: 'rgba(233,241,224,.78)', long: 1250, most: 3, say: INK,
+  place: placeIn(STAND.note),
+  stand(c, P) { const im = pic(STAND.note.src); c.strokeStyle = `rgb(${INK})`; c.lineWidth = Math.max(1, P.r * 0.012); c.beginPath(); c.arc(P.cx, P.cy, P.r, 0, TAU); c.stroke(); if (im) c.drawImage(im, P.x, P.y, STAND.note.w * P.k, STAND.note.h * P.k); else plainStand(c, P, STAND.note, `rgb(${INK})`, '#a9c2ab', PAPER); },
+  // a pool: a seal pressed on the map, yours a larger one with rings running out from it
+  lamp(c, x, y, P, { own = false, lit = 0, t = 0, small = false } = {}) {
+    const q = Math.max(own ? 5.6 : small ? 2.6 : 4, P.r * (own ? 0.044 : small ? 0.018 : 0.030)), still = calm();
+    if (own) for (let i = 0; i < 3; i++) { const p = still ? (i + 1) / 4 : (t / 2.5 + i / 3) % 1; c.strokeStyle = `rgba(${RED},${0.85 * (1 - p)})`; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, q * (1.5 + p * 2.9), 0, TAU); c.stroke(); }
+    if (lit > 0) { c.strokeStyle = `rgba(${RED},${lit})`; c.lineWidth = Math.max(1, q * 0.18); c.lineCap = 'round'; c.beginPath(); for (let i = 0; i < 16; i++) { const a = (i * TAU) / 16, r0 = q * 1.7, r1 = q * (2.2 + (1.9 - lit) * (i % 2 ? 0.8 : 1.4)); c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); } c.stroke(); }
+    c.fillStyle = PAPER; c.beginPath(); c.arc(x, y, q * 1.62, 0, TAU); c.fill();
+    c.fillStyle = `rgb(${RED})`; c.beginPath(); const n = own ? 16 : 11; for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n, r = q * (i % 2 ? 1.08 : 1.34); if (i) c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else c.moveTo(x + r, y); } c.closePath(); c.fill();
+    c.fillStyle = PAPER; c.beginPath(); c.arc(x, y, q * 0.72, 0, TAU); c.fill(); c.fillStyle = own ? `rgb(${RED})` : `rgb(${INK})`; c.beginPath(); c.arc(x, y, q * (own ? 0.44 : 0.36), 0, TAU); c.fill();
+  },
+  // a banknote crosses the sea, with a dotted line behind it
+  bolt(c, a, b, put, P, q, seed) {
+    const pts = overGlobe(a, b, put, P, 0.34); if (!pts) return;
+    const s = smooth(q / 0.94), fade = q > 0.94 ? (1 - q) / 0.06 : 1, w = Math.max(15, P.r * 0.17), h = w * 0.5, im = pic('/cash-bill.png');
+    for (const [v, l] of [[`rgba(238,244,229,${0.9 * fade})`, 4.2], [`rgba(${RED},${0.95 * fade})`, 1.7]]) { c.strokeStyle = v; c.lineWidth = Math.max(1, (l * P.r) / 170); c.lineCap = 'round'; c.setLineDash([0.1, Math.max(4, P.r * 0.034)]); trace(c, pts, 0, s); c.stroke(); } c.setLineDash([]);
+    const [x, y, , on] = along(pts, Math.min(0.999, s)); if (!on || s > 0.985) return;
+    const flip = Math.cos(s * 8 + seed), k = 0.4 + 0.6 * Math.abs(flip); c.save(); c.translate(x, y); c.rotate(Math.sin(s * 6 + seed) * 0.4); c.transform(1, 0, 0.16 * flip, k, 0, 0);
+    c.fillStyle = PAPER; c.fillRect(-w / 2, -h / 2, w, h); if (im) c.drawImage(im, -w / 2, -h / 2, w, h); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 1; c.strokeRect(-w / 2, -h / 2, w, h); c.restore();
+  },
+  // a balloon drifting past
+  ship(c, P, t, seen = 1) {
+    const im = pic('/note/balloon.webp'); if (!im || seen <= 0) return;
+    const S = cruise(t, 74, 0.9), z = 2.4 / (2.4 - S.z), h = P.r * 0.62 * z, w = (h * im.naturalWidth) / im.naturalHeight, x = P.cx + S.x * P.r, y = P.cy + (0.06 + 0.2 * S.z + S.bob * 0.02) * P.r;
+    c.save(); c.globalAlpha = seen; c.translate(x, y); c.rotate(calm() ? 0 : Math.sin(t * 0.61) * 0.035); c.drawImage(im, -w / 2, -h / 2, w, h); c.restore();
+  },
+};
+
+// ── The Vault ────────────────────────────────────────────────────────────────────────
+const LIGHT = '190,255,206';
+const SHIP = { src: '/vault/ship.webp', w: 224, h: 120, cols: 8, last: 60, long: 205 };
+const VAULT = {
+  frag: METAL, dim: 'rgba(3,8,6,.66)', long: 1050, most: 3, say: '243,214,144',
+  place: placeIn(STAND.vault),
+  stand(c, P) {
+    const g = c.createRadialGradient(P.cx, P.cy, P.r * 0.9, P.cx, P.cy, P.inner * 1.01); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.72)'); c.fillStyle = g; c.beginPath(); c.arc(P.cx, P.cy, P.inner, 0, TAU); c.fill();
+    const im = pic(STAND.vault.src); if (im) c.drawImage(im, P.x, P.y, STAND.vault.w * P.k, STAND.vault.h * P.k); else plainStand(c, P, STAND.vault, '#2a1c08', '#a87a30', '#f6dc9a');
+  },
+  // a pool: a small green lamp in a brass bezel, yours a larger one of gold
+  lamp(c, x, y, P, { own = false, lit = 0, t = 0, small = false } = {}) {
+    const q = Math.max(own ? 4.6 : small ? 2.1 : 3.2, P.r * (own ? 0.038 : small ? 0.015 : 0.025)), still = calm();
+    if (own) for (let i = 0; i < 3; i++) { const p = still ? (i + 1) / 4 : (t / 2.5 + i / 3) % 1; c.lineWidth = 2.8; c.strokeStyle = `rgba(2,16,10,${0.45 * (1 - p)})`; c.beginPath(); c.arc(x, y, q * (1.6 + p * 3.1), 0, TAU); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = `rgba(150,255,195,${0.95 * (1 - p)})`; c.stroke(); }
+    c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.ellipse(x + q * 0.3, y + q * 0.5, q * 1.75, q * 1.5, 0, 0, TAU); c.fill();
+    const b = c.createLinearGradient(x - q * 1.5, y - q * 1.5, x + q * 1.5, y + q * 1.5); b.addColorStop(0, '#fff0c0'); b.addColorStop(0.5, '#a87a30'); b.addColorStop(1, '#2a1c08'); c.fillStyle = b; c.beginPath(); c.arc(x, y, q * 1.5, 0, TAU); c.fill(); c.strokeStyle = '#140d02'; c.lineWidth = 0.8; c.stroke();
+    const g = c.createRadialGradient(x - q * 0.35, y - q * 0.4, 0, x, y, q * 1.05); for (const [s, v] of own ? [[0, '#fffbe0'], [0.42, '#ffd24a'], [1, '#a86a00']] : [[0, '#f2fff6'], [0.42, '#35e08a'], [1, '#064a2a']]) g.addColorStop(s, v); c.fillStyle = g; c.beginPath(); c.arc(x, y, q, 0, TAU); c.fill();
+    c.globalCompositeOperation = 'lighter'; glow(c, x, y, q * 3.2, own ? '255,214,110' : '60,235,150', 0.42); if (lit > 0) { glow(c, x, y, q * (3.4 + 3 * lit), LIGHT, 0.8 * lit); glow(c, x, y, q * 1.8, '255,255,250', lit); } c.globalCompositeOperation = 'source-over';
+  },
+  // a glass tube from one to the other, and the capsule in it
+  bolt(c, a, b, put, P, q, seed) {
+    const pts = overGlobe(a, b, put, P, 0.36, 44); if (!pts) return;
+    const grown = smooth(q / 0.24), s = smooth((q - 0.14) / 0.68), fade = q > 0.84 ? (1 - q) / 0.16 : 1, w = Math.max(5, P.r * 0.042);
+    c.save(); c.globalAlpha = fade; c.lineCap = 'butt'; c.lineJoin = 'round';
+    for (const [v, k] of [['rgba(2,10,6,.45)', 1.36], ['rgba(200,255,226,.62)', 1.12], ['rgba(14,40,29,.82)', 0.82], ['rgba(170,255,210,.18)', 0.82], ['rgba(255,255,255,.34)', 0.16]]) { trace(c, pts, 0, grown); c.strokeStyle = v; c.lineWidth = w * k; c.stroke(); }
+    if (s > 0 && s < 1) {
+      const [x, y, r, on] = along(pts, s), im = pic('/vault/capsule.webp'), l = P.r * 0.13, h = l * 0.42;
+      c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { trace(c, pts, Math.max(0, s - 0.05 * (i + 1)), Math.max(0, s - 0.05 * i)); c.strokeStyle = `rgba(${LIGHT},${0.55 * (1 - i / 5)})`; c.lineWidth = w * (0.8 - i * 0.1); c.stroke(); }
+      if (on) { glow(c, x, y, l * 0.9, LIGHT, 0.6); c.globalCompositeOperation = 'source-over'; c.save(); c.translate(x, y); c.rotate(r); if (im) { const hh = (l * im.naturalHeight) / im.naturalWidth; c.drawImage(im, -l / 2, -hh / 2, l, hh); } else { c.fillStyle = '#7fbf8e'; c.fillRect(-l * 0.36, -h * 0.4, l * 0.72, h * 0.8); c.fillStyle = '#e3b75f'; c.fillRect(-l / 2, -h / 2, l * 0.18, h); c.fillRect(l * 0.32, -h / 2, l * 0.18, h); } c.restore(); }
+    }
+    c.restore();
+  },
+  // a silver airship: a model in the round, seen from 61 sides (as Steampunk's, steam/OldGlobe.js)
+  ship(c, P, t, seen = 1) {
+    const im = pic(SHIP.src); if (!im || seen <= 0) return;
+    const S = cruise(t, 62, 1.05), right = S.vx > 0, turn = Math.asin(S.vz * 0.36 / Math.hypot(S.vx * 0.62, S.vz * 0.36)), k = ((P.r * 0.72) / SHIP.long) * (2.4 / (2.4 - S.z)), x = P.cx + S.x * P.r, y = P.cy + (0.16 + 0.26 * S.z + S.bob * 0.014) * P.r;
+    c.save(); c.globalAlpha = seen;
+    c.save(); c.beginPath(); c.arc(P.cx, P.cy, P.r, 0, TAU); c.clip(); c.translate(x + P.r * (0.07 + 0.08 * S.z), y + P.r * (0.3 + 0.14 * S.z)); c.scale(k * (34 + 62 * Math.cos(turn)), k * 20); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1.15); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(0.55, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1.15, 0, TAU); c.fill(); c.restore();
+    c.translate(x, y); c.scale(right ? -k : k, k); if (!calm()) c.rotate(Math.sin(t * 0.61) * 0.018); c.translate(-SHIP.w / 2, -SHIP.h / 2);
+    const n = Math.max(0, Math.min(SHIP.last, ((turn * 180) / Math.PI + 90) / 3)), i = Math.min(SHIP.last - 1, Math.floor(n)), side = (j, v) => { c.globalAlpha = seen * v; c.drawImage(im, (j % SHIP.cols) * SHIP.w, Math.floor(j / SHIP.cols) * SHIP.h, SHIP.w, SHIP.h, 0, 0, SHIP.w, SHIP.h); };
+    side(i, 1); if (n > i) side(i + 1, n - i); c.restore();
+  },
+};
+export const noteGlobe = NOTE, vaultGlobe = VAULT;
+export const wakeLookGlobe = (G) => [WORLD, ...(G === NOTE ? [STAND.note.src, '/note/balloon.webp', '/cash-bill.png'] : [STAND.vault.src, SHIP.src, '/vault/capsule.webp'])].forEach(pic);
+
+// The map for the sphere: the field of the coasts; until its picture is here, open sea
+export function worldSkin(renderer, then) {
+  const im = pic(WORLD); if (im) return im;
+  loaded[WORLD].addEventListener('load', () => { try { if (renderer.isReady()) renderer.setTexture(loaded[WORLD]); } catch (e) { /* what is on it stays */ } if (then) then(); }, { once: true });
+  const cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = 1; c.fillStyle = '#000'; c.fillRect(0, 0, 1, 1); return cv;
+}

@@ -61,8 +61,7 @@
 :root[data-theme="cash-note"] .lc-bars i { background:repeating-linear-gradient(0deg, #123a2b 0 1.2px, rgba(18,58,43,.40) 1.2px 2.4px) !important; }
 :root[data-theme="cash-note"] .ss-sv-chart { background:repeating-linear-gradient(0deg, rgba(18,58,43,.10) 0 .8px, transparent .8px 5px), #e6eedd !important; border:1.3px solid #123a2b !important; }
 /* where something glows, a dark plate for it, cut into the note */
-:root[data-theme="cash-note"] .lp-view, :root[data-theme="cash-note"] [data-hunt-view] { background:radial-gradient(ellipse at 50% 45%, #174a37, #0b2a1e 78%) !important; outline:1.4px solid #123a2b; outline-offset:2.4px; border-radius:2px; --text-1:#eef5e6; --text-2:#b4d3bd; --text-3:#8fb79c; --amber:#a9d9b9; --amber-hot:#eff7e8; --amber-rgb:169,217,185; --cyan:#c8ead2; --unit:#d9a441; }
-:root[data-theme="cash-note"] .lp { --reach:0px; }
+:root[data-theme="cash-note"] [data-hunt-view] { background:radial-gradient(ellipse at 50% 45%, #174a37, #0b2a1e 78%) !important; outline:1.4px solid #123a2b; outline-offset:2.4px; border-radius:2px; --text-1:#eef5e6; --text-2:#b4d3bd; --text-3:#8fb79c; --amber:#a9d9b9; --amber-hot:#eff7e8; --amber-rgb:169,217,185; --cyan:#c8ead2; --unit:#d9a441; }
 /* the printed note */
 .nb-bill { box-sizing:border-box; border:15px solid transparent; border-image:url(/note/frame.svg) 120 / 46px / 0 round; background:radial-gradient(ellipse 60% 80% at 50% 45%, #f6faee, rgba(246,250,238,0) 75%), url(/note/paper.webp) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; box-shadow:0 10px 24px rgba(0,0,0,.45); }
 .lc-case .nb-bill { border-width:8px; border-image-width:25px; }
