@@ -17,6 +17,9 @@ export default function Engine({ run = 1, lamps = [], cash = false }) {
   useEffect(() => {
     const cv = ref.current, g = cv.getContext('2d'); const im = new Image(); im.src = cash ? '/steam/engine-cash.webp?v=ffb3d2bc' : '/steam/engine.webp?v=89abd8ec';
     const puff = document.createElement('canvas'); puff.width = puff.height = 64; { const q = puff.getContext('2d'), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); const c = cash ? '214,232,224' : '230,220,206'; r.addColorStop(0, `rgba(${c},.6)`); r.addColorStop(.5, `rgba(${c},.22)`); r.addColorStop(1, `rgba(${c},0)`); q.fillStyle = r; q.fillRect(0, 0, 64, 64); }
+    // the rod's soft shadow, made once: a blurred shadow on every frame is slow on a phone
+    const shade = document.createElement('canvas'); shade.width = BAR.w + 24; shade.height = BAR.h + 24;
+    const bake = () => { const q = shade.getContext('2d'); for (let k = 0; k < 12; k++) { const r = k % 2 ? 4 : 8; q.globalAlpha = .13; q.drawImage(im, BAR.x, BAR.y, BAR.w, BAR.h, 12 + r * Math.cos(k * TAU / 12), 12 + r * Math.sin(k * TAU / 12), BAR.w, BAR.h); } q.globalAlpha = 1; q.globalCompositeOperation = 'source-in'; q.fillStyle = 'rgba(0,0,0,.62)'; q.fillRect(0, 0, shade.width, shade.height); };
     let raf = 0, last = 0, a = .6, v = 0, seen = true, beat = 0; const steam = []; const still = calm();
     const paint = (dt) => {
       const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1); if (!w || !h) return;
@@ -36,7 +39,8 @@ export default function Engine({ run = 1, lamps = [], cash = false }) {
       // the wheel's shadow on the boiler, the wheel, then the rod in front of it
       const R = WHEEL.s * WHEEL.k / 2; g.save(); g.translate(AXLE[0] + 5, AXLE[1] + 8); g.strokeStyle = 'rgba(0,0,0,.30)'; g.lineWidth = 26; g.beginPath(); g.arc(0, 0, R - 16, 0, TAU); g.stroke(); g.restore();
       g.save(); g.translate(AXLE[0], AXLE[1]); g.rotate(a); g.drawImage(im, WHEEL.x, WHEEL.y, WHEEL.s, WHEEL.s, -R, -R, 2 * R, 2 * R); g.restore();
-      g.save(); g.translate(sx, SLIDE); g.rotate(Math.atan2(pin[1] - SLIDE, pin[0] - sx)); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 8 * k * dpr; g.shadowOffsetY = 5 * k * dpr; g.drawImage(im, BAR.x, BAR.y, BAR.w, BAR.h, -BAR.px, -BAR.py, BAR.w, BAR.h); g.restore();
+      const lean = Math.atan2(pin[1] - SLIDE, pin[0] - sx); g.save(); g.translate(sx, SLIDE + 6); g.rotate(lean); g.drawImage(shade, -BAR.px - 12, -BAR.py - 12); g.restore();
+      g.save(); g.translate(sx, SLIDE); g.rotate(lean); g.drawImage(im, BAR.x, BAR.y, BAR.w, BAR.h, -BAR.px, -BAR.py, BAR.w, BAR.h); g.restore();
       LAMPS.forEach(([x, y], i) => {
         const c = LIGHT[L[i]]; if (!c) return; const f = still ? 1 : .92 + .08 * Math.sin(last / 240 + i * 2.1) * (L[i] === 'green' ? .5 : 1);
         g.save(); g.globalCompositeOperation = 'lighter'; const q = g.createRadialGradient(x, y, 0, x, y, LENS * 2.7); q.addColorStop(0, `rgba(${c[0]},${.55 * f})`); q.addColorStop(.34, `rgba(${c[0]},${.30 * f})`); q.addColorStop(1, `rgba(${c[0]},0)`); g.fillStyle = q; g.fillRect(x - LENS * 3, y - LENS * 3, LENS * 6, LENS * 6);
@@ -45,7 +49,7 @@ export default function Engine({ run = 1, lamps = [], cash = false }) {
     };
     const loop = (t) => { raf = requestAnimationFrame(loop); if (!seen || t - last < 30) return; const dt = Math.min(.08, (t - last) / 1000); last = t; paint(dt); };
     const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([e]) => { seen = e.isIntersecting; }) : null; if (io) io.observe(cv);   // another card in view: it rests
-    im.onload = () => paint(0); v = still ? 0 : now.current.run * 3.1; paint(0); if (!still) raf = requestAnimationFrame(loop);
+    im.onload = () => { bake(); paint(0); }; v = still ? 0 : now.current.run * 3.1; paint(0); if (!still) raf = requestAnimationFrame(loop);
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => paint(0)) : null; if (ro) ro.observe(cv);
     cv._repaint = () => paint(0);
     return () => { cancelAnimationFrame(raf); if (io) io.disconnect(); if (ro) ro.disconnect(); };

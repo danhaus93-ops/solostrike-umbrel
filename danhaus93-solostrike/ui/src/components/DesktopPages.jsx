@@ -555,7 +555,7 @@ function Donut({ pool }){
   const active=Math.max(0,(pool?.workers||0)-(pool?.idle||0)-(pool?.disconnected||0));
   const idle=pool?.idle||0, disc=pool?.disconnected||0; const real=active+idle+disc;
   const total=real||1;
-  const segs=[[_tt('Active'),active,'var(--green)'],[_tt('Idle'),idle,'var(--amber)'],[_tt('Disconnected'),disc,'var(--red)']];
+  const segs=[[_tt('Active'),active,'var(--green)'],[_tt('Idle'),idle,IS_CASH?'var(--gold)':'var(--amber)'],[_tt('Disconnected'),disc,'var(--red)']];
   let acc=0; const stops=real>0?segs.map(([,n,c])=>{const s=(acc/total)*100;acc+=n;const e=(acc/total)*100;return `${c} ${s}% ${e}%`;}).join(', '):`var(--bg-deep) 0% 100%`;
   return (
     <div className="donutwrap">
@@ -565,7 +565,7 @@ function Donut({ pool }){
       </div>
       <div className="donutlegend">
         <div className="dlg"><span className="sw" style={{background:'var(--green)'}}/>{_tt('Active')} <b>{active}</b></div>
-        <div className="dlg"><span className="sw" style={{background:'var(--amber)'}}/>{_tt('Idle')} <b>{idle}</b></div>
+        <div className="dlg"><span className="sw" style={{background:IS_CASH?'var(--gold)':'var(--amber)'}}/>{_tt('Idle')} <b>{idle}</b></div>
         <div className="dlg"><span className="sw" style={{background:'var(--red)'}}/>{_tt('Disconnected')} <b>{disc}</b></div>
       </div>
     </div>

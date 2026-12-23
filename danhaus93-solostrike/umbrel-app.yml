@@ -112,6 +112,9 @@ releaseNotes: >-
   📱 On small phones, LoneStrike Cash's first card no longer slides off the side in Arabic, and a long word no longer runs into the price on the Hunt card.
 
 
+  🟡 On LoneStrike Cash, idle miners are yellow in Connection States. They had the same green as the active ones.
+
+
   v3.9.36 — A rental that looks like one
 
 

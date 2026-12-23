@@ -235,7 +235,7 @@ export function ConnectionStates({ tt = (x) => x, pool, workers = [] }) {
   const total = active + idle + disc || 1;
   const segs = [
     [tt('Active'), active, 'var(--green)'],
-    [tt('Idle'), idle, 'var(--amber)'],
+    [tt('Idle'), idle, IS_CASH ? 'var(--gold)' : 'var(--amber)'],   // 3.9.37: Cash's amber is its green, the same as Active's
     [tt('Disconnected'), disc, 'var(--red)'],
   ];
   // build conic-gradient stops
