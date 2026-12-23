@@ -239,6 +239,10 @@ def main():
             const walk = document.createTreeWalker(wide ? e.closest('.panel') : document.querySelector('.ss-carousel > *'), 4), range = document.createRange(), under = [];
             while (walk.nextNode()) { if (!walk.currentNode.textContent.trim()) continue; range.selectNodeContents(walk.currentNode); for (const r of range.getClientRects()) if (r.width > 1 && r.right > b.left + 2 && r.left < b.right - 2 && r.bottom > b.top + 4 && r.top < b.bottom) under.push(walk.currentNode.textContent.trim().slice(0, 16)); }
             return { id: e.dataset.cardPiece || 'christmas', h: Math.round(b.height), painted: im ? im.complete && im.naturalWidth > 200 : true, inside: b.left >= card.left - 1 && b.right <= card.right + 1 && b.bottom <= card.bottom + 14, under }; }"""
+        # the four with a garland across the ticker: its words ride above it there, and only there
+        swags, tick = {'christmas', 'newyear', 'july4', 'diwali'}, []
+        words = """() => { const head = document.querySelector('.ss-app-header'), p = head && head.querySelector('.ss-marquee-pill'); if (!p || !p.textContent.trim()) return null;
+            const r = document.createRange(); r.selectNodeContents(p.firstElementChild); return [document.documentElement.classList.contains('ls-swag'), Math.round(head.getBoundingClientRect().bottom - r.getBoundingClientRect().bottom)]; }"""
         for size, wide, least in (((390, 844), False, 90), ((360, 640), False, 0), ((1440, 900), True, 150)):
             bad = []
             for look in (looks if not wide else looks[::3]) if size != (360, 640) else looks[:3]:
@@ -252,8 +256,19 @@ def main():
                 # a phone too low for one has none, and nothing is squeezed for it
                 if (at is None and least) or (at and (at['id'] != look or at['h'] < max(64, least) or not at['painted'] or not at['inside'] or at['under'])) or errs:
                     bad.append((look, at, errs[:1]))
+                if size == (390, 844):
+                    got = None
+                    for _ in range(16):
+                        got = page.evaluate(words)
+                        if got and got[0] == (look in swags):
+                            break
+                        page.wait_for_timeout(250)
+                    if not got or got[0] != (look in swags) or (got[1] < 11) == (look in swags):
+                        tick.append((look, got))
                 ctx.close()
             check(f'{size[0]} x {size[1]}: painted, inside its card, over no words', not bad, bad[:3])
+            if size == (390, 844):
+                check("a garland never hangs over the ticker's words", not tick, tick[:4])
         # sparks off the anvil: gold lines above it that were not there before
         ctx, page, errs = preview('laborday', (390, 844))
         page.wait_for_selector('[data-card-piece="laborday"]', timeout=9000)

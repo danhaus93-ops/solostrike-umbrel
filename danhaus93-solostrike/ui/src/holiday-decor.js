@@ -362,8 +362,11 @@ function bulbSize(env) {
   return clamp((env.room || 21) - 10, 11, 25);
 }
 
-// The arches: whole ones across the screen, deeper where there's more room
+// The arches: whole ones across the screen, deeper where there's more room.
+// They reach up over the ticker: while they hang there, its words ride higher
+// (env.swag puts a class on the page, .ls-swag in global.css)
 function swag(env) {
+  env.swag = true;
   const n = Math.max(2, Math.round(env.W / clamp(env.W / 4, 84, 130)));
   const w = env.W / n;
   const depth = clamp((env.room || 21) * 0.34, 7, 12);
@@ -3963,7 +3966,8 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
   preload(PAINTED[holiday.decor] || []);
   const env = { W: 0, H: 0, top: 0, ground: 0, level: opts.level || 'full',
                 colors: (holiday.colors && holiday.colors.length) ? holiday.colors : ['#FFFFFF'], lights: holiday.lights || null };
-  let current = null, raf = 0, last = 0, stopped = false, since = 0, quiet = 0, veil = null;
+  let current = null, raf = 0, last = 0, stopped = false, since = 0, quiet = 0, veil = null, swags = false;
+  const page = hasDom && document.documentElement && document.documentElement.classList;
   const behind = (c) => {
     if (!veil || !veil.on) return;
     c.globalCompositeOperation = 'destination-out';
@@ -4051,6 +4055,7 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    if (page && swags !== !!env.swag) { swags = !!env.swag; page.toggle('ls-swag', swags); }
   };
   const onVisible = () => {
     cancelAnimationFrame(raf);
@@ -4066,6 +4071,7 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
     stop() {
       stopped = true;
       cancelAnimationFrame(raf);
+      if (page && swags) page.remove('ls-swag');
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('resize', onResize);
     },

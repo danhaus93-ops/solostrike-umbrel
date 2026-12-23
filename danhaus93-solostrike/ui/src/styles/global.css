@@ -119,6 +119,9 @@ html{background:var(--bg-void)}
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
+/* 3.9.37: Christmas, New Year, July 4th and Diwali hang a garland over the
+   lower half of the phone's ticker: its words ride higher there, clear of it */
+.ls-swag .ss-app-header .ss-marquee-pill { height: 20px; line-height: 20px; }
 .ss-marquee-pill-lbl {
   /* v1.11.48: was hardcoded #F7931A bitcoin-orange; now follows theme amber */
   color: var(--amber);
