@@ -11,12 +11,14 @@
   - with every picture missing nothing breaks
 
     python3 tests/ui/test_steampunk_browser.py --dist DIR --chrome PATH
+    python3 tests/ui/test_steampunk_browser.py --dist DIR --webkit      (Safari's engine: an iPhone's)
 """
 import argparse
 import functools
 import http.server
 import io
 import json
+import os
 import re
 import socketserver
 import threading
@@ -45,7 +47,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
     ap.add_argument('--chrome', default='/usr/bin/google-chrome')
+    ap.add_argument('--webkit', action='store_true', help="Safari's engine, as Playwright installs it")
+    ap.add_argument('--shots', default='', help='a folder for pictures of what it saw')
     args = ap.parse_args()
+    if args.shots:
+        os.makedirs(args.shots, exist_ok=True)
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
@@ -54,6 +60,7 @@ def main():
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=args.dist))
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://{"127.0.0.1" if args.webkit else HOST}:{port}/'
     now = int(time.time() * 1000)
 
     def state(coin, **more):
@@ -70,7 +77,7 @@ def main():
                 'shares': {'accepted': 3000, 'acceptedCount': 3000, 'rejected': 2, 'rejectedCount': 2}, **more}
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=args.chrome, headless=True, args=[
+        browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run'])
 
         class App:
@@ -92,7 +99,7 @@ def main():
                 self.page.on('pageerror', lambda e: self.errors.append(str(e)[:200]))
                 self.page.on('response', lambda r: self.asked.__setitem__(STEAM.search(r.url).group(1), r.status) if STEAM.search(r.url) else None)
                 self.page.route_web_socket(re.compile(r'.*/api/ws.*'), self.sock)
-                self.page.goto(f'http://{HOST}:{port}/')
+                self.page.goto(base)
                 self.page.wait_for_selector('.ssdesk' if size[0] > 900 else '.ss-carousel > *', timeout=20000)
                 self.page.wait_for_timeout(900)
 
@@ -108,8 +115,23 @@ def main():
             def card(self, title):
                 i = self.page.evaluate("(t) => { const c = document.querySelector('.ss-carousel'); const i = [...c.children].findIndex((k) => k.textContent.slice(0, 60).toLowerCase().includes(t)); if (i >= 0) c.scrollTo({ left: i * c.clientWidth, behavior: 'instant' }); return i; }", title.lower())
                 assert i >= 0, f'no card called {title}'
+                card = self.page.locator('.ss-carousel > *').nth(i)
+                # Safari moves the row a while after it is told to
+                self.until(lambda: abs(card.evaluate("(c) => c.getBoundingClientRect().left - c.parentElement.getBoundingClientRect().left")) < 3)
                 self.page.wait_for_timeout(500)
-                return self.page.locator('.ss-carousel > *').nth(i)
+                return card
+
+            def until(self, true, secs=15):
+                end = time.time() + secs
+                while time.time() < end:
+                    if true():
+                        return True
+                    self.page.wait_for_timeout(200)
+                return bool(true())
+
+            def shot(self, name):
+                if args.shots:
+                    self.page.screenshot(path=os.path.join(args.shots, f"{'webkit' if args.webkit else 'chrome'}-{self.coin}-{name}.png"))
 
             def look(self, locator):
                 return np.asarray(Image.open(io.BytesIO(locator.screenshot())).convert('RGB')).astype(np.int16)
@@ -118,6 +140,15 @@ def main():
                 a = self.look(locator)
                 self.page.wait_for_timeout(wait)
                 return float((np.abs(self.look(locator) - a).max(axis=2) > 24).mean())
+
+            def runs(self, locator, much):      # without a graphics card a frame can take Safari a second
+                return self.until(lambda: self.moves(locator) > much, 20)
+
+            def needle(self, card, want):
+                n = card.locator('.ls-needle').first
+                n.wait_for(state='attached')
+                self.until(lambda: abs(n.evaluate(ANGLE) - want) < .6)
+                return abs(n.evaluate(ANGLE) - want) < .6, (n.evaluate(ANGLE), want)
 
             def close(self):
                 check(f'no page errors ({self.coin})', not self.errors, self.errors[:2])
@@ -142,7 +173,8 @@ def main():
             pg.wait_for_timeout(1500)
             box = engine.bounding_box()
             check('the engine stands on the node\'s card, big enough to see', box['height'] > 150 and box['width'] > 280, box)
-            check('  and runs', app.moves(engine) > .01)
+            check('  and runs', app.runs(engine, .01))
+            app.shot('node')
 
             def lamp(i):    # the middle of each lens (Engine.jsx: LAMPS on a sheet 798 x 612, 86 above it, 6 beside it)
                 now_ = engine.bounding_box()      # a banner at the top (ZMQ is down) makes the card lower
@@ -154,43 +186,39 @@ def main():
                 r, g, b_ = px
                 return 'off' if max(r, g) < 150 else 'green' if g > r + 25 else 'amber' if g > .72 * r and b_ < .8 * g else 'red'
             lamps = lambda: [lamp(0), lamp(1), lamp(2)]
-            check('  its lamps: node, sync and ZMQ are fine', lamps() == ['green'] * 3, lamps())
+            check('  its lamps: node, sync and ZMQ are fine', app.until(lambda: lamps() == ['green'] * 3), lamps())
             check('  and named under it', [t.strip().upper() for t in node.locator('.ls-lamps > span').all_inner_texts()] == ['NODE', 'SYNC', 'ZMQ'])
             app.say(sync={'blocks': 800000, 'headers': 929000, 'progress': .8, 'warn': True}, zmq={'enabled': True, 'connected': False, 'status': 'error'})
-            pg.wait_for_timeout(300)
-            check('while the node syncs, and with ZMQ down', lamps() == ['green', 'amber', 'red'], lamps())
-            check('  it still runs', app.moves(engine) > .003)
+            check('while the node syncs, and with ZMQ down', app.until(lambda: lamps() == ['green', 'amber', 'red']), lamps())
+            check('  it still runs', app.runs(engine, .003))
             app.say(nodeInfo={**app.st['nodeInfo'], 'connected': False})
-            pg.wait_for_timeout(6500)
-            check('with the node gone it stands', app.moves(engine, 600) < .002, app.moves(engine, 600))
-            check('  and says which', lamps()[0] == 'red' and lamps()[1] == 'off', lamps())
+            check('with the node gone it stands', app.until(lambda: app.moves(engine, 900) < .002, 60), app.moves(engine, 900))
+            check('  and says which', app.until(lambda: lamps()[0] == 'red' and lamps()[1] == 'off'), lamps())
 
             hot = app.card('Hot Streak')
-            hot.locator('.ls-needle').wait_for()
-            pg.wait_for_timeout(1800)
-            a = hot.locator('.ls-needle').evaluate(ANGLE)
-            check('the Hot Streak gauge stands at 63.4%', abs(a - (-132 + 264 * .634)) < .6, a)
+            check('the Hot Streak gauge stands at 63.4%', *app.needle(hot, -132 + 264 * .634))
+            app.shot('streak')
             check('  and says it', '63.4%' in hot.inner_text() or '63.4%' in hot.locator('svg').first.evaluate('(s) => s.textContent'))
             if coin == 'btc':
                 ret = app.card('Difficulty Retarget')
-                pg.wait_for_timeout(1800)
-                a = ret.locator('.ls-needle').evaluate(ANGLE)
-                check('the retarget gauge has zero in the middle, +2.41 to its right', abs(a - 264 * 2.41 / 8) < .6, a)
+                check('the retarget gauge has zero in the middle, +2.41 to its right', *app.needle(ret, 264 * 2.41 / 8))
                 app.say(retarget={**app.st['retarget'], 'difficultyChange': -13.2})
-                pg.wait_for_timeout(1800)
-                a = ret.locator('.ls-needle').evaluate(ANGLE)
-                check('  a bigger change gets a bigger scale', abs(a - 264 * -13.2 / 40) < .6 and '−20' in ret.locator('svg').first.evaluate('(s) => s.textContent'), a)
+                check('  a bigger change gets a bigger scale', *app.needle(ret, 264 * -13.2 / 40))
+                check('  with its numbers', '−20' in ret.locator('svg').first.evaluate('(s) => s.textContent'))
             else:
                 fire = app.card('Firepower')
-                pg.wait_for_timeout(1800)
-                a = fire.locator('.ls-needle').evaluate(ANGLE)
-                check('the Closest Strike gauge stands at 7.37% of a block', abs(a - (-132 + 264 * 41.2 / 559.11)) < .6, a)
+                check('the Closest Strike gauge stands at 7.37% of a block', *app.needle(fire, -132 + 264 * 41.2 / 559.11))
+                app.shot('firepower')
                 check('  with Reset best and what the network needs', fire.locator('[data-closest-reset]').count() == 1 and '559G' in fire.locator('[data-closest-net]').inner_text())
 
+            if coin == 'btc':
+                app.card('Firepower')
+                pg.wait_for_timeout(1500)
+                app.shot('firepower')
             top = app.card('Top Miners')
             check('medals for the first three, a number for the fourth', [m.get_attribute('aria-label') for m in top.locator('.ls-medal').all()] == ['#1', '#2', '#3'] and '#4' in top.inner_text())
             netw = app.card('Network')
-            check('the next block\'s prize is a strongbox', netw.locator('img.ls-prize').count() == 1 and netw.locator('img.ls-prize').evaluate('(i) => i.complete && i.naturalWidth > 100'))
+            check('the next block\'s prize is a strongbox', netw.locator('img.ls-prize').count() == 1 and app.until(lambda: netw.locator('img.ls-prize').evaluate('(i) => i.complete && i.naturalWidth > 100')))
             pg.locator('header').get_by_text('⚙').first.click()
             pg.wait_for_timeout(500)
             tabs = pg.locator('.ls-pop button', has=pg.locator('.ls-ico'))
@@ -206,9 +234,13 @@ def main():
             hall = pg.locator('.ls-bfm' if coin == 'btc' else '.lscc.steam')
             hall.wait_for(timeout=8000)
             pg.wait_for_timeout(2600)
-            im = app.look(pg.locator('body'))
-            mid = im[int(844 * .36) * 2:int(844 * .48) * 2, 120:660].reshape(-1, 3).mean(axis=0)
-            check('a found block opens the machine hall, its medal lit', (mid[0] > mid[2] + 60) if coin == 'btc' else (mid[1] > mid[0] + 25), mid)
+
+            def medal():
+                im = np.asarray(Image.open(io.BytesIO(pg.screenshot())).convert('RGB')).astype(np.int16)
+                m = im[int(844 * .36) * 2:int(844 * .48) * 2, 120:660].reshape(-1, 3).mean(axis=0)
+                return bool(m[0] > m[2] + 60 if coin == 'btc' else m[1] > m[0] + 25)
+            check('a found block opens the machine hall, its medal lit', app.until(medal, 8))
+            app.shot('found')
             head = pg.locator('.ls-bfm-head' if coin == 'btc' else '.lscc-head')
             check('  BLOCK FOUND over it', head.inner_text().strip() == 'BLOCK FOUND')
             if coin == 'bch':
@@ -242,12 +274,14 @@ def main():
         app = App('btc', still=True)
         engine = app.card('Node').locator('canvas.ls-engine')
         app.page.wait_for_timeout(700)
-        check('in Performance Mode the engine stands', app.moves(engine, 500) == 0)
-        check('  and is drawn', app.look(engine).std() > 20)
+        check('  and is drawn', app.until(lambda: app.look(engine).std() > 20))
+        check('in Performance Mode the engine stands', app.moves(engine, 900) == 0)
         app.say(nodeInfo={**app.st['nodeInfo'], 'connected': False})
-        a = app.look(engine)
-        red = int(((a[..., 0] > 200) & (a[..., 0] - a[..., 1] > 70) & (np.abs(a[..., 1] - a[..., 2]) < 40)).sum())
-        check('  and its lamps still follow the node', red > 300, red)
+
+        def red():
+            a = app.look(engine)
+            return int(((a[..., 0] > 200) & (a[..., 0] - a[..., 1] > 70) & (np.abs(a[..., 1] - a[..., 2]) < 40)).sum())
+        check('  and its lamps still follow the node', app.until(lambda: red() > 300), red())
         app.close()
         for coin in ('btc', 'bch'):
             app = App(coin, pictures=False)
@@ -263,13 +297,11 @@ def main():
             pg.locator('.pagedots i').nth(2).dispatch_event('click')
             pg.wait_for_timeout(1600)
             engine = pg.locator('.ssdesk canvas.ls-engine')
-            check(f'the engine runs there too ({coin})', engine.count() == 1 and app.moves(engine) > .005)
+            check(f'the engine runs there too ({coin})', engine.count() == 1 and app.runs(engine, .005))
+            app.shot('wide')
             check('  with medals by the best miners', pg.locator('.ssdesk .ls-ico[data-ico^=medal]').count() == 3)
             pg.locator('.pagedots i').nth(4).dispatch_event('click')
-            pg.wait_for_timeout(2400)
-            a = pg.locator('.ssdesk .ls-needle').first.evaluate(ANGLE)
-            want = 264 * 2.41 / 8 if coin == 'btc' else -132 + 264 * 41.2 / 559.11
-            check('  and the gauge', abs(a - want) < .6, a)
+            check('  and the gauge', *app.needle(pg.locator('.ssdesk'), 264 * 2.41 / 8 if coin == 'btc' else -132 + 264 * 41.2 / 559.11))
             app.close()
         browser.close()
     print(f'{len(failures)} failed' if failures else 'all passed')

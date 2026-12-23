@@ -254,10 +254,52 @@ jobs:
       # missing picture breaks nothing
       - name: The list of miners and the paintings, in Chrome
         run: python3 tests/ui/test_paintings_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
-      # 3.9.37: the Steampunk theme, in both apps: only there for those who pick
-      # it, the engine that follows the node, the gauges, a found block's hall
-      - name: The Steampunk theme, in Chrome
-        run: python3 tests/ui/test_steampunk_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
+
+  steampunk:
+    # The Steampunk theme (3.9.37), in both apps: only there for those who pick it,
+    # the engine that follows the node, the gauges, a found block's hall. In Chrome,
+    # and in Safari's engine: an iPhone's.
+    name: Steampunk (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: Chrome, args: --chrome /usr/bin/google-chrome }
+          - { engine: Safari, args: --webkit }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow numpy
+      # as in the rental cards' job: give up on a stalled try, and try again
+      - name: Safari's engine
+        if: matrix.engine == 'Safari'
+        run: |
+          for i in 1 2 3; do
+            if timeout 300 python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1; then exit 0; fi
+            tail -20 "$RUNNER_TEMP/webkit-install.log"
+            sudo pkill -9 apt-get || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
+      - name: The theme, in this browser
+        run: python3 -u tests/ui/test_steampunk_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }} --shots "$RUNNER_TEMP/shots"
+      - name: What it looked like
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: steampunk-shots-${{ matrix.engine }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 7
 
   rental-card:
     # The card for a hashrate rental, LoneStrike's Strike Gold (3.9.32) and
