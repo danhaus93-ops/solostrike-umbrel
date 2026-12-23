@@ -173,3 +173,29 @@ test('the cubes of the other themes are not lost off the card either', () => {
   cube.multiplyZoom(0.25); draw(); const [x1, y1] = middle();
   assert.ok(Math.hypot(x1 - x0, y1 - y0) < 2, `out again it is in the middle: ${[x1 - x0, y1 - y0].map((v) => v.toFixed(1))}`);
 });
+
+// Drawing the map in the browser held things up each time the globe was opened, for twenty
+// seconds on a computer without a graphics card: it is a picture now (ui/tools/bake_old_map.py)
+test('the globe wears its map as a picture: bare paper until it is here, the plain map if it never comes', async () => {
+  const src = fs.readFileSync(path.join(UI, 'src/components/steam/OldGlobe.js'), 'utf8');
+  assert.ok(!/Path2D|createImageData|stroke\(land\)/.test(src), 'nothing of it is drawn by the app');
+  const images = [], was = [globalThis.Image, globalThis.document];
+  globalThis.Image = class { constructor() { this.on = {}; this.complete = false; this.naturalWidth = 0; images.push(this); } addEventListener(k, f) { (this.on[k] = this.on[k] || []).push(f); } say(k) { (this.on[k] || []).forEach((f) => f()); } };
+  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
+  try {
+    const fresh = async (n) => { images.length = 0; const m = await import(`${path.join(UI, 'src/components/steam/OldGlobe.js')}?skin=${n}`); return m.globeSkin; };
+    const worn = [], renderer = { isReady: () => true, setTexture: (t) => worn.push(t) };
+    // it comes
+    let skin = await fresh(1);
+    const paper = skin(renderer, () => 'plain'), map = images.find((im) => /\/steam\/map(-cash)?\.webp\?v=[0-9a-f]{8}$/.test(im.src));
+    assert.ok(map); assert.deepEqual([paper.width, paper.height], [1, 1]);
+    map.complete = true; map.naturalWidth = 2048; map.say('load');
+    assert.deepEqual(worn, [map]);
+    assert.equal(skin(renderer, () => 'plain'), map, 'and the next time it is there at once');
+    // it doesn't
+    worn.length = 0; skin = await fresh(2); skin(renderer, () => 'plain');
+    const lost = images.find((im) => /map/.test(im.src)); lost.complete = true; lost.say('error');
+    assert.deepEqual(worn, ['plain']);
+    assert.equal(skin(renderer, () => 'plain'), 'plain', 'nor is it waited for again');
+  } finally { [globalThis.Image, globalThis.document] = was; }
+});

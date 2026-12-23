@@ -17,7 +17,7 @@ import { createGlobeWebGL, bakeWorldMapTexture } from './globe-webgl.js';
 import { createConstellationCube } from './constellation-cube.js';
 import { createCoilDeck, places as coilPlaces } from './components/steam/CoilDeck.js';
 import StillDeck from './components/steam/StillDeck.jsx';
-import { oldMap, globePlace, drawStand, drawLamp, drawBolt, drawAirship } from './components/steam/OldGlobe.js';
+import { globeSkin, globePlace, drawStand, drawLamp, drawBolt, drawAirship } from './components/steam/OldGlobe.js';
 import { createLightningWebGL } from './lightning-webgl.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
@@ -154,11 +154,10 @@ function _ssGlobePalette(theme) {
   };
 }
 
-// The globe's map: in the Steampunk theme an old printed one, painted again when its
-// compass roses have loaded
+// The globe's map: in the Steampunk theme an old printed one
 function _ssBakeGlobe(rings, renderer) {
-  if (!isSteam()) return bakeWorldMapTexture(rings, { palette: _ssGlobePalette(_ssCurrentTheme()) });
-  return oldMap(rings, () => { try { if (renderer.isReady()) renderer.setTexture(oldMap(rings)); } catch (e) { /* the map without them stays */ } });
+  const plain = () => bakeWorldMapTexture(rings, { palette: _ssGlobePalette(_ssCurrentTheme()) });
+  return isSteam() ? globeSkin(renderer, plain) : plain();
 }
 
 // ── BTC glyph image (canvas-rendered animations use this in place of ₿) ──────

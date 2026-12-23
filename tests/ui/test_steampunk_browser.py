@@ -167,8 +167,14 @@ def main():
             def needle(self, card, want):
                 n = card.locator('.ls-needle').first
                 n.wait_for(state='attached')
-                self.until(lambda: abs(n.evaluate(ANGLE) - want) < .6)
-                return abs(n.evaluate(ANGLE) - want) < .6, (n.evaluate(ANGLE), want)
+                seen = [None]
+
+                def rests():             # it swings past its value first, and comes back to it
+                    a = n.evaluate(ANGLE)
+                    self.page.wait_for_timeout(350)
+                    seen[0] = n.evaluate(ANGLE)
+                    return abs(a - want) < .6 and abs(seen[0] - want) < .6
+                return self.until(rests), (seen[0], want)
 
             def close(self):
                 check(f'no page errors ({self.coin})', not self.errors, self.errors[:2])
