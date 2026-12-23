@@ -135,7 +135,8 @@ export function spread(levels, top, bottom, gap) {
 }
 // the best share's last 48 hours: [{ t, d }] thinned, and when it last rose
 export function bestSteps(trend, history) {
-  const s = (Array.isArray(trend) && trend.length > 1 ? trend : Array.isArray(history) ? history : []).filter((p) => p && p.best > 0 && p.ts > 0), out = [];
+  const ok = (l) => (Array.isArray(l) ? l : []).filter((p) => p && p.best > 0 && p.ts > 0), T = ok(trend), H = ok(history), end = T.length ? T[T.length - 1].ts : 0;
+  const s = T.length > 1 ? [...T, ...H.filter((p) => p.ts > end)] : H, out = [];       // the day is kept up to date on an open page, the two days are not
   let rose = null;
   s.forEach((p, i) => {
     const up = i && p.best > s[i - 1].best * 1.0005, down = i && p.best < s[i - 1].best;

@@ -121,7 +121,11 @@ test('near strikes: a block at the top, a step up for every digit, labels that d
   assert.deepEqual(S.spread([10, 20], 50, 200, 30), [50, 80]);
   const b = S.bestSteps([{ ts: 1, best: 5 }, { ts: 2, best: 5 }, { ts: 3, best: 9 }, { ts: 4, best: 9 }]);
   assert.equal(b.rose, 3); assert.equal(b.pts.filter((p) => p.up).length, 1); assert.equal(b.pts[b.pts.length - 1].d, 9);
-  assert.equal(S.bestSteps(null, [{ ts: 1, best: 5 }, { ts: 2, best: 6 }]).rose, 2); assert.deepEqual(S.bestSteps(null, null).pts, []);
+  assert.equal(S.bestSteps(null, [{ ts: 1, best: 5 }, { ts: 2, best: 6 }]).rose, 2);
+  // an open page: the two days it was given, and the day's newer points
+  const live = S.bestSteps([{ ts: 1, best: 5 }, { ts: 2, best: 5 }], [{ ts: 2, best: 5 }, { ts: 3, best: 8 }]);
+  assert.equal(live.rose, 3); assert.equal(live.pts[live.pts.length - 1].d, 8);
+  assert.deepEqual(S.bestSteps(null, null).pts, []);
 });
 
 test('the network: how many blocks are waiting, and what every retarget changed', () => {

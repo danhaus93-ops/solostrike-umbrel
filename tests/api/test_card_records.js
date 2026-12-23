@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const SRC = path.join(__dirname, '../../danhaus93-solostrike/api/src/');
-const { createOutageLog, noteSolo, createEpochs, cleanPrice, GONE_MS, MAX_OUTAGES } = require(SRC + 'card-records.js');
+const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice, GONE_MS, MAX_OUTAGES } = require(SRC + 'card-records.js');
 const { transformState } = require(SRC + 'state-transform.js');
 
 const T0 = Date.UTC(2026, 11, 20, 8), MIN = 60e3, H = 60 * MIN;
@@ -94,4 +94,20 @@ test('the page gets them: whole on loading, and in a broadcast only right after 
   assert.deepEqual(transformState({ ...st, _outagesAt: Date.now() }, { compact: true }).outages, st.outages);
   for (const s of [whole, small]) { assert.equal(s.soloSeen.length, 1); assert.equal(s.kwhPrice, 0.12); assert.equal(s.retarget.history.length, 1); assert.ok(!('_outagesAt' in s)); }
   assert.deepEqual(transformState({ workers: {} }).outages, []);
+});
+
+test('a new near strike reaches an open page: for a minute the live updates carry the two short lists', () => {
+  const watch = createStrikeWatch(), a = { workerName: 'a', diff: 5, ts: 1 }, b = { workerName: 'b', diff: 9, ts: 2 }, big = { daily: [1], bestTrend: [1] };
+  assert.equal(watch({ closestCalls: [a] }, T0), false, 'what was there at the start is no news');
+  assert.equal(watch({ closestCalls: [a] }, T0 + 5000), false);
+  assert.equal(watch({ closestCalls: [b, a] }, T0 + 10e3), true);
+  assert.equal(watch({ closestCalls: [b, a] }, T0 + 69e3), true);
+  assert.equal(watch({ closestCalls: [b, a] }, T0 + 71e3), false);
+  assert.equal(watch({ closestCalls: [b, a], blockEffort: [{ height: 1, effortPct: 40 }] }, T0 + 80e3), true, 'a block of yours, too');
+  assert.equal(watch({ closestCalls: [], blockEffort: [{ height: 1, effortPct: 40 }] }, T0 + 200e3), true, 'and a reset');
+  assert.equal(watch(null, T0 + 900e3), true);
+  const st = { workers: {}, shareCounters: {}, snapshots: { ...big, closestCalls: [b, a], blockEffort: [] } };
+  assert.ok(!('snapshots' in transformState(st, { compact: true })));
+  assert.deepEqual(transformState(st, { compact: true, strikes: true }).snapshots, { closestCalls: [b, a], blockEffort: [] });
+  assert.ok(!('snapshots' in transformState({ workers: {} }, { compact: true, strikes: true })));
 });

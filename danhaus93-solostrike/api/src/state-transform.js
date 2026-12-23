@@ -335,7 +335,9 @@ function transformState(state, opts) {
           bestHistoryTail: Array.isArray(bestHistory) ? bestHistory.slice(-10) : [],
         };
       })() : undefined,
-      // snapshots omitted entirely in compact mode
+      // snapshots omitted in compact mode, but for the two short lists in it that a page
+      // shows live, for a minute after they changed (card-records.js)
+      ...(opts.strikes && stateSnapshots ? { snapshots: { closestCalls: stateSnapshots.closestCalls || [], blockEffort: stateSnapshots.blockEffort || [] } } : {}),
       // sharelogCursors omitted entirely (server-only bookkeeping)
     } : {
       blocks: stateBlocks || [],

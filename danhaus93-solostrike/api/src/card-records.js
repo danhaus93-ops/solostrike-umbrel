@@ -106,4 +106,18 @@ function cleanPrice(v) {
   return n === 0 ? null : Math.round(n * 1e5) / 1e5;
 }
 
-module.exports = { createOutageLog, noteSolo, createEpochs, cleanPrice, KEEP_MS, MIN_OFF_MS, GONE_MS, MAX_OUTAGES, MAX_SOLO };
+// The near strikes and the work each block took are part of the snapshots, which no live
+// update carries: a page that stayed open showed the list it had opened with. watch(snapshots)
+// -> true for a minute after one of the two changed, and the updates of that minute have both.
+function createStrikeWatch(forMs = 60e3) {
+  let sig = null, at = -Infinity;
+  return (snapshots, now = Date.now()) => {
+    const s = snapshots || {}, e = s.blockEffort || [];
+    const next = JSON.stringify([(s.closestCalls || []).map((c) => c && [c.workerName, c.diff]), e.length, e[0], e[e.length - 1]]);
+    if (sig !== null && next !== sig) at = now;
+    sig = next;
+    return now - at < forMs;
+  };
+}
+
+module.exports = { createStrikeWatch, createOutageLog, noteSolo, createEpochs, cleanPrice, KEEP_MS, MIN_OFF_MS, GONE_MS, MAX_OUTAGES, MAX_SOLO };

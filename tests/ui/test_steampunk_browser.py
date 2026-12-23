@@ -5,7 +5,7 @@
   - the engine on the node's card runs while the node answers, its lamps say how the node is,
     and it stands when the node is gone; in Performance Mode it stands and keeps its lamps
   - the gauges' needles stand where the numbers are
-  - medals for the first three miners, the strongbox of the next block, the settings' icons
+  - the painted podium under the first three miners, the strongbox of the next block, the settings' icons
   - a found block opens the machine hall, its title in the app's language inside the screen
   - LoneStrike Cash has its own pictures, all of them, and its bills
   - with every picture missing nothing breaks
@@ -173,7 +173,7 @@ def main():
             for title in ('Node', 'Hot Streak', 'Top Miners'):
                 app.card(title)
             check(f'{theme}: none of its pictures is asked for', app.asked == {}, sorted(app.asked))
-            check(f'{theme}: no engine, gauge, medal or painted icon', app.page.locator('.ls-engine, .ls-gauge, .ls-medal, .ls-ico, .ls-prize, .ls-furnace, .ls-nixie').count() == 0)
+            check(f'{theme}: no engine, gauge, medal or painted icon', app.page.locator('.ls-engine, .ls-gauge, .ls-medal, .ls-ico, .ls-prize, .ls-furnace, .ls-nixie, .lc-struck').count() == 0)
             app.close()
 
         for coin, name in (('btc', 'LoneStrike'), ('bch', 'LoneStrike Cash')):
@@ -229,7 +229,8 @@ def main():
                 pg.wait_for_timeout(1500)
                 app.shot('firepower')
             top = app.card('Top Miners')
-            check('medals for the first three, a number for the fourth', [m.get_attribute('aria-label') for m in top.locator('.ls-medal').all()] == ['#1', '#2', '#3'] and '#4' in top.inner_text())
+            steps = [t.split()[:1] for t in top.locator('.lc-struck').all_inner_texts()]
+            check('the first three stand on the painted podium, the fourth heads the list', sorted(steps) == [['1'], ['2'], ['3']] and 'podium' in app.asked and top.locator('.lc-row[data-place="4"]').count() == 1, (steps, sorted(app.asked)[:20]))
             netw = app.card('Network')
             check('the next block\'s prize is a strongbox', netw.locator('img.ls-prize').count() == 1 and app.until(lambda: netw.locator('img.ls-prize').evaluate('(i) => i.complete && i.naturalWidth > 100')))
             pg.locator('header').get_by_text('⚙').first.click()

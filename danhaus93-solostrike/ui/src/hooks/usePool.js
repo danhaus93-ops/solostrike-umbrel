@@ -108,6 +108,9 @@ export function usePool() {
             // Preserve snapshots if WS update doesn't include them
             if (!newData.snapshots && p.snapshots) {
               merged.snapshots = p.snapshots;
+            } else if (newData.snapshots && p.snapshots) {
+              // 3.9.37: only its near strikes and block efforts, after one of them changed
+              merged.snapshots = { ...p.snapshots, ...newData.snapshots };
             }
             // For networkStats: if new data has it but lacks peers (compact),
             // merge in old peers list. If new data omits networkStats entirely,

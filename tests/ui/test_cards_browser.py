@@ -233,6 +233,13 @@ def main():
         check('and stands still after that', pg.locator('.lc-roll').count() == 0)
         check('the clock starts again', since > 100 and int(pg.locator('[data-since]').get_attribute('data-since')) < 30, since)
 
+        pg.evaluate(at, 'near')
+        steps = pg.locator('[data-rose]').get_attribute('data-rose')
+        pg.live({'snapshots': {'closestCalls': [{'workerName': st['workers'][5]['name'], 'diff': 2.2e12, 'ts': now * 1000, 'minerType': 'Bitaxe Gamma'}] + st['snapshots']['closestCalls'], 'blockEffort': []}})
+        pg.wait_for_timeout(400)
+        first = pg.locator('[data-near="0"]').inner_text()
+        check('a new near strike shows on an open page, and the rest of the card stays', 'bitaxe' in first and '2.20 T' in first and steps and pg.locator('[data-rose]').get_attribute('data-rose') == steps, (first, steps))
+
         print('[4] The price of a kWh')
         pg.evaluate(at, 'fleet')
         check('until it knows, the card asks', pg.locator('[data-price-form]').count() == 1 and pg.locator('[data-cost]').count() == 0)

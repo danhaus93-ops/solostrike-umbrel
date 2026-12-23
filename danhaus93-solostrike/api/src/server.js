@@ -40,7 +40,7 @@ const { transformState, computeBlockReward } = require('./state-transform');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
 const { mergeMinerModels }              = require('./miner-models');
-const { createOutageLog, noteSolo, createEpochs, cleanPrice } = require('./card-records');
+const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice } = require('./card-records');
 const {
   loadSnapshots,
   mergeSnapshots,
@@ -1975,16 +1975,18 @@ app.get('/metrics', (req, res) => {
   res.send(lines.join('\n') + '\n');
 });
 
+const strikesChanged = createStrikeWatch();   // 3.9.37: a new near strike shows on an open page (card-records.js)
 setInterval(() => {
+  const strikes = strikesChanged(state.snapshots);
   if (wss.clients.size === 0) return;
     // v1.11.46: diagnostic — log broadcast size every 60 seconds so we can
   // verify the compact mode actually reduces payload. Remove after confirming.
-  const _payload = JSON.stringify({ type: 'STATE_UPDATE', data: transformState(state, { compact: true }) });
+  const _payload = JSON.stringify({ type: 'STATE_UPDATE', data: transformState(state, { compact: true, strikes }) });
   if (!global.__ssLastSizeLog || Date.now() - global.__ssLastSizeLog > 60000) {
     console.log('[broadcast] STATE_UPDATE size:', _payload.length, 'bytes');
     global.__ssLastSizeLog = Date.now();
   }
-  broadcast({ type: 'STATE_UPDATE', data: transformState(state, { compact: true }) });
+  broadcast({ type: 'STATE_UPDATE', data: transformState(state, { compact: true, strikes }) });
 }, 5000);
 
 // ── Snapshots scheduler ────────────────────────────────────────────────────
