@@ -8,8 +8,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import SteamFound, { headSize, place } from './steam/SteamFound.jsx';
 import { isSteam } from './steam/calm.js';
-import { isNote, isVault } from './looks/look.js';
+import { look as lookId } from './looks/look.js';
 import { NoteBill } from './looks/Found.jsx';
+import { JACKPOT, Jackpot, SUIT } from './looks/Roll.jsx';
 import { fmtDiff } from '../utils.js';
 
 // The Cash mark (the same path as /cash-mark.svg), drawn on each bill
@@ -74,7 +75,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
   const flashRef = useRef(null);
   const cubeTopRef = useRef(null);
   const [struck, setStruck] = useState(false);
-  const [steam] = useState(isSteam), [look] = useState(() => (isNote() ? 'note' : isVault() ? 'vault' : ''));
+  const [steam] = useState(isSteam), [look] = useState(lookId);
 
   const sv2 = block && (block.protocol === 'sv2' || block.worker === 'SV2');
   const proto = sv2 ? 'SV2' : 'SV1';
@@ -95,13 +96,16 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     let side = 0;
-    // The Vault: they come out of its open door, toward you
-    const DOOR = { x: 356 / 756, y: 676 / 1344 };
+    // The Vault and Jade Temple: they come out of the open door, toward you
+    const door = look === 'vault' || look === 'jade';
     const out = (n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = 3 + Math.random() * 24; bills.push({ ...bill(hx, hy, 0, 0), z: 1, vz: 0.010 + Math.random() * 0.012, X: Math.cos(a) * r, Y: Math.sin(a) * r, w0: 13 + Math.random() * 5 }); } };
     // Greenback: they rain down
     const rain = (n) => { for (let i = 0; i < n; i++) bills.push(bill(Math.random() * window.innerWidth, -20 - Math.random() * 120, (Math.random() - 0.5) * 1.4, 0.4 + Math.random())); };
+    // High Roller: out of the machine's tray, and over its edge
+    const pour = (n, power = 1) => { const w = window.innerWidth < 600 ? 46 : 80; for (let i = 0; i < n; i++) { const q = (Math.random() - 0.5) * 2; bills.push({ ...bill(hx + q * w, hy, q * 4.2 + (Math.random() - 0.5) * 2.4, -(3.5 + Math.random() * 9.5) * power), grow: 0.10 + Math.random() * 0.22 }); } };
     const locate = () => {
-      if (look === 'vault') { const w = window.innerWidth, h = window.innerHeight, k = Math.max(w / 756, h / 1344) * 1.62; hx = w / 2; hy = h * 0.43; void k; return; }
+      if (door) { hx = window.innerWidth / 2; hy = window.innerHeight * 0.43; return; }
+      if (look === 'roll') { const el = rootRef.current && rootRef.current.querySelector('.lscc-jack'), r = el && el.getBoundingClientRect(); if (r) { hx = r.left + (r.width * JACKPOT.tray[0]) / JACKPOT.w; hy = r.top + (r.height * JACKPOT.tray[1]) / JACKPOT.h; } return; }
       if (look) return;
       if (steam) {   // one pipe, then the other, each leaning a little toward the middle
         const { at } = place(window.innerWidth, window.innerHeight); side = 1 - side;
@@ -136,7 +140,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       const cat = Math.abs(Math.cos(b.flip)); const h = b.h * (0.25 + 0.75 * cat); const sh = look === 'note' ? 0.84 + 0.16 * cat : 0.55 + 0.45 * cat;
       ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.spin); ctx.globalAlpha = Math.max(0, Math.min(1, b.life));
       const g = ctx.createLinearGradient(-b.w / 2, 0, b.w / 2, 0);
-      const tone = look === 'note' ? [[196, 212, 186], [238, 245, 228]] : look === 'vault' ? [[92, 134, 98], [170, 206, 168]] : [[16, 120, 90], [52, 211, 153]], rgb = (c) => `rgba(${(c[0] * sh) | 0},${(c[1] * sh) | 0},${(c[2] * sh) | 0},1)`;
+      const tone = look === 'note' ? [[196, 212, 186], [238, 245, 228]] : look ? [[92, 134, 98], [170, 206, 168]] : [[16, 120, 90], [52, 211, 153]], rgb = (c) => `rgba(${(c[0] * sh) | 0},${(c[1] * sh) | 0},${(c[2] * sh) | 0},1)`;
       const edge = rgb(tone[0]);
       g.addColorStop(0, edge); g.addColorStop(0.5, rgb(tone[1])); g.addColorStop(1, edge);
       ctx.fillStyle = g; ctx.beginPath(); roundRect(ctx, -b.w / 2, -h / 2, b.w, h, 2.5); ctx.fill();
@@ -162,11 +166,12 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
         if (look === 'note') { b.sway += 0.05 * k; b.vy = Math.min(2.6, b.vy + 0.012 * k); b.x += (b.vx + Math.sin(b.sway) * 1.3) * k; b.y += b.vy * k; b.flip += b.vflip * 0.5 * k; b.spin += b.vspin * 0.5 * k; if (b.y > H + 30) b.life = 0; drawBill(b); continue; }
         b.vx *= Math.pow(0.97, k); b.vy += 0.13 * k; b.vy *= Math.pow(0.985, k); b.sway += 0.06 * k;
         b.x += (b.vx + Math.sin(b.sway) * 1.1) * k; b.y += b.vy * k; b.flip += b.vflip * k; b.spin += b.vspin * k;
+        if (b.grow) { b.w += b.grow * k; b.h = b.w * 0.47; }
         if (b.y > H + 30) b.life -= 0.04 * k;
         drawBill(b);
       }
       bills = bills.filter((b) => b.life > 0 && b.y < H + 60);
-      if (storm && look) { emit += dt; if (emit > (look === 'vault' ? 60 : 130)) { emit = 0; if (look === 'vault') out(2); else rain(1); } }
+      if (storm && look) { emit += dt; if (emit > (look === 'note' ? 130 : 60)) { emit = 0; if (door) out(2); else if (look === 'roll') { locate(); pour(2, 0.8); } else rain(1); } }
       else if (storm) { emit += dt; if (emit > 34) { emit = 0; locate(); geyser(4, 12, 0.5); if (!steam && Math.random() < 0.5) spill(1); } }
       raf = requestAnimationFrame(frame);
     };
@@ -174,11 +179,11 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       setStruck(true);
       const fl = flashRef.current;
       if (fl) {
-        fl.style.transition = 'none'; fl.style.background = 'rgba(52,211,153,.55)';
-        requestAnimationFrame(() => { fl.style.transition = 'background .45s'; fl.style.background = 'rgba(52,211,153,0)'; });
+        fl.style.transition = 'none'; fl.style.background = look === 'roll' ? 'rgba(255,214,130,.5)' : 'rgba(52,211,153,.55)';
+        requestAnimationFrame(() => { fl.style.transition = 'background .45s'; fl.style.background = look === 'roll' ? 'rgba(255,214,130,0)' : 'rgba(52,211,153,0)'; });
       }
       locate();
-      if (look) { if (look === 'vault') out(reduce ? 14 : 34); else rain(reduce ? 8 : 16); if (!reduce) storm = true; return; }
+      if (look) { if (door) out(reduce ? 14 : 34); else if (look === 'roll') pour(reduce ? 16 : 54); else rain(reduce ? 8 : 16); if (!reduce) storm = true; return; }
       if (reduce) { geyser(18, 9, 0.5); return; }   // a short burst, no storm
       if (steam) { geyser(36, 15, 0.55); locate(); geyser(36, 15, 0.55); } else { geyser(70, 15, 0.55); spill(6); }
       storm = true;
@@ -188,7 +193,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
     size();
     window.addEventListener('resize', size);
     raf = requestAnimationFrame(frame);
-    timers.push(setTimeout(impact, reduce ? 60 : steam || look ? 900 : 620));
+    timers.push(setTimeout(impact, reduce ? 60 : look === 'roll' ? 1650 : steam || look ? 900 : 620));      // when the third reel stops, or the door gives way
     timers.push(setTimeout(() => onDismiss && onDismiss(), 60000));   // stays up for screenshots; closes on unattended screens
     return () => {
       cancelAnimationFrame(raf);
@@ -202,7 +207,9 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       role="dialog" aria-label={tt('Block found')}>
       <style>{CSS}</style>
       {steam && <SteamFound cash/>}
-      {look === 'vault' && <div className="lscc-hall"><i/></div>}
+      {look && look !== 'note' && <div className="lscc-hall"><i/></div>}
+      {look === 'roll' && <div className="lscc-jack"><Jackpot style={{ width: '100%', height: '100%' }} spin={(i, w, h) => <g className={`lkr-reel r${i}`}>{[0, 1, 2, 3, 4, 5, 6, 7, 8].map((q) => { const y = h / 2 + q * w * 1.12; return q % 4 === 0 && q < 8 ? <image key={q} href="/cash-glyph.png" x={w * .06} y={y - w * .44} width={w * .88} height={w * .88}/> : <path key={q} d={SUIT[(q + i) % 4]} transform={`translate(${w * .2} ${y - w * .3}) scale(${w * .006})`} fill={(q + i) % 2 ? '#a81f2b' : '#0c5a3a'}/>; })}</g>}/></div>}
+      {look === 'jade' && <div className="lscc-gate"><img src="/jade/treasure.webp?v=c8a0f675" alt=""/><div><i className="l"/><i className="r"/></div></div>}
       {look === 'note' && <><i className="lscc-ros a"/><i className="lscc-ros b"/><div className="lscc-print"><NoteBill block={block}/></div></>}
       <canvas ref={canvasRef} className="lscc-bills"/>
       <div ref={flashRef} className="lscc-flash"/>

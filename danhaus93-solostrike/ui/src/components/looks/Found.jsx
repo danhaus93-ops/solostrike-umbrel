@@ -1,9 +1,12 @@
 // A block you found: in Greenback a banknote of its own, printed with its height, what it
-// paid, who found it and when; in The Vault a drawer of cash
+// paid, who found it and when; in The Vault a drawer of cash; in High Roller the jackpot
+// machine with its three signs in line; in Jade Temple the treasure behind the door
 import React from 'react';
 import { fmtNum } from '../cards/num.js';
 import { useBox } from '../cards/box.js';
-import { isNote, isVault } from './look.js';
+import { calm } from '../steam/calm.js';
+import { look } from './look.js';
+import { JACKPOT, Jackpot } from './Roll.jsx';
 const INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
 
 const lastPart = (s) => { const t = String(s || '').replace(/ \(SV2\)$/, ''); return t.slice(t.lastIndexOf('.') + 1); };
@@ -38,10 +41,14 @@ export function NoteBill({ block, at, style, blank = false }) {
     </div>
   );
 }
-// r: the block; none: what waits for your first one, a note without its numbers, or a shut box
+// r: the block; none: what waits for your first one: a note without its numbers, a shut box,
+// a jackpot machine with nothing on its reels, a door that is still closed
 export function LookTrophy({ r, main = true, i = 0 }) {
-  const b = r && r.block;
-  if (isNote()) return <div data-trophy={b ? (main ? 'main' : '') : undefined} style={{ position: 'absolute', left: '50%', top: b ? '50%' : 'calc(50% - 21px)', width: b ? 'min(94cqw, 208cqh)' : 'min(92cqw, calc(208cqh - 100px))', transform: `translate(-50%, -50%) rotate(${main ? -2 : i % 2 ? 5 : -7}deg)`, zIndex: 3 - i }}><NoteBill block={b} at={r && r.ts} blank={!b}/></div>;
+  const b = r && r.block, kind = look();
+  if (kind === 'note') return <div data-trophy={b ? (main ? 'main' : '') : undefined} style={{ position: 'absolute', left: '50%', top: b ? '50%' : 'calc(50% - 21px)', width: b ? 'min(94cqw, 208cqh)' : 'min(92cqw, calc(208cqh - 100px))', transform: `translate(-50%, -50%) rotate(${main ? -2 : i % 2 ? 5 : -7}deg)`, zIndex: 3 - i }}><NoteBill block={b} at={r && r.ts} blank={!b}/></div>;
+  const stands = { 'data-trophy': b ? (main ? 'main' : '') : undefined, style: { flex: 'none', height: main ? 'min(calc(100cqh - 52px), 108cqw, 250px)' : 'min(62cqh, 40cqw, 140px)', filter: `drop-shadow(0 5px 5px rgba(0,0,0,.8))${b ? '' : ' brightness(.86)'}` } };
+  if (kind === 'roll') return <div {...stands}><Jackpot blank={!b} lit={!!b} style={{ height: '100%', width: 'auto', aspectRatio: `${JACKPOT.w} / ${JACKPOT.h}` }}/></div>;
+  if (kind === 'jade') return <div {...stands}><img src={b ? '/jade/treasure.webp?v=c8a0f675' : '/jade/door.webp?v=f7801874'} alt="" draggable={false} style={{ display: 'block', height: '100%', aspectRatio: '720 / 721', filter: b ? 'drop-shadow(0 0 18px rgba(255,214,130,.45))' : undefined }}/></div>;
   return b ? <Box k="drawer" main={main} lit/> : <Box k="box" main/>;
 }
 // The Vault's: a deposit box, its drawer full of cash, or shut until the first block. It
@@ -50,16 +57,28 @@ const BOX = { drawer: 450 / 422, box: 423 / 409 }, BOXES = { drawer: '/vault/dra
 function Box({ k, main, lit }) {
   return <img src={BOXES[k]} alt="" draggable={false} data-trophy={lit ? (main ? 'main' : '') : undefined} style={{ display: 'block', height: main ? `min(calc(100cqh - 60px), ${(76 / BOX[k]).toFixed(1)}cqw, ${k === 'box' ? 170 : 216}px)` : 'min(56cqh, 26cqw, 110px)', aspectRatio: String(BOX[k]), filter: `drop-shadow(0 5px 5px rgba(0,0,0,.85))${lit ? ' drop-shadow(0 0 16px rgba(80,240,170,.35))' : ''}` }}/>;
 }
-// a picture in the room a card leaves
-const PIECE = { note: { stratum: ['/note/mine.webp?v=224f7b72', 1.08], health: ['/note/bank.webp?v=dc4a1a7b', 1.42], near: ['/note/anvil.webp?v=a76ff8e5', .7] }, vault: { stratum: ['/vault/keys.webp?v=d24810b3', .83], health: ['/vault/timelock.webp?v=77c0b98e', 1.33], near: ['/vault/bell.webp?v=a9180edb', .58] } };
+// a picture in the room a card leaves, and how wide it is to its height
+const PIECE = {
+  note: { stratum: ['/note/mine.webp?v=224f7b72', 1.08], health: ['/note/bank.webp?v=dc4a1a7b', 1.42], near: ['/note/anvil.webp?v=a76ff8e5', .7] },
+  vault: { stratum: ['/vault/keys.webp?v=d24810b3', .83], health: ['/vault/timelock.webp?v=77c0b98e', 1.33], near: ['/vault/bell.webp?v=a9180edb', .58] },
+  roll: { stratum: ['/roll/keys.webp?v=c6c0db25', 1.04], health: ['/roll/cage.webp?v=0c1ff67c', 1], near: ['/roll/slot.webp?v=b612b7c6', .605] },
+  jade: { stratum: ['/jade/door.webp?v=f7801874', 1], health: ['/jade/bowl.webp?v=3864884f', .86, 'fire'], near: ['/jade/jaguar.webp?v=24dd55e8', .598] },
+};
 export function LookPiece({ k, h = 118, least = 56, style }) {
   // it takes the room that is left on the card, whole and never over anything, or stays away
-  const [ref, W, H] = useBox(), set = isNote() ? PIECE.note : isVault() ? PIECE.vault : null, p = set && set[k];
+  const [ref, W, H] = useBox(), set = PIECE[look()], p = set && set[k];
   if (!p) return null;
   const t = Math.floor(Math.min(h, H - 2, W / p[1]));
   return (
     <div ref={ref} className="lk-room" style={style}>
-      {t >= least && <img src={p[0]} alt="" draggable={false} data-look-piece={k} style={{ height: t, width: t * p[1], filter: isVault() ? 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' : undefined }}/>}
+      {t >= least && (p[2] ? <Fire src={p[0]} k={k} w={t * p[1]} h={t}/> : <img src={p[0]} alt="" draggable={false} data-look-piece={k} style={{ height: t, width: t * p[1], filter: look() === 'note' ? undefined : 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' }}/>)}
     </div>
   );
 }
+// the temple's bowl with its green fire
+const Fire = ({ src, k, w, h }) => (
+  <div style={{ position: 'relative', flex: 'none', width: w, height: h }} data-look-piece={k}>
+    <img src={src} alt="" draggable={false} style={{ position: 'absolute', left: 0, bottom: 0, width: w, filter: 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' }}/>
+    <i className={`lkj-fire${calm() ? ' still' : ''}`} style={{ left: (w - h * 0.42) / 2, top: 0, width: h * 0.42, height: h * 0.63 }}/>
+  </div>
+);

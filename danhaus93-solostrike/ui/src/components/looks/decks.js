@@ -304,7 +304,7 @@ const printer = () => {
 };
 
 // ── High Roller ──────────────────────────────────────────────────────────────────────
-const ROLL = pictures({ slot: '/roll/slot.webp', jack: '/roll/jackpot.webp', glyph: '/cash-glyph.png' });
+const ROLL = pictures({ slot: '/roll/slot.webp?v=b612b7c6', jack: '/roll/jackpot.webp?v=06e2aaf1', glyph: '/cash-glyph.png' });
 const rollReady = () => ROLL.ready() + useGlyph(ROLL.pic('glyph'));
 // the casino (casino.js), drawn by the graphics chip, and what shines in it
 const casino = () => {
@@ -331,7 +331,7 @@ const casino = () => {
 };
 
 // ── Jade Temple ──────────────────────────────────────────────────────────────────────
-const JADE = pictures({ temple: '/jade/temple.webp', shrine: '/jade/shrine.webp', door: '/jade/door.webp' });
+const JADE = pictures({ temple: '/jade/temple.webp?v=f73c0cee', shrine: '/jade/shrine.webp?v=6d8da2d0', door: '/jade/door.webp?v=f7801874' });
 // a flame of green fire, in twelve pictures: its foot is in the middle of the lower edge
 const FLAMES = 12, flames = onceFor((i) => {
   const W = 96, H = 144, cv = canvasOf(W, H), c = cv.getContext('2d'), a = (i / FLAMES) * TAU; c.translate(W / 2, H - 6); c.globalCompositeOperation = 'lighter';

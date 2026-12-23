@@ -1,13 +1,16 @@
-// Pulse's Solo Strike Map in LoneStrike Cash's own two looks, on the same sphere every theme
+// Pulse's Solo Strike Map in LoneStrike Cash's own looks, on the same sphere every theme
 // turns (globe-webgl.js) with a surface of their own:
 //
 // Greenback: a globe an engraver cut for a banknote. Its shading is made of lines, drawn
 //   anew for every pixel, so they stay sharp at any size and thicken towards the shade
 // The Vault: a globe of black steel with the continents laid on it in brass
+// High Roller: the green cloth of a table with its white lines, the continents in gold
+// Jade Temple: a polished ball of dark jade, the continents carved in pale jade, set in gold
 //
-// Both are made from one small picture (public/looks/world.webp, tools/world_field.py): how
+// All are made from one small picture (public/looks/world.webp, tools/world_field.py): how
 // far each point is from a coast. Over the sphere come the stand, the pools, what flies from
-// one to another when a share comes in, and a balloon or a silver airship cruising in front.
+// one to another when a share comes in, and something cruising in front: a balloon, a silver
+// airship, a mail plane or a quetzal.
 import { calm } from '../steam/calm.js';
 import { glow } from '../steam/spark.js';
 import { NOTE as SIZE, noteFace, useGlyph } from './stack.js';
@@ -89,11 +92,42 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+// what stands up from the sphere: m, its surface with the edge of the land rounded, lit from the upper left
+const LIFTED = `
+  float lon, lat, s; place(lon, lat, s);
+  vec3 n = normalize(vNormal); vec2 g = vec2(dFdx(s), dFdy(s)); float px = clamp(length(g), 0.02, 6.0), on = smoothstep(-0.6, 0.6, s / px);
+  float edge = (1.0 - smoothstep(0.0, 4.2 + px * 1.2, abs(s))) * mix(0.55, 1.0, on); vec3 m = normalize(n - vec3(g / max(length(g), 1e-4) * edge * 0.85, 0.0)), sun = normalize(vec3(-0.42, 0.62, 0.66));
+  float l = max(dot(n, sun), 0.0), k = max(dot(m, sun), 0.0), wide = max(cos(lat), 0.3), shine = pow(max(dot(reflect(vec3(0.0, 0.0, -1.0), n), sun), 0.0), 26.0);`;
+const BAIZE = `${HEAD}
+void main() {${LIFTED}
+  // the sea: the green cloth of a table, its threads, and the white lines printed on it
+  vec2 q = vec2(lon * wide, lat) * 105.0; float fade = 1.0 - smoothstep(0.35, 0.9, max(fwidth(q.x), fwidth(q.y)) * 0.5), thread = (noise(q * vec2(1.0, 0.16)) + noise(q * vec2(0.16, 1.0) + 9.0)) * 0.5 - 0.5;
+  vec3 sea = vec3(0.022, 0.200, 0.128) * (0.30 + 1.02 * l) * (1.0 + thread * 0.8 * fade) + vec3(0.02, 0.09, 0.06) * pow(1.0 - n.z, 2.0);
+  sea = mix(sea, vec3(0.95, 0.92, 0.82) * (0.26 + 0.80 * l), net(lon, lat, 0.75) * 0.40); sea *= mix(0.42, 1.0, smoothstep(0.0, 5.0, -s));
+  // the land: polished gold laid on it
+  float grain = fbm(vec2(lon * 11.0 * wide, lat * 11.0) + 3.0) - 0.5, b = clamp(0.10 + 0.74 * k + grain * 0.30, 0.0, 1.0);
+  vec3 gold = b < 0.5 ? mix(vec3(0.20, 0.105, 0.012), vec3(0.74, 0.50, 0.16), b * 2.0) : mix(vec3(0.74, 0.50, 0.16), vec3(1.0, 0.90, 0.62), b * 2.0 - 1.0); gold += vec3(1.0, 0.92, 0.70) * shine * 0.16; gold = mix(gold, gold * 0.66, net(lon, lat, 0.5) * 0.5);
+  vec3 c = mix(sea, gold, on); c = mix(c, vec3(0.05, 0.03, 0.0), (1.0 - smoothstep(0.5, 1.5, abs(s + px * 0.7) / px)) * 0.7);
+  c *= mix(0.28, 1.0, smoothstep(0.02, 0.5, n.z)); gl_FragColor = vec4(c, 1.0);
+}`;
+const CARVED = `${HEAD}
+void main() {${LIFTED}
+  // the sea: one polished ball of dark jade, cloudy inside, with pale veins; light goes a little way into it
+  vec2 q = vec2(lon * wide, lat); float v = fbm(q * 2.6 + 11.0), w = fbm(q * 5.2 + v * 3.1), vein = smoothstep(0.045, 0.0, abs(w - 0.53)) * smoothstep(0.35, 0.65, v);
+  vec3 sea = mix(vec3(0.006, 0.060, 0.038), vec3(0.030, 0.235, 0.145), smoothstep(0.26, 0.78, w)); sea = mix(sea, vec3(0.30, 0.66, 0.48), vein * 0.34);
+  sea = sea * (0.34 + 1.02 * l) + vec3(0.06, 0.42, 0.26) * pow(1.0 - n.z, 2.4) * 0.42 + vec3(0.86, 1.0, 0.92) * shine * 0.62;
+  sea = mix(sea, vec3(0.86, 0.66, 0.30) * (0.28 + 0.8 * l), net(lon, lat, 0.6) * 0.34); sea *= mix(0.40, 1.0, smoothstep(0.0, 5.5, -s));
+  // the land: pale jade, carved, set in gold
+  float grain = fbm(q * 13.0 + 3.0) - 0.5, cut = fbm(q * 34.0) - 0.5; vec3 land = mix(vec3(0.165, 0.400, 0.275), vec3(0.480, 0.740, 0.560), clamp(0.5 + grain * 1.5, 0.0, 1.0)) * (0.24 + 0.92 * k) * (1.0 + cut * 0.30);
+  float rim = 1.0 - smoothstep(1.5 + px * 0.55, 2.3 + px * 0.95, abs(s)); vec3 gold = mix(vec3(0.34, 0.19, 0.04), vec3(1.0, 0.84, 0.48), clamp(k * 1.05, 0.0, 1.0)); land = mix(land, land * 0.7, net(lon, lat, 0.5) * 0.4);
+  vec3 c = mix(mix(sea, land, on), gold, rim * 0.92); c *= mix(0.30, 1.0, smoothstep(0.02, 0.5, n.z)); gl_FragColor = vec4(c, 1.0);
+}`;
+
 // ── what stands round it ─────────────────────────────────────────────────────────────
 const loaded = {};
 const pic = (src) => { if (!loaded[src]) { const im = new Image(); im.decoding = 'async'; im.src = src; loaded[src] = im; } const im = loaded[src]; return im.complete && im.naturalWidth > 0 ? im : null; };
 // its picture (w, h), and in it the middle and the radius of the opening of its ring
-const STAND = { note: { src: '/note/stand.webp?v=1b75c357', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, vault: { src: '/vault/stand.webp?v=641a4ecc', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 } };
+const STAND = { note: { src: '/note/stand.webp?v=1b75c357', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, vault: { src: '/vault/stand.webp?v=641a4ecc', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, roll: { src: '/roll/stand.webp?v=b645002d', w: 937, h: 1138, x: 468, y: 468, r: 382.8, out: 467 }, jade: { src: '/jade/stand.webp?v=6ef61984', w: 932, h: 1149, x: 476.6, y: 422.7, r: 387, out: 450 } };
 const placeIn = (S) => (W, H) => { const k = Math.min((W * 0.985) / S.w, (H * 0.985) / S.h), x = (W - S.w * k) / 2, y = (H - S.h * k) / 2; return { k, x, y, cx: x + S.x * k, cy: y + S.y * k, r: S.r * k * 0.975, inner: S.r * k, out: S.out * k }; };
 // until its picture is there: a ring on a foot
 function plainStand(c, P, S, dark, mid, light) {
@@ -192,8 +226,81 @@ const VAULT = {
     side(i, 1); if (n > i) side(i + 1, n - i); c.restore();
   },
 };
-export const noteGlobe = NOTE, vaultGlobe = VAULT;
-export const wakeLookGlobe = (G) => [WORLD, ...(G === NOTE ? [STAND.note.src, '/note/balloon.webp?v=fd96a6a5', '/cash-glyph.png'] : [STAND.vault.src, SHIP.src, '/vault/capsule.webp?v=33ea3b08'])].forEach(pic);
+
+// ── High Roller ──────────────────────────────────────────────────────────────────────
+// a shadow on the sphere, w by h, under what flies in front of it
+const shadowOn = (c, P, x, y, w, h, a = 0.5) => { c.save(); c.beginPath(); c.arc(P.cx, P.cy, P.r, 0, TAU); c.clip(); c.translate(x, y); c.scale(w, h); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.5, `rgba(0,0,0,${a * 0.6})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore(); };
+const deepRim = (c, P) => { const g = c.createRadialGradient(P.cx, P.cy, P.r * 0.9, P.cx, P.cy, P.inner * 1.01); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.72)'); c.fillStyle = g; c.beginPath(); c.arc(P.cx, P.cy, P.inner, 0, TAU); c.fill(); };
+const ringsOut = (c, x, y, q, t, rgb) => { for (let i = 0; i < 3; i++) { const p = calm() ? (i + 1) / 4 : (t / 2.5 + i / 3) % 1; c.lineWidth = 2.8; c.strokeStyle = `rgba(2,16,10,${0.45 * (1 - p)})`; c.beginPath(); c.arc(x, y, q * (1.5 + p * 3), 0, TAU); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = `rgba(${rgb},${0.95 * (1 - p)})`; c.stroke(); } };
+const ROLL = {
+  frag: BAIZE, dim: 'rgba(3,9,6,.66)', long: 1150, most: 3, say: '243,214,144', needs: [STAND.roll.src, '/roll/plane.webp?v=3731770d', '/roll/card.webp?v=2349badf'],
+  place: placeIn(STAND.roll),
+  stand(c, P) { deepRim(c, P); const im = pic(STAND.roll.src); if (im) c.drawImage(im, P.x, P.y, STAND.roll.w * P.k, STAND.roll.h * P.k); else plainStand(c, P, STAND.roll, '#2a1c08', '#a87a30', '#f6dc9a'); },
+  // a pool: a chip laid on the cloth, yours a larger one in black and gold
+  lamp(c, x, y, P, { own = false, lit = 0, t = 0, small = false } = {}) {
+    const q = Math.max(own ? 6.4 : small ? 2.8 : 4.4, P.r * (own ? 0.052 : small ? 0.020 : 0.034)); if (own) ringsOut(c, x, y, q, t, '255,220,140');
+    if (lit > 0) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, q * (2.6 + 2.4 * lit), '255,220,140', 0.85 * lit); c.globalCompositeOperation = 'source-over'; }
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.ellipse(x + q * 0.22, y + q * 0.42, q * 1.12, q * 1.05, 0, 0, TAU); c.fill();
+    const [body, spot, face] = own ? ['#15110b', '#f0cd84', '#f6dc9a'] : ['#b3202a', '#fbf4e0', '#fbf4e0'];
+    c.fillStyle = body; c.beginPath(); c.arc(x, y, q, 0, TAU); c.fill(); c.strokeStyle = spot; c.lineWidth = q * 0.34; for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6 + 0.3; c.beginPath(); c.arc(x, y, q * 0.81, a - 0.2, a + 0.2); c.stroke(); }
+    c.fillStyle = face; c.beginPath(); c.arc(x, y, q * 0.50, 0, TAU); c.fill(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = Math.max(0.6, q * 0.08); c.beginPath(); c.arc(x, y, q, 0, TAU); c.stroke(); if (own) { c.fillStyle = '#15110b'; c.beginPath(); c.arc(x, y, q * 0.2, 0, TAU); c.fill(); }
+  },
+  // a card dealt from one to the other, turning over as it goes
+  bolt(c, a, b, put, P, q, seed) {
+    const pts = overGlobe(a, b, put, P, 0.34); if (!pts) return; const s = smooth(q / 0.92), fade = q > 0.92 ? (1 - q) / 0.08 : 1;
+    c.lineCap = 'round'; for (const [v, w] of [[`rgba(10,6,0,${0.5 * fade})`, 3.6], [`rgba(255,220,140,${0.9 * fade})`, 1.6]]) { c.strokeStyle = v; c.lineWidth = Math.max(1, (w * P.r) / 170); trace(c, pts, Math.max(0, s - 0.55), s); c.stroke(); }
+    const [x, y, , on] = along(pts, Math.min(0.999, s)); if (!on || s > 0.985) return;
+    const im = pic('/roll/card.webp?v=2349badf'), h = Math.max(20, P.r * 0.22), w = h * 0.717, turn = Math.cos(s * 11 + seed); c.save(); c.translate(x, y); c.rotate(s * 5 + seed); c.scale(Math.max(0.12, Math.abs(turn)), 1); c.imageSmoothingQuality = 'high'; c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(-w / 2 + 1.5, -h / 2 + 2.5, w, h);
+    if (turn > 0 && im) c.drawImage(im, -w / 2, -h / 2, w, h); else { c.fillStyle = '#faf5e6'; c.fillRect(-w / 2, -h / 2, w, h); c.strokeStyle = '#8f8468'; c.lineWidth = 0.8; c.strokeRect(-w / 2, -h / 2, w, h); c.fillStyle = seed % 2 ? '#a81f2b' : '#0c5a3a'; c.beginPath(); c.moveTo(0, -h * 0.24); c.lineTo(w * 0.26, 0); c.lineTo(0, h * 0.24); c.lineTo(-w * 0.26, 0); c.closePath(); c.fill(); } c.restore();
+  },
+  // a mail plane on its round, its propeller a blur
+  ship(c, P, t, seen = 1) {
+    const im = pic('/roll/plane.webp?v=3731770d'); if (!im || seen <= 0) return;
+    const S = cruise(t, 46, 1.05), side = Math.max(-1, Math.min(1, S.vx * 2.6)), w = P.r * 0.66 * (2.4 / (2.4 - S.z)), h = (w * im.naturalHeight) / im.naturalWidth, x = P.cx + S.x * P.r, y = P.cy + (0.12 + 0.24 * S.z + S.bob * 0.014) * P.r, k = w / 1216;
+    shadowOn(c, P, x + P.r * (0.07 + 0.08 * S.z), y + P.r * (0.32 + 0.14 * S.z), w * 0.44 * Math.max(0.35, Math.abs(side)), h * 0.24);
+    c.save(); c.globalAlpha = seen; c.translate(x, y); c.scale(side > 0 ? -Math.max(0.16, side) : Math.max(0.16, -side), 1); if (!calm()) c.rotate(Math.sin(t * 0.61) * 0.03); c.drawImage(im, -w / 2, -h / 2, w, h);
+    c.translate(-w / 2 + 92 * k, -h / 2 + 262 * k); c.rotate(0.175); c.scale(0.17, 1); const r = 268 * k, g = c.createRadialGradient(0, 0, r * 0.12, 0, 0, r); g.addColorStop(0, 'rgba(230,205,150,.10)'); g.addColorStop(0.8, 'rgba(230,205,150,.30)'); g.addColorStop(1, 'rgba(255,226,160,.55)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,240,205,.34)'; const a = calm() ? 0.4 : t * 23; for (const q of [0, Math.PI]) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, a + q, a + q + 0.5); c.closePath(); c.fill(); } c.restore();
+  },
+};
+
+// ── Jade Temple ──────────────────────────────────────────────────────────────────────
+// the quetzal's wings go down and up again: eight pictures of it, made once for the size it is shown in
+const BIRD = { n: 8, size: 0, at: [] };
+function bird(im, w) {
+  const W = Math.round(w), H = Math.round((w * im.naturalHeight) / im.naturalWidth); if (Math.abs(BIRD.size - W) < 3) return BIRD.at; BIRD.size = W; BIRD.at = [];
+  const k = im.naturalHeight / H, line = H * 0.52, step = 2; for (let i = 0; i < BIRD.n; i++) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), down = 0.62 * (i / (BIRD.n - 1)), to = (y) => (y >= line ? y : line - (line - y) * (1 - down * smooth((line - y) / (H * 0.17)))); c.imageSmoothingQuality = 'high'; for (let y = 0; y < H; y += step) { const a = to(y), b = to(Math.min(H, y + step)); c.drawImage(im, 0, y * k, im.naturalWidth, step * k, 0, a, W, b - a + 0.6); } BIRD.at.push(cv); }
+  return BIRD.at;
+}
+const JADE = {
+  frag: CARVED, dim: 'rgba(2,8,5,.66)', long: 1250, most: 3, say: '240,205,132', needs: [STAND.jade.src, '/jade/bird.webp?v=4a472f9f', '/jade/flame.webp?v=10d1a283'],
+  place: placeIn(STAND.jade),
+  stand(c, P) { deepRim(c, P); const im = pic(STAND.jade.src); if (im) c.drawImage(im, P.x, P.y, STAND.jade.w * P.k, STAND.jade.h * P.k); else plainStand(c, P, STAND.jade, '#0c2a1c', '#2b7a54', '#8fd8b0'); },
+  // a pool: a green fire in a small gold bowl, yours a larger one
+  lamp(c, x, y, P, { own = false, lit = 0, t = 0, small = false } = {}) {
+    const q = Math.max(own ? 5.2 : small ? 2.2 : 3.5, P.r * (own ? 0.042 : small ? 0.016 : 0.027)), im = pic('/jade/flame.webp?v=10d1a283'), h = q * (own ? 6.2 : 5) * (1 + 0.5 * lit); if (own) ringsOut(c, x, y, q, t, '140,255,196');
+    c.globalCompositeOperation = 'lighter'; glow(c, x, y - q, q * (3 + 3.4 * lit), '96,255,186', 0.42 + 0.5 * lit); c.globalCompositeOperation = 'source-over';
+    c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.ellipse(x + q * 0.2, y + q * 0.5, q * 1.2, q * 0.8, 0, 0, TAU); c.fill(); const g = c.createLinearGradient(x - q, 0, x + q, 0); g.addColorStop(0, '#7a531c'); g.addColorStop(0.4, '#f6dc9a'); g.addColorStop(1, '#5a3a10'); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, q, q * 0.62, 0, 0, TAU); c.fill(); c.fillStyle = '#04140c'; c.beginPath(); c.ellipse(x, y - q * 0.1, q * 0.7, q * 0.38, 0, 0, TAU); c.fill();
+    if (im) { const w = im.naturalWidth / 12, i = calm() ? 3 : Math.floor(t * 13 + x * 0.7) % 12; c.drawImage(im, i * w, 0, w, im.naturalHeight, x - h / 3, y - h * 0.96, h / 1.5, h); } else { c.fillStyle = '#7dffb9'; c.beginPath(); c.arc(x, y - q * 0.6, q * 0.6, 0, TAU); c.fill(); }
+  },
+  // light running from one to the other, sparks falling from it
+  bolt(c, a, b, put, P, q, seed) {
+    const pts = overGlobe(a, b, put, P, 0.36, 44); if (!pts) return; const s = smooth(q / 0.86), fade = q > 0.80 ? (1 - q) / 0.2 : 1, w = Math.max(1.6, P.r * 0.014); c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) { trace(c, pts, Math.max(0, s - 0.09 * (i + 1)), s); for (const [z, m] of [[`rgba(40,220,140,${0.10 * fade})`, 5], [`rgba(120,255,190,${0.22 * fade})`, 2.2], [`rgba(236,255,244,${0.30 * fade})`, 0.9]]) { c.strokeStyle = z; c.lineWidth = w * m; c.stroke(); } }      // brightest where it has got to
+    for (let i = 0; i < 10; i++) { const u = s - 0.05 * i - 0.02 * ((seed * 7 + i * 3) % 5); if (u <= 0 || u >= 1) continue; const [x, y, , on] = along(pts, u); if (on) glow(c, x + Math.sin(i * 2.3 + seed) * w * 2, y + (s - u) * P.r * 0.24, w * 1.5, '190,255,190', 0.7 * fade * (1 - i / 10)); }
+    const [x, y, , on] = along(pts, Math.min(0.999, s)); if (on && s < 0.99) { glow(c, x, y, w * 9, '96,255,186', 0.75 * fade); glow(c, x, y, w * 3, '244,255,248', fade); } c.restore();
+  },
+  // a quetzal, gliding between the beats of its wings
+  ship(c, P, t, seen = 1) {
+    const im = pic('/jade/bird.webp?v=4a472f9f'); if (!im || seen <= 0) return; const d = c.getTransform ? Math.abs(c.getTransform().a) || 1 : 1;
+    const S = cruise(t, 52, 1.05), side = Math.max(-1, Math.min(1, S.vx * 2.6)), w = P.r * 0.62 * (2.4 / (2.4 - S.z)), h = (w * im.naturalHeight) / im.naturalWidth, all = bird(im, P.r * 0.72 * d), beat = calm() ? 0 : Math.max(0, Math.sin(t * 7.4)) * (0.5 + 0.5 * Math.sin(t * 0.9)), i = Math.min(BIRD.n - 1, Math.round(beat * (BIRD.n - 1))), x = P.cx + S.x * P.r, y = P.cy + (0.04 + 0.24 * S.z + S.bob * 0.03 - beat * 0.03) * P.r;
+    shadowOn(c, P, x + P.r * (0.07 + 0.08 * S.z), y + P.r * (0.36 + 0.14 * S.z), w * 0.42 * Math.max(0.35, Math.abs(side)), h * 0.16, 0.45);
+    c.save(); c.globalAlpha = seen; c.translate(x, y); c.scale(side > 0 ? -Math.max(0.2, side) : Math.max(0.2, -side), 1); if (!calm()) c.rotate(-0.10 + Math.sin(t * 0.61) * 0.05); c.imageSmoothingQuality = 'high'; if (all[i]) c.drawImage(all[i], -w / 2, -h / 2, w, h); c.restore();
+  },
+};
+NOTE.needs = [STAND.note.src, '/note/balloon.webp?v=fd96a6a5', '/cash-glyph.png']; VAULT.needs = [STAND.vault.src, SHIP.src, '/vault/capsule.webp?v=33ea3b08'];
+export const noteGlobe = NOTE, vaultGlobe = VAULT, rollGlobe = ROLL, jadeGlobe = JADE;
+export const wakeLookGlobe = (G) => [WORLD, ...G.needs].forEach(pic);
 
 // The map for the sphere: the field of the coasts; until its picture is here, open sea
 export function worldSkin(renderer, then) {

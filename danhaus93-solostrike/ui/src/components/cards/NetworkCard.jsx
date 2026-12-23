@@ -10,23 +10,22 @@ import { Prize } from '../steam/Icon.jsx';
 import { Card, Part, useBox, useTick } from './kit.jsx';
 import { Cart, Cube, NextCart, NextCube, Rail } from './art.jsx';
 import { waiting } from './stats.js';
-import { isNote, isVault } from '../looks/look.js';
-import { NoteCube, NoteGlass, NoteLink, NotePrize, VaultBox, VaultClock, VaultPrize, VaultTruck } from '../looks/Blocks.jsx';
+import { part } from '../looks/parts.jsx';
 
 const size = (n) => ltr(n >= 1e6 ? `${(n / 1e6).toFixed(2)} MB` : n >= 1e3 ? `${(n / 1e3).toFixed(0)} KB` : `${n || 0} B`);
 
 // The last blocks side by side, the newest on the left, on one rail or two by the room
 // there is. When a block comes in the others roll along by a place and it comes in from the left.
 function Row({ blocks, w, gap, left, h, roll, lead, W }) {
-  const steam = isSteam();
+  const steam = isSteam(), L = part();
   return (
     <div className={`lc-train${roll ? ' lc-roll' : ''}`} style={{ height: h + 17 }}>
       {steam && <Rail w={W} top={h - 3}/>}
       {blocks.map((b, i) => (
         <div key={b.height} className={`lc-car${roll && i === 0 ? ' in' : ''}`} style={{ width: w, transform: `translateX(${left + i * (w + gap)}px)` }}>
-          {isNote() && (i > 0 || !lead) && <NoteLink w={gap} top={h * 0.55}/>}
-          {!steam && !isNote() && !isVault() && (i > 0 || !lead) && <i aria-hidden="true" style={{ position: 'absolute', left: -gap - 1, width: gap + 2, top: h * 0.46, borderTop: '4px dashed var(--amber)' }}/>}
-          {steam ? <Cart b={b} w={w} first={lead && i === 0}/> : isVault() ? <VaultBox b={b} w={w} first={lead && i === 0}/> : isNote() ? <NoteCube b={b} w={w} first={lead && i === 0}/> : <Cube b={b} w={w} first={lead && i === 0}/>}
+          {L?.Link && (i > 0 || !lead) && <L.Link w={gap} top={h * 0.55}/>}
+          {!steam && !L && (i > 0 || !lead) && <i aria-hidden="true" style={{ position: 'absolute', left: -gap - 1, width: gap + 2, top: h * 0.46, borderTop: '4px dashed var(--amber)' }}/>}
+          {steam ? <Cart b={b} w={w} first={lead && i === 0}/> : L ? <L.Block b={b} w={w} first={lead && i === 0}/> : <Cube b={b} w={w} first={lead && i === 0}/>}
           <div className="lc-note lc-cut" style={{ textAlign: 'center', fontSize: '.55rem', marginTop: 3, color: lead && i === 0 ? 'var(--green)' : 'var(--text-2)' }}>{b.timestamp ? timeAgo(b.timestamp * 1000) : ''}</div>
         </div>
       ))}
@@ -34,7 +33,7 @@ function Row({ blocks, w, gap, left, h, roll, lead, W }) {
   );
 }
 function Train({ blocks }) {
-  const [ref, W, H] = useBox(), steam = isSteam(), k = steam ? CART_H : isVault() ? 0.967 : 0.9, n = W > 380 ? 4 : 3, gap = steam ? 4 : isVault() ? 9 : 15, wide = W > 0 ? Math.min(118, (W - gap * (n - 1)) / n) : 0;
+  const [ref, W, H] = useBox(), steam = isSteam(), L = part(), k = steam ? CART_H : L ? L.tall : 0.9, n = W > 380 ? 4 : 3, gap = steam ? 4 : L ? L.gap : 15, wide = W > 0 ? Math.min(118, (W - gap * (n - 1)) / n) : 0;
   const rows = blocks.length > n && H >= 2 * (Math.max(80, wide * 0.84) * k + 17) + 4 ? 2 : 1, w = Math.max(44, Math.min(wide, ((H - (rows - 1) * 4) / rows - 17) / k)), h = w * k;
   const top = blocks.length ? blocks[0].height : 0, prev = useRef(top), [roll, setRoll] = useState(0);
   useEffect(() => { if (prev.current && top > prev.current) { setRoll((r) => r + 1); } prev.current = top; }, [top]);
@@ -50,7 +49,7 @@ function Train({ blocks }) {
 // The next block is on its way: it sets out when the last one has come and has made four
 // fifths of the track after the usual ten minutes; in a hurry it leaves when one comes.
 function Track({ s, at, tt }) {
-  const [ref, W] = useBox(), steam = isSteam(), cart = steam ? 54 : isVault() ? 84 : 44, loco = steam ? 70 : 0, len = cart + (steam ? loco + 1 : 0), h = steam ? cart * CART_H : isVault() ? cart * 0.52 : cart * 0.9;
+  const [ref, W] = useBox(), steam = isSteam(), L = part(), [cart, tall] = steam ? [54, CART_H] : L?.next || [44, 0.9], loco = steam ? 70 : 0, len = cart + (steam ? loco + 1 : 0), h = cart * tall;
   const [phase, setPhase] = useState('run'), was = useRef(at);
   useEffect(() => {
     if (was.current === at) return undefined;
@@ -62,19 +61,20 @@ function Track({ s, at, tt }) {
     <div ref={ref} aria-hidden="true" data-track={phase} className={`lc-track${phase === 'run' ? '' : ' lc-roll'}`} style={{ height: h + 5 }}>
       {steam ? <Rail w={W} top={h - 3}/> : <i style={{ position: 'absolute', left: 0, right: 0, top: h * 0.56, borderTop: '3px dashed rgba(var(--amber-rgb),.35)' }}/>}
       {W > 0 && <div style={{ position: 'absolute', left: 0, bottom: 5, height: h, display: 'flex', alignItems: 'flex-end', gap: 1, transform: `translateX(${x.toFixed(1)}px)`, transition: phase === 'back' ? 'none' : phase === 'out' ? 'transform .9s cubic-bezier(.6,0,.9,.6)' : 'transform 1.1s cubic-bezier(.2,.7,.3,1)' }}>
-        {steam ? <><NextCart w={cart} label={tt('NEXT')}/><Loco w={loco}/></> : isVault() ? <VaultTruck w={cart} label={tt('NEXT')}/> : <NextCube w={cart} label={tt('NEXT')}/>}
+        {steam ? <><NextCart w={cart} label={tt('NEXT')}/><Loco w={loco}/></> : L?.Next ? <L.Next w={cart} label={tt('NEXT')} x={x}/> : <NextCube w={cart} label={tt('NEXT')}/>}
       </div>}
     </div>
   );
 }
 
 function Since({ at, tt, latest }) {
+  const L = part();
   const now = useTick(1000), s = Math.max(0, Math.floor((now - at) / 1000)), R = 27, C = 2 * Math.PI * R, f = Math.min(1, s / 600);
   const t = s >= 5999 ? [Math.floor(s / 3600), Math.floor((s % 3600) / 60)] : [Math.floor(s / 60), s % 60], long = s > 1800, text = `${t[0]}:${String(t[1]).padStart(2, '0')}`, unit = s >= 5999 ? 'h:mm' : 'min';
   const info = [latest.tx ? tt('{n} transactions').replace('{n}', fmtNum(latest.tx)) : '', latest.size ? size(latest.size) : '', latest.weight ? ltr(`${(latest.weight / 1e6).toFixed(2)} MWU`) : ''].filter(Boolean).join(' · ');
   return (
     <div className="lc-row" style={{ gap: 12 }} data-since={s}>
-      {isVault() ? <VaultClock f={f} text={text} unit={unit} long={long}/> : isNote() ? <NoteGlass/> : isSteam() ? <Watch s={s} text={text} unit={unit} size="clamp(62px,17.4cqh,96px)"/> : (
+      {L ? <L.Clock f={f} text={text} unit={unit} long={long}/> : isSteam() ? <Watch s={s} text={text} unit={unit} size="clamp(62px,17.4cqh,96px)"/> : (
         <svg viewBox="0 0 64 64" aria-hidden="true" style={{ flex: 'none', width: 'clamp(46px,14.5cqh,80px)', height: 'clamp(46px,14.5cqh,80px)' }}>
           <circle cx="32" cy="32" r={R} stroke="rgba(var(--amber-rgb),.2)" strokeWidth="5" style={{ fill: 'var(--well)' }}/>
           <circle cx="32" cy="32" r={R} fill="none" stroke={long ? 'var(--red)' : 'var(--amber)'} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${C * f} ${C}`} transform="rotate(-90 32 32)"/>
@@ -84,7 +84,7 @@ function Since({ at, tt, latest }) {
       )}
       <div className="lc-w">
         <div className="t2" style={{ marginBottom: 4 }}><Track s={s} at={at} tt={tt}/></div>
-        <div className="lc-cut" style={{ fontSize: '.7rem', fontWeight: 600, lineHeight: 1.3 }}>{(isNote() || isVault()) && <b style={{ fontFamily: isNote() ? 'Abril Fatface' : 'var(--fd)', fontWeight: isNote() ? 400 : 700, fontSize: '1.05rem', marginRight: 6 }}>{text}</b>}{tt('since the last block')}</div>
+        <div className="lc-cut" style={{ fontSize: '.7rem', fontWeight: 600, lineHeight: 1.3 }}>{L && <b style={{ ...L.figure, fontSize: '1.05rem', marginRight: 6 }}>{text}</b>}{tt('since the last block')}</div>
         <div className="lc-note lc-cut" style={{ marginTop: 1 }}>{info || tt('One comes every ten minutes or so.')}</div>
       </div>
     </div>
@@ -92,7 +92,7 @@ function Since({ at, tt, latest }) {
 }
 
 export default function NetworkCard({ network, blockReward, mempool, nodeInfo, prices, currency, privateMode, latestBlock, netBlocks, tt = (x) => x }) {
-  const price = prices && prices[currency], usd = price && blockReward ? blockReward.totalBtc * price : null, showPrice = price != null && (!privateMode || prices._oracle);
+  const L = part(), price = prices && prices[currency], usd = price && blockReward ? blockReward.totalBtc * price : null, showPrice = price != null && (!privateMode || prices._oracle);
   const lb = latestBlock || {}, first = (netBlocks && netBlocks[0]) || {}, blocks = (netBlocks || []).filter((b) => b && b.height > 0);
   const latest = { tx: lb.txCount || lb.txs || lb.tx_count || first.tx_count || null, weight: IS_CASH ? null : lb.weight || lb.blockWeight || null, size: IS_CASH ? lb.size || null : null };
   const n = nodeInfo || {}, m = mempool || {}, held = waiting(n.mempoolBytes, IS_CASH), full = Math.min(4, Math.max(IS_CASH ? 1 : 3, Math.ceil(held)));
@@ -106,7 +106,7 @@ export default function NetworkCard({ network, blockReward, mempool, nodeInfo, p
       </div>
       {blockReward && (
         <div className="lc-box lc-row" style={{ gap: 12 }}>
-          {isVault() ? <VaultPrize/> : isNote() ? <NotePrize/> : isSteam() ? <Prize size={44}/> : <span aria-hidden="true" style={{ fontSize: '1.55rem', lineHeight: 1 }}>🏆</span>}
+          {L ? <L.Prize/> : isSteam() ? <Prize size={44}/> : <span aria-hidden="true" style={{ fontSize: '1.55rem', lineHeight: 1 }}>🏆</span>}
           <div className="lc-w"><span className="lc-lab" style={{ color: 'var(--amber)', whiteSpace: 'normal' }}>{tt('Next Block Prize')}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '0 9px' }}><b className="lc-a" style={{ fontSize: 'clamp(1rem,3.6cqh,1.25rem)', whiteSpace: 'nowrap' }}>{fmtBtc(blockReward.totalBtc, 3)}</b>{usd != null && showPrice && <span className="lc-g" style={{ fontSize: '.8rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{fmtFiat(usd, currency)}</span>}</div></div>
           {m.totalFeesBtc > 0 && <div style={{ textAlign: 'end' }} className="t1"><span className="lc-lab">{tt('Mempool Fees')}</span><span className="lc-mono" style={{ fontSize: '.68rem', fontWeight: 600 }}>{m.totalFeesBtc.toFixed(m.totalFeesBtc < 0.01 ? 4 : 2)}</span></div>}

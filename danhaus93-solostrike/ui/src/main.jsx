@@ -16,6 +16,8 @@ import '@fontsource/jetbrains-mono/500.css'
 import '@fontsource/jetbrains-mono/700.css'
 import './styles/global.css'
 import './styles/looks.css'
+import './styles/looks-roll.css'
+import './styles/looks-jade.css'
 import { createAnimatedBackground } from './animated-bg-webgl.js'
 import { shownThemeId, getThemeById, applyThemeCSS, applyThemeColorMeta } from './themes.js'
 import { IS_CASH, APP_NAME } from './coin.js'
@@ -50,8 +52,8 @@ import { IS_CASH, APP_NAME } from './coin.js'
   // the Steampunk theme has a painted hall instead (global.css), with its own machinery (hall.js)
   const look = document.documentElement.getAttribute('data-theme') || '';
   if (/steam/.test(look)) { mountHall(); return; }
-  // so have Greenback and The Vault, in LoneStrike Cash (looks.css): nothing to run behind it
-  if (/^cash-(note|vault)$/.test(look)) return;
+  // so have LoneStrike Cash's own looks (looks.css): nothing to run behind it
+  if (/^cash-(note|vault|roll|jade)$/.test(look)) return;
   const bgCanvas = document.createElement('canvas');
   bgCanvas.id = 'ss-animated-bg';
   bgCanvas.setAttribute('aria-hidden', 'true');

@@ -5,10 +5,8 @@ import { usePool } from './hooks/usePool.js';
 import Readout from './components/steam/Readout.jsx';
 import SteamFound, { headSize } from './components/steam/SteamFound.jsx';
 import { isSteam } from './components/steam/calm.js';
-import { isNote, isVault } from './components/looks/look.js';
-import { NoteHero, NoteSeal } from './components/looks/Note.jsx';
+import { part } from './components/looks/parts.jsx';
 import { figure } from './components/looks/figure.js';
-import { VaultHero, VaultDial } from './components/looks/Vault.jsx';
 import { LookPiece } from './components/looks/Found.jsx';
 import { Icon, emo } from './components/steam/Icon.jsx';
 import NodeEngine from './components/steam/NodeEngine.jsx';
@@ -372,7 +370,7 @@ if (typeof window !== 'undefined') {
 // React styles can't use ::after pseudo-elements). The 1px line at 100% sits
 // just above the title's marginBottom so the text isn't pushed.
 const cardTitle = {
-  fontFamily: 'var(--fd)',
+  fontFamily: 'var(--ft, var(--fd))',
   fontSize: '0.7rem',
   letterSpacing: '0.2em',
   textTransform: 'uppercase',
@@ -2722,6 +2720,7 @@ const strikeWhen = (at, lang) => {
   catch (_) { return ''; }
 };
 function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x, bare = false }) {
+  const L = part();
   const who = by && by.name ? displayName(by.name, aliases) : '', when = who ? strikeWhen(by.at, lang) : '';
   const ok = netDiff > 0 && best > 0;
   const frac = Math.min(1, Math.max(ok ? best / netDiff : 0, 0.004));
@@ -2750,11 +2749,11 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           {reset}
         </div>
       )}
-      {isNote() || isVault() ? (
+      {L ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: bare ? 0 : '0.45rem', width: '100%', maxWidth: bare ? 330 : 'none' }}>
-          <div style={{ flex: 'none' }}>{isNote() ? <NoteSeal value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText}/> : <VaultDial value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} label={`${p0}${pctText}${p1}`}/>}</div>
+          <div style={{ flex: 'none' }}><L.Strike value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText} label={`${p0}${pctText}${p1}`}/></div>
           <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
-            <div data-closest-best="" style={{ fontFamily: isNote() ? 'Abril Fatface' : 'var(--fd)', fontSize: '2.1rem', fontWeight: isNote() ? 400 : 700, lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
+            <div data-closest-best="" style={{ ...L.figure, fontSize: '2.1rem', lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
             <div data-closest-pct="" style={{ color: 'var(--unit)', fontWeight: 700, margin: '0.1rem 0 0.3rem' }}>{p0}{pctText}{p1}</div>
             <div data-closest-by="" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div>
             <div data-closest-net="">{n0}<b style={{ color: 'var(--unit)', fontWeight: 700 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}</div>
@@ -2800,7 +2799,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           </div>
         </div>
       </div>}
-      {!(isNote() || isVault() || (isSteam() && !bare)) && <div data-closest-net="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', marginTop: '0.55rem' }}>
+      {!(L || (isSteam() && !bare)) && <div data-closest-net="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', marginTop: '0.55rem' }}>
         {n0}<b style={{ color: '#FCD34D', fontWeight: 600 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}
       </div>}
       {bare && <div style={{ marginTop: '0.7rem' }}>{reset}</div>}
@@ -2812,6 +2811,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
 export const STRIKE_FIT_MIN = 0.6;
 
 function HashrateChart({ history, week, current, averages, compact = false, piece = null, strike = null, tt = (x) => x }) {
+  const L = part();
   // iter27b: range now controlled by clicking labels inside the
   // HashrateAverages strip below the chart. Default = 1h.
   const [range, setRange] = useState('1h');
@@ -2909,7 +2909,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   const animatedCurrent = useAnimatedNumber(current || 0);
   const [p0, p1] = fmtHr(animatedCurrent).split(' ');
 
-  const chartHeight = compact ? 105 : strike && isSteam() ? 100 : strike && (isNote() || isVault()) ? 84 : 140;
+  const chartHeight = compact ? 105 : strike && isSteam() ? 100 : strike && L ? 84 : 140;
   // 3.9.37: the card has no empty foot. In a plain look the chart and the averages
   // share the room that is left; in a holiday's, its centerpiece has it, 120 px at
   // least, for which the chart gives up to 44 of its own. (Steampunk has its
@@ -2926,7 +2926,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         <span>▸ {tt('Firepower')} — {tt('Live')}</span>
         {peak > 0 && <span style={{color:'var(--unit, var(--amber-dim, #b37a1a))', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
       </div>
-      {(isNote() || isVault()) && !compact ? <div style={{ margin: '4px 0 0.6rem', flexShrink: 0 }}>{React.createElement(isNote() ? NoteHero : VaultHero, { ...figure(current), lang: strike?.lang, level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
+      {L && !compact ? <div style={{ margin: '4px 0 0.6rem', flexShrink: 0 }}>{React.createElement(L.Hero, { ...figure(current), lang: strike?.lang, level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
       <div style={{ fontFamily:'var(--fd)', fontSize:numberSize, fontWeight:700, letterSpacing:'0.01em', lineHeight:1, marginBottom:numberMarginBottom, display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.4rem', fontVariantNumeric:'tabular-nums' }}>
         {/* rev62 premium pass — metallic gold gradient on hero hashrate
             number (the most-stared-at element in the app). Flat #F5A623
@@ -2955,7 +2955,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
           <AreaChart data={data} margin={{top:18, right:22, left:8, bottom:4}}>
             <defs>
               {/* 3.9.29: the wide-screen chart's fill (firepower-fill.js) */}
-              {isNote() && <pattern id="hrN" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="1.1" height="3" fill="#123a2b" opacity=".62"/></pattern>}
+              {L?.ink && <pattern id="hrN" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="1.1" height="3" fill="#123a2b" opacity=".62"/></pattern>}
               <linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1">
                 {FP_FILL_STOPS.map(s => <stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity}/>)}
               </linearGradient>
@@ -2972,7 +2972,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
                 </div>
               );
             }}/>
-            <Area type="monotone" dataKey="hr" stroke="var(--amber)" strokeWidth={2} fill={isNote() ? 'url(#hrN)' : 'url(#hrG)'} fillOpacity={isNote() ? 1 : undefined} dot={false} isAnimationActive={false}/>
+            <Area type="monotone" dataKey="hr" stroke="var(--amber)" strokeWidth={2} fill={L?.ink ? 'url(#hrN)' : 'url(#hrG)'} fillOpacity={L?.ink ? 1 : undefined} dot={false} isAnimationActive={false}/>
           </AreaChart>
         </ResponsiveContainer>
        </div>
@@ -4204,6 +4204,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
 }
 
 function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, huntAnim, performanceMode, onOpen, lang = 'en' }) {
+  const L = part();
   const tt = useMemo(() => makeTT(lang), [lang]);
   const { perBlock=0, expectedDays=null, perDay=0, perWeek=0, perMonth=0, perYear=0 } = odds||{};
   // iter27c: `scale` (logarithmic mapping for the odds SVG fill width)
@@ -4281,8 +4282,8 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
         {/* Block reward — COMPACT: 2-row inline layout to free up vertical space for the animation */}
         <div style={{
           /* LoneStrike Cash: green is the accent, so money stays gold */
-          background: isNote() ? '#edf3e5' : IS_CASH ? 'linear-gradient(135deg, rgba(252,211,77,0.08) 0%, rgba(252,211,77,0.02) 100%)' : 'linear-gradient(135deg, rgba(var(--amber-rgb),0.08) 0%, rgba(var(--amber-rgb),0.02) 100%)',
-          border: isNote() ? '1.4px solid #123a2b' : isVault() ? '1px solid #c79a4b' : IS_CASH ? '1px solid #FCD34D' : '1px solid var(--amber)', ...(isNote() ? { outline: '.6px solid #123a2b', outlineOffset: -4 } : null),
+          background: IS_CASH ? 'linear-gradient(135deg, rgba(252,211,77,0.08) 0%, rgba(252,211,77,0.02) 100%)' : 'linear-gradient(135deg, rgba(var(--amber-rgb),0.08) 0%, rgba(var(--amber-rgb),0.02) 100%)',
+          border: IS_CASH ? '1px solid #FCD34D' : '1px solid var(--amber)', ...L?.reward.box,
           padding:'0.45rem 0.7rem',
           flexShrink:0,
         }}>
@@ -4299,12 +4300,12 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
                 /* rev62 premium pass — same metallic gold gradient as the
                    live hashrate. Block reward is the second-most stared-at
                    number; gradient unifies them as a hero pair. */
-                background: isNote() ? 'none' : IS_CASH ? 'linear-gradient(180deg, #FFFBEB 0%, #FCD34D 50%, #B45309 100%)' : 'linear-gradient(180deg, var(--amber-hot) 0%, var(--amber) 50%, var(--amber-dim) 100%)',
-                WebkitBackgroundClip: isNote() ? 'border-box' : 'text', backgroundClip: isNote() ? 'border-box' : 'text',
-                WebkitTextFillColor: isNote() ? '#a5341f' : 'transparent',
-                filter: isNote() ? 'none' : IS_CASH ? 'drop-shadow(0 0 8px rgba(252,211,77,0.4))' : 'drop-shadow(0 0 8px rgba(var(--amber-rgb),0.4))',
+                background: IS_CASH ? 'linear-gradient(180deg, #FFFBEB 0%, #FCD34D 50%, #B45309 100%)' : 'linear-gradient(180deg, var(--amber-hot) 0%, var(--amber) 50%, var(--amber-dim) 100%)',
+                WebkitBackgroundClip: 'text', backgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                filter: IS_CASH ? 'drop-shadow(0 0 8px rgba(252,211,77,0.4))' : 'drop-shadow(0 0 8px rgba(var(--amber-rgb),0.4))', ...L?.reward.sum,
               }}>
-                {totalBtc > 0 ? totalBtc.toFixed(4) : '—'}<span style={{fontSize:'0.65rem', marginLeft:2, WebkitTextFillColor: isNote() ? '#a5341f' : IS_CASH ? '#D97706' : 'var(--unit, var(--amber-dim))'}}>{TICKER}</span>
+                {totalBtc > 0 ? totalBtc.toFixed(4) : '—'}<span style={{fontSize:'0.65rem', marginLeft:2, WebkitTextFillColor: L?.reward.unit || (IS_CASH ? '#D97706' : 'var(--unit, var(--amber-dim))')}}>{TICKER}</span>
               </span>
             </div>
             {fiatPrice > 0 && totalBtc > 0 && (
@@ -8564,11 +8565,11 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
         gridTemplateColumns: 'repeat(2, 1fr)',
         gap: '0.5rem',
       }}>
-        {(IS_CASH ? ['cash', 'steampunk', 'greenback', 'vault'] : THEME_IDS).map(id => {
+        {(IS_CASH ? ['cash', 'steampunk', 'greenback', 'vault', 'roll', 'jade'] : THEME_IDS).map(id => {
           const t = getThemeById(id);
           const selected = themeId === id;
           const steam = id === 'steampunk';   // its own metal: the painted hall in its brass frame
-          const tile = t.tile || null;        // LoneStrike Cash's own two: a piece of each
+          const tile = t.tile || null;        // LoneStrike Cash's own: a piece of each
           // 3.9.7: Holidays shows this month's look, named under its own
           const hol = id === HOLIDAYS_ID ? holidayFor() : null;
           const swatches = tile ? tile.swatches : [

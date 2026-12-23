@@ -14,9 +14,10 @@ export const oreChip = (shade) => (IS_CASH
   ? (shade < 0.34 ? '#4b525a' : shade < 0.62 ? '#33383e' : shade < 0.86 ? '#2FD489' : '#A7FBE0')
   : (shade < 0.34 ? '#4a423c' : shade < 0.62 ? '#2e2823' : shade < 0.86 ? '#FF7A1F' : '#FFC27A'));
 
-// LoneStrike Cash's own two looks have their own things under the pickaxe, painted for them:
-// in Greenback blocks of rock and a pickaxe an engraver cut, all in ink; in The Vault three
-// strongboxes, with banknotes flying out of them
+// LoneStrike Cash's own looks have their own things under the pickaxe, painted for them: in
+// Greenback blocks of rock and a pickaxe an engraver cut, all in ink; in The Vault three
+// strongboxes, with banknotes flying out of them; in High Roller dice, which break into chips;
+// in Jade Temple raw jade, gold in rock and a polished cube
 const INK = '18,58,43', PAPER = '#eff4e6';
 const flake = (ctx, sh) => { ctx.beginPath(); sh.verts.forEach((v, n) => (n ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y))); ctx.closePath(); };
 const note = {
@@ -33,10 +34,23 @@ const vault = {
     const w = 5.2, h = w * (0.16 + 0.36 * Math.abs(Math.cos(sh.rot * 3 + sh.spin))); ctx.fillStyle = '#e7f1dd'; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.fillStyle = '#3d9a68'; ctx.fillRect(-w / 2 + 0.35, -h / 2 + 0.3, w - 0.7, Math.max(0.2, h - 0.6)); ctx.fillStyle = '#d9f3e0'; ctx.beginPath(); ctx.ellipse(0, 0, 0.8, Math.min(0.8, h * 0.32), 0, 0, Math.PI * 2); ctx.fill();
   },
 };
+const shine = (inner, outer) => (ctx, x, y, r, a, hit) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r * (1 + hit * 0.25)), k = a * (0.7 + 2.2 * (hit > 0 ? 1 - hit : 0)); g.addColorStop(0, `rgba(${inner},${Math.min(0.95, k)})`); g.addColorStop(0.45, `rgba(${outer},${Math.min(0.6, k * 0.42)})`); g.addColorStop(1, `rgba(${outer},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, Math.PI * 2); ctx.fill(); };
+const roll = {
+  files: ['/roll/die1.webp?v=c9df909b', '/roll/die2.webp?v=4dc02deb', '/roll/die3.webp?v=dc6ab1a0'], pick: '/roll/pick.webp?v=8c729a88', crack: '255,240,190', across: 3.9, halo: shine('255,240,196', '255,206,120'),
+  chip(ctx, sh) {
+    if (sh.shade > 0.7) { flake(ctx, sh); ctx.fillStyle = sh.shade > 0.86 ? '#ffe9b0' : '#d9a441'; ctx.fill(); return; }
+    // a chip, turning over as it falls
+    const r = 2.9, f = 0.22 + 0.78 * Math.abs(Math.cos(sh.rot * 3 + sh.spin)); ctx.save(); ctx.scale(1, f); ctx.fillStyle = sh.shade < 0.24 ? '#a81f2b' : sh.shade < 0.5 ? '#0f7a4c' : '#1a1c1a'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fbf4e0'; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, r * 0.84, i * 1.571, i * 1.571 + 0.6); ctx.stroke(); } ctx.fillStyle = '#fbf4e0'; ctx.beginPath(); ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  },
+};
+const jade = {
+  files: ['/jade/rock1.webp?v=735b22a8', '/jade/rock2.webp?v=a817c444', '/jade/rock3.webp?v=283a6e64'], pick: '/jade/pick.webp?v=381a5afb', crack: '190,255,214', across: 3.8, halo: shine('200,255,222', '84,232,160'),
+  chip(ctx, sh) { flake(ctx, sh); ctx.fillStyle = sh.shade < 0.22 ? '#4a463e' : sh.shade < 0.44 ? '#2f2c27' : sh.shade < 0.70 ? '#1f8f60' : sh.shade < 0.9 ? '#6fe3a8' : '#f3d690'; ctx.fill(); if (sh.shade >= 0.44) { ctx.strokeStyle = 'rgba(224,255,236,.7)'; ctx.lineWidth = 0.4; ctx.stroke(); } },
+};
 const burst = (ctx, x, y, r0, r1, n, rgb, a, w) => { ctx.strokeStyle = `rgba(${rgb},${Math.min(1, a)})`; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < n; i++) { const t = (i * Math.PI * 2) / n, l = i % 2 ? 0.6 : 1; ctx.moveTo(x + Math.cos(t) * r0, y + Math.sin(t) * r0); ctx.lineTo(x + Math.cos(t) * (r0 + (r1 - r0) * l), y + Math.sin(t) * (r0 + (r1 - r0) * l)); } ctx.stroke(); };
 const themeId = () => (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme')) || '';
 // what this look strikes, if it has pieces of its own; steam: the painted rock
-export const huntArt = () => ({ 'cash-note': note, 'cash-vault': vault }[themeId()] || null);
+export const huntArt = () => ({ 'cash-note': note, 'cash-vault': vault, 'cash-roll': roll, 'cash-jade': jade }[themeId()] || null);
 
 const got = {};
 const picture = (src) => { if (!got[src] && typeof Image !== 'undefined') { const im = new Image(); im.decoding = 'async'; im.src = src; got[src] = im; } const im = got[src]; return im && im.complete && im.naturalWidth > 0 ? im : null; };

@@ -1,6 +1,6 @@
 // System Health (3.9.37): its six checks as lamps and four gauges: the disk, the memory the
 // app uses, and how long since the last share and the last block.
-import { isNote, isVault } from '../looks/look.js';
+import { look as lookId } from '../looks/look.js';
 import { LookPiece } from '../looks/Found.jsx';
 import React from 'react';
 import { fmtDurationMs } from './num.js';
@@ -18,7 +18,7 @@ export default function HealthCard({ health, errored = false, onOpen, lastShareA
   const now = useTick(5000);
   if (!health) return <Card id="health" title={tt('System Health')}><div className="lc-empty">{tt('Checking…')}</div></Card>;
   const [head, col] = HEAD[health.overall] || HEAD.amber, D = health.details || {}, mem = D.memoryUsage && D.memoryUsage.rss, free = Number.isFinite(D.diskFreePct) ? D.diskFreePct : parseInt((/(\d+)% free/.exec((health.checks && health.checks.disk && health.checks.disk.value) || '') || [])[1], 10);
-  const share = lastShareAt ? now - lastShareAt : null, block = lastBlockAt ? now - lastBlockAt : null, look = isNote() || isVault(), size = look ? 'min(42cqw, 24.4cqh - 21px, 172px)' : 'min(46cqw, 31cqh - 22px, 176px)', mb = mem ? mem / 1048576 : null, top = mb > 1000 ? 4 : mb > 480 ? 1 : 0.5;
+  const share = lastShareAt ? now - lastShareAt : null, block = lastBlockAt ? now - lastBlockAt : null, look = !!lookId(), size = look ? 'min(42cqw, 24.4cqh - 21px, 172px)' : 'min(46cqw, 31cqh - 22px, 176px)', mb = mem ? mem / 1048576 : null, top = mb > 1000 ? 4 : mb > 480 ? 1 : 0.5;
   const G = [
     Number.isFinite(free) && { k: 'disk', v: (100 - free) / 100, marks: [[0, '0'], [0.5, '50'], [1, '100']], warm: [0.8, 1], tone: free > 20 ? 'var(--green)' : free > 10 ? 'var(--amber)' : 'var(--red)', big: `${100 - free}%`, small: tt('disk used') },
     mb && { k: 'memory', v: mb / 1024 / top, marks: [[0, '0'], [0.5, top === 0.5 ? '256' : top === 1 ? '512' : '2 GB'], [1, top === 0.5 ? '512' : `${top} GB`]], warm: [0.85, 1], tone: 'var(--cyan)', big: mb >= 1000 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`, small: tt('memory') },

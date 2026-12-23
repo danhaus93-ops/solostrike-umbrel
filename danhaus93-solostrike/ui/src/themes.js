@@ -762,6 +762,34 @@ export const THEMES = {
     globe: { ocean: 'rgb(6, 20, 15)', land: 'rgb(70,170,130)', landDeep: 'rgba(30,90,70,0.35)', polar: 'rgb(210, 240, 228)', cities: 'rgb(220, 255, 240)' },
     constellationCube: { own: { top: [227,255,242], left: [95,208,162], right: [47,122,95], deep: [18,52,40] }, peer: { top: [110,220,175], left: [60,160,120], right: [34,98,74], deep: [16,48,36] }, flash: { ringRgb: [110,231,183], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] } },
   },
+  'cash-roll': {
+    id: 'cash-roll',
+    label: 'High Roller',
+    description: 'Green felt, brass and chips',
+    tile: { frame: 'url(/roll/frame.webp?v=13714b57) 144 / 24px / 0 stretch', back: 'linear-gradient(90deg, rgba(4,20,13,.82), rgba(4,20,13,.34)), url(/roll/hall.webp?v=5791af1d) center 52% / cover', name: '#f3d690', swatches: ['#0e5a3c', '#f3d690', '#faf5e6', '#b3202a', '#15110b'] },
+    css: { '--bg-void': '#050d0a', '--bg-deep': '#08140f', '--bg-surface': '#0c1c16', '--bg-raised': '#11261e', '--bg-elevated': '#173228', '--amber': '#5FD0A2', '--amber-hot': '#E3FFF2', '--amber-dim': '#2F7A5F', '--btc-orange': '#10B981', '--btc-orange-glow': 'rgba(16,185,129,0.45)', '--cyan': '#8FE3CB', '--red': '#FB7185', '--green': '#5FD0A2' },
+    bg: { bgBase: [0.012, 0.035, 0.026], blockBase: [0.05, 0.15, 0.11], blockPulse: [0.18, 0.72, 0.48], blockBevel: [0.07, 0.20, 0.15], topRadial: [0.03, 0.10, 0.07] },
+    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46], air: CASH_AIR },
+    nonce: { bg: [0.012, 0.035, 0.026], dim: [0.05, 0.14, 0.10], mid: [0.30, 0.80, 0.60], dark: [0.10, 0.36, 0.26], light: [0.85, 1.0, 0.94] },
+    ticker: { bg: 'rgba(5, 22, 15, 0.94)', head: [255, 236, 176], trail: [196, 150, 74], gold: [255, 255, 255] },
+    constellation: { ownHalo: 'rgba(110,231,183,VAR)', peerCube: 'rgba(52,211,153,VAR)', peerHighlight: 'rgba(236,253,245,VAR)', connect: 'rgba(52,211,153,VAR)', connectHi: 'rgba(209,250,229,VAR)' },
+    globe: { ocean: 'rgb(6, 20, 15)', land: 'rgb(70,170,130)', landDeep: 'rgba(30,90,70,0.35)', polar: 'rgb(210, 240, 228)', cities: 'rgb(220, 255, 240)' },
+    constellationCube: { own: { top: [227,255,242], left: [95,208,162], right: [47,122,95], deep: [18,52,40] }, peer: { top: [110,220,175], left: [60,160,120], right: [34,98,74], deep: [16,48,36] }, flash: { ringRgb: [110,231,183], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] } },
+  },
+  'cash-jade': {
+    id: 'cash-jade',
+    label: 'Jade Temple',
+    description: 'Carved jade, stone and gold',
+    tile: { frame: 'url(/jade/frame.webp?v=c162b55a) 144 / 24px / 0 round', back: 'linear-gradient(90deg, rgba(3,10,7,.80), rgba(3,10,7,.26)), url(/jade/hall.webp?v=345d882c) center 66% / cover', name: '#f0cd84', swatches: ['#1f8f60', '#7dffb9', '#c99b4a', '#5a5343', '#0a1c14'] },
+    css: { '--bg-void': '#050d0a', '--bg-deep': '#08140f', '--bg-surface': '#0c1c16', '--bg-raised': '#11261e', '--bg-elevated': '#173228', '--amber': '#5FD0A2', '--amber-hot': '#E3FFF2', '--amber-dim': '#2F7A5F', '--btc-orange': '#10B981', '--btc-orange-glow': 'rgba(16,185,129,0.45)', '--cyan': '#8FE3CB', '--red': '#FB7185', '--green': '#5FD0A2' },
+    bg: { bgBase: [0.012, 0.035, 0.026], blockBase: [0.05, 0.15, 0.11], blockPulse: [0.18, 0.72, 0.48], blockBevel: [0.07, 0.20, 0.15], topRadial: [0.03, 0.10, 0.07] },
+    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46], air: CASH_AIR },
+    nonce: { bg: [0.012, 0.035, 0.026], dim: [0.05, 0.14, 0.10], mid: [0.30, 0.80, 0.60], dark: [0.10, 0.36, 0.26], light: [0.85, 1.0, 0.94] },
+    ticker: { bg: 'rgba(4, 12, 8, 0.94)', head: [160, 255, 206], trail: [64, 160, 112], gold: [246, 216, 150] },
+    constellation: { ownHalo: 'rgba(110,231,183,VAR)', peerCube: 'rgba(52,211,153,VAR)', peerHighlight: 'rgba(236,253,245,VAR)', connect: 'rgba(52,211,153,VAR)', connectHi: 'rgba(209,250,229,VAR)' },
+    globe: { ocean: 'rgb(6, 20, 15)', land: 'rgb(70,170,130)', landDeep: 'rgba(30,90,70,0.35)', polar: 'rgb(210, 240, 228)', cities: 'rgb(220, 255, 240)' },
+    constellationCube: { own: { top: [227,255,242], left: [95,208,162], right: [47,122,95], deep: [18,52,40] }, peer: { top: [110,220,175], left: [60,160,120], right: [34,98,74], deep: [16,48,36] }, flash: { ringRgb: [110,231,183], sparkInnerRgb: [255,255,255], idleRingRgb: [71,82,97] } },
+  },
   // 3.9.7: the Holidays theme's looks (holiday-themes.js), shown through Holidays
   ...HOLIDAY_THEMES,
 };
@@ -770,7 +798,7 @@ export const THEMES = {
 // look with the month (holidays.js).
 export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk', HOLIDAYS_ID];
 export const DEFAULT_THEME_ID = 'classic';
-const CASH_LOOKS = { steampunk: 'cash-steam', greenback: 'cash-note', vault: 'cash-vault' };
+const CASH_LOOKS = { steampunk: 'cash-steam', greenback: 'cash-note', vault: 'cash-vault', roll: 'cash-roll', jade: 'cash-jade' };
 export const LS_THEME_KEY = 'ss_theme_v1';
 
 // The look a saved choice shows right now: Holidays is this month's holiday
