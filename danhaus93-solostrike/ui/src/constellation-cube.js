@@ -107,6 +107,13 @@ export function createConstellationCube(canvas, opts = {}) {
   let panY = 0;
   const MIN_ZOOM = 0.5;
   const MAX_ZOOM = 10.0;
+  // 3.9.37: it is never lost. Zoomed in, its farthest cubes come as far as the middle of
+  // the card and no further; zoomed out again, the whole of it is back in the middle.
+  function keep() {
+    const k = Math.max(0, Math.min(1, (zoom - 1) / 0.5)), most = Math.min(W, H) * 0.30 * zoom * 1.05 * k * k * (3 - 2 * k);
+    panX = Math.max(-most, Math.min(most, panX));
+    panY = Math.max(-most, Math.min(most, panY));
+  }
   // Smooth-zoom-to-target system. Set by focusPeer(); cleared when complete.
   let cameraTarget = null;
 
@@ -938,14 +945,17 @@ export function createConstellationCube(canvas, opts = {}) {
       if (zoom > 1.5) {
         panX -= dx;
         panY -= dy;
+        keep();
       } else {
         userRotY -= dx * 0.01;
         userRotX -= dy * 0.01;
       }
     },
     multiplyZoom(factor) {
-      const f = factor || 1;
+      const f = factor || 1, was = zoom;
       zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * f));
+      panX *= zoom / was; panY *= zoom / was;     // what is in the middle stays there
+      keep();
     },
     resetView() {
       panX = 0; panY = 0; zoom = 1.0;

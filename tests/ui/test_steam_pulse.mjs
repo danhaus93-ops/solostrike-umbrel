@@ -163,3 +163,13 @@ test('the airship is always in sight, inside the ring, and turns round in the ai
   assert.ok(src.includes("const SHIP = { w: 224, h: 155, cols: 8, last: 60,"));
   assert.equal((app.match(/drawAirship\(/g) || []).length, 1, 'drawn once, over everything: nothing hides it');
 });
+
+test('the cubes of the other themes are not lost off the card either', () => {
+  const W = 324, H = 380, poolWorkers = Array.from({ length: 50 }, (_, i) => 1 + (i % 4)), cube = createConstellationCube(canvas(W, H)), draw = () => cube.update({ dpr: 1, width: W, height: H, poolWorkers, dt: 0.016 });
+  const middle = () => { const p = cube.getPoolScreenPositions(W, H); return [p.reduce((a, q) => a + q.x, 0) / p.length, p.reduce((a, q) => a + q.y, 0) / p.length]; };
+  draw(); const [x0, y0] = middle();
+  cube.multiplyZoom(4); draw();
+  for (const [dx, dy] of [[4000, 0], [-9000, 3000], [0, -9000]]) { cube.addRotation(dx, dy); draw(); const p = cube.getPoolScreenPositions(W, H); assert.ok(p.some((q) => Math.abs(q.x - W / 2) < W * 0.5 && Math.abs(q.y - H / 2) < H * 0.5), 'some of it is still on the card'); }
+  cube.multiplyZoom(0.25); draw(); const [x1, y1] = middle();
+  assert.ok(Math.hypot(x1 - x0, y1 - y0) < 2, `out again it is in the middle: ${[x1 - x0, y1 - y0].map((v) => v.toFixed(1))}`);
+});
