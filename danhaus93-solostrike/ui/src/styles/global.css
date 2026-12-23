@@ -1212,6 +1212,7 @@ body.ss-in-iframe .ss-app-header {
   --chart1:#34D399;--chart2:#FCD34D;
   --glow-a:0 0 24px rgba(52,211,153,0.30);
   --gold:#FCD34D;--gold-rgb:252,211,77;
+  --peer-in:#FCD34D;
 }
 
 :root[data-theme="sapphire"] {

@@ -25,7 +25,7 @@
 :root[data-theme="cash-note"] body::after { width:170vmin; height:170vmin; max-width:none !important; right:-80vmin; bottom:-50vmin; background-image:url(/note/rosette-b.svg); animation:lsTurn 560s linear infinite reverse; }
 :root[data-theme="cash-note"] .ss-card-chrome, :root[data-theme="cash-note"] .ssdesk .panel {
   --text-1:#0f3022; --text-2:#33614b; --text-3:#5f8570; --amber:#164a35; --amber-hot:#0c2f21; --amber-dim:#2f6b4f; --amber-rgb:22,74,53; --cyan:#1c6249; --green:#1f6b46; --red:#a5341f; --gold:#8c5a12; --gold-rgb:140,90,18; --unit:#a5341f;
-  --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#a5341f; --btc-orange:#1f6b46; --glow-a:none;
+  --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#a5341f; --btc-orange:#1f6b46; --glow-a:none; --peer-in:#b0761a; --peer-out:#123f2d; --peer-hole:#eff4e6;
   color:var(--text-1);
   border:13px solid transparent !important; border-image:url(/note/frame.svg) 120 / 40px / 0 round !important; border-radius:3px !important;
   background:radial-gradient(ellipse 75% 46% at 42% 26%, rgba(250,253,243,.95), rgba(250,253,243,0) 72%), url(/note/paper.webp) 0 0 / 300px 300px, #d6e1cb !important; background-clip:border-box !important; background-origin:border-box !important;
@@ -42,6 +42,10 @@
 :root[data-theme="cash-note"] header { border-bottom:0 !important; box-shadow:0 1px 0 #eef5e6, 0 4px 0 #123a2b, 0 5px 0 #a9d9b9, 0 10px 18px rgba(0,0,0,.4); }
 :root[data-theme="cash-note"] footer { border-top:2px solid #a9d9b9 !important; }
 .nb-mark { position:absolute; pointer-events:none; }
+
+/* the room a card has left, and a picture in it */
+.lk-room { flex:1 1 0; min-height:0; min-width:0; display:flex; align-items:center; justify-content:center; overflow:hidden; pointer-events:none; }
+.lk-room img { display:block; flex:none; }
 
 /* the cards' own boxes: a second, darker ink, with lathe-work in it */
 :root[data-theme="cash-note"] .lc { --well:rgba(18,58,43,.07); --back1:#cfdcc6; --back2:#bccdb3; }
@@ -93,7 +97,7 @@
   --bg-void:#060a08; --bg-deep:#070d0a; --bg-surface:#101815; --bg-raised:#18231f; --bg-elevated:#20302a;
   --amber:#6fe3ab; --amber-hot:#e9fff4; --amber-dim:#3f9a72; --amber-rgb:111,227,171; --btc-orange:#6fe3ab; --btc-orange-glow:rgba(111,227,171,.4);
   --cyan:#a7efd0; --red:#ff7d78; --green:#6fe3ab; --sv-anomaly:#e6bd6a; --text-1:#eef7f2; --text-2:#a9c0b5; --text-3:#6f8a7e;
-  --border:rgba(170,205,188,.20); --border-hot:rgba(230,189,106,.55); --chart1:#6fe3ab; --chart2:#e6bd6a; --glow-a:0 0 24px rgba(80,240,170,.25); --gold:#e6bd6a; --gold-rgb:230,189,106; --unit:#e6bd6a;
+  --border:rgba(170,205,188,.20); --border-hot:rgba(230,189,106,.55); --chart1:#6fe3ab; --chart2:#e6bd6a; --glow-a:0 0 24px rgba(80,240,170,.25); --gold:#e6bd6a; --gold-rgb:230,189,106; --unit:#e6bd6a; --peer-in:#f0c063; --peer-out:#5ff0ac; --peer-hole:#0d1512;
 }
 :root[data-theme="cash-vault"] #ss-animated-bg { display:none; }
 :root[data-theme="cash-vault"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(3,7,5,.10), rgba(3,7,5,.34)), url(/vault/hall.webp) center 46% / cover no-repeat, #060a08; }
@@ -119,6 +123,12 @@
 :root[data-theme="cash-vault"] .lc-box { border:1px solid rgba(199,154,75,.6) !important; border-radius:3px !important; background:linear-gradient(180deg, rgba(5,9,7,.75), rgba(16,25,21,.6)) !important; box-shadow:inset 0 2px 6px rgba(0,0,0,.7); }
 :root[data-theme="cash-vault"] .lc-case { border:3px solid transparent !important; border-image:linear-gradient(135deg,#f3d690,#8a6326 50%,#f3d690) 1 !important; border-radius:0 !important; background:radial-gradient(ellipse 70% 60% at 50% 30%, rgba(120,240,180,.20), transparent 70%), linear-gradient(180deg,#0b120f,#030504) !important; box-shadow:inset 0 0 26px #000 !important; }
 :root[data-theme="cash-vault"] .lc-plate { background:url(/vault/brass.webp) 0 0 / 100% 100% !important; color:#241703 !important; }
+:root[data-theme="cash-vault"] .lc-case { --shelf:46px; }
+:root[data-theme="cash-vault"] .lc-case::after { content:''; position:absolute; left:0; right:0; bottom:0; height:var(--shelf); background:linear-gradient(180deg, rgba(255,255,255,.5) 0 1px, transparent 1px 5px, rgba(0,0,0,.5) 5px 6px, rgba(0,0,0,.1) 6px 60%, rgba(0,0,0,.45)), url(/vault/steel.webp) 0 0 / 100% 200%; box-shadow:0 -10px 16px rgba(0,0,0,.55); }
+:root[data-theme="cash-vault"] .lc-plate { position:relative; z-index:2; height:32px; margin:0 0 5px !important; padding:4px 16px !important; box-shadow:0 1px 2px rgba(0,0,0,.8), inset 0 0 0 1px rgba(60,38,8,.7) !important; }
+:root[data-theme="cash-vault"] .lc-plate::before, :root[data-theme="cash-vault"] .lc-plate::after { content:''; position:absolute; top:50%; width:4px; height:4px; margin-top:-2px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff2c8, #6d4a18 70%); }
+:root[data-theme="cash-vault"] .lc-plate::before { left:5px; } :root[data-theme="cash-vault"] .lc-plate::after { right:5px; }
+:root[data-theme="cash-vault"] .lc-slot { position:relative; z-index:3; align-items:flex-end; margin-bottom:6px; }
 /* the loading screens */
 .lk-splash { position:fixed; inset:0; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; }
 .lk-splash.vault { background:linear-gradient(180deg, rgba(3,7,5,.5), rgba(3,7,5,.72)), url(/vault/hall.webp) center 46%/cover no-repeat, #060a08; }

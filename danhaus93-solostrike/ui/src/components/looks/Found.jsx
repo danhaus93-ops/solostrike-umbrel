@@ -2,6 +2,7 @@
 // paid, who found it and when; in The Vault a drawer of cash
 import React from 'react';
 import { fmtNum } from '../cards/num.js';
+import { useBox } from '../cards/box.js';
 import { isNote, isVault } from './look.js';
 const N = '/note/', V = '/vault/', INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
 
@@ -39,15 +40,24 @@ export function NoteBill({ block, at, style }) {
 export function LookTrophy({ r, main, i = 0 }) {
   const b = r && r.block;
   if (isNote()) return <div data-trophy={main ? 'main' : ''} style={{ position: 'absolute', left: '50%', top: '50%', width: 'min(94cqw, 212cqh)', transform: `translate(-50%, -50%) rotate(${main ? -2 : i % 2 ? 5 : -7}deg)`, zIndex: 3 - i }}><NoteBill block={b} at={r && r.ts}/></div>;
-  return (
-    <div data-trophy={main ? 'main' : ''} style={{ position: 'relative', height: main ? 'min(92cqh, 74cqw, 210px)' : 'min(50cqh, 30cqw, 110px)', aspectRatio: '450 / 422', alignSelf: 'flex-end', marginBottom: 2 }}>
-      <img src={`${V}drawer.webp`} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', filter: 'drop-shadow(0 9px 12px rgba(0,0,0,.8)) drop-shadow(0 0 16px rgba(80,240,170,.35))' }}/>
-    </div>
-  );
+  return <Box k="drawer" main={main} lit/>;
+}
+// The Vault's: a deposit box, its drawer full of cash, or shut until the first block. It
+// stands on the case's steel shelf (--shelf in looks.css)
+const BOX = { drawer: 450 / 422, box: 423 / 409 };
+function Box({ k, main, lit }) {
+  return <img src={`${V}${k}.webp`} alt="" draggable={false} data-trophy={lit ? (main ? 'main' : '') : undefined} style={{ display: 'block', height: main ? `min(calc(100cqh - 60px), ${(76 / BOX[k]).toFixed(1)}cqw, ${k === 'box' ? 170 : 216}px)` : 'min(56cqh, 26cqw, 110px)', aspectRatio: String(BOX[k]), filter: `drop-shadow(0 5px 5px rgba(0,0,0,.85))${lit ? ' drop-shadow(0 0 16px rgba(80,240,170,.35))' : ''}` }}/>;
 }
 // a picture in the room a card leaves
 const PIECE = { note: { stratum: ['mine.webp', 1.08], health: ['bank.webp', 1.42], near: ['anvil.webp', .7] }, vault: { stratum: ['keys.webp', .83], health: ['timelock.webp', 1.33], near: ['bell.webp', .58] } };
-export function LookPiece({ k, h = 110, style }) {
-  const set = isNote() ? PIECE.note : isVault() ? PIECE.vault : null, p = set && set[k]; if (!p) return null;
-  return <img src={(isNote() ? N : V) + p[0]} alt="" draggable={false} data-look-piece={k} style={{ height: h, width: h * p[1], display: 'block', margin: '0 auto', flexShrink: 0, pointerEvents: 'none', filter: isVault() ? 'drop-shadow(0 6px 8px rgba(0,0,0,.75))' : undefined, ...style }}/>;
+export function LookPiece({ k, h = 118, least = 56, style }) {
+  // it takes the room that is left on the card, whole and never over anything, or stays away
+  const [ref, W, H] = useBox(), set = isNote() ? PIECE.note : isVault() ? PIECE.vault : null, p = set && set[k];
+  if (!p) return null;
+  const t = Math.floor(Math.min(h, H - 2, W / p[1]));
+  return (
+    <div ref={ref} className="lk-room" style={style}>
+      {t >= least && <img src={(isNote() ? N : V) + p[0]} alt="" draggable={false} data-look-piece={k} style={{ height: t, width: t * p[1], filter: isVault() ? 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' : undefined }}/>}
+    </div>
+  );
 }

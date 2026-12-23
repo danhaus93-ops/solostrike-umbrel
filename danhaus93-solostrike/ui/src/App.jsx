@@ -7001,7 +7001,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
       {/* v1.8.3-rev23: removed <PoolUptimeStrip> (was originally removed in
           rev20 but the change got lost in the rev21/rev22 build chain).
           Pool uptime/start data is shown in the Share Diagnostics modal. */}
-      {(isNote() || isVault()) && <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden' }}><LookPiece k="stratum" h={118}/></div>}
+      <LookPiece k="stratum"/>
     </div>
   );
 });

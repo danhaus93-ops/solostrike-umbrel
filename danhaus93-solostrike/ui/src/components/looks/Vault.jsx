@@ -1,7 +1,7 @@
 // The Vault: the hashrate on the drums of a counter in brushed steel, beside the
 // combination dial it turns; and Closest Strike on a dial of its own
 import React, { useId } from 'react';
-const P = '/vault/', DRUMS = 4, DW = 45, PW = 13;
+const P = '/vault/', DRUMS = 3, DW = 63, PW = 15;
 const CH = '0123456789';
 
 export function VaultHero({ text, unit, level = 1, note = '', up = true }) {
@@ -30,10 +30,10 @@ export function VaultHero({ text, unit, level = 1, note = '', up = true }) {
       <g clipPath={`url(#${id}w)`}>
         <g transform={`translate(10 17) scale(${k} 1)`}>
           {cells.map((c, i) => {
-            const at = x, w = c === '.' ? PW : DW; x += w; if (c === '.') return <g key={i}><rect x={at} width={w} height="66" fill="#050807"/><circle cx={at + w / 2} cy="50" r="3.6" fill="#fffbe9"/><circle cx={at + w / 2} cy="50" r="6.5" fill="#42e69c" opacity=".25"/></g>;
-            const v = CH.indexOf(c), f = { textAnchor: 'middle', fontFamily: 'Oswald', fontWeight: 500, fontSize: 45, x: at + w / 2 };
+            const at = x, w = c === '.' ? PW : DW; x += w; if (c === '.') return <g key={i}><rect x={at} width={w} height="66" fill="#050807"/><circle cx={at + w / 2} cy="50" r="8" fill="#42e69c" opacity=".25"/><circle cx={at + w / 2} cy="50" r="4.4" fill="#fffbe9"/></g>;
+            const v = CH.indexOf(c), f = { textAnchor: 'middle', fontFamily: 'Oswald', fontWeight: 500, fontSize: 56, x: at + w / 2 };
             return <g key={i}><rect x={at + .8} width={w - 1.6} height="66" fill={`url(#${id}d)`}/>
-              {v >= 0 && <><text {...f} y="-3.5" fill="#d8d3c0">{CH[(v + 9) % 10]}</text><text {...f} y="49.5" fill={`url(#${id}i)`}>{c}</text><text {...f} y="102.5" fill="#d8d3c0">{CH[(v + 1) % 10]}</text></>}
+              {v >= 0 && <><text {...f} y="-10" fill="#d8d3c0">{CH[(v + 9) % 10]}</text><text {...f} y="53" fill={`url(#${id}i)`}>{c}</text><text {...f} y="116" fill="#d8d3c0">{CH[(v + 1) % 10]}</text></>}
               <rect x={at + .8} width={w - 1.6} height="66" fill={`url(#${id}s)`}/></g>;
           })}
         </g>

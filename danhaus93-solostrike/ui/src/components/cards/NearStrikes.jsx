@@ -19,7 +19,7 @@ const times = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >
 function Column({ list, netDiff, workers, nameOf, tt }) {
   const [ref, W, H] = useBox(), brass = isSteam(), X = 45, TW = 30, CW = 38, EDGE = brass ? 27 : 13, HEAD = EDGE + 53, best = list[0].diff, S = strikeScale(netDiff, list[list.length - 1].diff);
   const y0 = EDGE, y1 = H - EDGE, y = (d) => y1 - S.at(d) * (y1 - y0), fit = Math.max(1, Math.floor((H - HEAD - 4) / 30)), rows = list.slice(0, fit);
-  const gap = Math.max(30, Math.min(50, (H - HEAD - 4) / rows.length)), at = spread(rows.map((c) => y(c.diff)), HEAD + gap / 2, H - gap / 2 - 1, gap), art = Math.min(34, gap - 4);
+  const gap = Math.max(30, Math.min(50, (H - HEAD - 4) / rows.length)), at = spread(rows.map((c) => y(c.diff)), HEAD + gap / 2, H - gap / 2 - 1, gap), art = Math.min(34, gap - 4), left = H - at[at.length - 1] - gap / 2;
   const byName = new Map((workers || []).map((w) => [w.name, w])), need = best > 0 ? netDiff / best : 0;
   return (
     <div ref={ref} style={{ position: 'relative', height: '100%', direction: 'ltr' }}>
@@ -64,6 +64,7 @@ function Column({ list, netDiff, workers, nameOf, tt }) {
             </div>
           );
         })}
+        {left > 60 && <div style={{ position: 'absolute', right: 4, bottom: 0, width: 96, height: Math.min(76, left - 6), display: 'flex' }}><LookPiece k="near" h={70} least={50}/></div>}
       </>)}
     </div>
   );
@@ -89,7 +90,7 @@ export default function NearStrikes({ closestCalls, netDiff = 0, workers, trend,
   }
   return (
     <Card id="near" title={tt('Near Strikes')} right={<span className="lc-hr" style={{ color: 'var(--text-2)' }}>{tt('fleet-wide')}</span>}>
-      <div className="lc-grow" style={{ position: 'relative' }}><LookPiece k="near" h={64} style={{ position: 'absolute', right: 6, bottom: -4 }}/><Column list={list} netDiff={netDiff} workers={workers} nameOf={nameOf} tt={tt}/></div>
+      <div className="lc-grow" style={{ position: 'relative' }}><Column list={list} netDiff={netDiff} workers={workers} nameOf={nameOf} tt={tt}/></div>
       <Part title={tt('Best share, 48 hours')} right={steps.rose ? tt('new best {t}').replace('{t}', timeAgo(steps.rose)) : null} className="t3">
         {steps.pts.length > 1 ? <Steps pts={steps.pts} rose={steps.rose}/> : <div className="lc-note">{tt('Collecting data…')}</div>}
       </Part>

@@ -1,6 +1,6 @@
 // System Health (3.9.37): its six checks as lamps and four gauges: the disk, the memory the
 // app uses, and how long since the last share and the last block.
-import { isNote } from '../looks/look.js';
+import { isNote, isVault } from '../looks/look.js';
 import { LookPiece } from '../looks/Found.jsx';
 import React from 'react';
 import { fmtDurationMs } from './num.js';
@@ -18,7 +18,7 @@ export default function HealthCard({ health, errored = false, onOpen, lastShareA
   const now = useTick(5000);
   if (!health) return <Card id="health" title={tt('System Health')}><div className="lc-empty">{tt('Checking…')}</div></Card>;
   const [head, col] = HEAD[health.overall] || HEAD.amber, D = health.details || {}, mem = D.memoryUsage && D.memoryUsage.rss, free = Number.isFinite(D.diskFreePct) ? D.diskFreePct : parseInt((/(\d+)% free/.exec((health.checks && health.checks.disk && health.checks.disk.value) || '') || [])[1], 10);
-  const share = lastShareAt ? now - lastShareAt : null, block = lastBlockAt ? now - lastBlockAt : null, size = 'min(46cqw, 31cqh - 22px, 176px)', mb = mem ? mem / 1048576 : null, top = mb > 1000 ? 4 : mb > 480 ? 1 : 0.5;
+  const share = lastShareAt ? now - lastShareAt : null, block = lastBlockAt ? now - lastBlockAt : null, look = isNote() || isVault(), size = look ? 'min(44cqw, 25cqh - 18px, 172px)' : 'min(46cqw, 31cqh - 22px, 176px)', mb = mem ? mem / 1048576 : null, top = mb > 1000 ? 4 : mb > 480 ? 1 : 0.5;
   const G = [
     Number.isFinite(free) && { k: 'disk', v: (100 - free) / 100, marks: [[0, '0'], [0.5, '50'], [1, '100']], warm: [0.8, 1], tone: free > 20 ? 'var(--green)' : free > 10 ? 'var(--amber)' : 'var(--red)', big: `${100 - free}%`, small: tt('disk used') },
     mb && { k: 'memory', v: mb / 1024 / top, marks: [[0, '0'], [0.5, top === 0.5 ? '256' : top === 1 ? '512' : '2 GB'], [1, top === 0.5 ? '512' : `${top} GB`]], warm: [0.85, 1], tone: 'var(--cyan)', big: mb >= 1000 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`, small: tt('memory') },
@@ -35,7 +35,7 @@ export default function HealthCard({ health, errored = false, onOpen, lastShareA
       <div className="lc-grow" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', alignContent: 'space-evenly', justifyItems: 'center', gap: 2 }}>
         {G.map(({ k, small, ...g }) => <div key={k} data-gauge={k} style={{ textAlign: 'center' }}><AnyGauge {...g} label={`${g.big} ${small}`} size={size}/><span className="lc-lab" style={{ marginTop: isSteam() ? -2 : -8 }}>{small}</span></div>)}
       </div>
-      <div className="t2" style={{ minHeight: 0 }}><LookPiece k="health" h={isNote() ? 116 : 124}/></div>
+      <LookPiece k="health" h={132} style={{ flexGrow: .62 }}/>
       <div className="lc-row t3" style={{ justifyContent: 'space-between' }}><span className="lc-note lc-cut">{D.uptime > 0 ? tt('up {n}').replace('{n}', fmtDurationMs(D.uptime)) : ''}</span>{onOpen && <span className="lc-note lc-c" style={{ whiteSpace: 'nowrap' }}>{tt('Tap for the details')} ▸</span>}</div>
     </Card>
   );
