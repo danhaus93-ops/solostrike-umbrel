@@ -14,8 +14,8 @@ What it checks, on a phone-sized window against a stand-in API:
     capped at the top; Normal, Anomaly and Offline are three different colors;
     and the same on the wide-screen pages, which draw their own chart (3.9.29)
   - the Firepower chart's fill on a phone: the wide-screen one (3.9.29)
-  - Settings: a Pool tab and no Themes tab; Main asks for a Bitcoin Cash
-    address and has no currency; Privacy lists no mempool.space services
+  - Settings: a Pool tab; a Themes tab with its two looks, both green (3.9.37);
+    Main asks for a Bitcoin Cash address and has no currency; Privacy lists no mempool.space services
   - the Pool tab: reads the difficulty range and saves it; shows SV2 and saves
     it; refuses a bad address without sending it; says when the pool runs a
     setting other than the saved one; downloads the SV2 log with the key
@@ -403,7 +403,15 @@ def main():
             open_settings(page)
             tabs = [t.strip().upper() for t in page.locator('div:has(> button)').filter(has_text='MAIN').first.locator('button').all_inner_texts()]
             check('a Pool tab', 'POOL' in tabs, tabs)
-            check('no Themes tab', 'THEMES' not in tabs, tabs)
+            # 3.9.37: its own look and Steampunk in green copper, none of LoneStrike's
+            win = page.locator('[style*="z-index: 300"]').first
+            win.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).click()
+            page.wait_for_timeout(400)
+            looks = win.evaluate("(w) => [...w.querySelectorAll('button')].filter((b) => b.offsetHeight > 60).map((b) => ({ text: b.innerText.replace(/\\s+/g, ' ').trim(), rgb: getComputedStyle([...b.querySelectorAll('div')].find((d) => !d.children.length && d.textContent.trim())).color.match(/\\d+/g).map(Number) }))")
+            check('a Themes tab with two looks', len(looks) == 2 and sum('steampunk' in k['text'].lower() for k in looks) == 1, looks)
+            check('both of them green', all(k['rgb'][1] > k['rgb'][0] and k['rgb'][1] >= k['rgb'][2] for k in looks), looks)
+            win.locator('button', has_text=re.compile(r'^\s*main\s*$', re.I)).click()
+            page.wait_for_timeout(300)
             body = page.locator('[style*="z-index: 300"]').first.inner_text()
             check('Main asks for a Bitcoin Cash address', 'BITCOIN CASH PAYOUT ADDRESS' in body.upper(), body[:200])
             check('and has no currency', 'CURRENCY' not in body.upper())
