@@ -18,6 +18,7 @@ import { OVER, drawCapsule, drawTube, route } from './tubes.js';
 import { once as onceFor } from './solid.js';
 import { STACK, drawNote, drawStack, layersOf, useGlyph } from './stack.js';
 import { PRESS, createWorks } from './press.js';
+import { CASINO, createCasino } from './casino.js';
 
 const TAU = Math.PI * 2;
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -301,7 +302,36 @@ const printer = () => {
   };
 };
 
+// ── High Roller ──────────────────────────────────────────────────────────────────────
+const ROLL = pictures({ slot: '/roll/slot.webp', jack: '/roll/jackpot.webp', glyph: '/cash-glyph.png' });
+const rollReady = () => ROLL.ready() + useGlyph(ROLL.pic('glyph'));
+// the casino (casino.js), drawn by the graphics chip, and what shines in it
+const casino = () => {
+  let W = createCasino(ROLL.pic, rollReady); if (!W) return null; const WARM = '255,214,140', MINT = '150,255,205';
+  return {
+    ...AROUND, hub: { first: 1.38, half: 0.48, door: 0.3, side: 0.30 }, ready: rollReady, over: [CASINO.own.h, CASINO.own.h * MANY], lead: 260, close: () => W && W.destroy(),
+    tower: { own: { ...CASINO.own, foot: 1, top: 0 }, other: { ...CASINO.other, foot: 1, top: 0 }, high: { own: [CASINO.own.h * FLAT, CASINO.own.h * MANY * FLAT], other: [CASINO.other.h * FLAT, CASINO.other.h * MANY * FLAT] } },
+    miner: { high: { own: 0.13, other: 0.12 } },
+    whole(E, t, bolts) {
+      if (W && W.lost()) { W.destroy(); W = createCasino(ROLL.pic, rollReady); } if (!W) return;
+      const c = E.ctx, u = E.unit(), k = scaleOf(E), last = E.floors[E.floors.length - 1], o = E.at(0, 0, last.y), R = last.R * u;
+      c.save(); c.translate(o.x, o.y + 0.26 * u); c.scale(1, E.cs.p); const g = c.createRadialGradient(0, 0, R * 0.72, 0, 0, R * 1.14); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 1.14, 0, TAU); c.fill(); c.restore();
+      const busy = bolts.map((b) => ({ p: E.pools[b.from], q: (t - b.t) / b.long, b })).filter((b) => b.p && b.q >= 0 && b.q < 1);
+      c.drawImage(W.draw(E, t, busy, k), 0, 0, E.W, E.H);
+      if (E.quiet) return;
+      c.globalCompositeOperation = 'lighter';
+      for (const p of E.pools) { const lit = p.own ? E.lit : p.glow; if (lit < 0.03 || u < 9) continue; const z = p.own ? k * CASINO.big : k, f = E.at(p.x, p.z, p.y + CASINO.sign[p.own ? 'own' : 'other'] * z); glow(c, f.x, f.y, (p.own ? 0.78 : 0.42) * u * k, WARM, (p.own ? 0.62 : 0.55) * lit); }
+      const boxes = E.pools.map((p) => E.box(p));
+      for (const b of busy) { const w = W.runner(E, b.p, b.q, k); if (!w) continue; const f = E.at(w[0], w[1], b.p.y + 0.02); if (boxes.some((B) => B.z > f.z + 0.1 && f.x > B.x && f.x < B.x + B.w && f.y > B.y && f.y < B.y + B.h)) continue; glow(c, f.x, f.y, 0.22 * u, MINT, 0.7); glow(c, f.x, f.y, 0.07 * u, '255,255,240', 0.8); }
+      c.globalCompositeOperation = 'source-over';
+    },
+    strike: { lands: 0.84, long: (E, p) => 2150 + 220 * Math.min(3, p.f), draw() {} },
+  };
+};
+
 export const createBankDeck = (canvas) => createDeck(canvas, BANK);
+export const createCasinoDeck = (canvas) => createDeck(canvas, casino() || BANK);
+export const whenCasinoPainted = ROLL.wait;
 export const createHouseDeck = (canvas) => createDeck(canvas, printer() || HOUSE);
 export const createInkDeck = (canvas) => createDeck(canvas, HOUSE);
 export const whenBankPainted = VAULT.wait;

@@ -6,7 +6,7 @@
 const TAU = Math.PI * 2;
 
 // ── shapes ───────────────────────────────────────────────────────────────────────────
-// a material: colour, how metallic, how rough, how much it lights up, 1: painted (uv), 2: a belt
+// a material: colour, how metallic, how rough, how much it lights up, 1: painted (uv; 1.1 to 1.4: brighter than its painting), 2: a belt
 // r: the piece of the painting it shows [u0, v0, u1, v1]
 export const mat = (hex, metal = 0, rough = 0.5, glow = 0, tex = 0, r = null) => ({ r, c: [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), m: [metal * 255, rough * 255, glow * 255, tex * 100] });
 export class Shape {
@@ -103,7 +103,7 @@ vec3 room(vec3 r, float g) {
 }
 void main() {
   vec3 N = normalize(vN); if (uTwo > 0.5 && N.z < 0.0) N = -N; float kind = vM.w * 2.55; vec3 base = vC.rgb; float al = 1.0;
-  if (kind > 0.5 && kind < 1.5) { vec4 t = texture2D(uTex, vec2(vT.x, vT.y + vI.y)); base = t.rgb; al = t.a; }
+  if (kind > 0.5 && kind < 1.5) { vec4 t = texture2D(uTex, vec2(vT.x, vT.y + vI.y)); base = min(t.rgb * (1.0 + max(0.0, kind - 1.02)), 1.0); al = t.a; }
   else if (kind > 1.5) base *= 0.62 + 0.38 * smoothstep(0.10, 0.18, abs(fract(vT.x * 9.0 - vI.y) - 0.5));
   base *= base;
   float metal = vM.x, g = vM.y; vec3 V = vec3(0.0, 0.0, 1.0), L = normalize(vec3(-0.46, 0.66, 0.60)), R = 2.0 * N.z * N - V;

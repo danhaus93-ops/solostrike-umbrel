@@ -310,7 +310,7 @@ export function createDeck(canvas, S) {
     if (S) {
       // in the other looks everything goes to yours in the middle: a few on their way at a
       // time, one after the other from the same pool; the rest only light up
-      const at = t + (b ? 190 : 0), busy = p.own || (seen.length && !seen.includes(i)) || bolts.length >= (pools.length > 9 ? 9 : 8) || bolts.some((x) => x.from === i && at - x.t < x.long * 0.3);
+      const at = t + (b ? S.lead || 190 : 0), busy = p.own || (seen.length && !seen.includes(i)) || bolts.length >= (pools.length > 9 ? 9 : 8) || bolts.some((x) => x.from === i && at - x.t < x.long * 0.3);
       if (busy) due.push({ i, t: at }); else bolts.push({ from: i, to: 0, t: at, long: S.strike.long(E, p), seed: (Math.random() * 1e6) | 0 });
       return;
     }
