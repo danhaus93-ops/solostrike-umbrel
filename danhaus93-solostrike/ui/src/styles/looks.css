@@ -31,7 +31,7 @@
   background:radial-gradient(ellipse 75% 46% at 42% 26%, rgba(250,253,243,.95), rgba(250,253,243,0) 72%), url(/note/paper.webp) 0 0 / 300px 300px, #d6e1cb !important; background-clip:border-box !important; background-origin:border-box !important;
   box-shadow:0 14px 34px rgba(0,0,0,.55), 0 2px 0 #98ac90 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; text-shadow:none !important;
 }
-:root[data-theme="cash-note"] .ss-card-chrome { padding:.7rem .72rem !important; }
+:root[data-theme="cash-note"] .ss-card-chrome { padding:.7rem .72rem 1.02rem !important; }   /* clear of the corners */
 :root[data-theme="cash-note"] .ss-card-chrome::before { display:none; }
 :root[data-theme="cash-note"] .ss-card-chrome * { text-shadow:none !important; }
 :root[data-theme="cash-note"] .ss-drag-handle { top:15px; right:32px; color:#164a35 !important; }
@@ -105,7 +105,7 @@
   background:radial-gradient(ellipse 90% 46% at 50% 0%, rgba(120,240,180,.13), transparent 70%), linear-gradient(180deg, rgba(20,30,26,.62), rgba(8,13,11,.74)), url(/vault/plate.webp) center / 400px 300px !important; background-clip:border-box !important; background-origin:border-box !important;
   box-shadow:0 16px 36px rgba(0,0,0,.75) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
 }
-:root[data-theme="cash-vault"] .ss-card-chrome { padding:.7rem .72rem !important; }
+:root[data-theme="cash-vault"] .ss-card-chrome { padding:.7rem .72rem 1.02rem !important; }   /* clear of the corners */
 :root[data-theme="cash-vault"] .ss-card-chrome::before { display:none; }
 :root[data-theme="cash-vault"] .ss-drag-handle { top:15px; right:32px; color:#e6bd6a !important; }
 /* the averages: locking bolts, slid out of their brass collars */

@@ -1,0 +1,40 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+// The Vault's airship: a silver one of the 1930s, long and smooth, with a green stripe and brass fittings
+import * as T from 'three';
+const Q = new URLSearchParams(location.search), CW = +(Q.get('w') || 880), CH = +(Q.get('h') || 480);
+const ren = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true, premultipliedAlpha: true }); ren.setSize(CW, CH, false); ren.setClearColor(0, 0); ren.outputColorSpace = T.SRGBColorSpace; ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.12;
+const scene = new T.Scene(), ship = new T.Group(); scene.add(ship);
+// what its metal shows: a bright sky, a dark floor, a band of light
+{ const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const c = cv.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 512); for (const [q, v] of [[0, '#ffffff'], [.2, '#f2f8f5'], [.36, '#b3c4bb'], [.47, '#6f8379'], [.52, '#2c3b34'], [.66, '#43574d'], [.82, '#6d8a7b'], [1, '#8fb8a2']]) g.addColorStop(q, v); c.fillStyle = g; c.fillRect(0, 0, 1024, 512); c.fillStyle = 'rgba(255,255,255,.95)'; for (const x of [120, 632]) c.fillRect(x, 60, 260, 70); const t = new T.CanvasTexture(cv); t.mapping = T.EquirectangularReflectionMapping; t.colorSpace = T.SRGBColorSpace; const p = new T.PMREMGenerator(ren); scene.environment = p.fromEquirectangular(t).texture; }
+const L = 215, X0 = -L / 2, X1 = L / 2, RAD = 25;
+// a long, even hull: blunt nose, fine tail
+const Rat = (u) => RAD * Math.pow(Math.max(0, 1 - Math.pow(Math.abs((u - .42) / (u < .42 ? .42 : .58)), 2.5)), .62);
+const add = (g, m, f) => { const o = new T.Mesh(g, m); if (f) f(o); ship.add(o); return o; };
+const brass = new T.MeshStandardMaterial({ color: 0xd9a94e, metalness: 1, roughness: .28 }), dark = new T.MeshStandardMaterial({ color: 0x24302a, metalness: .6, roughness: .5 }), green = new T.MeshStandardMaterial({ color: 0x1c7a4c, metalness: .55, roughness: .36 }), silver = new T.MeshStandardMaterial({ color: 0xd7e2dc, metalness: 1, roughness: .3 });
+// its skin: gores and rings of silvered cloth, the stripe, a badge in brass
+{ const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1024; const c = cv.getContext('2d'); c.fillStyle = '#dbe5df'; c.fillRect(0, 0, 2048, 1024);
+  for (let i = 0; i < 16; i++) { const y = i * 64, g = c.createLinearGradient(0, y, 0, y + 64); g.addColorStop(0, '#9fb0a7'); g.addColorStop(.1, '#eef5f1'); g.addColorStop(.55, '#d2ddd7'); g.addColorStop(1, '#aebcb4'); c.fillStyle = g; c.fillRect(0, y, 2048, 64); }
+  c.strokeStyle = 'rgba(60,80,70,.55)'; c.lineWidth = 3; for (let i = 1; i < 18; i++) { c.beginPath(); c.moveTo(i * 2048 / 18, 0); c.lineTo(i * 2048 / 18, 1024); c.stroke(); }
+  // v 0 is the top; the stripe runs along both sides, just under the middle
+  for (const y of [1024 * .27, 1024 * .73]) { c.fillStyle = '#d9a94e'; c.fillRect(0, y - 40, 2048, 80); c.fillStyle = '#14663f'; c.fillRect(0, y - 32, 2048, 64); }
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; tex.wrapT = T.RepeatWrapping;
+  const N = 140, M = 96, pos = [], uv = [], idx = []; for (let i = 0; i <= N; i++) { const t = i / N, u = t * t * (3 - 2 * t) * .5 + t * .5, r = Rat(u); for (let j = 0; j <= M; j++) { const a = j / M * Math.PI * 2; pos.push(X0 + u * L, r * Math.cos(a), r * Math.sin(a)); uv.push(u, 1 - j / M); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, new T.MeshStandardMaterial({ map: tex, metalness: .82, roughness: .34, side: T.DoubleSide })); }
+add(new T.SphereGeometry(3.4, 20, 14), brass, (o) => { o.position.x = X0 + .6; o.scale.x = .9; });
+// four fins with green tips
+for (let k = 0; k < 4; k++) { const s = new T.Shape(); s.moveTo(62, 14); s.quadraticCurveTo(76, 31, 88, 33); s.lineTo(101, 33); s.lineTo(103, 5); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: 1.6, bevelEnabled: true, bevelSize: .5, bevelThickness: .5, bevelSegments: 2 }); g.translate(0, 0, -.8); add(g, silver, (o) => { o.rotation.x = k * Math.PI / 2; });
+  const r = new T.Shape(); r.moveTo(91, 33.4); r.lineTo(101.4, 33.4); r.lineTo(102.8, 13); r.lineTo(93.5, 13); r.closePath(); const g2 = new T.ExtrudeGeometry(r, { depth: 2.6, bevelEnabled: false }); g2.translate(0, 0, -1.3); add(g2, green, (o) => { o.rotation.x = k * Math.PI / 2; }); }
+// the cabin under its bow, with lit windows
+{ const g = new T.CapsuleGeometry(5.4, 30, 10, 24); g.rotateZ(Math.PI / 2); add(g, silver, (o) => { o.position.set(-34, -RAD - 1.5, 0); o.scale.set(1, .92, 1.02); }); add(new T.CylinderGeometry(5.62, 5.62, 30, 32, 1, true), green, (o) => { o.rotation.z = Math.PI / 2; o.position.set(-34, -RAD - 3.6, 0); o.scale.set(.30, 1, 1.0); });
+  const lit = new T.MeshBasicMaterial({ color: 0xffe7a4 }); for (const s of [1, -1]) for (let k = 0; k < 8; k++) add(new T.PlaneGeometry(2.5, 2.7), lit, (o) => { o.position.set(-47 + k * 3.7, -RAD - 1.1, 5.62 * s); if (s < 0) o.rotation.y = Math.PI; }); for (const y of [-1.4, 0, 1.4]) add(new T.CircleGeometry(1.1, 12), lit, (o) => { o.rotation.y = -Math.PI / 2; o.position.set(-54.2, -RAD - 1, y * 2); }); }
+// four engine cars and their airscrews
+for (const s of [1, -1]) for (const [x, y] of [[8, -17], [40, -14]]) { const z = (Math.sqrt(Math.max(0, Rat((x - X0) / L) ** 2 - y * y)) + 6.4) * s; add(new T.CapsuleGeometry(2.7, 8, 8, 16), silver, (o) => { o.rotation.z = Math.PI / 2; o.position.set(x, y, z); }); add(new T.CylinderGeometry(.7, .7, 7, 8), dark, (o) => { o.rotation.x = Math.PI / 2; o.position.set(x, y, z - 3.6 * s); });
+  for (let k = 0; k < 3; k++) add(new T.SphereGeometry(1, 12, 8), brass, (o) => { const a = k * 2.094 + .4; o.scale.set(.4, 5.6, 1); o.position.set(x + 7.4, y + Math.cos(a) * 5.2, z + Math.sin(a) * 5.2); o.rotation.x = a; }); add(new T.SphereGeometry(1.3, 12, 8), brass, (o) => { o.position.set(x + 7.4, y, z); }); }
+const key = new T.DirectionalLight(0xffffff, 1.5); key.position.set(0, 1.3, 1); scene.add(key); const back = new T.DirectionalLight(0xffe0a0, .5); back.position.set(0, .3, -1.4); scene.add(back); const low = new T.DirectionalLight(0x7dffb4, .5); low.position.set(0, -1, .7); scene.add(low);
+const cam = new T.PerspectiveCamera(20, CW / CH, 10, 6000);
+window.frame = (deg, up = 9) => { ship.position.set(0, 4, 0); ship.rotation.y = deg * Math.PI / 180; const d = 500, e = up * Math.PI / 180; cam.position.set(0, d * Math.sin(e), d * Math.cos(e)); cam.lookAt(0, 0, 0); ren.render(scene, cam); return document.getElementById('c').toDataURL('image/png'); };
+window.ready = true;
+</script></body></html>

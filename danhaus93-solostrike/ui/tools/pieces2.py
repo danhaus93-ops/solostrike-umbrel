@@ -38,7 +38,7 @@ for i,(n,w,h) in [(0,('tower',620,None)),(1,('tower2',480,None)),(2,('lantern',N
     q,lab,st,_=cv2.connectedComponentsWithStats(1-m,connectivity=4); hole=np.zeros_like(m); most={'lantern':9000,'balloon':2600,'tower':1500,'tower2':1500}.get(n,10**9)
     for j in range(1,q):
         x,y,ww,hh,ar=st[j]
-        if x>0 and y>0 and x+ww<m.shape[1] and y+hh<m.shape[0] and ar<most: hole[lab==j]=1
+        if x>0 and y>0 and x+ww<m.shape[1] and y+hh<m.shape[0] and (ar<most or (n=='balloon' and y+hh<np.where(m.any(1))[0][0]+.60*np.ptp(np.where(m.any(1))[0]))): hole[lab==j]=1
     body=cv2.erode(((m|hole)>0).astype(np.uint8),np.ones((7,7),np.uint8)); body=cv2.GaussianBlur(body.astype(np.float32),(0,0),1.8)
     al=np.maximum(A,body*.98); rgb=(ink*A[...,None]+paper*(al-A)[...,None])/np.maximum(al,1e-3)[...,None]; rgb,al=trim(rgb,al)
     if n.startswith('rock'): rgb,al=square(rgb,al)
