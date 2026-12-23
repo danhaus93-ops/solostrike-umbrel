@@ -33,7 +33,7 @@ export function createAnimatedBackground(canvas, options = {}) {
     }, false);
   } catch (_) {}
   if (!gl) {
-    if (lightMode) return createBlueprintBackground(canvas, theme);
+    if (lightMode) return createBlueprintBackground(canvas, theme, !!options.still);
     console.warn('Animated bg: WebGL unavailable, fallback to static body bg');
     return null;
   }
@@ -179,7 +179,7 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
   const startT = performance.now();
   let rafId = null;
   let lastWidth = 0, lastHeight = 0;
-  let paused = false;
+  let paused = false, still = !!options.still;      // still: Performance Mode, one picture and no more
 
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -198,7 +198,7 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
   function draw() {
     if (paused) return;
     resize();
-    const t = (performance.now() - startT) / 1000;
+    const t = still ? 21.7 : (performance.now() - startT) / 1000;
     gl.useProgram(prog);
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.enableVertexAttribArray(aLoc);
@@ -217,16 +217,19 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
     gl.uniform3fv(uAltBevel, alt ? alt.bevel : NONE);
     gl.uniform1f(uAltShare,  alt ? alt.share : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
-    rafId = requestAnimationFrame(draw);
+    rafId = still ? null : requestAnimationFrame(draw);
   }
 
   function start() { if (!paused && rafId == null) rafId = requestAnimationFrame(draw); }
   function pause() { paused = true; if (rafId != null) { cancelAnimationFrame(rafId); rafId = null; } }
   function resume() { paused = false; start(); }
 
+  function setStill(v) { still = !!v; start(); }
+
   function visHandler() { if (document.hidden) pause(); else resume(); }
   document.addEventListener('visibilitychange', visHandler);
-  window.addEventListener('resize', resize);
+  const onResize = () => { resize(); if (still) start(); };
+  window.addEventListener('resize', onResize);
 
   start();
 
@@ -234,11 +237,11 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
     destroy() {
       pause();
       document.removeEventListener('visibilitychange', visHandler);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', onResize);
       gl.deleteProgram(prog);
       gl.deleteBuffer(quad);
     },
-    pause, resume,
+    pause, resume, setStill,
     // v1.11.47: live theme update without rebuilding the WebGL context
     setTheme(newTheme) {
       lightMode = !!(newTheme && (newTheme.special === 'lightMode' || newTheme.special === 'lightBlocks'));
@@ -260,7 +263,7 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
 // V3 Blueprint pattern: pale blue-grey base + minor 15px grid + major 60px
 // grid + slow horizontal drift matching the deployed shader's 0.012 units/sec.
 // Returns the same interface as the WebGL path (destroy/pause/resume/setTheme).
-function createBlueprintBackground(canvas, theme) {
+function createBlueprintBackground(canvas, theme, still = false) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   let rafId = null;
@@ -328,16 +331,19 @@ function createBlueprintBackground(canvas, theme) {
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
 
-    rafId = requestAnimationFrame(draw);
+    rafId = still ? null : requestAnimationFrame(draw);
   }
 
   function start() { if (!paused && rafId == null) rafId = requestAnimationFrame(draw); }
   function pause() { paused = true; if (rafId != null) { cancelAnimationFrame(rafId); rafId = null; } }
   function resume() { paused = false; start(); }
 
+  function setStill(v) { still = !!v; start(); }
+
   function visHandler() { if (document.hidden) pause(); else resume(); }
   document.addEventListener('visibilitychange', visHandler);
-  window.addEventListener('resize', resize);
+  const onResize = () => { resize(); if (still) start(); };
+  window.addEventListener('resize', onResize);
 
   start();
 
@@ -345,9 +351,9 @@ function createBlueprintBackground(canvas, theme) {
     destroy() {
       pause();
       document.removeEventListener('visibilitychange', visHandler);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', onResize);
     },
-    pause, resume,
+    pause, resume, setStill,
     setTheme(newTheme) { /* blueprint colors are fixed for paper light */ },
   };
 }

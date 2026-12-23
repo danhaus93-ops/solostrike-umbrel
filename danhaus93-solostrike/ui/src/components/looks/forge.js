@@ -52,18 +52,18 @@ export class Shape {
   }
   // a plate of the outline P ([z, y], counted round), from x0 to x1, its edges worn by e
   plate(x0, x1, P, m, e = 0.012, rim = m) {
-    const n = P.length, cz = P.reduce((s, q) => s + q[0], 0) / n, cy = P.reduce((s, q) => s + q[1], 0) / n, inn = P.map(([z, y]) => { const l = Math.hypot(z - cz, y - cy); return [z + ((cz - z) / l) * e, y + ((cy - y) / l) * e]; });
+    const n = P.length, w = this.wind(P), E = P.map((q, i) => { const o = P[(i + 1) % n], l = Math.hypot(o[0] - q[0], o[1] - q[1]) || 1; return [(-(o[0] - q[0]) / l) * w, ((o[1] - q[1]) / l) * w]; }), soft = (i, j) => { const a = E[i], b = E[(j + n) % n], k = a[0] * b[0] + a[1] * b[1] > 0.7 ? [a[0] + b[0], a[1] + b[1]] : a, l = Math.hypot(k[0], k[1]); return [0, k[0] / l, k[1] / l]; }, worn = (s, N) => [s * 0.7, N[1] * 0.7, N[2] * 0.7];
+    const cz = P.reduce((s, q) => s + q[0], 0) / n, cy = P.reduce((s, q) => s + q[1], 0) / n, inn = P.map(([z, y]) => { const l = Math.hypot(z - cz, y - cy); return [z + ((cz - z) / l) * e, y + ((cy - y) / l) * e]; });
     for (const [x, xe, s] of [[x1, x1 - e, 1], [x0, x0 + e, -1]]) {
       const c = this.p([x, cy, cz], [s, 0, 0], m), q = inn.map(([z, y]) => this.p([x, y, z], [s, 0, 0], m)); for (let i = 0; i < n; i++) this.tri(c, q[i], q[(i + 1) % n]);
-      for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], A = inn[i], B = inn[(i + 1) % n], N = [s * 0.7, -(b[0] - a[0]), b[1] - a[1]], l = Math.hypot(N[1], N[2]); this.quad([[x, A[1], A[0]], [x, B[1], B[0]], [xe, b[1], b[0]], [xe, a[1], a[0]]], [s * 0.7, (N[1] / l) * 0.7 * this.wind(P), (N[2] / l) * 0.7 * this.wind(P)], rim); }
+      for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], A = inn[i], B = inn[(i + 1) % n], Na = worn(s, soft(i, i - 1)), Nb = worn(s, soft(i, i + 1)), k = [[[x, A[1], A[0]], Na], [[x, B[1], B[0]], Nb], [[xe, b[1], b[0]], Nb], [[xe, a[1], a[0]], Na]].map(([v, N]) => this.p(v, N, rim)); this.tri(k[0], k[1], k[2]); this.tri(k[0], k[2], k[3]); }
     }
-    const w = this.wind(P), E = P.map((q, i) => { const o = P[(i + 1) % n], l = Math.hypot(o[0] - q[0], o[1] - q[1]) || 1; return [(-(o[0] - q[0]) / l) * w, ((o[1] - q[1]) / l) * w]; }), soft = (i, j) => { const a = E[i], b = E[(j + n) % n]; return a[0] * b[0] + a[1] * b[1] > 0.7 ? [0, a[0] + b[0], a[1] + b[1]] : [0, a[0], a[1]]; };
     for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], A = soft(i, i - 1), B = soft(i, i + 1), q = [[x0 + e, a, A], [x1 - e, a, A], [x1 - e, b, B], [x0 + e, b, B]].map(([x, k, N]) => this.p([x, k[1], k[0]], N, rim)); this.tri(q[0], q[1], q[2]); this.tri(q[0], q[2], q[3]); }
     return this;
   }
   wind(P) { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; } return s > 0 ? 1 : -1; }
-  // a band of paper that follows the line P of [z, y], w wide, its uv along it
-  web(P, w, m, per = 1) { let l = 0; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), N = [0, (b[0] - a[0]) / d, -(b[1] - a[1]) / d]; for (const s of [1, -1]) { const o = s * 0.0015, q = [[-w / 2, a[1] + N[1] * o, a[0] + N[2] * o], [w / 2, a[1] + N[1] * o, a[0] + N[2] * o], [w / 2, b[1] + N[1] * o, b[0] + N[2] * o], [-w / 2, b[1] + N[1] * o, b[0] + N[2] * o]]; this.quad(q, N.map((k) => k * s), m, [[0, l / per], [1, l / per], [1, (l + d) / per], [0, (l + d) / per]]); } l += d; } return this; }
+  // a band of paper that follows the line P of [z, y], w wide, its uv along it. One sheet, seen from both sides: draw it with `two`
+  web(P, w, m, per = 1) { let l = 0; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), N = [0, (b[0] - a[0]) / d, -(b[1] - a[1]) / d]; this.quad([[-w / 2, a[1], a[0]], [w / 2, a[1], a[0]], [w / 2, b[1], b[0]], [-w / 2, b[1], b[0]]], N, m, [[0, l / per], [1, l / per], [1, (l + d) / per], [0, (l + d) / per]]); l += d; } return this; }
   build(gl) {
     const n = this.v.length, buf = new ArrayBuffer(n * 40), f = new Float32Array(buf), b = new Uint8Array(buf); this.v.forEach((q, i) => { for (let k = 0; k < 8; k++) f[i * 10 + k] = q[k]; for (let k = 0; k < 3; k++) b[i * 40 + 32 + k] = q[8 + k]; b[i * 40 + 35] = 255; for (let k = 0; k < 4; k++) b[i * 40 + 36 + k] = q[11 + k]; });
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(this.i), gl.STATIC_DRAW); return { vb, ib, n: this.i.length, verts: n };

@@ -403,13 +403,14 @@ def main():
             open_settings(page)
             tabs = [t.strip().upper() for t in page.locator('div:has(> button)').filter(has_text='MAIN').first.locator('button').all_inner_texts()]
             check('a Pool tab', 'POOL' in tabs, tabs)
-            # 3.9.37: its own look and Steampunk in green copper, none of LoneStrike's
+            # 3.9.37: its own look and Steampunk in green copper; 3.9.39: Greenback and The Vault. None of LoneStrike's
             win = page.locator('[style*="z-index: 300"]').first
             win.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).click()
             page.wait_for_timeout(400)
             looks = win.evaluate("(w) => [...w.querySelectorAll('button')].filter((b) => b.offsetHeight > 60).map((b) => ({ text: b.innerText.replace(/\\s+/g, ' ').trim(), rgb: getComputedStyle([...b.querySelectorAll('div')].find((d) => !d.children.length && d.textContent.trim())).color.match(/\\d+/g).map(Number) }))")
-            check('a Themes tab with two looks', len(looks) == 2 and sum('steampunk' in k['text'].lower() for k in looks) == 1, looks)
-            check('both of them green', all(k['rgb'][1] > k['rgb'][0] and k['rgb'][1] >= k['rgb'][2] for k in looks), looks)
+            names = [k['text'].replace('✓', '').strip() for k in looks]
+            check('a Themes tab with its four looks', names == ['LoneStrike Cash', 'Steampunk', 'Greenback', 'The Vault'], looks)
+            check('its own and Steampunk in green', all(k['rgb'][1] > k['rgb'][0] and k['rgb'][1] >= k['rgb'][2] for k in looks[:2]), looks)
             win.locator('button', has_text=re.compile(r'^\s*main\s*$', re.I)).click()
             page.wait_for_timeout(300)
             body = page.locator('[style*="z-index: 300"]').first.inner_text()

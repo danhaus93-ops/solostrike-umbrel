@@ -2,7 +2,6 @@
 // combination dial it turns; and Closest Strike on a dial of its own
 import React, { useEffect, useId, useRef } from 'react';
 import { calm } from '../steam/calm.js';
-const P = '/vault/';
 // how wide a wheel and the point's strip are, and how large their figures, for so many wheels
 const WHEEL = { 3: [62, 18, 56], 4: [45.5, 16, 47], 5: [36.6, 14, 39] };
 
@@ -32,7 +31,7 @@ export function VaultHero({ text, unit, level = 1, note = '', up = true }) {
         <clipPath id={`${id}h`}><path d="M4 7H78L83 2H141L146 7H220Q224 7 224 11V107Q224 111 220 111H4Q0 111 0 107V11Q0 7 4 7Z"/></clipPath>
       </defs>
       <path d="M4 7H78L83 2H141L146 7H220Q224 7 224 11V107Q224 111 220 111H4Q0 111 0 107V11Q0 7 4 7Z" transform="translate(1.5 4)" fill="#000" opacity=".6"/>
-      <image href={`${P}steel.webp`} x="0" y="0" width="280" height="112" preserveAspectRatio="none" clipPath={`url(#${id}h)`}/>
+      <image href="/vault/steel.webp?v=0a3bd614" x="0" y="0" width="280" height="112" preserveAspectRatio="none" clipPath={`url(#${id}h)`}/>
       <path d="M4 7H78L83 2H141L146 7H220Q224 7 224 11V107Q224 111 220 111H4Q0 111 0 107V11Q0 7 4 7Z" fill="none" stroke="#0a0f0d" strokeWidth="1.2"/><path d="M4.4 8.2H78.6L83.4 3.3H140.6L145.4 8.2H219.6Q222.8 8.2 222.8 11.4" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth=".8"/>
       <rect x="7" y="14" width="210" height="72" rx="4.5" fill={`url(#${id}b)`} stroke="#2a1c08" strokeWidth=".8"/>
       <rect x="10" y="17" width="204" height="66" rx="2.5" fill="#000"/>
@@ -48,14 +47,14 @@ export function VaultHero({ text, unit, level = 1, note = '', up = true }) {
         </g>
         <rect x="10" y="17" width="204" height="66" fill={`url(#${id}g)`}/>
       </g>
-      <image href={`${P}brass.webp`} x="10" y="91" width="66" height="15" preserveAspectRatio="none"/><rect x="10" y="91" width="66" height="15" fill="none" stroke="#2a1c08" strokeWidth=".8"/><circle cx="14" cy="98.5" r="1.3" fill="#6d4a18"/><circle cx="72" cy="98.5" r="1.3" fill="#6d4a18"/>
+      <image href="/vault/brass.webp?v=e5e64337" x="10" y="91" width="66" height="15" preserveAspectRatio="none"/><rect x="10" y="91" width="66" height="15" fill="none" stroke="#2a1c08" strokeWidth=".8"/><circle cx="14" cy="98.5" r="1.3" fill="#6d4a18"/><circle cx="72" cy="98.5" r="1.3" fill="#6d4a18"/>
       <text x="43" y="102.6" textAnchor="middle" fontFamily="Josefin Sans" fontWeight="700" fontSize="11.5" letterSpacing="1" fill="#2b1c06">{unit}</text>
       {note && <g><rect x="84" y="91" width="62" height="15" rx="1.5" fill="#0a100d" stroke="#0a0f0d"/><text x="115" y="102" textAnchor="middle" fontFamily="JetBrains Mono" fontWeight="700" fontSize="9.6" fill={up ? '#6ff0b2' : '#ff8d86'}>{note}</text></g>}
       {[156, 166, 176, 186, 196, 206].map((q) => <path key={q} d={`M${q} 92V105`} stroke="#0a0f0d" strokeWidth="3.4" strokeLinecap="round"/>)}
       <g style={{ mixBlendMode: 'screen', opacity: .35 + .65 * Math.min(1, Math.max(0, level)) }}>
         <path d="M246 42H324L330 124H122Z" fill={`url(#${id}y)`} filter={`url(#${id}q)`}/><ellipse cx="286" cy="37" rx="62" ry="30" fill={`url(#${id}z)`}/>
       </g>
-      <image href={`${P}lamp.webp`} x="232" y="1" width="107.6" height="133" style={{ filter: `brightness(${(.7 + .42 * Math.min(1, level)).toFixed(2)}) drop-shadow(0 5px 5px rgba(0,0,0,.7))` }}/>
+      <image href="/vault/lamp.webp?v=9ea982f5" x="232" y="1" width="107.6" height="133" style={{ filter: `brightness(${(.7 + .42 * Math.min(1, level)).toFixed(2)}) drop-shadow(0 5px 5px rgba(0,0,0,.7))` }}/>
     </svg>
   );
 }
@@ -64,7 +63,7 @@ function VDial({ cx, cy, r, turn }) {
   return (
     <g>
       <ellipse cx={cx + 2} cy={cy + 6} rx={r} ry={r} fill="#000" opacity=".5"/>
-      <image href={`${P}dial.webp`} x={cx - r} y={cy - r} width={2 * r} height={2 * r} style={{ transform: `rotate(${turn}deg)`, transformOrigin: `${cx}px ${cy}px`, transition: 'transform 1.4s cubic-bezier(.3,1.2,.5,1)' }}/>
+      <image href="/vault/dial.webp?v=f11d54c8" x={cx - r} y={cy - r} width={2 * r} height={2 * r} style={{ transform: `rotate(${turn}deg)`, transformOrigin: `${cx}px ${cy}px`, transition: 'transform 1.4s cubic-bezier(.3,1.2,.5,1)' }}/>
       <path d={`M${cx - 6} ${cy - r - 5}H${cx + 6}L${cx} ${cy - r + 9}Z`} fill="#e3b75f" stroke="#2a1c08" strokeWidth=".9" strokeLinejoin="round"/>
     </g>
   );

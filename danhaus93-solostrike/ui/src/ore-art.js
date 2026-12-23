@@ -20,12 +20,12 @@ export const oreChip = (shade) => (IS_CASH
 const INK = '18,58,43', PAPER = '#eff4e6';
 const flake = (ctx, sh) => { ctx.beginPath(); sh.verts.forEach((v, n) => (n ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y))); ctx.closePath(); };
 const note = {
-  files: ['/note/rock1.webp', '/note/rock2.webp', '/note/rock3.webp'], pick: '/note/pick.webp', crack: INK, across: 3.7,
+  files: ['/note/rock1.webp?v=dda85606', '/note/rock2.webp?v=5600959f', '/note/rock3.webp?v=56976311'], pick: '/note/pick.webp?v=a6196c72', crack: INK, across: 3.7,
   halo(ctx, x, y, r, a, hit) { if (hit > 0 && hit < 0.75) burst(ctx, x, y, r * 0.62, r * (0.8 + hit * 0.7), 22, '165,52,31', a * 2.6 * (1 - hit / 0.75), Math.max(0.9, r * 0.022)); },
   chip(ctx, sh) { flake(ctx, sh); ctx.fillStyle = sh.shade < 0.5 ? PAPER : `rgb(${INK})`; ctx.fill(); ctx.strokeStyle = `rgb(${INK})`; ctx.lineWidth = 0.55; ctx.stroke(); },
 };
 const vault = {
-  files: ['/vault/strong1.webp', '/vault/strong2.webp', '/vault/strong3.webp'], crack: '226,255,214', across: 3.8,
+  files: ['/vault/strong1.webp?v=7e677323', '/vault/strong2.webp?v=92cfea61', '/vault/strong3.webp?v=233925f1'], crack: '226,255,214', across: 3.8,
   halo(ctx, x, y, r, a, hit) { const g = ctx.createRadialGradient(x, y, 0, x, y, r * (1 + hit * 0.25)), k = a * (0.7 + 2.2 * (hit > 0 ? 1 - hit : 0)); g.addColorStop(0, `rgba(170,255,205,${Math.min(0.95, k)})`); g.addColorStop(0.45, `rgba(90,240,165,${Math.min(0.6, k * 0.42)})`); g.addColorStop(1, 'rgba(60,220,140,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, Math.PI * 2); ctx.fill(); },
   chip(ctx, sh) {
     if (sh.shade > 0.72) { flake(ctx, sh); ctx.fillStyle = sh.shade > 0.86 ? '#e3b75f' : '#8d9a93'; ctx.fill(); return; }

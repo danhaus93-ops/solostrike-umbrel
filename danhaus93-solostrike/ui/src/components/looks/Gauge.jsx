@@ -20,7 +20,7 @@ export default function LookGauge({ v = 0, zero = 0, tone = 'var(--amber)', mark
   const box = { className: 'lc-dial', viewBox: '4 4 192 192', role: 'img', 'aria-label': label || `${big} ${small}`.trim(), style: { width: size, height: size, maxWidth: '100%' }, 'data-look-gauge': note ? 'note' : 'vault' };
   if (note) return (
     <svg {...box}>
-      <circle cx="100" cy="100" r="94" fill="#e9f0de"/><image href="/note/seal.svg" x="4.4" y="4.4" width="191.2" height="191.2"/>
+      <circle cx="100" cy="100" r="94" fill="#e9f0de"/><image href="/note/seal.svg?v=fbd64878" x="4.4" y="4.4" width="191.2" height="191.2"/>
       <circle cx="100" cy="100" r="80" fill="#edf3e4" stroke="#123a2b" strokeWidth="1.4"/><circle cx="100" cy="100" r="77.6" fill="none" stroke="#123a2b" strokeWidth=".6"/>
       <path d={FINE} stroke="#123a2b" strokeWidth=".8"/><path d={LONG} stroke="#123a2b" strokeWidth="1.8"/>
       <path d={arc(0, 1, 72)} fill="none" stroke="rgba(18,58,43,.20)" strokeWidth="5.5"/><path d={arc(lo, hi, 72)} fill="none" stroke={tone} strokeWidth="5.5"/>

@@ -75,7 +75,7 @@ test('each picture the app shows is there, under an address that changes with it
   const files = [], walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (f.isDirectory()) walk(path.join(d, f.name)); else if (/\.(jsx?|css|html)$/.test(f.name)) files.push(path.join(d, f.name)); } };
   walk(path.join(UI, 'src'));
   const named = new Map();
-  for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"`(]\/(crew|badges|year|mine|vault|ore|gems|steam)\/([a-z0-9-]+\.(?:webp|png|jpg))(?:\?v=([0-9a-f]+))?/g)) named.set(m[1] + '/' + m[2], m[3] || '');
+  for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"`(]\/(crew|badges|year|mine|vault|ore|gems|steam|note)\/([a-z0-9-]+\.(?:webp|png|jpg|svg))(?:\?v=([0-9a-f]+))?/g)) named.set(m[1] + '/' + m[2], m[3] || '');
   for (const v of Object.values(CREW_ART)) assert.ok(named.has(v.slice(1).split('?')[0]), v);
   assert.ok(named.size >= 15, [...named.keys()].join(' '));
   for (const [file, v] of named) {
@@ -85,5 +85,5 @@ test('each picture the app shows is there, under an address that changes with it
     assert.ok(v.length >= 8 && md5.startsWith(v), `${file}?v=${v}: its file begins ${md5.slice(0, 8)}`);
   }
   // and none that nothing shows
-  for (const dir of ['crew', 'badges', 'year', 'mine', 'vault', 'ore', 'gems', 'steam']) for (const f of fs.readdirSync(path.join(UI, 'public', dir))) assert.ok(named.has(dir + '/' + f), dir + '/' + f + ' is used');
+  for (const dir of ['crew', 'badges', 'year', 'mine', 'vault', 'ore', 'gems', 'steam', 'note']) for (const f of fs.readdirSync(path.join(UI, 'public', dir))) assert.ok(named.has(dir + '/' + f), dir + '/' + f + ' is used');
 });

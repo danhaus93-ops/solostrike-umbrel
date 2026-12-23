@@ -2,20 +2,20 @@
 // engraved cubes on a chain in Greenback
 import React, { useId } from 'react';
 import { fmtNum } from '../cards/num.js';
-const V = '/vault/', N = '/note/', INK = '#123a2b';
+const INK = '#123a2b';
 const cut = (s, n) => { const t = String(s || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
 export const VaultBox = ({ b, w, first }) => (
   <svg viewBox="0 0 423 409" width={w} height={w * 0.967} style={{ display: 'block', overflow: 'visible', filter: first ? 'drop-shadow(0 0 9px rgba(80,240,170,.75))' : 'drop-shadow(0 4px 5px rgba(0,0,0,.6))' }} data-cube={b.height}>
-    <image href={`${V}box.webp`} width="423" height="409"/>
-    <image href={`${V}brass.webp`} x="66" y="78" width="282" height="88" preserveAspectRatio="none"/><rect x="66" y="78" width="282" height="88" rx="5" fill="none" stroke="#2a1c08" strokeWidth="5"/>
+    <image href="/vault/box.webp?v=023ace66" width="423" height="409"/>
+    <image href="/vault/brass.webp?v=e5e64337" x="66" y="78" width="282" height="88" preserveAspectRatio="none"/><rect x="66" y="78" width="282" height="88" rx="5" fill="none" stroke="#2a1c08" strokeWidth="5"/>
     <text x="207" y="143" textAnchor="middle" fontFamily="Josefin Sans" fontWeight="700" fontSize="66" fill="#241703">{fmtNum(b.height)}</text>
     <text x="207" y="322" textAnchor="middle" fontFamily="Josefin Sans" fontWeight="700" fontSize="47" fill="#0b1310" stroke="#eef6f1" strokeOpacity=".45" strokeWidth="2.4" paintOrder="stroke">{cut(b.pool, 12)}</text>
   </svg>
 );
 export const VaultTruck = ({ w, label }) => (
   <svg viewBox="0 0 496 258" width={w} height={w * 0.52} style={{ display: 'block', overflow: 'visible', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.7))' }}>
-    <image href={`${V}truck.webp`} width="496" height="258"/>
+    <image href="/vault/truck.webp?v=da6ca127" width="496" height="258"/>
     <text x="118" y="112" textAnchor="middle" fontFamily="Josefin Sans" fontWeight="700" fontSize="54" letterSpacing="3" fill="#eafff4">{label}</text>
     <circle cx="467" cy="142" r="30" fill="#ffeeb0" opacity=".35"/><circle cx="467" cy="142" r="11" fill="#fff6d2"/>
   </svg>
@@ -28,11 +28,11 @@ export function VaultClock({ f, text, unit, long }) {
       <circle cx="38" cy="38" r="37" fill={`url(#${id}b)`}/><circle cx="38" cy="38" r="33" fill="#22180a"/><circle cx="38" cy="38" r="32" fill={`url(#${id}f)`}/>
       <circle cx="38" cy="38" r={R} fill="none" stroke={long ? '#d2453d' : '#1c9a63'} strokeWidth="3.4" strokeDasharray={`${C * f} ${C}`} transform="rotate(-90 38 38)"/>
       {Array.from({ length: 10 }, (_, i) => <path key={i} d="M38 12.4V16" stroke="#2a2a22" strokeWidth={i % 5 ? 1 : 2} transform={`rotate(${i * 36} 38 38)`}/>)}
-      <g transform={`rotate(${f * 360} 38 38)`}><image href={`${V}hand.webp`} x="32.4" y="11" width="11.2" height="31.4" preserveAspectRatio="none"/></g>
+      <g transform={`rotate(${f * 360} 38 38)`}><image href="/vault/hand.webp?v=5def6d4f" x="32.4" y="11" width="11.2" height="31.4" preserveAspectRatio="none"/></g>
     </svg>
   );
 }
-export const VaultPrize = () => <img src={`${V}drawer.webp`} alt="" draggable={false} style={{ width: 48, height: 45, flex: 'none', margin: '-6px 0', filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.7))' }}/>;
+export const VaultPrize = () => <img src="/vault/drawer.webp?v=c856bc05" alt="" draggable={false} style={{ width: 48, height: 45, flex: 'none', margin: '-6px 0', filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.7))' }}/>;
 
 export function NoteCube({ b, w, first }) {
   const id = useId().replace(/:/g, '');
@@ -57,5 +57,5 @@ export const NoteLink = ({ w, top }) => (
     {[2, 12, 22].map((x, i) => (i === 1 ? <rect key={x} x={x} y="4.4" width="11" height="3.2" rx="1.6" fill="#e9f0e0" stroke={INK} strokeWidth="1.3"/> : <rect key={x} x={x} y="1.6" width="11" height="8.8" rx="4.4" fill="none" stroke={INK} strokeWidth="2"/>))}
   </svg>
 );
-export const NoteGlass = () => <img src={`${N}glass.webp`} alt="" draggable={false} style={{ flex: 'none', height: 'clamp(62px,17cqh,94px)', width: 'auto' }}/>;
-export const NotePrize = () => <img src={`${N}door.webp`} alt="" draggable={false} style={{ width: 50, height: 43.7, flex: 'none', margin: '-5px 0' }}/>;
+export const NoteGlass = () => <img src="/note/glass.webp?v=f870ed48" alt="" draggable={false} style={{ flex: 'none', height: 'clamp(62px,17cqh,94px)', width: 'auto' }}/>;
+export const NotePrize = () => <img src="/note/door.webp?v=eda932c2" alt="" draggable={false} style={{ width: 50, height: 43.7, flex: 'none', margin: '-5px 0' }}/>;

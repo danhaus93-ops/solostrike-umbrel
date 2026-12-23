@@ -123,6 +123,7 @@ uniform vec2 uResolution;
 uniform float uTime;
 uniform vec2 uPulses[16];
 uniform int uPulseCount;
+uniform vec3 uCloud, uPulse;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -145,7 +146,7 @@ void main() {
   float cloudFade = 1.0 - smoothstep(0.30, 0.45, yt);
   float n = fbm(vec2(px.x * 0.012 + uTime * 0.05, px.y * 0.020));
   float clouds = smoothstep(0.30, 0.78, n) * cloudFade;
-  vec3 baseCloud = vec3(0.24, 0.18, 0.11) * clouds;
+  vec3 baseCloud = uCloud * clouds;
   vec3 pulseGlow = vec3(0.0);
   for (int i = 0; i < 16; i++) {
     if (i >= uPulseCount) break;
@@ -154,7 +155,7 @@ void main() {
     float dy = px.y;
     float d2 = dx*dx + dy*dy * 0.4;
     float falloff = exp(-d2 / 4000.0);
-    pulseGlow += vec3(1.0, 0.75, 0.32) * falloff * p.y * cloudFade;
+    pulseGlow += uPulse * falloff * p.y * cloudFade;
   }
   vec3 finalRgb = baseCloud + pulseGlow;
   float a = (clouds * 0.72 + length(pulseGlow) * 0.5);
@@ -169,6 +170,7 @@ uniform vec2 uResolution;
 uniform float uFlash;
 uniform vec3 uImpacts[16];
 uniform int uImpactCount;
+uniform vec3 uGround, uSky;
 void main() {
   vec2 px = vUv * uResolution;
   vec3 col = vec3(0.0);
@@ -183,10 +185,10 @@ void main() {
     float radius = 20.0 + t * 50.0;
     float d2 = dx*dx + dy*dy * 0.3;
     float falloff = max(0.0, 1.0 - d2 / (radius*radius));
-    col += vec3(1.0, 0.78, 0.32) * falloff * intensity;
+    col += uGround * falloff * intensity;
     a += falloff * intensity;
   }
-  col += vec3(1.0, 0.86, 0.55) * uFlash * 0.20;
+  col += uSky * uFlash * 0.20;
   a += uFlash * 0.20;
   gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
 }
@@ -209,13 +211,13 @@ void main() {
 const SPARK_FS = `
 precision mediump float;
 varying float vAlpha;
+uniform vec3 uSpark;
 void main() {
   vec2 c = gl_PointCoord - vec2(0.5);
   float d = length(c);
   if (d > 0.5) discard;
   float a = exp(-d * d * 18.0) * vAlpha;
-  vec3 col = vec3(1.0, 0.85, 0.5);
-  gl_FragColor = vec4(col * a, a);
+  gl_FragColor = vec4(uSpark * a, a);
 }
 `;
 
@@ -254,6 +256,8 @@ export function createLightningWebGL(canvas, opts = {}) {
     glow:  [1.0, 0.9, 0.55],
     bloom: [0.95, 0.65, 0.18],
   };
+  // what the bolts light up round them: warm, unless a theme says otherwise (LoneStrike Cash is green)
+  const air = () => ({ cloud: [0.24, 0.18, 0.11], pulse: [1.0, 0.75, 0.32], ground: [1.0, 0.78, 0.32], sky: [1.0, 0.86, 0.55], spark: [1.0, 0.85, 0.5], ...(currentLightning.air || {}) });
   // 3.9.25: in a holiday look the bolts alternate between its two colours
   let twoTone = !!(opts.theme && opts.theme.holiday);
   let altNext = false;
@@ -317,6 +321,8 @@ export function createLightningWebGL(canvas, opts = {}) {
     uTime:       gl.getUniformLocation(cloudProg, 'uTime'),
     uPulses:     gl.getUniformLocation(cloudProg, 'uPulses'),
     uPulseCount: gl.getUniformLocation(cloudProg, 'uPulseCount'),
+    uCloud:      gl.getUniformLocation(cloudProg, 'uCloud'),
+    uPulse:      gl.getUniformLocation(cloudProg, 'uPulse'),
   };
   const groundLocs = {
     aPos:         gl.getAttribLocation(groundProg, 'aPos'),
@@ -324,12 +330,15 @@ export function createLightningWebGL(canvas, opts = {}) {
     uFlash:       gl.getUniformLocation(groundProg, 'uFlash'),
     uImpacts:     gl.getUniformLocation(groundProg, 'uImpacts'),
     uImpactCount: gl.getUniformLocation(groundProg, 'uImpactCount'),
+    uGround:      gl.getUniformLocation(groundProg, 'uGround'),
+    uSky:         gl.getUniformLocation(groundProg, 'uSky'),
   };
   const sparkLocs = {
     aPos:        gl.getAttribLocation(sparkProg, 'aPos'),
     aSize:       gl.getAttribLocation(sparkProg, 'aSize'),
     aAlpha:      gl.getAttribLocation(sparkProg, 'aAlpha'),
     uResolution: gl.getUniformLocation(sparkProg, 'uResolution'),
+    uSpark:      gl.getUniformLocation(sparkProg, 'uSpark'),
   };
 
   // Buffers
@@ -569,6 +578,7 @@ export function createLightningWebGL(canvas, opts = {}) {
     gl.vertexAttribPointer(cloudLocs.aPos, 2, gl.FLOAT, false, 0, 0);
     gl.uniform2f(cloudLocs.uResolution, state.W, state.H);
     gl.uniform1f(cloudLocs.uTime, (performance.now() - state.startedAt) / 1000);
+    const A = air(); gl.uniform3fv(cloudLocs.uCloud, A.cloud); gl.uniform3fv(cloudLocs.uPulse, A.pulse);
     {
       const N = Math.min(state.cloudPulses.length, 16);
       for (let i = 0; i < N; i++) {
@@ -629,6 +639,7 @@ export function createLightningWebGL(canvas, opts = {}) {
       gl.enableVertexAttribArray(sparkLocs.aAlpha);
       gl.vertexAttribPointer(sparkLocs.aAlpha, 1, gl.FLOAT, false, stride, 12);
       gl.uniform2f(sparkLocs.uResolution, state.W, state.H);
+      gl.uniform3fv(sparkLocs.uSpark, A.spark);
       gl.drawArrays(gl.POINTS, 0, sparkCount);
     }
 
@@ -639,6 +650,7 @@ export function createLightningWebGL(canvas, opts = {}) {
     gl.vertexAttribPointer(groundLocs.aPos, 2, gl.FLOAT, false, 0, 0);
     gl.uniform2f(groundLocs.uResolution, state.W, state.H);
     gl.uniform1f(groundLocs.uFlash, state.flash);
+    gl.uniform3fv(groundLocs.uGround, A.ground); gl.uniform3fv(groundLocs.uSky, A.sky);
     {
       const N = Math.min(state.impacts.length, 16);
       for (let i = 0; i < N; i++) {

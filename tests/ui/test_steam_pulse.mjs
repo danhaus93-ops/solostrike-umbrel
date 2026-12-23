@@ -66,7 +66,9 @@ test('it takes everything the card asks of the cubes', () => {
   deck.multiplyZoom(1000); const close = deck.getZoom(); assert.ok(close >= 4 && close <= 60); deck.multiplyZoom(0.0001); assert.equal(deck.getZoom(), 0.7);
   deck.resetView(); assert.equal(deck.getZoom(), 1);
   const app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
-  assert.ok(app.includes('const meshRenderer = () => (isSteam() ? createCoilDeck : createConstellationCube);'));
+  assert.ok(app.includes('const meshRenderer = () => { const art = pulseArt(); return art ? art.deck : createConstellationCube; };'));
+  const pulse = fs.readFileSync(path.join(UI, 'src', 'components', 'looks', 'pulse.js'), 'utf8');
+  assert.ok(pulse.includes('const STEAM = { deck: createCoilDeck, painted: whenPainted,') && pulse.includes('export const pulseArt = () => (isSteam() ? STEAM :'), 'which in Steampunk are the coils');
   assert.equal((app.match(/createConstellationCube\(/g) || []).length, 0, 'the card and its simulator both ask for the theme\'s own');
   deck.destroy(); assert.equal(deck.isReady(), false);
 });
@@ -161,7 +163,7 @@ test('the airship is always in sight, inside the ring, and turns round in the ai
   const src = fs.readFileSync(path.join(UI, 'src', 'components', 'steam', 'OldGlobe.js'), 'utf8'), app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
   for (const f of ['ship', 'ship-cash']) { const b = fs.readFileSync(path.join(UI, 'public', 'steam', f + '.webp')); const x = b.indexOf('VP8X'); assert.ok(x > 0); assert.deepEqual([1 + b.readUIntLE(x + 12, 3), 1 + b.readUIntLE(x + 15, 3)], [224 * 8, 155 * 8], 'sixty-one sides, eight in a row'); }
   assert.ok(src.includes("const SHIP = { w: 224, h: 155, cols: 8, last: 60,"));
-  assert.equal((app.match(/drawAirship\(/g) || []).length, 1, 'drawn once, over everything: nothing hides it');
+  assert.equal((app.match(/\.ship\(/g) || []).length, 1, 'drawn once, over everything: nothing hides it');
 });
 
 test('the cubes of the other themes are not lost off the card either', () => {

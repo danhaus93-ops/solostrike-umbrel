@@ -23,6 +23,9 @@ import { HOLIDAYS_ID, holidayFor, loadHolidayPreview } from './holidays.js';
 
 export { HOLIDAYS_ID };
 
+// what LoneStrike Cash's lightning lights up: green clouds and ground, not Bitcoin's orange
+const CASH_AIR = { cloud: [0.09, 0.21, 0.16], pulse: [0.24, 0.92, 0.62], ground: [0.30, 1.0, 0.68], sky: [0.62, 1.0, 0.84], spark: [0.66, 1.0, 0.86] };
+
 export const THEMES = {
   classic: {
     id: 'classic',
@@ -666,6 +669,7 @@ export const THEMES = {
       core:  [1.0, 1.0, 0.95],
       glow:  [0.43, 0.91, 0.72],
       bloom: [0.06, 0.73, 0.51],
+      air: CASH_AIR,
     },
     nonce: {
       bg:    [0.02, 0.10, 0.08],
@@ -722,7 +726,7 @@ export const THEMES = {
     description: 'Aged green copper',
     css: { '--bg-void': '#050d0a', '--bg-deep': '#08140f', '--bg-surface': '#0c1c16', '--bg-raised': '#11261e', '--bg-elevated': '#173228', '--amber': '#5FD0A2', '--amber-hot': '#E3FFF2', '--amber-dim': '#2F7A5F', '--btc-orange': '#10B981', '--btc-orange-glow': 'rgba(16,185,129,0.45)', '--cyan': '#8FE3CB', '--red': '#FB7185', '--green': '#5FD0A2' },
     bg: { bgBase: [0.012, 0.035, 0.026], blockBase: [0.05, 0.15, 0.11], blockPulse: [0.18, 0.72, 0.48], blockBevel: [0.07, 0.20, 0.15], topRadial: [0.03, 0.10, 0.07] },
-    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46] },
+    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46], air: CASH_AIR },
     nonce: { bg: [0.012, 0.035, 0.026], dim: [0.05, 0.14, 0.10], mid: [0.30, 0.80, 0.60], dark: [0.10, 0.36, 0.26], light: [0.85, 1.0, 0.94] },
     ticker: { bg: 'rgba(8, 24, 18, 0.88)', head: [140, 240, 200], trail: [52, 140, 104], gold: [220, 255, 240] },
     constellation: { ownHalo: 'rgba(110,231,183,VAR)', peerCube: 'rgba(52,211,153,VAR)', peerHighlight: 'rgba(236,253,245,VAR)', connect: 'rgba(52,211,153,VAR)', connectHi: 'rgba(209,250,229,VAR)' },
@@ -734,10 +738,10 @@ export const THEMES = {
     label: 'Greenback',
     description: 'An engraved banknote',
     // how it shows itself in Settings → Themes: a scrap of the note, framed
-    tile: { frame: 'url(/note/frame.svg) 120 / 22px / 0 round', back: 'radial-gradient(ellipse 80% 90% at 40% 30%, rgba(250,253,243,.9), rgba(250,253,243,0) 75%), url(/note/paper.webp) 0 0 / 200px 200px, #d6e1cb', name: '#123a2b', swatches: ['#123a2b', '#2c6a4d', '#9cc4a5', '#eef4e5', '#a5341f'] },
+    tile: { frame: 'url(/note/frame.svg?v=18ff3bad) 120 / 22px / 0 round', back: 'radial-gradient(ellipse 80% 90% at 40% 30%, rgba(250,253,243,.9), rgba(250,253,243,0) 75%), url(/note/paper.webp?v=4a3e502c) 0 0 / 200px 200px, #d6e1cb', name: '#123a2b', swatches: ['#123a2b', '#2c6a4d', '#9cc4a5', '#eef4e5', '#a5341f'] },
     css: { '--bg-void': '#050d0a', '--bg-deep': '#08140f', '--bg-surface': '#0c1c16', '--bg-raised': '#11261e', '--bg-elevated': '#173228', '--amber': '#5FD0A2', '--amber-hot': '#E3FFF2', '--amber-dim': '#2F7A5F', '--btc-orange': '#10B981', '--btc-orange-glow': 'rgba(16,185,129,0.45)', '--cyan': '#8FE3CB', '--red': '#FB7185', '--green': '#5FD0A2' },
     bg: { bgBase: [0.012, 0.035, 0.026], blockBase: [0.05, 0.15, 0.11], blockPulse: [0.18, 0.72, 0.48], blockBevel: [0.07, 0.20, 0.15], topRadial: [0.03, 0.10, 0.07] },
-    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46] },
+    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46], air: CASH_AIR },
     nonce: { bg: [0.012, 0.035, 0.026], dim: [0.05, 0.14, 0.10], mid: [0.30, 0.80, 0.60], dark: [0.10, 0.36, 0.26], light: [0.85, 1.0, 0.94] },
     ticker: { bg: 'rgba(6, 28, 20, 0.94)', head: [236, 246, 228], trail: [150, 196, 168], gold: [255, 255, 255] },
     constellation: { ownHalo: 'rgba(110,231,183,VAR)', peerCube: 'rgba(52,211,153,VAR)', peerHighlight: 'rgba(236,253,245,VAR)', connect: 'rgba(52,211,153,VAR)', connectHi: 'rgba(209,250,229,VAR)' },
@@ -748,10 +752,10 @@ export const THEMES = {
     id: 'cash-vault',
     label: 'The Vault',
     description: 'Brushed steel and brass',
-    tile: { frame: 'url(/vault/frame.webp) 120 / 22px / 0 stretch', back: 'linear-gradient(90deg, rgba(4,8,6,.80), rgba(4,8,6,.30)), url(/vault/hall.webp) center 45% / cover', name: '#f3d690', swatches: ['#6fe3ab', '#17543a', '#dfe9e4', '#c79a4b', '#6d4a18'] },
+    tile: { frame: 'url(/vault/frame.webp?v=12510612) 120 / 22px / 0 stretch', back: 'linear-gradient(90deg, rgba(4,8,6,.80), rgba(4,8,6,.30)), url(/vault/hall.webp?v=01761fed) center 45% / cover', name: '#f3d690', swatches: ['#6fe3ab', '#17543a', '#dfe9e4', '#c79a4b', '#6d4a18'] },
     css: { '--bg-void': '#050d0a', '--bg-deep': '#08140f', '--bg-surface': '#0c1c16', '--bg-raised': '#11261e', '--bg-elevated': '#173228', '--amber': '#5FD0A2', '--amber-hot': '#E3FFF2', '--amber-dim': '#2F7A5F', '--btc-orange': '#10B981', '--btc-orange-glow': 'rgba(16,185,129,0.45)', '--cyan': '#8FE3CB', '--red': '#FB7185', '--green': '#5FD0A2' },
     bg: { bgBase: [0.012, 0.035, 0.026], blockBase: [0.05, 0.15, 0.11], blockPulse: [0.18, 0.72, 0.48], blockBevel: [0.07, 0.20, 0.15], topRadial: [0.03, 0.10, 0.07] },
-    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46] },
+    lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46], air: CASH_AIR },
     nonce: { bg: [0.012, 0.035, 0.026], dim: [0.05, 0.14, 0.10], mid: [0.30, 0.80, 0.60], dark: [0.10, 0.36, 0.26], light: [0.85, 1.0, 0.94] },
     ticker: { bg: 'rgba(6, 10, 8, 0.94)', head: [140, 255, 200], trail: [70, 170, 125], gold: [246, 220, 154] },
     constellation: { ownHalo: 'rgba(110,231,183,VAR)', peerCube: 'rgba(52,211,153,VAR)', peerHighlight: 'rgba(236,253,245,VAR)', connect: 'rgba(52,211,153,VAR)', connectHi: 'rgba(209,250,229,VAR)' },

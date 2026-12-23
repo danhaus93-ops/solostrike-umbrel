@@ -46,7 +46,7 @@ const HALL = {
   big() {
     const s = new Shape(); s.box(0, 0, 0, 1.16, 0.045, 1.06, STONE, 0.012); s.box(0, 0.045, 0, 1.07, 0.05, 0.97, DEEP, 0.012); s.box(0, 0.094, 0, 1.085, 0.014, 0.985, BRASS, 0.005); s.box(0, 0.104, 0, 1.035, 0.008, 0.935, DEEP, 0.003);
     // its two sides, of cast iron in green enamel, lined in brass
-    const arch = [...Array(17)].map((_, i) => { const t = Math.PI * (1 - i / 16), q = 2 / 2.6; return [0.37 * Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** q, 0.50 + 0.52 * Math.abs(Math.sin(t)) ** q]; }), P = [[-0.37, 0.105], ...arch, [0.37, 0.105], [0.26, 0.105], [0.235, 0.150], [0.16, 0.195], [0, 0.225], [-0.16, 0.195], [-0.235, 0.150], [-0.26, 0.105]], small = (k, dy) => P.map(([z, y]) => [z * k, 0.56 + (y - 0.56) * k + dy]);
+    const arch = [...Array(37)].map((_, i) => { const t = Math.PI * (1 - i / 36), q = 2 / 2.6; return [0.37 * Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** q, 0.50 + 0.52 * Math.abs(Math.sin(t)) ** q]; }), P = [[-0.37, 0.105], ...arch, [0.37, 0.105], [0.26, 0.105], [0.235, 0.150], [0.16, 0.195], [0, 0.225], [-0.16, 0.195], [-0.235, 0.150], [-0.26, 0.105]], small = (k, dy) => P.map(([z, y]) => [z * k, 0.56 + (y - 0.56) * k + dy]);
     for (const q of [1, -1]) { const a = q * 0.375, b = q * 0.445, o = q * 0.462; s.plate(Math.min(a, b), Math.max(a, b), P, GREEN, 0.016, GREEN); s.plate(Math.min(b, o), Math.max(b, o), small(0.84, 0), DEEP, 0.010, BRASS); for (const [z, y] of [[-0.31, 0.14], [0.31, 0.14], [-0.32, 0.5], [0.32, 0.5], [-0.17, 0.91], [0.17, 0.91]]) s.rod(Math.min(b, o) , Math.max(b, o) + (q > 0 ? 0.008 : 0), y, z, 0.017, GOLD, 10); }
     for (const [y, z] of [[0.93, 0.165], [0.93, -0.165], [0.17, 0.31], [0.17, -0.31]]) s.rod(-0.40, 0.40, y, z, 0.017, BRASS, 12);
     // the ink trough, lit from inside
@@ -60,8 +60,10 @@ const HALL = {
     // the reel of paper behind
     for (const q of [1, -1]) s.box(q * 0.40, 0.105, -0.44, 0.05, 0.32, 0.10, GREEN, 0.012); s.rod(-0.44, 0.44, 0.37, -0.44, 0.02, STEEL, 12); return s;
   },
-  reel() { const s = new Shape(); s.rod(-0.345, 0.345, 0, 0, 0.155, PAPER, 28, { cap: mat('#cfdcbf', 0, 0.8) }); for (const q of [1, -1]) for (let i = 0; i < 3; i++) s.with(turnX((i * TAU) / 3), () => s.box(q * 0.349, 0.03, 0, 0.012, 0.09, 0.03, BRASS, 0.004)); return s; },
-  web() { const s = new Shape(), P = [[-0.44, 0.525], [-0.36, 0.53], [-0.26, 0.545], [-0.14, NIP], [0.14, NIP], [0.24, 0.545], [0.32, 0.505], [0.375, 0.44], [0.405, 0.36], [0.425, 0.30]]; return s.web(P, 0.54, mat('#ffffff', 0, 0.75, 0, 1), 0.243); },
+  reel() { const s = new Shape(); s.rod(-0.345, 0.345, 0, 0, 0.155, PAPER, 28, { cap: mat('#cfdcbf', 0, 0.8) }); for (const q of [1, -1]) { const a = q * 0.340, b = q * 0.356; s.rod(Math.min(a, b), Math.max(a, b), 0, 0, 0.066, BRASS, 24, { e: 0.005 }); for (let i = 0; i < 3; i++) s.with(turnX((i * TAU) / 3), () => s.rod(Math.min(a, b) - (q < 0 ? 0.005 : 0), Math.max(a, b) + (q > 0 ? 0.005 : 0), 0.043, 0, 0.010, GOLD, 10)); } return s; },
+  // bare paper goes in at the back, notes come out at the front
+  bare() { return new Shape().web([[-0.44, 0.525], [-0.36, 0.53], [-0.26, 0.545], [-0.14, NIP], [0, NIP]], 0.54, PAPER, 0.243); },
+  web() { return new Shape().web([[0, NIP], [0.14, NIP], [0.24, 0.545], [0.32, 0.505], [0.375, 0.44], [0.405, 0.36], [0.425, 0.30]], 0.54, mat('#ffffff', 0, 0.75, 0, 1), 0.243); },
   drum() { return new Shape().rod(-0.365, 0.365, 0, 0, CYL, mat('#ffffff', 0.9, 0.3, 0, 1), 36, { cap: BRASS, wrap: 4 }); },
   roll() { return new Shape().rod(-0.365, 0.365, 0, 0, CYL, STEEL, 36, { cap: BRASS }).rod(-0.372, 0.372, 0, 0, 0.05, GOLD, 16); },
   ink() { return new Shape().rod(-0.36, 0.36, 0, 0, 0.046, mat('#0f8a57', 0, 0.08), 20, { cap: BRASS }); },
@@ -119,7 +121,7 @@ export function createWorks(ready) {
       F.flush(true);
       // yours
       const far = E.unit() * scale < 52 ? 2 : 0, O = { x: own.x, y: lift(own), z: own.z, scale: scale * BIG, turn: FRONT, painting: P.sheet }, lit = E.lit;
-      F.draw(S('big'), { ...O, glow: 0.45 + 0.55 * lit, lamp: [0.30, 1.35, 0.72] }); F.draw(S('reel'), { ...O, spin: -a * 0.5, move: [0, 0.37, -0.44] }); F.draw(S('web'), { ...O, painting: P.web, roll: -a * 0.7 });
+      F.draw(S('big'), { ...O, glow: 0.45 + 0.55 * lit, lamp: [0.30, 1.35, 0.72] }); F.draw(S('reel'), { ...O, spin: -a * 0.5, move: [0, 0.37, -0.44] }); F.draw(S('bare'), { ...O, two: true }); F.draw(S('web'), { ...O, painting: P.web, roll: -a * 0.7, two: true });
       F.draw(S('drum'), { ...O, move: [0, NIP + CYL + 0.002, 0], spin: (a), painting: P.plate }); F.draw(S('roll'), { ...O, move: [0, NIP - CYL - 0.002, 0], spin: (-a) }); for (const z of [0.072, -0.072]) F.draw(S('ink'), { ...O, move: [0, NIP + 2 * CYL + 0.032, z], spin: (-a * 3) });
       F.draw(S('fly'), { ...O, move: [-0.525, 0.53, 0], spin: (-a * 0.8) }); F.draw(S('gear'), { ...O, move: [0.492, NIP + CYL, 0], spin: (a) }); F.draw(S('gear'), { ...O, move: [0.492, NIP - CYL, 0], spin: (-a + TAU / 44) });
       for (const p of E.pools) {

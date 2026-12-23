@@ -4,7 +4,7 @@ import React from 'react';
 import { fmtNum } from '../cards/num.js';
 import { useBox } from '../cards/box.js';
 import { isNote, isVault } from './look.js';
-const N = '/note/', V = '/vault/', INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
+const INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
 
 const lastPart = (s) => { const t = String(s || '').replace(/ \(SV2\)$/, ''); return t.slice(t.lastIndexOf('.') + 1); };
 export function NoteBill({ block, at, style, blank = false }) {
@@ -14,21 +14,21 @@ export function NoteBill({ block, at, style, blank = false }) {
   return (
     <div className={`nb-bill${blank ? ' blank' : ''}`} style={style} role="img" aria-label={blank ? 'A blank note' : `Block ${fmtNum(h)}, ${pay} BCH, ${who}`}>
       <svg viewBox="0 -7 640 276" width="100%" style={{ display: 'block' }}>
-        <image href={`${N}wash.svg`} x="175" y="-14" width="290" height="290" opacity=".9"/>
-        <image href={`${N}wash.svg`} x="-90" y="-10" width="290" height="290" opacity=".55"/><image href={`${N}wash.svg`} x="440" y="-10" width="290" height="290" opacity=".55"/>
+        <image href="/note/wash.svg?v=ba25e9db" x="175" y="-14" width="290" height="290" opacity=".9"/>
+        <image href="/note/wash.svg?v=ba25e9db" x="-90" y="-10" width="290" height="290" opacity=".55"/><image href="/note/wash.svg?v=ba25e9db" x="440" y="-10" width="290" height="290" opacity=".55"/>
         <text {...T} x="321" y="25" fontFamily="Old Standard TT" fontWeight="700" fontSize="24" letterSpacing="5.6">LONESTRIKE CASH</text>
         <text {...T} x="320" y="40" fontFamily="Old Standard TT" fontSize="9.6" letterSpacing="2.6">MINED SOLO, ON MY OWN NODE</text>
         <text x="38" y="47" fontFamily="Courier Prime" fontWeight="700" fontSize="17.5" fill={RED}>{serial}</text><text x="600" y="247" textAnchor="end" fontFamily="Courier Prime" fontWeight="700" fontSize="17.5" fill={RED}>{serial}</text>
-        <image href={`${N}medal.svg`} x="-2" y="60" width="226" height="113"/>
+        <image href="/note/medal.svg?v=8623683f" x="-2" y="60" width="226" height="113"/>
         <text x="113.5" y="135" textAnchor="middle" fontFamily="Abril Fatface" fontSize="50" fill="#071d14" stroke="#071d14" strokeWidth="6" strokeLinejoin="round">{pay}</text>
         <text x="111" y="132.5" textAnchor="middle" fontFamily="Abril Fatface" fontSize="50" fill={PAPER} stroke={INK} strokeWidth="5" strokeLinejoin="round" paintOrder="stroke">{pay}</text>
         <rect x="27" y="168" width="168" height="19" rx="1.5" fill={PAPER} stroke={INK} strokeWidth="1.3"/><text {...T} x="111" y="181.4" fontFamily="Old Standard TT" fontWeight="700" fontSize="10.6" letterSpacing="2">BITCOIN CASH</text>
         <clipPath id="nbf"><ellipse cx="320" cy="128" rx="55.5" ry="67.5"/></clipPath>
-        <g clipPath="url(#nbf)"><rect x="262" y="58" width="116" height="140" fill="#c9d8bf"/>{Array.from({ length: 54 }, (_, i) => <rect key={i} x="262" y={58 + i * 2.6} width="116" height=".8" fill={INK} opacity=".5"/>)}<image href={`${N}miner.webp`} x="231" y="66" width="168" height="152.5"/></g>
-        <image href={`${N}oval.svg`} x="241" y="34.6" width="158" height="189.6"/>
-        <image href={`${N}seal.svg`} x="444" y="44" width="146" height="146" style={{ filter: 'sepia(1) saturate(6) hue-rotate(-32deg) brightness(.86)' }}/>
+        <g clipPath="url(#nbf)"><rect x="262" y="58" width="116" height="140" fill="#c9d8bf"/>{Array.from({ length: 54 }, (_, i) => <rect key={i} x="262" y={58 + i * 2.6} width="116" height=".8" fill={INK} opacity=".5"/>)}<image href="/note/miner.webp?v=ef9f486a" x="231" y="66" width="168" height="152.5"/></g>
+        <image href="/note/oval.svg?v=b418d14c" x="241" y="34.6" width="158" height="189.6"/>
+        <image href="/note/seal.svg?v=fbd64878" x="444" y="44" width="146" height="146" style={{ filter: 'sepia(1) saturate(6) hue-rotate(-32deg) brightness(.86)' }}/>
         {Array.from({ length: 40 }, (_, i) => { const t = i / 40 * 6.2832; return <circle key={i} cx={517 + 46.5 * Math.cos(t)} cy={117 + 46.5 * Math.sin(t)} r="3.5" fill={RED}/>; })}<circle cx="517" cy="117" r="46.5" fill={RED}/>
-        <circle cx="517" cy="117" r="42" fill="#e6eedd" stroke={RED} strokeWidth="1.6"/><image href={`${N}picks.webp`} x="477" y="82" width="80" height="70.3"/>
+        <circle cx="517" cy="117" r="42" fill="#e6eedd" stroke={RED} strokeWidth="1.6"/><image href="/note/picks.webp?v=42a29a22" x="477" y="82" width="80" height="70.3"/>
         <text {...T} x="320" y="247" fontFamily="Abril Fatface" fontSize="25" letterSpacing="1.4">{blank ? 'BLOCK ______' : `BLOCK ${fmtNum(h)}`}</text>
         <path d="M40 226H186M440 211H604" stroke={INK} strokeWidth="1"/>
         <text x="113" y="220.5" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="19" fill={INK}>{blank ? '' : who.slice(0, 14)}</text><text {...T} x="113" y="237" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">FOUND BY</text>
@@ -46,12 +46,12 @@ export function LookTrophy({ r, main = true, i = 0 }) {
 }
 // The Vault's: a deposit box, its drawer full of cash, or shut until the first block. It
 // stands on the case's steel shelf (--shelf in looks.css)
-const BOX = { drawer: 450 / 422, box: 423 / 409 };
+const BOX = { drawer: 450 / 422, box: 423 / 409 }, BOXES = { drawer: '/vault/drawer.webp?v=c856bc05', box: '/vault/box.webp?v=023ace66' };
 function Box({ k, main, lit }) {
-  return <img src={`${V}${k}.webp`} alt="" draggable={false} data-trophy={lit ? (main ? 'main' : '') : undefined} style={{ display: 'block', height: main ? `min(calc(100cqh - 60px), ${(76 / BOX[k]).toFixed(1)}cqw, ${k === 'box' ? 170 : 216}px)` : 'min(56cqh, 26cqw, 110px)', aspectRatio: String(BOX[k]), filter: `drop-shadow(0 5px 5px rgba(0,0,0,.85))${lit ? ' drop-shadow(0 0 16px rgba(80,240,170,.35))' : ''}` }}/>;
+  return <img src={BOXES[k]} alt="" draggable={false} data-trophy={lit ? (main ? 'main' : '') : undefined} style={{ display: 'block', height: main ? `min(calc(100cqh - 60px), ${(76 / BOX[k]).toFixed(1)}cqw, ${k === 'box' ? 170 : 216}px)` : 'min(56cqh, 26cqw, 110px)', aspectRatio: String(BOX[k]), filter: `drop-shadow(0 5px 5px rgba(0,0,0,.85))${lit ? ' drop-shadow(0 0 16px rgba(80,240,170,.35))' : ''}` }}/>;
 }
 // a picture in the room a card leaves
-const PIECE = { note: { stratum: ['mine.webp', 1.08], health: ['bank.webp', 1.42], near: ['anvil.webp', .7] }, vault: { stratum: ['keys.webp', .83], health: ['timelock.webp', 1.33], near: ['bell.webp', .58] } };
+const PIECE = { note: { stratum: ['/note/mine.webp?v=224f7b72', 1.08], health: ['/note/bank.webp?v=dc4a1a7b', 1.42], near: ['/note/anvil.webp?v=a76ff8e5', .7] }, vault: { stratum: ['/vault/keys.webp?v=d24810b3', .83], health: ['/vault/timelock.webp?v=77c0b98e', 1.33], near: ['/vault/bell.webp?v=a9180edb', .58] } };
 export function LookPiece({ k, h = 118, least = 56, style }) {
   // it takes the room that is left on the card, whole and never over anything, or stays away
   const [ref, W, H] = useBox(), set = isNote() ? PIECE.note : isVault() ? PIECE.vault : null, p = set && set[k];
@@ -59,7 +59,7 @@ export function LookPiece({ k, h = 118, least = 56, style }) {
   const t = Math.floor(Math.min(h, H - 2, W / p[1]));
   return (
     <div ref={ref} className="lk-room" style={style}>
-      {t >= least && <img src={(isNote() ? N : V) + p[0]} alt="" draggable={false} data-look-piece={k} style={{ height: t, width: t * p[1], filter: isVault() ? 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' : undefined }}/>}
+      {t >= least && <img src={p[0]} alt="" draggable={false} data-look-piece={k} style={{ height: t, width: t * p[1], filter: isVault() ? 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' : undefined }}/>}
     </div>
   );
 }

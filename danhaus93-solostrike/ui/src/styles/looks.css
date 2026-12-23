@@ -42,14 +42,14 @@
 :root[data-theme="cash-note"] body { background:none; }
 :root[data-theme="cash-note"] body::before, :root[data-theme="cash-note"] body::after { content:''; position:fixed; z-index:-1; border-radius:50%; background:center/100% 100% no-repeat; pointer-events:none; }
 :root[data-theme="cash-note"] { background:radial-gradient(120% 80% at 50% 20%, #17513b, #0b3023 55%, #061c14); }
-:root[data-theme="cash-note"] body::before { width:150vmin; height:150vmin; max-width:none !important; left:-52vmin; top:-20vmin; background-image:url(/note/rosette-a.svg); animation:lsTurn 420s linear infinite; }
-:root[data-theme="cash-note"] body::after { width:170vmin; height:170vmin; max-width:none !important; right:-80vmin; bottom:-50vmin; background-image:url(/note/rosette-b.svg); animation:lsTurn 560s linear infinite reverse; }
+:root[data-theme="cash-note"] body::before { width:150vmin; height:150vmin; max-width:none !important; left:-52vmin; top:-20vmin; background-image:url(/note/rosette-a.svg?v=ee5a94f5); animation:lsTurn 420s linear infinite; }
+:root[data-theme="cash-note"] body::after { width:170vmin; height:170vmin; max-width:none !important; right:-80vmin; bottom:-50vmin; background-image:url(/note/rosette-b.svg?v=b1c97a7d); animation:lsTurn 560s linear infinite reverse; }
 :root[data-theme="cash-note"] .ss-card-chrome, :root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols, :root[data-theme="cash-note"] .ls-pop {
   --text-1:#0f3022; --text-2:#33614b; --text-3:#5f8570; --amber:#164a35; --amber-hot:#0c2f21; --amber-dim:#2f6b4f; --amber-rgb:22,74,53; --cyan:#1c6249; --green:#1f6b46; --red:#a5341f; --gold:#8c5a12; --gold-rgb:140,90,18; --unit:#a5341f;
   --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#a5341f; --btc-orange:#1f6b46; --glow-a:none; --peer-in:#b0761a; --peer-out:#123f2d; --peer-hole:#eff4e6; --on-hot:#f3f8ec;
   color:var(--text-1);
-  border:13px solid transparent !important; border-image:url(/note/frame.svg) 120 / 40px / 0 round !important; border-radius:3px !important;
-  background:radial-gradient(ellipse 75% 46% at 42% 26%, rgba(250,253,243,.95), rgba(250,253,243,0) 72%), url(/note/paper.webp) 0 0 / 300px 300px, #d6e1cb !important; background-clip:border-box !important; background-origin:border-box !important;
+  border:13px solid transparent !important; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 40px / 0 round !important; border-radius:3px !important;
+  background:radial-gradient(ellipse 75% 46% at 42% 26%, rgba(250,253,243,.95), rgba(250,253,243,0) 72%), url(/note/paper.webp?v=4a3e502c) 0 0 / 300px 300px, #d6e1cb !important; background-clip:border-box !important; background-origin:border-box !important;
   box-shadow:0 14px 34px rgba(0,0,0,.55), 0 2px 0 #98ac90 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; text-shadow:none !important;
 }
 :root[data-theme="cash-note"] .ss-card-chrome { padding:.7rem .72rem 1.02rem !important; }   /* clear of the corners */
@@ -70,7 +70,7 @@
 
 /* the cards' own boxes: a second, darker ink, with lathe-work in it */
 :root[data-theme="cash-note"] .lc { --well:rgba(18,58,43,.07); --back1:#cfdcc6; --back2:#bccdb3; }
-:root[data-theme="cash-note"] .lc-box { border:1.4px solid #123a2b !important; border-radius:2px !important; outline:.6px solid #123a2b; outline-offset:-4px; background:url(/note/wash.svg) right -104px center / 208px 208px no-repeat, #edf3e5 !important; }
+:root[data-theme="cash-note"] .lc-box { border:1.4px solid #123a2b !important; border-radius:2px !important; outline:.6px solid #123a2b; outline-offset:-4px; background:url(/note/wash.svg?v=ba25e9db) right -104px center / 208px 208px no-repeat, #edf3e5 !important; }
 /* what must stay light on a dark ground, and dark on a light one */
 :root[data-theme="cash-note"] .lc-plate, :root[data-theme="cash-note"] .lc button[type=submit] { color:#eef5e6 !important; background:#123a2b !important; }
 :root[data-theme="cash-note"] .lc-case { border:1.4px solid #123a2b !important; outline:.6px solid #123a2b; outline-offset:-4px; border-radius:2px !important; background:repeating-linear-gradient(0deg, rgba(18,58,43,.10) 0 .8px, transparent .8px 3px), #dbe6d1 !important; box-shadow:none !important; }
@@ -96,13 +96,13 @@
 /* The Hunt takes all the room its card leaves (a swiped card has a height of its own) */
 :root[data-theme="cash-note"] .ss-carousel [data-hunt-view], :root[data-theme="cash-vault"] .ss-carousel [data-hunt-view] { max-height:none !important; }
 /* the printed note */
-.nb-bill { box-sizing:border-box; border:15px solid transparent; border-image:url(/note/frame.svg) 120 / 46px / 0 round; background:radial-gradient(ellipse 60% 80% at 50% 45%, #f6faee, rgba(246,250,238,0) 75%), url(/note/paper.webp) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; box-shadow:0 10px 24px rgba(0,0,0,.45); }
+.nb-bill { box-sizing:border-box; border:15px solid transparent; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 46px / 0 round; background:radial-gradient(ellipse 60% 80% at 50% 45%, #f6faee, rgba(246,250,238,0) 75%), url(/note/paper.webp?v=4a3e502c) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; box-shadow:0 10px 24px rgba(0,0,0,.45); }
 .lc-case .nb-bill { border-width:8px; border-image-width:25px; }
 .nb-bill.blank { filter:saturate(.55) opacity(.72); }
 .lscc.note { background:radial-gradient(110% 70% at 50% 40%, #1c6146, #0c3324 52%, #05180f) !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
 .lscc-ros { position:absolute; border-radius:50%; background:center/100% 100% no-repeat; pointer-events:none; }
-.lscc-ros.a { width:190vmin; height:190vmin; max-width:none !important; left:calc(50% - 95vmin); top:calc(43% - 95vmin); background-image:url(/note/rosette-a.svg); opacity:.55; animation:lsTurn 90s linear infinite; }
-.lscc-ros.b { width:130vmin; height:130vmin; max-width:none !important; left:calc(50% - 65vmin); top:calc(43% - 65vmin); background-image:url(/note/rosette-b.svg); opacity:.5; animation:lsTurn 70s linear infinite reverse; }
+.lscc-ros.a { width:190vmin; height:190vmin; max-width:none !important; left:calc(50% - 95vmin); top:calc(43% - 95vmin); background-image:url(/note/rosette-a.svg?v=ee5a94f5); opacity:.55; animation:lsTurn 90s linear infinite; }
+.lscc-ros.b { width:130vmin; height:130vmin; max-width:none !important; left:calc(50% - 65vmin); top:calc(43% - 65vmin); background-image:url(/note/rosette-b.svg?v=b1c97a7d); opacity:.5; animation:lsTurn 70s linear infinite reverse; }
 .lscc-print { position:absolute; left:50%; top:43%; width:min(94vw, 760px); z-index:3; transform:translate(-50%,120vh) rotate(16deg) scale(.7); }
 .lscc.struck .lscc-print { transform:translate(-50%,-50%) rotate(-4deg); transition:transform .75s cubic-bezier(.2,1.25,.35,1); }
 .lscc.note .lscc-bills { z-index:2 !important; }
@@ -112,17 +112,17 @@
 .lscc.look .lscc-meta { position:absolute; left:0; right:0; bottom:84px; margin:0 auto; width:max-content; max-width:calc(100vw - 28px); box-sizing:border-box; padding:14px 20px; }
 .lscc.note .lscc-kick { color:#b9dcc4; }
 .lscc.note .lscc-head { font-family:'Abril Fatface'; font-weight:400; background:linear-gradient(180deg,#ffffff,#d5e6cb 60%,#9cc4a5); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 2px 0 #05180f) drop-shadow(0 0 14px rgba(200,240,210,.35)); }
-.lscc.note .lscc-meta { color:#33614b; border:11px solid transparent; border-image:url(/note/frame.svg) 120 / 34px / 0 round; background:url(/note/paper.webp) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; }
+.lscc.note .lscc-meta { color:#33614b; border:11px solid transparent; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 34px / 0 round; background:url(/note/paper.webp?v=4a3e502c) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; }
 .lscc.note .lscc-meta b { color:#a5341f; } .lscc.note .lscc-meta .lscc-proto { color:#164a35; font-weight:700; }
 .lscc.vault { background:#040806 !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
 .lscc-hall { position:absolute; inset:0; overflow:hidden; }
-.lscc-hall i { position:absolute; left:50%; top:43%; width:max(100vw, 56.25vh); aspect-ratio:756/1344; max-width:none !important; background:url(/vault/hall.webp) center/100% 100%; transform-origin:47.2% 50.4%; margin-left:calc(max(100vw, 56.25vh) * -.472); margin-top:calc(max(100vw, 56.25vh) * -.896); animation:lsVaultIn 1.5s cubic-bezier(.5,0,.2,1) both; }
+.lscc-hall i { position:absolute; left:50%; top:43%; width:max(100vw, 56.25vh); aspect-ratio:756/1344; max-width:none !important; background:url(/vault/hall.webp?v=01761fed) center/100% 100%; transform-origin:47.2% 50.4%; margin-left:calc(max(100vw, 56.25vh) * -.472); margin-top:calc(max(100vw, 56.25vh) * -.896); animation:lsVaultIn 1.5s cubic-bezier(.5,0,.2,1) both; }
 @keyframes lsVaultIn { from { transform:scale(1.02); filter:brightness(.55) } to { transform:scale(2.15); filter:brightness(1.18) } }
 .lscc-hall::after { content:''; position:absolute; left:50%; top:43%; width:170vmax; height:170vmax; margin:-85vmax 0 0 -85vmax; background:radial-gradient(closest-side, rgba(214,255,226,.85), rgba(120,240,170,.34) 12%, rgba(60,200,130,.10) 30%, transparent 55%), repeating-conic-gradient(rgba(190,255,215,.13) 0 5deg, transparent 5deg 12deg); -webkit-mask:radial-gradient(closest-side, #000 20%, transparent 62%); mask:radial-gradient(closest-side, #000 20%, transparent 62%); opacity:0; }
 .lscc.vault.struck .lscc-hall::after { opacity:1; transition:opacity .35s; animation:lsTurn 80s linear infinite; }
 .lscc.vault .lscc-kick { color:#bfe9d1; text-shadow:0 1px 4px #000; }
 .lscc.vault .lscc-head { background:linear-gradient(180deg,#fff6d8 6%,#f0cd84 45%,#a97a30 55%,#f0cd84 94%); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 2px 0 #1c1204) drop-shadow(0 0 18px rgba(0,0,0,.8)); }
-.lscc.vault .lscc-meta { border:12px solid transparent; border-image:url(/vault/frame.webp) 120 / 36px / 0 stretch; background:linear-gradient(180deg, rgba(20,30,26,.72), rgba(8,13,11,.82)), url(/vault/plate.webp) center / 400px 300px; background-clip:border-box; background-origin:border-box; }
+.lscc.vault .lscc-meta { border:12px solid transparent; border-image:url(/vault/frame.webp?v=12510612) 120 / 36px / 0 stretch; background:linear-gradient(180deg, rgba(20,30,26,.72), rgba(8,13,11,.82)), url(/vault/plate.webp?v=edf86052) center / 400px 300px; background-clip:border-box; background-origin:border-box; }
 
 /* ── The Vault ─────────────────────────────────────────────────────────────────────── */
 :root[data-theme="cash-vault"] {
@@ -133,10 +133,10 @@
   --border:rgba(170,205,188,.20); --border-hot:rgba(230,189,106,.55); --chart1:#6fe3ab; --chart2:#e6bd6a; --glow-a:0 0 24px rgba(80,240,170,.25); --gold:#e6bd6a; --gold-rgb:230,189,106; --unit:#e6bd6a; --peer-in:#f0c063; --peer-out:#5ff0ac; --peer-hole:#0d1512;
 }
 :root[data-theme="cash-vault"] #ss-animated-bg { display:none; }
-:root[data-theme="cash-vault"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(3,7,5,.10), rgba(3,7,5,.34)), url(/vault/hall.webp) center 46% / cover no-repeat, #060a08; }
+:root[data-theme="cash-vault"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(3,7,5,.10), rgba(3,7,5,.34)), url(/vault/hall.webp?v=01761fed) center 46% / cover no-repeat, #060a08; }
 :root[data-theme="cash-vault"] .ss-card-chrome, :root[data-theme="cash-vault"] .ssdesk .panel, :root[data-theme="cash-vault"] .ssdesk .band.b-data, :root[data-theme="cash-vault"] .ssdesk .band.b-cols, :root[data-theme="cash-vault"] .ls-pop {
-  border:13px solid transparent !important; border-image:url(/vault/frame.webp) 120 / 40px / 0 stretch !important; border-radius:4px !important;
-  background:radial-gradient(ellipse 90% 46% at 50% 0%, rgba(120,240,180,.13), transparent 70%), linear-gradient(180deg, rgba(20,30,26,.62), rgba(8,13,11,.74)), url(/vault/plate.webp) center / 400px 300px !important; background-clip:border-box !important; background-origin:border-box !important;
+  border:13px solid transparent !important; border-image:url(/vault/frame.webp?v=12510612) 120 / 40px / 0 stretch !important; border-radius:4px !important;
+  background:radial-gradient(ellipse 90% 46% at 50% 0%, rgba(120,240,180,.13), transparent 70%), linear-gradient(180deg, rgba(20,30,26,.62), rgba(8,13,11,.74)), url(/vault/plate.webp?v=edf86052) center / 400px 300px !important; background-clip:border-box !important; background-origin:border-box !important;
   box-shadow:0 16px 36px rgba(0,0,0,.75) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
 }
 :root[data-theme="cash-vault"] .ss-card-chrome { padding:.7rem .72rem 1.02rem !important; }   /* clear of the corners */
@@ -155,9 +155,9 @@
 :root[data-theme="cash-vault"] .lc-block b { color:#241703 !important; } :root[data-theme="cash-vault"] .lc-block span { background:linear-gradient(180deg,#0e1613,#060a08); border:1px solid #c79a4b; border-radius:3px; padding:2px 6px; color:#f3f8f5 !important; }
 :root[data-theme="cash-vault"] .lc-box { border:1px solid rgba(199,154,75,.6) !important; border-radius:3px !important; background:linear-gradient(180deg, rgba(5,9,7,.75), rgba(16,25,21,.6)) !important; box-shadow:inset 0 2px 6px rgba(0,0,0,.7); }
 :root[data-theme="cash-vault"] .lc-case { border:3px solid transparent !important; border-image:linear-gradient(135deg,#f3d690,#8a6326 50%,#f3d690) 1 !important; border-radius:0 !important; background:radial-gradient(ellipse 70% 60% at 50% 30%, rgba(120,240,180,.20), transparent 70%), linear-gradient(180deg,#0b120f,#030504) !important; box-shadow:inset 0 0 26px #000 !important; }
-:root[data-theme="cash-vault"] .lc-plate { background:url(/vault/brass.webp) 0 0 / 100% 100% !important; color:#241703 !important; }
+:root[data-theme="cash-vault"] .lc-plate { background:url(/vault/brass.webp?v=e5e64337) 0 0 / 100% 100% !important; color:#241703 !important; }
 :root[data-theme="cash-vault"] .lc-case { --shelf:46px; }
-:root[data-theme="cash-vault"] .lc-case::after { content:''; position:absolute; left:0; right:0; bottom:0; height:var(--shelf); background:linear-gradient(180deg, rgba(255,255,255,.5) 0 1px, transparent 1px 5px, rgba(0,0,0,.5) 5px 6px, rgba(0,0,0,.1) 6px 60%, rgba(0,0,0,.45)), url(/vault/steel.webp) 0 0 / 100% 200%; box-shadow:0 -10px 16px rgba(0,0,0,.55); }
+:root[data-theme="cash-vault"] .lc-case::after { content:''; position:absolute; left:0; right:0; bottom:0; height:var(--shelf); background:linear-gradient(180deg, rgba(255,255,255,.5) 0 1px, transparent 1px 5px, rgba(0,0,0,.5) 5px 6px, rgba(0,0,0,.1) 6px 60%, rgba(0,0,0,.45)), url(/vault/steel.webp?v=0a3bd614) 0 0 / 100% 200%; box-shadow:0 -10px 16px rgba(0,0,0,.55); }
 :root[data-theme="cash-vault"] .lc-plate { position:relative; z-index:2; height:32px; margin:0 0 5px !important; padding:4px 16px !important; box-shadow:0 1px 2px rgba(0,0,0,.8), inset 0 0 0 1px rgba(60,38,8,.7) !important; }
 :root[data-theme="cash-vault"] .lc-plate::before, :root[data-theme="cash-vault"] .lc-plate::after { content:''; position:absolute; top:50%; width:4px; height:4px; margin-top:-2px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff2c8, #6d4a18 70%); }
 :root[data-theme="cash-vault"] .lc-plate::before { left:5px; } :root[data-theme="cash-vault"] .lc-plate::after { right:5px; }
@@ -166,8 +166,8 @@
    smaller frames, and what stands in a panel keeps clear of its corners; a card inside a panel has none of its own */
 :root[data-theme="cash-note"] .ssdesk, :root[data-theme="cash-vault"] .ssdesk { background:none; }
 :root[data-theme="cash-note"] .ssdesk .viewport::before, :root[data-theme="cash-vault"] .ssdesk .viewport::before { display:none; }
-:root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/note/frame.svg) 120 / 27px / 0 round !important; padding:9px 20px 13px; }
-:root[data-theme="cash-vault"] .ssdesk .panel, :root[data-theme="cash-vault"] .ssdesk .band.b-data, :root[data-theme="cash-vault"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/vault/frame.webp) 120 / 28px / 0 stretch !important; padding:9px 20px 13px; }
+:root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 27px / 0 round !important; padding:9px 20px 13px; }
+:root[data-theme="cash-vault"] .ssdesk .panel, :root[data-theme="cash-vault"] .ssdesk .band.b-data, :root[data-theme="cash-vault"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/vault/frame.webp?v=12510612) 120 / 28px / 0 stretch !important; padding:9px 20px 13px; }
 :root[data-theme="cash-note"] .ssdesk .panel .ss-card-chrome, :root[data-theme="cash-vault"] .ssdesk .panel .ss-card-chrome { border:0 !important; border-image:none !important; background:none !important; box-shadow:none !important; padding:0 !important; }
 :root[data-theme="cash-note"] .ssdesk .apphead { padding:5px 14px 6px; background:linear-gradient(180deg, #0d3526, #08241a); border-bottom:0; box-shadow:0 1px 0 #eef5e6, 0 4px 0 #123a2b, 0 5px 0 #a9d9b9, 0 10px 18px rgba(0,0,0,.4); }
 :root[data-theme="cash-vault"] .ssdesk .apphead { padding:5px 14px 6px; background:linear-gradient(180deg, rgba(20,29,25,.97), rgba(7,11,9,.97)); border-bottom:3px solid transparent; border-image:linear-gradient(180deg, #2a1c08, #f3d690 35%, #b98a3c 70%, #2a1c08) 1; }
@@ -178,10 +178,10 @@
 :root[data-theme="cash-vault"] .ssdesk .sv-hist i[data-kind="normal"] { background:linear-gradient(90deg, rgba(0,0,0,.34), transparent 26% 74%, rgba(0,0,0,.42)), linear-gradient(0deg, transparent 44%, rgba(226,204,164,.92) 44% 56%, transparent 56%) 0 100% / 100% 26px, repeating-linear-gradient(0deg, #2c5a40 0 1px, #86c394 1px 2.4px) !important; }
 :root[data-theme="cash-note"] .ssdesk .sp-bars i { background-image:repeating-linear-gradient(0deg, rgba(238,244,229,.5) 0 1px, transparent 1px 3px) !important; border-radius:0; }
 /* the hall is painted twice: standing for a phone, lying for a computer */
-@media (min-width:768px) and (min-aspect-ratio:1/1) { :root[data-theme="cash-vault"] body::before { background:linear-gradient(180deg, rgba(3,7,5,.10), rgba(3,7,5,.34)), url(/vault/hall-wide.webp) center 40% / cover no-repeat, #060a08; } }
+@media (min-width:768px) and (min-aspect-ratio:1/1) { :root[data-theme="cash-vault"] body::before { background:linear-gradient(180deg, rgba(3,7,5,.10), rgba(3,7,5,.34)), url(/vault/hall-wide.webp?v=dd6817ca) center 40% / cover no-repeat, #060a08; } }
 /* the loading screens */
 .lk-splash { position:fixed; inset:0; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; }
-.lk-splash.vault { background:linear-gradient(180deg, rgba(3,7,5,.5), rgba(3,7,5,.72)), url(/vault/hall.webp) center 46%/cover no-repeat, #060a08; }
+.lk-splash.vault { background:linear-gradient(180deg, rgba(3,7,5,.5), rgba(3,7,5,.72)), url(/vault/hall.webp?v=01761fed) center 46%/cover no-repeat, #060a08; }
 .lk-splash.note { background:radial-gradient(110% 70% at 50% 40%, #1c6146, #0c3324 52%, #05180f); }
 .lk-mid { position:relative; z-index:2; } .lk-splash.vault .lk-mid { width:min(62vw, 300px); aspect-ratio:1; border-radius:50%; box-shadow:0 0 70px 8px rgba(80,240,170,.30), 0 18px 40px rgba(0,0,0,.8); } .lk-splash.note .lk-mid { width:min(52vw, 230px); filter:drop-shadow(0 14px 26px rgba(0,0,0,.5)); }
 .lk-dial { width:100%; height:100%; display:block; animation:lkDial 5.2s cubic-bezier(.6,0,.3,1) infinite; }

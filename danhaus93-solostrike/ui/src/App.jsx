@@ -2929,7 +2929,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         <span>▸ {tt('Firepower')} — {tt('Live')}</span>
         {peak > 0 && <span style={{color:'var(--unit, var(--amber-dim, #b37a1a))', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
       </div>
-      {(isNote() || isVault()) && !compact ? <div style={{ margin: '4px 0 0.6rem', flexShrink: 0 }}>{React.createElement(isNote() ? NoteHero : VaultHero, { ...figure(current), level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
+      {(isNote() || isVault()) && !compact ? <div style={{ margin: '4px 0 0.6rem', flexShrink: 0 }}>{React.createElement(isNote() ? NoteHero : VaultHero, { ...figure(current), lang: strike?.lang, level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
       <div style={{ fontFamily:'var(--fd)', fontSize:numberSize, fontWeight:700, letterSpacing:'0.01em', lineHeight:1, marginBottom:numberMarginBottom, display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.4rem', fontVariantNumeric:'tabular-nums' }}>
         {/* rev62 premium pass — metallic gold gradient on hero hashrate
             number (the most-stared-at element in the app). Flat #F5A623
@@ -3388,7 +3388,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       canvas.height = Math.round(cssHeight * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       dimsRef.current = { w: cssWidth, h: cssHeight, dpr };
+      still.key = '';      // a canvas given its size is a blank one
     };
+    const still = { key: '', more: 0 }, STILL_AGAIN = 12;      // Performance Mode's one picture (drawStill)
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(container);
@@ -3590,6 +3592,52 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
     // ─── Pickaxe Strike Field ────────────────────────────────────────────
     // Pickaxe icons appear at random spots across a dark field. Each strike
     // leaves a fading impact crater glow. Rare gold strike with shockwave.
+    // rev61: 1.25× speed multiplier across the lifecycle. Spawn rate scaled
+    // up; per-strike maxLife scaled down — both compound so the swing AND
+    // the cadence feel ~25% snappier.
+    const SPEED_MULT = 1.25;
+    // one block and the pickaxe that comes down on it
+    const newStrike = (W, H, own, roomy, isGold) => {
+      // rev61: pre-bake polygon shard shapes at spawn (each strike gets
+      // 7-11 unique irregular polygons — like real rock fragments).
+      const numShards = 7 + Math.floor(Math.random() * 5);
+      const shards = [];
+      for (let k = 0; k < numShards; k++) {
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.2;
+        const speed = 30 + Math.random() * 55;
+        const sz = 1.2 + Math.random() * 1.8;
+        const numVerts = 3 + Math.floor(Math.random() * 3);
+        const verts = [];
+        for (let v = 0; v < numVerts; v++) {
+          const vAng = (v / numVerts) * Math.PI * 2 + (Math.random() - 0.5) * 0.7;
+          const vR = sz * (0.6 + Math.random() * 0.7);
+          verts.push({ x: Math.cos(vAng) * vR, y: Math.sin(vAng) * vR });
+        }
+        shards.push({
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - 18,
+          sz, verts,
+          rot: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 14,
+          shade: Math.random(),
+        });
+      }
+      // 3.9.23: what the look's pickaxe strikes (a present, an egg...), the big gold one too (3.9.35)
+      const what = huntStrike(isGold, getThemeById(shownThemeId())?.holiday?.decor, roomy);
+      const edge = own ? what.blockSize * 2.1 * roomy : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
+      return {
+        x: Math.max(22, edge) + Math.random() * Math.max(1, W - 2 * Math.max(22, edge)),
+        y: Math.max(18, edge) + Math.random() * Math.max(1, H - 2 * Math.max(18, edge)),
+        life: 0,
+        maxLife: (isGold ? 1.8 : 1.1) / SPEED_MULT,
+        gold: isGold,
+        tint: huntBlockTint(isGold),
+        ...what,
+        seed: Math.random(),
+        shards,                                      // rev61: pre-baked shard polygons
+      };
+    };
+
     const drawPickaxe = (dt, W, H) => {
       // v1.8.5-rev70e: clear instead of fill so the card surface shows
       // through. Was: fillStyle '#0e1218' + fillRect (cool tint specific to
@@ -3602,55 +3650,11 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       if (!pickaxeRef.current.strikes) pickaxeRef.current.strikes = [];
       const strikes = pickaxeRef.current.strikes;
 
-      // rev61: 1.25× speed multiplier across the lifecycle. Spawn rate scaled
-      // up; per-strike maxLife scaled down — both compound so the swing AND
-      // the cadence feel ~25% snappier.
-      const SPEED_MULT = 1.25;
       const spawnRate = (1.4 + Math.min(7, ths * 0.07)) * SPEED_MULT * (own ? 0.55 : 1);      // fewer, and larger
       const roomy = Math.min(1, Math.max(0.66, Math.min(W / 300, H / 220)));   // smaller on a small card
       const expected = spawnRate * dt;
       let toSpawn = Math.floor(expected) + (Math.random() < (expected - Math.floor(expected)) ? 1 : 0);
-      for (let i = 0; i < toSpawn; i++) {
-        const isGold = Math.random() < 0.05;
-        // rev61: pre-bake polygon shard shapes at spawn (each strike gets
-        // 7-11 unique irregular polygons — like real rock fragments).
-        const numShards = 7 + Math.floor(Math.random() * 5);
-        const shards = [];
-        for (let k = 0; k < numShards; k++) {
-          const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.2;
-          const speed = 30 + Math.random() * 55;
-          const sz = 1.2 + Math.random() * 1.8;
-          const numVerts = 3 + Math.floor(Math.random() * 3);
-          const verts = [];
-          for (let v = 0; v < numVerts; v++) {
-            const vAng = (v / numVerts) * Math.PI * 2 + (Math.random() - 0.5) * 0.7;
-            const vR = sz * (0.6 + Math.random() * 0.7);
-            verts.push({ x: Math.cos(vAng) * vR, y: Math.sin(vAng) * vR });
-          }
-          shards.push({
-            vx: Math.cos(ang) * speed,
-            vy: Math.sin(ang) * speed - 18,
-            sz, verts,
-            rot: Math.random() * Math.PI * 2,
-            spin: (Math.random() - 0.5) * 14,
-            shade: Math.random(),
-          });
-        }
-        // 3.9.23: what the look's pickaxe strikes (a present, an egg...), the big gold one too (3.9.35)
-        const what = huntStrike(isGold, getThemeById(shownThemeId())?.holiday?.decor, roomy);
-        const edge = own ? what.blockSize * 2.1 * roomy : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
-        strikes.push({
-          x: Math.max(22, edge) + Math.random() * Math.max(1, W - 2 * Math.max(22, edge)),
-          y: Math.max(18, edge) + Math.random() * Math.max(1, H - 2 * Math.max(18, edge)),
-          life: 0,
-          maxLife: (isGold ? 1.8 : 1.1) / SPEED_MULT,
-          gold: isGold,
-          tint: huntBlockTint(isGold),
-          ...what,
-          seed: Math.random(),
-          shards,                                      // rev61: pre-baked shard polygons
-        });
-      }
+      for (let i = 0; i < toSpawn; i++) strikes.push(newStrike(W, H, own, roomy, Math.random() < 0.05));
 
       for (let i = strikes.length - 1; i >= 0; i--) {
         const s = strikes[i];
@@ -3987,6 +3991,39 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       ctx.shadowBlur = 0;
     };
 
+    // Performance Mode: the theme's own picture, drawn once and then left alone (3.9.39). Until
+    // then one orange picture stood here in every theme, and the lightning or the nonce field
+    // went on running behind it. What needs the graphics card is drawn on a canvas of its own,
+    // copied, and let go again.
+    const drawStill = (a, W, H) => {
+      const ths = (hrRef.current || 0) / 1e12;
+      if (a === 'pickaxe') {
+        // one block just struck, in the middle, others before and after it: more of them where they are small. Drawn again for a while, for paintings come in late
+        if (still.more === STILL_AGAIN) {
+          const own = huntArt(), roomy = Math.min(1, Math.max(0.66, Math.min(W / 300, H / 220)));
+          const few = [[0.50, 0.54, 0.62], [0.17, 0.32, 0.36], [0.84, 0.34, 0.80], [0.20, 0.82, 0.71], [0.81, 0.80, 0.47]], more = [[0.36, 0.20, 0.66], [0.66, 0.17, 0.42], [0.36, 0.76, 0.44], [0.64, 0.82, 0.76], [0.30, 0.50, 0.82], [0.71, 0.52, 0.64], [0.07, 0.58, 0.66], [0.94, 0.58, 0.40]];
+          pickaxeRef.current.strikes = (own || isSteam() ? few : [...few, ...more]).map(([x, y, at]) => { const s = newStrike(W, H, own, roomy, false); s.x = W * x; s.y = H * y; s.life = s.maxLife * at; return s; });
+        }
+        ctx.clearRect(0, 0, W, H); drawPickaxe(0, W, H); return;
+      }
+      if (still.more !== STILL_AGAIN) return;
+      ctx.clearRect(0, 0, W, H);
+      if (a === 'ticker') { for (let i = 0; i < 70; i++) { ctx.clearRect(0, 0, W, H); drawTicker(0.1, W, H); } return; }
+      const cv = document.createElement('canvas'); cv.style.cssText = `position:absolute;left:-9999px;top:0;width:${W}px;height:${H}px`; container.appendChild(cv);
+      try {
+        const r = a === 'lightning' ? createLightningWebGL(cv, { scale: 'hunt', theme: _ssCurrentTheme() }) : createNonceFieldWebGL(cv, { mode: 'hunt', theme: _ssCurrentTheme() });
+        if (r && !r.failed) {
+          r.resize();
+          if (a === 'lightning') { for (const [x, type] of [[0.24], [0.52, 'gold'], [0.79]]) r.spawnBolt({ x: W * x, type }); r.step(0.05, ths, false); } else r.step(6.4, ths, {});
+          ctx.drawImage(cv, 0, 0, W, H); r.destroy();
+          const g = cv.getContext('webgl2') || cv.getContext('webgl'), off = g && g.getExtension('WEBGL_lose_context'); if (off) off.loseContext();
+          return;
+        }
+      } catch (_) { /* drawn without the graphics card, then */ } finally { cv.remove(); }
+      for (let i = 0; i < 14; i++) { ctx.clearRect(0, 0, W, H); if (a === 'lightning') drawLightning(0.03, W, H); else drawNonceField(0.05, W, H); }
+    };
+    let nap = 0; const later = () => { clearTimeout(nap); nap = setTimeout(() => { animRef.current = requestAnimationFrame(draw); }, 450); };
+
     const draw = (now) => {
       const dt = Math.min(0.1, (now - lastFrameRef.current) / 1000);
       lastFrameRef.current = now;
@@ -3995,7 +4032,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       // non-active slot) or page is hidden. Still schedule next frame so
       // animation resumes immediately on scroll-back / focus-return.
       if (!isVisibleRef.current || (typeof document !== 'undefined' && document.hidden)) {
-        animRef.current = requestAnimationFrame(draw);
+        if (perfModeRef.current) later(); else animRef.current = requestAnimationFrame(draw);
         return;
       }
       // Self-heal stale dims. v1.8.8-rev15: in vertical-scroll (non-carousel)
@@ -4009,12 +4046,21 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         resize();
       }
       const { w: W, h: H } = dimsRef.current;
+      const a = huntAnimRef.current;
+
+      // Performance Mode: draw it if this size or this animation is new, else look again in a while
+      if (perfModeRef.current) {
+        const key = `${a} ${Math.round(W)}x${Math.round(H)}`;
+        if (still.key !== key) { still.key = key; still.more = STILL_AGAIN; }
+        if (still.more > 0) { drawStill(a, W, H); still.more--; }
+        later();
+        return;
+      }
+      still.key = '';
 
       // v1.8.5-rev70e: clear to transparent so card shows through.
       // Each animation draws full coverage so no ghosting.
       ctx.clearRect(0, 0, W, H);
-
-      const a = huntAnimRef.current;
 
       // rev54: WebGL lightning path. Init lazily on first lightning frame.
       // If init fails, fall through to 2D drawLightning (keeps old behavior).
@@ -4069,16 +4115,6 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       // v1.8.5-rev70e: clear to transparent so card shows through.
       ctx.clearRect(0, 0, W, H);
 
-      // v1.11.41: Performance Mode short-circuit. Skip all draw work — the
-      // static <img> overlay in JSX covers the canvas surface. We still
-      // schedule the next frame (cheap when there's nothing to draw) so
-      // toggling Performance Mode off resumes animation instantly without
-      // remounting the component.
-      if (perfModeRef.current) {
-        animRef.current = requestAnimationFrame(draw);
-        return;
-      }
-
       // v1.11.x: 'sonar' was removed from Hunt animations. Any user with
       // 'sonar' previously selected migrates here to 'lightning' (closest
       // visual cousin — center-focused energy/strike). Persistent migration
@@ -4093,7 +4129,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
     animRef.current = requestAnimationFrame(draw);
 
     return () => {
-      cancelAnimationFrame(animRef.current);
+      cancelAnimationFrame(animRef.current); clearTimeout(nap);
       ro.disconnect();
       if (intersectionObserver) intersectionObserver.disconnect();
       // rev54: tear down WebGL on unmount
@@ -4146,8 +4182,8 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       // actual white spikes instead of fuzzy near-white smears.
       background: (huntAnim === 'lightning' && _ssCurrentThemeId() === 'paper') ? '#8FB1D1' : 'transparent', /* data-hunt-view */
     }}>
-      <canvas ref={canvasRef} style={{
-        display: huntAnim === 'lightning' ? 'none' : 'block',
+      <canvas ref={canvasRef} data-hunt-still={performanceMode ? '' : undefined} style={{
+        display: huntAnim === 'lightning' && !performanceMode ? 'none' : 'block',
         width: '100%', height: '100%',
       }}/>
       {/* rev54: dedicated WebGL canvas for lightning mode. Layered separately
@@ -4155,37 +4191,17 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           v1.11.51: container around this canvas gets a Paper-Light-only bg
           so WebGL additive blending has something to brighten against. */}
       <canvas ref={lightningGLCanvasRef} style={{
-        display: huntAnim === 'lightning' ? 'block' : 'none',
+        display: huntAnim === 'lightning' && !performanceMode ? 'block' : 'none',
         position: 'absolute', inset: 0,
         width: '100%', height: '100%',
       }}/>
       {/* rev55+: dedicated WebGL canvas for noncefield (Particle Stream).
           Same separation rationale as lightning above. */}
       <canvas ref={nonceFieldGLCanvasRef} style={{
-        display: huntAnim === 'noncefield' ? 'block' : 'none',
+        display: huntAnim === 'noncefield' && !performanceMode ? 'block' : 'none',
         position: 'absolute', inset: 0,
         width: '100%', height: '100%',
       }}/>
-      {/* v1.11.41: Performance Mode static frame — overlays all canvases
-          with a baked PNG matching the selected huntAnim. Loaded only when
-          performanceMode is on, so it costs nothing for default users. */}
-      {performanceMode && (
-        <img
-          src={`/static/hunt-${huntAnim === 'lightning' ? 'lightning'
-                              : huntAnim === 'pickaxe'   ? 'pickaxe'
-                              : huntAnim === 'ticker'    ? 'ticker'
-                              : 'noncefield'}.png`}
-          alt=""
-          draggable={false}
-          style={{
-            position: 'absolute', inset: 0,
-            width: '100%', height: '100%',
-            objectFit: 'cover',
-            pointerEvents: 'none',
-            zIndex: 1,
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -16643,7 +16659,7 @@ export default function App() {
   const onAliasesChange = (a) => { setAliases(a); saveAliases(a); };
   const onNotesChange = (n) => { setNotes(n); saveNotes(n); };
   const onMinimalModeChange = (v) => { setMinimalMode(v); saveMinimalMode(v); };
-  const onPerformanceModeChange = (v) => { setPerformanceMode(v); savePerformanceMode(v); }; // v1.11.41
+  const onPerformanceModeChange = (v) => { setPerformanceMode(v); savePerformanceMode(v); const bg = window.__ssAnimatedBg; if (bg && bg.setStill) bg.setStill(v); }; // v1.11.41; the background too (3.9.39)
   const onDesktopCardModeChange = (v) => { setDesktopCardMode(v); saveDesktopCardMode(v); }; // v1.12.x
   const onVisibleCardsChange = (list) => { setVisibleCards(list); saveVisibleCards(list); };
 

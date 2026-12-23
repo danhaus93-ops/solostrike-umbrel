@@ -37,7 +37,7 @@ function pictures(FILES) {
 const once = (make) => { let v = null; return () => v || (v = make()); };
 
 // ── The Vault ────────────────────────────────────────────────────────────────────────
-const VAULT = pictures({ cap: '/vault/capsule.webp', lamp: '/vault/lamp.webp', box: '/vault/box.webp', dial: '/vault/dial.webp', wheel: '/vault/wheel.webp', round: '/vault/round.webp' });
+const VAULT = pictures({ cap: '/vault/capsule.webp?v=33ea3b08', lamp: '/vault/lamp.webp?v=9ea982f5', box: '/vault/box.webp?v=023ace66', dial: '/vault/dial.webp?v=f11d54c8', wheel: '/vault/wheel.webp?v=783103e6', round: '/vault/round.webp?v=de0fa0f5' });
 const BRASS = [[0, '#241704'], [0.18, '#7d5a22'], [0.4, '#f3d690'], [0.58, '#b98a3c'], [0.82, '#6d4a18'], [1, '#1c1204']];
 const LIGHT = '190,255,206';
 
@@ -181,7 +181,7 @@ const BANK = {
 };
 
 // ── Greenback ────────────────────────────────────────────────────────────────────────
-const NOTE = pictures({ lantern: '/note/lantern.webp', glyph: '/cash-glyph.png' });
+const NOTE = pictures({ lantern: '/note/lantern.webp?v=329ae5ab', glyph: '/cash-glyph.png' });
 const INK = '18,58,43', DEEP = '#154a36', PAPER = '#eef4e5';
 
 // lathe-work on a canvas: k waves of n petals between the radii r0 and r1

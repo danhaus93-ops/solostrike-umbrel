@@ -93,7 +93,7 @@ void main() {
 const loaded = {};
 const pic = (src) => { if (!loaded[src]) { const im = new Image(); im.decoding = 'async'; im.src = src; loaded[src] = im; } const im = loaded[src]; return im.complete && im.naturalWidth > 0 ? im : null; };
 // its picture (w, h), and in it the middle and the radius of the opening of its ring
-const STAND = { note: { src: '/note/stand.webp', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, vault: { src: '/vault/stand.webp', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 } };
+const STAND = { note: { src: '/note/stand.webp?v=1b75c357', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 }, vault: { src: '/vault/stand.webp?v=641a4ecc', w: 724, h: 872, x: 362, y: 362, r: 318, out: 356 } };
 const placeIn = (S) => (W, H) => { const k = Math.min((W * 0.985) / S.w, (H * 0.985) / S.h), x = (W - S.w * k) / 2, y = (H - S.h * k) / 2; return { k, x, y, cx: x + S.x * k, cy: y + S.y * k, r: S.r * k * 0.975, inner: S.r * k, out: S.out * k }; };
 // until its picture is there: a ring on a foot
 function plainStand(c, P, S, dark, mid, light) {
@@ -143,7 +143,7 @@ const NOTE = {
   },
   // a balloon drifting past
   ship(c, P, t, seen = 1) {
-    const im = pic('/note/balloon.webp'); if (!im || seen <= 0) return;
+    const im = pic('/note/balloon.webp?v=fd96a6a5'); if (!im || seen <= 0) return;
     const S = cruise(t, 74, 0.9), z = 2.4 / (2.4 - S.z), h = P.r * 0.62 * z, w = (h * im.naturalWidth) / im.naturalHeight, x = P.cx + S.x * P.r, y = P.cy + (0.06 + 0.2 * S.z + S.bob * 0.02) * P.r;
     c.save(); c.globalAlpha = seen; c.translate(x, y); c.rotate(calm() ? 0 : Math.sin(t * 0.61) * 0.035); c.drawImage(im, -w / 2, -h / 2, w, h); c.restore();
   },
@@ -151,7 +151,7 @@ const NOTE = {
 
 // ── The Vault ────────────────────────────────────────────────────────────────────────
 const LIGHT = '190,255,206';
-const SHIP = { src: '/vault/ship.webp', w: 224, h: 120, cols: 8, last: 60, long: 205 };
+const SHIP = { src: '/vault/ship.webp?v=381d80e5', w: 224, h: 120, cols: 8, last: 60, long: 205 };
 const VAULT = {
   frag: METAL, dim: 'rgba(3,8,6,.66)', long: 1050, most: 3, say: '243,214,144',
   place: placeIn(STAND.vault),
@@ -175,7 +175,7 @@ const VAULT = {
     c.save(); c.globalAlpha = fade; c.lineCap = 'butt'; c.lineJoin = 'round';
     for (const [v, k] of [['rgba(2,10,6,.45)', 1.36], ['rgba(200,255,226,.62)', 1.12], ['rgba(14,40,29,.82)', 0.82], ['rgba(170,255,210,.18)', 0.82], ['rgba(255,255,255,.34)', 0.16]]) { trace(c, pts, 0, grown); c.strokeStyle = v; c.lineWidth = w * k; c.stroke(); }
     if (s > 0 && s < 1) {
-      const [x, y, r, on] = along(pts, s), im = pic('/vault/capsule.webp'), l = P.r * 0.13, h = l * 0.42;
+      const [x, y, r, on] = along(pts, s), im = pic('/vault/capsule.webp?v=33ea3b08'), l = P.r * 0.13, h = l * 0.42;
       c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { trace(c, pts, Math.max(0, s - 0.05 * (i + 1)), Math.max(0, s - 0.05 * i)); c.strokeStyle = `rgba(${LIGHT},${0.55 * (1 - i / 5)})`; c.lineWidth = w * (0.8 - i * 0.1); c.stroke(); }
       if (on) { glow(c, x, y, l * 0.9, LIGHT, 0.6); c.globalCompositeOperation = 'source-over'; c.save(); c.translate(x, y); c.rotate(r); if (im) { const hh = (l * im.naturalHeight) / im.naturalWidth; c.drawImage(im, -l / 2, -hh / 2, l, hh); } else { c.fillStyle = '#7fbf8e'; c.fillRect(-l * 0.36, -h * 0.4, l * 0.72, h * 0.8); c.fillStyle = '#e3b75f'; c.fillRect(-l / 2, -h / 2, l * 0.18, h); c.fillRect(l * 0.32, -h / 2, l * 0.18, h); } c.restore(); }
     }
@@ -193,7 +193,7 @@ const VAULT = {
   },
 };
 export const noteGlobe = NOTE, vaultGlobe = VAULT;
-export const wakeLookGlobe = (G) => [WORLD, ...(G === NOTE ? [STAND.note.src, '/note/balloon.webp', '/cash-glyph.png'] : [STAND.vault.src, SHIP.src, '/vault/capsule.webp'])].forEach(pic);
+export const wakeLookGlobe = (G) => [WORLD, ...(G === NOTE ? [STAND.note.src, '/note/balloon.webp?v=fd96a6a5', '/cash-glyph.png'] : [STAND.vault.src, SHIP.src, '/vault/capsule.webp?v=33ea3b08'])].forEach(pic);
 
 // The map for the sphere: the field of the coasts; until its picture is here, open sea
 export function worldSkin(renderer, then) {

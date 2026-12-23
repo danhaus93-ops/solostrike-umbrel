@@ -48,7 +48,10 @@ import { IS_CASH, APP_NAME } from './coin.js'
 ;(() => {
   if (typeof document === 'undefined') return;
   // the Steampunk theme has a painted hall instead (global.css), with its own machinery (hall.js)
-  if (/steam/.test(document.documentElement.getAttribute('data-theme') || '')) { mountHall(); return; }
+  const look = document.documentElement.getAttribute('data-theme') || '';
+  if (/steam/.test(look)) { mountHall(); return; }
+  // so have Greenback and The Vault, in LoneStrike Cash (looks.css): nothing to run behind it
+  if (/^cash-(note|vault)$/.test(look)) return;
   const bgCanvas = document.createElement('canvas');
   bgCanvas.id = 'ss-animated-bg';
   bgCanvas.setAttribute('aria-hidden', 'true');
@@ -56,7 +59,8 @@ import { IS_CASH, APP_NAME } from './coin.js'
   // v1.11.47: pass theme to bg renderer (handles Paper Light's blueprint branch)
   setTimeout(() => {
     const theme = getThemeById(window.__ssCurrentThemeId || 'classic');
-    const bgInstance = createAnimatedBackground(bgCanvas, { theme, hex: IS_CASH });
+    let still = false; try { still = localStorage.getItem('ss_performance_mode_v1') === 'true'; } catch (e) {}
+    const bgInstance = createAnimatedBackground(bgCanvas, { theme, hex: IS_CASH, still });      // one picture in Performance Mode
     // Expose bg instance so App.jsx can call setTheme() on theme switch.
     // For Paper Light <-> dark theme transitions the bg needs full rebuild
     // (one is WebGL, the other is canvas 2D); App.jsx handles that via a
