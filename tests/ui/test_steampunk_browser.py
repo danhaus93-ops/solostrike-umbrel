@@ -4,7 +4,8 @@
   - it is only there for those who pick it: any other look asks for none of its pictures
   - behind the cards the machinery turns, more or less of it as Card Frost is set; in Performance
     Mode it stands
-  - the hashrate is on its bulbs, a figure each, and the furnace burns at the end of their bench
+  - the hashrate is on its bulbs, a figure each, and the furnace burns at the end of their bench;
+    its decimal point is a lamp of its own, at the foot of the figures and as bright as they are
   - the engine on the node's card runs while the node answers, its lamps say how the node is,
     and it stands when the node is gone; in Performance Mode it stands and keeps its lamps.
     Its steam rises in front of the rows above it, and is not in the way of a finger
@@ -305,6 +306,24 @@ def main():
             inside = fire.evaluate("(c) => { const k = c.querySelector('.ss-card-chrome').getBoundingClientRect(), r = c.querySelector('.ls-read').getBoundingClientRect(); return [r.left - k.left, k.right - r.right, r.height]; }")
             check('  all of it on the card', inside[0] > 8 and inside[1] > 8 and inside[2] > 90, inside)
             app.shot('hall')
+            app.close()
+        # "I think the decimal point needs to be more obvious" (Gavin, Dec 23)
+        for coin, now_, figures, before in (('bch', 6.51e12, '651', 1), ('btc', 24.4e12, '244', 2)):
+            app = App(coin, hashrate={'current': now_, 'peak': now_ * 1.06, 'history': [], 'averages': {}})
+            read = app.card('Firepower').locator('.ls-read')
+            m = read.evaluate("""(e) => { const b = (k) => { const r = k.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, d = [...e.querySelectorAll('[data-bulb]')].map((g) => b(g.querySelector('.ls-flick path:last-child'))), p = e.querySelector('[data-point]');
+              return { figures: [...e.querySelectorAll('[data-bulb]')].map((g) => g.dataset.bulb).join(''), d, p: p && b([...p.querySelectorAll('circle')].pop()), n: e.querySelectorAll('[data-point]').length }; }""")
+            top, foot = m['d'][0][1], m['d'][0][3]
+            p_ = m['p'] or [0, 0, 0, 0]
+            x, y, wide = (p_[0] + p_[2]) / 2, (p_[1] + p_[3]) / 2, p_[2] - p_[0]
+            check(f'the decimal point has a lamp of its own, between the right bulbs ({coin})', m['figures'] == figures and m['n'] == 1 and m['d'][before - 1][2] < p_[0] and p_[2] < m['d'][before][0] and wide > .3 * (foot - top), m)
+            check('  at the foot of the figures', top + .7 * (foot - top) < y < foot + 1, (top, y, foot))
+            page = app.look(app.page.locator('body'))
+            at = lambda X, Y: [int(v) for v in page[int(Y * 2) - 2:int(Y * 2) + 2, int(X * 2) - 2:int(X * 2) + 2].reshape(-1, 3).mean(axis=0)]
+            check('  as bright as they are', min(at(x, y)) > 190, at(x, y))
+            if coin == 'bch':            # the glow round a 1: a line without a width had none
+                one = m['d'][2]
+                check('  and a 1 glows like the others', at(one[2] - 5, (top + foot) / 2)[1] > 95, at(one[2] - 5, (top + foot) / 2))
             app.close()
         seen = {}
         for frost in (0, 40, 100):

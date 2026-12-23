@@ -10,7 +10,7 @@ import Furnace from './Furnace.jsx';
 
 const WIRE = {   // each figure as one bent wire, on 20 x 34
   0: 'M10 3C4.8 3 3.6 10 3.6 17S4.8 31 10 31S16.4 24 16.4 17S15.2 3 10 3Z',
-  1: 'M10 3V31',
+  1: 'M5.8 8.6L11 3V31',
   2: 'M4 9.4C4.4 5 7 3 10 3C13.6 3 16 5.6 16 9.6C16 15.5 7.6 21 4 31H16.6',
   3: 'M4.4 3H15.6L9.4 13.4C14 13.4 16.6 17 16.6 22C16.6 28 13.4 31 10 31C6.6 31 4.2 29 3.6 25',
   4: 'M13.2 31V3L3.4 22.6H17.2',
@@ -27,7 +27,7 @@ const BRASS = IS_CASH ? ['#9fe3c6', '#4a957a', '#06160f'] : ['#f0c07c', '#a87239
 const LEAD = IS_CASH ? ['#2d6b57', '#8fd8b8'] : ['#8c4a22', '#e0a066'];
 const INK = IS_CASH ? '#04211a' : '#2b1a08', EDGE = '#130b05';
 // all sizes below are for a bench 306 wide and 121 high, bulbs and all
-const HIGH = 121, TOP = 92, FIRE = 113, BW = 50.3, BH = 96.1, STEP = 48.4, DOT = 11;
+const HIGH = 121, TOP = 92, FIRE = 113, BW = 50.3, BH = 96.1, STEP = 48.4, DOT = 17;
 
 // how wide it may be, and how high the card is that it is on
 function useRoom() {
@@ -46,6 +46,25 @@ const Lead = ({ d }) => (
   </g>
 );
 
+// "I think the decimal point needs to be more obvious" (Gavin, Dec 23): it was a spark on the
+// lead. Now it is a round lamp of its own, on a post between the bulbs, its light where a
+// point stands: at the foot of the figures, as bright as they are. X: the middle of its post
+const POINT = 44.6;
+const Point = ({ X, id, late }) => (
+  <g data-point="">
+    <path d={`M${X - 5.6} 93C${X - 5.2} 89.4 ${X - 2.6} 88.8 ${X - 2} 86.4H${X + 2}C${X + 2.6} 88.8 ${X + 5.2} 89.4 ${X + 5.6} 93Z`} fill={`url(#${id}p)`} stroke={EDGE} strokeWidth=".6"/>
+    <rect x={X - 1.75} y="54" width="3.5" height="33" fill={`url(#${id}p)`} stroke={EDGE} strokeWidth=".5"/>
+    <rect x={X - 3} y="72.6" width="6" height="4.8" rx="1" fill={`url(#${id}p)`} stroke={EDGE} strokeWidth=".5"/>
+    <path d={`M${X - 5.2} 49.6H${X + 5.2}L${X + 3.4} 55.6H${X - 3.4}Z`} fill={`url(#${id}p)`} stroke={EDGE} strokeWidth=".6"/>
+    <g className="ls-flick" style={late}>
+      <circle cx={X} cy={POINT} r="17" fill={`url(#${id}h)`}/>
+      <circle cx={X} cy={POINT} r="7.4" fill={LIT[0]} opacity=".9" filter={`url(#${id}f)`}/>
+      <circle cx={X} cy={POINT} r="6.5" fill={`url(#${id}g)`}/>
+    </g>
+    <circle cx={X} cy={POINT} r="6.6" fill="none" stroke={LIT[2]} strokeOpacity=".35" strokeWidth=".6"/>
+  </g>
+);
+
 function Bulbs({ chars, id, end }) {
   let x = 1; const at = chars.map((c) => { const p = x; x += c === '.' ? DOT : STEP; return p; });
   const on = chars.map((c, i) => [c, at[i]]).filter(([c]) => c !== '.'), last = on.length ? on[on.length - 1][1] + 42.9 : 0;
@@ -60,8 +79,8 @@ function Bulbs({ chars, id, end }) {
             <path d={`M${X + 20} 64L${X + 17.6} 52.6M${X + 30.2} 64L${X + 32.6} 52.6M${X + 25.1} 64V57.5`} stroke="#d9a878" strokeWidth=".8" opacity=".6" fill="none"/>
             <g className="ls-flick" style={late}>
               <g transform={`translate(${X + 14.2} 15) scale(1.09)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-                <path d={WIRE[c]} stroke={LIT[0]} strokeWidth="7.5" opacity=".9" filter={`url(#${id}f)`}/>
-                <path d={WIRE[c]} stroke={LIT[1]} strokeWidth="3.4" filter={`url(#${id}s)`}/>
+                <path d={WIRE[c]} stroke={LIT[0]} strokeWidth="7.5" opacity=".9" filter={`url(#${id}d)`}/>
+                <path d={WIRE[c]} stroke={LIT[1]} strokeWidth="3.4" filter={`url(#${id}e)`}/>
                 <path d={WIRE[c]} stroke={LIT[2]} strokeWidth="1.45"/>
               </g>
             </g>
@@ -69,11 +88,12 @@ function Bulbs({ chars, id, end }) {
           </g>
         );
       })}
-      {on.slice(1).map(([, X], i) => { const p = on[i][1] + 42.9, q = X + 7.4, y = 85 + (q - p) * .12; return <Lead key={i} d={`M${p} 75C${p + 2} ${y} ${q - 2} ${y} ${q} 75`}/>; })}
+      {on.slice(1).map(([, X], i) => {
+        const p = on[i][1] + 42.9, q = X + 7.4, y = 85 + (q - p) * .12, m = (p + q) / 2;
+        return q - p < 14 ? <Lead key={i} d={`M${p} 75C${p + 2} ${y} ${q - 2} ${y} ${q} 75`}/> : <Lead key={i} d={`M${p} 75C${p + 2} 83 ${m - 5} 83 ${m} 75C${m + 5} 83 ${q - 2} 83 ${q} 75`}/>;      // by way of the point's post
+      })}
       {on.length > 0 && <Lead d={`M${last} 75C${last + 15} 92 ${end - 18} 88 ${end} 70`}/>}
-      {chars.map((c, i) => c === '.' && (
-        <g key={i} transform={`translate(${at[i] + 6.5} 84)`}><circle r="7" fill={LIT[0]} opacity=".55" filter={`url(#${id}f)`}/><circle r="3.1" fill={LIT[1]}/><circle r="1.7" fill={LIT[2]}/></g>
-      ))}
+      {chars.map((c, i) => c === '.' && <Point key={i} X={at[i] + (DOT + 42.9 + 7.4 - STEP) / 2} id={id} late={{ animationDelay: '-3.1s' }}/>)}
     </>
   );
 }
@@ -110,9 +130,14 @@ export default function Readout({ text, unit, level = 1, note = '', noteColor, w
           </div>
           <svg aria-hidden="true" {...view}>
             <defs>
+              <linearGradient id={`${id}p`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor={BRASS[2]}/><stop offset=".3" stopColor={BRASS[0]}/><stop offset=".6" stopColor={BRASS[1]}/><stop offset="1" stopColor={BRASS[2]}/></linearGradient>
+              <radialGradient id={`${id}g`}><stop offset="0" stopColor="#fff"/><stop offset=".52" stopColor={LIT[2]}/><stop offset=".8" stopColor={LIT[1]}/><stop offset="1" stopColor={LIT[0]}/></radialGradient>
               <radialGradient id={`${id}h`}><stop offset="0" stopColor={LIT[1]} stopOpacity=".55"/><stop offset=".5" stopColor={LIT[0]} stopOpacity=".22"/><stop offset="1" stopColor={LIT[0]} stopOpacity="0"/></radialGradient>
               <filter id={`${id}f`} x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="3.1"/></filter>
               <filter id={`${id}s`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".9"/></filter>
+              {/* the figures' own: a room as wide for each, or a 1, a line without a width, has no glow at all */}
+              <filter id={`${id}d`} filterUnits="userSpaceOnUse" x="-10" y="-11" width="40" height="56"><feGaussianBlur stdDeviation="3.1"/></filter>
+              <filter id={`${id}e`} filterUnits="userSpaceOnUse" x="-4" y="-5" width="28" height="44"><feGaussianBlur stdDeviation=".9"/></filter>
             </defs>
             <Bulbs chars={chars} id={id} end={L - FIRE + 3}/>
             <image href={ART.plate} x="17" y={TOP + 7.6} width="66" height="17.4" preserveAspectRatio="none"/>
