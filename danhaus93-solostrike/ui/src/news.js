@@ -12,6 +12,7 @@
 //          for every install. The API says which (LS_STORE, /api/ports).
 //   until  optional 'YYYY-MM-DD', its last day: nothing old for a new install (3.9.33)
 //   title, lines   what it says; lines are paragraphs
+//   picture optional { src, alt }: a wide picture over the title (3.9.36), 2 to 1
 //   link   optional { label, href }
 //   action optional { kind, label }: a button that does something here.
 //          'join-pulse' turns on Pulse broadcasting, as Settings -> Pulse does,
@@ -53,6 +54,32 @@ export const NEWS = [
     lines: [
       'This LoneStrike Cash Dev comes from the LoneStrike Labs app store, its test channel: each new version arrives there first, before Umbrel reviews it for its App Store.',
       "Happy testing? Nothing to do. Want the reviewed version too? Install LoneStrike Cash from the Umbrel App Store: it runs next to this one, and umbrelOS offers it this store's Bitcoin Cash Node (29.1.49 or newer), so nothing downloads the chain again. To bring your history over, save it first in Settings → Main → Backup & Migrate.",
+    ],
+  },
+  // 3.9.36: a first look at what's being made. The update that brings Steampunk
+  // takes these two out and says it is here
+  {
+    id: 'themes-soon-btc-2026-12',
+    coin: 'btc',
+    until: '2027-02-28',
+    tag: 'Coming soon',
+    title: 'New themes are on the way',
+    picture: { src: '/news/steampunk.webp?v=7e3628e1', alt: 'Steampunk: the machine hall that opens when you find a block' },
+    lines: [
+      'New looks for the whole app are in the works. The first is Steampunk: a furnace that burns as hot as your hashrate, a steam engine that runs on your node, gauges with real needles, and this machine hall for the day you find a block.',
+      'It arrives in one of the next updates, in Settings → Themes. More themes come after it, and every look you have now stays.',
+    ],
+  },
+  {
+    id: 'themes-soon-bch-2026-12',
+    coin: 'bch',
+    until: '2027-02-28',
+    tag: 'Coming soon',
+    title: 'New themes are on the way',
+    picture: { src: '/news/steampunk-cash.webp?v=c4c69a08', alt: 'Steampunk: the machine hall that opens when you find a block' },
+    lines: [
+      'New looks for the whole app are in the works. The first is Steampunk, all in green copper: a steam engine that runs on your node, gauges with real needles, and this machine hall for the day you find a block, with the banknotes blowing out of its pipes.',
+      'It arrives in one of the next updates. More themes come after it, and the look you have now stays.',
     ],
   },
   // 3.9.28: Pulse past 10 PH/s (network-stats.js, censusHashrate). For every
