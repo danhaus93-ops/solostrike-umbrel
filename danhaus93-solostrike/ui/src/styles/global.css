@@ -1492,6 +1492,8 @@ body.ss-in-iframe .ss-app-header {
   box-shadow:0 12px 30px rgba(0,0,0,.7), inset 0 0 34px rgba(0,0,0,.65) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
 }
 :root[data-theme*="steam"] .ss-card-chrome { padding:.9rem .85rem !important; }
+/* no second machine behind the furnace, the engine or the gauge */
+:root[data-theme*="steam"] .ss-card-chrome:has(.ls-bay, [data-closest-strike]) { --steam-gears:none; }
 :root[data-theme*="steam"] .ss-card-chrome::before { display:none; }
 @media (min-width:768px) { :root[data-theme*="steam"] body::before { background-position:center 3%; } }
 :root[data-theme*="steam"] .ssdesk .fp-top { align-items:flex-end; justify-content:flex-start; gap:8px; }
