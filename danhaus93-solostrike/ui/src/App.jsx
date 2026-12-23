@@ -325,6 +325,10 @@ const SS_SOLID_CARDS_KEY = 'ss_solid_cards';
 function applyCardFrost(frost, solid) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  // 3.9.39: LoneStrike Cash's own looks have painted cards; past 40 the hall shows through (looks.css)
+  const seen = solid ? 1 : Math.min(1, (100 - Math.max(0, Math.min(100, Number(frost)))) / 60);
+  root.style.setProperty('--look-fill', seen.toFixed(3));
+  root.toggleAttribute('data-see-through', seen < 1);
   // v1.11.67: solid override — force fully opaque cards (no blur) on both
   // mobile and desktop, regardless of the frost slider value.
   if (solid) {

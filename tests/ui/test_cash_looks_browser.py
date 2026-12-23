@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""LoneStrike Cash's own looks (3.9.39), Greenback and The Vault, in a browser, on the built UI:
+"""LoneStrike Cash's own looks (3.9.39), Greenback, The Vault, High Roller and Jade Temple, in a
+browser, on the built UI:
 
-  - they are Cash's alone: LoneStrike has neither, and no other look asks for one of their pictures
+  - they are Cash's alone: LoneStrike has none of them, and no other look asks for one of their pictures
   - the hashrate always has two numbers after the point, on a phone and on a computer
     ("But what if the hash power is 100.11?", Gavin, Dec 23)
   - no picture, corner or word lies over other words: small phones and large, in several languages
@@ -9,7 +10,7 @@
   - Pulse: the deck and the globe are drawn, a tap on your own finds it, a share moves; in
     Performance Mode the look's own map stands there
   - the Hunt in Performance Mode: its picture in the look's own art, and nothing drawn behind it
-  - a found block: a note with its number, or the open vault, and bills
+  - a found block: a note with its number, the open vault, the jackpot or the treasure, and bills
   - the loading screen, in the app's language
   - every picture asked for is there, under an address that changes with it; without any, nothing breaks
 
@@ -37,8 +38,10 @@ import test_cards_browser as T  # noqa: E402  (the state every card can be drawn
 HOST = 'looks.lonestrike.test'
 # folder of its pictures; how far a corner of its frame reaches (centre in from the corner, radius)
 LOOKS = {'greenback': {'css': 'cash-note', 'dir': 'note', 'corner': (15.5, 15.5), 'map': 'pulse-map-cash-note.png'},
-         'vault': {'css': 'cash-vault', 'dir': 'vault', 'corner': (0, 33.5), 'map': 'pulse-map-cash-vault.png'}}
-ART = re.compile(r'/(note|vault)/([a-z0-9-]+\.(?:webp|svg|png))(\?v=[0-9a-f]{8})?$')
+         'vault': {'css': 'cash-vault', 'dir': 'vault', 'corner': (0, 33.5), 'map': 'pulse-map-cash-vault.png'},
+         'roll': {'css': 'cash-roll', 'dir': 'roll', 'corner': (0, 31), 'map': 'pulse-map-cash-roll.png'},
+         'jade': {'css': 'cash-jade', 'dir': 'jade', 'corner': (0, 29), 'map': 'pulse-map-cash-jade.png'}}
+ART = re.compile(r'/(note|vault|roll|jade)/([a-z0-9-]+\.(?:webp|svg|png))(\?v=[0-9a-f]{8})?$')
 # The Vault's strongroom belongs to the rental card, which any look of Cash can show
 DOOR = {'arm.webp', 'bolt.webp', 'cash.webp', 'inside.webp', 'leaf.webp', 'pin.webp', 'wall.webp', 'wheel.webp'}
 failures = []
@@ -89,6 +92,7 @@ def main():
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
     ap.add_argument('--chrome', default='/usr/bin/google-chrome')
     ap.add_argument('--shots', default='', help='a folder for pictures of what it saw')
+    ap.add_argument('--looks', default=','.join(LOOKS), help='only these')
     args = ap.parse_args()
     if args.shots:
         os.makedirs(args.shots, exist_ok=True)
@@ -124,7 +128,7 @@ def main():
                 self.ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
                 self.ctx.route('https://**', lambda r: r.abort())
                 if not pictures:
-                    self.ctx.route(re.compile(r'/(note|vault)/[a-z0-9-]+\.(webp|svg|png)'), lambda r: r.abort())
+                    self.ctx.route(re.compile(r'/(note|vault|roll|jade)/[a-z0-9-]+\.(webp|svg|png)'), lambda r: r.abort())
                 answers = {'/api/config': {'payoutAddress': self.st['payoutAddress'], 'ok': True}, '/api/health/detailed': T.HEALTH,
                            '/api/ports': {'main': '3335', 'sv2': '33335', 'sv2Pubkey': '9bZBweHhn6px2Quf1hADVUTrWxX65vtRBweWHP66kfkKGFTQRHs', 'platform': 'umbrel', 'coin': coin},
                            '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}}
@@ -182,17 +186,17 @@ def main():
                 self.ctx.close()
 
         print('--- they are Cash\'s alone', flush=True)
-        for coin, theme in (('btc', 'greenback'), ('btc', 'vault'), ('bch', 'x'), ('bch', 'steampunk')):
+        for coin, theme in [('btc', t) for t in LOOKS] + [('bch', 'x'), ('bch', 'steampunk')]:
             app = App(theme, coin)
             css = app.page.evaluate("document.documentElement.getAttribute('data-theme') || ''")
             own = {k for k in app.asked if k.split('/')[1] not in DOOR}
-            check(f'{coin}, "{theme}" saved: not one of them, and none of their pictures', css not in ('cash-note', 'cash-vault') and not own, (css, sorted(own)[:6]))
+            check(f'{coin}, "{theme}" saved: not one of them, and none of their pictures', css not in [L['css'] for L in LOOKS.values()] and not own, (css, sorted(own)[:6]))
             app.close()
 
         pools = [{'pubkey': f'p{i}', 'hashrate': 5e13, 'workers': 1 + i, 'lastSeenAgoSec': 9, 'loc': [10 * i - 20, 25 * i - 60], 'isOwn': i == 0, 'version': '3.9.39'} for i in range(6)]
         census = {'enabled': True, 'health': {'status': 'live'}, 'pools': 6, 'workers': 21, 'hashrate': 3e14, 'peers': pools}
 
-        for look, L in LOOKS.items():
+        for look, L in ((k, v) for k, v in LOOKS.items() if k in args.looks.split(',')):
             print(f'--- {look}: its hashrate', flush=True)
             for hr, want in ((6.51e12, '6.51 TH/s'), (100.114e12, '100.11 TH/s'), (244e12, '244.00 TH/s'), (999.997e12, '1.00 PH/s')):
                 app = App(look, hashrate=hr)
@@ -230,7 +234,7 @@ def main():
             check('the deck is drawn', app.until(lambda: drawn() > 18, 25), drawn())
             app.shot('pulse')
             app.close()
-            app = App(look, census=census, still=True)
+            app = App(look, census=census, still=True, pulse='globe')
             app.page.wait_for_timeout(600)
             src = app.page.locator('img[src^="/static/pulse-map-"]').evaluate_all('(l) => l.map((i) => i.getAttribute("src"))')
             check('in Performance Mode its own map', src and all(s.endswith(L['map']) for s in src) and app.page.request.get(f'http://127.0.0.1:{port}/static/{L["map"]}').status == 200, src)

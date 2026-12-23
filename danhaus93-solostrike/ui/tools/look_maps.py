@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""public/static/pulse-map-cash-note.png and pulse-map-cash-vault.png: the flat world maps that
-Performance Mode shows instead of the globe, in LoneStrike Cash's own two looks. Greenback's is
+"""public/static/pulse-map-cash-note, -vault, -roll and -jade.png: the flat world maps that
+Performance Mode shows instead of the globe, in LoneStrike Cash's own looks. Greenback's is
 engraved: ink lines that follow the coasts out to sea, the land ruled darker. The Vault's is a
-plate of brushed steel with the land let in as brass. Both are drawn from public/looks/world.webp,
-which holds how far every point is from a coast (tools/world_field.py).
+plate of brushed steel with the land let in as brass. High Roller's is the cloth of a table with
+its white lines and the land in gold, Jade Temple's dark jade with the land carved in pale jade.
+All are drawn from public/looks/world.webp, which holds how far every point is from a coast
+(tools/world_field.py).
 
     pip install numpy opencv-python-headless pillow; python3 tools/look_maps.py"""
 import pathlib
@@ -47,3 +49,22 @@ bevel = np.clip(1 - np.abs(d - 3.6) / 3.8, 0, 1)
 r = steel; r = mix(r, (120, 160, 140), grid * 0.20 * sea); r = mix(r, (227, 183, 95), equator * 0.6 * sea); r = r * (1 - 0.62 * np.exp(-((off - 1) / 9.0) ** 2) * sea)[..., None]      # the shadow the land throws on the steel
 b = brass + (np.clip(face, 0, 1) * 96 - np.clip(-face, 0, 1) * 92)[..., None] * bevel[..., None]; r = r * (1 - land[..., None]) + b * land[..., None]
 r = mix(r, (36, 22, 6), line(d, 0.9) * 0.85); save(r, 'pulse-map-cash-vault.png', 128)
+
+# ── High Roller ──────────────────────────────────────────────────────────────────────
+def cloud(cell, seed, turns=4):
+    q = np.random.default_rng(seed); o = np.zeros((H, W), np.float32); k = 0.5
+    for i in range(turns): c = max(4, cell >> i); g = q.random((H // c + 2, W // c + 1)).astype(np.float32); g[:, -1] = g[:, 0]; o += k * cv2.resize(g, (W, H), interpolation=cv2.INTER_CUBIC); k /= 2
+    return (o - o.mean()) / o.std()
+thread = (cv2.GaussianBlur(rnd.normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=6, sigmaY=0.9) + cv2.GaussianBlur(rnd.normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=0.9, sigmaY=6)); thread /= thread.std()
+slope = np.clip(face, 0, 1) * 96 - np.clip(-face, 0, 1) * 92; under = (1 - 0.62 * np.exp(-((off - 1) / 9.0) ** 2) * sea)[..., None]
+cloth = np.array((14, 74, 50), np.float32) * (0.66 + 0.62 * light)[..., None] * (1 + thread[..., None] * 0.036)
+gold = np.array((214, 160, 72), np.float32) * (0.62 + 0.56 * light)[..., None] * (1 + cloud(170, 3)[..., None] * 0.10) + slope[..., None] * bevel[..., None]
+r = cloth; r = mix(r, (240, 234, 212), grid * 0.34 * sea); r = mix(r, (240, 234, 212), equator * 0.7 * sea) * under; r = r * (1 - land[..., None]) + gold * land[..., None]
+r = mix(r, (40, 24, 4), line(d, 0.9) * 0.85); save(r, 'pulse-map-cash-roll.png', 100)
+
+# ── Jade Temple ──────────────────────────────────────────────────────────────────────
+c1, c2 = cloud(300, 11), cloud(150, 12); w = c2 + 0.9 * c1; vein = np.exp(-(np.abs(w - 0.15) / 0.05) ** 2) * np.clip(c1 + 0.4, 0, 1)
+ball = (np.array((5, 38, 25), np.float32) + np.clip(w * 0.5 + 0.5, 0, 1.4)[..., None] * np.array((8, 52, 32), np.float32)) * (0.70 + 0.66 * light)[..., None]; ball = mix(ball, (78, 164, 120), vein * 0.34)
+pale = np.array((92, 158, 116), np.float32) * (0.62 + 0.54 * light)[..., None] * (1 + cloud(120, 13)[..., None] * 0.13) + slope[..., None] * 0.7 * bevel[..., None]
+r = ball; r = mix(r, (214, 168, 84), grid * 0.30 * sea); r = mix(r, (214, 168, 84), equator * 0.65 * sea) * under; r = r * (1 - land[..., None]) + pale * land[..., None]
+r = mix(r, (226, 178, 92), line(d - 1.4, 1.5) * 0.92); r = mix(r, (20, 12, 2), line(d + 0.9, 0.6) * 0.7); save(r, 'pulse-map-cash-jade.png', 128)
