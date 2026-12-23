@@ -150,12 +150,15 @@ def main():
         browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
-        def visit(coin, st, size=(375, 699), store=None, theme=None):
+        def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None):
             """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast."""
-            ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US')
+            # no service worker: in Safari's engine what the page asks through one passes by the answers below
+            ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block')
             keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': 'en',
                     'ss_theme_v1': theme or ('cash' if coin == 'bch' else 'classic'), 'ss_performance_mode_v1': 'true', **(store or {})}
             ctx.add_init_script('for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);' % json.dumps(keep))
+            if holiday:
+                ctx.add_init_script(f"sessionStorage.setItem('ss_holiday_preview_v1', '{holiday}');")
             ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
             ctx.route('https://**', lambda r: r.abort())
             page = ctx.new_page()
@@ -329,6 +332,46 @@ def main():
         bad = pg.evaluate(LOOK)
         check('nothing runs over', not bad and not pg.errs, (bad + pg.errs)[:5])
         pg.context.close()
+
+        print('[11] Firepower, the first card')
+        FIRE = """() => { const k = document.querySelector('[data-fire-chart]'), c = k.closest('.ss-card-chrome'), r = c.getBoundingClientRect(), p = c.querySelector('[data-card-piece], [data-card-tree]'), q = p && p.getBoundingClientRect(),
+          low = [...c.querySelectorAll('button[aria-pressed]')].pop().getBoundingClientRect().bottom;
+          return { chart: Math.round(k.getBoundingClientRect().height), line: !!k.querySelector('.recharts-area-curve'), under: Math.round(r.bottom - low), piece: q ? [Math.round(q.height), q.top >= low - 2, q.bottom <= r.bottom + 1] : null }; }"""
+        fire = state('btc')
+        fire['hashrate'] = {**fire['hashrate'], 'averages': {k: fire['hashrate']['current'] * f for k, f in (('hr1m', 1.004), ('hr5m', 1.002), ('hr15m', 1), ('hr1h', .998), ('hr6h', .994), ('hr24h', .986), ('hr1d', .986), ('hr7d', .979))}}
+        for size, least in (((375, 699), 150), ((430, 932), 240)):
+            pg = visit('btc', fire, size)
+            got = pg.evaluate(FIRE)
+            check(f'{size[0]}x{size[1]}: the chart and the averages go down to its foot', got['line'] and got['chart'] >= least and got['under'] <= 34 and not got['piece'], got)
+            pg.context.close()
+        for look in ('christmas', 'halloween'):
+            pg = visit('btc', fire, store={'ss_performance_mode_v1': 'false'}, theme='holidays', holiday=look)
+            pg.wait_for_timeout(1200)
+            got = pg.evaluate(FIRE)
+            check(f'{look}: its centerpiece stands under them', got['line'] and got['chart'] >= 95 and bool(got['piece']) and got['piece'][0] >= 80 and got['piece'][1] and got['piece'][2], got)
+            pg.context.close()
+
+        # "Can we make the globe bigger? so it fits just inside the screen space without
+        # clipping/cutting?" (Gavin, Dec 23)
+        print('[12] Pulse on a phone: as wide as the card, and every word in its place')
+        PULSE = """() => { const lp = document.querySelector('.lp'), c = lp.closest('.ss-card-chrome').getBoundingClientRect(), v = lp.querySelector('.lp-view').getBoundingClientRect(), steam = /steam/.test(document.documentElement.dataset.theme), globe = lp.dataset.view === 'globe', bad = [], R = [];
+          const k = Math.min(v.width * .985 / 724, v.height * .985 / 872), wide = !globe ? v.width : steam ? 720 * k : Math.min(v.width, v.height) * .92, foot = [v.left + v.width / 2 - 206 * k, v.left + v.width / 2 + 206 * k], base = v.top + v.height / 2 + 318 * k;
+          const walk = document.createTreeWalker(lp, 4), rg = document.createRange(); while (walk.nextNode()) { const t = walk.currentNode.textContent.trim(); if (!t) continue; rg.selectNodeContents(walk.currentNode); const r = rg.getBoundingClientRect(); if (r.width) R.push([t.slice(0, 24), r.left, r.top, r.right, r.bottom, walk.currentNode.parentElement]); }
+          for (const [t, l, y, r, b] of R) { if (l < c.left + 8 || r > c.right - 8 || b > c.bottom - 8) bad.push([t, 'over the edge']); if (globe && steam && y < v.bottom - 6 && b > base && l < foot[1] + 3 && r > foot[0] - 3) bad.push([t, 'on the stand']); }
+          for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], b = R[j]; if (a[5] === b[5] || a[5].contains(b[5]) || b[5].contains(a[5])) continue; if (Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1 && Math.min(a[4], b[4]) - Math.max(a[2], b[2]) > 3) bad.push([a[0], 'over', b[0]]); }
+          return { part: Math.round(100 * wide / c.width), inside: [Math.round(v.left - c.left), Math.round(c.right - v.right)], bad }; }"""
+        for app, theme, view, least in (('btc', 'steampunk', 'globe', (68, 88, 90)), ('bch', 'steampunk', 'block', (90, 90, 90)), ('btc', 'classic', 'globe', (68, 84, 86)), ('bch', 'cash', 'globe', (68, 84, 86))):
+            for lang in ('en', 'pt', 'ar', 'de'):
+                st = state(app)
+                st['networkStats'] = {'enabled': True, 'pools': 128, 'hashrate': 4.084e14, 'workers': 1024, 'peers': [{'pubkey': str(i) * 64, 'hashrate': 6e13, 'workers': 3} for i in range(6)], 'relayStatus': {}, 'versions': {}}
+                pg = visit(app, st, (320, 568), theme=theme, store={'ss_lang_v1': lang, 'ss_pulse_anim_v1': view, 'ss_performance_mode_v1': 'false'})
+                pg.evaluate("() => { const c = document.querySelector('.ss-carousel'), i = [...c.children].findIndex((k) => k.querySelector('.lp')); c.scrollTo({ left: (getComputedStyle(c).direction === 'rtl' ? -1 : 1) * i * c.clientWidth, behavior: 'instant' }); }")
+                for size, part in zip(((320, 568), (375, 699), (430, 932)), least):
+                    pg.set_viewport_size({'width': size[0], 'height': size[1]})
+                    pg.wait_for_timeout(500)
+                    got = pg.evaluate(PULSE)
+                    check(f'{app} {theme} {view}, {lang}, {size[0]}x{size[1]}: {got["part"]}% of the card, nothing cut or over anything', got['part'] >= part and min(got['inside']) >= 4 and not got['bad'], got)
+                pg.context.close()
         browser.close()
 
     print(f'\n{len(failures)} failed' if failures else '\nall passed')

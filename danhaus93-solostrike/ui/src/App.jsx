@@ -2,8 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMe
 import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { usePool } from './hooks/usePool.js';
-import Nixie from './components/steam/Nixie.jsx';
-import Furnace from './components/steam/Furnace.jsx';
+import Readout from './components/steam/Readout.jsx';
 import SteamFound, { headSize } from './components/steam/SteamFound.jsx';
 import { isSteam } from './components/steam/calm.js';
 import { Icon, emo } from './components/steam/Icon.jsx';
@@ -2218,8 +2217,8 @@ function OfflineToasts({ workers, aliases }) {
 // ── Hashrate trend indicator (v1.7.12) ────────────────────────────────────────
 // Compares current hashrate against the avg from ~5 minutes ago to produce a
 // small ▲/▼ percentage indicator. Hidden when change is <1% to avoid flicker.
-function HashrateTrend({ history, current }) {
-  const trend = useMemo(() => {
+function useTrend(history, current) {
+  return useMemo(() => {
     if (!Array.isArray(history) || history.length < 4 || !current || current <= 0) return null;
     const now = Date.now();
     const baselineWindow = history.filter(p => p && p.ts && p.ts >= now - 6*60*1000 && p.ts <= now - 4*60*1000);
@@ -2230,7 +2229,9 @@ function HashrateTrend({ history, current }) {
     if (Math.abs(pct) < 1) return null;
     return { pct, dir: pct > 0 ? 'up' : 'down' };
   }, [history, current]);
-
+}
+function HashrateTrend({ history, current }) {
+  const trend = useTrend(history, current);
   if (!trend) return null;
 
   const isUp = trend.dir === 'up';
@@ -2268,7 +2269,7 @@ function HashrateTrend({ history, current }) {
 // iter27b: when `onRangeChange` is provided, the leftmost label in each row
 // becomes a clickable button that switches the parent chart's time window.
 // The currently-active range gets highlighted (amber border + amber text).
-function HashrateAverages({ averages, current, peak, range, onRangeChange , tt = (x) => x }) {
+function HashrateAverages({ averages, current, peak, range, onRangeChange , tt = (x) => x, grow = 0 }) {
   if (!averages) return null;
   const rows = [
     { key: 'hr1m',  label: '1M',  rangeKey: '1m'  },
@@ -2292,6 +2293,7 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange , tt =
       marginTop: '0.85rem',
       paddingTop: '0.7rem',
       borderTop: '1px dashed rgba(var(--amber-rgb),0.18)',
+      ...(grow ? { flex: `${grow} 0 auto`, display: 'flex', flexDirection: 'column' } : null),
     }}>
       <div style={{
         display:'flex', justifyContent:'space-between', alignItems:'baseline',
@@ -2312,7 +2314,7 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange , tt =
           </div>
         )}
       </div>
-      <div style={{display:'flex', flexDirection:'column', gap:'0.32rem'}}>
+      <div style={{display:'flex', flexDirection:'column', gap:'0.32rem', ...(grow ? { flex: '1 0 auto', justifyContent: 'space-between' } : null)}}>
         {rows.map(r => {
           const v = averages[r.key] || 0;
           const pct = denom > 0 ? Math.min(100, (v / denom) * 100) : 0;
@@ -2637,13 +2639,13 @@ function useRoom(on) {
 // 3.9.30: the wide screen's tree stands in the room under The Crew (Gavin: "It
 // could have went beneath the crew!"), bigger: up to `max` px tall, `down` px
 // into that panel's padding.
-function CardTree({ on, max = 190, down = TREE_DOWN }) {
+function CardTree({ on, max = 190, down = TREE_DOWN, want = 0 }) {
   const [ref, [, room]] = useRoom(on);
   const h = Math.min(max, room + down - 6);
   const tree = HOLIDAY_SHEETS.tree, pr = HOLIDAY_SHEETS.presents;
   const show = on && tree && pr && h >= 64;
   return (
-    <div ref={ref} aria-hidden="true" style={{ flex: 1, minHeight: 0, position: 'relative', pointerEvents: 'none' }}>
+    <div ref={ref} aria-hidden="true" style={{ flex: `1 1 ${want}px`, minHeight: 0, position: 'relative', pointerEvents: 'none' }}>
       {show && (() => {
         const k = h / tree.r[0][3];
         const tw = tree.r[0][2] * k;
@@ -2667,14 +2669,14 @@ function CardTree({ on, max = 190, down = TREE_DOWN }) {
 // 3.9.37: every look has a centerpiece in that room, not Christmas alone: one painted
 // still life (holiday-pieces.js), its lights glowing a little. As the tree, it shows
 // only when there's room for one at least 64 px tall, and never takes a tap.
-function HolidayPiece({ decor, max = 190, down = TREE_DOWN }) {
+function HolidayPiece({ decor, max = 190, down = TREE_DOWN, want = 0 }) {
   const P = HOLIDAY_PIECES[decor];
   const [ref, [width, height]] = useRoom(!!P);
-  if (!P) return <CardTree on={decor === 'christmas'} max={max} down={down}/>;
+  if (!P) return <CardTree on={decor === 'christmas'} max={max} down={down} want={want}/>;
   const k = Math.min(Math.min(max, height + down - 6) / P.h, (width * 0.96) / P.w);
   const w = P.w * k, h = P.h * k;
   return (
-    <div ref={ref} aria-hidden="true" style={{ flex: 1, minHeight: 0, position: 'relative', pointerEvents: 'none' }}>
+    <div ref={ref} aria-hidden="true" style={{ flex: `1 1 ${want}px`, minHeight: 0, position: 'relative', pointerEvents: 'none' }}>
       {h >= 64 && (
         <div data-card-piece={decor} style={{ position: 'absolute', left: '50%', bottom: 2 - down, width: w, height: h, transform: 'translateX(-50%)' }}>
           <div style={{ position: 'absolute', left: '4%', right: '4%', bottom: -h * 0.035, height: h * 0.13, borderRadius: '50%', background: 'radial-gradient(ellipse closest-side, rgba(0,0,0,0.5), rgba(0,0,0,0))' }}/>
@@ -2745,7 +2747,17 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           {reset}
         </div>
       )}
-      {isSteam() ? <div style={{ margin: '0.3rem auto 0' }}><Gauge cash v={ok ? best / netDiff : 0} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} good={[.9, 1]} big={fmtDiffShort(best)} small={`${p0}${pctText}${p1}`} label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`} size={bare ? 160 : 176}/>
+      {isSteam() && !bare ? (   /* the painted gauge with what it says beside it: that leaves the rest of the card more room */
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: '0.5rem' }}>
+          <div style={{ flex: 'none' }}><Gauge cash v={ok ? best / netDiff : 0} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} good={[.9, 1]} big={pctText} label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`} size={158}/></div>
+          <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
+            <div data-closest-best="" style={{ fontFamily: 'var(--fd)', fontSize: '2.1rem', fontWeight: 700, lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
+            <div data-closest-pct="" style={{ color: '#FCD34D', margin: '0.1rem 0 0.3rem' }}>{p0}{pctText}{p1}</div>
+            <div data-closest-by="" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div>
+            <div data-closest-net="">{n0}<b style={{ color: '#FCD34D', fontWeight: 600 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}</div>
+          </div>
+        </div>
+      ) : isSteam() ? <div style={{ margin: '0.3rem auto 0' }}><Gauge cash v={ok ? best / netDiff : 0} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} good={[.9, 1]} big={fmtDiffShort(best)} small={`${p0}${pctText}${p1}`} label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`} size={bare ? 160 : 176}/>
         <div data-closest-by="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.6rem', color: 'var(--text-2)', marginTop: 2, lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div></div> : <div style={{ position: 'relative', width: 168, height: 168, margin: '0.6rem auto 0' }}>
         <svg viewBox="0 0 168 168" width="168" height="168" role="img"
           aria-label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`}>
@@ -2775,9 +2787,9 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           </div>
         </div>
       </div>}
-      <div data-closest-net="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', marginTop: '0.55rem' }}>
+      {!(isSteam() && !bare) && <div data-closest-net="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', marginTop: '0.55rem' }}>
         {n0}<b style={{ color: '#FCD34D', fontWeight: 600 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}
-      </div>
+      </div>}
       {bare && <div style={{ marginTop: '0.7rem' }}>{reset}</div>}
     </div>
   );
@@ -2800,7 +2812,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   // holiday tree in whatever room is left between them. Outside a carousel
   // (the desktop pages) it stays full size; BTC's card is untouched.
   const cardRef = useRef(null), topRef = useRef(null), lowRef = useRef(null);
-  const [fit, setFit] = useState({ k: 1, top: 0, low: 0 });
+  const [fit, setFit] = useState({ k: 1, top: 0, low: 0, more: 0 });   // more: px the chart gets when there is room to spare (3.9.37)
   const fitRef = useRef(fit);
   fitRef.current = fit;
   const burstRef = useRef({ t: -1e9, shrunk: false, room: 0 });
@@ -2811,13 +2823,14 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
     const slide = card && card.closest('.ss-carousel > *');
     if (!slide) return undefined;
     const px = (v) => parseFloat(v) || 0;
+    let later = 0, again = 0;
     const measure = () => {
       const top = topRef.current, low = lowRef.current;
       if (!top || !low) return;
       const cur = fitRef.current, sc = getComputedStyle(slide), cc = getComputedStyle(card);
       const room = slide.clientHeight - px(sc.paddingTop) - px(sc.paddingBottom)
         - px(cc.paddingTop) - px(cc.paddingBottom) - px(cc.borderTopWidth) - px(cc.borderBottomWidth);
-      const topH = top.offsetHeight, lowH = low.offsetHeight;   // laid-out heights: the scale leaves these alone
+      const topH = top.offsetHeight - cur.more, lowH = low.offsetHeight;   // laid-out heights: the scale leaves these alone
       if (!(room > 0) || !(topH + lowH > 0)) return;
       // a box's height can change with its width (1/k of the card's) when a line
       // wraps, so once a burst of measures has shrunk k it doesn't grow it back
@@ -2830,14 +2843,18 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
       const fitsNow = Math.floor(topH * cur.k) + Math.floor(lowH * cur.k) <= room;
       if (fitsNow && (k <= cur.k || k - cur.k < 0.004 || b.shrunk)) k = cur.k;
       if (k < cur.k) b.shrunk = true;
-      if (k === cur.k && (k === 1 || (topH === cur.top && lowH === cur.low))) return;
-      setFit({ k, top: topH, low: lowH });
+      // 3.9.37: the Steampunk theme's display keeps its size while the rest shrinks, so the
+      // shrinking can go a little too far: once it is quiet, one more look (twice at most)
+      if (b.shrunk && again < 2) { clearTimeout(later); later = setTimeout(() => { again++; measure(); }, 900); }
+      const spare = k === 1 ? Math.min(170, room - topH - lowH - 6) : 0, more = spare > 12 ? spare : 0;
+      if (k === cur.k && Math.abs(more - cur.more) < 3 && (k === 1 || (topH === cur.top && lowH === cur.low))) return;
+      setFit({ k, top: topH, low: lowH, more });
     };
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measure()) : null;
     if (ro) [card, slide, topRef.current, lowRef.current].forEach((el) => { if (el) ro.observe(el); });
     window.addEventListener('resize', measure);
-    return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', measure); };
+    return () => { clearTimeout(later); if (ro) ro.disconnect(); window.removeEventListener('resize', measure); };
   }, [hasStrike]);
 
   // Window-size, source-array, and smoothing-window dispatch tables for
@@ -2878,7 +2895,13 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   const animatedCurrent = useAnimatedNumber(current || 0);
   const [p0, p1] = fmtHr(animatedCurrent).split(' ');
 
-  const chartHeight = compact ? 105 : 140;
+  const chartHeight = compact ? 105 : strike && isSteam() ? 100 : 140;
+  // 3.9.37: the card has no empty foot. In a plain look the chart and the averages
+  // share the room that is left; in a holiday's, its centerpiece has it, 120 px at
+  // least, for which the chart gives up to 44 of its own. (Steampunk has its
+  // furnace there, and LoneStrike Cash Closest Strike.)
+  const steamy = isSteam() && !compact, trend = useTrend(history, current);
+  const fills = !compact && !strike, stands = fills && !steamy && hasPiece(piece);
   const numberSize = compact ? '2.3rem' : '2.6rem';
   const numberMarginBottom = compact ? '0.7rem' : '0.8rem';
 
@@ -2889,6 +2912,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         <span>▸ {tt('Firepower')} — {tt('Live')}</span>
         {peak > 0 && <span style={{color:'var(--unit, var(--amber-dim, #b37a1a))', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
       </div>
+      {steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
       <div style={{ fontFamily:'var(--fd)', fontSize:numberSize, fontWeight:700, letterSpacing:'0.01em', lineHeight:1, marginBottom:numberMarginBottom, display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.4rem', fontVariantNumeric:'tabular-nums' }}>
         {/* rev62 premium pass — metallic gold gradient on hero hashrate
             number (the most-stared-at element in the app). Flat #F5A623
@@ -2898,21 +2922,22 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
             unit (p1) stays solid amber-dim because units look better not
             metallic. text-shadow doesn't apply to clipped text so glow
             comes from filter:drop-shadow on the wrapper. */}
-        {isSteam() ? <span style={{display:'block', marginTop:8}}><Nixie text={p0} height={72} tone={IS_CASH ? 'cash' : 'btc'}/></span> : <span style={{
+        <span style={{
           background:'linear-gradient(180deg, var(--amber-hot) 0%, var(--amber) 50%, var(--amber-dim) 100%)',
           WebkitBackgroundClip:'text', backgroundClip:'text',
           WebkitTextFillColor:'transparent',
           filter:'drop-shadow(0 0 30px rgba(var(--amber-rgb),0.35))',
-        }}>{p0}</span>}
+        }}>{p0}</span>
         <span style={{ fontSize: compact ? '0.85rem' : '1rem', color:'var(--unit, var(--amber-dim))', marginLeft:4 }}>{p1}</span>
         <HashrateTrend history={history} current={current}/>
-      </div>
+      </div>}
       {/* iter27a: range buttons (1H/6H/24H/7D) removed — the Hashrate
           Averages strip below the chart now covers all those windows
           numerically, making the toggle redundant. Chart now stays locked
           to 1H view by default. */}
-      <div style={{width:'100%', maxWidth:'100%', overflow:'hidden', minWidth:0, ...(strike ? { flexShrink: 0 } : null)}}>
-        <ResponsiveContainer width="100%" height={chartHeight}>
+      <div data-fire-chart="" style={{width:'100%', maxWidth:'100%', overflow:'hidden', minWidth:0, ...(strike ? { flexShrink: 0 } : null), ...(fills ? { flex: `${stands ? 0 : 1} 1 ${chartHeight}px`, minHeight: steamy ? 52 : 96, position: 'relative' } : null)}}>
+       <div style={fills ? { position: 'absolute', inset: 0 } : undefined}>
+        <ResponsiveContainer width="100%" height={fills ? '100%' : chartHeight + (hasStrike ? fit.more : 0)}>
           <AreaChart data={data} margin={{top:18, right:22, left:8, bottom:4}}>
             <defs>
               {/* 3.9.29: the wide-screen chart's fill (firepower-fill.js) */}
@@ -2935,9 +2960,10 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
             <Area type="monotone" dataKey="hr" stroke="var(--amber)" strokeWidth={2} fill="url(#hrG)" dot={false} isAnimationActive={false}/>
           </AreaChart>
         </ResponsiveContainer>
+       </div>
       </div>
       {!compact && averages && (
-        <HashrateAverages averages={averages} current={current} peak={peak} range={range} onRangeChange={setRange} tt={tt}/>
+        <HashrateAverages averages={averages} current={current} peak={peak} range={range} onRangeChange={setRange} tt={tt} grow={fills && !stands ? 0.7 : 0}/>
       )}
     </>
   );
@@ -2964,7 +2990,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
     // 3.9.22: and it shrinks to fit the slot first (fit.k above)
     <div ref={cardRef} data-fit-scale={hasStrike ? fit.k : undefined} style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', ...(strike ? { minHeight:'100%' } : { height:'100%' })}} className="fade-in ss-card-chrome">
       {hasStrike ? fitBox(topRef, fit.top, inner) : inner}
-      {isSteam() && !strike ? <div className="ls-bay" style={{flex:'1 1 0', minHeight:0, marginTop:8, position:'relative'}}><Furnace level={peak > 0 ? current / peak : 0}/></div> : <HolidayPiece decor={piece}/>}
+      {stands && <HolidayPiece decor={piece} want={120}/>}
       {hasStrike && fitBox(lowRef, fit.low, <ClosestStrike {...strike}/>)}
     </div>
   );
@@ -10446,7 +10472,7 @@ function PulseJoinButton({ join, onJoin, onOpenSettings, tt = (x) => x }) {
   );
 }
 
-const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSettings, onOpenStrikers, onJoinPulse = null, pulseAnim = 'block', performanceMode = false, compact = false, poolPin = null, onPoolPinChange = null, lastShareAt = null, acceptedCount = 0, workers = null, lang = 'en', showStamp = true, onRebuild = null }) {
+const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSettings, onOpenStrikers, onJoinPulse = null, pulseAnim = 'block', performanceMode = false, compact = false, phone = false, poolPin = null, onPoolPinChange = null, lastShareAt = null, acceptedCount = 0, workers = null, lang = 'en', showStamp = true, onRebuild = null }) {
   const tt = useMemo(() => makeTT(lang), [lang]);
   const wordsRef = useRef(null); wordsRef.current = { tt, lang };      // for what is written on the canvas
   // v1.11.47: re-create constellation cube when theme changes.
@@ -12701,7 +12727,12 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           on the Find Me/Reset overlays trigger their own handlers without
           opening the strikers panel. */}
       <div
-        style={{
+        // 3.9.37: on a phone the globe and the coils have the card's whole width, and all the
+        // height the words leave (styles/cards.css, .lp)
+        className={phone ? 'lp' : undefined}
+        data-view={phone ? pulseAnim : undefined}
+        data-flat={phone && performanceMode ? '' : undefined}
+        style={phone ? undefined : {
           // v1.11.41: Restored flex:1 always — the inner containerRef now
           // flex-grows to fill the card's available height instead of
           // locking to 2:1 aspect ratio. Map image inside uses object-fit:
@@ -12712,7 +12743,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       {/* The heartbeat waveform itself — flex-grows to fill available card height (min 240, max 380 to prevent runaway growth in vertical-scroll mode).
           v1.8.5-rev70e: bg transparent + no border so the globe sphere
           (and other animations) sit directly on the card surface. */}
-      <div ref={containerRef} style={{
+      <div ref={containerRef} className={phone ? 'lp-view' : undefined} style={phone ? undefined : {
         width:'100%',
         // v1.11.41: Mirror the LIVE GLOBE sizing exactly — flex:1 with
         // minHeight:240, maxHeight:380. Previously locked perf mode to
@@ -12818,6 +12849,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         {pulseAnim === 'globe' && onPoolPinChange && (
           <button
             onClick={togglePlacingPin}
+            className="ls-pin"
             style={{
               position:'absolute', bottom:6, right:8,
               background:'transparent',
@@ -12903,6 +12935,13 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
 
       <PulseNote st={pst}/>
       {/* The 3 stat tiles */}
+      {phone ? (
+        <div className="lp-stats">
+          <div><span>{tt('Pools')}</span><b>{ns.pools || 0}</b></div>
+          <div><span>{tt('Hashrate')}</span><b>{fmtPulseHr(ns.hashrate)}</b></div>
+          <div><span>{tt('Miners')}</span><b>{ns.workers || 0}</b></div>
+        </div>
+      ) : (
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr 1fr', gap: '0.5rem', marginBottom: '0.7rem' }}>
         <div style={{ background: 'transparent', border: '1px solid transparent', padding: '0.65rem 0.4rem', textAlign: 'center' }}>
           <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 4 }}>{tt('Pools')}</div>
@@ -12917,6 +12956,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           <div style={{ fontFamily: 'var(--fd)', fontSize: '1.6rem', fontWeight: 700, color: 'var(--amber)', lineHeight: 1, textShadow: '0 0 14px rgba(var(--amber-rgb),0.4)' }}>{ns.workers || 0}</div>
         </div>
       </div>
+      )}
 
       {/* Footer tagline.
           v1.8.8-globe-rev7: privacy caption replaces the 'census' tagline when
@@ -12924,6 +12964,31 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           v1.11.1: this footer tagline is now the second tap-target for
           opening the Strikers modal (the first being the title bar). The
           canvas region between them is reserved for direct interaction. */}
+      {phone ? (
+        <div className="lp-low">
+          <div className="lp-note" onClick={onOpenStrikers}>
+            {pulseAnim === 'globe' ? (
+              <span style={{fontStyle:'italic', letterSpacing:'0.04em'}}>
+                {tt('Pool locations are approximate.')}
+              </span>
+            ) : (
+              <>
+                {tt('Pulse is a census, not a pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
+              </>
+            )}
+          </div>
+          <div className="lp-links">
+            {onOpenStrikers && (ns.peers && ns.peers.length > 0) ? (
+              <span className="lp-open" role="button" tabIndex={0} onClick={onOpenStrikers} title="Tap to view all Strikers"
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenStrikers(); } }}>▸ {tt('Tap to see Strikers')}</span>
+            ) : <span/>}
+            <span className="lp-again" role="button" tabIndex={0} aria-label="Rebuild pulse visualization" title="Rebuild the globe / mesh"
+              onClick={(e) => { e.stopPropagation(); rebuildPulse(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rebuildPulse(); } }}>{tt('⟲ rebuild pulse')}</span>
+          </div>
+        </div>
+      ) : (
+      <>
       <div
         onClick={onOpenStrikers}
         role={onOpenStrikers ? 'button' : undefined}
@@ -12968,6 +13033,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           title="Rebuild the globe / mesh"
         >{tt('⟲ rebuild pulse')}</span>
       </div>
+      </>
+      )}
       </div>
       <StampSolo/>
     </div>
@@ -17464,6 +17531,7 @@ export default function App() {
       performanceMode={performanceMode}
       onPulseAnimChange={onPulseAnimChange}
       onRebuild={onPulseRebuild}
+      phone={isMobile}
       poolPin={poolPin}
       onPoolPinChange={onPoolPinChange}
       lastShareAt={poolState?.shares?.lastShareAt}

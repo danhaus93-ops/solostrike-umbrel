@@ -1,3 +1,4 @@
+import { mountHall } from './components/steam/hall.js';
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App, { ensureApiKey, loadPorts } from './App.jsx'
@@ -45,8 +46,8 @@ import { IS_CASH, APP_NAME } from './coin.js'
 // rev63 premium pass — animated WebGL background mounted behind #root.
 ;(() => {
   if (typeof document === 'undefined') return;
-  // the Steampunk theme has a painted wall instead (global.css)
-  if (/steam/.test(document.documentElement.getAttribute('data-theme') || '')) return;
+  // the Steampunk theme has a painted hall instead (global.css), with its own machinery (hall.js)
+  if (/steam/.test(document.documentElement.getAttribute('data-theme') || '')) { mountHall(); return; }
   const bgCanvas = document.createElement('canvas');
   bgCanvas.id = 'ss-animated-bg';
   bgCanvas.setAttribute('aria-hidden', 'true');

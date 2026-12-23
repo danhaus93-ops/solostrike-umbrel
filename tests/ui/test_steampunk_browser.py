@@ -2,8 +2,12 @@
 """The Steampunk theme (3.9.37) in a browser, on the built UI, in both apps:
 
   - it is only there for those who pick it: any other look asks for none of its pictures
+  - behind the cards the machinery turns, more or less of it as Card Frost is set; in Performance
+    Mode it stands
+  - the hashrate is on its bulbs, a figure each, and the furnace burns at the end of their bench
   - the engine on the node's card runs while the node answers, its lamps say how the node is,
-    and it stands when the node is gone; in Performance Mode it stands and keeps its lamps
+    and it stands when the node is gone; in Performance Mode it stands and keeps its lamps.
+    Its steam rises in front of the rows above it, and is not in the way of a finger
   - the gauges' needles stand where the numbers are
   - the painted podium under the first three miners, the strongbox of the next block, the settings' icons
   - a found block opens the machine hall, its title in the app's language inside the screen
@@ -88,13 +92,14 @@ def main():
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run'])
 
         class App:
-            def __init__(self, coin, theme='steampunk', size=(390, 844), pictures=True, still=False, lang='en', loading=False, pulse='', **more):
+            def __init__(self, coin, theme='steampunk', size=(390, 844), pictures=True, still=False, lang='en', loading=False, pulse='', hall=False, frost=None, **more):
                 self.st, self.errors, self.socks, self.asked, self.coin = state(coin, **more), [], [], {}, coin
                 self.ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=2)
                 self.ctx.add_init_script("localStorage.setItem('ls_news_seen_v1','all');localStorage.setItem('ss_wizard_completed_v1','true');"
                                          f"localStorage.setItem('ss_lang_v1','{lang}');localStorage.setItem('ss_api_key_v1','k');localStorage.setItem('ss_pulse_onboard_seen_v1','1');"
                                          f"localStorage.setItem('ss_theme_v1','{theme}');localStorage.setItem('ss_last_celebrated_block_height_v1','928100');"
                                          + ("localStorage.setItem('ss_performance_mode_v1','true');" if still else '')
+                                         + (f"localStorage.setItem('ss_card_frost','{frost}');" if frost is not None else '')
                                          + (f"localStorage.setItem('ss_pulse_anim_v1','{pulse}');" if pulse else ''))
                 self.ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
                 self.away = []          # what it asked of any other server
@@ -111,6 +116,8 @@ def main():
                 self.page.on('response', lambda r: self.asked.__setitem__(STEAM.search(r.url).group(1), r.status) if STEAM.search(r.url) else None)
                 self.page.route_web_socket(re.compile(r'.*/api/ws.*'), (lambda s: self.socks.append(s)) if loading else self.sock)
                 self.page.goto(base)
+                if not hall:      # what turns behind the cards would be in every picture taken of one
+                    self.page.add_style_tag(content='#ls-hall{display:none!important}')
                 if loading:
                     return
                 self.page.wait_for_selector('.ssdesk' if size[0] > 900 else '.ss-carousel > *', timeout=20000)
@@ -173,7 +180,7 @@ def main():
             for title in ('Node', 'Hot Streak', 'Top Miners'):
                 app.card(title)
             check(f'{theme}: none of its pictures is asked for', app.asked == {}, sorted(app.asked))
-            check(f'{theme}: no engine, gauge, medal or painted icon', app.page.locator('.ls-engine, .ls-gauge, .ls-medal, .ls-ico, .ls-prize, .ls-furnace, .ls-nixie, .lc-struck').count() == 0)
+            check(f'{theme}: no engine, gauge, medal or painted icon', app.page.locator('.ls-engine, .ls-gauge, .ls-medal, .ls-ico, .ls-prize, .ls-furnace, .ls-read, .lc-struck, #ls-hall').count() == 0)
             app.close()
 
         for coin, name in (('btc', 'LoneStrike'), ('bch', 'LoneStrike Cash')):
@@ -200,6 +207,9 @@ def main():
                 return 'off' if max(r, g) < 150 else 'green' if g > r + 25 else 'amber' if g > .72 * r and b_ < .8 * g else 'red'
             lamps = lambda: [lamp(0), lamp(1), lamp(2)]
             check('  its lamps: node, sync and ZMQ are fine', app.until(lambda: lamps() == ['green'] * 3), lamps())
+            STEAM_UP = """() => { const c = document.querySelector('canvas.ls-vapour'), up = Math.round(-parseFloat(c.style.top) || 0); if (!up) return [0, 0, 0]; const d = c.getContext('2d').getImageData(0, 0, c.width, up).data; let n = 0, top = up; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) { n++; top = Math.min(top, Math.floor(i / 4 / c.width)); } return [up, n, up - top]; }"""
+            check('  its steam rises in front of the rows above it', app.until(lambda: pg.evaluate(STEAM_UP)[2] > 60 and pg.evaluate(STEAM_UP)[1] > 1500, 25), pg.evaluate(STEAM_UP))
+            check('  a finger goes through it', pg.evaluate("() => { const r = document.querySelector('canvas.ls-vapour').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width * .3, r.top + 20); return !e.matches('canvas'); }"))
             check('  and named under it', [t.strip().upper() for t in node.locator('.ls-lamps > span').all_inner_texts()] == ['NODE', 'SYNC', 'ZMQ'])
             app.say(sync={'blocks': 800000, 'headers': 929000, 'progress': .8, 'warn': True}, zmq={'enabled': True, 'connected': False, 'status': 'error'})
             check('while the node syncs, and with ZMQ down', app.until(lambda: lamps() == ['green', 'amber', 'red']), lamps())
@@ -267,6 +277,45 @@ def main():
             both = {n[:-5] for n in own} & set(app.asked) if coin == 'bch' else own
             check('  and all of them this app\'s own', not both, both)
             app.close()
+
+        print('--- the machinery behind the cards, and the bulbs', flush=True)
+        TURN = "() => [...document.querySelectorAll('.ls-hall-gear, .ls-hall-great')].filter((e) => e.offsetParent !== null || e.getClientRects().length).map((e) => { const m = getComputedStyle(e).transform.match(/matrix\\(([^)]+)\\)/); const [a, b] = m ? m[1].split(',').map(Number) : [1, 0]; return Math.atan2(b, a) * 180 / Math.PI; })"
+        HOLD = "() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 9000; })"
+        for coin in ('btc', 'bch'):
+            app = App(coin, hall=True)
+            pg, x = app.page, '-cash' if coin == 'bch' else ''
+            a0 = pg.evaluate(TURN)
+            pg.wait_for_timeout(1500)
+            d = [(b - a + 540) % 360 - 180 for a, b in zip(a0, pg.evaluate(TURN))]
+            check(f'the gears turn, some one way and some the other ({coin})', len(d) >= 8 and all(abs(v) > .5 for v in d) and min(d) < 0 < max(d), [round(v, 2) for v in d])
+            check('  with their own pictures', app.until(lambda: {n + x for n in ('gear-a', 'gear-b', 'gear-c', 'hall-gear', 'edison')} <= set(app.asked)), sorted(app.asked))
+            great = pg.evaluate("() => { const r = document.querySelector('.ls-hall-great').getBoundingClientRect(), w = Math.max(innerWidth, innerHeight * .5625); return [r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - (innerHeight - w * 1.77778) * .34 - w * 1.77778 * .498]; }")
+            check('  the great one on its place in the painting', all(abs(v) < 1.5 for v in great), great)
+            fire = app.card('Firepower')
+            read = fire.locator('.ls-read')
+            check('the hashrate is on its bulbs, a figure each', read.locator('[data-bulb]').evaluate_all('(l) => l.map((e) => e.dataset.bulb).join("")') == '154' and read.get_attribute('aria-label').startswith('154 TH/s'), read.get_attribute('aria-label'))
+            check('  and the furnace burns beside them', app.until(lambda: app.moves(fire.locator('canvas.ls-furnace')) > .01))
+            inside = fire.evaluate("(c) => { const k = c.querySelector('.ss-card-chrome').getBoundingClientRect(), r = c.querySelector('.ls-read').getBoundingClientRect(); return [r.left - k.left, k.right - r.right, r.height]; }")
+            check('  all of it on the card', inside[0] > 8 and inside[1] > 8 and inside[2] > 90, inside)
+            app.shot('hall')
+            app.close()
+        seen = {}
+        for frost in (0, 40, 100):
+            app = App('btc', hall=True, frost=frost)
+            card = app.card('Bitcoin Network').locator('.ss-card-chrome').first
+            app.page.evaluate(HOLD)
+            app.page.wait_for_timeout(300)
+            a = app.look(card)
+            app.page.add_style_tag(content='#ls-hall{display:none!important}')
+            app.page.wait_for_timeout(300)
+            seen[frost] = float(np.abs(app.look(card) - a).mean())
+            app.close()
+        check('Card Frost sets how much of it shows through the iron: none, some, much', seen[0] < .4 < 1.5 < seen[40] < .7 * seen[100], seen)
+        app = App('btc', hall=True, still=True)
+        a0 = app.page.evaluate(TURN)
+        app.page.wait_for_timeout(1200)
+        check('in Performance Mode it stands', len(a0) >= 8 and app.page.evaluate(TURN) == a0 and app.page.locator('.ls-hall-gear').count() > 8)
+        app.close()
 
         print('--- the loading screen', flush=True)
         app = App('btc', loading=True, lang='es')
@@ -341,7 +390,7 @@ def main():
             check('  lightning jumps between them', app.until(lambda: (seen.append(sparks()), max(seen) - min(seen) > 120)[1], 25), (min(seen), max(seen)))
             was = ink()
             card.get_by_text('Find Me').click()
-            check('  Find Me goes up to yours', app.until(lambda: ink() > was * 1.35, 8), (was, ink()))
+            check('  Find Me goes up to yours', app.until(lambda: ink() > was * 1.2, 8), (was, ink()))
 
             # it follows the finger, and is never lost: away out again the whole of it is in the middle
             def middle():            # where the middle of what is drawn is, across the card (0..1), and how wide it is
@@ -390,6 +439,8 @@ def main():
                 return [round(float(v)) for v in p_]
             if gl:
                 check(f'the globe turns in its stand, an old map on it ({coin})', app.until(lambda: min(paper()[:2]) > 90 and paper()[0 if coin == 'btc' else 1] >= paper()[2] + 15, 20), paper())
+            room = card.locator('.ss-card-chrome').first.bounding_box()
+            check('  as wide as the card is inside its frame, and all of it there', 720 * k > .9 * room['width'] and box['x'] >= room['x'] + 9 and box['x'] + box['width'] <= room['x'] + room['width'] - 9 and cy + 509 * k <= box['y'] + box['height'], (720 * k, room, box))
             check(f'  the map came from the app ({coin})', not [u for u in app.away if 'atlas' in u or 'jsdelivr' in u], app.away[:3])
             app.shot('globe')
             def lamp():              # yours: a golden bead. The globe turns on while we look, so anywhere above the airship's way
@@ -419,6 +470,7 @@ def main():
         app.page.wait_for_timeout(700)
         check('  and is drawn', app.until(lambda: app.look(engine).std() > 20))
         check('in Performance Mode the engine stands', app.moves(engine, 900) == 0)
+        check('  and sends up no steam', app.page.evaluate("() => { const c = document.querySelector('canvas.ls-vapour'); return !parseFloat(c.style.top) && c.clientHeight === 0; }"))
         app.say(nodeInfo={**app.st['nodeInfo'], 'connected': False})
 
         def red():

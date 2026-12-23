@@ -50,7 +50,7 @@ export function Cart({ b, num, name, w, first, empty = false }) {
 export const LOCO_H = 0.665;
 export const Loco = ({ w }) => (
   <div data-loco="" style={{ position: 'relative', width: w, height: w * LOCO_H }}>
-    {!calm() && [0, 1, 2].map((i) => <i key={i} aria-hidden="true" className="lc-puff" style={{ left: w * 0.735, top: w * -0.02, width: w * 0.2, height: w * 0.2, animationDelay: `${-i * 0.9}s` }}/>)}
+    {!calm() && [0, 1, 2, 3, 4].map((i) => <i key={i} aria-hidden="true" className="lc-puff" style={{ left: w * 0.735, top: w * -0.06, width: w * 0.2, height: w * 0.2, animationDelay: `${-i * 0.6 - (i % 2) * 0.13}s` }}/>)}
     <Img src={ART.loco} s={{ left: 0, top: 0, width: w, height: w * LOCO_H }}/>
   </div>
 );

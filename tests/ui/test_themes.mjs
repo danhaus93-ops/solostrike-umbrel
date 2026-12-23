@@ -963,13 +963,13 @@ test('the snowman\'s scarf is drawn round his neck, not the picture of a scarf l
   const app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
   // 3.9.30: the same tree stands under The Crew on a wide screen, so its size
   // and its drop into the padding are settings, the Firepower card's the defaults
-  assert.ok(app.includes('const TREE_DOWN = 14;') && app.includes('function CardTree({ on, max = 190, down = TREE_DOWN })') &&
+  assert.ok(app.includes('const TREE_DOWN = 14;') && app.includes('function CardTree({ on, max = 190, down = TREE_DOWN, want = 0 })') &&
             app.includes('bottom: 2 - down'), 'the tree down into the card\'s padding');
   assert.ok(app.includes('const h = Math.min(max, room + down - 6);'), 'and bigger with it');
   // 3.9.37: every look's centerpiece stands there, Christmas's tree among them
   assert.ok(app.includes("crewTree={hasPiece(holidayDecor?.decor) ? <HolidayPiece decor={holidayDecor.decor} max={300} down={8}/> : null}"),
             'and, on a wide screen, under The Crew');
-  assert.ok(app.includes("if (!P) return <CardTree on={decor === 'christmas'} max={max} down={down}/>;"), 'at Christmas it is the tree');
+  assert.ok(app.includes("if (!P) return <CardTree on={decor === 'christmas'} max={max} down={down} want={want}/>;"), 'at Christmas it is the tree');
 });
 
 // ── 3.9.23: the holidays, next level ─────────────────────────────────
@@ -1448,17 +1448,17 @@ test('every centerpiece has its picture, at its size, and its lights inside it',
   for (const id of HOLIDAY_IDS) assert.ok(hasPiece(id), `${id} has one`);      // all of them, since his sheets of December 23rd
 });
 
-test('Peak and the units can be read in every holiday look', () => {
+test('Peak and the units can be read in every look', () => {
   const css = fs.readFileSync(path.join(UI, 'src', 'styles', 'global.css'), 'utf8');
-  const rule = /:root:is\(([^)]*)\) \{ --unit:color-mix\(in srgb, var\(--amber\) 78%, var\(--bg-surface\)\); \}/.exec(css);
-  assert.ok(rule, 'their own shade');
+  assert.ok(css.includes(':root { --unit:color-mix(in srgb, var(--amber) 78%, var(--bg-surface)); }'), 'their own shade, in each look');
   const lum = (h) => { const f = (v) => (v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92); return [0.2126, 0.7152, 0.0722].reduce((a, k, i) => a + k * f(h[i]), 0); };
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-  for (const id of HOLIDAY_IDS) {
-    assert.ok(rule[1].includes(`[data-theme="${id}"]`), id);
-    const a = css.indexOf(`:root[data-theme="${id}"] {`), b = css.slice(a, css.indexOf('}', a));
-    const amber = hex(/--amber:(#[0-9A-Fa-f]{6})/.exec(b)[1]), card = hex(/--bg-surface:(#[0-9A-Fa-f]{6})/.exec(b)[1]);
+  const looks = [...css.matchAll(/^:root(?:\[data-theme="([a-z0-9-]+)"\])? \{\n?[^}]*?--bg-surface:(#[0-9A-Fa-f]{6})[^}]*?--amber:(#[0-9A-Fa-f]{6})/gm)];
+  const ids = looks.map((m) => m[1] || 'classic');
+  for (const id of [...HOLIDAY_IDS, 'classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'cash', 'steampunk', 'cash-steam']) assert.ok(ids.includes(id), id);
+  looks.forEach((m, k) => {
+    const amber = hex(m[3]), card = hex(m[2]);
     const mix = amber.map((v, i) => v * 0.78 + card[i] * 0.22), [x, y] = [lum(mix), lum(card)].sort((p, q) => q - p);
-    assert.ok((x + 0.05) / (y + 0.05) > 3, `${id}: ${((x + 0.05) / (y + 0.05)).toFixed(2)}:1`);
-  }
+    assert.ok((x + 0.05) / (y + 0.05) > 3, `${ids[k]}: ${((x + 0.05) / (y + 0.05)).toFixed(2)}:1`);
+  });
 });

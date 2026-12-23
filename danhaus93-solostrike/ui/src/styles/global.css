@@ -1498,10 +1498,10 @@ body.ss-in-iframe .ss-app-header {
 .ls-piece-glow { mix-blend-mode:screen; animation:lsPieceGlow 2.6s ease-in-out infinite; }
 @keyframes lsPieceGlow { 0%,100% { opacity:.62 } 35% { opacity:1 } 60% { opacity:.74 } 80% { opacity:.94 } }
 
-/* 3.9.37: Peak and the units, in a holiday look: a quieter shade of its own accent.
-   Their dim colour was made for bars and lines, and as words it all but vanished
-   (dark blue on blue on the 4th of July, dark red on green at Christmas) */
-:root:is([data-theme="newyear"],[data-theme="valentines"],[data-theme="stpatricks"],[data-theme="easter"],[data-theme="memorial"],[data-theme="july4"],[data-theme="laborday"],[data-theme="halloween"],[data-theme="thanksgiving"],[data-theme="christmas"],[data-theme="lunarnewyear"],[data-theme="pizzaday"],[data-theme="diwali"],[data-theme="midautumn"],[data-theme="muertos"],[data-theme="beach"],[data-theme="tropical"],[data-theme="fireflies"]) { --unit:color-mix(in srgb, var(--amber) 78%, var(--bg-surface)); }
+/* 3.9.37: Peak and the units: a quieter shade of the look's own accent. Their dim
+   colour was made for bars and lines, and as words it all but vanished (brown on brown
+   in Classic, dark blue on blue on the 4th of July, dark red on green at Christmas) */
+:root { --unit:color-mix(in srgb, var(--amber) 78%, var(--bg-surface)); }
 
 /* ── The holiday preview's bar (App.jsx, HolidayPreviewBar) ────────────────── */
 .ls-hol-bar { display:flex; flex-wrap:nowrap; align-items:center; justify-content:center; gap:.35rem; padding:.3rem .5rem;
@@ -1522,44 +1522,66 @@ body.ss-in-iframe .ss-app-header {
   --amber:#E7A65A;--amber-hot:#FFD9A0;--amber-dim:#8A5A2B;--amber-rgb:231,166,90;
   --btc-orange:#F7931A;--btc-orange-glow:rgba(247,147,26,0.45);
   --cyan:#7FE3C8;--red:#E8493A;--green:#A5CF6B;--sv-normal:#E7A65A;--sv-anomaly:#7FE3C8;
-  --text-1:#F3E3CC;--text-2:#C4A47F;--text-3:#8C6F50;
+  --text-1:#F3E3CC;--text-2:#CBAC88;--text-3:#A4845F;
   --border:rgba(231,166,90,0.20);--border-hot:rgba(231,166,90,0.45);
   --chart1:#FF9A3C;--chart2:#7FE3C8;--glow-a:0 0 24px rgba(255,140,50,0.28);
-  --steam-frame:url(/steam/frame.webp?v=00a42017);--steam-gears:url(/steam/gears.webp?v=8715fbb1);--steam-iron:#1a130e;--steam-iron2:#100b08;
+  --steam-frame:url(/steam/frame.webp?v=00a42017);--steam-iron:#1a130e;--steam-iron2:#100b08;
 }
 :root[data-theme="cash-steam"] {
   --bg-void:#050d0a;--bg-deep:#08140f;--bg-surface:#0c1c16;--bg-raised:#11261e;--bg-elevated:#173228;
   --amber:#5FD0A2;--amber-hot:#E3FFF2;--amber-dim:#2F7A5F;--amber-rgb:95,208,162;
   --btc-orange:#10B981;--btc-orange-glow:rgba(16,185,129,0.45);
   --cyan:#8FE3CB;--red:#FB7185;--green:#5FD0A2;--sv-anomaly:#FCD34D;
-  --text-1:#E9FBF3;--text-2:#92C6B0;--text-3:#4D8A72;
+  --text-1:#E9FBF3;--text-2:#9ACDB7;--text-3:#5FA087;
   --border:rgba(95,208,162,0.20);--border-hot:rgba(95,208,162,0.45);
   --chart1:#5FD0A2;--chart2:#FCD34D;--glow-a:0 0 24px rgba(52,211,153,0.28);--gold:#FCD34D;--gold-rgb:252,211,77;
-  --steam-frame:url(/steam/frame-cash.webp?v=5a8b1890);--steam-gears:url(/steam/gears-cash.webp?v=271d11e0);--steam-iron:#0e1c17;--steam-iron2:#07100d;
+  --steam-frame:url(/steam/frame-cash.webp?v=5a8b1890);--steam-iron:#0e1c17;--steam-iron2:#07100d;
 }
 :root[data-theme*="steam"] #ss-animated-bg { display:none; }
+/* Settings, Display, Card Frost: how much of the hall shows through the iron. 40, as it
+   comes, is 72% iron; at 100 there is still 30% of it, for the words' sake */
+:root[data-theme*="steam"] { --steam-fill:calc(100% - (100% - var(--card-fill, 60%)) * .7); }
 :root[data-theme*="steam"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:url(/steam/wall.webp?v=d4c2e60e) center 34% / cover no-repeat, var(--bg-void); }
 :root[data-theme="cash-steam"] body::before { background-image:url(/steam/wall-cash.webp?v=8f409358); }
 :root[data-theme*="steam"] .ss-card-chrome, :root[data-theme*="steam"] .ssdesk .panel {
   border:9px solid transparent !important; border-image:var(--steam-frame) 90 / 30px / 0 round !important; border-radius:6px !important;
-  background:var(--steam-gears) right 0 bottom 0 / min(88%, 340px) auto no-repeat, radial-gradient(ellipse 90% 60% at 50% 0%, rgba(var(--amber-rgb),.09), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) 88%, transparent), color-mix(in srgb, var(--steam-iron2) 93%, transparent)), url(/steam/iron.webp?v=c4f0ad90) !important;
+  background:radial-gradient(ellipse 90% 60% at 50% 0%, rgba(var(--amber-rgb),.09), transparent 70%), url(/steam/scratches.webp?v=4afe15a0), linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) var(--steam-fill), transparent), color-mix(in srgb, var(--steam-iron2) var(--steam-fill), transparent)) !important;
   box-shadow:0 12px 30px rgba(0,0,0,.7), inset 0 0 34px rgba(0,0,0,.65) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
 }
 :root[data-theme*="steam"] .ss-card-chrome { padding:.9rem .85rem !important; }
-/* no second machine behind the furnace, the engine or the gauge */
-:root[data-theme*="steam"] .ss-card-chrome:has(.ls-bay, [data-closest-strike]) { --steam-gears:none; }
 :root[data-theme*="steam"] .ss-card-chrome::before { display:none; }
 @media (min-width:768px) { :root[data-theme*="steam"] body::before { background-position:center 3%; } }
+/* what moves in the hall (components/steam/hall.js): laid over the painting, which is sized
+   as `cover` is, 34% down (3% on a wide screen) */
+#ls-hall { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; container-type:size; --at:.34; --u:min(41vw, 34vh); }
+#ls-hall i { display:block; }
+.ls-hall-wall { position:absolute; --w:max(100cqw, 56.25cqh); width:var(--w); min-width:var(--w); /* (nothing on the page may be wider than the screen, but this) */ height:calc(var(--w) * 1.77778); left:calc((100cqw - var(--w)) / 2); top:calc((100cqh - var(--w) * 1.77778) * var(--at)); }
+.ls-hall-great { position:absolute; left:50%; top:49.8%; width:60.4%; aspect-ratio:1; margin:-30.2% 0 0 -30.2%; background:center / 100% 100% no-repeat; animation:lsTurn 120s linear infinite; }
+.ls-hall-lamp { position:absolute; aspect-ratio:1; transform:translate(-50%,-50%); background:radial-gradient(closest-side, rgba(255,190,100,.6), rgba(255,150,50,.18) 45%, transparent); animation:lsLamp 6.1s linear infinite; }
+:root[data-theme="cash-steam"] .ls-hall-lamp { background:radial-gradient(closest-side, rgba(150,255,210,.5), rgba(60,220,150,.16) 45%, transparent); }
+.ls-hall-train { position:absolute; width:0; height:0; }
+.ls-hall-right { right:calc(var(--u) * .16); bottom:calc(var(--u) * .95); }
+.ls-hall-left { left:calc(var(--u) * .1); top:calc(var(--u) * .72); }
+.ls-hall-low { left:calc(var(--u) * .1); bottom:calc(var(--u) * .72); display:none !important; }
+.ls-hall-gear { width:100%; height:100%; background:center / 100% 100% no-repeat; animation:lsTurn 90s linear infinite; }
+.ls-hall-steam { position:absolute; aspect-ratio:1; margin:-15vmax 0 0 -15vmax; background:radial-gradient(closest-side, rgba(226,208,184,.30), rgba(226,208,184,.10) 52%, transparent); opacity:0; animation:lsSteam 14s linear infinite; }
+:root[data-theme="cash-steam"] .ls-hall-steam { background:radial-gradient(closest-side, rgba(190,240,218,.26), rgba(190,240,218,.09) 52%, transparent); }
+@keyframes lsTurn { to { transform:rotate(1turn); } }
+@keyframes lsLamp { 0%,100% { opacity:.75 } 12% { opacity:1 } 14% { opacity:.6 } 16% { opacity:.95 } 55% { opacity:.8 } 71% { opacity:1 } 73% { opacity:.7 } }
+@keyframes lsSteam { 0% { opacity:0; transform:translate(0,6vmax) scale(.45) } 22% { opacity:1 } 100% { opacity:0; transform:translate(5vmax,-20vmax) scale(1.5) } }
+#ls-hall[data-still] i { animation:none; }
+#ls-hall[data-still] .ls-hall-lamp { opacity:.85; } #ls-hall[data-still] .ls-hall-steam { opacity:.35; }
+@media (min-width:768px) { #ls-hall { --at:.03; --u:min(24vw, 40vh); } .ls-hall-left { display:none !important; } .ls-hall-low { display:block !important; } }
 :root[data-theme*="steam"] .ssdesk .fp-top { align-items:flex-end; justify-content:flex-start; gap:8px; }
 :root[data-theme*="steam"] .ssdesk .fp-top .fp-peak { margin-left:auto; }
 /* the strips of columns, framed like the panels; a card inside a panel has no frame of its own */
 :root[data-theme*="steam"] .ssdesk .band.b-data, :root[data-theme*="steam"] .ssdesk .band.b-cols {
   border:9px solid transparent !important; border-image:var(--steam-frame) 90 / 30px / 0 round !important; border-radius:6px !important;
-  background:linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) 88%, transparent), color-mix(in srgb, var(--steam-iron2) 93%, transparent)), url(/steam/iron.webp?v=c4f0ad90) !important;
+  background:url(/steam/scratches.webp?v=4afe15a0), linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) var(--steam-fill), transparent), color-mix(in srgb, var(--steam-iron2) var(--steam-fill), transparent)) !important;
   box-shadow:0 12px 30px rgba(0,0,0,.7), inset 0 0 34px rgba(0,0,0,.65) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
 }
 :root[data-theme*="steam"] .ssdesk .panel .ss-card-chrome { border:0 !important; border-image:none !important; background:none !important; box-shadow:none !important; padding:0 !important; }
-:root[data-theme*="steam"] .ssdesk .ah { background:linear-gradient(180deg, var(--steam-iron), var(--steam-iron2)); border-bottom:4px solid transparent; border-image:linear-gradient(180deg, #1a0f08, var(--amber-hot) 24%, var(--amber) 42%, var(--amber-dim) 78%, #0d0805) 1; }
+:root[data-theme*="steam"] .ssdesk .apphead { background:linear-gradient(180deg, var(--steam-iron), var(--steam-iron2)); padding:4px 12px 5px; border-bottom:4px solid transparent; border-image:linear-gradient(180deg, #1a0f08, var(--amber-hot) 24%, var(--amber) 42%, var(--amber-dim) 78%, #0d0805) 1; }
 :root[data-theme*="steam"] .ls-pop {
   border:9px solid transparent !important; border-image:var(--steam-frame) 90 / 30px / 0 round !important; border-radius:6px !important;
   background:linear-gradient(180deg, color-mix(in srgb, var(--steam-iron) 95%, transparent), color-mix(in srgb, var(--steam-iron2) 97%, transparent)), url(/steam/iron.webp?v=c4f0ad90) !important;

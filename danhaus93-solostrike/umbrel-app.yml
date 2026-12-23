@@ -97,13 +97,13 @@ releaseNotes: >-
   v3.9.37 — Steampunk, and cards without empty space
 
 
-  ⚙️ A new theme for the whole app: Settings → Themes → Steampunk. Riveted brass frames, glowing number tubes, and a furnace on the first card that burns as hot as your hashrate. Every other theme keeps its look.
+  ⚙️ A new theme for the whole app: Settings → Themes → Steampunk. Riveted brass frames, your hashrate on glowing Edison bulbs, wired to a furnace that burns as hot as you mine, and behind the cards the gears of a machine hall that turn in each other's teeth. Card Frost in Settings → Display sets how much of the hall shows through the iron. Every other theme keeps its look.
 
 
-  ⚡ On Pulse, every pool is a Tesla coil on an iron deck, yours in the middle. A share lights its miner's bulb and sends lightning from coil to coil, and as more pools join the deck grows into a tower. Turn it with a finger, zoom in with two: it always stays in the middle. The Solo Strike Map is an old globe in a brass stand, and an airship cruises in front of it.
+  ⚡ On Pulse, every pool is a Tesla coil on an iron deck, yours in the middle. A share lights its miner's bulb and sends lightning from coil to coil, and as more pools join the deck grows into a tower. Turn it with a finger, zoom in with two: it always stays in the middle. The Solo Strike Map is an old globe in a brass stand, and an airship cruises in front of it. And in every theme, the globe on a phone is as wide as its card now.
 
 
-  🚂 The network's last blocks come in on mine carts, and a locomotive is on its way with the next one. On the node card a steam engine runs while your node answers: its three lamps are the node, its sync and ZMQ. Gauges have needles, your best three miners stand on a podium of gold, silver and bronze, and finding a block opens a machine hall.
+  🚂 The network's last blocks come in on mine carts, and a locomotive is on its way with the next one. On the node card a steam engine runs while your node answers, and its steam rises past the numbers: its three lamps are the node, its sync and ZMQ. Gauges have needles, your best three miners stand on a podium of gold, silver and bronze, and finding a block opens a machine hall.
 
 
   🟢 LoneStrike Cash has it too, all in green copper, with a Themes tab in its settings to pick it.
@@ -115,7 +115,7 @@ releaseNotes: >-
   📈 Hashrate, 7 days is your week hour by hour, with every dip in red and the miner that was off. Connections shows each miner's last 24 hours, and Share Stats says in plain words why shares get refused.
 
 
-  🎯 Near Strikes is a column with a block at its top: you see how high your best share got, and how far it still was. Claim Jumpers has a case waiting for the first block you find.
+  🎯 Near Strikes is a column with a block at its top: you see how high your best share got, and how far it still was, and a new one shows while the page is open. Claim Jumpers has a case waiting for the first block you find.
 
 
   💡 Fleet Efficiency shows what your miners cost a day and a month. Type in what you pay for a kWh and every device you use has it.
@@ -127,7 +127,7 @@ releaseNotes: >-
   🔧 Three numbers on the old cards were wrong. The trend of your best share read 0.00 P for miners at home, the efficiency of the fleet counted a Bitaxe as much as an S19, and shares per second were rounded so far that every line said the same.
 
 
-  🎉 The Holidays look, a lot richer: each of its 18 holidays has its own painted centerpiece on the first card, and under The Crew on a computer, with candles, lanterns and fires that flicker. In The Hunt the pickaxe strikes that holiday's own things: roast turkeys and pies at Thanksgiving, tools on Labor Day, coconuts in the tropics. And nothing that stands still covers a number anymore, the garlands hang clear of the ticker's words, Peak and the units can be read in every look, and Strike Velocity's bars have each holiday's own colors.
+  🎉 The Holidays look, a lot richer: each of its 18 holidays has its own painted centerpiece on the first card, and under The Crew on a computer, with candles, lanterns and fires that flicker. In The Hunt the pickaxe strikes that holiday's own things: roast turkeys and pies at Thanksgiving, tools on Labor Day, coconuts in the tropics. And nothing that stands still covers a number anymore, the garlands hang clear of the ticker's words, and Strike Velocity's bars have each holiday's own colors. Peak and the units can be read in every theme.
 
 
   🧊 In every theme, the Strike Mesh on Pulse can't drift off the card anymore: pinch out and all of it is back in the middle.

@@ -81,9 +81,9 @@
 .lc-wheel { transform-box:fill-box; transform-origin:center; }
 .lc-roll .lc-wheel { animation:lcWheel .75s linear 2; }
 @keyframes lcWheel { to { transform:rotate(360deg) } }
-.lc-track { position:relative; overflow:hidden; direction:ltr; }
-.lc-puff { position:absolute; border-radius:50%; background:radial-gradient(circle, rgba(236,226,214,.42), rgba(236,226,214,.14) 48%, transparent 70%); animation:lcPuff 2.7s linear infinite; }
-@keyframes lcPuff { 0% { transform:translate(0,0) scale(.35); opacity:0 } 14% { opacity:1 } 100% { transform:translate(-58px,-13px) scale(1.7); opacity:0 } }
+.lc-track { position:relative; clip-path:inset(-60px 0 0); direction:ltr; }   /* cut off at its ends, but not over the locomotive's steam */
+.lc-puff { position:absolute; border-radius:50%; background:radial-gradient(circle, rgba(236,226,214,.62), rgba(236,226,214,.24) 46%, transparent 70%); animation:lcPuff 3s linear infinite; }
+@keyframes lcPuff { 0% { transform:translate(0,2px) scale(.4); opacity:0 } 8% { opacity:1 } 30% { transform:translate(-9px,-15px) scale(1.05); opacity:.8 } 100% { transform:translate(-50px,-37px) scale(2.5); opacity:0 } }
 .lc-disk { position:absolute; top:0; bottom:0; left:-18%; width:18%; background:#b3261b; animation:lcDisk 6s linear infinite; }
 @keyframes lcDisk { 0% { left:-18% } 46%, 100% { left:100% } }
 @keyframes lcGlow { 0%,100% { opacity:.5 } 50% { opacity:1 } }
@@ -135,3 +135,48 @@
 .lc-avg { display:grid; grid-template-rows:repeat(4, auto); grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:clamp(2px,.8cqh,5px) 14px; }
 .lc-avg .lc-pct { display:none; font-size:.6rem; color:var(--text-2); width:30px; text-align:end; }
 @container lc (min-height: 575px) { .lc-avg { grid-template-rows:none; grid-auto-flow:row; } .lc-avg .lc-pct { display:block; } }
+
+/* ── The Steampunk theme's hashrate, in bulbs (components/steam/Readout.jsx) ── */
+.ls-flick { animation: lsFlick 5.3s linear infinite; }
+@keyframes lsFlick { 0%, 100% { opacity: 1 } 7% { opacity: .93 } 9% { opacity: 1 } 41% { opacity: .97 } 44% { opacity: .86 } 46% { opacity: 1 } 78% { opacity: .95 } 81% { opacity: 1 } }
+[data-still] .ls-flick { animation: none; }
+
+/* Pulse on a phone. "Can we make the globe bigger? so it fits just inside the screen space
+   without clipping/cutting?" (Gavin, Dec 23): what turns there has the card's whole width, up
+   to its frame, and all the height the words leave; the words stand close together under it.
+   --reach: how far it goes past the words, on both sides; --tall: its height for that width */
+.lp { container:lp / size; flex:1 1 0; min-height:0; margin:-6px 0 -5px; display:flex; flex-direction:column; justify-content:space-evenly; --reach:15px; --tall:1.02; }
+:root[data-theme*="steam"] .lp { --reach:10px; }
+:root[data-theme*="steam"] .lp[data-view="globe"] { --tall:1.2044; }   /* the globe on its stand */
+.lp > * { flex:none; }
+.lp > .lp-view { flex:1 1 0; min-height:0; max-height:calc((100cqw + 2 * var(--reach)) * var(--tall)); margin:0 calc(-1 * var(--reach)); position:relative; overflow:hidden; }
+.lp[data-flat] > .lp-view { max-height:100cqw; margin:0; }
+/* in the scrolling list the card is as high as it needs to be */
+.ss-grid .lp { container-type:inline-size; flex:none; margin:-6px 0 0; }
+.ss-grid .lp > .lp-view { flex:none; height:calc((100cqw + 2 * var(--reach)) * var(--tall)); }
+.ss-grid .lp-stats { padding:.6rem 0; } .ss-grid .lp-stats span { font-size:.55rem; } .ss-grid .lp-stats b { font-size:1.8rem; } .ss-grid .lp-stats > :nth-child(2) b { font-size:1.2rem; }
+/* the glow round the mesh's cubes ends softly, not at a line */
+:root:not([data-theme*="steam"]) .lp[data-view="block"] canvas { -webkit-mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-image:linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+.lp > .ls-pulse-note { order:1; margin:0 0 .4rem !important; } .lp > .lp-low { order:2; }
+.lp-stats { display:grid; grid-template-columns:1fr 1.5fr 1fr; gap:.5rem; align-items:start; position:relative; padding:.3rem 0 .4rem; text-align:center; font-family:var(--fd); }
+.lp-stats > div { min-width:0; }
+.lp-stats span { display:block; margin-bottom:4px; font-size:clamp(.5rem, 1.45cqh, .66rem); line-height:1.3; letter-spacing:.12em; text-transform:uppercase; color:var(--text-2); white-space:nowrap; }
+.lp-stats b { display:block; font-size:clamp(1.6rem, 5.2cqh, 2.3rem); line-height:1; font-weight:700; color:var(--amber); text-shadow:0 0 14px rgba(var(--amber-rgb),.4); white-space:nowrap; }
+.lp-stats > :nth-child(2) b { font-size:clamp(1.05rem, 3.4cqh, 1.55rem); text-shadow:none; }
+.lp-low { border-top:1px dashed rgba(var(--amber-rgb),.18); padding-top:.4rem; }
+.lp-note { font-family:var(--fm); font-size:.62rem; line-height:1.45; color:var(--text-2); cursor:pointer; }
+.lp-links { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:2px 12px; margin-top:4px; font-family:var(--fd); font-size:.55rem; line-height:1.5; letter-spacing:.12em; }
+.lp-links > span { cursor:pointer; user-select:none; white-space:nowrap; }
+.lp-open { color:var(--amber); text-transform:uppercase; }
+.lp-again { color:var(--text-2); font-weight:600; margin-inline-start:auto; }
+:root[data-theme*="steam"] .lp .ls-pin { top:2px !important; bottom:auto !important; }
+/* where the stand would have to be smaller for the row under it: the pools and the miners
+   stand beside its foot, and the hashrate has a line of its own */
+@container lp (min-aspect-ratio: 62/100) {
+  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats { display:block; padding:2px 0 .3rem; }
+  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(2) { display:flex; justify-content:center; align-items:baseline; gap:8px; }
+  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(2) span { margin:0; }
+  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :not(:nth-child(2)) { position:absolute; bottom:calc(100% + 3px); inset-inline-start:calc(-1 * var(--reach)); width:calc((100% + 2 * var(--reach)) * .23); pointer-events:none; }
+  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :not(:nth-child(2)) span { letter-spacing:.06em; margin-inline:-6px; }
+  :root[data-theme*="steam"] .lp[data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(3) { inset-inline-start:auto; inset-inline-end:calc(-1 * var(--reach)); }
+}
