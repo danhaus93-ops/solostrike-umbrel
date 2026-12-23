@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""The dashboard's cards in a real browser (3.9.37): the built dashboard with a
+stand-in API, as LoneStrike and as LoneStrike Cash.
+
+    python3 tests/ui/test_cards_browser.py --dist /tmp/ls-ui-dist [--chrome PATH]
+    python3 tests/ui/test_cards_browser.py --dist /tmp/ls-ui-dist --webkit      (Safari's engine: an iPhone's)
+
+In 3.9.37 six cards joined the ones that had the same numbers, and the room that
+stood empty on the others was put to use. What it checks:
+  - the 19 cards (18 in Cash), and what a browser saved before: a card that joined
+    another one shows the card that has it now, in its place
+  - nothing runs over: on every phone from 320x568 to 430x932, in every language,
+    each part of a card stays inside it and clear of the next, no label is cut
+  - a new block rolls in on Bitcoin Network, and the clock beside it starts again
+  - the price of a kWh is saved with the API and gives the day's cost
+  - the reset buttons on Top Miners, one miner or all of them; a tap on a miner opens it
+  - System Health opens its details
+  - one, two or three miners are shown large, more of them as a list with their totals
+  - the case on Claim Jumpers: empty, then with the block you found; a lost one in red
+  - a dashboard that has nothing yet: every card says so and none breaks
+  - on a computer each card fills its row
+"""
+import argparse
+import functools
+import http.server
+import json
+import math
+import random
+import re
+import socketserver
+import sys
+import threading
+import time
+
+from playwright.sync_api import sync_playwright
+
+HOST = 'cards.lonestrike.test'
+LANGS = ['en', 'es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk']
+MIN, HOUR, DAY = 60000, 3600000, 86400000
+failures = []
+
+
+def check(name, ok, detail=''):
+    print(('  ok   ' if ok else '  FAIL ') + name + ('' if ok else f'  [{detail}]'), flush=True)
+    if not ok:
+        failures.append(name)
+
+
+RIGS = [('s19xp', 135e12, 'Antminer S19 XP', 3010, 68, 21.9), ('avalon-q', 88.4e12, 'Avalon Q', 1620, 64, 18.3),
+        ('octaxe', 9.42e12, 'NerdOctaxe', 172, 61, 18.2), ('avalon-nano', 5.93e12, 'Avalon Nano 3S', 141, 66, 23.8),
+        ('nerdqaxe', 4.81e12, 'NerdQAxe++', 79, 58, 16.4), ('bitaxe', 1.23e12, 'Bitaxe Gamma', 18.4, 57, 15.0)]
+
+
+def state(coin, crew=6, found=False, price=None):
+    """A dashboard a week old: what /api/state sends for it."""
+    now = int(time.time() * 1000)
+    now -= now % MIN
+    g = random.Random(5)
+    cash = coin == 'bch'
+    addr = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt' if cash else 'bc1qexampleexampleexampleexampleexample0'
+    rigs = RIGS[:crew]
+    total = sum(r[1] for r in rigs)
+    height, diff = (929412, 5.5911e11) if cash else (952311, 1.4829e14)
+    outages = [{'w': f'{addr}.{rigs[0][0]}', 'from': now - 74 * HOUR, 'to': now - 74 * HOUR + 48 * MIN},
+               {'w': f'{addr}.{rigs[-1][0]}', 'from': now - 6 * HOUR, 'to': now - 6 * HOUR + 46 * MIN}] if rigs else []
+
+    def rate(t):
+        dip = 0.3 if outages and outages[0]['from'] <= t < outages[0]['to'] else 1
+        return total * dip * (1 + 0.02 * math.sin(t / 7e6) + 0.01 * math.sin(t / 1.1e6))
+    week = [{'ts': now - (10079 - k) * MIN, 'hr': rate(now - (10079 - k) * MIN)} for k in range(10080)]
+    blocks, t = [], now // 1000 - 220
+    for k in range(30):
+        blocks.append({'height': height - k, 'hash': f'{g.getrandbits(256):064x}', 'timestamp': t, 'ts': t * 1000,
+                       'pool': ['Foundry USA', 'AntPool', 'ViaBTC', 'SpiderPool', 'F2Pool'][k % 5], 'txCount': 3200 + k, 'size': 1600000})
+        t -= 60 + int(g.expovariate(1 / 560))
+    history = [{'h': (height // 2016 - 12 + k) * 2016, 't': now - 9 * DAY - (12 - k) * 14 * DAY,
+                'd': 1e14 * (1 + 0.03 * k + (0.05 if k % 3 == 0 else 0))} for k in range(13)]
+    best = [41.2e9, 18.7e9, 2.94e9, 1.12e9, 860e6, 212e6]
+    workers = [{'name': f'{addr}.{n}', 'status': 'online', 'health': 'green', 'hashrate': hr, 'hashrate5m': hr, 'hashrate1h': hr, 'hashrate1d': hr,
+                'shares': 41200 - 900 * k, 'rejected': 12, 'lastSeen': now - 3000, 'bestshare': best[k], 'minerType': ty,
+                'live': {'tempC': c, 'powerW': w, 'efficiencyJTH': j, 'fanPct': 61, 'fanRpm': 4200},
+                'statusHistory': [{'ts': now - (95 - q) * 15 * MIN, 'status': 'online'} for q in range(96)]}
+               for k, (n, hr, ty, w, c, j) in enumerate(rigs)]
+    trend, b = [], 11e9
+    for k in range(2880):
+        if g.random() < .0015:
+            b *= 1.4
+        trend.append({'ts': now - (2879 - k) * MIN, 'best': b})
+    won = [{'height': height - 2210, 'hash': f'{g.getrandbits(256):064x}', 'timestamp': now - 15 * DAY, 'ts': now - 15 * DAY, 'finder': workers[0]['name']}] if found else []
+    lost = [{'id': 'x1', 'ts': now - 20 * DAY, 'kind': 'rejected', 'title': 'Block 950,001 lost', 'reason': 'stale-prevblk', 'finder': workers[0]['name'], 'ack': True}] if found else []
+    win = {k: total * f for k, f in (('hr1m', 1.004), ('hr5m', 1.001), ('hr15m', .998), ('hr1h', .996), ('hr6h', .991), ('hr1d', .984), ('hr7d', .977))}
+    return {'status': 'running', 'payoutAddress': addr, 'prices': {'USD': 184.01 if cash else 87012}, 'netBlocks': blocks,
+            'latestBlock': {'height': height, 'timestamp': blocks[0]['timestamp']}, 'blocks': won, 'blockIssues': lost,
+            'blockReward': {'totalBtc': 3.156, 'subsidyBtc': 3.125, 'feesBtc': .031}, 'mempool': {'feeFast': 4, 'feeMid': 3, 'feeLow': 2, 'totalFeesBtc': .03},
+            'network': {'height': height, 'difficulty': diff, 'hashrate': 1.06e21}, 'workers': workers,
+            'nodeInfo': {'connected': True, 'subversion': '/Satoshi:30.0.0/', 'peers': 24, 'peersIn': 14, 'peersOut': 10, 'relayFee': 1e-6, 'mempoolCount': 4213, 'mempoolBytes': 2.4e6},
+            'hashrate': {'current': total, 'history': week[-1440:], 'week': week, 'averages': {}},
+            'pool': {'runtimeSec': 535000, 'workers': crew, 'idle': 1 if crew > 3 else 0, 'disconnected': 1 if crew > 3 else 0, 'hashrateWindows': win,
+                     'hashrateWindowPct': {k: 97 for k in win}, 'spsWindows': {'sps1m': .6, 'sps5m': .57, 'sps15m': .55, 'sps1h': .575}},
+            'shares': {'accepted': 29.53e9, 'rejected': 11.81e6, 'stale': 27, 'acceptedCount': 182345, 'rejectedCount': 64, 'lastShareAt': now - 4000,
+                       'rejectReasons': {'Above target': 52, 'Stale': 27, 'Duplicate': 9, 'Invalid JobID': 3},
+                       'spsHistory': [{'ts': now - k * MIN, 'sps': .55 + .03 * math.sin(k / 30)} for k in range(1440)]},
+            'bestshare': 41.2e9, 'bestshareLifetime': 96e9, 'shareStatsStartedAt': now - 62 * DAY, 'outages': outages, 'soloSeen': [
+                {'h': height - 6, 'pool': 'Solo CK', 't': now - 39 * MIN}, {'h': height - 671, 'pool': 'Solo CK', 't': now - 4 * DAY}],
+            'luck': {'progress': 31.4, 'blocksExpected': .0314, 'blocksFound': len(won), 'luck': 61.3 if won else None},
+            'odds': {'perBlock': 2.3e-7, 'perDay': 3.3e-5, 'perWeek': 2.3e-4, 'perMonth': 1e-3, 'perYear': .012, 'expectedDays': 30000},
+            'retarget': None if cash else {'difficultyChange': 2.41, 'progressPercent': 63.2, 'remainingBlocks': 742, 'remainingTime': 742 * 588000, 'history': history},
+            'snapshots': {'closestCalls': [{'workerName': w['name'], 'diff': w['bestshare'], 'ts': now - (3 + 9 * k) * HOUR, 'minerType': w['minerType']} for k, w in enumerate(workers)],
+                          'bestTrend': trend, 'blockEffort': [{'height': height - 2210, 'effortPct': 61.3, 'ts': now - 15 * DAY}] if found else []},
+            'topFinders': [{'name': n, 'count': c} for n, c in (('Foundry USA', 41), ('AntPool', 28), ('ViaBTC', 19), ('F2Pool', 15), ('SpiderPool', 11))],
+            'zmq': {'status': 'live'}, **({'kwhPrice': price} if price else {})}
+
+
+EMPTY = {'status': 'running', 'payoutAddress': 'bc1qexampleexampleexampleexampleexample0', 'prices': {}, 'netBlocks': [], 'blocks': [], 'workers': [], 'network': {}, 'hashrate': {'current': 0}}
+HEALTH = {'overall': 'green', 'checks': {k: {'status': 'green', 'value': v} for k, v in (('containers', 'API + ckpool OK'), ('api', 'Healthy · 0 errors'), ('persistence', '1440 samples · 24.0h'), ('ckpool', 'Share 3s ago'), ('zmq', 'Live · last block 3m ago'), ('disk', '61% free'))},
+          'details': {'version': '3.9.37', 'uptime': 6 * DAY, 'diskFreePct': 61, 'memoryUsage': {'rss': 212 * 1048576, 'heapUsed': 9e7, 'heapTotal': 12e7}, 'recentErrors': []}}
+
+# every part of every new card: inside the card, clear of the next part, its labels whole
+LOOK = """() => { const out = [], name = (e) => (e.textContent || '').trim().slice(0, 34) || e.className;
+  for (const c of document.querySelectorAll('.lc')) { const id = c.dataset.lc, inn = c.querySelector('.lc-in'), box = inn.getBoundingClientRect(); let last = null;
+    if (inn.scrollHeight > inn.clientHeight + 1) out.push(`${id}: ${inn.scrollHeight - inn.clientHeight} px too much`);
+    for (const e of inn.children) { const r = e.getBoundingClientRect(); if (!r.height) continue;
+      if (r.bottom > box.bottom + 1.5) out.push(`${id}: "${name(e)}" ends ${Math.round(r.bottom - box.bottom)} px under the card`);
+      if (r.right > box.right + 1.5 || r.left < box.left - 1.5) out.push(`${id}: "${name(e)}" is wider than the card`);
+      if (last && r.top < last.bottom - 1.5) out.push(`${id}: "${name(e)}" lies over the part above it`); last = r; }
+    for (const e of c.querySelectorAll('.lc-lab, .lc-s > :first-child, .lc-h > :first-child, .lc-stats b, .lc-plate b')) if (e.offsetParent && e.scrollWidth > e.clientWidth + 1) out.push(`${id}: "${name(e)}" is cut`);
+    for (const e of c.querySelectorAll('.lc-stats b')) { const r = e.firstElementChild ? e.firstElementChild.getBoundingClientRect() : null, p = e.parentElement.getBoundingClientRect(); if (r && r.width > p.width + 7) out.push(`${id}: "${name(e)}" runs into its neighbour`); }
+  } return out; }"""
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dist', default='/tmp/ls-ui-dist')
+    ap.add_argument('--chrome', default='/usr/bin/google-chrome')
+    ap.add_argument('--webkit', action='store_true', help="Safari's engine, as Playwright installs it")
+    ap.add_argument('--quick', action='store_true', help='three languages instead of all')
+    args = ap.parse_args()
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=args.dist))
+    srv.daemon_threads = True
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    base = f'http://{"127.0.0.1" if args.webkit else HOST}:{port}/'
+
+    with sync_playwright() as p:
+        browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
+            f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+
+        def visit(coin, st, size=(375, 699), store=None, theme=None):
+            """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast."""
+            ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US')
+            keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': 'en',
+                    'ss_theme_v1': theme or ('cash' if coin == 'bch' else 'classic'), 'ss_performance_mode_v1': 'true', **(store or {})}
+            ctx.add_init_script('for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);' % json.dumps(keep))
+            ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
+            ctx.route('https://**', lambda r: r.abort())
+            page = ctx.new_page()
+            page.posts, page.errs, socks = [], [], []
+            answers = {'/api/state': st, '/api/config': {'payoutAddress': st['payoutAddress'], 'ok': True}, '/api/health/detailed': HEALTH,
+                       '/api/ports': {'main': '3335' if coin == 'bch' else '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336', 'sv2Pubkey': 'x', 'platform': 'umbrel', 'coin': coin},
+                       '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}}
+
+            def api(route):
+                q = route.request
+                path = q.url.split(f':{port}', 1)[-1].split('?')[0]
+                if q.method == 'POST':
+                    page.posts.append((path, json.loads(q.post_data or '{}')))
+                route.fulfill(status=200, content_type='application/json', body=json.dumps(answers.get(path, {'ok': True})))
+            ctx.route('**/api/**', api)
+            page.on('pageerror', lambda e: page.errs.append(str(e)[:200]))
+            page.on('dialog', lambda d: d.accept())
+            page.route_web_socket(re.compile(r'.*/api/ws.*|.*/ws$'), lambda s: socks.append(s))
+            page.live = lambda d: [s.send(json.dumps({'type': 'STATE_UPDATE', 'data': d})) for s in socks]
+            page.goto(base)
+            page.wait_for_selector('.ss-card', timeout=20000)
+            page.wait_for_timeout(1200)
+            return page
+
+        ids = "() => [...document.querySelector('.ss-carousel').children].map((c) => { const k = c.querySelector('[data-lc]'); return k ? k.dataset.lc : (c.querySelector('.ss-card-chrome, .fade-in') || c).innerText.split('\\n').find((x) => x.length > 2) || ''; })"
+        at = "(k) => { const c = document.querySelector('.ss-carousel'), e = c.querySelector(`[data-lc=\"${k}\"]`); const i = [...c.children].findIndex((x) => x.contains(e)); c.scrollTo({ left: (getComputedStyle(c).direction === 'rtl' ? -1 : 1) * i * c.clientWidth, behavior: 'instant' }); return i; }"
+        NEW = ['network', 'hashweek', 'connections', 'luck', 'retarget', 'fleet', 'shares', 'best', 'near', 'jumpers', 'health']
+
+        print('[1] The cards there are')
+        pg = visit('btc', state('btc'))
+        have = pg.evaluate(ids)
+        check('LoneStrike has 19 cards', len(have) == 19, have)
+        check('the eleven new ones are all there', all(k in have for k in NEW), have)
+        check('no page errors', not pg.errs, pg.errs)
+        pg.context.close()
+        pg = visit('bch', state('bch', found=True))
+        have = pg.evaluate(ids)
+        check('LoneStrike Cash has 18: no Difficulty Retarget', len(have) == 18 and 'retarget' not in have, have)
+        net = pg.locator('[data-lc="network"]').inner_text()
+        check("Cash: fees by the byte, and what waits against BCH's 32 MB", 'sat/B' in net and '32 MB' in net and 'sat/vB' not in net, net[-160:])
+        check('Cash: no page errors', not pg.errs, pg.errs)
+        pg.context.close()
+        old = ['hashrate', 'stability', 'spswindows', 'effort', 'pulse']
+        pg = visit('btc', state('btc'), store={'ss_visible_cards_v1': json.dumps(old), 'ss_card_order_v1': json.dumps(old + ['workers'])})
+        have = pg.evaluate(ids)
+        check('what was saved before: a card that joined another shows the one that has it now', have[1:4] == ['hashweek', 'shares', 'luck'] and len(have) == 5, have)
+        pg.context.close()
+
+        print('[2] Nothing runs over')
+        for size in ((320, 568), (360, 640), (375, 699), (390, 780), (430, 932)):
+            for coin, theme in (('btc', 'classic'), ('btc', 'steampunk'), ('bch', 'cash')):
+                pg = visit(coin, state(coin, found=coin == 'bch', price=.12 if theme != 'steampunk' else None), size, theme=theme)
+                bad = pg.evaluate(LOOK)
+                check(f'{size[0]}x{size[1]}, {theme}', not bad and not pg.errs, (bad + pg.errs)[:6])
+                pg.context.close()
+        for lang in (['de', 'ru', 'ar'] if args.quick else LANGS[1:]):
+            for size in (((360, 640), (375, 699)) if lang in ('de', 'ru', 'ar') else ((360, 640),)):
+                pg = visit('btc', state('btc', price=.12), size, store={'ss_lang_v1': lang})
+                bad = pg.evaluate(LOOK)
+                check(f'in {lang}, {size[0]}x{size[1]}', not bad and not pg.errs, (bad + pg.errs)[:8])
+                pg.context.close()
+
+        print('[3] A new block')
+        st = state('btc')
+        pg = visit('btc', st)
+        pg.evaluate(at, 'network')
+        top = st['netBlocks'][0]['height']
+        check('the newest is the first, with its pool', pg.locator('[data-train]').get_attribute('data-train') == str(top) and 'Foundry USA' in pg.locator('[data-lc="network"]').inner_text())
+        since = int(pg.locator('[data-since]').get_attribute('data-since'))
+        now = int(time.time())
+        pg.live({'netBlocks': [{'height': top + 1, 'hash': 'f' * 64, 'timestamp': now, 'ts': now * 1000, 'pool': 'Solo CK', 'txCount': 10}] + st['netBlocks'][:29]})
+        pg.wait_for_function('(h) => document.querySelector("[data-train]").dataset.train === h', arg=str(top + 1), timeout=5000)
+        check('the next one rolls in from the side', pg.locator('.lc-roll').count() >= 1 and pg.locator('.lc-car.in').count() >= 1)
+        pg.wait_for_timeout(2300)
+        check('and stands still after that', pg.locator('.lc-roll').count() == 0)
+        check('the clock starts again', since > 100 and int(pg.locator('[data-since]').get_attribute('data-since')) < 30, since)
+
+        print('[4] The price of a kWh')
+        pg.evaluate(at, 'fleet')
+        check('until it knows, the card asks', pg.locator('[data-price-form]').count() == 1 and pg.locator('[data-cost]').count() == 0)
+        pg.fill('#lc-kwh', '0,12x')
+        check('only a number goes in', pg.input_value('#lc-kwh') == '0,12', pg.input_value('#lc-kwh'))
+        pg.click('[data-price-form] button')
+        pg.wait_for_timeout(300)
+        check('it is saved with the API', ('/api/config', {'kwhPrice': '0,12'}) in pg.posts, pg.posts)
+        pg.live({'kwhPrice': .12})
+        pg.wait_for_selector('[data-cost]', timeout=4000)
+        cost, watts = pg.locator('[data-cost]').inner_text(), sum(r[3] for r in RIGS)
+        check("the day's cost", cost == f'${watts * .024 * .12:.2f}', cost)
+        jth = pg.locator('[data-lc="fleet"] .lc-stats b').nth(1).inner_text()
+        check('J/TH: all the watts over all the hashrate', jth == f'{watts / (sum(r[1] for r in RIGS) / 1e12):.1f}', jth)
+        rows = pg.eval_on_selector_all('[data-rig]', '(l) => l.map((e) => e.dataset.rig.split(".").pop())')
+        check('the most efficient first', rows == ['bitaxe', 'nerdqaxe', 'octaxe', 'avalon-q', 's19xp', 'avalon-nano'], rows)
+
+        print('[5] Top Miners, and a tap on a miner')
+        pg.evaluate(at, 'best')
+        steps = pg.eval_on_selector_all('.lc-step', '(l) => l.map((e) => [e.dataset.place, e.innerText])')
+        check('second, first and third stand side by side', [s[0] for s in steps] == ['2', '1', '3'] and 's19xp' in steps[1][1] and '41.20 G' in steps[1][1], steps)
+        pg.click('.lc-step[data-place="1"] button')
+        pg.wait_for_timeout(200)
+        check("⟲ on a step resets that miner's best", any(q == '/api/reset-best-diff' and b.get('worker', '').endswith('.s19xp') for q, b in pg.posts), pg.posts)
+        pg.locator('[data-lc="best"] .lc-h button').click()
+        pg.wait_for_timeout(200)
+        check('Reset All resets every one', ('/api/reset-best-diff', {}) in pg.posts, pg.posts)
+        pg.locator('.lc-step[data-place="1"] .art').click()
+        pg.wait_for_timeout(500)
+        opened = pg.evaluate("() => [...document.querySelectorAll('div')].some((d) => getComputedStyle(d).position === 'fixed' && /s19xp/.test(d.innerText || '') && /Copy Workername|Miner IP|Aliases|Best Diff|BEST DIFF|Display Name/i.test(d.innerText))")
+        check('a tap on a miner opens it', opened)
+        check('no page errors so far', not pg.errs, pg.errs)
+        pg.context.close()
+
+        print('[6] System Health')
+        pg = visit('btc', state('btc'))
+        pg.evaluate(at, 'health')
+        lamps = pg.eval_on_selector_all('[data-check]', '(l) => l.map((e) => e.dataset.check + e.dataset.status)')
+        check('six lamps, all green', len(lamps) == 6 and all(x.endswith('green') for x in lamps), lamps)
+        gauges = pg.eval_on_selector_all('[data-gauge]', '(l) => l.map((e) => [e.dataset.gauge, e.innerText + (e.querySelector("[role=img]") || {}).ariaLabel])')
+        check('four gauges: disk, memory, share, block', [x[0] for x in gauges] == ['disk', 'memory', 'share', 'block'] and '39%' in gauges[0][1] and '212 MB' in gauges[1][1], gauges)
+        pg.locator('[data-lc="health"]').click()
+        pg.wait_for_timeout(500)
+        check('a tap opens the details', pg.evaluate("() => /3\\.9\\.37/.test([...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).position === 'fixed').map((d) => d.innerText).join(' '))"))
+        pg.context.close()
+
+        print('[7] A small crew')
+        for n in (1, 2, 3):
+            pg = visit('btc', state('btc', crew=n), theme='steampunk')
+            check(f'{n}: shown large, nothing runs over', pg.locator('[data-hero]').count() == n and not pg.evaluate(LOOK) and not pg.errs, (pg.locator('[data-hero]').count(), pg.evaluate(LOOK)[:4], pg.errs))
+            free = pg.locator('.lc-step[data-free]').count()
+            check(f'{n}: the podium keeps its three steps', free == 3 - n and pg.locator('.lc-step').count() == 3, free)
+            pg.context.close()
+        pg = visit('btc', state('btc', crew=4))
+        tot = pg.locator('[data-crew-totals]').inner_text()
+        check('four: a list, and their totals under it', pg.locator('[data-hero]').count() == 0 and '239' in tot and '4,943' in tot and '68°' in tot, tot)
+        pg.context.close()
+
+        print('[8] The case')
+        pg = visit('btc', state('btc'))
+        case = pg.locator('.lc-case')
+        check('empty until the first block, with a plate for it', case.get_attribute('data-case') == '0' and 'RESERVED FOR YOUR FIRST BLOCK' in case.inner_text().upper(), case.inner_text())
+        pg.context.close()
+        st = state('btc', found=True)
+        pg = visit('btc', st)
+        case = pg.locator('.lc-case')
+        check('the block you found stands in it', case.get_attribute('data-case') == '1' and '#950,101' in case.inner_text() and pg.locator('[data-trophy="main"]').count() == 1, case.inner_text())
+        link = pg.locator('[data-lc="jumpers"] .ls-block-found a').get_attribute('href')
+        check('with its link', st['blocks'][0]['hash'] in link, link)
+        lost = pg.locator('[data-lc="jumpers"] .ls-block-lost').inner_text()
+        check('a lost block is listed in red, with why', 'Block 950,001 lost' in lost and 'stale-prevblk' in lost, lost)
+        check('Hot Streak has its bar', pg.locator('[data-effort="61.3"]').count() == 1)
+        pg.context.close()
+
+        print('[9] Nothing yet')
+        for coin in ('btc', 'bch'):
+            pg = visit(coin, {**EMPTY})
+            bad = pg.evaluate(LOOK)
+            check(f'{coin}: every card stands, with no page errors', not pg.errs and not bad and pg.locator('.lc').count() >= 9, (pg.errs, bad[:5], pg.locator('.lc').count()))
+            check(f'{coin}: no card failed', pg.locator('text=/something went wrong|card error/i').count() == 0)
+            pg.context.close()
+
+        print('[10] On a computer')
+        pg = visit('btc', state('btc'), (1440, 900), store={'ss_desktop_card_mode_v1': 'true'})
+        cells = pg.eval_on_selector_all('.ss-desktop-card-grid > .ss-card', "(l) => l.filter((e) => e.querySelector('.lc')).map((e) => [e.querySelector('.lc').dataset.lc, Math.round(e.getBoundingClientRect().height - e.querySelector('.lc').getBoundingClientRect().height), Math.round(e.querySelector('.lc').getBoundingClientRect().height)])")
+        check('each card fills its row', len(cells) == 11 and all(abs(d) <= 2 and h >= 540 for _, d, h in cells), cells)
+        bad = pg.evaluate(LOOK)
+        check('nothing runs over', not bad and not pg.errs, (bad + pg.errs)[:5])
+        pg.context.close()
+        browser.close()
+
+    print(f'\n{len(failures)} failed' if failures else '\nall passed')
+    for f in failures:
+        print('  -', f)
+    return 1 if failures else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

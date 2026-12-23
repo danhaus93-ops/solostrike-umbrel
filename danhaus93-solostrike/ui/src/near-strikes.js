@@ -1,6 +1,6 @@
-// Near Strikes: how rare a share is, by how much of a block's difficulty it reached,
-// and the stone it gets for it (3.9.34, painted by Gavin): a pebble, turquoise, a gold
-// nugget, a fire opal, a ruby.
+// Near Strikes: how rare a share is, by how much of a block's difficulty it reached, and
+// the stone it gets for it (3.9.34, painted by Gavin): a pebble, turquoise, a gold nugget,
+// a fire opal, a ruby. 3.9.37: the stones are the Steampunk theme's (components/cards/Tier.jsx).
 const STONES = { NORMAL: '/gems/normal.webp?v=8979a064', GOOD: '/gems/good.webp?v=65d27456', RARE: '/gems/rare.webp?v=7737c739', EPIC: '/gems/epic.webp?v=31f19e86', LEGENDARY: '/gems/legendary.webp?v=eb61d90c' };
 
 export function classifyShareTier(pctOfBlock) {

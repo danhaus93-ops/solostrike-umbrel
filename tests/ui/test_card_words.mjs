@@ -19,6 +19,7 @@ const { CARDS_DICT } = await load('i18n-cards.js');
 const { fmtOdds, fmtOddsInverse, timeAgo, setTimeWords } = await load('utils.js');
 
 const app = read('App.jsx');
+const CARDS = fs.readdirSync(path.join(SRC, 'components', 'cards')).filter((f) => f.endsWith('.jsx')).map((f) => [f, read(`components/cards/${f}`)]);
 const others = SUPPORTED.filter((l) => l !== 'en');
 const slots = (s) => (String(s).match(/\{[a-z]+\}/g) || []).sort().join(' ');
 // the source of a component: from its line to the next one that starts a function
@@ -42,26 +43,34 @@ test('every text of the cards has its 18 translations, with the same numbers to 
 
 test('nothing on a card is left without a translation', () => {
   // the same in every language: names, units, and what a miner's own screen calls it
-  const same = new Set(['bc1q...', 'SOLO', 'Relay Fee', 'ZMQ', 'API', 'nostr', 'WebGL']);
+  const same = new Set(['bc1q...', 'SOLO', 'Relay Fee', 'ZMQ', 'API', 'nostr', 'WebGL', '⬇ CSV', 'Solostrike Pulse']);
   const de = makeTT('de'), have = (t) => others.every((l) => makeTT(l)(t) !== t || CARDS_DICT[l][t] != null || inTables(t));
   const tables = ['i18n.js', 'i18n-cash.js', 'i18n-mine.js'].map(read).join('\n');
   const inTables = (t) => tables.includes(JSON.stringify(t) + ':') || tables.includes(JSON.stringify(t) + ' :') || tables.includes(`'${t.replace(/'/g, "\\'")}':`);
-  for (const name of ['HashrateChart', 'StrikeVelocityChart', 'WorkerGrid', 'ClosestCallsPanel', 'NetworkStats', 'BitcoinNodePanel', 'LuckGauge', 'RetargetPanel', 'ShareStats']) {
-    for (const t of texts(part(name))) if (!same.has(t) && /[A-Za-z]{2}/.test(t)) assert.ok(have(t) || de(t) !== t, `${name}: "${t}"`);
+  for (const [name, src] of [...['HashrateChart', 'StrikeVelocityChart', 'WorkerGrid', 'BitcoinNodePanel', 'HealthStatusCard'].map((n) => [n, part(n)]), ...CARDS]) {
+    for (const t of texts(src)) if (!same.has(t) && /[A-Za-z]{2}/.test(t)) assert.ok(have(t) || de(t) !== t, `${name}: "${t}"`);
   }
+  // and what a card keeps in a table: why a share is refused, the lamps, the headline, the cards' names
+  const src = Object.fromEntries(CARDS), quoted = (s) => [...s.matchAll(/'((?:[^'\\]|\\.)+)'/g)].map((m) => m[1]);
+  const why = src['ShareCard.jsx'].slice(src['ShareCard.jsx'].indexOf('const WHY = {'), src['ShareCard.jsx'].indexOf('const TONE'));
+  const reasons = [...why.matchAll(/^\s+(?:'([^']+)'|(\w+)): '([^']+)',$/gm)];
+  assert.equal(reasons.length, 6);
+  const health = src['HealthCard.jsx'].slice(src['HealthCard.jsx'].indexOf('const ROWS'), src['HealthCard.jsx'].indexOf('const COL ='));
+  for (const t of [...reasons.flatMap((m) => [m[1] || m[2], m[3]]), ...quoted(health).filter((x) => /^[A-Z][A-Z ]+$/.test(x) && x !== 'CKPOOL'), ...[...read('card-ids.js').matchAll(/label:'([^']+)'/g)].map((m) => m[1])]) if (!same.has(t)) assert.ok(have(t), `"${t}"`);
 });
 
 test('the cards hold no words of their own: a title or a label goes through the translator', () => {
-  for (const name of ['HashrateChart', 'StrikeVelocityChart', 'WorkerGrid', 'ClosestCallsPanel', 'NetworkStats', 'BitcoinNodePanel', 'LuckGauge', 'RetargetPanel']) {
-    const src = part(name).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    assert.doesNotMatch(src, />▸ (?!\{tt\()/, `${name}: its title`);
+  for (const [name, code] of [...['HashrateChart', 'StrikeVelocityChart', 'WorkerGrid', 'BitcoinNodePanel', 'HealthStatusCard'].map((n) => [n, part(n)]), ...CARDS]) {
+    const src = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(src, />▸ (?!\{tt\(|\{title\})/, `${name}: its title`);
     assert.doesNotMatch(src, /style=\{label\}>[A-Z]/, `${name}: a label`);
+    if (name.endsWith('.jsx')) assert.doesNotMatch(src, /title="[A-Z]/, `${name}: a card's title`);
   }
 });
 
 test('no text holds an HTML entity: React shows it as it is written', () => {
   for (const f of ['i18n.js', 'i18n-cash.js', 'i18n-mine.js', 'i18n-cards.js']) assert.doesNotMatch(read(f), /&(?:lt|gt|amp|nbsp|quot|#\d+);/, f);
-  for (const f of ['App.jsx', 'components/DesktopPages.jsx', 'components/AnalyticsCards.jsx']) for (const t of texts(read(f))) assert.doesNotMatch(t, /&[a-z]+;/, `${f}: ${t}`);
+  for (const f of ['App.jsx', 'components/DesktopPages.jsx', ...CARDS.map(([f]) => `components/cards/${f}`)]) for (const t of texts(read(f))) assert.doesNotMatch(t, /&[a-z]+;/, `${f}: ${t}`);
 });
 
 test('the coin is never written out as BTC: LoneStrike Cash shows the same cards', () => {

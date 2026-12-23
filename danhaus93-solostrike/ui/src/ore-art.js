@@ -7,6 +7,7 @@ import { IS_CASH } from './coin.js';
 const FILES = IS_CASH
   ? ['/ore/green1.webp?v=834aeceb', '/ore/green2.webp?v=54354a35', '/ore/green3.webp?v=98ad1cf0']
   : ['/ore/ember1.webp?v=b953bc3c', '/ore/ember2.webp?v=3d898ac8', '/ore/ember3.webp?v=49ae43dd'];
+export const ORE = FILES;            // the same blocks, for the carts of the Bitcoin Network card (cards/art.jsx)
 export const ORE_GLOW = IS_CASH ? '62, 224, 146' : '255, 132, 40';
 // what flies off it: more rock than ore
 export const oreChip = (shade) => (IS_CASH

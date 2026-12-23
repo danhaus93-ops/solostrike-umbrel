@@ -40,6 +40,7 @@ const { transformState, computeBlockReward } = require('./state-transform');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
 const { mergeMinerModels }              = require('./miner-models');
+const { createOutageLog, noteSolo, createEpochs, cleanPrice } = require('./card-records');
 const {
   loadSnapshots,
   mergeSnapshots,
@@ -619,7 +620,10 @@ async function pollBitcoind() {
         remainingBlocks,
         remainingTime,
         prevDifficultyChange,
+        history: epochs.list(),
       };
+      // 3.9.37: the changes before it (the Difficulty Retarget card), a few headers a poll
+      try { state.retarget.history = await epochs.update(blocks); } catch (_) {}
     } catch (e) {}
 
   } catch (e) {
@@ -630,6 +634,8 @@ async function pollBitcoind() {
     if (!state.nodeFailingSince) state.nodeFailingSince = Date.now();
   }
 }
+
+const epochs = createEpochs(rpc);
 
 async function pollMempool() {
   // v3.6.0: fees toggle — same fallback path as lockdown (internal mempool or skip)
@@ -1234,6 +1240,7 @@ app.get('/api/health/detailed', (req, res) => {
         version: state.version,
         uptime: now - state.startedAt,
         persistMtimeAge,
+        diskFreePct,
         memoryUsage: {
           rss: mem.rss,
           heapUsed: mem.heapUsed,
@@ -1282,6 +1289,12 @@ app.post('/api/config', async (req, res) => {
     // v1.11.4: poolName removed from accepted fields — UI no longer exposes it.
     // Webhook payloads now hardcode 'SoloStrike' as the pool value (see line ~271).
     const { payoutAddress, privateMode, privacy } = req.body || {};
+    // 3.9.37: what a kWh costs here (the Fleet Efficiency card); checked before anything is changed
+    let kwhPrice;
+    if (req.body && 'kwhPrice' in req.body) {
+      kwhPrice = cleanPrice(req.body.kwhPrice);
+      if (kwhPrice === undefined) return res.status(400).json({ error: 'The price must be a number' });
+    }
     let addressChanged = false;
     if (payoutAddress != null) {
       const t = String(payoutAddress).trim();
@@ -1340,6 +1353,10 @@ app.post('/api/config', async (req, res) => {
     if (req.body && req.body.minerModels) {
       cfg.minerModels = mergeMinerModels(cfg.minerModels, req.body.minerModels);
       state.minerModels = cfg.minerModels;
+    }
+    if (kwhPrice !== undefined) {
+      if (kwhPrice === null) delete cfg.kwhPrice; else cfg.kwhPrice = kwhPrice;
+      state.kwhPrice = kwhPrice;
     }
     await saveConfig();
     if (addressChanged) await writeCkpoolConf();
@@ -2009,6 +2026,7 @@ let cashBridge = null;
 // card: 3.9.31 LoneStrike Cash's "Crack the Vault", 3.9.32 LoneStrike's "Strike
 // Gold". Kept in a file so an update doesn't start their count over.
 let rentals = null;
+let outageLog = createOutageLog([]);      // 3.9.37: when each miner was off (card-records.js)
 function startRentals() {
   rentals = require('./rentals').createRentals({ file: path.join(CONFIG_DIR, 'rentals.json'), highPort: isCash ? 0 : 4000 });
   rentals.load();
@@ -2123,6 +2141,9 @@ async function main() {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     state.shares.spsHistory = persist.spsHistory.filter(p => p && p.ts > cutoff);
   }
+  outageLog = createOutageLog(persist.outages);
+  state.outages = outageLog.list;
+  state.soloSeen = Array.isArray(persist.soloSeen) ? persist.soloSeen.filter((b) => b && b.h > 0 && b.t > 0).slice(0, 12) : [];
   // 3.9.19: SV2 workers' sparklines wait for the Cash engine bridge to list them
   if (persist.sv2StatusHistory && typeof persist.sv2StatusHistory === 'object') {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -2168,6 +2189,7 @@ async function main() {
   state.privacy = { ...(cfg.privacy || {}) };
   state.tempOverrides = cfg.tempOverrides || {};
   state.minerModels = cfg.minerModels || {};
+  state.kwhPrice = cfg.kwhPrice || null;
   state.payoutAddress = cfg.payoutAddress || null;
 
   // v1.11.58: sync ckpool.conf to the saved payout address on every boot.
@@ -2285,6 +2307,12 @@ async function main() {
       st.rentals = rentals.list(st);
     } catch (e) { console.warn('[rentals]', e.message); }
     try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
+    // 3.9.37: when each miner was off, and the solo blocks that came by (card-records.js)
+    try {
+      if (outageLog.poll(st.workers)) st._outagesAt = Date.now();
+      st.outages = outageLog.list;
+      st.soloSeen = noteSolo(st.soloSeen, st.netBlocks);
+    } catch (e) { console.warn('[records]', e.message); }
   }, { extraHashrate: () => (cashBridge ? { ...cashBridge.sv2Hashrate(), ...cashBridge.sv2Sps() } : null) });
   startSnapshotScheduler();
   startStratumHealthPoller();
@@ -2319,6 +2347,8 @@ async function main() {
         spsHistory: Array.isArray(state.shares?.spsHistory) ? state.shares.spsHistory : [],
         workersStatusHistory,
         sv2StatusHistory,
+        outages: outageLog.list,
+        soloSeen: Array.isArray(state.soloSeen) ? state.soloSeen : [],
         // 3.9.24: the Pulse Best Diff record (best-diff.js only ever called
         // savePersist() with nothing to save) and how far the block watcher
         // has read ckpool.log

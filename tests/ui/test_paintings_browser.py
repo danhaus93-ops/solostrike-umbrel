@@ -5,7 +5,7 @@
     shows at once, is sent to the API under the worker's whole name, stays while the API's
     next state is still the old one, and follows what another device picks
   - that list in every language, on the smallest phone
-  - the stones of the Near Strikes, one for each kind
+  - the stones of the Near Strikes, one for each kind, in the Steampunk theme; bars in every other
   - the blocks the Hunt card's pickaxe strikes: plain ones (the painted ore is Steampunk's)
   - the vault, every part of it
   - a found block's coin, which stays until the screen closes
@@ -83,10 +83,10 @@ def main():
 
         class App:
             """The app on a phone, with a pretend API: st is what it says, posts what the page sent it."""
-            def __init__(self, coin, st, size=(390, 844), pictures=True, still=True, lang='en'):
+            def __init__(self, coin, st, size=(390, 844), pictures=True, still=True, lang='en', theme=None):
                 self.st, self.posts, self.errors, self.socks, self.came, self.answer = st, [], [], [], {}, 200
                 self.ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=2)
-                self.ctx.add_init_script(INIT.replace("'ss_lang_v1','en'", f"'ss_lang_v1','{lang}'") + ("localStorage.setItem('ss_performance_mode_v1','true');" if still else ''))
+                self.ctx.add_init_script(INIT.replace("'ss_lang_v1','en'", f"'ss_lang_v1','{lang}'") + ("localStorage.setItem('ss_performance_mode_v1','true');" if still else '') + (f"localStorage.setItem('ss_theme_v1','{theme}');" if theme else ''))
                 self.ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
                 self.ctx.route('https://**', lambda r: r.abort())
                 if not pictures:
@@ -204,12 +204,16 @@ def main():
             print('--- the stones of the Near Strikes', flush=True)
             net, want = 134.68e12, ['LEGENDARY', 'EPIC', 'RARE', 'GOOD', 'NORMAL']
             calls = [{'workerName': f'{BTC}.S19XP', 'diff': net * q / 100, 'ts': now - i * 3600000, 'minerType': 'Antminer S19 XP', 'minerIcon': '⛏'} for i, q in enumerate((14.2, 2.31, 0.41, 0.036, 0.0042))]
-            for size in ((390, 844), (1440, 900)):
-                app = App('btc', state(BTC, net, snapshots={'closestCalls': calls}, closestCalls=calls), size)
-                app.page.locator('[data-stone]').first.wait_for(state='attached')
-                app.page.wait_for_function(CAME, arg='[data-stone]', timeout=10000)
-                got = app.page.evaluate("() => [...document.querySelectorAll('[data-stone]')].map((i) => i.dataset.stone)")
-                check(f'{size[0]}x{size[1]}: each kind with its own stone', got == want[:len(got)] and len(got) >= 4, got)   # a desktop shows as many as fit
+            for size, theme in (((390, 844), 'steampunk'), ((1440, 900), 'steampunk'), ((390, 844), 'classic'), ((1440, 900), 'classic')):
+                app = App('btc', state(BTC, net, snapshots={'closestCalls': calls}, closestCalls=calls), size, theme=theme)
+                stone = theme == 'steampunk'
+                app.page.locator('[data-stone]' if stone else '[data-tier]').first.wait_for(state='attached')
+                if stone:
+                    app.page.wait_for_function(CAME, arg='[data-stone]', timeout=10000)
+                got = app.page.evaluate("() => [...document.querySelectorAll('[data-stone], [data-tier]')].map((i) => i.dataset.stone || i.dataset.tier)")
+                check(f'{size[0]}x{size[1]}, {theme}: each kind with its own {"stone" if stone else "bars"}', got == want[:len(got)] and len(got) >= 4, got)   # a desktop shows as many as fit
+                if not stone:
+                    check('  and no stone is fetched', [u for u in app.came if '/gems/' in u] == [], [u for u in app.came if '/gems/' in u][:3])
                 check('  no page errors', app.errors == [], app.errors[:3])
                 app.close()
 

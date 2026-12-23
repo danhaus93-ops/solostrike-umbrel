@@ -169,6 +169,7 @@ function transformState(state, opts) {
     pool: statePool,
     sharelogCursors: _stateSharelogCursors,  // dropped entirely from output
     zmqTip: _stateZmqTip,                     // bookkeeping for zmq.status below
+    outages: stateOutages, _outagesAt,        // 3.9.37: when each miner was off
     ...rest
   } = state;
   // netBlocks fallback (v1.5.7+) — when mempool.space is unreachable or privateMode,
@@ -246,6 +247,9 @@ function transformState(state, opts) {
         live,
       }, live);
     }),
+    // 3.9.37: seven days of it is up to 13 KB, so a broadcast has it only for a
+    // while after it changed; the page keeps what it has
+    ...(!compact || Date.now() - (_outagesAt || 0) < 60e3 ? { outages: stateOutages || [] } : {}),
     // v3.6.4: window start for all resettable best-share displays, so the UI
     // can label session bests honestly ("since <date>") next to lifetime.
     shareStatsStartedAt:  state.shareStatsStartedAt || 0,

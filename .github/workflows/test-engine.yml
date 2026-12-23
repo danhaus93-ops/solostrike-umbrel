@@ -162,12 +162,12 @@ jobs:
           done
           echo "PULSE_PREV_API=$RUNNER_TEMP/prev-3.9.27/danhaus93-solostrike/api" >> "$GITHUB_ENV"
           echo "PULSE_PREV_API_APP_STORE=$RUNNER_TEMP/prev-3.9.3/danhaus93-solostrike/api" >> "$GITHUB_ENV"
-      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS, Pulse past 10 PH/s, hashrate rentals, miners picked by hand
+      - name: Share-log walk, saved price estimate, SV2 key, heartbeat, found and lost blocks, Pulse status, device API, miner reads, Pulse by OS, Pulse past 10 PH/s, hashrate rentals, miners picked by hand, when miners were off
         working-directory: danhaus93-solostrike/api
         run: |
           npm ci --no-audit --no-fund
           PULSE_PREV_API="$PULSE_PREV_API_APP_STORE" node --test --test-name-pattern="before 3.9.28" ../../tests/api/test_pulse_hashrate.js
-          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js ../../tests/api/test_cash_rentals.js ../../tests/api/test_miner_models.js
+          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js ../../tests/api/test_cash_rentals.js ../../tests/api/test_miner_models.js ../../tests/api/test_card_records.js
       # 3.9.24: the real API stopped and started again, the way every update
       # does: its saved history, Near Strikes, Pulse records and hashrate
       # charts, a block found while it was stopped, Reset share stats, a save
@@ -188,9 +188,9 @@ jobs:
       # strikes at Christmas.
       # 3.9.31: Crack the Vault's numbers, and what a share and a block do to it;
       # 3.9.32: Strike Gold's. 3.9.33: the picture each miner gets.
-      - name: Port lights, copy buttons, Pulse mesh order, ZMQ badge, lost blocks, Pulse status, miner reads, OS badges, themes, Cash usernames, news, holiday presents, the vault, the gold mine and the painted miners
+      - name: Port lights, copy buttons, Pulse mesh order, ZMQ badge, lost blocks, Pulse status, miner reads, OS badges, themes, Cash usernames, news, holiday presents, the vault, the gold mine, the painted miners and the cards' numbers
         working-directory: danhaus93-solostrike/api
-        run: node --test ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs ../../tests/ui/test_themes.mjs ../../tests/ui/test_miner_user.mjs ../../tests/ui/test_news.mjs ../../tests/ui/test_holiday_hunt.mjs ../../tests/ui/test_strike_velocity.mjs ../../tests/ui/test_firepower_fill.mjs ../../tests/ui/test_metrics.mjs ../../tests/ui/test_vault.mjs ../../tests/ui/test_mine.mjs ../../tests/ui/test_miner_art.mjs ../../tests/ui/test_card_words.mjs ../../tests/ui/test_steam_pulse.mjs
+        run: node --test ../../tests/ui/test_cards.mjs ../../tests/ui/test_port_light.mjs ../../tests/ui/test_clipboard.mjs ../../tests/ui/test_mesh_peers.mjs ../../tests/ui/test_zmq_badge.mjs ../../tests/ui/test_block_issues.mjs ../../tests/ui/test_pulse_status.mjs ../../tests/ui/test_miner_read.mjs ../../tests/ui/test_platform_badge.mjs ../../tests/ui/test_themes.mjs ../../tests/ui/test_miner_user.mjs ../../tests/ui/test_news.mjs ../../tests/ui/test_holiday_hunt.mjs ../../tests/ui/test_strike_velocity.mjs ../../tests/ui/test_firepower_fill.mjs ../../tests/ui/test_metrics.mjs ../../tests/ui/test_vault.mjs ../../tests/ui/test_mine.mjs ../../tests/ui/test_miner_art.mjs ../../tests/ui/test_card_words.mjs ../../tests/ui/test_steam_pulse.mjs
       # 3.9.33: a release reaches main with its images built and pinned (build.yml)
       - name: Are a version's images already pinned?
         run: python3 tests/ci/test_images_pinned.py
@@ -254,6 +254,44 @@ jobs:
       # missing picture breaks nothing
       - name: The list of miners and the paintings, in Chrome
         run: python3 tests/ui/test_paintings_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
+
+  cards:
+    # The dashboard's cards (3.9.37), in both apps: on every phone and in every
+    # language nothing runs over or is cut, and what they do when a block comes, a
+    # price is saved, a miner tapped. In Chrome, and in Safari's engine: an iPhone's.
+    name: Cards (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: Chrome, args: --chrome /usr/bin/google-chrome }
+          - { engine: Safari, args: --webkit }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright
+      # as in the rental cards' job: give up on a stalled try, and try again
+      - name: Safari's engine
+        if: matrix.engine == 'Safari'
+        run: |
+          for i in 1 2 3; do
+            if timeout 300 python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1; then exit 0; fi
+            tail -20 "$RUNNER_TEMP/webkit-install.log"
+            sudo pkill -9 apt-get || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
+      - name: The cards, in this browser
+        run: python3 -u tests/ui/test_cards_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
 
   steampunk:
     # The Steampunk theme (3.9.37), in both apps: only there for those who pick it,

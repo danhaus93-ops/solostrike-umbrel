@@ -6,10 +6,10 @@ import Nixie from './components/steam/Nixie.jsx';
 import Furnace from './components/steam/Furnace.jsx';
 import SteamFound, { headSize } from './components/steam/SteamFound.jsx';
 import { isSteam } from './components/steam/calm.js';
-import { Icon, Medal, Prize, emo } from './components/steam/Icon.jsx';
+import { Icon, emo } from './components/steam/Icon.jsx';
 import NodeEngine from './components/steam/NodeEngine.jsx';
-import Gauge, { RetargetGauge } from './components/steam/Gauge.jsx';
-import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtBtc, fmtFiat, CURRENCIES, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
+import Gauge from './components/steam/Gauge.jsx';
+import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtFiat, CURRENCIES, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
 import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metrics.js';
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
 import BestDiffTab from './components/BestDiffTab';
@@ -33,7 +33,6 @@ import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
 import { HUNT_DRAWN, paintHuntPiece, huntStrike } from './holiday-hunt.js';
 import { paintOre, paintOrePiece, oreChip, ORE_GLOW } from './ore-art.js';
-import { classifyShareTier } from './near-strikes.js';
 import { SHEETS as HOLIDAY_SHEETS } from './holiday-sheets.js';
 import { HOLIDAY_PIECES, hasPiece } from './holiday-pieces.js';
 import DesktopPages from './components/DesktopPages.jsx';
@@ -51,10 +50,21 @@ import { SUPPORTED, LANG_META, resolveLang, makeTT, dirFor } from './i18n.js';
 import RosterFlagPicker, { FlagNode } from './RosterFlagPicker.jsx';
 import { normalizeCode as normalizeRosterCode } from './rosterFlags.js';
 import { minerReadProblem, minerHasNoApi, NO_API_TEXT } from './minerRead.js';
-import {
-  PoolHashrateWindows, SpsWindows, ConnectionStates, BlockEffortPanel,
-  HashrateStability, RejectTrend, BestShareTrend, FleetEfficiency, PoolReliability,
-} from './components/AnalyticsCards.jsx';
+import { card } from './components/cards/shell.js';
+import { ALL_CARDS, MINIMAL_PRESET, DEFAULT_PRESET, EVERYTHING_PRESET, DEFAULT_ORDER, orderFrom, visibleFrom } from './card-ids.js';
+import HashWeek from './components/cards/HashWeek.jsx';
+import ShareCard from './components/cards/ShareCard.jsx';
+import Connections from './components/cards/Connections.jsx';
+import LuckCard from './components/cards/LuckCard.jsx';
+import NearStrikes from './components/cards/NearStrikes.jsx';
+import NetworkCard from './components/cards/NetworkCard.jsx';
+import RetargetCard from './components/cards/RetargetCard.jsx';
+import FleetCard from './components/cards/FleetCard.jsx';
+import TopMiners from './components/cards/TopMiners.jsx';
+import ClaimCard from './components/cards/ClaimCard.jsx';
+import HealthCard from './components/cards/HealthCard.jsx';
+import NodePeers from './components/cards/NodePeers.jsx';
+import { CrewHero, CrewTotals } from './components/cards/Crew.jsx';
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
@@ -66,7 +76,7 @@ import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
 import { svScale, svKind, SV_COLORS } from './strike-velocity.js';
 import { FP_FILL_STOPS } from './firepower-fill.js';
-import { blockAlertFor, blockFeedRows, linkableHash, celebrationStep } from './blockIssues.js';
+import { blockAlertFor, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
 import { platformName, platformSplit } from './platformBadge.js';
 export { lsCopyText, lsCopyOrShow };
@@ -303,32 +313,6 @@ function drawBtcCelebrate(ctx, cx, cy, size, brightness) {
 // (flex:1 0 auto). Inline `min-height: 100%` was tried in rev66 but didn't
 // resolve because the wrapper has `height: auto` (CSS spec: percentage
 // min-height resolves to auto when parent height is auto).
-const card = {
-  background:
-    /* Hot amber edge along the top (centered, fading out at the sides) —
-       v2.0.x: opacity now scales with --card-chrome so the decorative
-       overlays fade out as the card approaches fully transparent. */
-    (IS_CASH
-      ? 'linear-gradient(90deg, rgba(var(--amber-rgb),calc(0.30 * var(--card-chrome,1))) 0%, rgba(var(--amber-rgb),calc(0.95 * var(--card-chrome,1))) 50%, rgba(var(--amber-rgb),calc(0.30 * var(--card-chrome,1))) 100%) top center / 100% 1.5px no-repeat, '
-      : 'linear-gradient(90deg, transparent 10%, rgba(var(--amber-rgb),calc(0.45 * var(--card-chrome,1))) 50%, transparent 90%) top center / 100% 1.5px no-repeat, ') +
-    /* Soft inner glow fading from the top edge into the card */
-    'radial-gradient(ellipse 70% 90px at 50% 0%, rgba(var(--amber-rgb),calc(0.13 * var(--card-chrome,1))) 0%, transparent 70%), ' +
-    /* Base vertical fill — v1.11.66: translucent fill driven by the
-       --card-fill CSS var (set by the Display → Card Frost slider; falls back
-       to 60% = the default frosted look). Mirrors the desktop .panel frost. */
-    'linear-gradient(180deg, color-mix(in srgb, var(--bg-raised) var(--card-fill, 60%), transparent) 0%, color-mix(in srgb, var(--bg-surface) var(--card-fill, 60%), transparent) 100%)',
-  /* v1.11.66: frosted-glass blur, also slider-driven via --card-blur. */
-  backdropFilter: 'blur(var(--card-blur, 7px))',
-  WebkitBackdropFilter: 'blur(var(--card-blur, 7px))',
-  border:'1px solid rgba(var(--amber-rgb),calc(0.22 * var(--card-chrome,1)))',
-  borderRadius:'16px',
-  padding:'1.3rem',
-  boxShadow:
-    'inset 0 1px 0 rgba(var(--amber-rgb),calc(0.18 * var(--card-chrome,1))), '   /* sheen along very top edge */ +
-    'inset 0 0 0 1px rgba(0,0,0,calc(0.4 * var(--card-chrome,1))), '       /* dark inner ring (depth) */ +
-    '0 8px 24px rgba(0,0,0,calc(0.6 * var(--card-chrome,1))), '            /* main drop shadow */ +
-    '0 0 32px rgba(var(--amber-rgb),calc(0.06 * var(--card-chrome,1)))',         /* faint amber halo */
-};
 // v1.11.66: user-adjustable card frost (Display → Card Frost slider).
 // frost 0..100: 0 = fully solid/opaque, 40 = the default frosted look,
 // 100 = fully transparent (clear — fill 0%, blur 0, chrome faded out).
@@ -609,83 +593,6 @@ const DEFAULT_TICKER_METRICS = IS_CASH
       : id === 'retarget_pct' ? ['difficulty_24h'] : BTC_ONLY_METRICS.has(id) ? [] : [id]))
   : DEFAULT_TICKER_METRICS_ALL;
 
-const ALL_CARDS_ALL = [
-  { id:'hashrate',      label:'Firepower' },
-  { id:'strikevel',     label:'Strike Velocity' },
-  { id:'pulse',         label:'Solostrike Pulse' },
-  { id:'workers',       label:'The Crew' },
-  { id:'stratum',       label:'Stratum Connection' },
-  { id:'hunt',          label:'The Hunt' },
-  { id:'network',       label:'Bitcoin Network' },
-  { id:'node',          label:'Bitcoin Node' },
-  { id:'luck',          label:'Hot Streak' },
-  { id:'retarget',      label:'Difficulty Retarget' },
-  { id:'shares',        label:'Share Stats' },
-  { id:'best',          label:'Top Miners' },
-  { id:'closestcalls',  label:'Near Strikes' },
-  { id:'jumpers',       label:'Claim Jumpers + Solo Strikes' },
-  { id:'recent',        label:'The Ledger' },
-  { id:'health',        label:'System Health' },
-  // v1.12.0 analytics cards (Pool Internals + Luck & Analytics)
-  { id:'hashwindows',   label:'Hashrate Windows' },
-  { id:'spswindows',    label:'SPS Windows' },
-  { id:'connstates',    label:'Connection States' },
-  { id:'besttrend',     label:'Best Share Trend' },
-  { id:'effort',        label:'Block Effort / Luck' },
-  { id:'stability',     label:'Hashrate Stability' },
-  { id:'rejects',       label:'Reject Reasons' },
-  { id:'fleeteff',      label:'Fleet Efficiency' },
-  { id:'reliability',   label:'Reliability' },
-];
-// LoneStrike Cash: no Difficulty Retarget (BCH retargets every block; its
-// 24-hour move is in the ticker), and the shared names in Cash's words
-const ALL_CARDS = ALL_CARDS_ALL
-  .filter((c) => !(IS_CASH && c.id === 'retarget'))
-  .map((c) => (IS_CASH ? { ...c, label: cashWords(c.label) } : c));
-const ALL_CARD_IDS    = ALL_CARDS.map(c => c.id);
-const MINIMAL_PRESET  = ['hashrate', 'pulse', 'workers', 'jumpers'];
-const DEFAULT_PRESET  = ['hashrate', 'strikevel', 'pulse', 'workers', 'stratum', 'hunt', 'network', 'shares', 'best', 'closestcalls', 'jumpers', 'health'];
-const EVERYTHING_PRESET = [...ALL_CARD_IDS];
-
-// v1.7.6 migration — rename "odds" card id to "vein" in any persisted layouts.
-// v1.11.x — extends migration to rename "vein" → "hunt" (gold-mining vocab
-// retired in favor of brand-aligned "Hunt").
-// Idempotent and safe even if user hasn't seen the old id.
-function migrateCardIds(arr) {
-  if (!Array.isArray(arr)) return arr;
-  const seen = new Set();
-  const out = [];
-  for (const id of arr) {
-    // v1.7.x → v1.11.x migrations:
-    //   'odds'       -> 'hunt'        (older rename via 'vein' interim)
-    //   'vein'       -> 'hunt'        (v1.11.x: gold-mining vocab retired)
-    //   'hashpulse'  -> 'hashrate' + 'pulse' (v1.7.22-iter23: split back into two cards)
-    //   'topfinders' -> 'jumpers'     (v1.7.22: merged Claim Jumpers + Gold Strikes)
-    //   'blocks'     -> 'jumpers'     (v1.7.22: merged Claim Jumpers + Gold Strikes)
-    //   'netstrikes' -> 'network'     (v1.7.22: split unwound; the strikes
-    //                                  half goes into 'jumpers', so we add
-    //                                  jumpers separately below)
-    if (id === 'odds' || id === 'vein') {
-      if (!seen.has('hunt')) { seen.add('hunt'); out.push('hunt'); }
-      continue;
-    }
-    if (id === 'hashpulse') {
-      // Split the merged card back into its two original parts, in order
-      if (!seen.has('hashrate')) { seen.add('hashrate'); out.push('hashrate'); }
-      if (!seen.has('pulse'))    { seen.add('pulse');    out.push('pulse');    }
-      continue;
-    }
-    let next = id;
-    if (id === 'topfinders' || id === 'blocks') next = 'jumpers';
-    else if (id === 'netstrikes') next = 'network';
-    if (!seen.has(next)) { seen.add(next); out.push(next); }
-    // If we mapped netstrikes -> network, also add jumpers (the strikes half)
-    if (id === 'netstrikes' && !seen.has('jumpers')) {
-      seen.add('jumpers'); out.push('jumpers');
-    }
-  }
-  return out;
-}
 
 function loadDesktopPages() { try { const s = localStorage.getItem(LS_DESKTOP_PAGES); const p = s ? JSON.parse(s) : null; return Array.isArray(p) ? p : null; } catch { return null; } }
 function saveDesktopPages(arr) { try { localStorage.setItem(LS_DESKTOP_PAGES, JSON.stringify(arr)); } catch {} }
@@ -729,7 +636,7 @@ function loadLang() {
   } catch { return 'en'; }
 }
 function saveLang(v) { try { localStorage.setItem(LS_LANG, v); } catch {} }
-function loadVisibleCards()  { try { const s = localStorage.getItem(LS_VISIBLE_CARDS); if (!s) return EVERYTHING_PRESET; const p = JSON.parse(s); const migrated = migrateCardIds(Array.isArray(p) ? p : []); return migrated.length ? migrated.filter(id => ALL_CARD_IDS.includes(id)) : EVERYTHING_PRESET; } catch { return EVERYTHING_PRESET; } }
+function loadVisibleCards()  { try { return visibleFrom(JSON.parse(localStorage.getItem(LS_VISIBLE_CARDS) || 'null')); } catch { return EVERYTHING_PRESET; } }
 function saveVisibleCards(list) { try { localStorage.setItem(LS_VISIBLE_CARDS, JSON.stringify(list)); } catch {} }
 
 // Debug overlay settings (rev70). One persisted JSON object so we can ship a
@@ -2361,7 +2268,7 @@ function HashrateTrend({ history, current }) {
 // iter27b: when `onRangeChange` is provided, the leftmost label in each row
 // becomes a clickable button that switches the parent chart's time window.
 // The currently-active range gets highlighted (amber border + amber text).
-function HashrateAverages({ averages, current, peak, range, onRangeChange }) {
+function HashrateAverages({ averages, current, peak, range, onRangeChange , tt = (x) => x }) {
   if (!averages) return null;
   const rows = [
     { key: 'hr1m',  label: '1M',  rangeKey: '1m'  },
@@ -2394,14 +2301,14 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange }) {
           fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.18em',
           textTransform: 'uppercase', color: 'var(--text-2)',
         }}>
-          ▸ Hashrate Averages
+          {tt('▸ Hashrate averages')}
         </div>
         {interactive && (
           <div style={{
             fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.1em',
             color:'var(--text-3)', textTransform:'uppercase',
           }}>
-            Tap label → chart
+            {tt('Tap label → chart')}
           </div>
         )}
       </div>
@@ -3030,7 +2937,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         </ResponsiveContainer>
       </div>
       {!compact && averages && (
-        <HashrateAverages averages={averages} current={current} peak={peak} range={range} onRangeChange={setRange}/>
+        <HashrateAverages averages={averages} current={current} peak={peak} range={range} onRangeChange={setRange} tt={tt}/>
       )}
     </>
   );
@@ -3091,7 +2998,7 @@ function UptimeSparkline({ history }) {
 }
 
 // ── Worker grid ───────────────────────────────────────────────────────────────
-function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, tt = (x) => x }) {
+function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, tt = (x) => x }) {
   // v3.1.3: drag-to-reorder crew. Order persists per-device (localStorage, same
   // pattern as dashboard card order). Saved workers pin to their slot; the rest
   // keep the default online-first/hashrate order below them.
@@ -3129,6 +3036,12 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, tt = (x) =
     }
   }, [online]);
 
+  // 3.9.37: one, two or three miners have the whole card, each shown large
+  if (sorted.length > 0 && sorted.length <= 3) {
+    return <CrewHero workers={display} outages={outages} nameOf={(n) => displayName(n, aliases)} labelOf={minerLabel} tempFor={tempFor} onWorkerClick={onWorkerClick} tt={tt}
+      tag={(w) => { const pa = w.poolAlignment, m = pa && pa.status ? poolAlignMeta(pa.status) : null; return <><Sv2Tag w={w}/>{m && <span title={(minerReadProblem(pa) || m).label} style={{fontFamily:'var(--fd)',fontSize:'0.52rem',letterSpacing:'0.05em',color:m.color,border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>{m.glyph} {m.shortLabel}</span>}</>; }}/>;
+  }
+
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', flexShrink:0}}>
@@ -3152,7 +3065,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, tt = (x) =
             const disp = displayName(w.name, aliases);
             const lastShareAgo = w.lastSeen ? fmtAgoShort(w.lastSeen) : '—';
             return(
-              <div key={w.name} onDragOver={e=>{e.preventDefault(); try{e.dataTransfer.dropEffect='move';}catch(_){}}} onDrop={e=>{e.preventDefault(); handleCrewDrop(w.name);}} onClick={()=>onWorkerClick&&onWorkerClick(w)} style={{position:'relative',display:'flex',alignItems:'center',gap:'0.45rem',padding:'0.4rem 0.6rem',background:'var(--bg-raised)',border:`1px solid ${on?'rgba(57,255,106,0.12)':'transparent'}`,opacity:on?1:0.45,cursor:'pointer',transition:'background 0.15s', minWidth:0}}
+              <div key={w.name} onDragOver={e=>{e.preventDefault(); try{e.dataTransfer.dropEffect='move';}catch(_){}}} onDrop={e=>{e.preventDefault(); handleCrewDrop(w.name);}} onClick={()=>onWorkerClick&&onWorkerClick(w)} style={{position:'relative',flex:'1 0 auto',maxHeight:96,boxSizing:'border-box',display:'flex',alignItems:'center',gap:'0.45rem',padding:'0.4rem 0.6rem',background:'var(--bg-raised)',border:`1px solid ${on?'rgba(57,255,106,0.12)':'transparent'}`,opacity:on?1:0.45,cursor:'pointer',transition:'background 0.15s', minWidth:0}}
                 onMouseEnter={e=>e.currentTarget.style.background='var(--bg-elevated, #1a1b1e)'} onMouseLeave={e=>e.currentTarget.style.background='var(--bg-raised)'}>
                 <Sv2Tag w={w} corner/>
                 {/* v1.10.0 #5: status dot uses .ss-status-dot for layered breath +
@@ -3168,7 +3081,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, tt = (x) =
                         : healthC === 'var(--red)'   ? 'ss-status-dot ss-status-dot-red'
                         : 'ss-status-dot ss-status-dot-green'
                       }/>
-                <MinerArt w={w} size={38} title={minerLabel(w)||'Unknown'} style={{margin:'-3px 1px -3px -2px'}}/>
+                <MinerArt w={w} size={display.length > 7 ? 38 : display.length > 5 ? 44 : 54} title={minerLabel(w)||'Unknown'} style={{margin:'-3px 1px -3px -2px'}}/>
                 {/* Middle: name + miner type stacked, with thin progress bar below */}
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{display:'flex',alignItems:'baseline',gap:6,minWidth:0}}>
@@ -3213,11 +3126,11 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, tt = (x) =
                 {/* Right: hashrate (top) + best-share (middle) + temp (bottom) */}
                 <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:0,flexShrink:0,minWidth:48}}>
                   <span style={{fontFamily:'var(--fd)',fontSize:'0.72rem',fontWeight:700,color:on?'var(--amber)':'var(--text-2)',whiteSpace:'nowrap',lineHeight:1.1}}>
-                    {on?fmtHr(w.hashrate):tt('offline')}
+                    {on?<bdi dir="ltr">{fmtHr(w.hashrate)}</bdi>:tt('offline')}
                   </span>
                   {w.bestshare>0 && (
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--amber)',whiteSpace:'nowrap',opacity:0.8,lineHeight:1.2}}>
-                      ★ {fmtDiff(w.bestshare)}
+                      <bdi dir="ltr">★ {fmtDiff(w.bestshare)}</bdi>
                     </span>
                   )}
                   {(w.bestever||0) > (w.bestshare||0) && (
@@ -3253,14 +3166,12 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, tt = (x) =
           })}
         </div>
       )}
+      <CrewTotals workers={sorted} nameOf={(n) => displayName(n, aliases)} tt={tt}/>
     </div>
   );
 }
 
-// ── Closest Calls — pool-wide top 10 best-diff shares ever ──────────────────
-// iter28: rarity-tier system. Each share is rated by its % of network difficulty
-// (i.e., how close it came to actually being a block). Tier label + color reflect
-// rarity: NORMAL (background noise) → GOOD → RARE → EPIC → LEGENDARY (near-strikes.js).
+// ── How close a share came to a block, as a percent of its difficulty ───────────
 function fmtPctToBlock(pct) {
   if (!isFinite(pct) || pct <= 0) return '—';
   if (pct >= 1)     return pct.toFixed(2) + '%';
@@ -3269,159 +3180,6 @@ function fmtPctToBlock(pct) {
   // iter28: avoid scientific notation — auto-scale precision for tiny pcts.
   const decimals = Math.min(10, Math.max(5, -Math.floor(Math.log10(pct)) + 1));
   return pct.toFixed(decimals) + '%';
-}
-
-function ClosestCallsPanel({ closestCalls, aliases, networkDifficulty, tt = (x) => x }) {
-  const list = closestCalls || [];
-  if (!list.length) {
-    return (
-      <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-        <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Near Strikes')}</div>
-        <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.72rem',fontFamily:'var(--fd)'}}>
-          {tt('Building leaderboard…')}<br/>
-          <span style={{color:'var(--amber)',fontSize:'0.65rem'}}>{tt('Shares tracked as they come in')}</span>
-        </div>
-      </div>
-    );
-  }
-
-  const netDiff = networkDifficulty && networkDifficulty > 0 ? networkDifficulty : null;
-
-  return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', flexShrink:0}}>
-        <span>▸ {tt('Near Strikes')}</span>
-        <span style={{color:'var(--amber)', fontFamily:'var(--fm)', fontSize:'0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap'}}>{tt('fleet-wide')}</span>
-      </div>
-      <div style={{display:'flex', flexDirection:'column', gap:'0.35rem', flex:1, minHeight:0, overflowY:'auto'}}>
-        {list.map((c, i) => {
-          const disp = displayName(c.workerName, aliases);
-          const pctOfBlock = netDiff ? (c.diff / netDiff) * 100 : 0;
-          const tier = netDiff ? classifyShareTier(pctOfBlock) : { label:'—', color:'var(--text-2)', glow:false, bgTint:'transparent', borderTint:'var(--border)' };
-          return (
-            <div key={`${c.workerName}-${c.ts}`} style={{
-              padding:'0.45rem 0.6rem',
-              background: tier.bgTint === 'transparent' ? 'transparent' : tier.bgTint,
-              border: `1px solid ${tier.borderTint}`,
-              minWidth:0,
-              boxShadow: tier.glow ? `0 0 12px ${tier.color}55` : 'none',
-            }}>
-              <div style={{display:'flex', alignItems:'center', gap:'0.5rem', minWidth:0}}>
-                <span style={{
-                  fontFamily:'var(--fd)', fontSize:'0.62rem', fontWeight:700,
-                  color: tier.color, minWidth:22, flexShrink:0,
-                  textShadow: tier.glow ? `0 0 6px ${tier.color}` : 'none',
-                }}>#{i+1}</span>
-                {tier.stone && <img src={tier.stone} data-stone={tier.label} width={32} height={32} alt="" draggable={false}
-                  style={{ width:32, height:32, margin:'-3px 0 -14px', flexShrink:0, filter: tier.glow ? `drop-shadow(0 0 5px ${tier.color}aa)` : 'drop-shadow(0 1px 2px rgba(0,0,0,.5))' }}/>}
-                <div style={{flex:1, minWidth:0, display:'flex', alignItems:'baseline', gap:5, flexWrap:'wrap'}}>
-                  <span style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)', fontWeight:500, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', minWidth:0}} title={c.workerName}>
-                    {disp}
-                  </span>
-                  {minerLabel(c) && (
-                    <span style={{fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.08em', color:'var(--text-3)', textTransform:'uppercase', whiteSpace:'nowrap', flexShrink:0}}>
-                      {minerLabel(c)}
-                    </span>
-                  )}
-                  <span style={{fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.10em', color:tier.color, textTransform:'uppercase', whiteSpace:'nowrap', flexShrink:0, fontWeight:700, textShadow: tier.glow ? `0 0 4px ${tier.color}` : 'none'}}>
-                    · {tt(tier.label)}
-                  </span>
-                </div>
-                <span style={{fontFamily:'var(--fd)', fontSize:'0.78rem', fontWeight:700, color: tier.color, flexShrink:0, textShadow: tier.glow ? `0 0 8px ${tier.color}` : 'none'}}>
-                  {fmtDiff(c.diff)}
-                </span>
-              </div>
-              <div style={{display:'flex', justifyContent:'flex-end', marginTop:2}}>
-                <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.06em', color:'var(--text-3)', whiteSpace:'nowrap'}}>
-                  {netDiff ? tt('{p} to block').replace('{p}', fmtPctToBlock(pctOfBlock)) : tt('awaiting net diff…')}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ── Bitcoin Network ───────────────────────────────────────────────────────────
-function NetworkStats({ network, blockReward, mempool, prices, currency, privateMode, latestBlock, tt = (x) => x }) {
-  const price = prices?.[currency];
-  const rewardUsd = price && blockReward ? blockReward.totalBtc * price : null;
-  // iter26: latest block weight + tx count (data from mempool.space netBlocks).
-  // Subsidy/fees breakdown and fee tiers live in the Hunt card — not duplicated here.
-  const lb = latestBlock || {};
-  // LoneStrike Cash: BCH has no block weight, so the latest block's size
-  // (from its own node, cash/net-blocks.js) stands in for it
-  const blkWeight = IS_CASH ? null : (lb.weight || lb.blockWeight || null);
-  const blkSize   = IS_CASH ? (lb.size || null) : null;
-  const blkTxs    = lb.txCount || lb.txs || lb.tx_count || null;
-  return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Bitcoin Network')}</div>
-      {[['Block Height', fmtNum(network?.height), 'var(--text-1)'],
-        ['Difficulty', fmtDiff(network?.difficulty), 'var(--text-1)'],
-        ['Net Hashrate', fmtHr(network?.hashrate), 'var(--cyan)']].map(([l,v,c])=>(
-        <div key={l} style={statRow}>
-          <span style={label}>{tt(l)}</span>
-          <span style={{fontFamily:'var(--fd)',fontSize:'0.95rem',fontWeight:600,color:c,textShadow:c==='var(--cyan)'?'0 0 10px rgba(0,255,209,0.3)':'none'}}>{v}</span>
-        </div>
-      ))}
-      {/* iter26: latest block weight + tx count */}
-      {(blkWeight || blkSize || blkTxs) && (
-        <>
-          {blkSize && (
-            <div style={statRow}>
-              <span style={label}>{tt('Block Size')}</span>
-              <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtBytes(blkSize)}</span>
-            </div>
-          )}
-          {blkWeight && (
-            <div style={statRow}>
-              <span style={label}>{tt('Block Weight')}</span>
-              <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(blkWeight)} WU</span>
-            </div>
-          )}
-          {blkTxs != null && (
-            <div style={statRow}>
-              <span style={label}>{tt('Block Txs')}</span>
-              <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(blkTxs)}</span>
-            </div>
-          )}
-        </>
-      )}
-      <div style={{height:1,background:'var(--border)',margin:'0.7rem 0',flexShrink:0}}/>
-      {blockReward && (
-        <div style={{...statRow, background:'var(--bg-deep)', borderColor:'rgba(var(--amber-rgb),0.25)'}}>
-          <span style={{...label, color:'var(--amber)', ...(isSteam() ? {display:'flex', alignItems:'center', gap:10} : null)}}>{isSteam() ? <Prize size={62}/> : '🏆'} {tt('Next Block Prize')}</span>
-          <span style={{fontFamily:'var(--fd)',fontSize:'1.2rem',fontWeight:700,color:'var(--amber)',textShadow:'0 0 12px rgba(var(--amber-rgb),0.4)',textAlign:'right'}}>
-            {fmtBtc(blockReward.totalBtc, 3)}
-            {rewardUsd!=null && <div style={{fontFamily:'var(--fm)',fontSize:'0.75rem',color:'var(--green)',fontWeight:600,marginTop:2,textShadow:'0 0 8px rgba(57,255,106,0.2)'}}>{fmtFiat(rewardUsd, currency)}</div>}
-          </span>
-        </div>
-      )}
-      {price!=null && (!privateMode || prices?._oracle) && (
-        <div style={statRow}>
-          <span style={label}>{tt('{c} price').replace('{c}', TICKER)}{prices?._oracle ? ' \u26d3' : ''}</span>
-          <span style={{fontFamily:'var(--fd)',fontSize:'0.95rem',fontWeight:600,color:'var(--cyan)'}}>{fmtFiat(price, currency)}</span>
-        </div>
-      )}
-      {mempool?.totalFeesBtc>0 && (
-        <div style={statRow}>
-          <span style={label}>{tt('Mempool Fees')}</span>
-          <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{fmtBtc(mempool.totalFeesBtc, 2)}</span>
-        </div>
-      )}
-      {!IS_CASH && (privateMode || prices?._oracle) && (
-        <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',color:'var(--cyan)',marginTop:'0.5rem',textAlign:'center',letterSpacing:'0.1em'}}>
-          {prices?._oracle && price!=null
-            ? '\u26d3 ON-CHAIN PRICE \u2014 UTXORACLE (PREV UTC DAY)'
-            : '\ud83d\udd12 PRICE HIDDEN \u2014 PRIVATE MODE'}
-        </div>
-      )}
-      <div style={{flex:1,minHeight:0}}/>
-    </div>
-  );
 }
 
 // ── Bitcoin Node panel ────────────────────────────────────────────────────────
@@ -3460,7 +3218,7 @@ function BitcoinNodePanel({ nodeInfo, sync = null, zmq = null, tt = (x) => x }) 
       <div style={statRow}><span style={label}>{tt('Relay Fee')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{relayStr}</span></div>
       <div style={statRow}><span style={label}>{tt('Mempool TXs')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(ni.mempoolCount || 0)}</span></div>
       <div style={statRow}><span style={label}>{tt('Mempool Size')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--cyan)'}}>{fmtBytes(ni.mempoolBytes || 0)}</span></div>
-      {isSteam() ? <NodeEngine connected={!!connected} sync={sync} zmq={zmq} tt={tt}/> : <div style={{flex:1,minHeight:0}}/>}
+      {isSteam() ? <NodeEngine connected={!!connected} sync={sync} zmq={zmq} tt={tt}/> : <NodePeers connected={!!connected} peersIn={ni.peersIn || 0} peersOut={ni.peersOut || (ni.peersIn > 0 ? 0 : ni.peers) || 0} sync={sync} zmq={zmq} tt={tt}/>}
     </div>
   );
 }
@@ -7240,89 +6998,6 @@ function PoolUptimeStrip({ startedAt }) {
   );
 }
 
-// ── Hot Streak (luck) ─────────────────────────────────────────────────────────
-function LuckGauge({ luck, tt = (x) => x }) {
-  if (!luck) return null;
-  const pct = Math.max(0, Math.min(100, luck.progress||0));
-  const luckPct = luck.luck;
-  let luckColor = 'var(--text-2)';
-  let luckLabel = '—';
-  if (luckPct != null) {
-    if (luckPct >= 100) { luckColor = 'var(--green)'; luckLabel = tt('{p} lucky').replace('{p}', luckPct.toFixed(0) + '%'); }
-    else if (luckPct >= 50) { luckColor = 'var(--amber)'; luckLabel = tt('{p} lucky').replace('{p}', luckPct.toFixed(0) + '%'); }
-    else { luckColor = 'var(--red)'; luckLabel = tt('{p} lucky').replace('{p}', luckPct.toFixed(0) + '%'); }
-  }
-  return (
-    <div style={{...card, display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Hot Streak')}</div>
-      {isSteam() ? <div style={{padding:'6px 0 14px', flexShrink:0}}><Gauge cash={IS_CASH} v={pct / 100} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} warm={[.85, 1]} big={`${pct.toFixed(1)}%`} small={tt('{p} to next').replace('{p}', '').trim()} label={tt('{p} to next').replace('{p}', pct.toFixed(1) + '%')} size={216}/></div> : <div style={{position:'relative', height:22, background:'var(--bg-deep)', border:'1px solid var(--border)', overflow:'hidden', marginBottom:8, flexShrink:0}}>
-        <div style={{ height:'100%', width:`${pct}%`, background:'linear-gradient(90deg, var(--amber-glow, rgba(var(--amber-rgb),0.4)) 0%, var(--amber) 100%)', boxShadow:'0 0 8px rgba(var(--amber-rgb),0.4)', transition:'width 0.4s ease' }}/>
-        <div style={{position:'absolute', inset:0, display:'flex', alignItems:'center', justifyContent:'center', fontFamily:'var(--fd)', fontSize:'0.72rem', letterSpacing:'0.1em', color:'#000', fontWeight:700, mixBlendMode:'screen'}}>
-          {tt('{p} to next').replace('{p}', pct.toFixed(1) + '%')}
-        </div>
-      </div>}
-      <div style={statRow}>
-        <span style={label}>{tt('Expected')}</span>
-        <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{(luck.blocksExpected||0).toFixed(2)}</span>
-      </div>
-      <div style={statRow}>
-        <span style={label}>{tt('Found')}</span>
-        <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--cyan)'}}>{luck.blocksFound||0}</span>
-      </div>
-      <div style={{...statRow, borderColor:'var(--border-hot, rgba(var(--amber-rgb),0.3))'}}>
-        <span style={label}>{tt('Streak')}</span>
-        <span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:luckColor,fontWeight:600}}>{luckLabel}</span>
-      </div>
-      <div style={{flex:1,minHeight:0}}/>
-    </div>
-  );
-}
-
-// ── Difficulty Retarget ───────────────────────────────────────────────────────
-function RetargetPanel({ retarget, tt = (x) => x }) {
-  if (!retarget) return null;
-  const { progressPercent=0, difficultyChange=0, remainingBlocks=0, remainingTime=0, prevDifficultyChange=null } = retarget;
-  const changeColor = difficultyChange>=0 ? 'var(--red)' : 'var(--green)';
-  const pct = Math.max(0, Math.min(100, progressPercent));
-  // iter26: previous epoch's adjustment color uses inverse semantics (last
-  // change is historic, doesn't affect "do I want easy diff?" framing)
-  const prevColor = prevDifficultyChange == null
-    ? 'var(--text-2)'
-    : prevDifficultyChange >= 0 ? 'var(--red)' : 'var(--green)';
-  return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>▸ {tt('Difficulty Retarget')}</div>
-      <div style={{display:'flex',flexDirection:'column',gap:'0.5rem'}}>
-        <div style={{textAlign:'center',padding:'0.25rem 0'}}>
-          {isSteam() ? <div style={{padding:'2px 0 8px'}}><RetargetGauge change={difficultyChange} size={216} tt={tt}/></div> : <>
-          <div style={{fontFamily:'var(--fd)',fontSize:'2rem',fontWeight:700,color:changeColor,textShadow:`0 0 14px ${changeColor}50`,lineHeight:1}}>
-            {difficultyChange>=0?'+':''}{difficultyChange.toFixed(2)}%
-          </div>
-          <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.15em',textTransform:'uppercase',color:'var(--text-2)',marginTop:4}}>{tt('estimated change')}</div>
-          </>}
-          {/* iter26: previous epoch comparison */}
-          {prevDifficultyChange != null && (
-            <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-2)', marginTop:6}}>
-              {tt('Last epoch')}: <span style={{color:prevColor, fontWeight:600}}>{prevDifficultyChange>=0?'+':''}{prevDifficultyChange.toFixed(2)}%</span>
-            </div>
-          )}
-        </div>
-        <div>
-          <div style={{display:'flex',justifyContent:'space-between',fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.1em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:4}}>
-            <span>{tt('Epoch progress')}</span><span style={{color:'var(--cyan)'}}>{pct.toFixed(1)}%</span>
-          </div>
-          <div style={{height:3,background:'var(--bg-deep)',borderRadius:2,overflow:'hidden'}}>
-            <div style={{height:'100%',width:`${pct}%`,background:'var(--cyan)',boxShadow:'0 0 8px rgba(0,255,209,0.5)',transition:'width 0.6s ease'}}/>
-          </div>
-        </div>
-        <div style={{...statRow,marginBottom:0}}><span style={label}>{tt('Remaining Blocks')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)'}}>{fmtNum(remainingBlocks)}</span></div>
-        <div style={{...statRow,marginBottom:0}}><span style={label}>{tt('ETA')}</span><span style={{fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--amber)'}}>{fmtDurationMs(remainingTime)}</span></div>
-      </div>
-      <div style={{flex:1,minHeight:0}}/>
-    </div>
-  );
-}
-
 // ── Share stats modal ─────────────────────────────────────────────────────────
 function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onWorkerSelect, trackingSince }) {
   const s = shares || {};
@@ -7543,83 +7218,6 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
   );
 }
 
-// ── Share Stats card ──────────────────────────────────────────────────────────
-function ShareStats({ tt = (x) => x, shares, hashrate, bestshare, bestshareLifetime, shareStatsStartedAt, onOpen }) {
-  const s = shares || {};
-  const workAccepted = s.accepted || 0;
-  const workRejected = s.rejected || 0;
-  const stale = s.stale || 0;
-  // iter26: prefer real SPS from ckpool's pool.status (sps1m); fall back to
-  // hashrate-derived estimate if the API field isn't yet populated.
-  const realSps = s.sps1m || 0;
-  const estSps  = hashrate > 0 ? (hashrate / 4294967296) : 0;
-  const useSps  = realSps > 0 ? realSps : estSps;
-  const sharesPerMin = (useSps * 60).toFixed(1);
-  const spsLabel = realSps > 0 ? tt('Shares / min') : tt('Shares / min (est.)');
-  // iter26: top-line reject rate %. Counts include stale shares as rejected
-  // for the headline accuracy figure (standard share-quality methodology).
-  const lifeAccepted = s.acceptedCount || 0;
-  const lifeRejected = s.rejectedCount || 0;
-  const lifeStale    = s.stale || 0;
-  const lifeTotal = lifeAccepted + lifeRejected + lifeStale;
-  const rejectPct = lifeTotal > 0 ? (((lifeRejected + lifeStale) / lifeTotal) * 100) : null;
-  return (
-    <div onClick={onOpen} style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', cursor: onOpen ? 'pointer' : 'default', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', display:'flex',justifyContent:'space-between',alignItems:'center',flexShrink:0}}>
-        <span>{tt('▸ Share Stats')}</span>
-        <a href="/api/export/workers.csv" download onClick={e=>e.stopPropagation()} style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.1em',color:'var(--cyan)',textDecoration:'none',padding:'4px 8px',marginRight:'14px',whiteSpace:'nowrap'}}>{tt('⬇ CSV')}</a>
-      </div>
-      <div style={{display:'flex',flexDirection:'column',gap:'0.6rem'}}>
-        <div style={{background:'transparent',border:'1px solid transparent',padding:'0.875rem'}}>
-          <div style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.15em',color:'var(--text-2)',textTransform:'uppercase',marginBottom:6}}>{tt('Accepted Work')}</div>
-          <div style={{fontFamily:'var(--fd)',fontSize:'2.1rem',fontWeight:700,color:'var(--green)',lineHeight:1}}>{fmtDiff(workAccepted)}</div>
-          <div style={{fontFamily:'var(--fm)',fontSize:'0.75rem',color:'var(--text-2)',marginTop:6}}>
-            {workRejected>0 && <><span style={{color:'var(--red)'}}>{fmtDiff(workRejected)}</span> {tt('rejected')}</>}
-       <> · <span style={{color:stale>0?'var(--amber)':'var(--text-2)'}}>{fmtDiff(stale)}</span> {tt('stale')}</>
-          </div>
-        </div>
-        {/* iter26: Reject Rate top-line + lifetime share counter */}
-        {(rejectPct !== null || lifeAccepted > 0) && (
-          <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.5rem'}}>
-            {rejectPct !== null && (
-              <div style={{background:'transparent',border:'1px solid transparent',padding:'0.65rem 0.5rem', minWidth:0}}>
-                <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.13em',color:'var(--text-2)',textTransform:'uppercase',marginBottom:4}}>{tt('Reject Rate')}</div>
-                <div style={{fontFamily:'var(--fd)',fontSize:'1.25rem',fontWeight:700,lineHeight:1,color: rejectPct < 0.5 ? 'var(--green)' : rejectPct < 2 ? 'var(--amber)' : 'var(--red)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>
-                  {rejectPct < 0.001 ? rejectPct.toFixed(Math.min(10, Math.max(4, -Math.floor(Math.log10(rejectPct)) + 1))) : rejectPct.toFixed(rejectPct < 0.1 ? 3 : 2)}%
-                </div>
-              </div>
-            )}
-            {lifeAccepted > 0 && (
-              <div style={{background:'transparent',border:'1px solid transparent',padding:'0.65rem 0.5rem', minWidth:0}}>
-                <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.13em',color:'var(--text-2)',textTransform:'uppercase',marginBottom:4}}>{tt('Lifetime Shares')}</div>
-                <div style={{fontFamily:'var(--fd)',fontSize:'1.25rem',fontWeight:700,lineHeight:1,color:'var(--cyan)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>
-                  {fmtNum(lifeAccepted)}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-        <div style={{background:'transparent',border:'1px solid transparent',padding:'0.875rem'}}>
-          <div style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.15em',color:'var(--text-2)',textTransform:'uppercase',marginBottom:6}}>{tt('Best Difficulty')}</div>
-          <div style={{fontFamily:'var(--fd)',fontSize:'2.1rem',fontWeight:700,color:'var(--amber)',lineHeight:1,textShadow:'0 0 14px rgba(var(--amber-rgb),0.3)'}}>{fmtDiff(bestshare||0)}<span style={{fontSize:'0.65rem',color:'var(--text-2)',marginLeft:6,fontWeight:400}}>{tt('since reset')}{shareStatsStartedAt>0 ? ' \u00b7 '+new Date(shareStatsStartedAt).toLocaleDateString() : ''}</span></div>
-          {bestshareLifetime > (bestshare||0) && (
-            <div style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:3}}>{tt('lifetime')}: {fmtDiff(bestshareLifetime)}</div>
-          )}
-        </div>
-        <div style={{display:'flex',justifyContent:'space-between',fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-2)',marginTop:'0.2rem'}}>
-          <span>{spsLabel}</span><span style={{color:'var(--cyan)'}}>{sharesPerMin}</span>
-        </div>
-        {onOpen && (
-          <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.15em',color:'var(--cyan)',textTransform:'uppercase',textAlign:'center',paddingTop:4,borderTop:'1px dashed var(--border)',marginTop:2}}>
-            {tt('Tap for diagnostics ↗')}
-          </div>
-        )}
-      </div>
-      <div style={{flex:1,minHeight:0}}/>
-    </div>
-  );
-}
-
 // Reset best difficulty. worker=null resets every miner. Clears SoloStrike's
 // best-since-reset (every best-diff display reads it) + the derived stores;
 // ckpool lifetime and the miner's own device value are untouched. Live state
@@ -7627,156 +7225,11 @@ function ShareStats({ tt = (x) => x, shares, hashrate, bestshare, bestshareLifet
 function resetBestDiff(worker) {
   const who = worker ? `"${worker}"` : 'ALL miners';
   const scope = worker ? 'for this miner' : 'for every miner';
-  if (!window.confirm(`Reset best difficulty for ${who}?\n\nThis clears the best-share records shown on the dashboard ${scope} — leaderboard, Near Strikes, and Best Share Trend.\n\nThe miner's own device-reported value and ckpool's lifetime best are NOT affected. Historical sharelogs on disk are untouched.`)) return;
+  if (!window.confirm(`Reset best difficulty for ${who}?\n\nThis clears the best-share records shown on the dashboard ${scope} — Top Miners and Near Strikes.\n\nThe miner's own device-reported value and ckpool's lifetime best are NOT affected. Historical sharelogs on disk are untouched.`)) return;
   fetch('/api/reset-best-diff', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(worker ? { worker } : {}) })
     .then(r=>r.json())
     .then(d=>{ if(d.error) throw new Error(d.error); })
     .catch(e=>window.alert('Reset failed: '+e.message));
-}
-
-// ── Top Miners (best share leaderboard) ──────────────────────────────────────
-function BestShareLeaderboard({ tt = (x) => x, workers, poolBest, aliases }) {
-  const sorted = [...(workers || [])].filter(w => (w.bestshare||0) > 0).sort((a, b) => (b.bestshare || 0) - (a.bestshare || 0)).slice(0, 5);
-  return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'space-between', gap:8}}>
-        <span>{tt('▸ Top Miners — Best Difficulties')}</span>
-        {sorted.length > 0 && (
-          <button onClick={()=>resetBestDiff(null)} title="Reset every miner's best difficulty"
-            style={{background:'none',border:'1px solid var(--red)',color:'var(--red)',fontFamily:'var(--fd)',fontSize:'0.52rem',letterSpacing:'0.08em',padding:'3px 7px',borderRadius:3,cursor:'pointer',textTransform:'uppercase',flexShrink:0}}>{tt('⟲ Reset All')}</button>
-        )}
-      </div>
-      {sorted.length === 0 ? (
-        <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.72rem',fontFamily:'var(--fd)'}}>{tt('No shares submitted yet')}<br/><span style={{color:'var(--amber)',fontSize:'0.65rem',display:'inline-flex',alignItems:'center',gap:4}}>{tt('Keep mining')} <img src="/pickaxe-icon.png" alt="⛏" draggable={false} style={{width:'0.85rem',height:'0.85rem',objectFit:'contain',verticalAlign:'middle'}}/></span></div>
-      ) : (
-        <div style={{display:'flex',flexDirection:'column',gap:'0.35rem',flex:1,minHeight:0,overflowY:'auto'}}>
-          {sorted.map((w, i) => {
-            const on = w.status !== 'offline';
-            const healthC = HEALTH_COLOR[w.health] || 'var(--text-3)';
-            return (
-              <div key={w.name} style={{padding:'0.55rem 0.7rem',background:'transparent',border:`1px solid ${i===0?'rgba(var(--amber-rgb),0.3)':'var(--border)'}`,opacity:on?1:0.55, minWidth:0, overflow:'hidden'}}>
-                <div style={{display:'flex',alignItems:'center',gap:'0.5rem',marginBottom:3}}>
-                  {isSteam() && i < 3 ? <span style={{margin:'-6px 0 -20px', flexShrink:0}}><Medal place={i+1} size={48}/></span> : <span style={{fontFamily:'var(--fd)',fontSize:'0.78rem',fontWeight:700,color:i===0?'var(--amber)':'var(--text-2)',minWidth:isSteam()?32:22, flexShrink:0, textAlign:isSteam()?'center':undefined}}>#{i+1}</span>}
-                  <div style={{flex:1,minWidth:0,fontFamily:'var(--fm)',fontSize:'0.85rem',color:'var(--text-1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={w.name}>{displayName(w.name, aliases)}</div>
-                  <span style={{fontFamily:'var(--fd)',fontSize:'0.92rem',fontWeight:700,color:i===0?'var(--amber)':'var(--cyan)', flexShrink:0}}>{fmtDiff(w.bestshare || 0)}</span>
-                  <button onClick={(e)=>{ e.stopPropagation(); resetBestDiff(w.name); }} title="Reset this miner's best difficulty"
-                    style={{background:'none',border:'1px solid var(--border-hot)',color:'var(--text-3)',fontSize:'0.72rem',lineHeight:1,padding:'2px 6px',borderRadius:3,cursor:'pointer',flexShrink:0,marginLeft:2}}>⟲</button>
-                </div>
-                <div style={{display:'flex',alignItems:'center',gap:'0.5rem',paddingLeft:isSteam()?40:27,fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)'}}>
-                  <div title={w.health||'unknown'} style={{width:6,height:6,borderRadius:'50%',background:on?healthC:'var(--text-3)',boxShadow:on?`0 0 4px ${healthC}`:'none',flexShrink:0}}/>
-                  {minerLabel(w) && <><span style={{color:'var(--text-3)',letterSpacing:'0.05em',textTransform:'uppercase',fontSize:'0.58rem'}}>{minerLabel(w)}</span><span style={{color:'var(--text-3)'}}>·</span></>}
-                  <span style={{color: on?'var(--amber)':'var(--text-3)'}}>{on ? fmtHr(w.hashrate) : 'offline'}</span>
-                </div>
-              </div>
-            );
-          })}
-          <div style={{...statRow,marginTop:'0.4rem',borderColor:'var(--border-hot)',flexShrink:0}}>
-            <span style={label}>{tt('Pool Best')}</span>
-            <span style={{fontFamily:'var(--fd)',fontSize:'1.05rem',fontWeight:700,color:'var(--amber)',textShadow:'0 0 8px rgba(var(--amber-rgb),0.4)'}}>{fmtDiff(poolBest || 0)}</span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Top Finders ────────────────────────────────────────────────────────────────
-function TopFindersPanel({ tt = (x) => x, topFinders, netBlocks, compact = false }) {
-  const list = topFinders || [];
-  const totalSample = (netBlocks||[]).length;
-  if (!list.length) return null;
-  const maxCount = list[0]?.count || 1;
-  const inner = (
-    <>
-      <div style={{...cardTitle, color:'var(--amber)', marginBottom: compact ? '0.4rem' : undefined}}>{tt('▸ Claim Jumpers — Latest Strikes')}</div>
-      <div style={{display:'flex',flexDirection:'column',gap:'0.35rem', maxHeight: compact ? 180 : undefined, overflowY: compact ? 'auto' : undefined}}>
-        {list.map((p,i)=>{
-          const pct = (p.count/maxCount)*100;
-          const color = p.isSolo ? 'var(--amber)' : (i===0 ? 'var(--cyan)' : 'var(--text-1)');
-          return (
-            <div key={p.name} style={{padding: compact ? '0.4rem 0.7rem' : '0.5rem 0.8rem',background:'var(--bg-raised)',border:`1px solid ${i===0?'rgba(0,255,209,0.2)':'var(--border)'}`,position:'relative',overflow:'hidden', minWidth:0}}>
-              <div style={{position:'absolute',inset:0,width:`${pct}%`,background:p.isSolo?'rgba(var(--amber-rgb),0.06)':'rgba(0,255,209,0.04)',transition:'width 0.6s ease'}}/>
-              <div style={{position:'relative',display:'flex',alignItems:'center',gap:'0.6rem'}}>
-                <span style={{fontFamily:'var(--fd)',fontSize:'0.65rem',fontWeight:700,color:i===0?'var(--cyan)':'var(--text-2)',width:18, flexShrink:0}}>#{i+1}</span>
-                <div style={{flex:1,minWidth:0,fontFamily:'var(--fd)',fontSize: compact ? '0.66rem' : '0.72rem',color,letterSpacing:'0.05em',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',textTransform:'uppercase'}}>
-                  {p.name}{p.isSolo && <span style={{fontSize:'0.5rem',color:'var(--amber)',marginLeft:6,border:'1px solid var(--amber)',padding:'0 4px'}}>{tt('SOLO')}</span>}
-                </div>
-                <span style={{fontFamily:'var(--fd)',fontSize: compact ? '0.78rem' : '0.85rem',fontWeight:700,color, flexShrink:0}}>{p.count}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-  if (compact) return inner;
-  return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      {inner}
-      <div style={{flex:1,minHeight:0}}/>
-    </div>
-  );
-}
-
-// ── Block feed (our strikes) ──────────────────────────────────────────────────
-// v3.9.0: lost blocks (rejected, never submitted) show here in red, below
-// the count of the ones the network took. Found blocks show who found them;
-// a block without a hash (recorded before 3.9.0) gets no explorer link.
-function BlockFeed({ tt = (x) => x, blocks, issues, aliases, blockAlert, compact = false }) {
-  const rows = blockFeedRows(blocks, issues);
-  const total = (blocks||[]).length;
-  const newestFound = rows.find(r => r.kind === 'found');
-  const inner = (
-    <>
-      <div style={{...cardTitle,display:'flex',justifyContent:'space-between',alignItems:'center', color:'var(--amber)', marginBottom: compact ? '0.4rem' : undefined}}>
-        <span>▸ {tt('Solo Strikes — {n} total').replace('{n}', total)}</span>
-        {total>0 && <a href="/api/export/blocks.csv" download style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.1em',color:'var(--cyan)',textDecoration:'none',padding:'4px 8px',marginRight:'14px',whiteSpace:'nowrap'}}>{tt('⬇ CSV')}</a>}
-      </div>
-      {!rows.length?(
-        <div style={{textAlign:'center',padding: compact ? '0.9rem' : '1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)'}}>{tt('No block hit yet.')}<br/><span style={{color:'var(--amber)',fontSize:'0.68rem',display:'inline-flex',alignItems:'center',gap:4}}>{tt('Keep mining')} <img src="/pickaxe-icon.png" alt="⛏" draggable={false} style={{width:'0.9rem',height:'0.9rem',objectFit:'contain',verticalAlign:'middle'}}/></span></div>
-      ):(
-        <div style={{display:'flex',flexDirection:'column',gap:'0.4rem',maxHeight: compact ? 140 : 240,overflowY:'auto'}}>
-          {rows.map(r => {
-            if (r.kind === 'lost') {
-              const i = r.issue;
-              return (
-                <div key={r.key} className="ls-block-lost" style={{display:'flex',alignItems:'center',gap:'0.75rem',padding: compact ? '0.5rem 0.75rem' : '0.7rem 1rem',background:'rgba(255,59,59,0.06)',border:'1px solid rgba(255,59,59,0.45)', minWidth:0}}>
-                  <span style={{fontSize:14, flexShrink:0, color:'var(--red)'}}>✕</span>
-                  <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontFamily:'var(--fd)',fontSize: compact ? '0.72rem' : '0.8rem',fontWeight:600,color:'var(--red)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{i.title}</div>
-                    <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
-                      {i.finder ? `${displayName(i.finder, aliases)} · ` : ''}{i.reason || (i.kind === 'unsubmitted' ? tt('node did not answer') : tt('lost'))}
-                    </div>
-                  </div>
-                  <span style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',flexShrink:0}}>{r.ts ? timeAgo(r.ts) : ''}</span>
-                </div>
-              );
-            }
-            const b = r.block;
-            const hot = blockAlert && newestFound && r.key === newestFound.key;
-            return (
-              <div key={r.key} className="ls-block-found" style={{display:'flex',alignItems:'center',gap:'0.75rem',padding: compact ? '0.5rem 0.75rem' : '0.7rem 1rem',background:'var(--bg-raised)',border:`1px solid ${hot?'var(--green)':'rgba(57,255,106,0.15)'}`,animation:hot?'blockBoom 0.6s ease':'none', minWidth:0}}>
-                <span style={{fontSize:16, flexShrink:0}}>{emo('💎', 34)}</span>
-                <div style={{flex:1,minWidth:0}}>
-                  <div style={{fontFamily:'var(--fd)',fontSize: compact ? '0.78rem' : '0.88rem',fontWeight:600,color:'var(--green)'}}>#{fmtNum(b.height)}{b.finder && <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',fontWeight:400,color:'var(--text-2)',marginLeft:6}}>{displayName(b.finder, aliases)}</span>}</div>
-                  <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{linkableHash(b.hash) ? `${b.hash.slice(0,24)}…` : tt('hash unknown')}</div>
-                </div>
-                <span style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',flexShrink:0}}>{r.ts ? timeAgo(r.ts) : ''}</span>
-                {linkableHash(b.hash) && <a href={explorerBlockUrl(b.hash)} target="_blank" rel="noopener noreferrer" style={{color:'var(--text-2)',fontSize:12, flexShrink:0}}>↗</a>}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </>
-  );
-  if (compact) return inner;
-  return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      {inner}
-      <div style={{flex:1,minHeight:0}}/>
-    </div>
-  );
 }
 
 // ── Recent network blocks ─────────────────────────────────────────────────────
@@ -7893,7 +7346,7 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
 // every 5s. Six indicator rows: containers, api, persistence, ckpool, zmq, disk.
 // Headline state aggregates: ALL SYSTEMS GO / MINOR ISSUES / DEGRADED.
 // Tap card → opens HealthDetailModal with full diagnostic info.
-function HealthStatusCard({ tt = (x) => x, onOpen }) {
+function HealthStatusCard({ tt = (x) => x, onOpen, lastShareAt = null, lastBlockAt = null }) {
   const [health, setHealth] = useState(null);
   const [errored, setErrored] = useState(false);
   // v1.11.9: track in-flight AbortController so we can kill zombie fetches.
@@ -7966,114 +7419,7 @@ function HealthStatusCard({ tt = (x) => x, onOpen }) {
     };
   }, [fetchHealth]);
 
-  if (!health) {
-    return (
-      <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-        <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>{tt('▸ System Health')}</div>
-        <div style={{color:'var(--text-2)', fontFamily:'var(--fm)', fontSize:'0.8rem', padding:'0.5rem 0'}}>
-          {tt('Checking…')}
-        </div>
-        <div style={{flex:1, minHeight:0}}/>
-      </div>
-    );
-  }
-
-  const headlineMap = {
-    green: { text: 'ALL SYSTEMS GO', color: 'var(--green)' },
-    amber: { text: 'MINOR ISSUES',    color: 'var(--amber)' },
-    red:   { text: 'DEGRADED',        color: 'var(--red)' },
-  };
-  const headline = headlineMap[health.overall] || headlineMap.amber;
-
-  const dotColor = (status) => HEALTH_COLOR[status] || 'var(--text-3)';
-  const Dot = ({ color }) => (
-    <span style={{
-      display:'inline-block', width:8, height:8, borderRadius:'50%',
-      background:color, marginRight:10,
-      boxShadow:`0 0 6px ${color}`,
-      verticalAlign:'middle', flexShrink:0,
-    }}/>
-  );
-
-  const rows = [
-    { key:'containers',  label:'CONTAINERS' },
-    { key:'api',         label:'API' },
-    { key:'persistence', label:'PERSISTENCE' },
-    { key:'ckpool',      label: IS_CASH ? 'POOL' : 'CKPOOL' },   // 3.9.21: Cash runs asicseer-pool
-    { key:'zmq',         label:'ZMQ' },
-    { key:'disk',        label:'DISK' },
-  ];
-
-  return (
-    <div
-      onClick={() => { if (onOpen) onOpen(health); }}
-      style={{
-        ...card, minWidth:0, maxWidth:'100%', overflow:'hidden',
-        display:'flex', flexDirection:'column', height:'100%',
-        cursor:'pointer',
-      }}
-      className="fade-in ss-card-chrome"
-    >
-      <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>{tt('▸ System Health')}</div>
-      <div style={{
-        fontFamily:'var(--fd)', fontSize:'1.1rem', fontWeight:700,
-        color:headline.color,
-        textShadow:`0 0 10px ${headline.color}66`,
-        letterSpacing:'0.08em',
-        marginBottom:10,
-      }}>
-        {tt(headline.text)}
-        {errored && (
-          <span style={{
-            fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-3)',
-            marginLeft:8, fontWeight:400, letterSpacing:0,
-          }}>
-            {tt('· endpoint unreachable')}
-          </span>
-        )}
-      </div>
-
-      <div style={{borderTop:'1px solid var(--border)', opacity:0.6, marginBottom:8}}/>
-
-      <div style={{display:'flex', flexDirection:'column', gap:5}}>
-        {rows.map(row => {
-          const check = health.checks?.[row.key];
-          const status = check?.status || 'red';
-          const value  = check?.value  || '—';
-          return (
-            <div key={row.key} style={{
-              display:'flex', alignItems:'center', justifyContent:'space-between',
-              fontFamily:'var(--fd)', fontSize:'0.7rem', letterSpacing:'0.08em',
-              padding:'0.25rem 0',
-            }}>
-              <span style={{display:'flex', alignItems:'center', color:'var(--text-2)'}}>
-                <Dot color={dotColor(status)}/>
-                {tt(row.label)}
-              </span>
-              <span style={{
-                fontFamily:'var(--fm)', fontSize:'0.72rem',
-                color:'var(--text-1)', letterSpacing:0,
-                textAlign:'right', maxWidth:'60%', overflow:'hidden',
-                textOverflow:'ellipsis', whiteSpace:'nowrap',
-              }}>
-                {value}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      <div style={{flex:1, minHeight:0}}/>
-
-      <div style={{
-        textAlign:'center', color:'var(--text-3)', fontFamily:'var(--fd)',
-        fontSize:'0.6rem', letterSpacing:'0.15em',
-        marginTop:12, paddingTop:10, borderTop:'1px solid var(--border)',
-      }}>
-        {tt('Tap for detailed diagnostic ▸')}
-      </div>
-    </div>
-  );
+  return <HealthCard health={health} errored={errored} onOpen={onOpen} lastShareAt={lastShareAt} lastBlockAt={lastBlockAt} tt={tt}/>;
 }
 
 // ── System Health Detail Modal (v1.8.4) ───────────────────────────────────────
@@ -13638,45 +12984,6 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
 });
 PulsePanel.displayName = "PulsePanel";
 
-// ── HashPulse — Combined Firepower + Pulse card (v1.7.20) ───────────────────
-// One card that stacks the Firepower (live hashrate) section on top and the
-// SoloStrike Pulse (network census) section beneath it. Both sections use
-// their existing components in `compact` mode — they skip their outer card
-// wrapper and shrink chart heights / font sizes so they fit together in one
-// carousel slot without scrolling.
-//
-// Section names ("FIREPOWER — LIVE" and "SOLOSTRIKE PULSE") are preserved
-// from the standalone cards so users still recognize what they're looking at.
-// PulsePanel in compact mode renders its own 100% SOLO stamp internally.
-// v1.11.x: HashPulsePanel deleted (17 lines). Was a wrapper combining
-// HashrateChart + PulsePanel; never mounted anywhere. Card composition
-// happens inline in the carousel card map now.
-
-// ── Jumpers — Combined Claim Jumpers + Gold Strikes card (v1.7.22) ──────────
-// Stacks Claim Jumpers (top — pool find counts) with Gold Strikes (bottom —
-// our own found blocks). Both sections render compact (no outer card wrapper,
-// smaller padding/font, internal scroll caps). Section names preserved.
-function JumpersPanel({ tt = (x) => x, topFinders, netBlocks, blocks, blockIssues, aliases, blockAlert }) {
-  return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
-      {/* Claim Jumpers section (top) */}
-      <TopFindersPanel tt={tt} topFinders={topFinders} netBlocks={netBlocks} compact />
-
-      {/* Divider */}
-      <div style={{
-        height:1, background:'linear-gradient(90deg, transparent, rgba(var(--amber-rgb),0.25), transparent)',
-        margin:'0.7rem 0',
-        flexShrink:0,
-      }}/>
-
-      {/* Gold Strikes section (bottom) */}
-      <BlockFeed tt={tt} blocks={blocks} issues={blockIssues} aliases={aliases} blockAlert={blockAlert} compact />
-      <div style={{flex:1,minHeight:0}}/>
-    </div>
-  );
-}
-
-
 // Shows every Striker (anonymous SoloStrike operator) currently on the network.
 // You're pinned at the top, then everyone else by hashrate descending.
 // Outlier-filtered peers hidden by default; toggle reveals them.
@@ -17059,32 +16366,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
 }
 
 // ── Layout helpers ────────────────────────────────────────────────────────────
-const DEFAULT_ORDER = ['hashrate','strikevel','pulse','workers','stratum','hunt','network','node','hashwindows','spswindows','connstates','besttrend','luck','retarget','effort','stability','rejects','fleeteff','reliability','shares','best','closestcalls','jumpers','recent','health'];
 function loadOrder() {
-  try {
-    const s = localStorage.getItem(LS_CARD_ORDER);
-    if (!s) return DEFAULT_ORDER;
-    const parsed = JSON.parse(s);
-    if (!Array.isArray(parsed)) return DEFAULT_ORDER;
-    const migrated = migrateCardIds(parsed);
-    const known = migrated.filter(id => DEFAULT_ORDER.includes(id));
-    // v1.8.0: when adding new cards (e.g. strikevel), splice them in right
-    // after their canonical neighbor instead of bolting them onto the end —
-    // gives the user the intended layout adjacencies.
-    DEFAULT_ORDER.forEach((id, idx) => {
-      if (known.includes(id)) return;
-      // Find the previous card in DEFAULT_ORDER that the user DOES have, and
-      // insert the missing one right after it.
-      let insertAt = known.length; // default: end
-      for (let j = idx - 1; j >= 0; j--) {
-        const prev = DEFAULT_ORDER[j];
-        const prevPos = known.indexOf(prev);
-        if (prevPos >= 0) { insertAt = prevPos + 1; break; }
-      }
-      known.splice(insertAt, 0, id);
-    });
-    return known;
-  } catch { return DEFAULT_ORDER; }
+  try { return orderFrom(JSON.parse(localStorage.getItem(LS_CARD_ORDER) || 'null')); } catch { return DEFAULT_ORDER; }
 }
 function saveOrder(order) { try { localStorage.setItem(LS_CARD_ORDER, JSON.stringify(order)); } catch {} }
 function loadCurrency() { try { return localStorage.getItem(LS_CURRENCY) || 'USD'; } catch { return 'USD'; } }
@@ -18122,6 +17405,15 @@ export default function App() {
   // the year's numbers (from Dec 15)
   const _yrActive = !IS_CASH && !!poolState?.yearReview && (holPreview ? holPreview === 'newyear' : themeId === HOLIDAYS_ID && yearReviewShows(new Date()));
 
+  const nameOf = (n) => displayName(n, aliases);
+  // 3.9.37: what a kWh costs, kept by the API so that every browser has it
+  const saveKwhPrice = async (kwhPrice) => {
+    try {
+      const r = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kwhPrice }) });
+      return r.ok;
+    } catch (_) { return false; }
+  };
+
   const cardComponents = {
     yearreview: _yrActive ? <YearReviewCard review={poolState.yearReview} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} lang={lang} cardStyle={card}/> : null,
     // A hashrate rental's card: LoneStrike's Strike Gold (3.9.32, Strike Force
@@ -18180,36 +17472,22 @@ export default function App() {
       lang={lang}
       showStamp={false}
     />,
-    workers: <WorkerGrid tt={tt} workers={workers} aliases={aliases} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
-    network: <NetworkStats tt={tt} network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock}/>,
+    workers: <WorkerGrid tt={tt} workers={workers} aliases={aliases} outages={poolState?.outages} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
+    network: <NetworkCard tt={tt} network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} nodeInfo={poolState?.nodeInfo} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock} netBlocks={poolState?.netBlocks}/>,
     node: <BitcoinNodePanel tt={tt} nodeInfo={poolState?.nodeInfo} sync={poolState?.sync} zmq={poolState?.zmq}/>,
     stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
     hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
-    luck: <LuckGauge tt={tt} luck={poolState?.luck}/>,
-    retarget: IS_CASH ? null : <RetargetPanel tt={tt} retarget={poolState?.retarget}/>,
-    shares: <ShareStats tt={tt} shares={poolState?.shares} hashrate={poolState?.hashrate?.current} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} shareStatsStartedAt={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,
-    best: <BestShareLeaderboard tt={tt} workers={workers} poolBest={poolState?.bestshare} aliases={aliases}/>,
-    closestcalls: <ClosestCallsPanel tt={tt} closestCalls={poolState?.snapshots?.closestCalls} aliases={aliases} networkDifficulty={poolState?.network?.difficulty}/>,
-    jumpers: <JumpersPanel tt={tt}
-      topFinders={poolState?.topFinders}
-      netBlocks={poolState?.netBlocks}
-      blocks={poolState?.blocks}
-      blockIssues={poolState?.blockIssues}
-      aliases={aliases}
-      blockAlert={blockAlert}
-    />,
+    luck: <LuckCard tt={tt} luck={poolState?.luck} odds={poolState?.odds} effort={poolState?.snapshots?.blockEffort} sharesThisRound={Math.max(0,(poolState?.shares?.accepted||0)-(poolState?._sharesAtLastBlock||0))} netDiff={Number(poolState?.network?.difficulty) || 0}/>,
+    retarget: IS_CASH ? null : <RetargetCard tt={tt} lang={lang} retarget={poolState?.retarget}/>,
+    shares: <ShareCard tt={tt} lang={lang} shares={poolState?.shares} pool={poolState?.pool} hashrate={poolState?.hashrate?.current} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,
+    best: <TopMiners tt={tt} lang={lang} workers={workers} poolBest={poolState?.bestshare} lifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onReset={resetBestDiff} onWorkerClick={setSelectedWorker} nameOf={nameOf} labelOf={minerLabel}/>,
+    closestcalls: <NearStrikes tt={tt} closestCalls={poolState?.snapshots?.closestCalls} netDiff={Number(poolState?.network?.difficulty) || 0} workers={workers} trend={poolState?.snapshots?.bestTrend} history={poolState?.shares?.bestHistory} nameOf={nameOf}/>,
+    jumpers: <ClaimCard tt={tt} lang={lang} topFinders={poolState?.topFinders} soloSeen={poolState?.soloSeen} blocks={poolState?.blocks} issues={poolState?.blockIssues} blockAlert={blockAlert} nameOf={nameOf}/>,
     recent: <RecentBlocksPanel tt={tt} netBlocks={poolState?.netBlocks} privateMode={!!poolState?.privateMode}/>,
-    health: <HealthStatusCard tt={tt} onOpen={(snap) => setHealthDetailSnapshot(snap)}/>,
-    // ── v1.12.0 analytics cards ───────────────────────────────────────────
-    hashwindows: <PoolHashrateWindows tt={tt} pool={poolState?.pool} themeKey={themeId} />,
-    spswindows:  <SpsWindows tt={tt} pool={poolState?.pool} />,
-    connstates:  <ConnectionStates tt={tt} pool={poolState?.pool} workers={workers} />,
-    besttrend:   <BestShareTrend tt={tt} snapshots={poolState?.snapshots} bestHistory={poolState?.shares?.bestHistory} themeKey={themeId} />,
-    effort:      <BlockEffortPanel tt={tt} snapshots={poolState?.snapshots} sharesThisRound={Math.max(0,(poolState?.shares?.accepted||0)-(poolState?._sharesAtLastBlock||0))} networkDifficulty={poolState?.network?.difficulty} />,
-    stability:   <HashrateStability tt={tt} hashrate={poolState?.hashrate} themeKey={themeId} />,
-    rejects:     <RejectTrend tt={tt} shares={poolState?.shares} />,
-    fleeteff:    <FleetEfficiency tt={tt} workers={workers} />,
-    reliability: <PoolReliability tt={tt} pool={poolState?.pool} workers={workers} />,
+    health: <HealthStatusCard tt={tt} onOpen={(snap) => setHealthDetailSnapshot(snap)} lastShareAt={poolState?.shares?.lastShareAt} lastBlockAt={poolState?.netBlocks?.[0]?.timestamp ? poolState.netBlocks[0].timestamp * 1000 : null}/>,
+    hashwindows: <HashWeek tt={tt} lang={lang} hashrate={poolState?.hashrate} pool={poolState?.pool} outages={poolState?.outages} crew={(workers || []).length} nameOf={nameOf}/>,
+    connstates: <Connections tt={tt} lang={lang} workers={workers} outages={poolState?.outages} pool={poolState?.pool} onWorkerClick={setSelectedWorker} nameOf={nameOf}/>,
+    fleeteff: <FleetCard tt={tt} workers={workers} price={Number(poolState?.kwhPrice) || 0} currency={currency} onPrice={saveKwhPrice} onWorkerClick={setSelectedWorker} nameOf={nameOf}/>,
   };
 
   const visibleSet = new Set(minimalMode ? MINIMAL_PRESET : visibleCards);

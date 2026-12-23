@@ -94,19 +94,37 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
-  v3.9.37 — Steampunk
+  v3.9.37 — Steampunk, and cards without empty space
 
 
-  ⚙️ A new theme for the whole app: Settings → Themes → Steampunk. Riveted brass frames, glowing number tubes, and a furnace on the first card that burns as hot as your hashrate. Every other theme is as it was.
+  ⚙️ A new theme for the whole app: Settings → Themes → Steampunk. Riveted brass frames, glowing number tubes, and a furnace on the first card that burns as hot as your hashrate. Every other theme keeps its look.
 
 
   ⚡ On Pulse, every pool is a Tesla coil on an iron deck, yours in the middle. A share lights its miner's bulb and sends lightning from coil to coil, and as more pools join the deck grows into a tower. Turn it with a finger, zoom in with two: it always stays in the middle. The Solo Strike Map is an old globe in a brass stand, and an airship cruises in front of it.
 
 
-  🚂 On the node card a steam engine runs while your node answers. Its three lamps are the node, its sync and ZMQ. Hot Streak and Difficulty Retarget are gauges with needles, your best three miners wear medals, and finding a block opens a machine hall.
+  🚂 The network's last blocks come in on mine carts, and a locomotive is on its way with the next one. On the node card a steam engine runs while your node answers: its three lamps are the node, its sync and ZMQ. Gauges have needles, your best three miners stand on a podium of gold, silver and bronze, and finding a block opens a machine hall.
 
 
   🟢 LoneStrike Cash has it too, all in green copper, with a Themes tab in its settings to pick it.
+
+
+  🃏 In every theme, the cards use all of their room. Six of them had the same numbers as another card and joined it, so the 25 are 19 now. If you had moved or hidden one, your choice is kept.
+
+
+  📈 Hashrate, 7 days is your week hour by hour, with every dip in red and the miner that was off. Connections shows each miner's last 24 hours, and Share Stats says in plain words why shares get refused.
+
+
+  🎯 Near Strikes is a column with a block at its top: you see how high your best share got, and how far it still was. Claim Jumpers has a case waiting for the first block you find.
+
+
+  💡 Fleet Efficiency shows what your miners cost a day and a month. Type in what you pay for a kWh and every device you use has it.
+
+
+  ⛏️ With one, two or three miners, The Crew shows each of them large, with its heat, fan and watts. With more, there's a line with their totals.
+
+
+  🔧 Three numbers on the old cards were wrong. The trend of your best share read 0.00 P for miners at home, the efficiency of the fleet counted a Bitaxe as much as an S19, and shares per second were rounded so far that every line said the same.
 
 
   🎉 The Holidays look, a lot richer: each of its 18 holidays has its own painted centerpiece on the first card, and under The Crew on a computer, with candles, lanterns and fires that flicker. In The Hunt the pickaxe strikes that holiday's own things: roast turkeys and pies at Thanksgiving, tools on Labor Day, coconuts in the tropics. And nothing that stands still covers a number anymore, the garlands hang clear of the ticker's words, Peak and the units can be read in every look, and Strike Velocity's bars have each holiday's own colors.
@@ -127,7 +145,7 @@ releaseNotes: >-
   📱 On small phones, LoneStrike Cash's first card no longer slides off the side in Arabic, and a long word no longer runs into the price on the Hunt card.
 
 
-  🟡 On LoneStrike Cash, idle miners are yellow in Connection States. They had the same green as the active ones.
+  🟡 On LoneStrike Cash, idle miners are yellow on the Connections card. They had the same green as the active ones.
 
 
   v3.9.36 — A rental that looks like one
