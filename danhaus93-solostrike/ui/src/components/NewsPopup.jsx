@@ -92,7 +92,7 @@ export default function NewsPopup({ items, onClose, tt = (x) => x, pulse = null,
           </section>
         ))}
         <button type="button" onClick={onClose}
-          style={{width:'100%', marginTop:'0.55rem', padding:'0.78rem', background:'var(--amber)', color:'#000', border:'none',
+          style={{width:'100%', marginTop:'0.55rem', padding:'0.78rem', background:'var(--amber)', color:'var(--on-hot, #000)', border:'none',
             fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.16em', fontSize:'0.74rem', textTransform:'uppercase', cursor:'pointer'}}>
           {tt('Got it')}
         </button>

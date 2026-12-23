@@ -27,7 +27,7 @@ export default function FleetCard({ workers, price, currency = 'USD', onPrice, o
             <label className="lc-w" style={{ fontSize: '.7rem', lineHeight: 1.3, flex: '1 1 110px' }} htmlFor="lc-kwh">{tt('What do you pay for a kWh?')}</label>
             <input id="lc-kwh" inputMode="decimal" autoComplete="off" value={text} placeholder="0.12" onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 8))}
               style={{ width: 66, boxSizing: 'border-box', padding: '6px 8px', fontFamily: 'var(--fm)', fontSize: 16, color: 'var(--text-1)', background: 'var(--bg-deep)', border: '1px solid rgba(var(--amber-rgb),.45)', borderRadius: 5 }}/>
-            <button type="submit" disabled={busy} style={{ padding: '7px 11px', fontFamily: 'var(--fd)', fontSize: '.62rem', fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: '#000', background: 'var(--amber)', border: 0, borderRadius: 5, cursor: 'pointer' }}>{tt('Save')}</button>
+            <button type="submit" disabled={busy} style={{ padding: '7px 11px', fontFamily: 'var(--fd)', fontSize: '.62rem', fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--on-hot, #000)', background: 'var(--amber)', border: 0, borderRadius: 5, cursor: 'pointer' }}>{tt('Save')}</button>
           </form>
         ) : (
           <div className="lc-row" style={{ justifyContent: 'space-between' }}>

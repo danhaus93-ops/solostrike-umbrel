@@ -58,7 +58,7 @@ const body = {
 };
 const btnPrimary = {
   flex:1, padding:'0.9rem',
-  background:'var(--amber)', color:'#000',
+  background:'var(--amber)', color:'var(--on-hot, #000)',
   border:'none', fontFamily:'var(--fd)', fontSize:'0.85rem',
   fontWeight:700, letterSpacing:'0.12em', textTransform:'uppercase',
   cursor:'pointer',
@@ -272,7 +272,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
       </div>
       <button onClick={()=>copy(url, lbl)} style={{
         padding:'0.5rem', background:copied===lbl?'var(--green)':'var(--bg-deep)',
-        color:copied===lbl?'#000':'var(--text-1)',
+        color:copied===lbl?'var(--on-hot, #000)':'var(--text-1)',
         border:'1px solid var(--border)', cursor:'pointer',
         fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.1em',
         textTransform:'uppercase', fontWeight:600,
@@ -312,7 +312,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
               <span style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--cyan)', wordBreak:'break-all',
                 flex:1, minWidth:0}}>{val}</span>
               <button onClick={()=>copy(val, lbl)} style={{background:copied===lbl?'var(--green)':'transparent',
-                color:copied===lbl?'#000':'var(--amber)', border: IS_CASH ? '1px solid rgba(var(--amber-rgb),0.45)' : '1px solid rgba(245,166,35,0.45)',
+                color:copied===lbl?'var(--on-hot, #000)':'var(--amber)', border: IS_CASH ? '1px solid rgba(var(--amber-rgb),0.45)' : '1px solid rgba(245,166,35,0.45)',
                 padding:'0.25rem 0.6rem', fontFamily:'inherit', fontSize:'0.6rem', cursor:'pointer',
                 letterSpacing:'0.06em', flexShrink:0}}>
                 {copied===lbl ? '✓' : tt('Copy')}

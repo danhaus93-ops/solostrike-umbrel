@@ -2753,8 +2753,8 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           {reset}
         </div>
       )}
-      {(isNote() || isVault()) && !bare ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: '0.45rem' }}>
+      {isNote() || isVault() ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: bare ? 0 : '0.45rem', width: '100%', maxWidth: bare ? 330 : 'none' }}>
           <div style={{ flex: 'none' }}>{isNote() ? <NoteSeal value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText}/> : <VaultDial value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} label={`${p0}${pctText}${p1}`}/>}</div>
           <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
             <div data-closest-best="" style={{ fontFamily: isNote() ? 'Abril Fatface' : 'var(--fd)', fontSize: '2.1rem', fontWeight: isNote() ? 400 : 700, lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
@@ -2803,7 +2803,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           </div>
         </div>
       </div>}
-      {!((isSteam() || isNote() || isVault()) && !bare) && <div data-closest-net="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', marginTop: '0.55rem' }}>
+      {!(isNote() || isVault() || (isSteam() && !bare)) && <div data-closest-net="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', marginTop: '0.55rem' }}>
         {n0}<b style={{ color: '#FCD34D', fontWeight: 600 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}
       </div>}
       {bare && <div style={{ marginTop: '0.7rem' }}>{reset}</div>}
@@ -7382,7 +7382,7 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
         <input type="text" value={a} onChange={e=>setA(e.target.value)} placeholder={IS_CASH ? 'bitcoincash:q…' : tt("bc1q...")}
           style={{width:'100%',padding:'0.7rem',background:'var(--bg-deep)',border:`1px solid ${err?'var(--red)':'var(--border)'}`,color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.85rem',outline:'none',boxSizing:'border-box'}}/>
         {err && <div style={{color:'var(--red)', fontSize:'0.7rem', marginTop:6, fontFamily:'var(--fm)'}}>⚠ {err}</div>}
-        <button onClick={submit} disabled={loading} style={{width:'100%',padding:'0.85rem',marginTop:18,background:'var(--amber)',color:'#000',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.85rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',opacity:loading?0.6:1}}>
+        <button onClick={submit} disabled={loading} style={{width:'100%',padding:'0.85rem',marginTop:18,background:'var(--amber)',color:'var(--on-hot, #000)',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.85rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',opacity:loading?0.6:1}}>
           {loading ? 'Saving…' : 'START MINING →'}
         </button>
       </div>
@@ -7902,7 +7902,7 @@ function BackupSection({ tt = (x) => x }) {
             {tt('Replaces everything on this install.')}
           </div>
           <div style={{display:'flex',gap:6,marginTop:8}}>
-            <button onClick={commit} disabled={busy} style={{...btn,background:'var(--amber)',color:'#000',border:'none',fontWeight:700}}>{tt('Import & replace')}</button>
+            <button onClick={commit} disabled={busy} style={{...btn,background:'var(--amber)',color:'var(--on-hot, #000)',border:'none',fontWeight:700}}>{tt('Import & replace')}</button>
             <button onClick={()=>{setPreview(null);}} style={btn}>{tt('Cancel')}</button>
           </div>
         </div>
@@ -7932,7 +7932,7 @@ function MainTab({tt=(x)=>x,addr,setAddr,currency,onCurrencyChange,onResetLayout
       </div>}
       <div style={{display:'flex',gap:8, marginTop:18}}>
         <button onClick={submit} disabled={loading}
-          style={{flex:1, padding:'0.7rem', background:saved?'var(--green)':'var(--amber)', color:'#000', border:'none', fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.1em', fontSize:'0.7rem', cursor:loading?'wait':'pointer', textTransform:'uppercase', opacity:loading?0.6:1}}>
+          style={{flex:1, padding:'0.7rem', background:saved?'var(--green)':'var(--amber)', color:'var(--on-hot, #000)', border:'none', fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.1em', fontSize:'0.7rem', cursor:loading?'wait':'pointer', textTransform:'uppercase', opacity:loading?0.6:1}}>
           {loading?tt('SAVING…'):saved?'✓ '+tt('SAVED'):tt('SAVE')}
         </button>
         <button onClick={onResetLayout}
@@ -8055,7 +8055,7 @@ function CashPoolTab({ tt = (x) => x }) {
   const lbl = { display:'block', fontFamily:'var(--fd)', fontSize:'0.56rem', letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--text-2)', marginBottom:4 };
   const input = { width:'100%', padding:'0.5rem', background:'var(--bg-deep)', border:'1px solid var(--border)', color:'var(--text-1)', fontFamily:'var(--fm)', fontSize:'0.78rem', outline:'none', boxSizing:'border-box' };
   const hint = { fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-3)', marginTop:6, lineHeight:1.5 };
-  const btn = (busy) => ({ padding:'0.6rem 1rem', background:'var(--amber)', color:'#000', border:'none', fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.1em', fontSize:'0.66rem', cursor:busy?'wait':'pointer', textTransform:'uppercase' });
+  const btn = (busy) => ({ padding:'0.6rem 1rem', background:'var(--amber)', color:'var(--on-hot, #000)', border:'none', fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.1em', fontSize:'0.66rem', cursor:busy?'wait':'pointer', textTransform:'uppercase' });
   const ghost = { padding:'0.6rem 0.9rem', background:'transparent', color:'var(--text-1)', border:'1px solid var(--border)', fontFamily:'var(--fd)', fontWeight:600, letterSpacing:'0.1em', fontSize:'0.62rem', cursor:'pointer', textTransform:'uppercase' };
   const msg = (m) => m && <div style={{ fontFamily:'var(--fm)', fontSize:'0.64rem', marginTop:8, color: m.ok ? 'var(--green)' : 'var(--red)' }}>{m.ok ? '✓ ' : '⚠ '}{m.text}</div>;
   const setF = (k) => (e) => { touched.current[k] = true; setForm({ ...form, [k]: e.target.value }); };
@@ -8064,7 +8064,7 @@ function CashPoolTab({ tt = (x) => x }) {
       <span style={{ ...lbl, marginBottom:0, width:'5.6rem', flexShrink:0 }}>{label}</span>
       <span style={{ fontFamily:'var(--fm)', fontSize:'0.64rem', color:'var(--cyan)', wordBreak:'break-all', flex:1, minWidth:0 }}>{value}</span>
       <button onClick={() => copy(value, key)} style={{ ...ghost, padding:'0.25rem 0.6rem', fontSize:'0.55rem', flexShrink:0,
-        background: copied === key ? 'var(--green)' : 'transparent', color: copied === key ? '#000' : 'var(--amber)' }}>{copied === key ? '✓' : tt('Copy')}</button>
+        background: copied === key ? 'var(--green)' : 'transparent', color: copied === key ? 'var(--on-hot, #000)' : 'var(--amber)' }}>{copied === key ? '✓' : tt('Copy')}</button>
     </div>
   );
 
@@ -8284,7 +8284,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
             <div style={{fontFamily:'var(--fm)', fontSize:'0.64rem', color:'var(--text-2)', lineHeight:1.5, marginTop:3}}>{tt('Turns off the see-through background and makes all cards fully solid — mobile and desktop.')}</div>
           </div>
           <div style={{flexShrink:0, width:40, height:23, borderRadius:12, background: solidCards?'var(--amber)':'var(--border)', position:'relative', transition:'background 0.15s'}}>
-            <div style={{position:'absolute', top:2, left: solidCards?19:2, width:19, height:19, borderRadius:'50%', background:'#000', transition:'left 0.15s'}}/>
+            <div style={{position:'absolute', top:2, left: solidCards?19:2, width:19, height:19, borderRadius:'50%', background:'var(--on-hot, #000)', transition:'left 0.15s'}}/>
           </div>
         </div>
       </div>
@@ -8298,7 +8298,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
         </div>
         <button onClick={()=>onMinimalModeChange(!minimalMode)}
           style={{width:46, height:26, borderRadius:13, background: minimalMode?'var(--cyan)':'var(--bg-deep)', border:'1px solid var(--border)', position:'relative', cursor:'pointer', flexShrink:0}}>
-          <div style={{position:'absolute', top:2, left: minimalMode?22:2, width:20, height:20, borderRadius:'50%', background: minimalMode?'#000':'var(--text-2)', transition:'left 0.2s'}}/>
+          <div style={{position:'absolute', top:2, left: minimalMode?22:2, width:20, height:20, borderRadius:'50%', background: minimalMode?'var(--on-hot, #000)':'var(--text-2)', transition:'left 0.2s'}}/>
         </button>
       </div>
       {minimalMode && (
@@ -8320,7 +8320,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
         </div>
         <button onClick={()=>onPerformanceModeChange(!performanceMode)}
           style={{width:46, height:26, borderRadius:13, background: performanceMode?'var(--cyan)':'var(--bg-deep)', border:'1px solid var(--border)', position:'relative', cursor:'pointer', flexShrink:0}}>
-          <div style={{position:'absolute', top:2, left: performanceMode?22:2, width:20, height:20, borderRadius:'50%', background: performanceMode?'#000':'var(--text-2)', transition:'left 0.2s'}}/>
+          <div style={{position:'absolute', top:2, left: performanceMode?22:2, width:20, height:20, borderRadius:'50%', background: performanceMode?'var(--on-hot, #000)':'var(--text-2)', transition:'left 0.2s'}}/>
         </button>
       </div>
       {performanceMode && (
@@ -8346,7 +8346,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
         </div>
         <button onClick={()=>onDesktopCardModeChange(!desktopCardMode)}
           style={{width:46, height:26, borderRadius:13, background: desktopCardMode?'var(--amber)':'var(--bg-deep)', border:'1px solid var(--border)', position:'relative', cursor:'pointer', flexShrink:0}}>
-          <div style={{position:'absolute', top:2, left: desktopCardMode?22:2, width:20, height:20, borderRadius:'50%', background: desktopCardMode?'#000':'var(--text-2)', transition:'left 0.2s'}}/>
+          <div style={{position:'absolute', top:2, left: desktopCardMode?22:2, width:20, height:20, borderRadius:'50%', background: desktopCardMode?'var(--on-hot, #000)':'var(--text-2)', transition:'left 0.2s'}}/>
         </button>
       </div>
       </>)}
@@ -8366,7 +8366,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
         </div>
         <button onClick={()=>onCarouselChange(!carouselEnabled)}
           style={{width:46, height:26, borderRadius:13, background: carouselEnabled?'var(--amber)':'var(--bg-deep)', border:'1px solid var(--border)', position:'relative', cursor:'pointer', flexShrink:0}}>
-          <div style={{position:'absolute', top:2, left: carouselEnabled?22:2, width:20, height:20, borderRadius:'50%', background: carouselEnabled?'#000':'var(--text-2)', transition:'left 0.2s'}}/>
+          <div style={{position:'absolute', top:2, left: carouselEnabled?22:2, width:20, height:20, borderRadius:'50%', background: carouselEnabled?'var(--on-hot, #000)':'var(--text-2)', transition:'left 0.2s'}}/>
         </button>
       </div>
 
@@ -8392,7 +8392,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
           return (
             <div key={c.id} style={{display:'flex', alignItems:'center', gap:8, padding:'6px 8px', borderBottom:'1px solid rgba(255,255,255,0.03)'}}>
               <button onClick={()=>toggleCard(c.id)}
-                style={{width:20, height:20, borderRadius:3, border:`1px solid ${on?'var(--cyan)':'var(--border)'}`, background:on?'var(--cyan)':'transparent', color:'#000', cursor:'pointer', fontSize:13, lineHeight:1, padding:0, flexShrink:0}}>
+                style={{width:20, height:20, borderRadius:3, border:`1px solid ${on?'var(--cyan)':'var(--border)'}`, background:on?'var(--cyan)':'transparent', color:'var(--on-hot, #000)', cursor:'pointer', fontSize:13, lineHeight:1, padding:0, flexShrink:0}}>
                 {on?'✓':''}
               </button>
               <span style={{flex:1, fontFamily:'var(--fm)', fontSize:'0.78rem', color: on?'var(--text-1)':'var(--text-2)'}}>{tt(c.label)}</span>
@@ -8410,7 +8410,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
         <span style={{fontFamily:'var(--fd)', fontSize:'0.68rem', color:'var(--text-1)', fontWeight:600, flex:1}}>{tt('Show scrolling ticker')}</span>
         <button onClick={()=>onTickerSettingsChange({ ...tickerSettings, enabled: !tickerSettings.enabled })}
           style={{width:40, height:22, borderRadius:11, background: tickerSettings.enabled?'var(--cyan)':'var(--bg-deep)', border:'1px solid var(--border)', position:'relative', cursor:'pointer'}}>
-          <div style={{position:'absolute', top:1, left: tickerSettings.enabled?20:2, width:18, height:18, borderRadius:'50%', background: tickerSettings.enabled?'#000':'var(--text-2)', transition:'left 0.2s'}}/>
+          <div style={{position:'absolute', top:1, left: tickerSettings.enabled?20:2, width:18, height:18, borderRadius:'50%', background: tickerSettings.enabled?'var(--on-hot, #000)':'var(--text-2)', transition:'left 0.2s'}}/>
         </button>
       </div>
 
@@ -8427,7 +8427,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
                   return (
                     <div key={metric.id} style={{display:'flex', alignItems:'center', gap:6, padding:'5px 6px', borderBottom:'1px solid rgba(255,255,255,0.03)'}}>
                       <button onClick={()=>toggleTickerMetric(metric.id)}
-                        style={{width:18, height:18, borderRadius:3, border:`1px solid ${on?'var(--cyan)':'var(--border)'}`, background:on?'var(--cyan)':'transparent', color:'#000', cursor:'pointer', fontSize:12, lineHeight:1, padding:0, flexShrink:0}}>
+                        style={{width:18, height:18, borderRadius:3, border:`1px solid ${on?'var(--cyan)':'var(--border)'}`, background:on?'var(--cyan)':'transparent', color:'var(--on-hot, #000)', cursor:'pointer', fontSize:12, lineHeight:1, padding:0, flexShrink:0}}>
                         {on?'✓':''}
                       </button>
                       <span style={{flex:1, fontFamily:'var(--fm)', fontSize:'0.72rem', color: on?'var(--text-1)':'var(--text-2)'}}>{tt(metric.label)}</span>
@@ -8555,9 +8555,10 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
           const t = getThemeById(id);
           const selected = themeId === id;
           const steam = id === 'steampunk';   // its own metal: the painted hall in its brass frame
+          const tile = t.tile || null;        // LoneStrike Cash's own two: a piece of each
           // 3.9.7: Holidays shows this month's look, named under its own
           const hol = id === HOLIDAYS_ID ? holidayFor() : null;
-          const swatches = [
+          const swatches = tile ? tile.swatches : [
             t.css['--amber'],
             t.css['--btc-orange'],
             t.css['--cyan'],
@@ -8573,6 +8574,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
                 background: t.css['--bg-surface'],
                 border: `${selected ? 2 : 1}px solid ${selected ? t.css['--amber'] : 'var(--border)'}`,
                 ...(steam ? { border: '7px solid transparent', borderImage: `url(${IS_CASH ? '/steam/frame-cash.webp?v=5a8b1890' : '/steam/frame.webp?v=00a42017'}) 90 / 22px / 0 round`, boxShadow: selected ? `0 0 0 2px ${t.css['--amber']}` : 'none' } : null),
+                ...(tile ? { border: '7px solid transparent', borderImage: tile.frame, boxShadow: selected ? '0 0 0 2px var(--amber)' : 'none' } : null),
                 cursor: 'pointer',
                 padding: 0,
                 borderRadius: 4,
@@ -8583,14 +8585,14 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
             >
               {/* Preview block */}
               <div style={{
-                background: steam ? `linear-gradient(90deg, rgba(8,6,5,.72), rgba(8,6,5,.2)), url(${IS_CASH ? '/steam/wall-cash.webp?v=8f409358' : '/steam/found.webp?v=437fa34b'}) center 47% / cover` : t.css['--bg-void'],
-                padding: steam ? '0.5rem 0.45rem 0.4rem' : '0.7rem 0.6rem 0.6rem',
+                background: steam ? `linear-gradient(90deg, rgba(8,6,5,.72), rgba(8,6,5,.2)), url(${IS_CASH ? '/steam/wall-cash.webp?v=8f409358' : '/steam/found.webp?v=437fa34b'}) center 47% / cover` : tile ? tile.back : t.css['--bg-void'],
+                padding: steam || tile ? '0.5rem 0.45rem 0.4rem' : '0.7rem 0.6rem 0.6rem',
                 position: 'relative',
                 minHeight: 60,
               }}>
                 <div style={{
                   fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '0.85rem',
-                  color: t.css['--amber'], letterSpacing: '0.08em',
+                  color: tile ? tile.name : t.css['--amber'], letterSpacing: '0.08em',
                 }}>{hol ? <>{tt('Holidays')} {t.holiday ? t.holiday.emoji : '🎁'}</> : tt(t.label)}</div>
                 {hol && (
                   <div style={{
@@ -9053,7 +9055,7 @@ function PairGate({ tt = (x) => x }) {
             <div style={{display:'flex',gap:6,marginTop:8}}>
               <input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>{ if (e.key === 'Enter') unlock(); }} placeholder={onStartOS ? tt('Dashboard password\u2026') : tt('App password\u2026')} autoFocus autoComplete="current-password"
                 style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
-              <button onClick={unlock} disabled={busy} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'#000',opacity:busy?0.6:1}}>{tt('Unlock')}</button>
+              <button onClick={unlock} disabled={busy} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'var(--on-hot, #000)',opacity:busy?0.6:1}}>{tt('Unlock')}</button>
             </div>
             <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:12}}>{tt('Or paste the API key from a device that already works:')}</div>
           </div>
@@ -9063,7 +9065,7 @@ function PairGate({ tt = (x) => x }) {
         <div style={{display:'flex',gap:6,marginTop:12}}>
           <input value={paste} onChange={e=>setPaste(e.target.value)} placeholder={tt('Paste API key\u2026')} autoFocus={!passwordMode}
             style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
-          <button onClick={apply} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'#000'}}>{tt('Pair')}</button>
+          <button onClick={apply} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'var(--on-hot, #000)'}}>{tt('Pair')}</button>
         </div>
         {err && <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--red)',marginTop:8}}>{err}</div>}
         <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:14,lineHeight:1.6}}>
@@ -9132,7 +9134,7 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
       <ApiKeySection tt={tt}/>
       <DeviceApiSection tt={tt}/>
       <div style={{display:'flex',gap:8,marginTop:14}}>
-        <button onClick={submit} disabled={loading} style={{flex:1,padding:'0.7rem',background:saved?'var(--green)':'var(--cyan)',color:'#000',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.7rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',opacity:loading?0.6:1}}>
+        <button onClick={submit} disabled={loading} style={{flex:1,padding:'0.7rem',background:saved?'var(--green)':'var(--cyan)',color:'var(--on-hot, #000)',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.7rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',opacity:loading?0.6:1}}>
           {loading?tt('SAVING…'):saved?'✓ '+tt('SAVED'):tt('SAVE')}
         </button>
       </div>
@@ -9260,7 +9262,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
                   }
                 }}
                 style={{flexShrink:0,width:46,height:24,borderRadius:12,background:torOn?'var(--cyan)':'var(--bg-deep)',border:'1px solid var(--border)',position:'relative',cursor:'pointer',transition:'background 0.2s'}}>
-                <div style={{position:'absolute',top:2,left:torOn?24:2,width:18,height:18,borderRadius:'50%',background:torOn?'#000':'var(--text-2)',transition:'left 0.2s'}}/>
+                <div style={{position:'absolute',top:2,left:torOn?24:2,width:18,height:18,borderRadius:'50%',background:torOn?'var(--on-hot, #000)':'var(--text-2)',transition:'left 0.2s'}}/>
               </button>
             </div>
             {torMode === 'checking' && (
@@ -10484,7 +10486,7 @@ function PulseJoinButton({ join, onJoin, onOpenSettings, tt = (x) => x }) {
       style={{
         marginTop:'0.9rem',
         padding:'0.55rem 1rem',
-        background:'var(--amber)', color:'#000',
+        background:'var(--amber)', color:'var(--on-hot, #000)',
         border:'none', cursor: busy ? 'default' : 'pointer',
         fontFamily:'var(--fd)', fontSize:'0.65rem', fontWeight:700,
         letterSpacing:'0.12em', textTransform:'uppercase',
@@ -13360,7 +13362,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
             </div>
             <div style={{ display:'flex', gap:8 }}>
               <button onClick={() => setShowDisc(false)} style={{ flex:1, padding:9, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.58rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor:'pointer', border:'1px solid var(--border)', background:'transparent', color:'var(--text-2)' }}>{'Cancel'}</button>
-              <button onClick={acceptDisclaimer} disabled={!discChecked} style={{ flex:1, padding:9, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.58rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor: discChecked ? 'pointer' : 'default', border:'none', background: discChecked ? 'var(--amber)' : 'var(--text-3)', color:'#000', opacity: discChecked ? 1 : 0.5 }}>{'Accept & Copy'}</button>
+              <button onClick={acceptDisclaimer} disabled={!discChecked} style={{ flex:1, padding:9, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.58rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor: discChecked ? 'pointer' : 'default', border:'none', background: discChecked ? 'var(--amber)' : 'var(--text-3)', color:'var(--on-hot, #000)', opacity: discChecked ? 1 : 0.5 }}>{'Accept & Copy'}</button>
             </div>
           </div>
         </div>
@@ -13531,6 +13533,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
       const raw = localStorage.getItem('ss_badges_seen_v1');
       if (raw) prevSeen = JSON.parse(raw);
     } catch {}
+    if (!Array.isArray(prevSeen)) prevSeen = [];
     const currentBadges = deriveBadges(ownPeer, ranked);
     const newOnes = currentBadges.filter(b => !prevSeen.includes(b));
     if (newOnes.length > 0) {
@@ -13998,7 +14001,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                     <div style={{ width:18, height:18, borderRadius:4, border:'1.5px solid ' + (benchChecked ? 'var(--green)' : 'var(--border-hot)'), flexShrink:0, display:'grid', placeItems:'center', color:'var(--green)', fontSize:'0.7rem', background:'var(--bg-deep)' }}>{benchChecked ? '✓' : ''}</div>
                     <span style={{ fontFamily:'var(--fd)', fontSize:'0.62rem', color:'var(--text-1)' }}>{'I understand and accept these risks.'}</span>
                   </div>
-                  <button onClick={acceptBenchGate} disabled={!benchChecked} style={{ width:'100%', padding:10, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.6rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor: benchChecked ? 'pointer' : 'default', border:'none', background: benchChecked ? 'var(--amber)' : 'var(--text-3)', color:'#000', opacity: benchChecked ? 1 : 0.5 }}>{`Accept & View Benchmarks · ${Math.min(benchCount + 1, BENCH_ACCEPTS_REQUIRED)} of ${BENCH_ACCEPTS_REQUIRED}`}</button>
+                  <button onClick={acceptBenchGate} disabled={!benchChecked} style={{ width:'100%', padding:10, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.6rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor: benchChecked ? 'pointer' : 'default', border:'none', background: benchChecked ? 'var(--amber)' : 'var(--text-3)', color:'var(--on-hot, #000)', opacity: benchChecked ? 1 : 0.5 }}>{`Accept & View Benchmarks · ${Math.min(benchCount + 1, BENCH_ACCEPTS_REQUIRED)} of ${BENCH_ACCEPTS_REQUIRED}`}</button>
                   <div style={{ marginTop:8, textAlign:'right', fontFamily:'var(--fm)', fontSize:'0.5rem', letterSpacing:'0.04em', lineHeight:1.4, color:'var(--text-3)' }}>{benchCount >= BENCH_ACCEPTS_REQUIRED - 1 ? 'Last time message appears' : 'Appears 3 separate times, then not again'}</div>
                 </div>
               </div>
@@ -14016,7 +14019,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
           {strikeBannerShown && (
             <div className="ss-strike-celebrate" style={{
               background: 'linear-gradient(90deg, #FF6B1A, #FFD700)',
-              color: '#000',
+              color: 'var(--on-hot, #000)',
               fontFamily: 'var(--fd)',
               fontWeight: 700,
               fontSize: '0.85rem',
@@ -14304,7 +14307,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                       border:'1px solid var(--border)', borderRadius:3, fontFamily:'var(--fd)', fontSize:'0.66rem',
                       letterSpacing:'0.12em', cursor:'pointer', fontWeight:700}}>{tt('NOT NOW')}</button>
                   <button type="button" data-ls-onboard="join" onClick={joinFromOnboard}
-                    style={{flex:1, padding:'0.6rem', background:'var(--amber)', color:'#000', border:'none', borderRadius:3,
+                    style={{flex:1, padding:'0.6rem', background:'var(--amber)', color:'var(--on-hot, #000)', border:'none', borderRadius:3,
                       fontFamily:'var(--fd)', fontSize:'0.7rem', letterSpacing:'0.15em', cursor:'pointer', fontWeight:700}}>
                     {onboardJoin === 'busy' ? tt('JOINING…') : <>{emo('📡')} {tt('JOIN PULSE')}</>}
                   </button>
@@ -14320,7 +14323,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
               onClick={dismissOnboard}
               style={{
                 width:'100%', padding:'0.6rem',
-                background:'var(--amber)', color:'#000',
+                background:'var(--amber)', color:'var(--on-hot, #000)',
                 border:'none', borderRadius:3,
                 fontFamily:'var(--fd)', fontSize:'0.7rem', letterSpacing:'0.15em',
                 cursor:'pointer', fontWeight:700,
@@ -15165,7 +15168,7 @@ function WebhooksTab({tt=(x)=>x}) {
           </div>
         </label>
       </div>
-      <button onClick={add} disabled={loading} style={{width:'100%',padding:'0.6rem',background:'var(--cyan)',color:'#000',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.7rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',marginBottom:14}}>
+      <button onClick={add} disabled={loading} style={{width:'100%',padding:'0.6rem',background:'var(--cyan)',color:'var(--on-hot, #000)',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.7rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',marginBottom:14}}>
         {loading ? tt('Adding…') : '+ '+tt('Add Webhook')}
       </button>
       {hooks.length > 0 && (
@@ -15241,7 +15244,7 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
           position:'absolute', top:1,
           left: settings[k] ? 20 : 2,
           width:18, height:18, borderRadius:'50%',
-          background: settings[k] ? '#000' : 'var(--text-2)',
+          background: settings[k] ? 'var(--on-hot, #000)' : 'var(--text-2)',
           transition:'left 0.2s',
         }}/>
       </button>
@@ -15363,7 +15366,7 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
         <button onClick={copySnapshot} style={{
           flex:'1 1 130px', padding:'0.55rem', background: copied ? 'var(--green)' : 'var(--bg-raised)',
           border:`1px solid ${copied ? 'var(--green)' : 'var(--border)'}`,
-          color: copied ? '#000' : 'var(--text-1)',
+          color: copied ? 'var(--on-hot, #000)' : 'var(--text-1)',
           fontFamily:'var(--fd)', fontSize:'0.65rem', letterSpacing:'0.1em',
           textTransform:'uppercase', cursor:'pointer',
         }}>
@@ -16436,7 +16439,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
               <textarea rows={2} value={noteVal} placeholder={tt("e.g. living room, next to router")} maxLength={200} onChange={e=>{setNoteVal(e.target.value);setDirty(true);}} style={{...inputStyle,resize:'vertical',minHeight:50}}/>
             </div>
             {dirty && (
-              <button onClick={save} style={{width:'100%',padding:'0.6rem',background:'var(--amber)',color:'#000',border:'none',fontFamily:'var(--fd)',fontSize:'0.7rem',fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',cursor:'pointer'}}>{tt('Save Changes')}</button>
+              <button onClick={save} style={{width:'100%',padding:'0.6rem',background:'var(--amber)',color:'var(--on-hot, #000)',border:'none',fontFamily:'var(--fd)',fontSize:'0.7rem',fontWeight:700,letterSpacing:'0.12em',textTransform:'uppercase',cursor:'pointer'}}>{tt('Save Changes')}</button>
             )}
           </div>
 

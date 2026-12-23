@@ -23,9 +23,9 @@
 :root[data-theme="cash-note"] { background:radial-gradient(120% 80% at 50% 20%, #17513b, #0b3023 55%, #061c14); }
 :root[data-theme="cash-note"] body::before { width:150vmin; height:150vmin; max-width:none !important; left:-52vmin; top:-20vmin; background-image:url(/note/rosette-a.svg); animation:lsTurn 420s linear infinite; }
 :root[data-theme="cash-note"] body::after { width:170vmin; height:170vmin; max-width:none !important; right:-80vmin; bottom:-50vmin; background-image:url(/note/rosette-b.svg); animation:lsTurn 560s linear infinite reverse; }
-:root[data-theme="cash-note"] .ss-card-chrome, :root[data-theme="cash-note"] .ssdesk .panel {
+:root[data-theme="cash-note"] .ss-card-chrome, :root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols, :root[data-theme="cash-note"] .ls-pop {
   --text-1:#0f3022; --text-2:#33614b; --text-3:#5f8570; --amber:#164a35; --amber-hot:#0c2f21; --amber-dim:#2f6b4f; --amber-rgb:22,74,53; --cyan:#1c6249; --green:#1f6b46; --red:#a5341f; --gold:#8c5a12; --gold-rgb:140,90,18; --unit:#a5341f;
-  --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#a5341f; --btc-orange:#1f6b46; --glow-a:none; --peer-in:#b0761a; --peer-out:#123f2d; --peer-hole:#eff4e6;
+  --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#a5341f; --btc-orange:#1f6b46; --glow-a:none; --peer-in:#b0761a; --peer-out:#123f2d; --peer-hole:#eff4e6; --on-hot:#f3f8ec;
   color:var(--text-1);
   border:13px solid transparent !important; border-image:url(/note/frame.svg) 120 / 40px / 0 round !important; border-radius:3px !important;
   background:radial-gradient(ellipse 75% 46% at 42% 26%, rgba(250,253,243,.95), rgba(250,253,243,0) 72%), url(/note/paper.webp) 0 0 / 300px 300px, #d6e1cb !important; background-clip:border-box !important; background-origin:border-box !important;
@@ -33,7 +33,7 @@
 }
 :root[data-theme="cash-note"] .ss-card-chrome { padding:.7rem .72rem 1.02rem !important; }   /* clear of the corners */
 :root[data-theme="cash-note"] .ss-card-chrome::before { display:none; }
-:root[data-theme="cash-note"] .ss-card-chrome * { text-shadow:none !important; }
+:root[data-theme="cash-note"] .ss-card-chrome *, :root[data-theme="cash-note"] .ls-pop * { text-shadow:none !important; }
 :root[data-theme="cash-note"] .ss-drag-handle { top:15px; right:32px; color:#164a35 !important; }
 /* the averages: engraved bars, ink lines on paper */
 :root[data-theme="cash-note"] div:has(> [data-avg]) { height:9px !important; background:repeating-linear-gradient(0deg, rgba(18,58,43,.16) 0 .8px, transparent .8px 2.4px), #e3ebd9 !important; border:1px solid #123a2b !important; }
@@ -113,7 +113,7 @@
 }
 :root[data-theme="cash-vault"] #ss-animated-bg { display:none; }
 :root[data-theme="cash-vault"] body::before { content:''; position:fixed; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(3,7,5,.10), rgba(3,7,5,.34)), url(/vault/hall.webp) center 46% / cover no-repeat, #060a08; }
-:root[data-theme="cash-vault"] .ss-card-chrome, :root[data-theme="cash-vault"] .ssdesk .panel {
+:root[data-theme="cash-vault"] .ss-card-chrome, :root[data-theme="cash-vault"] .ssdesk .panel, :root[data-theme="cash-vault"] .ssdesk .band.b-data, :root[data-theme="cash-vault"] .ssdesk .band.b-cols, :root[data-theme="cash-vault"] .ls-pop {
   border:13px solid transparent !important; border-image:url(/vault/frame.webp) 120 / 40px / 0 stretch !important; border-radius:4px !important;
   background:radial-gradient(ellipse 90% 46% at 50% 0%, rgba(120,240,180,.13), transparent 70%), linear-gradient(180deg, rgba(20,30,26,.62), rgba(8,13,11,.74)), url(/vault/plate.webp) center / 400px 300px !important; background-clip:border-box !important; background-origin:border-box !important;
   box-shadow:0 16px 36px rgba(0,0,0,.75) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
@@ -141,6 +141,23 @@
 :root[data-theme="cash-vault"] .lc-plate::before, :root[data-theme="cash-vault"] .lc-plate::after { content:''; position:absolute; top:50%; width:4px; height:4px; margin-top:-2px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff2c8, #6d4a18 70%); }
 :root[data-theme="cash-vault"] .lc-plate::before { left:5px; } :root[data-theme="cash-vault"] .lc-plate::after { right:5px; }
 :root[data-theme="cash-vault"] .lc-slot { position:relative; z-index:3; align-items:flex-end; margin-bottom:6px; }
+/* ── on a computer ─────────────────────────────────────────────────────────────────────
+   smaller frames, and what stands in a panel keeps clear of its corners; a card inside a panel has none of its own */
+:root[data-theme="cash-note"] .ssdesk, :root[data-theme="cash-vault"] .ssdesk { background:none; }
+:root[data-theme="cash-note"] .ssdesk .viewport::before, :root[data-theme="cash-vault"] .ssdesk .viewport::before { display:none; }
+:root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/note/frame.svg) 120 / 27px / 0 round !important; padding:9px 20px 13px; }
+:root[data-theme="cash-vault"] .ssdesk .panel, :root[data-theme="cash-vault"] .ssdesk .band.b-data, :root[data-theme="cash-vault"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/vault/frame.webp) 120 / 28px / 0 stretch !important; padding:9px 20px 13px; }
+:root[data-theme="cash-note"] .ssdesk .panel .ss-card-chrome, :root[data-theme="cash-vault"] .ssdesk .panel .ss-card-chrome { border:0 !important; border-image:none !important; background:none !important; box-shadow:none !important; padding:0 !important; }
+:root[data-theme="cash-note"] .ssdesk .apphead { padding:5px 14px 6px; background:linear-gradient(180deg, #0d3526, #08241a); border-bottom:0; box-shadow:0 1px 0 #eef5e6, 0 4px 0 #123a2b, 0 5px 0 #a9d9b9, 0 10px 18px rgba(0,0,0,.4); }
+:root[data-theme="cash-vault"] .ssdesk .apphead { padding:5px 14px 6px; background:linear-gradient(180deg, rgba(20,29,25,.97), rgba(7,11,9,.97)); border-bottom:3px solid transparent; border-image:linear-gradient(180deg, #2a1c08, #f3d690 35%, #b98a3c 70%, #2a1c08) 1; }
+:root[data-theme="cash-note"] .ssdesk .fp-top, :root[data-theme="cash-vault"] .ssdesk .fp-top { align-items:flex-end; }
+.fp-look { flex:none; width:min(100%, 300px, 33vh); }
+:root[data-theme="cash-note"] .ssdesk .sv-hist i { background:repeating-linear-gradient(0deg, #a5341f 0 1.3px, rgba(165,52,31,.40) 1.3px 2.6px) !important; border-radius:0; }
+:root[data-theme="cash-note"] .ssdesk .sv-hist i[data-kind="normal"] { background:repeating-linear-gradient(0deg, #123a2b 0 1.3px, rgba(18,58,43,.40) 1.3px 2.6px) !important; }
+:root[data-theme="cash-vault"] .ssdesk .sv-hist i[data-kind="normal"] { background:linear-gradient(90deg, rgba(0,0,0,.34), transparent 26% 74%, rgba(0,0,0,.42)), linear-gradient(0deg, transparent 44%, rgba(226,204,164,.92) 44% 56%, transparent 56%) 0 100% / 100% 26px, repeating-linear-gradient(0deg, #2c5a40 0 1px, #86c394 1px 2.4px) !important; }
+:root[data-theme="cash-note"] .ssdesk .sp-bars i { background-image:repeating-linear-gradient(0deg, rgba(238,244,229,.5) 0 1px, transparent 1px 3px) !important; border-radius:0; }
+/* the hall is painted twice: standing for a phone, lying for a computer */
+@media (min-width:768px) and (min-aspect-ratio:1/1) { :root[data-theme="cash-vault"] body::before { background:linear-gradient(180deg, rgba(3,7,5,.10), rgba(3,7,5,.34)), url(/vault/hall-wide.webp) center 40% / cover no-repeat, #060a08; } }
 /* the loading screens */
 .lk-splash { position:fixed; inset:0; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; }
 .lk-splash.vault { background:linear-gradient(180deg, rgba(3,7,5,.5), rgba(3,7,5,.72)), url(/vault/hall.webp) center 46%/cover no-repeat, #060a08; }
