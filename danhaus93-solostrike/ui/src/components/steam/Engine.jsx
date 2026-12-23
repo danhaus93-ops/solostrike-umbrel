@@ -3,7 +3,7 @@
 // node is gone. Its three lamps are the node, its sync and ZMQ.
 import React, { useEffect, useRef } from 'react';
 import { calm } from './calm.js';
-import { MOUTH, vapour } from './vapour.js';
+import { MOUTH, vapour, veil } from './vapour.js';
 
 const TAU = Math.PI * 2;
 // where everything is on the sheet (tools: scan/steam/engine.py): the standing part on top, the moving ones below it
@@ -29,6 +29,7 @@ export default function Engine({ run = 1, lamps = [], cash = false }) {
       const up = Math.round(Math.min(room, 640 * k)), low = Math.ceil(oy + (MOUTH[1] + 44) * k), ah = up + low;
       if (av.width !== Math.round(w) || av.height !== ah) { av.width = Math.round(w); av.height = ah; av.style.top = `${-up}px`; av.style.height = `${ah}px`; }
       steam.step(dt, v); ag.setTransform(1, 0, 0, 1, 0, 0); ag.clearRect(0, 0, av.width, ah); ag.translate(ox, up + oy); ag.scale(k, k); steam.draw(ag, -(up + oy) / k - MOUTH[1]);
+      if (up > 40) veil(ag, av.width, ah, up);
     };
     const paint = (dt) => {
       const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1); if (!w || !h) return;

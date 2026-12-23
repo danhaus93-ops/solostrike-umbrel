@@ -23,6 +23,14 @@ function billows(cash, n = 4, S = 96) {
 // how much of a billow is seen at e, 0..1 of its life: at once, then less and less
 export const fade = (e) => Math.min(1, e / 0.07) * (1 - e) ** 1.25;
 
+// over the rows, however many billows lie on each other, what stands behind them shows through.
+// edge: where the rows begin, from the top of the canvas
+export const VEIL = 0.56;
+export function veil(g, w, h, edge) {
+  const q = g.createLinearGradient(0, edge - 22, 0, edge + 10); q.addColorStop(0, `rgba(0,0,0,${VEIL})`); q.addColorStop(1, '#000');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+}
+
 export function vapour(cash) {
   const art = billows(cash), all = []; let beat = 0;
   return {

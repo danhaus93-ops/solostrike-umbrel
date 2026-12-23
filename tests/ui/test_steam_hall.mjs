@@ -51,7 +51,7 @@ test('it stands still in Performance Mode, and the slider sets how much of it sh
 test('the steam thins out as it climbs, and stops when the engine does', async () => {
   const ink = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
   globalThis.document = globalThis.document || { createElement: () => ({ getContext: () => ink }) };
-  const { vapour, fade, LIFE, MOUTH } = await import(path.join(UI, 'src/components/steam/vapour.js'));
+  const { vapour, fade, veil, VEIL, LIFE, MOUTH } = await import(path.join(UI, 'src/components/steam/vapour.js'));
   assert.equal(fade(0), 0); assert.equal(fade(1), 0);
   for (let e = 0.08; e < 1; e += 0.04) assert.ok(fade(e) < fade(e - 0.01) && fade(e) <= 1, `thinner at ${e}`);
   assert.ok(fade(0.6) < 0.35, 'what it passes high up can be read');
@@ -65,6 +65,10 @@ test('the steam thins out as it climbs, and stops when the engine does', async (
   // where there is no room above the engine it is gone before the edge
   drawn.length = 0; s.draw(g, -200);
   assert.ok(drawn.length && drawn.every(([, y, r]) => y - r * 0.6 > -200), 'never cut off at a line');
+  // over the words it covers little more than half, however many billows lie on each other
+  const stops = [], q = { setTransform() {}, fillRect() {}, createLinearGradient: (...at) => ({ addColorStop: (o, c) => stops.push([at[1] + (at[3] - at[1]) * o, c]) }) };
+  veil(q, 300, 400, 200);
+  assert.ok(VEIL <= 0.6); assert.deepEqual(stops, [[178, `rgba(0,0,0,${VEIL})`], [210, '#000']]); assert.equal(q.globalCompositeOperation, 'source-over');
   for (let t = 0; t < LIFE + 0.1; t += 1 / 30) s.step(1 / 30, 0);
   assert.equal(s.size, 0, 'the last of it has gone');
 });

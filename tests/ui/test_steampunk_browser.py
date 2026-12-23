@@ -207,8 +207,9 @@ def main():
                 return 'off' if max(r, g) < 150 else 'green' if g > r + 25 else 'amber' if g > .72 * r and b_ < .8 * g else 'red'
             lamps = lambda: [lamp(0), lamp(1), lamp(2)]
             check('  its lamps: node, sync and ZMQ are fine', app.until(lambda: lamps() == ['green'] * 3), lamps())
-            STEAM_UP = """() => { const c = document.querySelector('canvas.ls-vapour'), up = Math.round(-parseFloat(c.style.top) || 0); if (!up) return [0, 0, 0]; const d = c.getContext('2d').getImageData(0, 0, c.width, up).data; let n = 0, top = up; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) { n++; top = Math.min(top, Math.floor(i / 4 / c.width)); } return [up, n, up - top]; }"""
+            STEAM_UP = """() => { const c = document.querySelector('canvas.ls-vapour'), up = Math.round(-parseFloat(c.style.top) || 0); if (!up) return [0, 0, 0, 0]; const d = c.getContext('2d').getImageData(0, 0, c.width, up).data; let n = 0, top = up, most = 0; for (let i = 3; i < d.length; i += 4) { const y = Math.floor(i / 4 / c.width); if (y < up - 24) most = Math.max(most, d[i]); if (d[i] > 20) { n++; top = Math.min(top, y); } } return [up, n, up - top, most / 255]; }"""
             check('  its steam rises in front of the rows above it', app.until(lambda: pg.evaluate(STEAM_UP)[2] > 60 and pg.evaluate(STEAM_UP)[1] > 1500, 25), pg.evaluate(STEAM_UP))
+            check('  never so dense that a word is lost behind it', pg.evaluate(STEAM_UP)[3] < .6, pg.evaluate(STEAM_UP))
             check('  a finger goes through it', pg.evaluate("() => { const r = document.querySelector('canvas.ls-vapour').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width * .3, r.top + 20); return !e.matches('canvas'); }"))
             check('  and named under it', [t.strip().upper() for t in node.locator('.ls-lamps > span').all_inner_texts()] == ['NODE', 'SYNC', 'ZMQ'])
             app.say(sync={'blocks': 800000, 'headers': 929000, 'progress': .8, 'warn': True}, zmq={'enabled': True, 'connected': False, 'status': 'error'})

@@ -368,9 +368,13 @@ def main():
                 pg.evaluate("() => { const c = document.querySelector('.ss-carousel'), i = [...c.children].findIndex((k) => k.querySelector('.lp')); c.scrollTo({ left: (getComputedStyle(c).direction === 'rtl' ? -1 : 1) * i * c.clientWidth, behavior: 'instant' }); }")
                 for size, part in zip(((320, 568), (375, 699), (430, 932)), least):
                     pg.set_viewport_size({'width': size[0], 'height': size[1]})
-                    pg.wait_for_timeout(500)
-                    got = pg.evaluate(PULSE)
-                    check(f'{app} {theme} {view}, {lang}, {size[0]}x{size[1]}: {got["part"]}% of the card, nothing cut or over anything', got['part'] >= part and min(got['inside']) >= 4 and not got['bad'], got)
+                    for _ in range(40):              # the row of cards takes its new height a while after the window: long, where a computer draws the globe itself
+                        pg.wait_for_timeout(300)
+                        got = pg.evaluate(PULSE)
+                        fits = got['part'] >= part and min(got['inside']) >= 4 and not got['bad']
+                        if fits:
+                            break
+                    check(f'{app} {theme} {view}, {lang}, {size[0]}x{size[1]}: {got["part"]}% of the card, nothing cut or over anything', fits, got)
                 pg.context.close()
         browser.close()
 
