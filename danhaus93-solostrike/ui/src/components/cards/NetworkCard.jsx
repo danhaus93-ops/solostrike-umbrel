@@ -107,7 +107,7 @@ export default function NetworkCard({ network, blockReward, mempool, nodeInfo, p
       {blockReward && (
         <div className="lc-box lc-row" style={{ gap: 12 }}>
           {isVault() ? <VaultPrize/> : isNote() ? <NotePrize/> : isSteam() ? <Prize size={44}/> : <span aria-hidden="true" style={{ fontSize: '1.55rem', lineHeight: 1 }}>🏆</span>}
-          <div className="lc-w"><span className="lc-lab" style={{ color: 'var(--amber)' }}>{tt('Next Block Prize')}</span>
+          <div className="lc-w"><span className="lc-lab" style={{ color: 'var(--amber)', whiteSpace: 'normal' }}>{tt('Next Block Prize')}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '0 9px' }}><b className="lc-a" style={{ fontSize: 'clamp(1rem,3.6cqh,1.25rem)', whiteSpace: 'nowrap' }}>{fmtBtc(blockReward.totalBtc, 3)}</b>{usd != null && showPrice && <span className="lc-g" style={{ fontSize: '.8rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{fmtFiat(usd, currency)}</span>}</div></div>
           {m.totalFeesBtc > 0 && <div style={{ textAlign: 'end' }} className="t1"><span className="lc-lab">{tt('Mempool Fees')}</span><span className="lc-mono" style={{ fontSize: '.68rem', fontWeight: 600 }}>{m.totalFeesBtc.toFixed(m.totalFeesBtc < 0.01 ? 4 : 2)}</span></div>}
         </div>

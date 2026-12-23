@@ -4264,7 +4264,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
             stats grid. Mirrors how PulsePanel sizes its waveform. The label
             row stays flexShrink:0 at the top of the section; the NonceField
             wrapper takes the remaining space inside via flex:1, minHeight:0. */}
-        <div style={{display:'flex', flexDirection:'column', flex:1, minHeight:'min(240px, 35vh)' /* less on a small phone: the figures below it need their room */}}>
+        <div style={{display:'flex', flexDirection:'column', flex:1, minHeight:'min(240px, 60vh - 160px)' /* less on a small phone: the figures below it need their room */}}>
           <div style={{display:'flex', justifyContent:'space-between', alignItems:'baseline', marginBottom:6, flexShrink:0}}>
             <span style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.15em', textTransform:'uppercase', color:'var(--text-2)'}}>
               {tt('Per-Block Odds')}
