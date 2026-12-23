@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.36"
+version: "3.9.37"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.37 — Steampunk
+
+
+  ⚙️ A new theme for the whole app: Settings → Themes → Steampunk. Riveted brass frames, glowing number tubes, and a furnace on the first card that burns as hot as your hashrate. Every other theme is as it was.
+
+
+  🚂 On the node card a steam engine runs while your node answers. Its three lamps are the node, its sync and ZMQ.
+
+
+  🎛️ Hot Streak and Difficulty Retarget are gauges with needles, your best three miners wear medals, and finding a block opens a machine hall.
+
+
+  🟢 LoneStrike Cash has it too, all in green copper, with a Themes tab in its settings to pick it.
+
+
+  📱 On small phones, LoneStrike Cash's first card no longer slides off the side in Arabic, and a long word no longer runs into the price on the Hunt card.
+
+
   v3.9.36 — A rental that looks like one
 
 

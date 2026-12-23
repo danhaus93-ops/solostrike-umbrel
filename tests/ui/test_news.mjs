@@ -25,13 +25,13 @@ test('every item has a unique id, a title and its paragraphs', () => {
 });
 
 test('a community install of each app gets its own app\'s store news, an App Store install only the news for everyone', () => {
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'themes-soon-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
-  assert.deepEqual(ids(pending({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'themes-soon-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
   // 3.9.28: Pulse past 10 PH/s is news for every install
   // 3.9.30: and so is the invite to join Pulse
-  assert.deepEqual(ids(pending({ coin: 'btc', store: undefined, seen: [] })), ['themes-soon-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: undefined, seen: [] })), ['steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   // 3.9.31: and Crack the Vault, for every LoneStrike Cash
-  assert.deepEqual(ids(pending({ coin: 'bch', store: 'official', seen: [] })), ['themes-soon-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'bch', store: 'official', seen: [] })), ['steampunk-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
 });
 
 test('items for everyone, or for one coin or store', () => {
@@ -46,9 +46,9 @@ test('closed on this device: not shown again; a new item still is', () => {
   assert.deepEqual(readSeen(store), []);
   markSeen(['app-store-btc-2026-12'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12']);
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['themes-soon-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   const items = [...NEWS, { id: 'next', title: 't', lines: ['x'] }];
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['themes-soon-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12', 'next']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12', 'next']);
   markSeen(['next'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12', 'next']);
 });
@@ -78,7 +78,7 @@ test('3.9.30: the invite to join Pulse, for every install of both apps', () => {
   assert.ok(!/LoneStrike/.test(text), text);
   assert.ok(text.includes('Settings → Pulse') && text.includes('100% yours'));
   // an install that has seen all the old news gets it alone
-  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'themes-soon-btc-2026-12', 'themes-soon-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12'];
+  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-btc-2026-12', 'steampunk-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12'];
   for (const coin of ['btc', 'bch']) for (const store of ['community', undefined]) {
     assert.deepEqual(ids(pending({ coin, store, seen: old })), ['pulse-join-2026-12'], coin + ' ' + store);
   }
@@ -118,15 +118,16 @@ test('3.9.32: Strike Gold, for every install of LoneStrike and no LoneStrike Cas
   assert.ok(!/vault|BCH|Cash/i.test(text), text);
 });
 
-test('3.9.36: themes on the way, each app with its own picture and words, for every install', () => {
+test('3.9.37: Steampunk, each app with its own picture and words, for every install', () => {
   for (const coin of ['btc', 'bch']) {
-    const v = NEWS.find((n) => n.id === `themes-soon-${coin}-2026-12`);
-    assert.ok(v && v.coin === coin && !v.store && v.tag === 'Coming soon', coin);
+    const v = NEWS.find((n) => n.id === `steampunk-${coin}-2026-12`);
+    assert.ok(v && v.coin === coin && !v.store, coin);
     const text = v.title + ' ' + v.lines.join(' ');
-    assert.ok(text.includes('Steampunk') && /stays\.$/.test(text), text);
-    // LoneStrike Cash has one look until then: nothing about a Themes tab it doesn't have
-    assert.equal(text.includes('Settings → Themes'), coin === 'btc');
+    assert.ok(text.includes('Settings → Themes → Steampunk') && / as it was\.$/.test(text), text);
+    assert.equal(text.includes('green copper'), coin === 'bch');
   }
+  // what 3.9.36 said was coming is here, and says nothing twice
+  assert.ok(!NEWS.some((n) => n.id.startsWith('themes-soon')));
 });
 
 test('a picture in the news is a real file, asked for by its own hash, and small', () => {

@@ -254,6 +254,10 @@ jobs:
       # missing picture breaks nothing
       - name: The list of miners and the paintings, in Chrome
         run: python3 tests/ui/test_paintings_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
+      # 3.9.37: the Steampunk theme, in both apps: only there for those who pick
+      # it, the engine that follows the node, the gauges, a found block's hall
+      - name: The Steampunk theme, in Chrome
+        run: python3 tests/ui/test_steampunk_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome "$(command -v google-chrome)"
 
   rental-card:
     # The card for a hashrate rental, LoneStrike's Strike Gold (3.9.32) and

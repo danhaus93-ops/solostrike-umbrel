@@ -26,8 +26,11 @@ export default function Engine({ run = 1, lamps = [], cash = false }) {
       const k = Math.min(w / (W + 2 * SIDE), h / (H + TOP + 8)); g.translate((w - W * k) / 2, (h - (H + TOP) * k) / 2 + TOP * k); g.scale(k, k); g.imageSmoothingQuality = 'high';
       const pin = [AXLE[0] + CRANK * Math.cos(a), AXLE[1] + CRANK * Math.sin(a)], sx = pin[0] - Math.sqrt(ROD * ROD - (pin[1] - SLIDE) ** 2);
       // smoke behind the stack's rim
-      if (!still && v > .3) { beat += dt * v / Math.PI; if (beat > 1) { beat -= 1; for (let i = 0; i < 3; i++) steam.push({ x: STACK[0] + (Math.random() - .5) * 34, y: STACK[1] + 6, r: 20 + Math.random() * 12, vx: 10 + Math.random() * 26, vy: -46 - Math.random() * 26, t: 0, l: 1.7 + Math.random() * .9 }); } }
-      for (let i = steam.length - 1; i >= 0; i--) { const p = steam[i]; p.t += dt; if (p.t > p.l) { steam.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; const e = p.t / p.l, r = p.r * (1 + e * 2.2); g.globalAlpha = .62 * Math.sin(Math.PI * Math.min(1, .16 + e * .84)); g.drawImage(puff, p.x - r, p.y - r, 2 * r, 2 * r); } g.globalAlpha = 1;
+      if (!still && v > .3) {   // a chuff with every stroke, a little in between
+        beat = (beat + dt * v / Math.PI) % 1; let n = dt * (v / 3.1) * (4 + 22 * Math.max(0, Math.cos(beat * TAU)) ** 3);
+        for (; n > 0; n -= 1) if (Math.random() < n) steam.push({ x: STACK[0] + (Math.random() - .5) * 40, y: STACK[1] + 8, r: 17 + Math.random() * 15, vx: 6 + Math.random() * 26, vy: -44 - Math.random() * 30, t: 0, l: 1.5 + Math.random() * 1.1 });
+      }
+      for (let i = steam.length - 1; i >= 0; i--) { const p = steam[i]; p.t += dt; if (p.t > p.l) { steam.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; const e = p.t / p.l, r = p.r * (1 + e * 2.2); g.globalAlpha = .5 * Math.sin(Math.PI * Math.min(1, .2 + e * .8)); g.drawImage(puff, p.x - r, p.y - r, 2 * r, 2 * r); } g.globalAlpha = 1;
       g.drawImage(im, 0, 0, W, H, 0, 0, W, H);
       g.save(); g.beginPath(); g.rect(GLAND, SLIDE - 30, 400, 60); g.clip(); g.drawImage(im, PISTON.x, PISTON.y, PISTON.w, PISTON.h, sx - PISTON.px, SLIDE - PISTON.py, PISTON.w, PISTON.h); g.restore();
       // the wheel's shadow on the boiler, the wheel, then the rod in front of it

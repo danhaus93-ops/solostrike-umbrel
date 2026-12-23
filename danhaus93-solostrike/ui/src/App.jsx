@@ -512,7 +512,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.36'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.37'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2772,8 +2772,8 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           {reset}
         </div>
       )}
-      {isSteam() ? <div style={{ margin: '0.5rem auto 0' }}><Gauge cash v={ok ? best / netDiff : 0} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} good={[.9, 1]} big={fmtDiffShort(best)} small={`${p0}${pctText}${p1}`} label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`} size={bare ? 160 : 186}/>
-        <div data-closest-by="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.6rem', color: 'var(--text-2)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div></div> : <div style={{ position: 'relative', width: 168, height: 168, margin: '0.6rem auto 0' }}>
+      {isSteam() ? <div style={{ margin: '0.3rem auto 0' }}><Gauge cash v={ok ? best / netDiff : 0} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} good={[.9, 1]} big={fmtDiffShort(best)} small={`${p0}${pctText}${p1}`} label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`} size={bare ? 160 : 176}/>
+        <div data-closest-by="" style={{ textAlign: 'center', fontFamily: 'var(--fm)', fontSize: '0.6rem', color: 'var(--text-2)', marginTop: 2, lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div></div> : <div style={{ position: 'relative', width: 168, height: 168, margin: '0.6rem auto 0' }}>
         <svg viewBox="0 0 168 168" width="168" height="168" role="img"
           aria-label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`}>
           <defs>
@@ -2978,7 +2978,7 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
     <div style={{ flexShrink: 0, ...(fit.k < 1 ? { height: Math.floor(h * fit.k) } : null) }}>
       <div ref={ref} className="ls-fit-box"
         style={{ display: 'flex', flexDirection: 'column', '--ls-fit-k': fit.k,
-                 ...(fit.k < 1 ? { width: `${100 / fit.k}%`, transform: `scale(${fit.k})`, transformOrigin: 'top left' } : null) }}>
+                 ...(fit.k < 1 ? { width: `${100 / fit.k}%`, transform: `scale(${fit.k})`, transformOrigin: document.documentElement.dir === 'rtl' ? 'top right' : 'top left' } : null) }}>   {/* 3.9.37: right to left, it hangs from the right (in Arabic the card slid off to the left) */}
         {kids}
       </div>
     </div>
@@ -4404,12 +4404,12 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
           {/* Row 1: label + BTC value (left) · fiat (right) */}
           <div style={{display:'flex', alignItems:'baseline', justifyContent:'space-between', gap:10}}>
             <div style={{display:'flex', alignItems:'baseline', gap:8, flex:1, minWidth:0}}>
-              {isSteam() && <Icon k={IS_CASH ? 'cash' : 'ore'} size={28} style={{alignSelf:'center', margin:'-7px -2px -7px -4px'}}/>}
-              <span style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.13em', textTransform:'uppercase', color:'var(--text-2)', whiteSpace:'nowrap'}}>
+              {isSteam() && tt('Block Reward').length < 15 && <Icon k={IS_CASH ? 'cash' : 'ore'} size={28} style={{alignSelf:'center', margin:'-7px -2px -7px -4px'}}/>}
+              <span style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.13em', textTransform:'uppercase', color:'var(--text-2)', whiteSpace:'nowrap', minWidth:0, overflow:'hidden', textOverflow:'ellipsis'}}>
                 {tt('Block Reward')}
               </span>
               <span style={{
-                fontFamily:'var(--fd)', fontSize:'1.05rem', fontWeight:800, lineHeight:1,
+                fontFamily:'var(--fd)', fontSize:'1.05rem', fontWeight:800, lineHeight:1, flexShrink:0, whiteSpace:'nowrap',
                 fontVariantNumeric:'tabular-nums',
                 /* rev62 premium pass — same metallic gold gradient as the
                    live hashrate. Block reward is the second-most stared-at

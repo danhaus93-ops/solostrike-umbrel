@@ -56,30 +56,27 @@ export const NEWS = [
       "Happy testing? Nothing to do. Want the reviewed version too? Install LoneStrike Cash from the Umbrel App Store: it runs next to this one, and umbrelOS offers it this store's Bitcoin Cash Node (29.1.49 or newer), so nothing downloads the chain again. To bring your history over, save it first in Settings → Main → Backup & Migrate.",
     ],
   },
-  // 3.9.36: a first look at what's being made. The update that brings Steampunk
-  // takes these two out and says it is here
+  // 3.9.37: the Steampunk theme (3.9.36 said it was on the way)
   {
-    id: 'themes-soon-btc-2026-12',
+    id: 'steampunk-btc-2026-12',
     coin: 'btc',
-    until: '2027-02-28',
-    tag: 'Coming soon',
-    title: 'New themes are on the way',
+    tag: 'New',
+    title: 'Steampunk is here',
     picture: { src: '/news/steampunk.webp?v=7e3628e1', alt: 'Steampunk: the machine hall that opens when you find a block' },
     lines: [
-      'New looks for the whole app are in the works. The first is Steampunk: a furnace that burns as hot as your hashrate, a steam engine that runs on your node, gauges with real needles, and this machine hall for the day you find a block.',
-      'It arrives in one of the next updates, in Settings → Themes. More themes come after it, and every look you have now stays.',
+      'A new look for the whole app: Settings → Themes → Steampunk. The furnace on the first card burns as hot as your hashrate. The steam engine on the node card runs while your node answers, with a lamp each for the node, its sync and ZMQ. The gauges have needles, your best three miners wear medals, and a block you find opens this hall.',
+      'It is there if you want it. Every other look is as it was.',
     ],
   },
   {
-    id: 'themes-soon-bch-2026-12',
+    id: 'steampunk-bch-2026-12',
     coin: 'bch',
-    until: '2027-02-28',
-    tag: 'Coming soon',
-    title: 'New themes are on the way',
+    tag: 'New',
+    title: 'Steampunk is here',
     picture: { src: '/news/steampunk-cash.webp?v=c4c69a08', alt: 'Steampunk: the machine hall that opens when you find a block' },
     lines: [
-      'New looks for the whole app are in the works. The first is Steampunk, all in green copper: a steam engine that runs on your node, gauges with real needles, and this machine hall for the day you find a block, with the banknotes blowing out of its pipes.',
-      'It arrives in one of the next updates. More themes come after it, and the look you have now stays.',
+      'There is a second look to pick now: Settings → Themes → Steampunk, all in green copper. The steam engine on the node card runs while your node answers, with a lamp each for the node, its sync and ZMQ. The gauges have needles, your best three miners wear medals, and a block you find opens this hall, with the banknotes blowing out of its pipes.',
+      'It is there if you want it. The look you know is as it was.',
     ],
   },
   // 3.9.28: Pulse past 10 PH/s (network-stats.js, censusHashrate). For every
