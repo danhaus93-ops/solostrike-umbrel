@@ -65,6 +65,7 @@ export const NEWS = [
     picture: { src: '/news/steampunk.webp?v=7e3628e1', alt: 'Steampunk: the machine hall that opens when you find a block' },
     lines: [
       'A new look for the whole app: Settings → Themes → Steampunk. The furnace on the first card burns as hot as your hashrate. The steam engine on the node card runs while your node answers, with a lamp each for the node, its sync and ZMQ. The gauges have needles, your best three miners wear medals, and a block you find opens this hall.',
+      'On Pulse every pool is a Tesla coil on an iron deck, yours in the middle, and a share sends lightning from one to another. As more pools join, the deck grows into a tower. The Solo Strike Map is an old globe in a brass stand.',
       'It is there if you want it. Every other look is as it was.',
     ],
   },
@@ -76,6 +77,7 @@ export const NEWS = [
     picture: { src: '/news/steampunk-cash.webp?v=c4c69a08', alt: 'Steampunk: the machine hall that opens when you find a block' },
     lines: [
       'There is a second look to pick now: Settings → Themes → Steampunk, all in green copper. The steam engine on the node card runs while your node answers, with a lamp each for the node, its sync and ZMQ. The gauges have needles, your best three miners wear medals, and a block you find opens this hall, with the banknotes blowing out of its pipes.',
+      'On Pulse every pool is a Tesla coil on an iron deck, yours in the middle, and a share sends lightning from one to another. As more pools join, the deck grows into a tower. The Solo Strike Map is an old globe in its stand.',
       'It is there if you want it. The look you know is as it was.',
     ],
   },
