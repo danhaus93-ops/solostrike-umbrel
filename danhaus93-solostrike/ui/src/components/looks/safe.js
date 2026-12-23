@@ -1,11 +1,11 @@
 // The Vault's pools (decks.js): square bank safes in the round, not pictures of them. Gavin,
 // of the round ones that stood here first: "Should we have tesla coils again???"
 //
-// The deck is seen in parallel, so every flat side of a box is a parallelogram on the
-// screen, and a canvas draws a side's painting into one exactly. That gives a safe that
-// turns with the floor under a finger, its door, its dial and its wheel standing out from
-// it, for the price of a few pictures. It has a door in front and one behind: there is no
-// dull side to see. When a capsule lands its wheel turns.
+// Every flat side is a painting laid into its parallelogram (solid.js says why that is exact),
+// so a safe turns with the floor under a finger, its door, its dial and its wheel standing out
+// from it. It has a door in front and one behind: there is no dull side to see. When a share
+// comes from it its wheel turns and light shows round its door, and no more than that: "the
+// vaults flicker and go transparent at times" was a light thrown over the whole of it.
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
 const once = (make) => { const got = {}; return (k) => got[k] || (got[k] = make(k)); };
 
@@ -53,10 +53,11 @@ const lid = once((k) => { const [cv, c] = sheet(k, FW, SW); edge(c, 2, 2, FW - 4
 // Safes stand on the floor at p.x, p.z. SIZE: width, depth, height and the pipe on top, in the
 // deck's units; own and other pools'
 export const SIZE = { own: { w: 0.82, d: 0.72, h: 1.16, pipe: 0.17, r: 0.075 }, other: { w: 0.5, d: 0.44, h: 0.7, pipe: 0.12, r: 0.052 } };
-export const tallOf = (S) => S.h + S.pipe;
+const LIFT = 0.035;                                                         // it stands on feet
+export const tallOf = (S) => LIFT + S.h + S.pipe;
 // E: the deck's view; k: its coat; turn: the way its door faces on the floor; hot: 0..1, something has just come in
 export function drawSafe(E, p, S, scale, k, turn, hot, pic, glow, light) {
-  const c = E.ctx, cs = E.cs, f = E.at(p.x, p.z, p.y), u = E.unit() * E.near(f.z) * scale, hw = S.w / 2, hd = S.d / 2, lift = 0.035;
+  const c = E.ctx, cs = E.cs, f = E.at(p.x, p.z, p.y), u = E.unit() * E.near(f.z) * scale, hw = S.w / 2, hd = S.d / 2, lift = LIFT;
   // a point on the screen, x and z along the floor from its middle, y up from it
   const P = (x, y, z) => [f.x + (x * cs.c - z * cs.s) * u, f.y + ((x * cs.s + z * cs.c) * cs.p - y * cs.h) * u], V = (x, y, z) => [(x * cs.c - z * cs.s) * u, ((x * cs.s + z * cs.c) * cs.p - y * cs.h) * u];
   let N = [Math.cos(turn), Math.sin(turn)]; const toUs = (v) => v[0] * cs.s + v[1] * cs.c, right = (v) => v[0] * cs.c - v[1] * cs.s, neg = (v) => [-v[0], -v[1]];
@@ -86,7 +87,7 @@ export function drawSafe(E, p, S, scale, k, turn, hot, pic, glow, light) {
   face(lid(k), at(-hw, -hd, H1), wide, V(N[0] * S.d, 0, N[1] * S.d), 0.98, -0.1);
   // the light that comes out round the door when something lands
   const dw = S.w * (DW / FW), dh = S.h * (DH / FH), dy = lift + S.h * (0.5 + 0.004), out = S.d * 0.075;
-  if (hot > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; const o = [at(-dw / 2, hd, dy + dh / 2), at(dw / 2, hd, dy + dh / 2), at(dw / 2, hd, dy - dh / 2), at(-dw / 2, hd, dy - dh / 2)]; for (const [v, w] of [[0.28, 0.16], [0.6, 0.08], [0.95, 0.034]]) { c.strokeStyle = `rgba(${light},${v * hot})`; c.lineWidth = w * u; c.beginPath(); o.forEach((z, i) => (i ? c.lineTo(z[0], z[1]) : c.moveTo(z[0], z[1]))); c.closePath(); c.stroke(); } c.restore(); }
+  if (hot > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; const o = [at(-dw / 2, hd, dy + dh / 2), at(dw / 2, hd, dy + dh / 2), at(dw / 2, hd, dy - dh / 2), at(-dw / 2, hd, dy - dh / 2)]; for (const [v, w] of [[0.3, 0.06], [0.85, 0.024]]) { c.strokeStyle = `rgba(${light},${v * hot})`; c.lineWidth = w * u; c.beginPath(); o.forEach((z, i) => (i ? c.lineTo(z[0], z[1]) : c.moveTo(z[0], z[1]))); c.closePath(); c.stroke(); } c.restore(); }
   // the door stands out of its frame: its edge first
   const da = (r, y, n) => at(r, hd + n, dy + y);
   if (fine) { const s = right(N) > 0 ? -1 : 1; poly([da((s * dw) / 2, dh / 2, 0), da((s * dw) / 2, dh / 2, out), da((s * dw) / 2, -dh / 2, out), da((s * dw) / 2, -dh / 2, 0)], '#8a6326'); poly([da(-dw / 2, dh / 2, 0), da(dw / 2, dh / 2, 0), da(dw / 2, dh / 2, out), da(-dw / 2, dh / 2, out)], '#f3d690'); }
@@ -104,7 +105,11 @@ export function drawSafe(E, p, S, scale, k, turn, hot, pic, glow, light) {
   // the pipe on its roof, where the glass tube comes out
   const t0 = P(0, H1, 0), t1 = P(0, H1 + S.pipe, 0), r = S.r * u, tube = (y0, y1, rr) => { const g = c.createLinearGradient(t0[0] - rr, 0, t0[0] + rr, 0); for (const [z, v] of [[0, '#3b2609'], [0.22, '#a87a30'], [0.42, '#fbe6ae'], [0.62, '#b98a3c'], [1, '#3b2609']]) g.addColorStop(z, v); c.fillStyle = g; c.beginPath(); c.ellipse(t0[0], y0, rr, rr * cs.p, 0, 0, Math.PI); c.lineTo(t0[0] - rr, y1); c.ellipse(t0[0], y1, rr, rr * cs.p, 0, Math.PI, 0); c.closePath(); c.fill(); };
   tube(t0[1], t0[1] - (t0[1] - t1[1]) * 0.22, r * 1.55); tube(t0[1] - (t0[1] - t1[1]) * 0.2, t1[1], r); tube(t1[1] + (t0[1] - t1[1]) * 0.16, t1[1], r * 1.24);
-  c.fillStyle = hot > 0 ? `rgb(${light})` : '#0a0f0c'; c.beginPath(); c.ellipse(t1[0], t1[1], r * 0.92, r * 0.92 * cs.p, 0, 0, 7); c.fill();
-  if (hot > 0) { c.globalCompositeOperation = 'lighter'; glow(c, t1[0], t1[1], S.w * u * (0.4 + 0.24 * hot), light, 0.75 * hot); glow(c, t1[0], t1[1], S.w * u * 0.16, '255,252,230', hot); c.globalCompositeOperation = 'source-over'; }
+  c.fillStyle = '#a87a30'; c.beginPath(); c.ellipse(t1[0], t1[1], r * 1.1, r * 1.1 * cs.p, 0, 0, 7); c.fill();
+  if (hot > 0) mouthLight(E, p, S, scale, hot, glow, light);
   return q;
+}
+// the light in the mouth of its pipe
+export function mouthLight(E, p, S, scale, hot, glow, light) {
+  const c = E.ctx, f = E.at(p.x, p.z, p.y), u = E.unit() * E.near(f.z) * scale, y = f.y - tallOf(S) * E.cs.h * u; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, f.x, y, S.r * 2.6 * u, light, 0.6 * hot); c.restore();
 }

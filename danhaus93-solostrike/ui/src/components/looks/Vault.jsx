@@ -11,7 +11,7 @@ function Wheel({ v, x, w, size, ink }) {
   const last = useRef(null), was = last.current == null ? v : last.current, now = was + ((((v - was) % 10) + 15) % 10) - 5, row = size * 1.13, still = calm();
   useEffect(() => { last.current = now; });
   const rows = []; for (let i = Math.min(was, now) - 1; i <= Math.max(was, now) + 1; i++) rows.push(i);
-  return <g style={{ transform: `translateY(${(-now * row).toFixed(2)}px)`, transition: still ? 'none' : 'transform .85s cubic-bezier(.35,1.25,.5,1)' }}>{rows.map((i) => <text key={i} x={x + w / 2} y={33 + size * 0.356 + i * row} textAnchor="middle" fontFamily="Oswald" fontWeight="500" fontSize={size} fill={ink}>{((i % 10) + 10) % 10}</text>)}</g>;
+  return <g data-wheel="" style={{ transform: `translateY(${(-now * row).toFixed(2)}px)`, transition: still ? 'none' : 'transform .85s cubic-bezier(.35,1.25,.5,1)' }}>{rows.map((i) => <text key={i} x={x + w / 2} y={33 + size * 0.356 + i * row} textAnchor="middle" fontFamily="Oswald" fontWeight="500" fontSize={size} fill={ink}>{((i % 10) + 10) % 10}</text>)}</g>;
 }
 
 export function VaultHero({ text, unit, level = 1, note = '', up = true }) {

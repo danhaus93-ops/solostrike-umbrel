@@ -1,15 +1,22 @@
 // Pulse's Strike Mesh in LoneStrike Cash's own two looks, on the deck that carries the
 // Steampunk theme's coils (components/steam/CoilDeck.js: how the pools stand, how it turns
 // under a finger, the floors it grows by). Gavin: "Should we change the mesh up like we did
-// for steam punk to something fitting?"
+// for steam punk to something fitting?" and "Maybe have the central pool a bank? and the
+// pools/vaults tube into it?" So yours is a bank in the middle (bank.js), and
 //
-// Greenback: every pool is an engraved mine tower on a great seal of lathe-work, rails run
-//   between them, its miners are lanterns; a share lights one and sends a banknote flying.
-// The Vault: every pool is a bank safe (safe.js) on a marble floor, its miners are banker's
-//   lamps; a share lights one and shoots a capsule of cash through a glass tube.
+// in The Vault every other pool is a safe (safe.js) with a glass tube into the bank (tubes.js),
+//   its miners are banker's lamps; a share lights one and sends a capsule of cash through;
+// in Greenback every other pool is a stack of notes (stack.js), its miners are lanterns; a
+//   share lights one and a note flies from the stack into the bank.
+//
+// It is a picture of who is mining, not of money moving: the card says so under it.
 import { createDeck } from '../steam/CoilDeck.js';
 import { rng, glow } from '../steam/spark.js';
-import { SIZE, drawSafe, tallOf } from './safe.js';
+import { SIZE, drawSafe, mouthLight, tallOf } from './safe.js';
+import { BANK_H, FOOT, HOUSE_H, bankDrum, bankPorts, drawBank, drawHouse } from './bank.js';
+import { OVER, drawCapsule, drawTube, route } from './tubes.js';
+import { once as onceFor } from './solid.js';
+import { STACK, drawNote, drawStack, layersOf, useGlyph } from './stack.js';
 
 const TAU = Math.PI * 2;
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -28,15 +35,8 @@ function pictures(FILES) {
 // a drawing that is made once, when it is first needed
 const once = (make) => { let v = null; return () => v || (v = make()); };
 
-// the point and the direction at s on the pipe or the flight from one top to another
-const curve = (P) => (s) => {
-  const r = 1 - s, a = r * r * r, b = 3 * r * r * s, c = 3 * r * s * s, d = s * s * s, k = (q) => a * P[0][q] + b * P[1][q] + c * P[2][q] + d * P[3][q], m = (q) => 3 * r * r * (P[1][q] - P[0][q]) + 6 * r * s * (P[2][q] - P[1][q]) + 3 * s * s * (P[3][q] - P[2][q]);
-  return [k(0), k(1), Math.atan2(m(1), m(0))];
-};
-const line = (c, f, s0, s1, n = 30) => { c.beginPath(); for (let i = 0; i <= n; i++) { const [x, y] = f(s0 + ((s1 - s0) * i) / n); if (i) c.lineTo(x, y); else c.moveTo(x, y); } };
-
 // ── The Vault ────────────────────────────────────────────────────────────────────────
-const VAULT = pictures({ cap: '/vault/capsule.webp', lamp: '/vault/lamp.webp', box: '/vault/box.webp', dial: '/vault/dial.webp', wheel: '/vault/wheel.webp' });
+const VAULT = pictures({ cap: '/vault/capsule.webp', lamp: '/vault/lamp.webp', box: '/vault/box.webp', dial: '/vault/dial.webp', wheel: '/vault/wheel.webp', round: '/vault/round.webp' });
 const BRASS = [[0, '#241704'], [0.18, '#7d5a22'], [0.4, '#f3d690'], [0.58, '#b98a3c'], [0.82, '#6d4a18'], [1, '#1c1204']];
 const LIGHT = '190,255,206';
 
@@ -77,11 +77,11 @@ const bankFloor = once(() => {
   return cv;
 });
 // the brass ring a safe stands in, with its shadow
-const footRing = once(() => {
-  const cv = canvasOf(240, 240), c = cv.getContext('2d'); c.translate(120, 120);
+const footRing = onceFor((k) => {
+  const cv = canvasOf(240 * k, 240 * k), c = cv.getContext('2d'); c.scale(k, k); c.translate(120, 120);
   const g = c.createRadialGradient(0, 8, 50, 0, 8, 118); g.addColorStop(0, 'rgba(0,0,0,.8)'); g.addColorStop(0.7, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 8, 118, 0, TAU); c.fill();
   const b = c.createLinearGradient(-90, -90, 90, 90); b.addColorStop(0, '#fbe6ae'); b.addColorStop(0.45, '#a87a30'); b.addColorStop(0.7, '#e9c67a'); b.addColorStop(1, '#6d4a18');
-  c.beginPath(); c.arc(0, 0, 88, 0, TAU); c.fillStyle = '#0c1512'; c.fill(); c.lineWidth = 11; c.strokeStyle = '#1a1003'; c.stroke(); c.lineWidth = 8; c.strokeStyle = b; c.stroke();
+  c.beginPath(); c.arc(0, 0, 88, 0, TAU); c.fillStyle = '#0c1512'; c.fill(); const w = k > 1 ? 0.6 : 1; c.lineWidth = 11 * w; c.strokeStyle = '#1a1003'; c.stroke(); c.lineWidth = 8 * w; c.strokeStyle = b; c.stroke();
   return cv;
 });
 // a banker's lamp out, and as the point of light it is from afar
@@ -90,17 +90,30 @@ const darkLamp = once(() => { const im = VAULT.pic('lamp'), cv = canvasOf(im.nat
 const farLight = (rgb) => once(() => { const cv = canvasOf(24, 24), c = cv.getContext('2d'), g = c.createRadialGradient(12, 12, 0, 12, 12, 12); g.addColorStop(0, 'rgba(250,255,246,.95)'); g.addColorStop(0.24, `rgba(${rgb},.85)`); g.addColorStop(0.52, `rgba(${rgb},.24)`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(0, 0, 24, 24); return cv; });
 const lampDot = farLight(LIGHT);
 // how large a safe is drawn: a little smaller when there are many
-const FEW = 1, MANY = 0.88, FLAT = Math.cos(0.43), scaleOf = (E) => (E.floors.length > 1 ? MANY : FEW);
+const PITCH = 0.55, FEW = 1, MANY = 0.88, FLAT = Math.cos(PITCH), scaleOf = (E) => (E.floors.length > 1 ? MANY : FEW);
 const tall = (S) => [tallOf(S) * FEW * FLAT, tallOf(S) * MANY * FLAT];
 
+// your bank's front looks at you, a little turned; the first circle's tubes come in from these sides
+const FRONT = Math.PI / 2 - 0.3, AROUND = { pitch: PITCH, wide: 0.9, hub: { first: 1.18, half: 0.5, door: 0.2, side: 0.28 } }, tapsOf = (E) => E.pools.filter((p) => !p.own && p.f === 1).map((p) => p.a);
+
 const BANK = {
-  ready: VAULT.ready,
-  // how much room one takes on the screen, from its foot to the end of its pipe
+  ready: VAULT.ready, over: [OVER, OVER * MANY], ...AROUND,
+  // how much room one takes on the screen, from its foot to its top
   tower: {
-    own: { w: SIZE.own.w * 1.25, h: tallOf(SIZE.own), foot: 1, top: 0 }, other: { w: SIZE.other.w * 1.25, h: tallOf(SIZE.other), foot: 1, top: 0 }, high: { own: tall(SIZE.own), other: tall(SIZE.other) },
-    // yours of steel, a little turned; the others' of green and black enamel, their doors outward
-    draw(E, p, B, t, hot) { drawSafe(E, p, p.own ? SIZE.own : SIZE.other, scaleOf(E), p.own ? 0 : 1 + (p.i % 2), p.own ? Math.PI / 2 - 0.42 : p.a, hot, VAULT.pic, glow, LIGHT); },
-    hot(E, p, B, hot) { BANK.tower.draw(E, p, B, 0, hot); },
+    own: { w: FOOT.w, h: BANK_H, foot: 1, top: 0 }, other: { w: SIZE.other.w * 1.25, h: tallOf(SIZE.other), foot: 1, top: 0 }, high: { own: [BANK_H * FLAT, BANK_H * MANY * FLAT], other: tall(SIZE.other) },
+    // the others' safes are of green and black enamel, their doors outward
+    draw(E, p, B, t, lit) {
+      const k = scaleOf(E);
+      if (p.own) { drawBank(E, p, k, FRONT, lit, VAULT.pic); bankPorts(E, p, k, FRONT, tapsOf(E), false); } else drawSafe(E, p, SIZE.other, k, 1 + (p.i % 2), p.a, lit, VAULT.pic, glow, LIGHT);
+    },
+    light(E, p, B, lit) { mouthLight(E, p, SIZE.other, scaleOf(E), lit, glow, LIGHT); },
+  },
+  // the tubes hang above everything that stands: those from behind come before the bank's
+  // drum, those from this side after all else
+  more(E, p, z, q) {
+    const k = scaleOf(E);
+    if (p.own) q.push([2e-4, () => { bankDrum(E, p, k, FRONT, E.lit, LIGHT); bankPorts(E, p, k, FRONT, tapsOf(E), true); }]);
+    else q.push([p.f === 1 && z < 0 ? 1e-4 + z * 1e-6 : 1e6 + z, () => drawTube(E, p, k)]);
   },
   miner: {
     high: { own: 0.36, other: 0.27 },
@@ -118,7 +131,7 @@ const BANK = {
       if (!E.resting && h > 9) glow(c, gx, gy + h * 0.05, h * 0.42, LIGHT, 0.16);
       if (on > 0) {
         const e = on * on;
-        glow(c, gx, gy + h * 0.06, h * (0.62 + 0.4 * e), LIGHT, 0.75 * e); glow(c, gx, gy + h * 0.1, h * 0.3, '255,252,226', 0.9 * e);
+        glow(c, gx, gy + h * 0.06, h * (0.5 + 0.26 * e), LIGHT, 0.6 * e); glow(c, gx, gy + h * 0.1, h * 0.28, '255,252,226', 0.85 * e);
         c.save(); c.translate(f.x, f.y - h * 0.04); c.scale(1, E.cs.p); glow(c, 0, 0, h * 1.15, '255,236,170', 0.42 * e); c.restore();
       }
       c.globalCompositeOperation = 'source-over';
@@ -148,99 +161,76 @@ const BANK = {
     // it is polished: the light of the hall lies on it
     c.save(); c.translate(o.x, o.y); c.scale(1, p); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip(); const g = c.createRadialGradient(-R * 0.25, -R * 0.55, 0, -R * 0.25, -R * 0.55, R * 1.05); g.addColorStop(0, 'rgba(225,255,238,.20)'); g.addColorStop(0.5, 'rgba(225,255,238,.05)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R); c.restore();
   },
-  // a brass pipe along the floor: from your safe to the first circle's, from the wall above to the others'
-  way(E, p) {
-    const c = E.ctx, u = E.unit(), f = E.at(p.x, p.z, p.y), w = Math.max(1.1, 0.062 * u), s = (p.f === 1 ? 0.5 : E.floors[p.f - 2].R - 0.02) * u, t = (p.r - 0.32) * u;
-    if (t <= s || E.away(f.x - 1.2 * u, f.y - 1.2 * u, 2.4 * u, 2.4 * u)) return;
-    E.flat(0, 0, p.y, p.a, () => {
-      for (const [v, lw, dy] of [['rgba(0,0,0,.55)', w * 1.5, w * 0.55], ['#2a1c08', w * 1.25, 0], ['#a87a30', w * 0.92, 0], ['#f6dc9a', w * 0.26, -w * 0.18]]) { c.strokeStyle = v; c.lineWidth = lw; c.beginPath(); c.moveTo(s, dy); c.lineTo(t, dy); c.stroke(); }
-      if (u > 26) for (const q of [s + w * 0.9, (s + t) / 2, t - w * 0.9]) { c.fillStyle = '#2a1c08'; c.fillRect(q - w * 0.62, -w * 0.95, w * 1.24, w * 1.9); c.fillStyle = '#d9b266'; c.fillRect(q - w * 0.45, -w * 0.8, w * 0.9, w * 1.6); }
-    });
-  },
   // what lies on a floor under the pools ps: their rings, the light of a landing, the light that runs from a lamp to its safe
   under(E, ps, t, runs) {
-    const c = E.ctx, u = E.unit(), ring = footRing();
+    const c = E.ctx, u = E.unit();
     for (const p of ps) {
-      E.flat(p.x, p.z, p.y, 0, () => { const R = (p.own ? 0.62 : 0.4) * u * scaleOf(E), k = R / 88; c.drawImage(E.sized(ring, 240 * k * E.D), -120 * k, -120 * k, 240 * k, 240 * k); });
+      E.flat(p.x, p.z, p.y, 0, () => { const R = (p.own ? 0.8 : 0.4) * u * scaleOf(E), k = R / 88; c.drawImage(E.sized(footRing(p.own ? 4 : 1), 240 * k * E.D), -120 * k, -120 * k, 240 * k, 240 * k); });
     }
     c.globalCompositeOperation = 'lighter';
-    for (const p of ps) { const hot = E.resting ? 0 : E.clamp(1 - (t - p.hot) / 420, 0, 1); if (hot > 0) { const f = E.at(p.x, p.z, p.y); c.save(); c.translate(f.x, f.y); c.scale(1, E.cs.p); glow(c, 0, 0, 1.1 * u, LIGHT, 0.26 * hot); c.restore(); } }
     for (const r of runs) { const q = (t - r.t) / 190, p = E.pools[r.i]; if (q < 0 || q >= 1 || !ps.includes(p)) continue; const a = E.at(r.b.x, r.b.z, r.b.y), b = E.at(p.x, p.z, p.y); glow(c, a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q, 0.12 * u, LIGHT, 0.95); }
     c.globalCompositeOperation = 'source-over';
   },
-  // the capsule: a glass tube rises from the pipe of one safe and comes down on the other's
+  // the capsule in its tube
   strike: {
-    long: 1150, lands: 0.8,
-    draw(E, b, q, A, B) {
-      const c = E.ctx, u = E.clamp(E.unit(), 26, 170), from = A.top, to = B ? B.top : { x: from.x + Math.cos(b.a) * 0.7 * u, y: from.y - 1.7 * u }, d = Math.hypot(to.x - from.x, to.y - from.y), up = Math.min(from.y - 6, 0.42 * u + d * 0.42), w = 0.13 * u;
-      const f = curve([[from.x, from.y], [from.x, from.y - up], [to.x, to.y - (B ? up : 0)], [to.x, to.y]]), grown = E.ease(E.clamp(q / 0.2, 0, 1)), gone = q > 0.84 ? 1 - (q - 0.84) / 0.16 : 1, s = E.ease(E.clamp((q - 0.12) / 0.7, 0, 1));
-      if (d < 4) return;
-      c.save(); c.globalAlpha = gone; c.lineCap = 'butt'; c.lineJoin = 'round';
-      line(c, f, 0, grown, 40);
-      for (const [v, lw] of [['rgba(4,14,9,.42)', w * 1.32], ['rgba(196,255,224,.50)', w * 1.12], ['rgba(16,42,31,.80)', w * 0.86], ['rgba(170,255,210,.16)', w * 0.86]]) { c.strokeStyle = v; c.lineWidth = lw; c.stroke(); }
-      // the shine along the glass
-      c.beginPath(); for (let i = 0; i <= 40; i++) { const [x, y, a] = f((grown * i) / 40), o = -w * 0.24 * (Math.cos(a) >= 0 ? 1 : -1), X = x - Math.sin(a) * o, Y = y + Math.cos(a) * o; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); } c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = w * 0.12; c.stroke();
-      const collar = (at) => { const [x, y, a] = f(at); c.save(); c.translate(x, y); c.rotate(a); const g = c.createLinearGradient(0, -w * 0.8, 0, w * 0.8); g.addColorStop(0, '#6d4a18'); g.addColorStop(0.35, '#f6dc9a'); g.addColorStop(1, '#4a300c'); c.fillStyle = g; c.strokeStyle = '#1c1204'; c.lineWidth = Math.max(0.5, w * 0.06); c.beginPath(); c.rect(-w * 0.26, -w * 0.78, w * 0.52, w * 1.56); c.fill(); c.stroke(); c.restore(); };
-      collar(0.02); if (grown > 0.5) collar(0.5); if (grown > 0.99) collar(0.98);
-      if (s > 0 && s < 1) {
-        const l = 0.36 * u, h = 0.15 * u, [x, y, a] = f(s), im = VAULT.pic('cap');
-        c.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 5; i++) { const s0 = Math.max(0, s - 0.034 * (i + 1)), s1 = Math.max(0, s - 0.034 * i); if (s1 <= s0) break; line(c, f, s0, s1, 4); c.strokeStyle = `rgba(${LIGHT},${0.5 * (1 - i / 5)})`; c.lineWidth = w * (0.8 - i * 0.1); c.stroke(); }
-        glow(c, x, y, 0.3 * u, LIGHT, 0.55); c.globalCompositeOperation = 'source-over';
-        c.save(); c.translate(x, y); c.rotate(a);
-        if (im) c.drawImage(E.sized(im, h * 1.35 * E.D), -l / 2, -(l * im.naturalHeight) / im.naturalWidth / 2, l, (l * im.naturalHeight) / im.naturalWidth);
-        else { c.fillStyle = '#7fbf8e'; c.fillRect(-l * 0.36, -h * 0.4, l * 0.72, h * 0.8); c.fillStyle = '#e3b75f'; c.fillRect(-l / 2, -h / 2, l * 0.18, h); c.fillRect(l * 0.32, -h / 2, l * 0.18, h); }
-        c.restore();
-      }
-      c.restore();
-    },
+    lands: 0.9,
+    long: (E, p) => 520 + 560 * route(E, p, scaleOf(E)).long,
+    draw(E, b, q, p) { if (!E.quiet) drawCapsule(E, p, scaleOf(E), (1 - Math.cos(Math.PI * E.clamp(q / 0.9, 0, 1))) / 2, VAULT.pic('cap'), glow, LIGHT); },
   },
 };
 
 // ── Greenback ────────────────────────────────────────────────────────────────────────
-const NOTE = pictures({ tower: '/note/tower.webp', tower2: '/note/tower2.webp', lantern: '/note/lantern.webp', bill: '/cash-bill.png' });
-const INK = '18,58,43', RED = '165,52,31', PAPER = '#e9f0de';
+const NOTE = pictures({ lantern: '/note/lantern.webp', glyph: '/cash-glyph.png' });
+const INK = '18,58,43', DEEP = '#154a36', PAPER = '#eef4e5';
 
 // lathe-work on a canvas: k waves of n petals between the radii r0 and r1
 const lathe = (c, r0, r1, n, k, harm = 0) => {
   const m = Math.max(120, n * 12);
   for (let j = 0; j < k; j++) { c.beginPath(); for (let i = 0; i <= m; i++) { const t = (i / m) * TAU, p = (TAU * j) / k, w = (Math.cos(n * t + p) + harm * Math.cos(2 * n * t + 2 * p)) / (1 + harm), r = (r0 + r1) / 2 + ((r1 - r0) / 2) * w; if (i) c.lineTo(r * Math.cos(t), r * Math.sin(t)); else c.moveTo(r, 0); } c.stroke(); }
 };
-// the great seal the towers stand on, from straight above
+// the great seal they all stand on, from straight above: a note's green, its lathe-work in white
 const seal = once(() => {
   const S = 1280, R = S / 2 - 3, cv = canvasOf(S, S), c = cv.getContext('2d'); c.translate(S / 2, S / 2);
-  c.fillStyle = PAPER; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
-  c.fillStyle = `rgb(${INK})`; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.arc(0, 0, R * 0.872, 0, TAU, true); c.fill();
-  c.strokeStyle = 'rgba(226,235,216,.92)'; c.lineWidth = 2.1; lathe(c, R * 0.884, R * 0.985, 72, 5);
-  const ink = (a, w) => { c.strokeStyle = `rgba(${INK},${a})`; c.lineWidth = w; };
-  ink(1, 3); for (const q of [0.862, 0.852, 0.335, 0.322]) { c.beginPath(); c.arc(0, 0, R * q, 0, TAU); c.stroke(); }
-  ink(0.44, 1.35); lathe(c, R * 0.63, R * 0.845, 36, 9); ink(0.33, 1.25); lathe(c, R * 0.34, R * 0.66, 24, 11, 0.25); ink(0.5, 1.3); lathe(c, R * 0.06, R * 0.31, 14, 10);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, '#1d6148'); g.addColorStop(1, DEEP); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+  c.fillStyle = PAPER; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.arc(0, 0, R * 0.93, 0, TAU, true); c.fill(); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 2; lathe(c, R * 0.942, R * 0.99, 90, 4); c.lineWidth = 5; c.beginPath(); c.arc(0, 0, R * 0.997, 0, TAU); c.stroke();
+  const pale = (a, w) => { c.strokeStyle = `rgba(226,240,220,${a})`; c.lineWidth = w; };
+  pale(0.85, 3); for (const q of [0.912, 0.36, 0.345]) { c.beginPath(); c.arc(0, 0, R * q, 0, TAU); c.stroke(); }
+  pale(0.34, 1.5); lathe(c, R * 0.66, R * 0.895, 36, 8); pale(0.2, 1.3); lathe(c, R * 0.37, R * 0.68, 24, 9, 0.25); pale(0.42, 1.4); lathe(c, R * 0.05, R * 0.335, 14, 9);
   return cv;
 });
-const inkDot = once(() => { const cv = canvasOf(20, 20), c = cv.getContext('2d'); c.fillStyle = `rgb(${INK})`; c.beginPath(); c.arc(10, 10, 6.4, 0, TAU); c.fill(); c.strokeStyle = PAPER; c.lineWidth = 2; c.stroke(); return cv; });
+const inkDot = once(() => { const cv = canvasOf(20, 20), c = cv.getContext('2d'); c.fillStyle = PAPER; c.beginPath(); c.arc(10, 10, 6.6, 0, TAU); c.fill(); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 2.4; c.stroke(); return cv; });
 // rays of ink round something that lights up, as an engraver draws light
 const rays = (c, x, y, r0, r1, n, rgb, a, turn = 0, w = 1) => { c.strokeStyle = `rgba(${rgb},${a})`; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); for (let i = 0; i < n; i++) { const t = turn + (i * TAU) / n, k = i % 2 ? 0.72 : 1; c.moveTo(x + Math.cos(t) * r0, y + Math.sin(t) * r0); c.lineTo(x + Math.cos(t) * (r0 + (r1 - r0) * k), y + Math.sin(t) * (r0 + (r1 - r0) * k)); } c.stroke(); };
-const derrick = (c, B) => { c.strokeStyle = `rgb(${INK})`; c.lineWidth = Math.max(1, B.w * 0.03); const x = B.foot.x, y = B.foot.y, t = B.y + B.h * 0.2, w = B.w * 0.36; c.beginPath(); for (const s of [-1, 1]) { c.moveTo(x + s * w, y); c.lineTo(x + s * w * 0.3, t); } for (let i = 0; i < 4; i++) { const q = i / 4, a = w * (1 - 0.7 * q), b = w * (1 - 0.7 * (q + 0.25)), y0 = y + (t - y) * q, y1 = y + (t - y) * (q + 0.25); c.moveTo(x - a, y0); c.lineTo(x + b, y1); c.moveTo(x + a, y0); c.lineTo(x - b, y1); } c.stroke(); c.beginPath(); c.arc(x, t, B.w * 0.18, 0, TAU); c.fillStyle = PAPER; c.fill(); c.stroke(); };
+// a bay of the bank's lower floors, 220 x 420: a half column, a tall round-headed window; k: how deep in shade
+const bay = onceFor((k) => {
+  const w = 220, h = 420, cv = canvasOf(w, h), c = cv.getContext('2d'), ink = `rgb(${INK})`; c.fillStyle = PAPER; c.fillRect(0, 0, w, h); c.strokeStyle = ink; c.lineWidth = 1.4; c.globalAlpha = 0.5; c.beginPath(); for (let y = 30; y < h; y += 26) { c.moveTo(0, y); c.lineTo(w, y); } c.stroke(); c.globalAlpha = 1;
+  // the window
+  const x = 140, r = 44, y0 = 104, y1 = 362, arch = (q) => { c.beginPath(); c.moveTo(x - r - q, y1 + (q ? 0 : 0)); c.lineTo(x - r - q, y0); c.arc(x, y0, r + q, Math.PI, 0); c.lineTo(x + r + q, y1); c.closePath(); };
+  arch(15); c.fillStyle = PAPER; c.fill(); c.lineWidth = 3; c.stroke(); arch(8); c.lineWidth = 1.4; c.stroke(); for (let i = 1; i < 8; i++) { const a = Math.PI + (i * Math.PI) / 8; c.beginPath(); c.moveTo(x + Math.cos(a) * (r + 8), y0 + Math.sin(a) * (r + 8)); c.lineTo(x + Math.cos(a) * (r + 15), y0 + Math.sin(a) * (r + 15)); c.stroke(); }
+  arch(0); c.fillStyle = DEEP; c.fill(); c.lineWidth = 3; c.stroke(); c.save(); c.clip(); c.strokeStyle = 'rgba(238,244,229,.34)'; c.lineWidth = 1.4; c.beginPath(); for (let y = 54; y < y1; y += 6) { c.moveTo(x - r, y); c.lineTo(x + r, y); } c.stroke(); c.strokeStyle = PAPER; c.lineWidth = 4.4; c.beginPath(); c.moveTo(x, y0 - r); c.lineTo(x, y1); for (let y = y0; y < y1; y += 64) { c.moveTo(x - r, y); c.lineTo(x + r, y); } c.stroke(); c.restore();
+  c.fillStyle = PAPER; c.strokeStyle = ink; c.lineWidth = 3; c.fillRect(x - 66, y1, 132, 14); c.strokeRect(x - 66, y1, 132, 14);
+  // the column before the wall
+  const X = 30, W = 40; c.fillStyle = PAPER; c.fillRect(X - 27, 0, 54, h); c.strokeRect(X - W / 2, 26, W, h - 50); c.lineWidth = 1.5; c.beginPath(); for (const q of [-0.28, -0.06, 0.14, 0.27, 0.36, 0.43]) { c.moveTo(X + W * q, 28); c.lineTo(X + W * q, h - 26); } c.stroke(); c.lineWidth = 3; for (const [a, b, q] of [[27, 2, 11], [24, 13, 13], [24, h - 27, 11], [27, h - 15, 13]]) { c.fillStyle = PAPER; c.fillRect(X - a, b, 2 * a, q); c.strokeRect(X - a, b, 2 * a, q); }
+  if (k) { c.strokeStyle = `rgba(${INK},.72)`; c.lineWidth = 1.7; c.beginPath(); for (let y = 3; y < h; y += [0, 15, 9.5, 6][k]) { c.moveTo(0, y); c.lineTo(w, y); } c.stroke(); }
+  return cv;
+});
+const GOLD = '255,224,138', highOf = (p) => layersOf(p.n) * STACK.h;
 
-const MINE = {
-  ready: NOTE.ready,
+const HOUSE = {
+  ready: () => NOTE.ready() + useGlyph(NOTE.pic('glyph')), over: [1.52, 1.52 * MANY], ...AROUND,
   tower: {
-    own: { w: 620, h: 734, foot: 0.846, top: 0.135 }, other: { w: 480, h: 595, foot: 0.838, top: 0.15 }, high: { own: [1.62, 1.42], other: [1.06, 0.96] },
-    draw(E, p, B, t, hot) {
-      const c = E.ctx, im = NOTE.pic(p.own ? 'tower' : 'tower2');
-      if (hot > 0) MINE.tower.hot(E, p, B, hot);
-      if (im) c.drawImage(E.sized(im, B.h * E.D), B.x, B.y, B.w, B.h); else derrick(c, B);
-    },
-    hot(E, p, B, hot) { const u = E.unit(); rays(E.ctx, B.top.x, B.top.y, B.w * 0.3, B.w * (0.44 + 0.34 * (1 - hot)), 28, RED, 0.85 * hot, p.i, Math.max(0.8, u * 0.013)); },
+    own: { w: FOOT.w, h: HOUSE_H, foot: 1, top: 0 }, other: { w: STACK.w * 1.2, h: STACK.h * 5, foot: 1, top: 0 }, high: { own: [HOUSE_H * FLAT, HOUSE_H * MANY * FLAT], other: [STACK.h * 5 * FLAT, STACK.h * 5 * MANY * FLAT] },
+    draw(E, p, B, t, lit) { const k = scaleOf(E), g = useGlyph(NOTE.pic('glyph')); if (p.own) drawHouse(E, p, k, FRONT, lit); else drawStack(E, p, k, p.a + Math.PI / 2 + (p.i % 3 - 1) * 0.25, layersOf(p.n), g); },
+    light() {},
   },
   miner: {
-    high: { own: 0.36, other: 0.28 },
+    high: { own: 0.36, other: 0.29 },
     draw(E, p, b, t, on) {
       const c = E.ctx, u = E.unit(), f = E.at(b.x, b.z, b.y), h = b.h * u * E.near(f.z) * (0.4 + 0.6 * E.cs.up), im = NOTE.pic('lantern'), w = im ? (h * im.naturalWidth) / im.naturalHeight : h * 0.6, gx = f.x, gy = f.y - h * 0.4;
       if (E.away(gx - h, gy - h, 2 * h, 2.4 * h)) return;
-      if (on > 0) { const e = on; c.globalAlpha = e; c.fillStyle = 'rgba(255,214,120,.75)'; c.beginPath(); c.arc(gx, gy, Math.max(2.4, h * 0.42), 0, TAU); c.fill(); c.globalAlpha = 1; rays(c, gx, gy, Math.max(3, h * 0.48), Math.max(5.5, h * (0.72 + 0.3 * (1 - on))), 18, RED, 0.9 * e, 0, Math.max(0.7, h * 0.03)); }
-      if (im && h > 7) c.drawImage(E.sized(im, h * E.D), f.x - w / 2, f.y - h * 0.97, w, h);
-      else { const q = Math.max(1.3, h * 0.3); c.drawImage(inkDot(), gx - q, gy - q, 2 * q, 2 * q); if (on > 0) { c.fillStyle = `rgba(${RED},${on})`; c.beginPath(); c.arc(gx, gy, q * 0.8, 0, TAU); c.fill(); } }
+      if (on > 0) rays(c, gx, gy, Math.max(3, h * 0.44), Math.max(5.5, h * (0.66 + 0.24 * (1 - on))), 16, GOLD, 0.95 * on, 0, Math.max(0.8, h * 0.034));
+      if (im && h > 7) { c.drawImage(E.sized(im, h * E.D), f.x - w / 2, f.y - h * 0.97, w, h); if (on > 0) { c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(255,205,92,${0.9 * on})`; c.beginPath(); c.ellipse(f.x, f.y - h * 0.40, h * 0.105, h * 0.13, 0, 0, TAU); c.fill(); c.restore(); } }
+      else { const q = Math.max(1.4, h * 0.3); c.drawImage(inkDot(), gx - q, gy - q, 2 * q, 2 * q); if (on > 0) { c.fillStyle = `rgba(${GOLD},${on})`; c.beginPath(); c.arc(gx, gy, q * 0.8, 0, TAU); c.fill(); } }
     },
   },
   floor(E, F, last) {
@@ -248,54 +238,47 @@ const MINE = {
     if (E.away(o.x - R * 1.2, o.y - R * 1.2 * p, R * 2.4, R * 2.4 * p + T * 2)) return;
     // its shadow, in strokes
     if (last) { c.strokeStyle = `rgba(${INK},.5)`; c.lineWidth = Math.max(0.6, u * 0.008); c.beginPath(); for (let i = 0; i < 9; i++) { const y = o.y + T + R * p * (0.72 + i * 0.045), q = 1 - ((y - o.y - T) / (R * p * 1.12)) ** 2; if (q <= 0) continue; const w = R * Math.sqrt(q) * 1.04; c.moveTo(o.x - w, y); c.lineTo(o.x + w, y); } c.stroke(); }
-    // its rim, milled like a coin's: strokes that crowd towards the sides are its shade
     const path = (y0, y1) => { c.beginPath(); c.ellipse(o.x, o.y + y1, r, r * p, 0, 0, Math.PI); c.lineTo(o.x - r, o.y + y0); c.ellipse(o.x, o.y + y0, r, r * p, 0, Math.PI, 0, true); c.closePath(); };
-    path(0, T); c.fillStyle = PAPER; c.fill();
-    const m = Math.min(260, Math.max(60, Math.round((R * TAU) / (last ? 4.2 : 5.4)))), e = last ? 0 : Math.min(T * 0.1, 0.09 * u); c.strokeStyle = `rgba(${INK},.86)`; c.lineWidth = Math.max(0.6, u * 0.011); c.beginPath();
-    for (let k = 0; k < m; k++) { const a = E.yaw + (k * TAU) / m, z = Math.sin(a); if (z < 0.02) continue; const x = o.x + Math.cos(a) * r, y = o.y + z * r * p; c.moveTo(x, y + e * 1.7); c.lineTo(x, y + T - e * 1.7); } c.stroke();
-    c.lineWidth = Math.max(0.9, u * 0.016); c.strokeStyle = `rgb(${INK})`; for (const y of last ? [T] : [e, e * 1.7, T - e * 1.7, T - e, T]) { c.beginPath(); c.ellipse(o.x, o.y + y, r, r * p, 0, 0, Math.PI); c.stroke(); }
-    c.beginPath(); c.moveTo(o.x - r, o.y); c.lineTo(o.x - r, o.y + T); c.moveTo(o.x + r, o.y); c.lineTo(o.x + r, o.y + T); c.stroke();
+    path(0, T); c.fillStyle = PAPER; c.fill(); c.strokeStyle = `rgb(${INK})`;
+    if (last) {
+      // its rim, milled like a coin's: strokes that crowd towards the sides are its shade
+      const m = Math.min(260, Math.max(60, Math.round((R * TAU) / 4.2))); c.lineWidth = Math.max(0.6, u * 0.012); c.beginPath(); for (let k = 0; k < m; k++) { const a = E.yaw + (k * TAU) / m, z = Math.sin(a); if (z < 0.02) continue; const x = o.x + Math.cos(a) * r, y = o.y + z * r * p; c.moveTo(x, y); c.lineTo(x, y + T); } c.stroke();
+    } else {
+      // the floors of the bank below: a rotunda of columns and tall windows, under a cornice
+      const e = Math.min(T * 0.12, 0.12 * u), h0 = e * 1.5, h1 = T - e * 0.8, m = Math.max(10, Math.round((F.R * TAU * u) / ((h1 - h0) * (220 / 420))));
+      for (let k = 0; k < m; k++) {
+        const a = E.yaw + ((k + 0.5) * TAU) / m, z = Math.sin(a), w = (TAU / m) * r * z; if (z < 0.05 || w < 0.8) continue;
+        const x = o.x + Math.cos(a) * r, y = o.y + z * r * p; if (E.away(x - w, y, 2 * w, T)) continue;
+        c.drawImage(E.sized(bay(w > 5 ? Math.min(3, Math.floor((1 - z) * 4.2)) : 0), (h1 - h0) * E.D), x - w * 0.505, y + h0, w * 1.01, h1 - h0);
+      }
+      c.lineWidth = Math.max(0.8, u * 0.014); for (const y of [e * 0.6, h0, h1, T]) { c.beginPath(); c.ellipse(o.x, o.y + y, r, r * p, 0, 0, Math.PI); c.stroke(); }
+    }
+    c.lineWidth = Math.max(0.9, u * 0.016); c.beginPath(); c.ellipse(o.x, o.y + T, r, r * p, 0, 0, Math.PI); c.stroke(); c.beginPath(); c.moveTo(o.x - r, o.y); c.lineTo(o.x - r, o.y + T); c.moveTo(o.x + r, o.y); c.lineTo(o.x + r, o.y + T); c.stroke();
     E.flat(0, 0, F.y, 0, () => { c.drawImage(E.sized(seal(), R * 2 * E.D), -R, -R, 2 * R, 2 * R); });
   },
-  // rails: from your mine to the first circle's, from the wall above to the others'
-  way(E, p) {
-    const c = E.ctx, u = E.unit(), f = E.at(p.x, p.z, p.y), g = 0.05 * u, s = (p.f === 1 ? 0.44 : E.floors[p.f - 2].R - 0.02) * u, t = (p.r - 0.3) * u;
-    if (t <= s || E.away(f.x - 1.2 * u, f.y - 1.2 * u, 2.4 * u, 2.4 * u)) return;
-    E.flat(0, 0, p.y, p.a, () => {
-      c.fillStyle = PAPER; c.fillRect(s, -g * 1.75, t - s, g * 3.5);
-      c.strokeStyle = `rgba(${INK},.92)`; c.lineCap = 'butt';
-      if (u > 16) { c.lineWidth = Math.max(0.8, 0.026 * u); c.beginPath(); for (let x = s + g * 0.6; x < t; x += 0.085 * u) { c.moveTo(x, -g * 1.6); c.lineTo(x, g * 1.6); } c.stroke(); }
-      for (const [v, w] of [[PAPER, 0.034 * u], [`rgb(${INK})`, 0.018 * u]]) { c.strokeStyle = v; c.lineWidth = Math.max(0.6, w); c.beginPath(); for (const y of [-g, g]) { c.moveTo(s, y); c.lineTo(t, y); } c.stroke(); }
-    });
-  },
   under(E, ps, t, runs) {
-    const c = E.ctx, u = E.unit();
-    for (const p of ps) E.flat(p.x, p.z, p.y, 0, () => {
-      const R = (p.own ? 0.52 : 0.38) * u; c.fillStyle = PAPER; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); c.strokeStyle = `rgb(${INK})`; c.lineWidth = Math.max(0.8, 0.02 * u); c.stroke(); c.lineWidth = Math.max(0.5, 0.009 * u); c.beginPath(); c.arc(0, 0, R * 0.9, 0, TAU); c.stroke();
-      if (u > 22) { c.strokeStyle = `rgba(${INK},.55)`; c.beginPath(); const n = p.own ? 60 : 44; for (let i = 0; i < n; i++) { const a = (i * TAU) / n; c.moveTo(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9); c.lineTo(Math.cos(a) * R, Math.sin(a) * R); } c.stroke(); }
-    });
-    for (const r of runs) { const q = (t - r.t) / 190, p = E.pools[r.i]; if (q < 0 || q >= 1 || !ps.includes(p)) continue; const a = E.at(r.b.x, r.b.z, r.b.y), b = E.at(p.x, p.z, p.y); c.fillStyle = `rgb(${RED})`; c.beginPath(); c.arc(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q, Math.max(1.6, 0.034 * u), 0, TAU); c.fill(); }
+    const c = E.ctx, u = E.unit(), k = scaleOf(E);
+    // a shadow, so that they stand on it
+    for (const p of ps) E.flat(p.x, p.z, p.y, 0, () => { const R = (p.own ? 0.8 : 0.44) * u * k, g = c.createRadialGradient(0, 0, R * 0.5, 0, 0, R); g.addColorStop(0, 'rgba(4,26,17,.75)'); g.addColorStop(1, 'rgba(4,26,17,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); });
+    for (const r of runs) { const q = (t - r.t) / 190, p = E.pools[r.i]; if (q < 0 || q >= 1 || !ps.includes(p)) continue; const a = E.at(r.b.x, r.b.z, r.b.y), b = E.at(p.x, p.z, p.y); c.fillStyle = `rgb(${GOLD})`; c.beginPath(); c.arc(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q, Math.max(1.6, 0.03 * u), 0, TAU); c.fill(); }
   },
-  // a banknote flies from one mine to another, with a dotted line behind it
+  // a note flies from a stack into the bank
   strike: {
-    long: 1350, lands: 0.92,
-    draw(E, b, q, A, B, t) {
-      const c = E.ctx, u = E.clamp(E.unit(), 28, 170), from = A.top, to = B ? B.top : { x: from.x + Math.cos(b.a) * 1.1 * u, y: from.y - 1.4 * u }, d = Math.hypot(to.x - from.x, to.y - from.y), up = Math.min(from.y, 0.3 * u + d * 0.34), f = curve([[from.x, from.y], [from.x + (to.x - from.x) * 0.2, from.y - up], [to.x - (to.x - from.x) * 0.2, to.y - (B ? up : 0)], [to.x, to.y]]);
-      const s = E.ease(E.clamp(q / 0.92, 0, 1)), fade = q > 0.92 ? 1 - (q - 0.92) / 0.08 : 1, n = Math.max(6, Math.round(d / (0.1 * u)));
-      if (d < 4) return;
-      c.fillStyle = `rgba(${INK},${0.75 * fade})`; for (let i = 1; i <= n * s; i++) { const [x, y] = f(i / n); c.beginPath(); c.arc(x, y, Math.max(0.7, 0.012 * u), 0, TAU); c.fill(); }
-      if (s >= 1 && B) return;
-      // it turns over as it goes
-      const [x, y, a] = f(s), im = NOTE.pic('bill'), w = 0.52 * u, h = w * 0.5, flip = Math.cos(s * 9 + b.seed), lean = Math.sin(s * 7 + b.seed) * 0.34, k = 0.35 + 0.65 * Math.abs(flip);
-      c.save(); c.globalAlpha = B ? 1 : 1 - E.clamp((s - 0.7) / 0.3, 0, 1); c.translate(x, y); c.rotate((Math.cos(a) < 0 ? a + Math.PI : a) * 0.5 + lean); c.transform(1, 0, 0.18 * flip, k, 0, 0);
-      if (im) { c.fillStyle = PAPER; c.fillRect(-w * 0.49, -h * 0.47, w * 0.98, h * 0.94); c.drawImage(E.sized(im, h * E.D), -w / 2, -h / 2, w, h); }
-      else { c.fillStyle = '#7fbf8e'; c.fillRect(-w / 2, -h / 2, w, h); }
-      c.strokeStyle = `rgb(${INK})`; c.lineWidth = Math.max(0.7, 0.012 * u); c.strokeRect(-w / 2, -h / 2, w, h); c.restore();
+    lands: 0.9,
+    long: (E, p) => 1150 + 240 * p.r,
+    draw(E, b, q, p) {
+      if (E.quiet) return;
+      const c = E.ctx, u = E.clamp(E.unit() * scaleOf(E), 26, 190), a = E.at(p.x, p.z, p.y + highOf(p) * scaleOf(E)), z = E.at(0, 0, E.floors[0].y + HOUSE_H * scaleOf(E)), s = (1 - Math.cos(Math.PI * E.clamp(q / 0.92, 0, 1))) / 2, up = 0.55 * u + Math.hypot(z.x - a.x, z.y - a.y) * 0.2;
+      // up from the stack, over, and down into the lantern on the dome
+      const X = (v) => { const r = 1 - v; return r * r * r * a.x + 3 * r * r * v * (a.x + (z.x - a.x) * 0.1) + 3 * r * v * v * (z.x - (z.x - a.x) * 0.12) + v * v * v * z.x; }, Y = (v) => { const r = 1 - v; return r * r * r * a.y + 3 * r * r * v * (a.y - up) + 3 * r * v * v * (z.y - up) + v * v * v * z.y; };
+      if (s >= 1) return;
+      const small = 1 - 0.75 * E.clamp((s - 0.86) / 0.14, 0, 1), w = 0.46 * u * small, show = E.clamp(s / 0.04, 0, 1);
+      c.save(); c.globalAlpha = show; drawNote(E, X(s), Y(s), w, 0.42 * Math.sin(s * 8 + b.seed) + 0.1, s * 8.5 + b.seed, useGlyph(NOTE.pic('glyph'))); c.restore();
     },
   },
 };
 
 export const createBankDeck = (canvas) => createDeck(canvas, BANK);
-export const createMineDeck = (canvas) => createDeck(canvas, MINE);
+export const createHouseDeck = (canvas) => createDeck(canvas, HOUSE);
 export const whenBankPainted = VAULT.wait;
-export const whenMinePainted = NOTE.wait;
+export const whenHousePainted = NOTE.wait;

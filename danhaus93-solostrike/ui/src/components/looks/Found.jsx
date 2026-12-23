@@ -7,12 +7,12 @@ import { isNote, isVault } from './look.js';
 const N = '/note/', V = '/vault/', INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
 
 const lastPart = (s) => { const t = String(s || '').replace(/ \(SV2\)$/, ''); return t.slice(t.lastIndexOf('.') + 1); };
-export function NoteBill({ block, at, style }) {
+export function NoteBill({ block, at, style, blank = false }) {
   const h = block && block.height != null ? Number(block.height) : 0, sum = block && (Number(block.reward) > 1e5 ? Number(block.reward) / 1e8 : Number(block.reward)) || 3.125, who = lastPart(block && (block.finder || block.worker)) || 'solo';
-  const d = new Date(at || (block && (block.ts || (block.foundAt || block.time || 0) * 1000)) || Date.now()), serial = `LS ${String(h).padStart(6, '0').replace(/(\d{3})(\d+)/, '$1 $2')} A`;
+  const d = new Date(at || (block && (block.ts || (block.foundAt || block.time || 0) * 1000)) || Date.now()), serial = blank ? 'LS 000 000 A' : `LS ${String(h).padStart(6, '0').replace(/(\d{3})(\d+)/, '$1 $2')} A`;
   const pay = sum.toFixed(3), T = { textAnchor: 'middle', fill: INK };
   return (
-    <div className="nb-bill" style={style} role="img" aria-label={`Block ${fmtNum(h)}, ${pay} BCH, ${who}`}>
+    <div className={`nb-bill${blank ? ' blank' : ''}`} style={style} role="img" aria-label={blank ? 'A blank note' : `Block ${fmtNum(h)}, ${pay} BCH, ${who}`}>
       <svg viewBox="0 -7 640 276" width="100%" style={{ display: 'block' }}>
         <image href={`${N}wash.svg`} x="175" y="-14" width="290" height="290" opacity=".9"/>
         <image href={`${N}wash.svg`} x="-90" y="-10" width="290" height="290" opacity=".55"/><image href={`${N}wash.svg`} x="440" y="-10" width="290" height="290" opacity=".55"/>
@@ -29,18 +29,20 @@ export function NoteBill({ block, at, style }) {
         <image href={`${N}seal.svg`} x="444" y="44" width="146" height="146" style={{ filter: 'sepia(1) saturate(6) hue-rotate(-32deg) brightness(.86)' }}/>
         {Array.from({ length: 40 }, (_, i) => { const t = i / 40 * 6.2832; return <circle key={i} cx={517 + 46.5 * Math.cos(t)} cy={117 + 46.5 * Math.sin(t)} r="3.5" fill={RED}/>; })}<circle cx="517" cy="117" r="46.5" fill={RED}/>
         <circle cx="517" cy="117" r="42" fill="#e6eedd" stroke={RED} strokeWidth="1.6"/><image href={`${N}picks.webp`} x="477" y="82" width="80" height="70.3"/>
-        <text {...T} x="320" y="247" fontFamily="Abril Fatface" fontSize="25" letterSpacing="1.4">BLOCK {fmtNum(h)}</text>
+        <text {...T} x="320" y="247" fontFamily="Abril Fatface" fontSize="25" letterSpacing="1.4">{blank ? 'BLOCK ______' : `BLOCK ${fmtNum(h)}`}</text>
         <path d="M40 226H186M440 211H604" stroke={INK} strokeWidth="1"/>
-        <text x="113" y="220.5" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="19" fill={INK}>{who.slice(0, 14)}</text><text {...T} x="113" y="237" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">FOUND BY</text>
-        <text x="522" y="206" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="17" fill={INK}>{d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}</text><text {...T} x="522" y="222" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">SERIES OF {d.getFullYear()}</text>
+        <text x="113" y="220.5" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="19" fill={INK}>{blank ? '' : who.slice(0, 14)}</text><text {...T} x="113" y="237" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">FOUND BY</text>
+        <text x="522" y="206" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="17" fill={INK}>{blank ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}</text><text {...T} x="522" y="222" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">SERIES OF {d.getFullYear()}</text>
+        {blank && <text x="320" y="152" textAnchor="middle" fontFamily="Abril Fatface" fontSize="74" letterSpacing="11" fill="none" stroke={RED} strokeWidth="2.4" transform="rotate(-9 320 131)">SPECIMEN</text>}
       </svg>
     </div>
   );
 }
-export function LookTrophy({ r, main, i = 0 }) {
+// r: the block; none: what waits for your first one, a note without its numbers, or a shut box
+export function LookTrophy({ r, main = true, i = 0 }) {
   const b = r && r.block;
-  if (isNote()) return <div data-trophy={main ? 'main' : ''} style={{ position: 'absolute', left: '50%', top: '50%', width: 'min(94cqw, 212cqh)', transform: `translate(-50%, -50%) rotate(${main ? -2 : i % 2 ? 5 : -7}deg)`, zIndex: 3 - i }}><NoteBill block={b} at={r && r.ts}/></div>;
-  return <Box k="drawer" main={main} lit/>;
+  if (isNote()) return <div data-trophy={b ? (main ? 'main' : '') : undefined} style={{ position: 'absolute', left: '50%', top: b ? '50%' : 'calc(50% - 21px)', width: b ? 'min(94cqw, 208cqh)' : 'min(92cqw, calc(208cqh - 100px))', transform: `translate(-50%, -50%) rotate(${main ? -2 : i % 2 ? 5 : -7}deg)`, zIndex: 3 - i }}><NoteBill block={b} at={r && r.ts} blank={!b}/></div>;
+  return b ? <Box k="drawer" main={main} lit/> : <Box k="box" main/>;
 }
 // The Vault's: a deposit box, its drawer full of cash, or shut until the first block. It
 // stands on the case's steel shelf (--shelf in looks.css)

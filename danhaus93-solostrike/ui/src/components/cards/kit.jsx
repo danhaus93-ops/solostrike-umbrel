@@ -6,6 +6,8 @@ import { IS_CASH } from '../../coin.js';
 import { card } from './shell.js';
 import { calm, isSteam } from '../steam/calm.js';
 import Gauge from '../steam/Gauge.jsx';
+import LookGauge from '../looks/Gauge.jsx';
+import { isNote, isVault } from '../looks/look.js';
 import { ltr } from './num.js';
 import { useOnScreen } from './box.js';
 export { useBox } from './box.js';
@@ -80,9 +82,10 @@ export function Dial({ v = 0, zero = 0, marks = [], tone = 'var(--amber)', big =
     </svg>
   );
 }
-// the painted gauge in the Steampunk theme, the dial in every other
+// the painted gauge in the Steampunk theme, LoneStrike Cash's looks' own, the dial in every other
 export function AnyGauge({ v, zero = 0, tone, marks: M, warm = null, good = null, big: B, small, label, size }) {
   const big = ltr(B), marks = M.map(([m, t]) => [m, ltr(t)]);
+  if (isNote() || isVault()) return <LookGauge v={v} zero={zero} tone={tone} marks={marks} big={big} small={small} label={label} size={size}/>;
   return isSteam()
     ? <Gauge cash={IS_CASH} v={v} marks={marks} warm={warm} good={good} big={big} small={small} label={label} size={size}/>
     : <Dial v={v} zero={zero} tone={tone} marks={marks} big={big} small={small} label={label} size={size}/>;

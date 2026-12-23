@@ -77,7 +77,7 @@ export function Trophy({ main, hot, r, i }) {
 // the case itself: Gavin's cabinet in the Steampunk theme, a glass one in the theme's colours in every other
 export function Case({ lit, n, plate, children }) {
   const [ref, W, H] = useBox(), steam = isSteam();
-  if (!steam) return <div className={`lc-case lc-fill${lit ? ' lit' : ''}`} style={{ minHeight: 104 }} data-case={n}><div className="lc-slot">{children}</div><div className="lc-plate"><b>{plate[0]}</b><span className="lc-cut" style={{ maxWidth: '100%' }}>{plate[1]}</span></div></div>;
+  if (!steam) return <div className={`lc-case lc-fill${lit ? ' lit' : ''}`} style={{ minHeight: 104 }} data-case={n}><div className="lc-slot">{children}</div>{!(lit && isNote()) && <div className="lc-plate"><b>{plate[0]}</b><span className="lc-cut" style={{ maxWidth: '100%' }}>{plate[1]}</span></div>}</div>;
   const k = Math.max(0.26, Math.min(0.5, W / 760, H / 640)), h = Math.max(27, 167 * k * 0.62);
   return (
     <div ref={ref} className="lc-fill" style={{ minHeight: 104 }} data-case={n}>
@@ -85,4 +85,4 @@ export function Case({ lit, n, plate, children }) {
     </div>
   );
 }
-export const Ghost = () => <div className="lc-ghost"><img src={GLYPH} alt="" draggable={false}/></div>;
+export const Ghost = () => (isNote() || isVault() ? <LookTrophy/> : <div className="lc-ghost"><img src={GLYPH} alt="" draggable={false}/></div>);

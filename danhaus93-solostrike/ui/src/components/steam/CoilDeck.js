@@ -116,16 +116,17 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 // Where n pools stand: yours in the middle of the top floor with the first eight around
 // it, then a floor lower and wider for the next fifteen, twenty-two, twenty-nine...
 // floors: how many; x, z, r in coil spacings; f: which floor, 1 the top one
-export function places(n) {
+// hub: another look's middle one (its radius for the first circle, how wide it and the others are)
+export function places(n, hub = null) {
   const out = n > 0 ? [{ x: 0, z: 0, r: 0, a: 0, f: 1, own: true }] : [], radii = [];
   let left = n - 1, f = 0, r = 0;
   while (left > 0) {
     f++;
     const m = Math.min(left, 8 + 7 * (f - 1));
-    r += f === 1 ? 1 + Math.max(0, m - 5) * 0.09 : 1.02;
+    r += f === 1 ? (hub ? hub.first : 1) + Math.max(0, m - 5) * 0.09 : 1.02;
     radii.push(r);
     // the first circle opens where the fewest coils hide behind another
-    const a0 = f === 1 ? openest(m, r) : (f * 0.7) % ((Math.PI * 2) / m);
+    const a0 = f === 1 ? (hub ? clearest(m, r, hub) : openest(m, r)) : (f * 0.7) % ((Math.PI * 2) / m);
     for (let i = 0; i < m; i++) { const a = a0 + (i * Math.PI * 2) / m; out.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, r, a, f, own: false }); }
     left -= m;
   }
@@ -143,6 +144,19 @@ function openest(m, r) {
   return best;
 }
 
+// round a hub: where the fewest stand before its door, or out of sight behind it
+function clearest(m, r, { half, door, side }) {
+  let best = 0, least = Infinity;
+  for (let k = 0; k < 72; k++) {
+    const a0 = (k / 72) * ((Math.PI * 2) / m), P = []; let bad = 0;
+    for (let i = 0; i < m; i++) { const a = a0 + (i * Math.PI * 2) / m; P.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    for (const [x, z] of P) bad += z > 0 ? Math.max(0, door + side - Math.abs(x)) * 2.4 + Math.max(0, half + side - Math.abs(x)) * 0.25 : Math.max(0, half + side - Math.abs(x)) * Math.min(1, -z / (0.5 * r)) * 1.9;
+    for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) bad += Math.max(0, 2 * side - Math.abs(P[i][0] - P[j][0])) * (Math.abs(P[i][1] - P[j][1]) < 1.2 * r ? 0.8 : 0.45);
+    if (bad < least - 1e-6) { least = bad; best = a0; }
+  }
+  return best;
+}
+
 export const createCoilDeck = (canvas) => createDeck(canvas, null);
 
 // The deck itself: how the pools stand, how it turns under a finger, what is drawn when.
@@ -156,19 +170,20 @@ export function createDeck(canvas, S) {
   const ready = S ? S.ready : () => Object.keys(ART).filter(picture).length;
   ready();
   const quiet = calm();
-  const PITCH = 0.43;                       // how far down the deck is seen from (radians)
+  const PITCH = (S && S.pitch) || 0.43;                       // how far down the deck is seen from (radians)
   const TILT = [0.24, 0.95];
   let W = 0, H = 0, D = 1, sig = '', gone = false, past = 0, stir = -1e9, slow = false;      // D: how many pixels one of the page's is drawn with
   let yaw = 0, pitch = PITCH, zoom = 1, panY = 0, fly = null, spin = 0;
-  let pools = [], floors = [], radii = [0], U = 60, oy = 0, rim = 1, tall = 0;
+  let pools = [], floors = [], radii = [0], U = 60, oy = 0, rim = 1, tall = 0, alone = false;
   let bolts = [], runs = [], shown = [], seen = [], nextCorona = 0, corona = [], rest = null, restKey = '', resting = false;
+  let due = [], lamp = 0, lit = null, litKey = '';                                // for another look: what lights up a little later; how bright yours is in a picture that stays
 
   function lay(counts) {
-    const n = counts.length, P = places(n), few = P.floors <= 1, K = P.floors;
-    radii = P.radii;
+    const n = counts.length, P = places(n, S && S.hub), few = P.floors <= 1, K = P.floors;
+    radii = P.radii; alone = n < 2;
     // how high a floor is: as much as the card has room for, its coils in full if it can
-    rim = P.radii[K - 1] + (n > 1 ? 0.62 : 0.95);
-    const s = Math.sin(PITCH), u = (W * 0.474) / rim, room = (H * 0.9) / Math.max(1, u) - rim * s - 0.12 - T.high.own[1] - 0.05;
+    rim = P.radii[K - 1] + (n > 1 ? 0.62 : S && S.hub ? 1.2 : 0.95);
+    const s = Math.sin(PITCH), u = (W * 0.474) / rim, room = (H * 0.9) / Math.max(1, u) - rim * s - 0.12 - over(1) - 0.05;
     tall = K > 1 ? clamp(room / (K - 1), 0.55, 1.3) : 0;
     floors = P.radii.map((r, i) => ({ f: i + 1, R: i === K - 1 ? rim : r + 0.55, y: (K - 1 - i) * tall }));
     const taps = P.list.filter((p) => !p.own && p.f === 1).map((p) => p.a);
@@ -176,9 +191,10 @@ export function createDeck(canvas, S) {
       const r = rng(i + 7), hall = Math.max(0, counts[i] | 0), most = p.own ? (few ? 14 : 8) : few ? 5 : 3, m = Math.min(hall, most), bulbs = [];
       if (p.own) {
         // yours fill the gaps between the pipes, evenly
-        const slots = [], g = taps.length, wide = 0.66;
-        for (let k = 0; k < Math.max(1, g); k++) {
-          const a0 = g ? taps[k] : 0, gap = g ? (Math.PI * 2) / g : Math.PI * 2, use = g ? gap - 0.62 : gap, c = Math.max(1, Math.min(4, Math.round(use / 0.3)));
+        const slots = [], g = taps.length, wide = (S && S.wide) || 0.66;
+        if (!g) for (let q = 0, c = Math.max(1, Math.min(10, m)); q < c; q++) slots.push([Math.PI / 2 + ((q + 0.5) * Math.PI * 2) / c, wide, q]);
+        for (let k = 0; k < g; k++) {
+          const a0 = taps[k], gap = (Math.PI * 2) / g, use = gap - 0.62, c = Math.max(1, Math.min(4, Math.round(use / 0.3)));
           for (let q = 0; q < c; q++) slots.push([a0 + gap / 2 + (c > 1 ? (q / (c - 1) - 0.5) * use : 0), wide, Math.abs(q - (c - 1) / 2)]);
         }
         slots.sort((s, t) => s[2] - t[2] || Math.sin(t[0]) - Math.sin(s[0]));
@@ -186,13 +202,15 @@ export function createDeck(canvas, S) {
       } else {
         for (let k = 0; k < m; k++) { const a = p.a + (m > 1 ? (k / (m - 1) - 0.5) * Math.min(3.1, 0.75 * m) : 0.5), q = 0.43; bulbs.push({ x: p.x + Math.cos(a) * q, z: p.z + Math.sin(a) * q }); }
       }
-      return { ...p, i, y: floors[p.f - 1].y, h: T.high[p.own ? 'own' : 'other'][few ? 0 : 1], bulbs: bulbs.map((b) => ({ ...b, y: floors[p.f - 1].y, h: p.own ? M.own : M.other, lit: -1e9, tone: r() })), hot: -1e9 };
+      return { ...p, i, n: hall, y: floors[p.f - 1].y, h: T.high[p.own ? 'own' : 'other'][few ? 0 : 1], bulbs: bulbs.map((b) => ({ ...b, y: floors[p.f - 1].y, h: p.own ? M.own : M.other, lit: -1e9, tone: r() })), hot: -1e9, heat: 0, glow: 0 };
     });
-    bolts = []; runs = []; corona = [];
+    bolts = []; runs = []; corona = []; due = []; litKey = '';
   }
+  // how far up from the middle of the top floor its things reach on the screen
+  const over = (many) => (S && S.over ? (alone ? 0 : radii[0] * Math.sin(PITCH)) + S.over[many] * Math.cos(PITCH) : T.high.own[many]);
   function fit() {
     const s = Math.sin(PITCH), c = Math.cos(PITCH), r1 = floors.length ? Math.max(0, floors[0].R - 0.55) : 0;
-    const top = floors.length > 1 ? tall * (floors.length - 1) * c + T.high.own[1] + 0.05 : Math.max(T.high.own[0], r1 * s + T.high.other[0]), bottom = rim * s + 0.12;
+    const top = floors.length > 1 ? tall * (floors.length - 1) * c + over(1) + 0.05 : Math.max(over(0), r1 * s + T.high.other[0]), bottom = rim * s + 0.12;
     U = Math.min((W * 0.474) / rim, (H * 0.93) / (top + bottom));
     oy = (H + (top - bottom) * U) / 2;
     keep();
@@ -289,17 +307,25 @@ export function createDeck(canvas, S) {
     if (!p) return;
     const b = p.bulbs.length ? p.bulbs[((bulb % p.bulbs.length) + p.bulbs.length) % p.bulbs.length] : null;
     if (b) { b.lit = t; if (runs.length < 60) runs.push({ i, b, t }); }
+    if (S) {
+      // in the other looks everything goes to yours in the middle: a few on their way at a
+      // time, one after the other from the same pool; the rest only light up
+      const at = t + (b ? 190 : 0), busy = p.own || (seen.length && !seen.includes(i)) || bolts.length >= (pools.length > 9 ? 9 : 8) || bolts.some((x) => x.from === i && at - x.t < x.long * 0.3);
+      if (busy) due.push({ i, t: at }); else bolts.push({ from: i, to: 0, t: at, long: S.strike.long(E, p), seed: (Math.random() * 1e6) | 0 });
+      return;
+    }
     // a few bolts at a time, however many pools strike; the others glow at the tip
     if (bolts.length >= (pools.length > 9 ? 4 : 6) || (seen.length && !seen.includes(i))) { p.hot = t; return; }
     let to = -1;
     if (seen.length > 1) for (let k = 0; k < 8 && (to < 0 || to === i); k++) to = seen[Math.floor(Math.random() * seen.length)];
-    bolts.push({ from: i, to: to === i ? -1 : to, t: t + (b ? 190 : 0), long: S ? S.strike.long * (0.88 + Math.random() * 0.24) : 430 + Math.random() * 160, seed: (Math.random() * 1e6) | 0, a: Math.random() * Math.PI * 2 });
+    bolts.push({ from: i, to: to === i ? -1 : to, t: t + (b ? 190 : 0), long: 430 + Math.random() * 160, seed: (Math.random() * 1e6) | 0, a: Math.random() * Math.PI * 2 });
   }
 
   // what another look's pieces are drawn with
   const E = {
     get ctx() { return ctx; }, get D() { return D; }, get W() { return W; }, get H() { return H; }, get rim() { return rim; }, get tall() { return tall; },
     get floors() { return floors; }, get pools() { return pools; }, get resting() { return resting; }, get yaw() { return yaw; }, get zoom() { return zoom; },
+    get lit() { return resting ? lamp : pools[0] ? pools[0].glow : 0; },             // how bright yours is
     cs, at, unit, flat, near, box, away, quiet, sized, clamp, ease,
   };
   function floor(F) {
@@ -329,7 +355,7 @@ export function createDeck(canvas, S) {
   }
   // a copper pipe on the floor: from your coil to the first circle's, from the wall above to the others'
   function pipe(p) {
-    if (S) { S.way(E, p); return; }
+    if (S) { if (S.way) S.way(E, p); return; }
     const f = at(p.x, p.z, p.y);
     if (away(f.x - 1.2 * unit(), f.y - 1.2 * unit(), 2.4 * unit(), 2.4 * unit())) return;
     const u = unit(), w = Math.max(1.2, 0.082 * u), s = (p.f === 1 ? 0.5 : floors[p.f - 2].R - 0.02) * u, t = (p.r - 0.34) * u, arm = picture('arm');
@@ -370,7 +396,7 @@ export function createDeck(canvas, S) {
   function coil(p, t) {
     const B = box(p);
     if (away(B.x - B.w * 0.3, B.y - B.w * 0.6, B.w * 1.6, B.h + B.w)) return;
-    if (S) { S.tower.draw(E, p, B, t, resting ? 0 : clamp(1 - (t - p.hot) / 420, 0, 1)); return; }
+    if (S) { S.tower.draw(E, p, B, t, resting ? (p.own ? lamp : 0) : p.glow); return; }
     const im = picture(p.own ? 'coil' : 'coil2'), hot = resting ? 0 : clamp(1 - (t - p.hot) / 420, 0, 1);
     if (im) ctx.drawImage(sized(im, B.h * D), B.x, B.y, B.w, B.h);
     else { ctx.fillStyle = METAL.pipe; ctx.fillRect(B.foot.x - B.w * 0.12, B.top.y, B.w * 0.24, B.h * 0.7); }
@@ -395,6 +421,11 @@ export function createDeck(canvas, S) {
     } else if (spin && !down.size) { yaw += spin * dt; spin *= Math.exp(-dt / 260); if (Math.abs(spin) < 2e-5) spin = 0; }
     cs.c = Math.cos(yaw); cs.s = Math.sin(yaw); cs.p = Math.sin(pitch); cs.h = Math.cos(pitch); cs.up = Math.cos(pitch) / Math.cos(PITCH);
 
+    if (S) {
+      // they light up and go out again softly, however many shares come in
+      due = due.filter((d) => { if (t < d.t) return true; pools[d.i].heat = 1; return false; });
+      for (const p of pools) if (p.heat || p.glow) { p.heat *= Math.exp(-dt / 480); p.glow += (p.heat - p.glow) * (1 - Math.exp(-dt / 90)); if (p.heat < 0.004 && p.glow < 0.004) p.heat = p.glow = 0; }
+    }
     for (const e of flashStrikerEvents || []) if (e && typeof e.poolIdx === 'number') share(e.poolIdx, e.strikerIdx | 0, t);
     for (const i of flashPoolIndices || []) if (typeof i === 'number') share(i, Math.floor(Math.random() * 97), t);
 
@@ -422,7 +453,7 @@ export function createDeck(canvas, S) {
     // what stands on it, from the back to the front; front: this side of the tower
     const stand = (ps, front) => {
       const q = [];
-      for (const p of ps) { const z = at(p.x, p.z).z; if ((z >= 0) === front || front == null) { q.push([z, () => coil(p, t)]); if (lamps) for (const b of p.bulbs) q.push([at(b.x, b.z).z, () => bulb(p, b, t)]); } }
+      for (const p of ps) { const z = at(p.x, p.z).z; if ((z >= 0) === front || front == null) { q.push([z, () => coil(p, t)]); if (lamps) for (const b of p.bulbs) q.push([at(b.x, b.z).z, () => bulb(p, b, t)]); if (S && S.more) S.more(E, p, z, q); } }
       q.sort((a, b) => a[0] - b[0]).forEach((x) => x[1]());
     };
     const all = () => {
@@ -436,6 +467,11 @@ export function createDeck(canvas, S) {
       // whose tops are in sight: not behind a floor above
       const F = floors.map((f) => ({ f: f.f, c: at(0, 0, f.y), R: f.R * u }));
       seen = shown.filter((s) => { const p = pools[s.i]; return s.z >= 0 || !F.some((g) => { const d = (s.top.x - g.c.x) / g.R; return g.f < p.f && Math.abs(d) < 0.99 && s.top.y > g.c.y - Math.sqrt(1 - d * d) * g.R * cs.p; }); }).map((s) => s.i);
+      // in the other looks: whose lamps stand behind something
+      if (S && lamps) for (const p of pools) for (const b of p.bulbs) {
+        const f = at(b.x, b.z, b.y), y = f.y - b.h * u * 0.45;
+        b.hid = shown.some((s) => s.z > f.z && Math.abs(f.x - s.foot.x) < s.w * 0.46 && y > s.y && y < s.foot.y) || (p.f > 1 && f.z < 0 && F.some((g) => { const d = (f.x - g.c.x) / g.R; return g.f < p.f && Math.abs(d) < 0.99 && y > g.c.y - Math.sqrt(1 - d * d) * g.R * cs.p; }));
+      }
     };
     if (pools.length <= 9) { place(); all(); }
     else {
@@ -445,14 +481,29 @@ export function createDeck(canvas, S) {
       if (key !== restKey || !rest) {
         restKey = key; rest = rest || document.createElement('canvas'); rest.width = Math.floor(W * q); rest.height = Math.floor(H * q);
         const c = rest.getContext('2d'), from = performance.now();
-        if (c) { c.setTransform(q, 0, 0, q, 0, 0); c.imageSmoothingQuality = moving ? 'low' : 'high'; ctx = c; D = q; resting = true; place(); all(); resting = false; ctx = main; D = dpr; }
+        if (c) { c.setTransform(q, 0, 0, q, 0, 0); c.imageSmoothingQuality = moving ? 'low' : 'high'; ctx = c; D = q; resting = true; lamp = moving && S ? pools[0].glow : 0; place(); all(); resting = false; ctx = main; D = dpr; }
         if (moving && performance.now() - from > 9) slow = true;
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(rest, 0, 0, wantW, wantH); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      for (const i of seen) {
+      if (S && !moving && pools[0].glow > 0.02 && seen.includes(0)) {
+        // yours lights up: the same picture with it lit, over this one where it stands
+        const B = shown[0], m = B.w * 0.16, x = Math.max(0, Math.floor((B.x - m) * dpr) / dpr), y = Math.max(0, Math.floor((B.y - B.h * 0.14) * dpr) / dpr), w = Math.ceil((Math.min(W, B.x + B.w + m) - x) * dpr), h = Math.ceil((Math.min(H, B.foot.y + m) - y) * dpr);
+        if (w > 4 && h > 4) {
+          if (litKey !== restKey) {
+            litKey = restKey; lit = lit || document.createElement('canvas'); lit.width = w; lit.height = h; const c = lit.getContext('2d');
+            if (c) { c.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr); c.imageSmoothingQuality = 'high'; ctx = c; resting = true; lamp = 1; all(); lamp = 0; resting = false; ctx = main; }
+          }
+          ctx.globalAlpha = Math.min(1, pools[0].glow); ctx.drawImage(lit, x, y, w / dpr, h / dpr); ctx.globalAlpha = 1;
+        }
+      }
+      if (S) for (const i of seen) {
+        const p = pools[i];
+        if (lamps) for (const b of p.bulbs) if (!b.hid && t - b.lit < 1100) bulb(p, b, t);
+        if (!p.own && p.glow > 0.02) S.tower.light(E, p, shown[i], p.glow);
+      }
+      else for (const i of seen) {
         const p = pools[i], hot = clamp(1 - (t - p.hot) / 420, 0, 1), B = shown[i];
         if (lamps && (B.z >= 0 || p.f === 1)) for (const b of p.bulbs) if (t - b.lit < 1100) bulb(p, b, t);
-        if (S) { if (hot > 0) S.tower.hot(E, p, B, hot); continue; }
         if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; glow(B.top.x, B.top.y, B.w * (0.75 + 0.3 * hot), SPARK.far, 0.6 * hot); glow(B.top.x, B.top.y, B.w * 0.28, SPARK.mid, 0.8 * hot); ctx.globalCompositeOperation = 'source-over'; }
       }
     }
@@ -461,12 +512,12 @@ export function createDeck(canvas, S) {
     const tops = new Map(shown.map((s) => [s.i, s]));
     if (S) {
       for (let k = bolts.length - 1; k >= 0; k--) {
-        const b = bolts[k], q = (t - b.t) / b.long, A = tops.get(b.from), B = tops.get(b.to);
+        const b = bolts[k], q = (t - b.t) / b.long, p = pools[b.from];
         if (q < 0) continue;
-        if (q >= 1 || !A) { bolts.splice(k, 1); continue; }
-        if (!b.hit) { b.hit = true; pools[b.from].hot = t; }
-        if (B && !b.came && q > S.strike.lands) { b.came = true; pools[b.to].hot = t; }
-        S.strike.draw(E, b, q, A, B, t);
+        if (q >= 1 || !p) { bolts.splice(k, 1); continue; }
+        if (!b.hit) { b.hit = true; p.heat = 1; }
+        if (!b.came && q > S.strike.lands) { b.came = true; pools[0].heat = 1; }
+        S.strike.draw(E, b, q, p, t);
       }
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     }
@@ -511,7 +562,7 @@ export function createDeck(canvas, S) {
   return {
     isReady: () => !gone,
     update,
-    destroy() { gone = true; pools = []; bolts = []; runs = []; corona = []; shown = []; },
+    destroy() { gone = true; pools = []; bolts = []; runs = []; corona = []; shown = []; due = []; rest = lit = null; },
     finger,
     addRotation(dx = 0, dy = 0) { drag(dx, dy); },
     multiplyZoom(f = 1, x, y) { zoomAt(f, x, y); },

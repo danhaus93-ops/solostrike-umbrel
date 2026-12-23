@@ -35,7 +35,7 @@ import { COIN, IS_CASH, TICKER, APP_NAME, NODE_NAME, FEE_UNIT, CASH_APP_VERSION,
 import { cashMinerUser } from './minerUser.js';
 import { createHolidayDecor } from './holiday-decor.js';
 import { HUNT_DRAWN, paintHuntPiece, huntStrike } from './holiday-hunt.js';
-import { paintOre, paintOrePiece, oreChip, ORE_GLOW } from './ore-art.js';
+import { huntArt, paintOre, paintOrePiece, paintPick, oreChip, ORE_GLOW } from './ore-art.js';
 import { SHEETS as HOLIDAY_SHEETS } from './holiday-sheets.js';
 import { HOLIDAY_PIECES, hasPiece } from './holiday-pieces.js';
 import DesktopPages from './components/DesktopPages.jsx';
@@ -134,8 +134,8 @@ function _ssCurrentThemeId() {
 }
 
 // 3.9.37: what draws the Strike Mesh: in the Steampunk theme Tesla coils on an iron
-// deck (components/steam/CoilDeck.js), in LoneStrike Cash's Greenback mine towers and in The
-// Vault safes (components/looks/decks.js), in every other the cubes
+// deck (components/steam/CoilDeck.js), in LoneStrike Cash's Greenback stacks of notes and in
+// The Vault safes round a bank (components/looks/decks.js), in every other the cubes
 const meshRenderer = () => { const art = pulseArt(); return art ? art.deck : createConstellationCube; };
 
 // v1.11.47: map theme.globe object → bakeWorldMapTexture palette format
@@ -3598,6 +3598,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       ctx.clearRect(0, 0, W, H);
 
       const ths = (hrRef.current || 0) / 1e12;
+      const own = huntArt();      // Greenback's rock and pickaxe, The Vault's strongboxes
       if (!pickaxeRef.current.strikes) pickaxeRef.current.strikes = [];
       const strikes = pickaxeRef.current.strikes;
 
@@ -3605,7 +3606,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       // up; per-strike maxLife scaled down — both compound so the swing AND
       // the cadence feel ~25% snappier.
       const SPEED_MULT = 1.25;
-      const spawnRate = (1.4 + Math.min(7, ths * 0.07)) * SPEED_MULT;
+      const spawnRate = (1.4 + Math.min(7, ths * 0.07)) * SPEED_MULT * (own ? 0.55 : 1);      // fewer, and larger
       const roomy = Math.min(1, Math.max(0.66, Math.min(W / 300, H / 220)));   // smaller on a small card
       const expected = spawnRate * dt;
       let toSpawn = Math.floor(expected) + (Math.random() < (expected - Math.floor(expected)) ? 1 : 0);
@@ -3637,7 +3638,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         }
         // 3.9.23: what the look's pickaxe strikes (a present, an egg...), the big gold one too (3.9.35)
         const what = huntStrike(isGold, getThemeById(shownThemeId())?.holiday?.decor, roomy);
-        const edge = isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
+        const edge = own ? what.blockSize * 2.1 * roomy : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
         strikes.push({
           x: Math.max(22, edge) + Math.random() * Math.max(1, W - 2 * Math.max(22, edge)),
           y: Math.max(18, edge) + Math.random() * Math.max(1, H - 2 * Math.max(18, edge)),
@@ -3673,8 +3674,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
 
         // ── ORANGE BTC BLOCK with halo ──
         if (blockAlpha > 0.05) {
-          const haloR = bs * (s.ore ? 2.2 * roomy : s.gold && s.piece ? 1.7 : 1.3);
+          const haloR = bs * (s.ore ? (own ? 3.2 : 2.2) * roomy : s.gold && s.piece ? 1.7 : 1.3);
           const haloAlpha = blockAlpha * 0.35 * (s.gold ? 1.4 : 1.0);
+          if (own) { if (s.ore) own.halo(ctx, s.x, s.y, haloR, haloAlpha, strike); } else {
           const halo = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, haloR);
           const glowRgb = s.tint ? s.tint.rgb : s.ore ? ORE_GLOW : '247, 147, 26';
           halo.addColorStop(0, `rgba(${s.tint || s.ore ? glowRgb : '255, 165, 60'}, ${haloAlpha})`);
@@ -3682,6 +3684,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           halo.addColorStop(1, `rgba(${glowRgb}, 0)`);
           ctx.fillStyle = halo;
           ctx.beginPath(); ctx.arc(s.x, s.y, haloR, 0, Math.PI * 2); ctx.fill();
+          }
 
           ctx.save();
           ctx.globalAlpha = blockAlpha;
@@ -3691,8 +3694,8 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           ctx.save();
           ctx.translate(s.x, s.y);
           // 3.9.34: without a holiday's, Gavin's painted ore: larger, as is its pickaxe
-          const ore = !s.piece && (!s.tint || IS_CASH) && paintOre(ctx, bs * 2.35 * roomy, s.seed);
-          if (ore && !s.ore) { s.ore = true; s.size *= 1.85 * roomy; }
+          const ore = !s.piece && (!s.tint || IS_CASH) && paintOre(ctx, bs * (own ? own.across : 2.35) * roomy, s.seed);
+          if (ore && !s.ore) { s.ore = true; s.size *= (own ? 2.75 : 1.85) * roomy; }
           const dressed = ore || (!!s.piece && paintHuntPiece(ctx, s.piece, bs, s.seed, s.tint));
           ctx.restore();
           if (!dressed) {
@@ -3719,8 +3722,8 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           }
           if (strike > 0.2 && (!dressed || ore || HUNT_DRAWN[s.piece])) {
             const crackAlpha = (strike - 0.2) * 1.5 * (1 - fadeOut);
-            const cs = ore ? bs * 2.2 * roomy : bs;
-            ctx.strokeStyle = ore ? `rgba(12, 8, 4, ${Math.min(1, crackAlpha)})` : `rgba(${s.tint ? s.tint.crack : '80, 30, 0'}, ${crackAlpha * 0.65})`;
+            const cs = ore ? bs * (own ? 3 : 2.2) * roomy : bs;
+            ctx.strokeStyle = ore ? `rgba(${own ? own.crack : '12, 8, 4'}, ${Math.min(1, crackAlpha)})` : `rgba(${s.tint ? s.tint.crack : '80, 30, 0'}, ${crackAlpha * 0.65})`;
             ctx.lineWidth = ore ? 1.4 : 0.7;
             ctx.beginPath();
             ctx.moveTo(s.x - cs * 0.3, s.y - cs * 0.1);
@@ -3734,7 +3737,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         // (NO crater)
 
         // Gold shockwave ring
-        if (s.gold && strike > 0 && strike < 0.7) {
+        if (s.gold && !(own && own.pick) && strike > 0 && strike < 0.7) {
           const ringR = 6 + strike * 36;
           const ringAlpha = (1 - strike / 0.7) * 0.85;
           const ringRgb = s.tint ? s.tint.rgb : '255, 220, 140';
@@ -3758,8 +3761,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
             ctx.save();
             ctx.translate(px, py);
             ctx.rotate(sh.rot + sh.spin * shardElapsed);
-            if (s.ore) ctx.scale(1.7, 1.7);
+            if (s.ore) { const k = own ? 2.4 * roomy : 1.7; ctx.scale(k, k); }
             ctx.globalAlpha = alpha;
+            if (own && s.ore) { own.chip(ctx, sh); ctx.restore(); continue; }
             ctx.fillStyle = s.tint
               ? (sh.shade < 0.33 ? s.tint.light : sh.shade < 0.66 ? s.tint.mid : s.tint.dark)
               : s.ore ? oreChip(sh.shade)
@@ -3807,7 +3811,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           // Sharper rendering: no shadow blur, high-quality smoothing
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
-          if (__pickaxeReady) {
+          if (own && paintPick(ctx, s.size)) { /* the engraved one */ } else if (__pickaxeReady) {
             ctx.drawImage(__pickaxeImg, -s.size / 2, -s.size / 2, s.size, s.size);
           } else {
             const sz = s.size;
@@ -4108,7 +4112,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
   }, []); // mount-once; reads vary via refs
 
   return (
-    <div data-hunt-view="" ref={containerRef} style={{
+    <div data-hunt-view={huntAnim} ref={containerRef} style={{
       // v1.8.5: container fills its parent slot. HuntPanel wraps this in a
       // flex:1 div, so the canvas now grows into whatever vertical space is
       // left in the card after the header / reward / fees / stats rows have

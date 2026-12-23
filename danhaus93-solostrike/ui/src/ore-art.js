@@ -14,22 +14,42 @@ export const oreChip = (shade) => (IS_CASH
   ? (shade < 0.34 ? '#4b525a' : shade < 0.62 ? '#33383e' : shade < 0.86 ? '#2FD489' : '#A7FBE0')
   : (shade < 0.34 ? '#4a423c' : shade < 0.62 ? '#2e2823' : shade < 0.86 ? '#FF7A1F' : '#FFC27A'));
 
-const pics = [];
-let asked = false;
-function load() {
-  if (asked || typeof Image === 'undefined') return;
-  asked = true;
-  FILES.forEach((src, i) => { const im = new Image(); im.decoding = 'async'; im.onload = () => { pics[i] = im; }; im.src = src; });
-}
-const which = (seed) => Math.floor((((seed % 1) + 1) % 1) * FILES.length);
+// LoneStrike Cash's own two looks have their own things under the pickaxe, painted for them:
+// in Greenback blocks of rock and a pickaxe an engraver cut, all in ink; in The Vault three
+// strongboxes, with banknotes flying out of them
+const INK = '18,58,43', PAPER = '#eff4e6';
+const flake = (ctx, sh) => { ctx.beginPath(); sh.verts.forEach((v, n) => (n ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y))); ctx.closePath(); };
+const note = {
+  files: ['/note/rock1.webp', '/note/rock2.webp', '/note/rock3.webp'], pick: '/note/pick.webp', crack: INK, across: 3.7,
+  halo(ctx, x, y, r, a, hit) { if (hit > 0 && hit < 0.75) burst(ctx, x, y, r * 0.62, r * (0.8 + hit * 0.7), 22, '165,52,31', a * 2.6 * (1 - hit / 0.75), Math.max(0.9, r * 0.022)); },
+  chip(ctx, sh) { flake(ctx, sh); ctx.fillStyle = sh.shade < 0.5 ? PAPER : `rgb(${INK})`; ctx.fill(); ctx.strokeStyle = `rgb(${INK})`; ctx.lineWidth = 0.55; ctx.stroke(); },
+};
+const vault = {
+  files: ['/vault/strong1.webp', '/vault/strong2.webp', '/vault/strong3.webp'], crack: '226,255,214', across: 3.8,
+  halo(ctx, x, y, r, a, hit) { const g = ctx.createRadialGradient(x, y, 0, x, y, r * (1 + hit * 0.25)), k = a * (0.7 + 2.2 * (hit > 0 ? 1 - hit : 0)); g.addColorStop(0, `rgba(170,255,205,${Math.min(0.95, k)})`); g.addColorStop(0.45, `rgba(90,240,165,${Math.min(0.6, k * 0.42)})`); g.addColorStop(1, 'rgba(60,220,140,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.25, 0, Math.PI * 2); ctx.fill(); },
+  chip(ctx, sh) {
+    if (sh.shade > 0.72) { flake(ctx, sh); ctx.fillStyle = sh.shade > 0.86 ? '#e3b75f' : '#8d9a93'; ctx.fill(); return; }
+    // a banknote, turning over as it falls
+    const w = 5.2, h = w * (0.16 + 0.36 * Math.abs(Math.cos(sh.rot * 3 + sh.spin))); ctx.fillStyle = '#e7f1dd'; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.fillStyle = '#3d9a68'; ctx.fillRect(-w / 2 + 0.35, -h / 2 + 0.3, w - 0.7, Math.max(0.2, h - 0.6)); ctx.fillStyle = '#d9f3e0'; ctx.beginPath(); ctx.ellipse(0, 0, 0.8, Math.min(0.8, h * 0.32), 0, 0, Math.PI * 2); ctx.fill();
+  },
+};
+const burst = (ctx, x, y, r0, r1, n, rgb, a, w) => { ctx.strokeStyle = `rgba(${rgb},${Math.min(1, a)})`; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < n; i++) { const t = (i * Math.PI * 2) / n, l = i % 2 ? 0.6 : 1; ctx.moveTo(x + Math.cos(t) * r0, y + Math.sin(t) * r0); ctx.lineTo(x + Math.cos(t) * (r0 + (r1 - r0) * l), y + Math.sin(t) * (r0 + (r1 - r0) * l)); } ctx.stroke(); };
+const themeId = () => (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme')) || '';
+// what this look strikes, if it has pieces of its own; steam: the painted rock
+export const huntArt = () => ({ 'cash-note': note, 'cash-vault': vault }[themeId()] || null);
+
+const got = {};
+const picture = (src) => { if (!got[src] && typeof Image !== 'undefined') { const im = new Image(); im.decoding = 'async'; im.src = src; got[src] = im; } const im = got[src]; return im && im.complete && im.naturalWidth > 0 ? im : null; };
+const files = () => { const a = huntArt(); return a ? a.files : FILES; };
+const which = (seed) => { const n = files().length; return Math.floor((((seed % 1) + 1) % 1) * n); };
 
 // each at the sizes it is shown in, made smaller by halves: a 300-pixel picture
 // drawn 20 pixels wide in one go flickers
 const sized = new Map();
-function scaled(i, px) {
-  const key = i + ':' + px;
+function scaled(src, px) {
+  const key = src + ':' + px;
   if (sized.has(key)) return sized.get(key);
-  let from = pics[i], w = from.naturalWidth || from.width;
+  let from = got[src], w = from.naturalWidth || from.width;
   if (px >= w) return from;
   while (w / 2 > px) { w = Math.round(w / 2); const c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(from, 0, 0, w, w); from = c; }
   const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(from, 0, 0, px, px);
@@ -40,23 +60,31 @@ function scaled(i, px) {
 
 // 3.9.35: for the Steampunk theme only (Gavin). Every other look has its plain block,
 // so nothing is painted and no picture is fetched
-const shown = () => typeof document !== 'undefined' && /steam/.test(document.documentElement.getAttribute('data-theme') || '');
+const shown = () => /steam/.test(themeId()) || !!huntArt();
 
 // A block round the origin, s across; false until its picture is there
 export function paintOre(ctx, s, seed = 0) {
   if (!shown()) return false;
-  load();
-  const i = which(seed);
-  if (!pics[i] || !(s > 0)) return false;
+  const all = files(), src = all[which(seed)];
+  all.forEach(picture);
+  if (!picture(src) || !(s > 0)) return false;
   const k = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  ctx.drawImage(scaled(i, Math.max(12, Math.ceil((s * k) / 6) * 6)), -s / 2, -s / 2, s, s);
+  ctx.drawImage(scaled(src, Math.max(12, Math.ceil((s * k) / 6) * 6)), -s / 2, -s / 2, s, s);
+  return true;
+}
+// The look's own pickaxe round the origin, `size` high and held as the drawn one is; false if it has none
+export function paintPick(ctx, size) {
+  const a = huntArt(), im = a && a.pick && picture(a.pick);
+  if (!im) return false;
+  const h = size * 1.06, w = (h * im.naturalWidth) / im.naturalHeight;
+  ctx.save(); ctx.rotate(-0.5); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
   return true;
 }
 
 // A piece of a block s across, broken off round u, v (0..1): what the polygon of
 // verts, round the origin, shows of the painting
 export function paintOrePiece(ctx, verts, s, seed, u, v) {
-  const im = pics[which(seed)];
+  const im = picture(files()[which(seed)]);
   if (!im) return false;
   const W = im.naturalWidth || im.width, k = W / s, r = Math.max(...verts.map((p) => Math.hypot(p.x, p.y))) + 1;
   const cx = Math.min(Math.max(u * W, r * k), W - r * k), cy = Math.min(Math.max(v * W, r * k), W - r * k);
