@@ -64,10 +64,10 @@ export const NEWS = [
     title: 'Steampunk is here',
     picture: { src: '/news/steampunk.webp?v=7e3628e1', alt: 'Steampunk: the machine hall that opens when you find a block' },
     lines: [
-      'A new look for the whole app: Settings → Themes → Steampunk. The furnace on the first card burns as hot as your hashrate. The steam engine on the node card runs while your node answers, with a lamp each for the node, its sync and ZMQ. The gauges have needles, your best three miners wear medals, and a block you find opens this hall.',
-      'On Pulse every pool is a Tesla coil on an iron deck, yours in the middle, and a share sends lightning from one to another. As more pools join, the deck grows into a tower. The Solo Strike Map is an old globe in a brass stand.',
-      'The Holidays look is richer too: every holiday has its own painted centerpiece on the first card, and its own things for the pickaxe to strike in The Hunt.',
-      'It is there if you want it. Every other look is as it was.',
+      'A new look for the whole app: Settings → Themes → Steampunk. Your hashrate glows on Edison bulbs beside a furnace that burns as hot as you mine, a steam engine runs while your node answers, every pool on Pulse is a Tesla coil, and a block you find opens this hall.',
+      'In every look the cards use all of their room now. The 25 became 19, with new ones like your week hour by hour, when each miner was off, and why shares get refused.',
+      'The Holidays look is richer too, with a painted centerpiece for each holiday.',
+      'Steampunk is yours to pick: until you do, your colors stay as they are.',
     ],
   },
   {
@@ -77,9 +77,9 @@ export const NEWS = [
     title: 'Steampunk is here',
     picture: { src: '/news/steampunk-cash.webp?v=c4c69a08', alt: 'Steampunk: the machine hall that opens when you find a block' },
     lines: [
-      'There is a second look to pick now: Settings → Themes → Steampunk, all in green copper. The steam engine on the node card runs while your node answers, with a lamp each for the node, its sync and ZMQ. The gauges have needles, your best three miners wear medals, and a block you find opens this hall, with the banknotes blowing out of its pipes.',
-      'On Pulse every pool is a Tesla coil on an iron deck, yours in the middle, and a share sends lightning from one to another. As more pools join, the deck grows into a tower. The Solo Strike Map is an old globe in its stand.',
-      'It is there if you want it. The look you know is as it was.',
+      'There is a second look to pick now: Settings → Themes → Steampunk, all in green copper. Your hashrate glows on Edison bulbs beside a furnace that burns as hot as you mine, a steam engine runs while your node answers, every pool on Pulse is a Tesla coil, and a block you find opens this hall, with banknotes blowing out of its pipes.',
+      'In both looks the cards use all of their room now. Some that had the same numbers became one, and there are new ones, like your week hour by hour, when each miner was off, and why shares get refused.',
+      'Steampunk is yours to pick: until you do, the green you know stays as it is.',
     ],
   },
   // 3.9.28: Pulse past 10 PH/s (network-stats.js, censusHashrate). For every

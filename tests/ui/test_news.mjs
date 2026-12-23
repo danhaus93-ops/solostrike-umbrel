@@ -123,7 +123,8 @@ test('3.9.37: Steampunk, each app with its own picture and words, for every inst
     const v = NEWS.find((n) => n.id === `steampunk-${coin}-2026-12`);
     assert.ok(v && v.coin === coin && !v.store, coin);
     const text = v.title + ' ' + v.lines.join(' ');
-    assert.ok(text.includes('Settings → Themes → Steampunk') && / as it was\.$/.test(text), text);
+    assert.ok(text.includes('Settings → Themes → Steampunk') && /yours to pick: until you do, .+ stays? as (they are|it is)\.$/.test(text), text);
+    assert.match(text, /the cards use all of their room now/, 'and that the cards are not the same ones in any look');
     assert.equal(text.includes('green copper'), coin === 'bch');
   }
   // what 3.9.36 said was coming is here, and says nothing twice
