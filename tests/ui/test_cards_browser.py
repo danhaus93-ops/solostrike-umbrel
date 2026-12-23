@@ -150,7 +150,7 @@ def main():
         browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
-        def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None):
+        def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card'):
             """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast."""
             # no service worker: in Safari's engine what the page asks through one passes by the answers below
             ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block')
@@ -179,7 +179,7 @@ def main():
             page.route_web_socket(re.compile(r'.*/api/ws.*|.*/ws$'), lambda s: socks.append(s))
             page.live = lambda d: [s.send(json.dumps({'type': 'STATE_UPDATE', 'data': d})) for s in socks]
             page.goto(base)
-            page.wait_for_selector('.ss-card', timeout=20000)
+            page.wait_for_selector(wait, timeout=20000)
             page.wait_for_timeout(1200)
             return page
 
@@ -371,7 +371,20 @@ def main():
         check('Hashrate, 7 days: the same, and how many times', [r[2] for r in rows] == ['100%', '88%', '85%', '99%', '98%', '126×', '142×'] and [r[1] for r in rows] == [False] * 5 + [True] * 2 and all(55 <= r[0] <= 68 for r in rows[:5]), rows)
         steady = pg.locator('[data-lc="hashweek"] .lc-hr').inner_text()
         check('  and they are as steady as they were', float(re.search(r'([\d.]+)%', steady).group(1)) > 90, steady)
+        words = "() => document.querySelector('[data-lc=\"hashweek\"]').textContent.toLowerCase().includes('of your peak')"
+        check('  no longer called a part of the peak', not pg.evaluate(words))
         pg.context.close()
+        same = {k: (3.2 if k in ('hr24h', 'hr1d', 'hr7d') else 5.4) * 1e12 for k in his}
+        plain = {**after, 'pool': {**after['pool'], 'hashrateWindows': same}}
+        pg = visit('btc', plain, (430, 932))
+        check('  as they are in a week without one', pg.evaluate(words))
+        pg.context.close()
+        read = "() => ({ title: document.querySelector('.gauges').parentElement.querySelector('.zlabel').textContent, says: [...document.querySelectorAll('.gauge .gp')].map((e) => e.textContent), cut: [...document.querySelectorAll('.gauge svg')].map((e) => e.children.length > 2) })"
+        for st, says, cut, title in ((after, ['100%', '88%', '85%', '99%', '98%', '126×', '142×'], [False] * 5 + [True] * 2, 'Hashrate Windows'), (plain, ['100%'] * 5 + ['59%'] * 2, [False] * 7, 'Hashrate Windows — % of Pool Peak')):
+            pg = visit('btc', st, (1440, 900), wait='.gauges')
+            got = pg.evaluate(read)
+            check('a computer: the same on its gauges' if st is after else '  and as ever without a rental', got == {'title': title, 'says': says, 'cut': cut}, got)
+            pg.context.close()
 
         # "Can we make the globe bigger? so it fits just inside the screen space without
         # clipping/cutting?" (Gavin, Dec 23)

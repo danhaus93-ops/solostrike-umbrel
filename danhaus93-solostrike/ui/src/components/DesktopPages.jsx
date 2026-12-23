@@ -534,9 +534,9 @@ function FleetTable({ workers, aliases, displayName, onWorkerClick }){
 }
 
 /* ---------- Gauges (real hashrate windows) ---------- */
-function Gauges({ windows, usual }){
-  const W=[['1M','hr1m'],['5M','hr5m'],['15M','hr15m'],['1HR','hr1h'],['6HR','hr6h'],['1D','hr1d'],['7D','hr7d']];
-  const bar=barScale(W.map(([,k])=>windows?.[k]||0),{usual});      // 3.9.38: a rental's day no longer empties the others
+const GAUGES=[['1M','hr1m'],['5M','hr5m'],['15M','hr15m'],['1HR','hr1h'],['6HR','hr6h'],['1D','hr1d'],['7D','hr7d']];
+function Gauges({ windows, bar }){
+  const W=GAUGES;
   return (
     <div className="gauges">
       {W.map(([lab,key])=>{
@@ -619,7 +619,7 @@ export default function DesktopPages({
   const net=poolState?.network||{}, snap=poolState?.snapshots||{}, odds=poolState?.odds||{}, reward=poolState?.blockReward||{}, mp=poolState?.mempool||{}, retarget=poolState?.retarget||{}, luck=poolState?.luck||{};
   const blocks=Array.isArray(poolState?.netBlocks)?poolState.netBlocks:(Array.isArray(poolState?.blocks)?poolState.blocks:[]);
   const cur=hr.current||0, peak=pool.hashratePeak||hr.peak||0;
-  const windows=pool.hashrateWindows||{}, usualNow=usualHr(hr.week);
+  const windows=pool.hashrateWindows||{}, winBar=barScale(GAUGES.map(([,k])=>windows[k]||0),{usual:usualHr(hr.week)}), rented=GAUGES.some(([,k])=>winBar(windows[k]||0).over);      // 3.9.38: a rental's day no longer empties the other gauges
   const liveW=(workers||[]).filter(w=>(w.hashrate||0)>0 && w.status!=='offline').length, totW=(workers||[]).length;
   const zmqOk=!!(zmq&&(zmq.enabled||zmq.connected||zmq.synced||zmq===true));
 
@@ -842,7 +842,7 @@ export default function DesktopPages({
           <div className="viewport p3">
             <AppHead page={3} zmqOk={zmqOk} ticker={page===3?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
             <div className="band" style={{gridTemplateColumns:'1.5fr 1fr 1fr',minHeight:0}}>
-              <div className="panel"><div className="zlabel">{tt('Hashrate Windows — % of Pool Peak')}</div><Gauges windows={windows} usual={usualNow}/></div>
+              <div className="panel"><div className="zlabel">{tt(rented?'Hashrate Windows':'Hashrate Windows — % of Pool Peak')}</div><Gauges windows={windows} bar={winBar}/></div>
               <div className="panel"><div className="zlabel">{tt('Shares / Second — Windows')}</div>
                 <div className="spswins">{[['1M','sps1m'],['5M','sps5m'],['15M','sps15m'],['1H','sps1h']].map(([l,k])=>{const v=pool.spsWindows?.[k]||0;const mx=Math.max(...Object.values(pool.spsWindows||{}).filter(Number.isFinite),1);return <div className="spsrow" key={k}><span className="sl">{l}</span><span className="sbar"><i style={{width:`${Math.min(100,(v/mx)*100)}%`}}/></span><span className="sv">{v>=1000?(v/1000).toFixed(2)+'k':v.toFixed(1)} sh/s</span></div>;})}</div>
               </div>

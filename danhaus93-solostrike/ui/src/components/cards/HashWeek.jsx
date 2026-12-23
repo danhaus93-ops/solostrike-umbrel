@@ -15,7 +15,7 @@ export default function HashWeek({ hashrate, pool, outages, crew = 0, nameOf = (
     const now = Date.now(), m = weekMap(week, now), often = usualHr(week);
     return { map: m, dips: hashDips(week, outages, m, now, 3), even: steadiness(history, often), usual: often };
   }, [last, week && week.length, outages, Math.floor(Date.now() / 36e5)]);      // a new point, a new outage, a new hour
-  const w = (pool && pool.hashrateWindows) || {}, bar = barScale(WINDOWS.map(([, k]) => w[k] || 0), { usual });
+  const w = (pool && pool.hashrateWindows) || {}, rates = WINDOWS.map(([, k]) => w[k] || 0), bars = rates.map(barScale(rates, { usual }));
   const white = redTheme(), hr = (v) => parts(fmtHr(v));
   const who = (d) => (!d.who.length ? '' : crew > 1 && d.who.length >= crew ? tt('the whole crew') : d.who.slice(0, 2).map(nameOf).join(', ') + (d.who.length > 2 ? ` +${d.who.length - 2}` : ''));
   return (
@@ -50,9 +50,9 @@ export default function HashWeek({ hashrate, pool, outages, crew = 0, nameOf = (
             </div>
           ))}
       </Part>
-      <Part title={tt('Averages')} right={tt('of your peak')}>
+      <Part title={tt('Averages')} right={bars.some((b) => b.over) ? null : tt('of your peak')}>
         <div className="lc-avg">
-          {WINDOWS.map(([l, k]) => [l, k, bar(w[k] || 0)]).map(([l, k, b]) => (
+          {WINDOWS.map(([l, k], i) => [l, k, bars[i]]).map(([l, k, b]) => (
             <div key={k} className="lc-row" style={{ gap: 6 }}>
               <span className="lc-lab" style={{ width: 23, flex: 'none' }}>{l}</span>
               <span className="lc-bar"><i className={b.over ? 'ls-over' : undefined} style={{ width: `${b.pct}%` }}/></span>
