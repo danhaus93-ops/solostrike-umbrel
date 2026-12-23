@@ -239,8 +239,11 @@ def main():
         pg.evaluate(at, 'near')
         steps = pg.locator('[data-rose]').get_attribute('data-rose')
         pg.live({'snapshots': {'closestCalls': [{'workerName': st['workers'][5]['name'], 'diff': 2.2e12, 'ts': now * 1000, 'minerType': 'Bitaxe Gamma'}] + st['snapshots']['closestCalls'], 'blockEffort': []}})
-        pg.wait_for_timeout(400)
-        first = pg.locator('[data-near="0"]').inner_text()
+        for _ in range(20):
+            pg.wait_for_timeout(300)
+            first = pg.locator('[data-near="0"]').inner_text()
+            if 'bitaxe' in first:
+                break
         check('a new near strike shows on an open page, and the rest of the card stays', 'bitaxe' in first and '2.20 T' in first and steps and pg.locator('[data-rose]').get_attribute('data-rose') == steps, (first, steps))
 
         print('[4] The price of a kWh')
