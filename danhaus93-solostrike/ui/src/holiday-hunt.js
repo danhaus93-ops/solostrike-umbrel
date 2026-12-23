@@ -7,7 +7,7 @@
 // until then, and in the looks not listed here, it's the block in the look's
 // colours, as since 3.9.9.
 import { paintEgg, paintPumpkin, paintLantern, paintHeart, paintCoin, paintSlice, paintDiya,
-         paintMarigold, paintBall, paintDiscoBall, paintMooncake, paintPresent } from './holiday-sprites.js';
+         paintMarigold, paintBall, paintDiscoBall, paintMooncake, paintPresent, paintBit } from './holiday-sprites.js';
 
 // 3.9.25: the painted presents from under the Christmas tree (holiday-sheets.js),
 // sorted by the colour of their paper, so a red block becomes a red present
@@ -29,30 +29,41 @@ export function presentFor(tint, seed) {
   return set[Math.floor((((seed % 1) + 1) % 1) * set.length)];
 }
 
+// The Hunt's own small things, painted (3.9.37): one row in holiday/huntbits.webp,
+// in this order. Christmas strikes its presents and nothing else, as Gavin wanted.
+export const HUNT_BITS = ['hardhat', 'hammer', 'wrench', 'plainpumpkin', 'roast', 'pie', 'corn', 'pineapple', 'coconut', 'tiki',
+                          'jar', 'camplamp', 'marshmallow', 'rocket', 'champagne', 'rose', 'goldegg'];
+
+// What each look's pickaxe strikes; where there is more than one, each strike has one of them
 export const HUNT_PIECE = {
-  christmas: 'present',
-  newyear: 'disco',
-  valentines: 'heart',
-  stpatricks: 'coin',
-  easter: 'egg',
-  memorial: 'star',
-  july4: 'star',
-  laborday: 'star',
-  halloween: 'pumpkin',
-  thanksgiving: 'pumpkin',
-  lunarnewyear: 'lantern',
-  pizzaday: 'pizza',
-  diwali: 'diya',
-  muertos: 'marigold',
-  beach: 'ball',
-  midautumn: 'mooncake',
+  christmas: ['present'],
+  newyear: ['disco', 'champagne'],
+  valentines: ['heart', 'rose'],
+  stpatricks: ['coin'],
+  easter: ['egg'],
+  memorial: ['star'],
+  july4: ['star', 'rocket'],
+  laborday: ['hardhat', 'hammer', 'wrench'],
+  halloween: ['pumpkin'],
+  thanksgiving: ['plainpumpkin', 'roast', 'pie', 'corn'],
+  lunarnewyear: ['lantern'],
+  pizzaday: ['pizza'],
+  diwali: ['diya'],
+  muertos: ['marigold'],
+  beach: ['ball'],
+  tropical: ['pineapple', 'coconut', 'tiki'],
+  fireflies: ['jar', 'camplamp', 'marshmallow'],
+  midautumn: ['mooncake'],
 };
+// the big one, where the holiday has a golden one of its own
+const HUNT_BIG = { easter: 'goldegg' };
 
 // One strike in twenty is the big gold one. In a holiday look it is that holiday's
 // own thing too, twice the size: at Christmas a big present (3.9.35; it was the gold
-// block). Elsewhere it is the gold block, as always. roomy: smaller on a small card
-export function huntStrike(gold, decor, roomy = 1) {
-  const piece = HUNT_PIECE[decor] || null;
+// block). Elsewhere it is the gold block, as always. roomy: smaller on a small card;
+// seed (0..1): which one
+export function huntStrike(gold, decor, roomy = 1, seed = Math.random()) {
+  const of = HUNT_PIECE[decor], piece = !of ? null : (gold && HUNT_BIG[decor]) || of[Math.min(of.length - 1, Math.floor(seed * of.length))];
   if (!gold) return { piece, size: 22, blockSize: 13 };
   return piece ? { piece, size: 44 * roomy, blockSize: 26 * roomy } : { piece, size: 28, blockSize: 18 };
 }
@@ -149,6 +160,9 @@ export function paintHuntPiece(ctx, kind, s, seed, tint) {
       ctx.restore();
       return ok;
     }
-    default: return false;
+    default: {
+      const i = HUNT_BITS.indexOf(kind);
+      return i >= 0 && paintBit(ctx, i, s * 1.75);
+    }
   }
 }

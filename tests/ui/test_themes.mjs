@@ -1161,8 +1161,8 @@ function paintCtx() {
 }
 
 test('the Hunt strikes each holiday\'s own piece, drawn or pictured', () => {
-  const pieces = new Set(Object.values(HUNT.HUNT_PIECE));
-  for (const [id, kind] of Object.entries(HUNT.HUNT_PIECE)) assert.ok(HOLIDAY_THEMES[id], `${id} is a look`);
+  const pieces = new Set(Object.values(HUNT.HUNT_PIECE).flat());
+  for (const [id, of] of Object.entries(HUNT.HUNT_PIECE)) { assert.ok(HOLIDAY_THEMES[id], `${id} is a look`); assert.ok(Array.isArray(of) && of.length, id); }
   for (const kind of pieces) {
     const ctx = paintCtx();
     const tint = { light: '#FF6B6B', mid: '#E0283F', dark: '#8E1022' };
@@ -1445,6 +1445,7 @@ test('every centerpiece has its picture, at its size, and its lights inside it',
   }
   if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) assert.ok(HOLIDAY_PIECES[f.replace('.webp', '')], f + ' is used');
   assert.ok(hasPiece('christmas') && !hasPiece('classic') && !hasPiece(undefined));
+  for (const id of HOLIDAY_IDS) assert.ok(hasPiece(id), `${id} has one`);      // all of them, since his sheets of December 23rd
 });
 
 test('Peak and the units can be read in every holiday look', () => {

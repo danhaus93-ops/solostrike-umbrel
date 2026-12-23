@@ -66,6 +66,7 @@ export const NEWS = [
     lines: [
       'A new look for the whole app: Settings → Themes → Steampunk. The furnace on the first card burns as hot as your hashrate. The steam engine on the node card runs while your node answers, with a lamp each for the node, its sync and ZMQ. The gauges have needles, your best three miners wear medals, and a block you find opens this hall.',
       'On Pulse every pool is a Tesla coil on an iron deck, yours in the middle, and a share sends lightning from one to another. As more pools join, the deck grows into a tower. The Solo Strike Map is an old globe in a brass stand.',
+      'The Holidays look is richer too: every holiday has its own painted centerpiece on the first card, and its own things for the pickaxe to strike in The Hunt.',
       'It is there if you want it. Every other look is as it was.',
     ],
   },

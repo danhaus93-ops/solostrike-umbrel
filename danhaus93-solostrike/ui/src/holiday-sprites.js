@@ -84,6 +84,11 @@ export function paintPumpkin(ctx, i, w) {
   return piece(ctx, 'pumpkins', i, w, 0.5, 1);
 }
 
+// one of the Hunt's small things (3.9.37: holiday-hunt.js, HUNT_BITS), the same way
+export function paintBit(ctx, i, s) {
+  return piece(ctx, 'huntbits', i, s);
+}
+
 // present i from the pile under the Christmas tree, centred on the origin,
 // s along its longer side (3.9.25: what the Hunt card's pickaxe strikes)
 export function paintPresent(ctx, i, s) {

@@ -2222,6 +2222,58 @@ function strikes(env, colors) {
   };
 }
 
+// What flies off a look's painted centerpiece (holiday-pieces.js, 3.9.37): sparks off the
+// anvil, embers off the campfire. at: the spot, as fractions of the picture. It asks the
+// page where the picture stands each time some are due; none on the screen, none fly.
+function offPiece(env, decor, { at, every, many, make, pull = 0, draw }) {
+  const list = [];
+  let wait = 0.8;
+  const where = () => {
+    if (!hasDom || !document.querySelectorAll) return null;
+    for (const el of document.querySelectorAll(`[data-card-piece="${decor}"]`)) {
+      const r = el.getBoundingClientRect(), x = r.left + r.width * at[0], y = r.top + r.height * at[1];
+      if (r.width > 0 && x > 4 && x < env.W - 4 && y > env.top && y < env.H) return { x, y, h: r.height };
+    }
+    return null;
+  };
+  return {
+    list,
+    step(dt) {
+      wait -= dt;
+      if (wait <= 0) {
+        wait = rnd(every[0], every[1]);
+        const p = where();
+        if (p) for (let i = 0, n = Math.round(rnd(many[0], many[1])); i < n; i++) list.push(make(p));
+      }
+      for (let i = list.length - 1; i >= 0; i--) {
+        const q = list[i];
+        q.vy += pull * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt;
+        if (q.life <= 0) list.splice(i, 1);
+      }
+    },
+    draw(ctx) {
+      if (!list.length) return;
+      const prev = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const q of list) { ctx.globalAlpha = clamp(q.life / q.max, 0, 1); draw(ctx, q); }
+      ctx.globalCompositeOperation = prev;
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+// a blow on the anvil: a small shower of sparks
+const anvilSparks = (env) => offPiece(env, 'laborday', {
+  at: [0.735, 0.49], every: [1.7, 3.2], many: [14, 24], pull: 420,
+  make: (p) => { const a = -Math.PI / 2 + rnd(-1.25, 1.25), v = rnd(0.7, 2.1) * p.h, life = rnd(0.35, 0.85); return { x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, color: pick(['#FFE9A8', '#FFB020', '#FF7A00']) }; },
+  draw: (ctx, q) => { ctx.strokeStyle = q.color; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x - q.vx * 0.035, q.y - q.vy * 0.035); ctx.lineTo(q.x, q.y); ctx.stroke(); },
+});
+// embers going up from the campfire
+const campEmbers = (env) => offPiece(env, 'fireflies', {
+  at: [0.27, 0.45], every: [0.16, 0.42], many: [1, 2], pull: -6,
+  make: (p) => { const life = rnd(1.4, 2.9); return { x: p.x + rnd(-0.09, 0.09) * p.h, y: p.y + rnd(-0.05, 0.12) * p.h, vx: rnd(-7, 9), vy: -rnd(0.16, 0.36) * p.h, life, max: life, s: rnd(0.8, 1.7), color: pick(['#FFC25A', '#FF8A2A', '#FF5A1E']) }; },
+  draw: (ctx, q) => { ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x + Math.sin(q.life * 5 + q.s * 9) * 2.4, q.y, q.s, 0, TAU); ctx.fill(); },
+});
+
 function bats(env, colors) {
   const [fill, rim] = colors;
   const n = Math.round(clamp((env.W * env.H) / 45000, 5, 12));
@@ -3603,7 +3655,7 @@ export const SCENES = {
     );
   },
   laborday(env) {
-    return scene(cautionTape(env), strikes(env, env.colors));
+    return scene(cautionTape(env), strikes(env, env.colors), anvilSparks(env));
   },
   halloween(env) {
     return scene(
@@ -3676,7 +3728,7 @@ export const SCENES = {
     );
   },
   fireflies(env) {
-    return scene(grass(env), fireflies(env, env.colors));
+    return scene(grass(env), fireflies(env, env.colors), campEmbers(env));
   },
   // 3.9.11, the worldwide calendar
   lunarnewyear(env) {
@@ -3774,21 +3826,23 @@ export const SCENES = {
 // The painted pictures each scene uses (holiday-sprites.js)
 const PAINTED = {
   christmas: ['bulbs', 'flakes', 'sleigh', 'reindeer', 'garland', 'bow', 'snowballs', 'snowparts'],
-  july4: ['bunting', 'fan', 'bulbs', 'eagle'],
-  newyear: ['tinsel', 'discoball'],
-  thanksgiving: ['leaves', 'turkey', 'turkeyrig'],
+  july4: ['bunting', 'fan', 'bulbs', 'eagle', 'huntbits'],
+  newyear: ['tinsel', 'discoball', 'huntbits'],
+  thanksgiving: ['leaves', 'turkey', 'turkeyrig', 'huntbits'],
   halloween: ['pumpkins', 'bat', 'spider', 'witch'],
-  easter: ['eggs', 'flowers', 'bunny', 'bunnyrig'],
+  easter: ['eggs', 'flowers', 'bunny', 'bunnyrig', 'huntbits'],
   stpatricks: ['leprechaun', 'shamrocks', 'coins', 'leprechaunrig'],
-  valentines: ['hearts'],
+  valentines: ['hearts', 'huntbits'],
   memorial: ['poppies'],
-  tropical: ['palms', 'hibiscus'],
+  tropical: ['palms', 'hibiscus', 'huntbits'],
   beach: ['ball', 'starfish', 'shells', 'gull'],
   lunarnewyear: ['lanterns', 'envelopes', 'holecoins', 'lion', 'lionrig'],
   pizzaday: ['slices', 'pizzaguy', 'pizzabox', 'pizzaguyrig'],
   diwali: ['diyas', 'rangoli', 'toran'],
   muertos: ['picado', 'marigolds', 'candles', 'skulls'],
   midautumn: ['jademoon', 'mooncakes', 'rabbitlantern', 'osmanthus', 'lanterns'],
+  laborday: ['huntbits'],
+  fireflies: ['huntbits'],
 };
 
 // How far below the header the first line of the cards (their titles) starts:

@@ -9,13 +9,14 @@
 // strikes the drawn present, as before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'danhaus93-solostrike', 'ui', 'src');
 const load = (f) => import(pathToFileURL(path.join(SRC, f)).href);
 
-const { presentFor, paintHuntPiece, huntStrike, HUNT_PIECE, HUNT_DRAWN } = await load('holiday-hunt.js');
+const { presentFor, paintHuntPiece, huntStrike, HUNT_PIECE, HUNT_BITS, HUNT_DRAWN } = await load('holiday-hunt.js');
 const { SHEETS } = await load('holiday-sheets.js');
 const { HOLIDAY_THEMES } = await load('holiday-themes.js');
 
@@ -41,18 +42,22 @@ function recorder() {
 }
 
 test('Christmas: the pickaxe strikes presents, and they crack like the blocks', () => {
-  assert.equal(HUNT_PIECE.christmas, 'present');
+  assert.deepEqual(HUNT_PIECE.christmas, ['present'], 'only the presents');
   assert.equal(HUNT_DRAWN.present, true);
 });
 
 // 3.9.35 (Gavin's phone, December 22nd): one strike in twenty was still the gold block,
 // in the middle of the presents
 test('in a holiday look the big gold strike is the holiday\'s own thing too, and larger', () => {
-  for (const [decor, piece] of Object.entries(HUNT_PIECE)) {
-    const small = huntStrike(false, decor), big = huntStrike(true, decor);
-    assert.equal(small.piece, piece); assert.equal(big.piece, piece, decor);
-    assert.ok(big.blockSize >= 1.8 * small.blockSize && big.size > small.size, decor);
+  for (const [decor, of] of Object.entries(HUNT_PIECE)) {
+    for (const seed of SEEDS) {
+      const small = huntStrike(false, decor, 1, seed), big = huntStrike(true, decor, 1, seed);
+      assert.ok(of.includes(small.piece), decor); assert.ok(of.includes(big.piece) || (decor === 'easter' && big.piece === 'goldegg'), decor);
+      assert.ok(big.blockSize >= 1.8 * small.blockSize && big.size > small.size, decor);
+    }
+    assert.deepEqual(new Set(Array.from({ length: 200 }, (_, i) => huntStrike(false, decor, 1, i / 200).piece)), new Set(of), `${decor}: all of its things get their turn`);
   }
+  assert.equal(huntStrike(true, 'easter').piece, 'goldegg', "Easter's big one is the golden egg");
   assert.ok(huntStrike(true, 'christmas', 0.66).blockSize < huntStrike(true, 'christmas', 1).blockSize, 'smaller on a small card');
 });
 
@@ -101,4 +106,27 @@ test('once loaded, the painted present is drawn, from its own cell of the sheet'
   }
   assert.equal(made, 1, 'the sheet is loaded once');
   delete globalThis.Image;
+});
+
+// 3.9.37 (his sheet of December 23rd): every look has something of its own to strike
+test('every look has its own things to strike, and each painted one is in the sheet', () => {
+  for (const t of Object.values(HOLIDAY_THEMES)) assert.ok(HUNT_PIECE[t.holiday.decor]?.length, `${t.holiday.decor} strikes something of its own`);
+  assert.equal(SHEETS.huntbits.r.length, HUNT_BITS.length);
+  const r = SHEETS.huntbits.r;
+  for (let i = 0; i < r.length; i++) { assert.equal(Math.max(r[i][2], r[i][3]), SHEETS.huntbits.n, HUNT_BITS[i]); if (i) assert.ok(r[i][0] >= r[i - 1][0] + r[i - 1][2], 'none over another'); }
+  const used = new Set(Object.values(HUNT_PIECE).flat().concat('goldegg'));
+  for (const b of HUNT_BITS) assert.ok(used.has(b), `${b} is struck somewhere`);
+  // labour day: tools; Thanksgiving: a pumpkin without a face; the tropics and summer nights no longer the plain block
+  assert.deepEqual(HUNT_PIECE.laborday, ['hardhat', 'hammer', 'wrench']); assert.ok(!HUNT_PIECE.thanksgiving.includes('pumpkin'));
+  globalThis.Image = class { set src(v) { this.naturalWidth = 1930; this.onload && this.onload(); } };
+  for (const [i, b] of HUNT_BITS.entries()) {
+    const ctx = recorder(); assert.equal(paintHuntPiece(ctx, b, 13, 0.4, null), true, b);
+    const d = ctx.calls.filter((c) => c[0] === 'drawImage'); assert.equal(d.length, 1); assert.deepEqual(d[0][1].slice(1, 5), r[i], b);
+    const k = Math.max(d[0][1][7], d[0][1][8]); assert.ok(k > 18 && k < 26, `${b}: ${k.toFixed(1)} px`);
+  }
+  delete globalThis.Image;
+  assert.equal(paintHuntPiece(recorder(), 'nothing', 13, 0.4, null), false);
+  // its sheet starts loading with the look
+  const decor = fs.readFileSync(path.join(SRC, 'holiday-decor.js'), 'utf8'), lists = decor.slice(decor.indexOf('const PAINTED = {'), decor.indexOf('};', decor.indexOf('const PAINTED = {')));
+  for (const [k, of] of Object.entries(HUNT_PIECE)) if (of.some((x) => HUNT_BITS.includes(x))) assert.match(lists, new RegExp(`${k}: \\[[^\\]]*'huntbits'`), k);
 });

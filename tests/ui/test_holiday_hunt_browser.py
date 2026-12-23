@@ -229,6 +229,39 @@ def main():
         check('on a computer it is a pill in the middle of the header, which stays at the top', at[1][1] <= 20 and at[0][0] > 350 and at[0][2] < at[2][0] - 40, at)
         check('no page errors', not errs, errs[:2])
         ctx.close()
+
+        print('A centerpiece for every look')
+        looks = ['newyear', 'lunarnewyear', 'valentines', 'stpatricks', 'easter', 'pizzaday', 'memorial', 'july4', 'laborday', 'midautumn',
+                 'halloween', 'muertos', 'diwali', 'thanksgiving', 'christmas', 'beach', 'tropical', 'fireflies']
+        place = """(wide) => { const e = [...document.querySelectorAll(wide ? '.panel.has-tree [data-card-piece], .panel.has-tree [data-card-tree]' : '[data-card-piece], [data-card-tree]')][0]; if (!e) return null;
+            const b = e.getBoundingClientRect(), card = (wide ? e.closest('.panel') : document.querySelector('.ss-carousel > *')).getBoundingClientRect(), im = e.querySelector('img');
+            // the words of its card that it stands on
+            const walk = document.createTreeWalker(wide ? e.closest('.panel') : document.querySelector('.ss-carousel > *'), 4), range = document.createRange(), under = [];
+            while (walk.nextNode()) { if (!walk.currentNode.textContent.trim()) continue; range.selectNodeContents(walk.currentNode); for (const r of range.getClientRects()) if (r.width > 1 && r.right > b.left + 2 && r.left < b.right - 2 && r.bottom > b.top + 4 && r.top < b.bottom) under.push(walk.currentNode.textContent.trim().slice(0, 16)); }
+            return { id: e.dataset.cardPiece || 'christmas', h: Math.round(b.height), painted: im ? im.complete && im.naturalWidth > 200 : true, inside: b.left >= card.left - 1 && b.right <= card.right + 1 && b.bottom <= card.bottom + 14, under }; }"""
+        for size, wide, least in (((390, 844), False, 90), ((360, 640), False, 0), ((1440, 900), True, 150)):
+            bad = []
+            for look in (looks if not wide else looks[::3]) if size != (360, 640) else looks[:3]:
+                ctx, page, errs = preview(look, size)
+                at = None
+                for _ in range(24):
+                    page.wait_for_timeout(250)
+                    at = page.evaluate(place, wide)
+                    if at and at['painted']:
+                        break
+                # a phone too low for one has none, and nothing is squeezed for it
+                if (at is None and least) or (at and (at['id'] != look or at['h'] < max(64, least) or not at['painted'] or not at['inside'] or at['under'])) or errs:
+                    bad.append((look, at, errs[:1]))
+                ctx.close()
+            check(f'{size[0]} x {size[1]}: painted, inside its card, over no words', not bad, bad[:3])
+        # sparks off the anvil: gold lines above it that were not there before
+        ctx, page, errs = preview('laborday', (390, 844))
+        page.wait_for_selector('[data-card-piece="laborday"]', timeout=9000)
+        most = page.evaluate("""async () => { const cv = document.getElementById('ss-holiday-decor'), k = cv.width / innerWidth, c = cv.getContext('2d'), b = document.querySelector('[data-card-piece="laborday"]').getBoundingClientRect(), x = b.left + b.width * 0.735, y = b.top + b.height * 0.49, seen = [];
+            for (let i = 0; i < 90; i++) { await new Promise((r) => setTimeout(r, 90)); const d = c.getImageData(Math.round((x - 30) * k), Math.round((y - 34) * k), Math.round(60 * k), Math.round(32 * k)).data; let n = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 90) n++; seen.push(n); } return [Math.min(...seen), Math.max(...seen)]; }""")
+        check('sparks fly off the anvil now and then', most[1] > 25 and most[0] < 8, most)
+        check('no page errors', not errs, errs[:2])
+        ctx.close()
         browser.close()
 
     print('\nAll Hunt holiday checks passed.' if not failures else f'\n{len(failures)} check(s) failed: {failures}')
