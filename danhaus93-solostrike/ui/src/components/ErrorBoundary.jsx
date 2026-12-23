@@ -165,7 +165,7 @@ export default class ErrorBoundary extends React.Component {
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-          <div style={{ width: '100%', maxWidth: 480 }}>{fallback}</div>
+          <div style={{ width: 'min(480px, 100%)' }}>{fallback}</div>
         </div>
       );
     }

@@ -28,7 +28,8 @@ const TAU = Math.PI * 2;
 // 3.9.23: Settings → Themes → Holidays → Decorations: env.level 'full', 'calm'
 // (fewer pieces falling, fewer visitors, a slower show) or 'lights' (what
 // hangs and stands only: nothing falls or crosses, no show of its own)
-const FALL = { full: 1, calm: 0.45, lights: 0 };
+// 3.9.37: a third fewer of them ("dont make it like a carnival"), and all of it passes behind the words (wordsOn)
+const FALL = { full: 0.65, calm: 0.35, lights: 0 };
 const fallShare = (env) => (env.level in FALL ? FALL[env.level] : 1);
 const calm = (env) => (env.level === 'calm' ? 1.8 : 1);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -683,6 +684,10 @@ function drifting(env, cfg) {
       }
     },
     draw(ctx) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, env.top, env.W, Math.max(0, env.H - env.top));      // from under the header, not over it
+      ctx.clip();
       for (const p of ps.length && extra.length ? ps.concat(extra) : (extra.length ? extra : ps)) {
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -691,6 +696,7 @@ function drifting(env, cfg) {
         cfg.shape(ctx, p);
         ctx.restore();
       }
+      ctx.restore();
     },
   };
 }
@@ -1039,9 +1045,19 @@ function fireworks(env, colors, opts = {}) {
   };
   // bursts high on the screen, far enough under the header to open whole
   const top = env.top + 80 * scale, low = env.top + (env.ground - env.top) * 0.45;
+  // 3.9.37: of a few places, the one with the fewest words behind it (lower on the
+  // screen too, where a card has room)
+  const aim = () => {
+    let best = null;
+    for (let i = 0; i < (env.words ? 9 : 1); i++) {
+      const x = rnd(env.W * 0.15, env.W * 0.85), y = rnd(top, Math.max(top + 20, env.words ? env.top + (env.ground - env.top) * 0.7 : low));
+      const n = env.words ? env.words.share(x, y, 70 * scale) : 0;
+      if (!best || n < best.n) best = { x, y, n };
+    }
+    return best;
+  };
   const launch = () => {
-    const x = rnd(env.W * 0.15, env.W * 0.85);
-    const stop = rnd(top, Math.max(top + 20, low));
+    const { x, y: stop } = aim();
     // fast enough to coast up to `stop` (and a little more, so it bursts there
     // still rising), slowing as it goes: about 2.7 s on a phone
     const h = env.H + 8 - stop;
@@ -1062,7 +1078,7 @@ function fireworks(env, colors, opts = {}) {
   };
   const sprite = (c, r) => glowSprite(c, Math.max(2, Math.round(r)));
   return {
-    pop() { mini(rnd(env.W * 0.12, env.W * 0.88), rnd(top - 30 * scale, Math.max(top, low - 40 * scale))); },
+    pop() { const at = aim(); mini(at.x, at.y); },
     // n rockets, about `over` seconds from first to last
     salvo(n = 3, over = 1.5) { for (let i = 0; i < n && queue.length < 40; i++) queue.push((i / Math.max(1, n - 1)) * over + rnd(0, 0.15)); },
     setAuto(v) { auto = !!v && env.level !== 'lights'; },
@@ -1073,7 +1089,7 @@ function fireworks(env, colors, opts = {}) {
       if (auto && wait <= 0 && rockets.length < 3 && stars.length < MAX * 0.7) {
         launch();
         if (Math.random() < 0.15) second = rnd(0.15, 0.35);
-        wait = rnd(0.7, 1.7) * (env.level === 'calm' ? 2 : 1);
+        wait = rnd(1.4, 3) * (env.level === 'calm' ? 2 : 1);
       }
       if (second > 0 && (second -= dt) <= 0) launch();
       for (let i = queue.length - 1; i >= 0; i--) {
@@ -1782,6 +1798,7 @@ function visitor(env, { every, speed, ground, draw, size, firstIn = 2.5, yBand =
           y: ground ? 0 : at != null ? at : env.top + (env.ground - env.top) * rnd(yBand[0], yBand[1]) };
   };
   return {
+    over: 1,
     cfg: { every, speed, ground, draw, size, firstIn, yBand, lead, yAt },
     visible: () => !!v,
     place(x) { start(); v.x = x; },
@@ -3033,10 +3050,11 @@ function mooncake(ctx, s) {
 // the full moon, peeking in at the screen's right edge (clear of the
 // cards' right-hand figures), glowing. 3.9.30: or, for Christmas Eve's (out
 // only while Santa is), the whole of it just inside the edge, for his sleigh
-// to cross (Gavin: "Shouldnt the moon be fully visible???")
+// to cross (Gavin: "Shouldnt the moon be fully visible???"). 3.9.37: env.sky, how
+// far down it has moved to a stretch of sky with no words in it (clearSky)
 export const edgeMoon = (env, scale = 1, whole = false) => {
   const r = clamp(env.W * 0.12, 36, 66) * scale;
-  return { x: whole ? env.W - r - Math.max(10, r * 0.25) : env.W + r * 0.18, y: env.top + (env.room || 21) + 64, r };
+  return { x: whole ? env.W - r - Math.max(10, r * 0.25) : env.W + r * 0.18, y: env.top + (env.room || 21) + 64 + (env.sky || 0), r };
 };
 function jadeMoon(env) {
   let t = 0;
@@ -3334,6 +3352,7 @@ function newYearMoment(env, show) {
   };
   let font = null;
   return {
+    over: 2,
     step(dt) {
       const d = clock(env), y = d.getFullYear(), mo = d.getMonth(), day = d.getDate();
       const midnight = new Date(y + 1, 0, 1).getTime();
@@ -3480,11 +3499,22 @@ function finaleScene(env, decor) {
 }
 
 // ── the scenes ─────────────────────────────────────────────────────────────
+// 3.9.37: the words on the cards show through all of it (wordsOn): a layer goes
+// behind them, but for one marked `over`: 1, whoever passes by (the sleigh, the
+// turkey): half; 2, New Year's countdown: not at all
 function scene(...layers) {
+  const show = (ctx, l) => { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; l.draw(ctx); };
   return {
     layers,
     step(dt) { for (const l of layers) l.step(dt); },
-    draw(ctx) { for (const l of layers) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; l.draw(ctx); } },
+    draw(ctx, veil = null) {
+      if (!veil) { for (const l of layers) show(ctx, l); return; }
+      for (const [over, much] of [[0, 0.86], [1, 0.5], [2, 0]]) {
+        const some = layers.filter((l) => (l.over || 0) === over);
+        for (const l of some) show(ctx, l);
+        if (much && some.length) veil(ctx, much);
+      }
+    },
   };
 }
 
@@ -3792,6 +3822,67 @@ function roomBelow(env) {
   return 21;
 }
 
+// 3.9.37: where the words are on the screen, so the decorations pass behind them
+// and never sit on a number: a coarse map of it (12 px cells), and the veil, a
+// small soft picture of the words that takes away what was drawn over them
+const CELL = 12, VEIL = 4;
+export function wordsOn(env) {
+  if (!hasDom || !document.createTreeWalker || !document.createRange) return null;
+  const w = Math.ceil(env.W / CELL), h = Math.ceil(env.H / CELL);
+  if (!(w > 0 && h > 0)) return null;
+  const map = new Uint8Array(w * h), range = document.createRange(), rects = [];
+  const clip = (v, n) => clamp(Math.floor(v / CELL), 0, n - 1);
+  const off = (r) => !(r.width > 1 && r.height > 1) || r.bottom <= 0 || r.right <= 0 || r.top >= env.H || r.left >= env.W;
+  for (const box of document.querySelectorAll('.ss-carousel > *, .ssdesk .viewport')) {
+    if (off(box.getBoundingClientRect())) continue;
+    const walk = document.createTreeWalker(box, 4 /* NodeFilter.SHOW_TEXT */);
+    for (let n = 0; n < 1200 && walk.nextNode(); n++) {
+      if (!/[^\s\u00b7\u2014]/.test(walk.currentNode.textContent)) continue;
+      range.selectNodeContents(walk.currentNode);
+      for (const r of range.getClientRects()) {
+        if (off(r)) continue;
+        rects.push([r.left, r.top, r.width, r.height]);
+        for (let y = clip(r.top, h); y <= clip(r.bottom, h); y++) for (let x = clip(r.left, w); x <= clip(r.right, w); x++) map[y * w + x] = 1;
+      }
+    }
+  }
+  return {
+    rects,
+    // how much of the square around a point is words, 0..1
+    share(x, y, r) {
+      let n = 0, all = 0;
+      for (let j = clip(y - r, h); j <= clip(y + r, h); j++) for (let i = clip(x - r, w); i <= clip(x + r, w); i++) { n += map[j * w + i]; all++; }
+      return all ? n / all : 0;
+    },
+  };
+}
+// the veil: the words' boxes, soft at the edges, a quarter of the size
+function veilOf(env, old) {
+  const rs = (env.words && env.words.rects) || [], key = env.W + 'x' + env.H + ':' + rs.map((r) => r.map(Math.round).join()).join(';');
+  if (old && old.key === key) return old;
+  const cv = (old && old.cv) || document.createElement('canvas'), c = cv.getContext('2d');
+  if (!c) return null;
+  cv.width = Math.max(1, Math.ceil(env.W / VEIL)); cv.height = Math.max(1, Math.ceil(env.H / VEIL));
+  c.scale(1 / VEIL, 1 / VEIL);
+  c.fillStyle = '#000';
+  for (const [grow, a] of [[7, 0.3], [4, 0.45], [1, 1]]) {
+    c.globalAlpha = a;
+    for (const [x, y, w, h] of rs) c.fillRect(x - grow, y - grow * 0.4, w + grow * 2, h + grow * 0.8);
+  }
+  return { key, cv, on: rs.length > 0 };
+}
+// how far down the moon goes for a stretch of sky with the fewest words in it
+function clearSky(env) {
+  if (!env.words) return 0;
+  const m = edgeMoon({ ...env, sky: 0 }), x = env.W - m.r * 0.8, most = Math.max(0, (env.ground - env.top) * 0.6 - 64);
+  let best = 0, least = 2;
+  for (let d = 0; d <= most; d += 14) {
+    const n = env.words.share(x, m.y + d, m.r) + d * 0.0002 - (Math.abs(d - (env.skyTo || 0)) < 8 ? 0.03 : 0);
+    if (n < least) { least = n; best = d; }
+  }
+  return best;
+}
+
 // Where the header ends and the footer begins, so lights hang under the
 // header and props stand on the footer
 function measure(env) {
@@ -3806,12 +3897,14 @@ function measure(env) {
   }
   env.top = clamp(top, 0, env.H * 0.4);
   env.room = roomBelow(env);
+  env.words = wordsOn(env);
   // the footer that's on screen (a hidden one measures 0 tall)
   env.ground = env.H;
   for (const f of document.querySelectorAll('footer')) {
     const r = f.getBoundingClientRect();
     if (r.height > 0 && r.top > env.H * 0.5 && r.top <= env.H) { env.ground = r.top; break; }
   }
+  env.skyTo = clearSky(env);
 }
 
 // opts.speed (3.9.17): the preview's fast-forward, a whole number of steps of
@@ -3829,7 +3922,15 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
   preload(PAINTED[holiday.decor] || []);
   const env = { W: 0, H: 0, top: 0, ground: 0, level: opts.level || 'full',
                 colors: (holiday.colors && holiday.colors.length) ? holiday.colors : ['#FFFFFF'], lights: holiday.lights || null };
-  let current = null, raf = 0, last = 0, stopped = false, since = 0, quiet = 0;
+  let current = null, raf = 0, last = 0, stopped = false, since = 0, quiet = 0, veil = null;
+  const behind = (c, much) => {
+    if (!veil || !veil.on) return;
+    c.globalCompositeOperation = 'destination-out';
+    c.globalAlpha = much;
+    c.drawImage(veil.cv, 0, 0, veil.cv.width * VEIL, veil.cv.height * VEIL);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+  };
   const size = () => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     measure(env);
@@ -3877,13 +3978,15 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
     // The header, the footer and the screen can change size. While the page still
     // settles, look often: a wide screen lays its pages out after the first picture,
     // and until 3.9.31 the lights hung across the middle of it for two seconds.
-    if (since >= (quiet < 0.5 ? 0 : quiet < 3 ? 0.12 : 1)) {
+    if (since >= (quiet < 0.5 ? 0 : quiet < 3 ? 0.12 : 0.5)) {
       since = 0;
       const { W: w, H: h, top, ground } = env;
       measure(env);
       if (Math.abs(env.top - top) > 1 || Math.abs(env.ground - ground) > 1) quiet = 0;
       if (env.W !== w || env.H !== h) size();
+      if (env.words) veil = veilOf(env, veil);
     }
+    env.sky = env.sky == null ? env.skyTo || 0 : env.sky + ((env.skyTo || 0) - env.sky) * Math.min(1, dt * 1.6);
     for (let i = shares.length - 1; i >= 0; i--) if ((shares[i] -= dt) <= 0) { shares.splice(i, 1); run(look.share, false); }
     for (let i = 0; i < speed; i++) { current.step(dt); fx.step(dt); }
     days.step(dt);
@@ -3896,7 +3999,7 @@ export function createHolidayDecor(canvas, holiday, opts = {}) {
       fin.draw(ctx);
       if (finT > 20 || (finT > 4 && !fin.busy())) lower();
     } else {
-      current.draw(ctx);
+      current.draw(ctx, veil && veil.on ? behind : null);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       days.draw(ctx);

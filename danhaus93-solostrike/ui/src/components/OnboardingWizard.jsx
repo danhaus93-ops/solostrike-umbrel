@@ -34,7 +34,7 @@ const layoutOuter = {
   zIndex:100,
 };
 const layoutCard = {
-  width:'100%', maxWidth:560,
+  width:'min(560px, 100%)', boxSizing:'border-box',   // not max-width: global.css caps those at the window's
   background:'var(--bg-surface)',
   border:'1px solid var(--border-hot)',
   padding:'2rem',
@@ -515,7 +515,7 @@ export default function OnboardingWizard({ onComplete, onSkip: onSkipProp, tt = 
 
   return (
     <div style={layoutOuter}>
-      <div style={{width:'100%', maxWidth:560}}>
+      <div style={{width:'min(560px, 100%)'}}>
         <div style={{textAlign:'center', marginBottom:'0.5rem'}}>
           <span style={{fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:700,
             letterSpacing:'0.08em', color:'var(--amber)', textTransform:'uppercase',

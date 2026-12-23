@@ -97,9 +97,10 @@ test('the stylesheet has a full block for every theme in the picker', () => {
     const a = css.indexOf(`:root[data-theme="${id}"] {`);
     if (a < 0) return null;
     // 3.9.27: --sv-anomaly is an override some looks set (Strike Velocity's
-    // Anomaly where their accent matched Normal or Offline), not a palette slot
+    // Anomaly where their accent matched Normal or Offline), not a palette slot;
+    // 3.9.37: and --sv-normal, its bars in the holiday's own colours
     return new Set([...css.slice(a, css.indexOf('}', a)).matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1])
-      .filter((v) => v !== '--sv-anomaly'));
+      .filter((v) => v !== '--sv-anomaly' && v !== '--sv-normal'));
   };
   const galaxy = [...block('galaxy')].sort();
   for (const id of ['emerald', 'sapphire', ...HOLIDAY_IDS]) {
@@ -852,7 +853,7 @@ test('the fireworks burst every kind of shell, whole, under the header, within t
       const show = SCENES[id](env).layers.find((l) => typeof l.stats === 'function');
       assert.ok(show, id + ' has fireworks');
       let whiteHot = 0, checked = 0;
-      for (let f = 0; f < 30 * 120; f++) {
+      for (let f = 0; f < 30 * 240; f++) {      // 3.9.37: a calmer show: four minutes for what two had
         show.step(1 / 30);
         if (f % 90 === 0) {
           // a star thrown out a moment ago starts white-hot (drawn from its life)
@@ -861,10 +862,10 @@ test('the fireworks burst every kind of shell, whole, under the header, within t
       }
       const st = show.stats();
       for (const k of ['peony', 'chrysanthemum', 'willow', 'palm', 'ring', 'crackle', 'crossette', 'strobe', 'kamuro', 'dahlia']) {
-        assert.ok(st.kinds[k] > 0, `${id} ${W}px: a ${k} in two minutes (${JSON.stringify(st.kinds)})`);
+        assert.ok(st.kinds[k] > 0, `${id} ${W}px: a ${k} in four minutes (${JSON.stringify(st.kinds)})`);
       }
       const n = Object.values(st.kinds).reduce((a, b) => a + b, 0);
-      assert.ok(n >= 55 && n <= 150, `${id} ${W}px: a burst every second or two (${n} in two minutes)`);
+      assert.ok(n >= 55 && n <= 150, `${id} ${W}px: a burst every two or three seconds (${n} in four minutes)`);
       assert.ok(st.most <= st.max, `${id}: never more than ${st.max} stars (${st.most})`);
       for (const [x, y] of st.bursts) {
         assert.ok(y >= st.top - 1 && y <= st.low + 1, `${id}: bursts between ${st.top.toFixed(0)} and ${st.low.toFixed(0)} px down (${y.toFixed(0)})`);

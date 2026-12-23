@@ -221,7 +221,7 @@ const CSS = `
 .ssdesk .fp,.ssdesk .sv{display:flex;flex-direction:column;gap:6px;height:100%}
 .ssdesk .fp-top,.ssdesk .sv-top{display:flex;align-items:baseline;justify-content:space-between}
 .ssdesk .fp-num,.ssdesk .sv-num{font-family:var(--fd);font-weight:700;font-size:1.5rem;line-height:.95}.ssdesk .sv-num{color:var(--text-1)}
-.ssdesk .fp-peak{font-family:var(--fm);font-size:.52rem;color:var(--amber-dim)}
+.ssdesk .fp-peak{font-family:var(--fm);font-size:.52rem;color:var(--unit,var(--amber-dim))}
 .ssdesk .fp-chart{position:relative;flex:1;min-height:40px}.ssdesk .fp-chart svg{position:absolute;inset:0;width:100%;height:100%}
 .ssdesk .fp-chart svg path{transition:none!important;animation:none!important}
 .ssdesk .avgs{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}

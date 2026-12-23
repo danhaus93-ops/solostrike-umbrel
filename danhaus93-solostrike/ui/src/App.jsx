@@ -34,6 +34,7 @@ import { classifyShareTier } from './near-strikes.js';
 import { SHEETS as HOLIDAY_SHEETS } from './holiday-sheets.js';
 import DesktopPages from './components/DesktopPages.jsx';
 import CashSplash from './components/CashSplash.jsx';
+import SteamSplash from './components/steam/SteamSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
 import YearReviewCard from './components/YearReview.jsx';
 import MinerArt from './components/MinerArt.jsx';
@@ -1930,7 +1931,7 @@ function CustomizableTopStrip({ state, aliases, currency, uptime, enabled, metri
 }
 
 // ── Sync warning banner ───────────────────────────────────────────────────────
-function SyncWarningBanner({ sync }) {
+function SyncWarningBanner({ sync, tt = (x) => x }) {
   if (!sync?.warn) return null;
   const pct = (sync.progress || 0) * 100;
   const behind = Math.max(0, (sync.headers || 0) - (sync.blocks || 0));
@@ -1946,14 +1947,14 @@ function SyncWarningBanner({ sync }) {
       boxShadow:'inset 0 -1px 0 rgba(255,59,59,0.2)',
       overflowX:'auto', whiteSpace:'nowrap',
     }}>
-      <span style={{fontWeight:700, animation:'pulse 2s ease-in-out infinite', willChange:'opacity', flexShrink:0}}>⚠ BITCOIN CORE SYNCING</span>
+      <span style={{fontWeight:700, animation:'pulse 2s ease-in-out infinite', willChange:'opacity', flexShrink:0}}>⚠ {tt('Bitcoin Core syncing')}</span>
       <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-      <span style={{color:'var(--text-1)', fontFamily:'var(--fm)', flexShrink:0}}>{pct.toFixed(2)}% verified</span>
+      <span style={{color:'var(--text-1)', fontFamily:'var(--fm)', flexShrink:0}}>{tt('{p}% verified').replace('{p}', pct.toFixed(2))}</span>
       {behind > 0 && <>
         <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-        <span style={{color:'var(--text-1)', fontFamily:'var(--fm)', flexShrink:0}}>{fmtNum(behind)} blocks behind</span>
+        <span style={{color:'var(--text-1)', fontFamily:'var(--fm)', flexShrink:0}}>{tt('{n} blocks behind').replace('{n}', fmtNum(behind))}</span>
       </>}
-      <span style={{color:'var(--text-3)', marginLeft:'auto', fontSize:'0.55rem', flexShrink:0}}>Mined blocks may be stale</span>
+      <span style={{color:'var(--text-3)', marginLeft:'auto', fontSize:'0.55rem', flexShrink:0}}>{tt('Mined blocks may be stale')}</span>
     </div>
   );
 }
@@ -2914,7 +2915,7 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
     <>
       <div style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', marginBottom: compact ? '0.4rem' : undefined}}>
         <span>▸ {tt('Firepower')} — {tt('Live')}</span>
-        {peak > 0 && <span style={{color:'var(--amber-dim, #b37a1a)', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
+        {peak > 0 && <span style={{color:'var(--unit, var(--amber-dim, #b37a1a))', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
       </div>
       <div style={{ fontFamily:'var(--fd)', fontSize:numberSize, fontWeight:700, letterSpacing:'0.01em', lineHeight:1, marginBottom:numberMarginBottom, display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.4rem', fontVariantNumeric:'tabular-nums' }}>
         {/* rev62 premium pass — metallic gold gradient on hero hashrate
@@ -2931,7 +2932,7 @@ function HashrateChart({ history, week, current, averages, compact = false, tree
           WebkitTextFillColor:'transparent',
           filter:'drop-shadow(0 0 30px rgba(var(--amber-rgb),0.35))',
         }}>{p0}</span>}
-        <span style={{ fontSize: compact ? '0.85rem' : '1rem', color:'var(--amber-dim)', marginLeft:4 }}>{p1}</span>
+        <span style={{ fontSize: compact ? '0.85rem' : '1rem', color:'var(--unit, var(--amber-dim))', marginLeft:4 }}>{p1}</span>
         <HashrateTrend history={history} current={current}/>
       </div>
       {/* iter27a: range buttons (1H/6H/24H/7D) removed — the Hashrate
@@ -4419,7 +4420,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
                 WebkitTextFillColor:'transparent',
                 filter: IS_CASH ? 'drop-shadow(0 0 8px rgba(252,211,77,0.4))' : 'drop-shadow(0 0 8px rgba(var(--amber-rgb),0.4))',
               }}>
-                {totalBtc > 0 ? totalBtc.toFixed(4) : '—'}<span style={{fontSize:'0.65rem', marginLeft:2, WebkitTextFillColor: IS_CASH ? '#D97706' : 'var(--amber-dim)'}}>{TICKER}</span>
+                {totalBtc > 0 ? totalBtc.toFixed(4) : '—'}<span style={{fontSize:'0.65rem', marginLeft:2, WebkitTextFillColor: IS_CASH ? '#D97706' : 'var(--unit, var(--amber-dim))'}}>{TICKER}</span>
               </span>
             </div>
             {fiatPrice > 0 && totalBtc > 0 && (
@@ -7311,7 +7312,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div className="ls-pop" style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto'}}>
+      <div className="ls-pop" style={{width:'min(720px, 100%)',boxSizing:'border-box',background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
             <span style={{fontSize:16,color:'var(--amber)'}}>📊</span>
@@ -7778,7 +7779,7 @@ function BlockAlert({ tt = (x) => x, show, block, onDismiss }) {
     <>
       <Confetti/>
       <div onClick={onDismiss} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.85)',zIndex:999,display:'flex',alignItems:'center',justifyContent:'center',padding:'1rem',cursor:'pointer'}}>
-        <div style={{textAlign:'center',background:'var(--bg-elevated, #15161a)',border:'1px solid var(--amber)',padding:'2.4rem 2rem',maxWidth:420,boxShadow:'0 0 50px rgba(var(--amber-rgb),0.5)'}}>
+        <div style={{textAlign:'center',background:'var(--bg-elevated, #15161a)',border:'1px solid var(--amber)',padding:'2.4rem 2rem',width:'min(420px, 100%)',boxSizing:'border-box',boxShadow:'0 0 50px rgba(var(--amber-rgb),0.5)'}}>
           <div style={{fontSize:60,animation:'pulse 1.2s infinite',willChange:'opacity'}}>{emo('⚡')}</div>
           <div style={{fontFamily:'var(--fd)',fontSize:'2rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em',marginTop:14,textShadow:'0 0 25px var(--amber)'}}>{tt('BLOCK STRUCK!')}</div>
           <div style={{fontFamily:'var(--fm)',fontSize:'1.05rem',color:'var(--text-1)',marginTop:8}}>Block #{fmtNum(block.height||0)}</div>
@@ -7804,7 +7805,7 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
   };
   return (
     <div style={{display:'flex',alignItems:'center',justifyContent:'center',padding:'1.5rem'}}>
-      <div style={{maxWidth:500, width:'100%', background:'var(--bg-surface)', border:'1px solid var(--amber)', padding:'1.8rem'}}>
+      <div style={{width:'min(500px, 100%)', boxSizing:'border-box', background:'var(--bg-surface)', border:'1px solid var(--amber)', padding:'1.8rem'}}>
         <h2 style={{fontFamily:'var(--fd)', color:'var(--amber)', letterSpacing:'0.1em', fontSize:'1.1rem', display:'flex', alignItems:'center', gap:'0.5rem'}}>
           <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1.2rem', height:'1.2rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
           {APP_NAME} Setup
@@ -8094,7 +8095,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
     >
       <div className="ls-pop" style={{
         background:'var(--bg-surface)', border:'1px solid var(--border)',
-        width:'100%', maxWidth:560, padding:'1.25rem 1.1rem 1rem',
+        width:'min(640px, 100%)', boxSizing:'border-box', padding:'1.25rem 1.1rem 1rem',
         boxShadow:'0 0 40px rgba(0,0,0,0.6)',
       }}>
         {/* Header */}
@@ -8240,7 +8241,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.85)',zIndex:300,display:'flex',alignItems:'flex-start',justifyContent:'center',padding:'calc(env(safe-area-inset-top) + 1rem) 1rem 1rem',overflowY:'auto'}} onClick={onClose}>
-      <div className="ls-pop" onClick={e=>e.stopPropagation()} style={{background:'var(--bg-elevated, #15161a)',border:'1px solid var(--border)',maxWidth:680,width:'100%',padding:'1.4rem',marginTop:'2rem',marginBottom:'2rem'}}>
+      <div className="ls-pop" onClick={e=>e.stopPropagation()} style={{background:'var(--bg-elevated, #15161a)',border:'1px solid var(--border)',width:'min(720px, 100%)',boxSizing:'border-box',padding:'1.4rem',marginTop:'2rem',marginBottom:'2rem'}}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
           <h3 style={{margin:0,fontFamily:'var(--fd)',fontSize:'0.85rem',letterSpacing:'0.18em',color:'var(--amber)', display:'flex', alignItems:'center', gap:'0.5rem'}}>
             <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1rem', height:'1rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
@@ -9023,31 +9024,29 @@ function HolidayPreviewBar({ tt=(x)=>x, id, ff, onFF, onGo, onStop, decorOff }) 
     fontFamily:'var(--fm)', fontSize:'0.66rem', lineHeight:1.2,
     padding:'0.2rem 0.5rem', borderRadius:4, cursor:'pointer', WebkitTapHighlightColor:'transparent',
   };
+  // 3.9.37: one line on a phone; on the big screen a pill over the ticker, so the
+  // header under it stays whole (global.css, .ls-hol-bar)
   return (
-    <div data-holiday-preview={id} role="status" style={{
-      display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'center', gap:'0.35rem',
-      padding:'0.3rem 0.5rem', background:'rgba(var(--amber-rgb),0.12)',
-      borderBottom:'1px solid rgba(var(--amber-rgb),0.4)', fontFamily:'var(--fm)', fontSize:'0.66rem',
-    }}>
-      <span style={{ fontFamily:'var(--fd)', fontSize:'0.56rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--amber)' }}>
+    <div data-holiday-preview={id} role="status" className="ls-hol-bar">
+      <span className="ls-hol-bar-word" style={{ fontFamily:'var(--fd)', fontSize:'0.56rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--amber)' }}>
         {tt('Previewing')}
       </span>
       <button type="button" style={btn} aria-label={tt('Previous look')} onClick={() => onGo(-1)}>‹</button>
-      <span style={{ color:'var(--text-1)', fontWeight:600, whiteSpace:'nowrap' }}>
+      <span className="ls-hol-bar-name">
         {t.holiday ? t.holiday.emoji + ' ' : ''}{tt(t.label)}
       </span>
       <button type="button" style={btn} aria-label={tt('Next look')} onClick={() => onGo(1)}>›</button>
       {!decorOff && (
-        <button type="button" aria-pressed={!!ff} onClick={onFF} style={{
+        <button type="button" aria-pressed={!!ff} aria-label={tt('Fast-forward')} title={tt('Fast-forward')} onClick={onFF} style={{
           ...btn,
           ...(ff ? { background:'rgba(var(--amber-rgb),0.2)', borderColor:'var(--amber)', color:'var(--amber)' } : {}),
-        }}>⏩ {tt('Fast-forward')}{ff ? ' ×' + HOLIDAY_FF_SPEED : ''}</button>
+        }}>⏩<span className="ls-hol-bar-word"> {tt('Fast-forward')}</span>{ff ? ' ×' + HOLIDAY_FF_SPEED : ''}</button>
       )}
       <button type="button" onClick={onStop} style={{ ...btn, borderColor:'var(--amber)', color:'var(--amber)' }}>
         ✕ {tt('Stop')}
       </button>
       {decorOff && (
-        <div style={{ flexBasis:'100%', textAlign:'center', fontSize:'0.58rem', color:'var(--text-3)' }}>{decorOff}</div>
+        <div className="ls-hol-bar-off">{decorOff}</div>
       )}
     </div>
   );
@@ -9581,7 +9580,7 @@ function PairGate({ tt = (x) => x }) {
   const txt  = {fontFamily:'var(--fm)',fontSize:'0.68rem',color:'var(--text-1)',lineHeight:1.55};
   return (
     <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'1.2rem',background:'var(--bg)'}}>
-      <div style={{maxWidth:440,width:'100%',padding:'1.4rem',background:'var(--bg-raised)',border:'1px solid var(--border)'}} className="fade-in">
+      <div style={{width:'min(440px, 100%)',boxSizing:'border-box',padding:'1.4rem',background:'var(--bg-raised)',border:'1px solid var(--border)'}} className="fade-in">
         <div style={{fontFamily:'var(--fd)',fontSize:'1rem',fontWeight:700,letterSpacing:'0.06em',color:'var(--amber)',marginBottom:10}}>{emo('🔑')} {tt('Pair this device')}</div>
         <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',lineHeight:1.6,marginBottom:14}}>
           {tt("Your pool is running normally \u2014 this browser just doesn't have the API key yet. Pair once and this screen won't come back.")}
@@ -13808,7 +13807,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
       {/* disclaimer gate (one-time) */}
       {showDisc && (
         <div style={{ position:'fixed', inset:0, background:'rgba(3,4,5,0.86)', backdropFilter:'blur(3px)', display:'flex', alignItems:'center', justifyContent:'center', padding:18, zIndex:300 }} onClick={e => e.target === e.currentTarget && setShowDisc(false)}>
-          <div className="ls-pop" style={{ background:'var(--bg-raised)', border:'1px solid var(--border-hot)', borderRadius:14, padding:'17px 16px', maxWidth:380, boxShadow:'0 20px 50px rgba(0,0,0,0.8)' }}>
+          <div className="ls-pop" style={{ background:'var(--bg-raised)', border:'1px solid var(--border-hot)', borderRadius:14, padding:'17px 16px', width:'min(420px, 100%)', boxSizing:'border-box', boxShadow:'0 20px 50px rgba(0,0,0,0.8)' }}>
             <div style={{ fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.82rem', color:'var(--amber)', marginBottom:11 }}>{'Tuning settings — use at your own risk'}</div>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('These settings are crowdsourced from other miners\u2019 hardware and shown for informational purposes only. Every chip, board, power supply, and cooling setup is different — settings that are stable on someone else\u2019s device may overheat, damage, destabilize, or shorten the life of yours.')}</p>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('Overclocking and voltage changes carry inherent risk, including hardware failure, fire, property damage, or data loss. You are solely responsible for any changes you make to your equipment and for operating it safely.')}</p>
@@ -14402,7 +14401,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div className="ls-pop" style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
+      <div className="ls-pop" style={{width:'min(720px, 100%)',boxSizing:'border-box',background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
             <span style={{fontSize:16,color:'var(--amber)'}}>{emo('📡')}</span>
@@ -14811,7 +14810,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             <div
               onClick={e => e.stopPropagation()}
               style={{
-                width:'100%', maxWidth:480,
+                width:'min(480px, 100%)', boxSizing:'border-box',
                 background:'var(--bg-surface)', border:'1px solid var(--border-hot)',
                 borderRadius:'8px 8px 0 0', padding:'1.25rem',
                 maxHeight:'80dvh', overflowY:'auto',
@@ -15120,7 +15119,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div className="ls-pop" style={{width:'100%',maxWidth:600,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
+      <div className="ls-pop" style={{width:'min(720px, 100%)',boxSizing:'border-box',background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto',position:'relative'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
             <span style={{fontSize:18,color:'var(--amber)'}}>{emo('⚡')}</span>
@@ -16742,7 +16741,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
 
   return (
     <div style={{position:'fixed',inset:0,background:'rgba(6,7,8,0.88)',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)',display:'flex',alignItems:'flex-start',justifyContent:'center',zIndex:250,padding:'calc(env(safe-area-inset-top) + 1rem) 0.75rem 0.75rem',overflowY:'auto'}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div className="ls-pop" style={{width:'100%',maxWidth:560,background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto'}}>
+      <div className="ls-pop" style={{width:'min(720px, 100%)',boxSizing:'border-box',background:'var(--bg-surface)',border:'1px solid var(--border-hot)',boxShadow:'var(--glow-a)',maxHeight:'calc(100dvh - 4rem)',overflowY:'auto'}}>
         <div style={{padding:'1rem 1.25rem',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:'0.75rem'}}>
           <div style={{flex:1,minWidth:0}}>
             <div style={{display:'flex',alignItems:'center',gap:'0.5rem',marginBottom:4}}>
@@ -17723,6 +17722,7 @@ export default function App() {
   if (!poolState._loaded || !minSplashElapsed) {
     // LoneStrike Cash: the pickaxe strikes the green block and bills pour out
     if (IS_CASH) return <CashSplash label={tt('Connecting to pool')}/>;
+    if (isSteam()) return <SteamSplash label={tt('Connecting to pool')}/>;
     return (
       <div style={{
         height:'100vh', width:'100vw',
@@ -17911,7 +17911,7 @@ export default function App() {
           letterSpacing:'0.2em',
           textTransform:'uppercase',
         }}>
-          Connecting to pool…
+          {tt('Connecting to pool')}…
         </div>
       </div>
     );
@@ -18128,7 +18128,7 @@ export default function App() {
         {showChrome && !minimalMode && (
           <>
             <Ticker pillsSource={tickerPillsSource} enabled={tickerSettings.enabled && (tickerSettings.metricIds || []).length > 0} speedSec={tickerSettings.speedSec} lang={lang}/>
-            <SyncWarningBanner sync={poolState?.sync}/>
+            <SyncWarningBanner sync={poolState?.sync} tt={tt}/>
           </>
         )}
       </div>
