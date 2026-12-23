@@ -2516,12 +2516,9 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
           display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.35rem',
           minWidth:0,
         }}>
-          <span>
-            {headlineNumber}
-            <span style={{fontSize:'0.8rem', color:'var(--text-2)', marginLeft:5, fontWeight:600}}>
-              {tt(`shares/${headlineUnit}`)}
-            </span>
-          </span>
+          <span>{headlineNumber}</span>
+          {/* under the number where the buttons leave no room */}
+          <span style={{fontSize:'0.8rem', color:'var(--text-2)', fontWeight:600}}>{tt(`shares/${headlineUnit}`)}</span>
         </div>
         <div style={{display:'flex', gap:4, flexShrink:0}}>
           {rangeBtn('1h', '1H')}
@@ -4241,12 +4238,12 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
       title={onOpen ? 'Tap to open The Reckoning' : undefined}
     >
       <div style={{...cardTitle, color:'var(--amber)', display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0}}>
-        <span>▸ {tt('The Hunt')}</span>
+        <span style={{whiteSpace:'nowrap'}}>▸ {tt('The Hunt')}</span>
         {onOpen && (
           <span style={{
             fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em',
             color:'var(--amber)', textTransform:'uppercase',
-            whiteSpace:'nowrap', paddingRight:'4px', flexShrink:0,
+            paddingRight:'4px', paddingLeft:'8px', minWidth:0, textAlign:'end', lineHeight:1.15,
           }}>
             ▸ {tt('Tap for the Reckoning')}
           </span>
@@ -4267,7 +4264,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
             stats grid. Mirrors how PulsePanel sizes its waveform. The label
             row stays flexShrink:0 at the top of the section; the NonceField
             wrapper takes the remaining space inside via flex:1, minHeight:0. */}
-        <div style={{display:'flex', flexDirection:'column', flex:1, minHeight:240}}>
+        <div style={{display:'flex', flexDirection:'column', flex:1, minHeight:'min(240px, 35vh)' /* less on a small phone: the figures below it need their room */}}>
           <div style={{display:'flex', justifyContent:'space-between', alignItems:'baseline', marginBottom:6, flexShrink:0}}>
             <span style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.15em', textTransform:'uppercase', color:'var(--text-2)'}}>
               {tt('Per-Block Odds')}
@@ -6867,11 +6864,11 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
   };
 
   return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
+    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome ss-strat">
       <div style={{...cardTitle, color:'var(--amber)', marginBottom:'0.5rem', flexShrink:0}}>▸ {tt('Stratum Connection')}</div>
 
       {/* HOST — editable */}
-      <div style={fieldRowStyle}>
+      <div className="sc-row" style={fieldRowStyle}>
         <div style={labelStyle}>
           <span>{tt('Host')}</span>
         </div>
@@ -6923,7 +6920,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
       </div>
 
       {/* WORKERNAME — editable */}
-      <div style={fieldRowStyle}>
+      <div className="sc-row" style={fieldRowStyle}>
         <div style={labelStyle}>
           <span>{tt('Workername')}</span>
         </div>
@@ -6942,7 +6939,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         />
 
         {/* Full USER preview */}
-        <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8, marginBottom:4}}>
+        <div className="sc-head" style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8, marginBottom:4}}>
           <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:'var(--text-2)', textTransform:'uppercase'}}>
             {tt('Full username')}
           </span>
@@ -6975,7 +6972,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
       </div>
 
       {/* PASS — editable */}
-      <div style={fieldRowStyle}>
+      <div className="sc-row" style={fieldRowStyle}>
         <div style={labelStyle}>
           <span>{tt('Password')}</span>
         </div>
@@ -7000,7 +6997,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
             : tt('Any value works; the pool ignores it. Difficulty starts at 10K and adjusts to each miner. Port {n} starts at 500K.').replace('{n}', LS_PORTS.nicehash)}
         </div>
 
-        <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8, marginBottom:4}}>
+        <div className="sc-head" style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:8, marginBottom:4}}>
           <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:'var(--text-2)', textTransform:'uppercase'}}>
             {tt('Password to use')}
           </span>
