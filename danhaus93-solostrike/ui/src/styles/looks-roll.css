@@ -7,7 +7,7 @@
   --fd:'Josefin Sans','Chakra Petch',sans-serif; --ft:'Limelight','Josefin Sans',serif;
   --bg-void:#04150e; --bg-deep:#062016; --bg-surface:#0a2e20; --bg-raised:#0e3a29; --bg-elevated:#134734;
   --amber:#f0cf86; --amber-hot:#fff6dc; --amber-dim:#b08a48; --amber-rgb:240,207,134; --btc-orange:#f0cf86; --btc-orange-glow:rgba(240,207,134,.4);
-  --cyan:#a7efd0; --red:#ff8a80; --green:#7fe6b0; --sv-anomaly:#ff7a66; --text-1:#faf5e6; --text-2:#c6d3c0; --text-3:#93ad9b;
+  --cyan:#a7efd0; --red:#ff8a80; --green:#7fe6b0; --sv-anomaly:#f0cf86; --up-rgb:127,230,176; --down-rgb:255,138,128; --tier4:#ff9d5c; --text-1:#faf5e6; --text-2:#c6d3c0; --text-3:#93ad9b;
   --border:rgba(240,207,134,.24); --border-hot:rgba(240,207,134,.6); --chart1:#f0cf86; --chart2:#ff8a80; --glow-a:0 0 24px rgba(240,200,120,.22); --gold:#f0cf86; --gold-rgb:240,207,134; --unit:#e2b866; --peer-in:#f0c063; --peer-out:#7fe6b0; --peer-hole:#0a2e20;
 }
 :root[data-theme="cash-roll"] #ss-animated-bg { display:none; }
@@ -52,7 +52,7 @@
 :root[data-theme="cash-roll"] .lc-h { letter-spacing:.12em; font-size:.74rem; }
 :root[data-theme="cash-roll"] .ss-carousel [data-hunt-view] { max-height:none !important; }
 /* what lies on something cream */
-.lk-cream { --text-1:#17100a; --text-2:#5d523f; --dim:#7a6e57; --green:#0f7a48; --amber:#9a6a12; --red:#b3202a; --cyan:#17667f; --gold:#9a6a12; }
+.lk-cream { --text-1:#17100a; --text-2:#5d523f; --dim:#7a6e57; --green:#0f7a48; --amber:#9a6a12; --red:#b3202a; --cyan:#1f6a5c; --gold:#9a6a12; }
 /* the lever of the counter */
 .lkr-pull .rod { transform-box:fill-box; transform-origin:50% 100%; animation:lkrRod 1.05s cubic-bezier(.4,0,.3,1); }
 .lkr-pull .ball { transform-box:fill-box; transform-origin:50% 100%; animation:lkrBall 1.05s cubic-bezier(.4,0,.3,1); }

@@ -25,7 +25,7 @@ export default function NodePeers({ connected, peersIn = 0, peersOut = 0, sync, 
               <path d={`M${cx} ${cy}L${x} ${y}`} stroke={c} strokeWidth="1" opacity={lit ? 0.7 : 0.22}/>
               {lit && <circle cx={x} cy={y} r="10" fill={c} opacity=".16"/>}
               {open(c) ? <circle cx={x} cy={y} r={lit ? 5.2 : 4.1} fill="var(--peer-hole, var(--bg-surface))" stroke={c} strokeWidth="2.4"/> : <circle cx={x} cy={y} r={lit ? 5.4 : 4.2} fill={c}/>}
-              {lit && !still && <circle r="2.5" fill="#fff"><animate attributeName="cx" values={inward ? `${x};${cx}` : `${cx};${x}`} dur={d} begin={off} repeatCount="indefinite"/><animate attributeName="cy" values={inward ? `${y};${cy}` : `${cy};${y}`} dur={d} begin={off} repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur={d} begin={off} repeatCount="indefinite"/></circle>}
+              {lit && !still && <circle r="2.5" fill="var(--spark, #fff)"><animate attributeName="cx" values={inward ? `${x};${cx}` : `${cx};${x}`} dur={d} begin={off} repeatCount="indefinite"/><animate attributeName="cy" values={inward ? `${y};${cy}` : `${cy};${y}`} dur={d} begin={off} repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur={d} begin={off} repeatCount="indefinite"/></circle>}
             </g>); })}
           <circle cx={cx} cy={cy} r={Math.min(40, h * 0.17)} fill="none" stroke="var(--green)" opacity=".3"/>
           <circle cx={cx} cy={cy} r={Math.min(32, h * 0.137)} fill="var(--bg-raised)" stroke={connected ? 'var(--green)' : 'var(--red)'} strokeWidth="2.2"/>

@@ -3035,8 +3035,8 @@ function UptimeSparkline({ history }) {
         const sample = isPlaceholder ? null : recent[i - placeholders];
         let bg;
         if (isPlaceholder) bg = 'var(--bg-deep)';
-        else if (sample.status === 'online') bg = 'rgba(57,255,106,0.65)';
-        else bg = 'rgba(232,67,67,0.7)';
+        else if (sample.status === 'online') bg = 'rgba(var(--up-rgb,57,255,106),0.65)';
+        else bg = 'rgba(var(--down-rgb,232,67,67),0.7)';
         return <div key={i} style={{ flex:'1 1 0', minWidth:0, background: bg, borderRadius:0.5 }}/>;
       })}
     </div>
@@ -3599,7 +3599,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
     // the cadence feel ~25% snappier.
     const SPEED_MULT = 1.25;
     // one block and the pickaxe that comes down on it
-    const newStrike = (W, H, own, roomy, isGold) => {
+    const newStrike = (W, H, own, roomy, isGold, others = []) => {
       // rev61: pre-bake polygon shard shapes at spawn (each strike gets
       // 7-11 unique irregular polygons — like real rock fragments).
       const numShards = 7 + Math.floor(Math.random() * 5);
@@ -3626,10 +3626,18 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       }
       // 3.9.23: what the look's pickaxe strikes (a present, an egg...), the big gold one too (3.9.35)
       const what = huntStrike(isGold, getThemeById(shownThemeId())?.holiday?.decor, roomy);
-      const edge = own ? what.blockSize * 2.1 * roomy : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
+      const edge = own ? Math.min(what.blockSize * 3.3 * roomy, W / 5, H / 4) : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
+      const wide = Math.max(22, edge), low = Math.max(18, edge), high = Math.max(26, edge, own ? Math.min(what.size * 2.75 * roomy * 1.12, H * 0.42) : 0);   // above it the pickaxe, raised
+      const place = () => [wide + Math.random() * Math.max(1, W - 2 * wide), high + Math.random() * Math.max(1, H - high - low)];
+      // 3.9.39: the painted ones are large, so each takes the clearest of a few places
+      let spot = place();
+      if (own && others.length) {
+        const clear = ([x, y]) => Math.min(...others.map((o) => Math.hypot(o.x - x, (o.y - y) * 0.8) / (o.life > o.maxLife * 0.75 ? 0.5 : 1)));
+        for (let k = 0; k < 7; k++) { const p = place(); if (clear(p) > clear(spot)) spot = p; }
+      }
       return {
-        x: Math.max(22, edge) + Math.random() * Math.max(1, W - 2 * Math.max(22, edge)),
-        y: Math.max(18, edge) + Math.random() * Math.max(1, H - 2 * Math.max(18, edge)),
+        x: spot[0],
+        y: spot[1],
         life: 0,
         maxLife: (isGold ? 1.8 : 1.1) / SPEED_MULT,
         gold: isGold,
@@ -3656,7 +3664,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       const roomy = Math.min(1, Math.max(0.66, Math.min(W / 300, H / 220)));   // smaller on a small card
       const expected = spawnRate * dt;
       let toSpawn = Math.floor(expected) + (Math.random() < (expected - Math.floor(expected)) ? 1 : 0);
-      for (let i = 0; i < toSpawn; i++) strikes.push(newStrike(W, H, own, roomy, Math.random() < 0.05));
+      for (let i = 0; i < toSpawn; i++) strikes.push(newStrike(W, H, own, roomy, Math.random() < 0.05, strikes));
 
       for (let i = strikes.length - 1; i >= 0; i--) {
         const s = strikes[i];
@@ -3790,19 +3798,23 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         const pickaxeAlpha = blockIn * (1 - fadeOut);
         if (pickaxeAlpha > 0.05) {
           let yOffset, xOffset, rotation;
+          // 3.9.39: near the top it is raised as far as the card goes, and more to the
+          // side: until then the card's edge cut its head off
+          const lift = Math.min(1.4, Math.max(0.5, (s.y - s.size * 0.62) / s.size));
+          const side = Math.max(-0.25, Math.min(0.25 + (1.4 - lift) * 0.6, (W - s.x - s.size * 0.58) / s.size));
           if (p < 0.20) {
-            yOffset = -s.size * (0.4 + blockIn * 1.0);
-            xOffset = s.size * 0.25 * blockIn;
+            yOffset = -s.size * lift * (0.29 + blockIn * 0.71);
+            xOffset = s.size * side * blockIn;
             rotation = -0.7;
           } else if (p < swingFrom) {
             const wob = Math.sin((p - 0.20) * 14) * 0.04;
-            yOffset = -s.size * 1.4;
-            xOffset = s.size * 0.25;
+            yOffset = -s.size * lift;
+            xOffset = s.size * side;
             rotation = -0.7 + wob;
           } else if (p < swingTo) {
             const eased = swing * swing;
-            yOffset = -s.size * 1.4 * (1 - eased);
-            xOffset = s.size * 0.25 * (1 - eased);
+            yOffset = -s.size * lift * (1 - eased);
+            xOffset = s.size * side * (1 - eased);
             rotation = -0.7 + eased * 1.1;
           } else {
             yOffset = -fadeOut * s.size * 0.5;
@@ -7323,7 +7335,7 @@ function RecentBlocksPanel({ tt = (x) => x, netBlocks, privateMode }) {
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>{emo(tt('▸ The Ledger — Solo Winners ⚡'))}</div>
-      <div style={{display:'flex',flexDirection:'column',gap:'0.35rem',flex:1,minHeight:0,overflowY:'auto'}}>
+      <div className="ls-ledger" style={{display:'flex',flexDirection:'column',gap:'0.35rem',flex:1,minHeight:0,overflowY:'auto'}}>
         {list.slice(0,15).map(b=>(
           <div key={b.id} style={{display:'flex',alignItems:'center',gap:'0.6rem',padding:'0.55rem 0.8rem',background:'transparent',border:`1px solid ${b.isSolo?'rgba(var(--amber-rgb),0.35)':'var(--border)'}`,boxShadow:b.isSolo?'0 0 10px rgba(var(--amber-rgb),0.12)':'none', minWidth:0}}>
             <span style={{fontSize:13,color:b.isSolo?'var(--amber)':'var(--text-3)',flexShrink:0,...(isSteam()?{width:22,textAlign:'center'}:null)}}>{b.isSolo?emo('⚡'):'▪'}</span>

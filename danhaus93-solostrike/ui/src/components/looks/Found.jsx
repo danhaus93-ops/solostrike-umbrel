@@ -26,9 +26,12 @@ export function NoteBill({ block, at, style, blank = false }) {
         <text x="113.5" y="135" textAnchor="middle" fontFamily="Abril Fatface" fontSize="50" fill="#071d14" stroke="#071d14" strokeWidth="6" strokeLinejoin="round">{pay}</text>
         <text x="111" y="132.5" textAnchor="middle" fontFamily="Abril Fatface" fontSize="50" fill={PAPER} stroke={INK} strokeWidth="5" strokeLinejoin="round" paintOrder="stroke">{pay}</text>
         <rect x="27" y="168" width="168" height="19" rx="1.5" fill={PAPER} stroke={INK} strokeWidth="1.3"/><text {...T} x="111" y="181.4" fontFamily="Old Standard TT" fontWeight="700" fontSize="10.6" letterSpacing="2">BITCOIN CASH</text>
+        {/* the miner, clear of the line above him */}
+        <g transform="translate(320 223) scale(.94) translate(-320 -223)">
         <clipPath id="nbf"><ellipse cx="320" cy="128" rx="55.5" ry="67.5"/></clipPath>
         <g clipPath="url(#nbf)"><rect x="262" y="58" width="116" height="140" fill="#c9d8bf"/>{Array.from({ length: 54 }, (_, i) => <rect key={i} x="262" y={58 + i * 2.6} width="116" height=".8" fill={INK} opacity=".5"/>)}<image href="/note/miner.webp?v=ef9f486a" x="231" y="66" width="168" height="152.5"/></g>
         <image href="/note/oval.svg?v=b418d14c" x="241" y="34.6" width="158" height="189.6"/>
+        </g>
         <image href="/note/seal.svg?v=fbd64878" x="444" y="44" width="146" height="146" style={{ filter: 'sepia(1) saturate(6) hue-rotate(-32deg) brightness(.86)' }}/>
         {Array.from({ length: 40 }, (_, i) => { const t = i / 40 * 6.2832; return <circle key={i} cx={517 + 46.5 * Math.cos(t)} cy={117 + 46.5 * Math.sin(t)} r="3.5" fill={RED}/>; })}<circle cx="517" cy="117" r="46.5" fill={RED}/>
         <circle cx="517" cy="117" r="42" fill="#e6eedd" stroke={RED} strokeWidth="1.6"/><image href="/note/picks.webp?v=42a29a22" x="477" y="82" width="80" height="70.3"/>
@@ -62,7 +65,7 @@ const PIECE = {
   note: { stratum: ['/note/mine.webp?v=224f7b72', 1.08], health: ['/note/bank.webp?v=dc4a1a7b', 1.42], near: ['/note/anvil.webp?v=a76ff8e5', .7] },
   vault: { stratum: ['/vault/keys.webp?v=d24810b3', .83], health: ['/vault/timelock.webp?v=77c0b98e', 1.33], near: ['/vault/bell.webp?v=a9180edb', .58] },
   roll: { stratum: ['/roll/keys.webp?v=c6c0db25', 1.04], health: ['/roll/cage.webp?v=0c1ff67c', 1], near: ['/roll/slot.webp?v=b612b7c6', .605] },
-  jade: { stratum: ['/jade/door.webp?v=f7801874', 1], health: ['/jade/bowl.webp?v=3864884f', .86, 'fire'], near: ['/jade/jaguar.webp?v=24dd55e8', .598] },
+  jade: { stratum: ['/jade/door.webp?v=f7801874', 1], health: ['/jade/bowl.webp?v=3864884f', .8, 'fire'], near: ['/jade/jaguar.webp?v=24dd55e8', .598] },
 };
 export function LookPiece({ k, h = 118, least = 56, style }) {
   // it takes the room that is left on the card, whole and never over anything, or stays away
@@ -75,10 +78,14 @@ export function LookPiece({ k, h = 118, least = 56, style }) {
     </div>
   );
 }
-// the temple's bowl with its green fire
-const Fire = ({ src, k, w, h }) => (
-  <div style={{ position: 'relative', flex: 'none', width: w, height: h }} data-look-piece={k}>
-    <img src={src} alt="" draggable={false} style={{ position: 'absolute', left: 0, bottom: 0, width: w, filter: 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' }}/>
-    <i className={`lkj-fire${calm() ? ' still' : ''}`} style={{ left: (w - h * 0.42) / 2, top: 0, width: h * 0.42, height: h * 0.63 }}/>
-  </div>
-);
+// the temple's bowl with its green fire: the bowl .6 of the height across (330 x 273), the
+// fire's foot in it, a fifth of the way down from its rim
+const Fire = ({ src, k, w, h }) => {
+  const b = h * 0.6, rim = h - b * 273 / 330, F = rim + b * 0.18;
+  return (
+    <div style={{ position: 'relative', flex: 'none', width: w, height: h, background: 'radial-gradient(closest-side, rgba(84,232,160,.26), rgba(84,232,160,.07) 56%, transparent) 50% 0 / 100% 78% no-repeat' }} data-look-piece={k}>
+      <img src={src} alt="" draggable={false} style={{ position: 'absolute', left: (w - b) / 2, bottom: 0, width: b, filter: 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' }}/>
+      <i className={`lkj-fire${calm() ? ' still' : ''}`} style={{ left: (w - F / 1.5) / 2, top: 0, width: F / 1.5, height: F }}/>
+    </div>
+  );
+};

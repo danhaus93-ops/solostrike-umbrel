@@ -36,7 +36,7 @@
   --fd:'Old Standard TT','Times New Roman',serif; --fm:'Courier Prime','Courier New',monospace;
   --bg-void:#08201710; --bg-void:#082017; --bg-deep:#0b2a1e; --bg-surface:#0f3426; --bg-raised:#143f2f; --bg-elevated:#1a4b39;
   --amber:#a9d9b9; --amber-hot:#eff7e8; --amber-dim:#5f9b7c; --amber-rgb:169,217,185; --btc-orange:#a9d9b9; --btc-orange-glow:rgba(169,217,185,.4);
-  --cyan:#c8ead2; --red:#e58a74; --green:#a9d9b9; --sv-anomaly:#d9a441; --text-1:#eef5e6; --text-2:#b4d3bd; --text-3:#7fa98d;
+  --cyan:#c8ead2; --red:#e58a74; --green:#a9d9b9; --sv-anomaly:#e0b23c; --text-1:#eef5e6; --text-2:#b4d3bd; --text-3:#7fa98d;
   --border:rgba(169,217,185,.25); --border-hot:rgba(169,217,185,.55); --chart1:#a9d9b9; --chart2:#d9a441; --glow-a:none; --gold:#d9a441; --gold-rgb:217,164,65;
 }
 :root[data-theme="cash-note"] #ss-animated-bg { display:none; }
@@ -47,7 +47,7 @@
 :root[data-theme="cash-note"] body::after { width:170vmin; height:170vmin; max-width:none !important; right:-80vmin; bottom:-50vmin; background-image:url(/note/rosette-b.svg?v=b1c97a7d); animation:lsTurn 560s linear infinite reverse; }
 :root[data-theme="cash-note"] .ss-card-chrome, :root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols, :root[data-theme="cash-note"] .ls-pop {
   --text-1:#0f3022; --text-2:#33614b; --text-3:#5f8570; --amber:#164a35; --amber-hot:#0c2f21; --amber-dim:#2f6b4f; --amber-rgb:22,74,53; --cyan:#1c6249; --green:#1f6b46; --red:#a5341f; --gold:#8c5a12; --gold-rgb:140,90,18; --unit:#a5341f;
-  --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#a5341f; --btc-orange:#1f6b46; --glow-a:none; --peer-in:#b0761a; --peer-out:#123f2d; --peer-hole:#eff4e6; --on-hot:#f3f8ec;
+  --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#b5830f; --up-rgb:31,107,70; --down-rgb:165,52,31; --spark:#a5341f; --tier4:#a5631a; --tier5:#a5341f; --btc-orange:#1f6b46; --glow-a:none; --peer-in:#b0761a; --peer-out:#123f2d; --peer-hole:#eff4e6; --on-hot:#f3f8ec;
   color:var(--text-1);
   border:13px solid transparent !important; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 40px / 0 round !important; border-radius:3px !important;
   background:var(--surface) !important; background-clip:border-box !important; background-origin:border-box !important;
@@ -95,6 +95,14 @@
 :root[data-theme="cash-note"] .lc-stats b { font-size:clamp(.8rem, 2.8cqh, 1.04rem); letter-spacing:-.01em; }   /* its figures are wide */
 :root[data-theme="cash-note"] .lc-lab, :root[data-theme="cash-vault"] .lc-lab { letter-spacing:.03em !important; }   /* the frame takes some of the width */
 @media (max-width:374px) { :root[data-theme="cash-note"] .lc-lab { letter-spacing:-.02em !important; } }
+/* what stands at the right of a heading is there to be read: in the plain letters */
+:root:is([data-theme="cash-roll"], [data-theme="cash-jade"]) :is(.lc-h, [style*="var(--ft"]) > :not(:first-child) { font-family:var(--fd); }
+/* ink does not shine */
+:root[data-theme="cash-note"] [data-tier] { filter:none !important; }
+/* the newest block shines past the edge of its row */
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .lc-train { box-sizing:content-box; padding:10px 12px 0; margin:-10px -12px 0; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .lc-car { top:10px; left:12px; }
+/* The Ledger goes on under the frame: its last row in view fades out, and at its end it stands clear */
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .ls-ledger { padding-bottom:20px; -webkit-mask-image:linear-gradient(#000 calc(100% - 26px), transparent); mask-image:linear-gradient(#000 calc(100% - 26px), transparent); }
 /* the smallest phones (320 by 568): The Hunt gives up some of its picture, and its last row clears the frame */
 @media (max-width:767px) and (max-height:600px) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .ss-carousel div:has(> div > [data-hunt-view]) { min-height:0 !important; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .ss-carousel [data-hunt-view] { min-height:84px !important; } }
 /* The Hunt takes all the room its card leaves (a swiped card has a height of its own) */
@@ -134,7 +142,7 @@
   --fd:'Josefin Sans','Chakra Petch',sans-serif;
   --bg-void:#060a08; --bg-deep:#070d0a; --bg-surface:#101815; --bg-raised:#18231f; --bg-elevated:#20302a;
   --amber:#6fe3ab; --amber-hot:#e9fff4; --amber-dim:#3f9a72; --amber-rgb:111,227,171; --btc-orange:#6fe3ab; --btc-orange-glow:rgba(111,227,171,.4);
-  --cyan:#a7efd0; --red:#ff7d78; --green:#6fe3ab; --sv-anomaly:#e6bd6a; --text-1:#eef7f2; --text-2:#a9c0b5; --text-3:#6f8a7e;
+  --cyan:#a7efd0; --red:#ff7d78; --green:#6fe3ab; --sv-anomaly:#e6bd6a; --up-rgb:111,227,171; --down-rgb:255,125,120; --tier4:#f0b05a; --text-1:#eef7f2; --text-2:#a9c0b5; --text-3:#6f8a7e;
   --border:rgba(170,205,188,.20); --border-hot:rgba(230,189,106,.55); --chart1:#6fe3ab; --chart2:#e6bd6a; --glow-a:0 0 24px rgba(80,240,170,.25); --gold:#e6bd6a; --gold-rgb:230,189,106; --unit:#e6bd6a; --peer-in:#f0c063; --peer-out:#5ff0ac; --peer-hole:#0d1512;
 }
 :root[data-theme="cash-vault"] #ss-animated-bg { display:none; }

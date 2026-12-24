@@ -37,6 +37,7 @@ import Tier from './cards/Tier.jsx';
 import { ltr } from './cards/num.js';
 import { barScale, usualHr } from './cards/stats.js';
 import { classifyShareTier } from '../near-strikes.js';
+import { toneOf } from './looks/tones.js';
 
 /* ---------- formatters ---------- */
 const TH = h => (h ? h / 1e12 : 0);
@@ -48,6 +49,7 @@ function fmtNum(n){ return n==null?'—':Number(n).toLocaleString(); }
 const avgKeyFor = lab => ({'1M':'hr1m','5M':'hr5m','15M':'hr15m','1H':'hr1h','6H':'hr6h','24H':'hr24h','7D':'hr7d'}[lab]||'hr1h');
 // v1.12.x: stable color per mining pool for the Ledger chips
 function poolColor(name){
+  const own=toneOf(name); if(own)return own;            // LoneStrike Cash's looks have colours of their own
   const m={foundry:'#f5a623',antpool:'#ff5252',viabtc:'#3da6ff',f2pool:'#00ffd1',sbi:'#b06bff',mara:'#39ff6a',spiderpool:'#ff8a3d',luxor:'#ffe14d',binance:'#f3ba2f',braiins:'#7cc4ff',slush:'#7cc4ff',ocean:'#3da6ff'};
   const n=(name||'').toLowerCase();
   const key=Object.keys(m).find(k=>n.includes(k));
@@ -332,7 +334,7 @@ const CSS = `
 .ssdesk .miner .hash{margin-left:auto;font-family:var(--fd);font-size:.62rem;color:var(--amber);flex-shrink:0}
 .ssdesk .tele{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:2px;border-top:1px solid rgba(var(--amber-rgb),0.06);padding-top:3px}
 .ssdesk .tele div{font-size:.42rem;color:var(--text-2);text-align:center;line-height:1.2;overflow:hidden}.ssdesk .tele b{display:block;font-family:var(--fd);font-size:.54rem;color:var(--text-1);white-space:nowrap}.ssdesk .tele .ok b{color:var(--green)}.ssdesk .tele .cool b{color:var(--cyan)}.ssdesk .tele .warm b{color:var(--amber)}.ssdesk .tele .hot b{color:var(--red)}
-.ssdesk .uptime{display:flex;height:5px;gap:1px;margin-top:4px;width:100%;min-width:0}.ssdesk .uptime i{flex:1 1 0;min-width:0;border-radius:.5px;background:var(--bg-deep)}.ssdesk .uptime i.on{background:rgba(57,255,106,0.65)}.ssdesk .uptime i.dn{background:rgba(232,67,67,0.7)}
+.ssdesk .uptime{display:flex;height:5px;gap:1px;margin-top:4px;width:100%;min-width:0}.ssdesk .uptime i{flex:1 1 0;min-width:0;border-radius:.5px;background:var(--bg-deep)}.ssdesk .uptime i.on{background:rgba(var(--up-rgb,57,255,106),0.65)}.ssdesk .uptime i.dn{background:rgba(var(--down-rgb,232,67,67),0.7)}
 
 .ssdesk .col{padding:0 12px;border-left:1px solid var(--hair);min-width:0}.ssdesk .col:first-child{padding-left:0;border-left:0}
 .ssdesk .col .ch{font-family:var(--fd);font-size:.5rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

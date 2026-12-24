@@ -8,6 +8,7 @@ import { calm, isSteam } from '../steam/calm.js';
 import Gauge from '../steam/Gauge.jsx';
 import LookGauge from '../looks/Gauge.jsx';
 import { look } from '../looks/look.js';
+import { tones } from '../looks/tones.js';
 import { ltr } from './num.js';
 import { useOnScreen } from './box.js';
 export { useBox } from './box.js';
@@ -51,6 +52,7 @@ const HUES = [[196, '#58c4ea'], [96, '#8fd158'], [272, '#b98fe0'], [44, '#edc355
 // Five colours for a list of names: the theme's own first, then the three of these that lie
 // farthest from it on the wheel (its green may be its amber, in LoneStrike Cash it is)
 export function fiveTones() {
+  const own = tones(); if (own) return own;                  // LoneStrike Cash's looks have theirs
   const h = themeHue(), far = (x) => Math.min(Math.abs(x - h), 360 - Math.abs(x - h));
   const keep = [...HUES].sort((a, b) => far(b[0]) - far(a[0])).slice(0, 3);
   return ['var(--amber)', ...HUES.filter((x) => keep.includes(x)).map((x) => x[1]), 'var(--dim)'];

@@ -9,7 +9,9 @@ browser, on the built UI:
   - nothing runs behind their halls
   - Pulse: the deck and the globe are drawn, a tap on your own finds it, a share moves; in
     Performance Mode the look's own map stands there
-  - the Hunt in Performance Mode: its picture in the look's own art, and nothing drawn behind it
+  - the Hunt: no pickaxe is cut off at an edge of its card; in Performance Mode its picture in the
+    look's own art, and nothing drawn behind it
+  - the network's blocks: none of the next one peeping in at the edge
   - a found block: a note with its number, the open vault, the jackpot or the treasure, and bills
   - the loading screen, in the app's language
   - every picture asked for is there, under an address that changes with it; without any, nothing breaks
@@ -83,6 +85,15 @@ OVER = r"""([C, q]) => {
   });
   return out;
 }"""
+# Watches the Hunt for so long: the most solid pixels ever at its top, left or right edge, and in its middle
+EDGES = r"""(ms) => new Promise((done) => {
+  const c = document.querySelector('[data-hunt-view] canvas'), x = c.getContext('2d'), W = c.width, H = c.height, t0 = performance.now(); let cut = 0, seen = 0;
+  const solid = (l, t, w, h) => { const d = x.getImageData(l, t, w, h).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 170) n++; return n; };
+  const step = () => { cut = Math.max(cut, solid(0, 0, W, 1), solid(0, 0, 1, H), solid(W - 1, 0, 1, H)); for (const q of [.35, .55, .75]) seen = Math.max(seen, solid(0, Math.floor(H * q), W, 6)); if (performance.now() - t0 < ms) requestAnimationFrame(step); else done([cut, seen]); };
+  step();
+})"""
+
+
 # counts every stroke of the graphics card
 STROKES = "window.__gl=0;{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...r){const c=g.call(this,t,...r);if(c&&/webgl/.test(t)&&!c.__seen){c.__seen=1;for(const k of ['drawArrays','drawElements','drawElementsInstanced'])if(c[k]){const f=c[k];c[k]=function(...q){window.__gl++;return f.apply(this,q)}}}return c}}"
 
@@ -238,6 +249,22 @@ def main():
             app.page.wait_for_timeout(600)
             src = app.page.locator('img[src^="/static/pulse-map-"]').evaluate_all('(l) => l.map((i) => i.getAttribute("src"))')
             check('in Performance Mode its own map', src and all(s.endswith(L['map']) for s in src) and app.page.request.get(f'http://127.0.0.1:{port}/static/{L["map"]}').status == 200, src)
+
+            print(f'--- {look}: the Hunt, and the last blocks', flush=True)
+            for size in ((390, 844), (360, 640), (1440, 900)):
+                app.ctx.close()
+                app = App(look, size=size, hunt='pickaxe', census=census)
+                if size[0] < 1000:
+                    app.card('[data-hunt-view]')
+                else:
+                    app.page.locator('[data-hunt-view]').first.scroll_into_view_if_needed()
+                # what is solid in the outermost row and columns, over eight seconds
+                cut, drawn = app.page.evaluate(EDGES, 8000)
+                check(f'{size[0]}x{size[1]}: no pickaxe or block is cut off at an edge', drawn > 120 and cut < 8, (cut, drawn))
+                if size[0] < 1000:
+                    app.card('[data-train]')
+                    peep = app.page.evaluate("() => { const T = document.querySelector('[data-train]'), W = T.getBoundingClientRect(); return [...T.querySelectorAll('[data-cube]')].filter((e) => { const r = e.getBoundingClientRect(); let o = 1; for (let k = e; k && k !== T; k = k.parentElement) o *= +getComputedStyle(k).opacity; return o > .02 && r.left < W.right - .5 && r.right > W.right + 1; }).length; }")
+                    check('  no block peeps in at the edge of its row', peep == 0, peep)
 
             print(f'--- {look}: the Hunt in Performance Mode', flush=True)
             for anim in ('pickaxe', 'lightning', 'noncefield', 'ticker'):

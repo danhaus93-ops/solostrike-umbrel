@@ -68,14 +68,20 @@ export function JadeStrike({ frac, label }) {
   );
 }
 
-export const JadeTile = ({ b, w, first }) => (
-  <svg viewBox="0 0 100 100" width={w} height={w} style={{ display: 'block', overflow: 'visible', filter: first ? 'drop-shadow(0 0 9px rgba(90,245,175,.8))' : 'drop-shadow(0 3px 4px rgba(0,0,0,.6))' }} data-cube={b.height}>
-    <image href="/jade/tile.webp?v=23152db0" width="100" height="99.6"/>{first && <rect x="4" y="4" width="92" height="92" fill="#7dffb9" opacity=".12"/>}
-    <rect x="11" y="36" width="78" height="33" fill="#03120b" opacity=".55"/>
-    <text x="50" y="52.4" textAnchor="middle" fontFamily="Cinzel" fontWeight="700" fontSize="16.4" fill="#ffe7ad">{fmtNum(b.height)}</text>
-    <text x="50" y="64.6" textAnchor="middle" fontFamily="Philosopher" fontWeight="700" fontSize="11.4" fill="#c9f2da">{cut(b.pool, 12)}</text>
-  </svg>
-);
+// words cut into the stone: a dark rim round each letter, and the stone a little in shadow behind them
+const CARVED = { stroke: '#04140c', strokeWidth: 3.2, strokeLinejoin: 'round', strokeOpacity: .82, paintOrder: 'stroke' };
+const Shade = ({ id, cy, rx, ry, o = .8 }) => <><defs><radialGradient id={id}><stop offset="0" stopColor="#03120b" stopOpacity={o}/><stop offset=".55" stopColor="#03120b" stopOpacity={o * .72}/><stop offset="1" stopColor="#03120b" stopOpacity="0"/></radialGradient></defs><ellipse cx="50" cy={cy} rx={rx} ry={ry} fill={`url(#${id})`}/></>;
+export function JadeTile({ b, w, first }) {
+  const id = useId().replace(/:/g, '');
+  return (
+    <svg viewBox="0 0 100 100" width={w} height={w} style={{ display: 'block', overflow: 'visible', filter: first ? 'drop-shadow(0 0 9px rgba(90,245,175,.8))' : 'drop-shadow(0 3px 4px rgba(0,0,0,.6))' }} data-cube={b.height}>
+      <image href="/jade/tile.webp?v=23152db0" width="100" height="99.6"/>{first && <rect x="4" y="4" width="92" height="92" fill="#7dffb9" opacity=".12"/>}
+      <Shade id={id} cy={52} rx={46} ry={27}/>
+      <text x="50" y="52.4" textAnchor="middle" fontFamily="Cinzel" fontWeight="700" fontSize="16.4" fill="#ffe7ad" {...CARVED}>{fmtNum(b.height)}</text>
+      <text x="50" y="65" textAnchor="middle" fontFamily="Philosopher" fontWeight="700" fontSize="11.4" fill="#d6f7e3" {...CARVED}>{cut(b.pool, 12)}</text>
+    </svg>
+  );
+}
 // what the tiles hang on
 export const JadeVine = ({ w, top }) => (
   <svg viewBox="0 0 34 14" aria-hidden="true" style={{ position: 'absolute', left: -w - 5, width: w + 8, top: top - 7, height: 14, overflow: 'visible', zIndex: -1 }} preserveAspectRatio="none">
@@ -83,11 +89,15 @@ export const JadeVine = ({ w, top }) => (
   </svg>
 );
 // the next block: still a rough cube
-export const JadeNext = ({ w, label }) => (
-  <svg viewBox="0 0 100 100" width={w} height={w} style={{ display: 'block', overflow: 'visible', filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.7))' }}>
-    <image href="/jade/rock1.webp?v=735b22a8" width="100" height="100"/><rect x="4" y="38" width="92" height="25" rx="4" fill="#03120b" opacity=".78"/><text x="50" y="56.4" textAnchor="middle" fontFamily="Philosopher" fontWeight="700" fontSize={Math.min(20, 104 / Math.max(4, [...label].length))} fill="#ffe7ad">{label}</text>
-  </svg>
-);
+export function JadeNext({ w, label }) {
+  const id = useId().replace(/:/g, '');
+  return (
+    <svg viewBox="0 0 100 100" width={w} height={w} style={{ display: 'block', overflow: 'visible', filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.7))' }}>
+      <image href="/jade/rock1.webp?v=735b22a8" width="100" height="100"/><Shade id={id} cy={51} rx={50} ry={26} o={.9}/>
+      <text x="50" y="57.6" textAnchor="middle" fontFamily="Philosopher" fontWeight="700" fontSize={Math.min(24, 118 / Math.max(4, [...label].length))} fill="#ffe7ad" {...CARVED} strokeWidth="4.6">{label}</text>
+    </svg>
+  );
+}
 
 // the hourglass runs for the ten minutes a block usually takes: its sand is below when they are over
 const UP = 'M133 163C118 195 116 235 128 262C150 310 215 350 244 395L250 415H264L270 395C299 350 365 310 387 262C398 235 396 195 380 163Z', DOWN = 'M250 415C246 440 200 480 165 530C135 575 112 610 122 645C128 670 140 685 150 692H365C375 685 386 670 392 645C400 610 380 575 350 530C315 480 268 440 264 415Z';

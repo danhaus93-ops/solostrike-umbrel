@@ -16,7 +16,8 @@ const size = (n) => ltr(n >= 1e6 ? `${(n / 1e6).toFixed(2)} MB` : n >= 1e3 ? `${
 
 // The last blocks side by side, the newest on the left, on one rail or two by the room
 // there is. When a block comes in the others roll along by a place and it comes in from the left.
-function Row({ blocks, w, gap, left, h, roll, lead, W }) {
+// n: how many are in view; the one after them is there only to roll out of it
+function Row({ blocks, n, w, gap, left, h, roll, lead, W }) {
   const steam = isSteam(), L = part();
   return (
     <div className={`lc-train${roll ? ' lc-roll' : ''}`} style={{ height: h + 17 }}>
@@ -25,8 +26,10 @@ function Row({ blocks, w, gap, left, h, roll, lead, W }) {
         <div key={b.height} className={`lc-car${roll && i === 0 ? ' in' : ''}`} style={{ width: w, transform: `translateX(${left + i * (w + gap)}px)` }}>
           {L?.Link && (i > 0 || !lead) && <L.Link w={gap} top={h * 0.55}/>}
           {!steam && !L && (i > 0 || !lead) && <i aria-hidden="true" style={{ position: 'absolute', left: -gap - 1, width: gap + 2, top: h * 0.46, borderTop: '4px dashed var(--amber)' }}/>}
+          <div style={!steam && i >= n ? { opacity: roll ? 1 : 0, transition: 'opacity .3s' } : undefined}>
           {steam ? <Cart b={b} w={w} first={lead && i === 0}/> : L ? <L.Block b={b} w={w} first={lead && i === 0}/> : <Cube b={b} w={w} first={lead && i === 0}/>}
           <div className="lc-note lc-cut" style={{ textAlign: 'center', fontSize: '.55rem', marginTop: 3, color: lead && i === 0 ? 'var(--green)' : 'var(--text-2)' }}>{b.timestamp ? timeAgo(b.timestamp * 1000) : ''}</div>
+          </div>
         </div>
       ))}
     </div>
@@ -34,14 +37,14 @@ function Row({ blocks, w, gap, left, h, roll, lead, W }) {
 }
 function Train({ blocks }) {
   const [ref, W, H] = useBox(), steam = isSteam(), L = part(), k = steam ? CART_H : L ? L.tall : 0.9, n = W > 380 ? 4 : 3, gap = steam ? 4 : L ? L.gap : 15, wide = W > 0 ? Math.min(118, (W - gap * (n - 1)) / n) : 0;
-  const rows = blocks.length > n && H >= 2 * (Math.max(80, wide * 0.84) * k + 17) + 4 ? 2 : 1, w = Math.max(44, Math.min(wide, ((H - (rows - 1) * 4) / rows - 17) / k)), h = w * k;
+  const least = L?.least || Math.max(80, wide * 0.84), rows = blocks.length > n && H >= 2 * (least * k + 17) + 4 ? 2 : 1, w = Math.max(44, Math.min(wide, ((H - (rows - 1) * 4) / rows - 17) / k)), h = w * k;
   const top = blocks.length ? blocks[0].height : 0, prev = useRef(top), [roll, setRoll] = useState(0);
   useEffect(() => { if (prev.current && top > prev.current) { setRoll((r) => r + 1); } prev.current = top; }, [top]);
   useEffect(() => { if (!roll) return undefined; const t = setTimeout(() => setRoll(0), 1900); return () => clearTimeout(t); }, [roll]);
-  const left = (W - (Math.min(n, blocks.length) * (w + gap) - gap)) / 2;
+  const g = L && !L.Link ? Math.max(gap, Math.min(26, (W - n * w) / n)) : gap, left = (W - (Math.min(n, blocks.length) * (w + g) - g)) / 2;   // cards and boxes lie apart, what hangs on a chain does not
   return (
     <div ref={ref} data-train={top} data-rails={rows} style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
-      {W > 0 && H > 40 && Array.from({ length: rows }, (_, r) => <Row key={r} blocks={blocks.slice(r * n, r * n + n + 1)} w={w} gap={gap} left={left} h={h} roll={roll} lead={!r} W={W}/>)}
+      {W > 0 && H > 40 && Array.from({ length: rows }, (_, r) => <Row key={r} n={n} blocks={blocks.slice(r * n, r * n + n + 1)} w={w} gap={g} left={left} h={h} roll={roll} lead={!r} W={W}/>)}
     </div>
   );
 }

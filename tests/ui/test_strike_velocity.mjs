@@ -86,6 +86,13 @@ for (const m of css.matchAll(/:root\[data-theme="([a-z0-9]+)"\]\s*\{([\s\S]*?)\}
   const v = vars(m[2]);
   if (v.amber || v.green || v.red || v['sv-anomaly']) looks.push([m[1], { ...root, ...v }]);
 }
+// LoneStrike Cash's own looks (3.9.39) keep theirs in files of their own. Greenback has two sets:
+// the page's, and the paper's, where the card is. Until then its Anomaly and Offline were one red,
+// and High Roller's very nearly.
+for (const file of ['looks.css', 'looks-roll.css', 'looks-jade.css']) {
+  const own = fs.readFileSync(path.join(APP, 'ui', 'src', 'styles', file), 'utf8');
+  for (const m of own.matchAll(/\n(:root\[data-theme="(cash-[a-z]+)"\][^{}]*)\{([^{}]*--sv-anomaly[^{}]*)\}/g)) looks.push([m[2] + (/ss-card-chrome/.test(m[1]) ? ' (paper)' : ''), { ...root, ...vars(m[3]) }]);
+}
 function resolve(expr, v) {      // 'var(--a, var(--b))' -> v.a ?? v.b
   const names = [...expr.matchAll(/--([a-z-]+)/g)].map((m) => m[1]);
   for (const n of names) if (v[n]) return v[n];
@@ -103,6 +110,7 @@ const dE = (a, b) => Math.hypot(...lab(a).map((p, i) => p - lab(b)[i]));
 
 test('every look has its three colors', () => {
   assert.ok(looks.length >= 25, `${looks.length} looks`);
+  for (const id of ['cash-note', 'cash-note (paper)', 'cash-vault', 'cash-roll', 'cash-jade']) assert.ok(looks.some(([k]) => k === id), id);
   for (const [id, v] of looks) {
     for (const kind of ['normal', 'anomaly', 'offline']) assert.ok(resolve(SV_COLORS[kind], v), `${id}: ${kind}`);
   }

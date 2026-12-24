@@ -40,7 +40,7 @@ function Column({ list, netDiff, workers, nameOf, tt }) {
           {brass && <><image href={ART.tubeTop} x={X - 4} y={0} width={CW} height={CW * 0.629} preserveAspectRatio="none"/><image href={ART.tubeFoot} x={X - 4} y={H - CW * 0.598} width={CW} height={CW * 0.598} preserveAspectRatio="none"/></>}
           {S.ticks.map((d) => <g key={d}><path d={`M${X - 7} ${y(d)}H${X - 1}`} stroke="var(--amber)" strokeWidth="1.3"/><text x={X - 10} y={y(d) + 3.2} textAnchor="end" fontFamily="var(--fd)" fontSize="9" fill="var(--text-2)">{short(d)}</text></g>)}
           <path d={`M${X - 7} ${y0}H${X + TW + 8}`} stroke="var(--green)" strokeWidth="2"/>
-          {rows.map((c, i) => <g key={c.workerName + c.ts}><path d={`M${X + TW} ${y(c.diff)}L${X + TW + 14} ${at[i]}H${X + TW + 20}`} fill="none" stroke={i ? 'rgba(var(--amber-rgb),.42)' : 'var(--amber)'} strokeWidth={i ? 1 : 1.6}/><circle cx={X + TW} cy={y(c.diff)} r={i ? 2.3 : 3.6} fill={i ? 'var(--amber)' : '#fff'}/></g>)}
+          {rows.map((c, i) => <g key={c.workerName + c.ts}><path d={`M${X + TW} ${y(c.diff)}L${X + TW + 14} ${at[i]}H${X + TW + 20}`} fill="none" stroke={i ? 'rgba(var(--amber-rgb),.42)' : 'var(--amber)'} strokeWidth={i ? 1 : 1.6}/><circle cx={X + TW} cy={y(c.diff)} r={i ? 2.3 : 3.6} fill={i ? 'var(--amber)' : 'var(--spark, #fff)'}/></g>)}
         </svg>
         <div style={{ position: 'absolute', left: X + TW + 12, right: 0, top: y0 - 9, height: HEAD - y0 + 9, overflow: 'hidden' }}>
           <div style={{ fontSize: '.72rem', lineHeight: 1.2, fontWeight: 700, whiteSpace: 'nowrap' }} className="lc-g">{tt('BLOCK')} <span className="lc-mono" style={{ fontSize: '.58rem', fontWeight: 400, color: 'var(--text-2)' }}>{short(netDiff)}</span></div>
@@ -77,7 +77,7 @@ function Steps({ pts, rose }) {
   const x = (t) => 3 + ((t - t0) / Math.max(1, t1 - t0)) * (W - 6), y = (d) => H - 3 - ((Math.log10(d) - lo) / Math.max(0.01, hi - lo)) * (H - 8), d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.d).toFixed(1)}`).join('');
   return (
     <div ref={ref} style={{ height: 'clamp(26px,8.5cqh,52px)', direction: 'ltr' }} data-rose={rose || ''}>
-      {W > 0 && <svg width={W} height={H} aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}><path d={`${d}L${x(t1)} ${H}L${x(t0)} ${H}Z`} fill="var(--amber)" opacity=".15"/><path d={d} fill="none" stroke="var(--amber)" strokeWidth="2" strokeLinejoin="round"/>{pts.filter((p) => p.up).map((p) => <circle key={p.t} cx={x(p.t)} cy={y(p.d)} r="2.6" fill="#fff"/>)}</svg>}
+      {W > 0 && <svg width={W} height={H} aria-hidden="true" style={{ display: 'block', overflow: 'visible' }}><path d={`${d}L${x(t1)} ${H}L${x(t0)} ${H}Z`} fill="var(--amber)" opacity=".15"/><path d={d} fill="none" stroke="var(--amber)" strokeWidth="2" strokeLinejoin="round"/>{pts.filter((p) => p.up).map((p) => <circle key={p.t} cx={x(p.t)} cy={y(p.d)} r="2.6" fill="var(--spark, #fff)"/>)}</svg>}
     </div>
   );
 }
