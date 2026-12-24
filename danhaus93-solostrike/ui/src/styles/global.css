@@ -1646,3 +1646,12 @@ body.ss-in-iframe .ss-app-header {
   .ss-strat .sc-row > div { margin-top:2px !important; line-height:1.18; }
   .ss-strat .sc-row > div[class] { margin-top:3px !important; }
 }
+/* the shortest: a phone's browser with bars above and below */
+@media (max-width: 767px) and (max-height: 615px) {
+  .ss-strat [style*="italic"] { font-size:.5rem !important; line-height:1.12 !important; margin-top:1px !important; letter-spacing:-.01em; }
+  .ss-strat > .sc-row { margin-bottom:1px !important; padding-top:0 !important; padding-bottom:0 !important; }
+  .ss-strat .sc-head { margin-top:2px !important; margin-bottom:1px !important; }
+  .ss-strat .sc-row > div:first-child { margin-bottom:1px !important; }
+}
+/* the node's rows closer together there: its peers have the room */
+@media (max-width: 767px) and (max-height: 700px) { .ls-node > div:not(:first-child):not(:last-child) { padding-top:.34rem !important; padding-bottom:.34rem !important; } }

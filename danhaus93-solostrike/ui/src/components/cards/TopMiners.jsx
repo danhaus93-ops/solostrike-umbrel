@@ -6,7 +6,7 @@ import MinerArt from '../MinerArt.jsx';
 import { isSteam } from '../steam/calm.js';
 import { ART, PODIUM_H, STEPS } from '../steam/Pieces.jsx';
 import { Podium } from './art.jsx';
-import { Card, useBox } from './kit.jsx';
+import { Card, List, useBox } from './kit.jsx';
 
 const Again = ({ on, title }) => <button type="button" onClick={(e) => { e.stopPropagation(); on(); }} title={title} aria-label={title} style={{ all: 'unset', cursor: 'pointer', flex: 'none', fontSize: '.72rem', lineHeight: 1, color: 'var(--dim)', padding: '5px 6px', margin: '-5px -4px' }}>⟲</button>;
 
@@ -69,7 +69,7 @@ export default function TopMiners({ workers, poolBest = 0, lifetime = 0, since =
       <div className="lc-mid lc-lab t2">{since > 0 ? tt('best shares since {d}').replace('{d}', new Date(since).toLocaleDateString(lang, { month: 'long', day: 'numeric' })) : tt('best shares')}</div>
       <div className="lc-grow" style={{ minHeight: 150, flexGrow: 3 }}>{isSteam() ? <PaintedSteps top={all.slice(0, 3)} nameOf={nameOf} onReset={onReset} onWorkerClick={onWorkerClick} tt={tt}/> : <Steps top={all.slice(0, 3)} nameOf={nameOf} onReset={onReset} onWorkerClick={onWorkerClick} tt={tt}/>}</div>
       {rest.length > 0 && (
-        <div className="lc-scroll" style={{ flex: '0 1 auto', maxHeight: '34cqh', minHeight: 34 }}>
+        <List style={{ flex: '0 1 auto', maxHeight: '34cqh', minHeight: 34 }}>
           {rest.map((w, i) => (
             <div key={w.name} className="lc-row lc-line" data-place={i + 4} onClick={onWorkerClick ? () => onWorkerClick(w) : undefined} style={{ padding: 'clamp(2px,.8cqh,6px) 2px', cursor: onWorkerClick ? 'pointer' : undefined }}>
               <span style={{ width: 18, flex: 'none', fontSize: '.7rem', fontWeight: 700, color: 'var(--text-2)' }}>{i + 4}</span>
@@ -78,7 +78,7 @@ export default function TopMiners({ workers, poolBest = 0, lifetime = 0, since =
               <b className="lc-a" style={{ fontSize: '.8rem', whiteSpace: 'nowrap' }}>{fmtDiff(w.bestshare)}</b><Again on={() => onReset(w.name)} title={tt("Reset this miner's best difficulty")}/>
             </div>
           ))}
-        </div>
+        </List>
       )}
       <div className="lc-box lc-row" style={{ justifyContent: 'space-between' }}>
         <span className="lc-lab">{tt('Pool Best')}</span>

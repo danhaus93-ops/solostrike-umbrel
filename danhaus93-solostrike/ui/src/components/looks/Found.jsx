@@ -67,13 +67,13 @@ const PIECE = {
   roll: { stratum: ['/roll/keys.webp?v=c6c0db25', 1.04], health: ['/roll/cage.webp?v=0c1ff67c', 1], near: ['/roll/slot.webp?v=b612b7c6', .605] },
   jade: { stratum: ['/jade/door.webp?v=f7801874', 1], health: ['/jade/bowl.webp?v=3864884f', .8, 'fire'], near: ['/jade/jaguar.webp?v=24dd55e8', .598] },
 };
-export function LookPiece({ k, h = 118, least = 56, style }) {
+export function LookPiece({ k, h = 118, least = 56, style, className = '' }) {
   // it takes the room that is left on the card, whole and never over anything, or stays away
   const [ref, W, H] = useBox(), set = PIECE[look()], p = set && set[k];
   if (!p) return null;
   const t = Math.floor(Math.min(h, H - 2, W / p[1]));
   return (
-    <div ref={ref} className="lk-room" style={style}>
+    <div ref={ref} className={`lk-room ${className}`.trim()} style={style}>
       {t >= least && (p[2] ? <Fire src={p[0]} k={k} w={t * p[1]} h={t}/> : <img src={p[0]} alt="" draggable={false} data-look-piece={k} style={{ height: t, width: t * p[1], filter: look() === 'note' ? undefined : 'drop-shadow(0 5px 6px rgba(0,0,0,.75))' }}/>)}
     </div>
   );

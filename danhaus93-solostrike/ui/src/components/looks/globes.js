@@ -8,12 +8,10 @@
 // Jade Temple: a polished ball of dark jade, the continents carved in pale jade, set in gold
 //
 // All are made from one small picture (public/looks/world.webp, tools/world_field.py): how
-// far each point is from a coast. Over the sphere come the stand, the pools, what flies from
-// one to another when a share comes in, and something cruising in front: a balloon, a silver
-// airship, a mail plane or a quetzal.
+// far each point is from a coast. Over the sphere come the stand, a marker for every pool,
+// and something cruising in front: a balloon, a silver airship, a mail plane or a quetzal.
 import { calm } from '../steam/calm.js';
 import { glow } from '../steam/spark.js';
-import { NOTE as SIZE, noteFace, useGlyph } from './stack.js';
 import { createBalloon, createPlane, createQuetzal, flight } from './flyers.js';
 
 const TAU = Math.PI * 2;
@@ -139,16 +137,6 @@ function plainStand(c, P, S, dark, mid, light) {
   c.lineWidth = P.out - P.inner; const q = c.createLinearGradient(P.cx - P.out, P.cy - P.out, P.cx + P.out, P.cy + P.out); q.addColorStop(0, light); q.addColorStop(0.45, mid); q.addColorStop(0.7, light); q.addColorStop(1, dark);
   c.strokeStyle = q; c.beginPath(); c.arc(P.cx, P.cy, (P.inner + P.out) / 2, 0, TAU); c.stroke(); c.strokeStyle = dark; c.lineWidth = Math.max(1, P.r * 0.008); for (const r of [P.inner, P.out]) { c.beginPath(); c.arc(P.cx, P.cy, r, 0, TAU); c.stroke(); }
 }
-// the points on the way from a to b over the curve of the globe: [x, y, seen], bowed out by up to `high` radii
-function overGlobe(a, b, put, P, high, n = 34) {
-  const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), w = Math.acos(dot); if (w < 0.03 || w > 3.05) return null;
-  const pts = []; for (let i = 0; i <= n; i++) { const t = i / n, s1 = Math.sin((1 - t) * w) / Math.sin(w), s2 = Math.sin(t * w) / Math.sin(w), h = 1 + Math.sin(Math.PI * t) * Math.min(high, 0.06 + w * 0.13), [x, y, z] = put([0, 1, 2].map((m) => (a[m] * s1 + b[m] * s2) * h)), d = Math.hypot(x - P.cx, y - P.cy); pts.push([x, y, !(z < 0 && d < P.r) && d < P.inner * 1.02]); }
-  return pts;
-}
-const trace = (c, pts, from, to) => { const n = pts.length - 1; let pen = false; c.beginPath(); for (let i = Math.ceil(from * n); i <= Math.floor(to * n); i++) { const [x, y, on] = pts[i]; if (!on) { pen = false; continue; } if (pen) c.lineTo(x, y); else c.moveTo(x, y); pen = true; } };
-const along = (pts, s) => { const n = pts.length - 1, i = Math.min(n - 1, Math.floor(s * n)), f = s * n - i, a = pts[i], b = pts[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0]), a[2] && b[2]]; };
-const smooth = (t) => { const q = Math.max(0, Math.min(1, t)); return q * q * (3 - 2 * q); };
-
 // a slow round in front of the globe, always in sight: over to one side and back, nearer and farther
 const cruise = (t, lap, start) => { const a = calm() ? start : (t * TAU) / lap + start, vx = -Math.sin(a), vz = Math.cos(a); return { x: Math.cos(a) * 0.62, z: Math.sin(a) * 0.36, vx, vz, bob: calm() ? 0 : Math.sin(t * 0.83) }; };
 
@@ -166,30 +154,44 @@ function fly(c, P, x, y, k, seen, f, draw, flat, long, S, edge = 'rgba(1,10,6,.9
   c.restore();
 }
 
+// ── the pools: a round marker for each, lying on the globe where its pool is ──────────
+// Gavin: "I think the globes shouldnt have the money, bank tubes etc etc. flying around. They
+// should have the markers to show pool locations." And of pins that hopped: "remove the bouncing
+// markers from globes. Just use the center icon as the pins?" (3.9.39) Yours is larger, with
+// rings running out from it; one whose miners have just sent in a share lights up. The more
+// pools, the smaller the markers, so that with a hundred of them the map can still be seen.
+const kept = new Map(), smooth = (v) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); };
+const dot = (c, r, y = 0) => { c.beginPath(); c.arc(0, y, r, 0, TAU); };
+const marker = (name, look) => (c, x, y, P, { own = false, lit = 0, t = 0, many = 1, z = 1 } = {}) => {
+  const all = Math.max(7.5, Math.min(17, P.r * 0.078)), r = own ? all * 1.42 * Math.max(0.74, Math.min(1, (12 / many) ** 0.16)) : all * Math.min(1, (12 / many) ** 0.30), still = calm(), seen = Math.max(0, Math.min(1, (z + 0.02) * 7));
+  const d = c.getTransform ? Math.abs(c.getTransform().a) || 1 : 1, key = `${name}|${own ? 1 : 0}|${Math.round(r * d)}`, wide = r * 2.7; let art = kept.get(key);
+  if (!art) { if (kept.size > 200) kept.clear(); art = document.createElement('canvas'); art.width = art.height = Math.ceil(wide * d); const k = art.getContext('2d'); k.scale(d, d); k.translate(wide / 2, wide / 2); k.lineJoin = 'round'; look.paint(k, r, own); kept.set(key, art); }
+  c.save(); c.globalAlpha = seen; c.translate(x, y);
+  // as it lies on the ball: narrower the further round the globe it is, on the side that turns away
+  const far = Math.atan2(y - P.cy, x - P.cx), flat = Math.max(0.34, Math.min(1, z + 0.12)); c.rotate(far); c.scale(flat, 1); c.rotate(-far);
+  if (own) for (let i = 0; i < 3; i++) { const p = still ? (i + 1) / 4 : (t / 2.5 + i / 3) % 1, q = r * (1.15 + p * 1.9); dot(c, q); c.lineWidth = 3.2; c.strokeStyle = `rgba(${look.under},${0.55 * (1 - p)})`; c.stroke(); c.lineWidth = 1.6; c.strokeStyle = `rgba(${look.ring},${0.95 * (1 - p)})`; c.stroke(); }
+  c.imageSmoothingQuality = 'high'; c.drawImage(art, -wide / 2, -wide / 2, wide, wide); if (look.live) look.live(c, r, own, t, x);
+  if (lit > 0) { if (look.glow) { c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, r * (1.7 + 0.6 * lit), look.glow, 0.8 * lit); } else { dot(c, r * 1.32); c.lineWidth = r * 0.22; c.strokeStyle = `rgba(${look.ring},${lit})`; c.stroke(); } }
+  c.restore();
+};
+const metal = (c, r, stops) => { const g = c.createLinearGradient(-r * 0.8, -r, r * 0.8, r); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); return g; };
+const GOLD = ['#fff6d2', '#f0cd84', '#a87a30', '#f0cd84', '#5a3a10'];
+
 // ── Greenback ────────────────────────────────────────────────────────────────────────
 const INK = '18,58,43', RED = '165,52,31', PAPER = '#eef4e5';
 const NOTE = {
-  frag: ENGRAVED, dim: 'rgba(233,241,224,.78)', long: 1250, most: 3, say: INK,
+  frag: ENGRAVED, dim: 'rgba(233,241,224,.78)', say: INK,
   place: placeIn(STAND.note),
   stand(c, P) { const im = pic(STAND.note.src); c.strokeStyle = `rgb(${INK})`; c.lineWidth = Math.max(1, P.r * 0.012); c.beginPath(); c.arc(P.cx, P.cy, P.r, 0, TAU); c.stroke(); if (im) c.drawImage(im, P.x, P.y, STAND.note.w * P.k, STAND.note.h * P.k); else plainStand(c, P, STAND.note, `rgb(${INK})`, '#a9c2ab', PAPER); },
-  // a pool: a seal pressed on the map, yours a larger one with rings running out from it
-  lamp(c, x, y, P, { own = false, lit = 0, t = 0, small = false } = {}) {
-    const q = Math.max(own ? 5.6 : small ? 2.6 : 4, P.r * (own ? 0.044 : small ? 0.018 : 0.030)), still = calm();
-    if (own) for (let i = 0; i < 3; i++) { const p = still ? (i + 1) / 4 : (t / 2.5 + i / 3) % 1; c.strokeStyle = `rgba(${RED},${0.85 * (1 - p)})`; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, q * (1.5 + p * 2.9), 0, TAU); c.stroke(); }
-    if (lit > 0) { c.strokeStyle = `rgba(${RED},${lit})`; c.lineWidth = Math.max(1, q * 0.18); c.lineCap = 'round'; c.beginPath(); for (let i = 0; i < 16; i++) { const a = (i * TAU) / 16, r0 = q * 1.7, r1 = q * (2.2 + (1.9 - lit) * (i % 2 ? 0.8 : 1.4)); c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); } c.stroke(); }
-    c.fillStyle = PAPER; c.beginPath(); c.arc(x, y, q * 1.62, 0, TAU); c.fill();
-    c.fillStyle = `rgb(${RED})`; c.beginPath(); const n = own ? 16 : 11; for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n, r = q * (i % 2 ? 1.08 : 1.34); if (i) c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else c.moveTo(x + r, y); } c.closePath(); c.fill();
-    c.fillStyle = PAPER; c.beginPath(); c.arc(x, y, q * 0.72, 0, TAU); c.fill(); c.fillStyle = own ? `rgb(${RED})` : `rgb(${INK})`; c.beginPath(); c.arc(x, y, q * (own ? 0.44 : 0.36), 0, TAU); c.fill();
-  },
-  // a banknote crosses the sea, with a dotted line behind it
-  bolt(c, a, b, put, P, q, seed) {
-    const pts = overGlobe(a, b, put, P, 0.34); if (!pts) return;
-    const s = smooth(q / 0.94), fade = q > 0.94 ? (1 - q) / 0.06 : 1, w = Math.max(18, P.r * 0.21), h = (w * SIZE[1]) / SIZE[0], im = noteFace(useGlyph(pic('/cash-glyph.png')));
-    for (const [v, l] of [[`rgba(238,244,229,${0.9 * fade})`, 4.2], [`rgba(${RED},${0.95 * fade})`, 1.7]]) { c.strokeStyle = v; c.lineWidth = Math.max(1, (l * P.r) / 170); c.lineCap = 'round'; c.setLineDash([0.1, Math.max(4, P.r * 0.034)]); trace(c, pts, 0, s); c.stroke(); } c.setLineDash([]);
-    const [x, y, , on] = along(pts, Math.min(0.999, s)); if (!on || s > 0.985) return;
-    const flip = Math.cos(s * 8 + seed), k = 0.4 + 0.6 * Math.abs(flip); c.save(); c.translate(x, y); c.rotate(Math.sin(s * 6 + seed) * 0.4); c.transform(1, 0, 0.16 * flip, k, 0, 0);
-    c.imageSmoothingQuality = 'high'; c.fillStyle = `rgba(${INK},.28)`; c.fillRect(-w / 2 + 1.5, -h / 2 + 2.5, w, h); c.drawImage(im, -w / 2, -h / 2, w, h); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 1; c.strokeRect(-w / 2, -h / 2, w, h); c.restore();
-  },
+  // a pool: a seal as an engraver cuts it, green with a white eye; yours red, with a star in it
+  lamp: marker('note', { ring: RED, under: '238,244,229', paint(c, r, own) {
+    const ink = `rgb(${INK})`, cog = (q, n) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n; c.lineTo(Math.cos(a) * q * (i % 2 ? 0.90 : 1), Math.sin(a) * q * (i % 2 ? 0.90 : 1)); } c.closePath(); };
+    c.fillStyle = PAPER; dot(c, r * 1.22); c.fill(); c.fillStyle = ink; cog(r * 1.05, own ? 22 : 18); c.fill(); c.fillStyle = own ? `rgb(${RED})` : '#2f7a57'; dot(c, r * 0.86); c.fill();
+    // fine lines round it, as on a coin's edge
+    c.strokeStyle = own ? 'rgba(70,14,4,.7)' : `rgba(${INK},.75)`; c.lineWidth = Math.max(0.4, r * 0.05); c.beginPath(); for (let i = 0; i < 28; i++) { const a = (i * TAU) / 28; c.moveTo(Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.66); c.lineTo(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86); } c.stroke();
+    c.fillStyle = PAPER; dot(c, r * 0.64); c.fill(); c.strokeStyle = ink; c.lineWidth = Math.max(0.5, r * 0.07); c.stroke();
+    if (own) { c.fillStyle = `rgb(${RED})`; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = r * (i % 2 ? 0.22 : 0.52); c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); } else { c.fillStyle = ink; dot(c, r * 0.28); c.fill(); }
+  } }),
   // a balloon drifting past, turning as it goes (flyers.js)
   ship(c, P, t, seen = 1) {
     if (seen <= 0) return; const S = cruise(t, 74, 0.9), k = P.r * 0.31 * (2.4 / (2.4 - S.z)), x = P.cx + S.x * P.r, y = P.cy + (0.06 + 0.2 * S.z + S.bob * 0.02) * P.r, still = calm();
@@ -201,34 +203,19 @@ const NOTE = {
 const LIGHT = '190,255,206';
 const SHIP = { src: '/vault/ship.webp?v=381d80e5', w: 224, h: 120, cols: 8, last: 60, long: 205 };
 const VAULT = {
-  frag: METAL, dim: 'rgba(3,8,6,.66)', long: 1050, most: 3, say: '243,214,144',
+  frag: METAL, dim: 'rgba(3,8,6,.66)', say: '243,214,144',
   place: placeIn(STAND.vault),
   stand(c, P) {
     const g = c.createRadialGradient(P.cx, P.cy, P.r * 0.9, P.cx, P.cy, P.inner * 1.01); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.72)'); c.fillStyle = g; c.beginPath(); c.arc(P.cx, P.cy, P.inner, 0, TAU); c.fill();
     const im = pic(STAND.vault.src); if (im) c.drawImage(im, P.x, P.y, STAND.vault.w * P.k, STAND.vault.h * P.k); else plainStand(c, P, STAND.vault, '#2a1c08', '#a87a30', '#f6dc9a');
   },
-  // a pool: a small green lamp in a brass bezel, yours a larger one of gold
-  lamp(c, x, y, P, { own = false, lit = 0, t = 0, small = false } = {}) {
-    const q = Math.max(own ? 4.6 : small ? 2.1 : 3.2, P.r * (own ? 0.038 : small ? 0.015 : 0.025)), still = calm();
-    if (own) for (let i = 0; i < 3; i++) { const p = still ? (i + 1) / 4 : (t / 2.5 + i / 3) % 1; c.lineWidth = 2.8; c.strokeStyle = `rgba(2,16,10,${0.45 * (1 - p)})`; c.beginPath(); c.arc(x, y, q * (1.6 + p * 3.1), 0, TAU); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = `rgba(150,255,195,${0.95 * (1 - p)})`; c.stroke(); }
-    c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.ellipse(x + q * 0.3, y + q * 0.5, q * 1.75, q * 1.5, 0, 0, TAU); c.fill();
-    const b = c.createLinearGradient(x - q * 1.5, y - q * 1.5, x + q * 1.5, y + q * 1.5); b.addColorStop(0, '#fff0c0'); b.addColorStop(0.5, '#a87a30'); b.addColorStop(1, '#2a1c08'); c.fillStyle = b; c.beginPath(); c.arc(x, y, q * 1.5, 0, TAU); c.fill(); c.strokeStyle = '#140d02'; c.lineWidth = 0.8; c.stroke();
-    const g = c.createRadialGradient(x - q * 0.35, y - q * 0.4, 0, x, y, q * 1.05); for (const [s, v] of own ? [[0, '#fffbe0'], [0.42, '#ffd24a'], [1, '#a86a00']] : [[0, '#f2fff6'], [0.42, '#35e08a'], [1, '#064a2a']]) g.addColorStop(s, v); c.fillStyle = g; c.beginPath(); c.arc(x, y, q, 0, TAU); c.fill();
-    c.globalCompositeOperation = 'lighter'; glow(c, x, y, q * 3.2, own ? '255,214,110' : '60,235,150', 0.42); if (lit > 0) { glow(c, x, y, q * (3.4 + 3 * lit), LIGHT, 0.8 * lit); glow(c, x, y, q * 1.8, '255,255,250', lit); } c.globalCompositeOperation = 'source-over';
-  },
-  // a glass tube from one to the other, and the capsule in it
-  bolt(c, a, b, put, P, q, seed) {
-    const pts = overGlobe(a, b, put, P, 0.36, 44); if (!pts) return;
-    const grown = smooth(q / 0.24), s = smooth((q - 0.14) / 0.68), fade = q > 0.84 ? (1 - q) / 0.16 : 1, w = Math.max(5, P.r * 0.042);
-    c.save(); c.globalAlpha = fade; c.lineCap = 'butt'; c.lineJoin = 'round';
-    for (const [v, k] of [['rgba(2,10,6,.45)', 1.36], ['rgba(200,255,226,.62)', 1.12], ['rgba(14,40,29,.82)', 0.82], ['rgba(170,255,210,.18)', 0.82], ['rgba(255,255,255,.34)', 0.16]]) { trace(c, pts, 0, grown); c.strokeStyle = v; c.lineWidth = w * k; c.stroke(); }
-    if (s > 0 && s < 1) {
-      const [x, y, r, on] = along(pts, s), im = pic('/vault/capsule.webp?v=33ea3b08'), l = P.r * 0.13, h = l * 0.42;
-      c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { trace(c, pts, Math.max(0, s - 0.05 * (i + 1)), Math.max(0, s - 0.05 * i)); c.strokeStyle = `rgba(${LIGHT},${0.55 * (1 - i / 5)})`; c.lineWidth = w * (0.8 - i * 0.1); c.stroke(); }
-      if (on) { glow(c, x, y, l * 0.9, LIGHT, 0.6); c.globalCompositeOperation = 'source-over'; c.save(); c.translate(x, y); c.rotate(r); if (im) { const hh = (l * im.naturalHeight) / im.naturalWidth; c.drawImage(im, -l / 2, -hh / 2, l, hh); } else { c.fillStyle = '#7fbf8e'; c.fillRect(-l * 0.36, -h * 0.4, l * 0.72, h * 0.8); c.fillStyle = '#e3b75f'; c.fillRect(-l / 2, -h / 2, l * 0.18, h); c.fillRect(l * 0.32, -h / 2, l * 0.18, h); } c.restore(); }
-    }
-    c.restore();
-  },
+  // a pool: a green lamp in a ring of brass; yours in one of gold, and brighter
+  lamp: marker('vault', { ring: '150,255,195', under: '2,16,10', glow: LIGHT, paint(c, r, own) {
+    c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = r * 0.5; c.shadowOffsetY = r * 0.2; c.fillStyle = '#0a0602'; dot(c, r * 1.08); c.fill(); c.shadowColor = 'transparent'; c.fillStyle = metal(c, r, own ? ['#ffffff', '#ffdf8a', '#c98f2c', '#ffe9ae', '#8a5a14'] : GOLD); dot(c, r); c.fill();
+    c.fillStyle = '#1a1204'; dot(c, r * 0.76); c.fill(); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, r * 1.25, '60,235,150', own ? 0.7 : 0.45); c.restore();
+    const g = c.createRadialGradient(-r * 0.2, -r * 0.24, 0, 0, 0, r * 0.68); for (const [s, v] of own ? [[0, '#ffffff'], [0.45, '#b9ffdc'], [1, '#17a565']] : [[0, '#e6fff1'], [0.42, '#35e08a'], [1, '#07502e']]) g.addColorStop(s, v); c.fillStyle = g; dot(c, r * 0.66); c.fill();
+    c.strokeStyle = 'rgba(255,250,226,.8)'; c.lineWidth = Math.max(0.5, r * 0.07); c.beginPath(); c.arc(0, 0, r * 0.94, Math.PI * 1.02, Math.PI * 1.5); c.stroke();
+  } }),
   // a silver airship: a model in the round, seen from 61 sides (as Steampunk's, steam/OldGlobe.js)
   ship(c, P, t, seen = 1) {
     const im = pic(SHIP.src); if (!im || seen <= 0) return;
@@ -245,28 +232,19 @@ const VAULT = {
 // a shadow on the sphere, w by h, under what flies in front of it
 const shadowOn = (c, P, x, y, w, h, a = 0.5) => { c.save(); c.beginPath(); c.arc(P.cx, P.cy, P.r, 0, TAU); c.clip(); c.translate(x, y); c.scale(w, h); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.5, `rgba(0,0,0,${a * 0.6})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore(); };
 const deepRim = (c, P) => { const g = c.createRadialGradient(P.cx, P.cy, P.r * 0.9, P.cx, P.cy, P.inner * 1.01); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.72)'); c.fillStyle = g; c.beginPath(); c.arc(P.cx, P.cy, P.inner, 0, TAU); c.fill(); };
-const ringsOut = (c, x, y, q, t, rgb) => { for (let i = 0; i < 3; i++) { const p = calm() ? (i + 1) / 4 : (t / 2.5 + i / 3) % 1; c.lineWidth = 2.8; c.strokeStyle = `rgba(2,16,10,${0.45 * (1 - p)})`; c.beginPath(); c.arc(x, y, q * (1.5 + p * 3), 0, TAU); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = `rgba(${rgb},${0.95 * (1 - p)})`; c.stroke(); } };
 const ROLL = {
-  frag: BAIZE, dim: 'rgba(3,9,6,.66)', long: 1150, most: 3, say: '243,214,144', needs: [STAND.roll.src, '/roll/plane.webp?v=3731770d', '/roll/card.webp?v=2349badf'],
+  frag: BAIZE, dim: 'rgba(3,9,6,.66)', say: '243,214,144', needs: [STAND.roll.src, '/roll/plane.webp?v=3731770d'],
   place: placeIn(STAND.roll),
   stand(c, P) { deepRim(c, P); const im = pic(STAND.roll.src); if (im) c.drawImage(im, P.x, P.y, STAND.roll.w * P.k, STAND.roll.h * P.k); else plainStand(c, P, STAND.roll, '#2a1c08', '#a87a30', '#f6dc9a'); },
-  // a pool: a chip laid on the cloth, yours a larger one in black and gold
-  lamp(c, x, y, P, { own = false, lit = 0, t = 0, small = false } = {}) {
-    const q = Math.max(own ? 6.4 : small ? 2.8 : 4.4, P.r * (own ? 0.052 : small ? 0.020 : 0.034)); if (own) ringsOut(c, x, y, q, t, '255,220,140');
-    if (lit > 0) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, q * (2.6 + 2.4 * lit), '255,220,140', 0.85 * lit); c.globalCompositeOperation = 'source-over'; }
-    c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.ellipse(x + q * 0.22, y + q * 0.42, q * 1.12, q * 1.05, 0, 0, TAU); c.fill();
-    const [body, spot, face] = own ? ['#15110b', '#f0cd84', '#f6dc9a'] : ['#b3202a', '#fbf4e0', '#fbf4e0'];
-    c.fillStyle = body; c.beginPath(); c.arc(x, y, q, 0, TAU); c.fill(); c.strokeStyle = spot; c.lineWidth = q * 0.34; for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6 + 0.3; c.beginPath(); c.arc(x, y, q * 0.81, a - 0.2, a + 0.2); c.stroke(); }
-    c.fillStyle = face; c.beginPath(); c.arc(x, y, q * 0.50, 0, TAU); c.fill(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = Math.max(0.6, q * 0.08); c.beginPath(); c.arc(x, y, q, 0, TAU); c.stroke(); if (own) { c.fillStyle = '#15110b'; c.beginPath(); c.arc(x, y, q * 0.2, 0, TAU); c.fill(); }
-  },
-  // a card dealt from one to the other, turning over as it goes
-  bolt(c, a, b, put, P, q, seed) {
-    const pts = overGlobe(a, b, put, P, 0.34); if (!pts) return; const s = smooth(q / 0.92), fade = q > 0.92 ? (1 - q) / 0.08 : 1;
-    c.lineCap = 'round'; for (const [v, w] of [[`rgba(10,6,0,${0.5 * fade})`, 3.6], [`rgba(255,220,140,${0.9 * fade})`, 1.6]]) { c.strokeStyle = v; c.lineWidth = Math.max(1, (w * P.r) / 170); trace(c, pts, Math.max(0, s - 0.55), s); c.stroke(); }
-    const [x, y, , on] = along(pts, Math.min(0.999, s)); if (!on || s > 0.985) return;
-    const im = pic('/roll/card.webp?v=2349badf'), h = Math.max(20, P.r * 0.22), w = h * 0.717, turn = Math.cos(s * 11 + seed); c.save(); c.translate(x, y); c.rotate(s * 5 + seed); c.scale(Math.max(0.12, Math.abs(turn)), 1); c.imageSmoothingQuality = 'high'; c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(-w / 2 + 1.5, -h / 2 + 2.5, w, h);
-    if (turn > 0 && im) c.drawImage(im, -w / 2, -h / 2, w, h); else { c.fillStyle = '#faf5e6'; c.fillRect(-w / 2, -h / 2, w, h); c.strokeStyle = '#8f8468'; c.lineWidth = 0.8; c.strokeRect(-w / 2, -h / 2, w, h); c.fillStyle = seed % 2 ? '#a81f2b' : '#0c5a3a'; c.beginPath(); c.moveTo(0, -h * 0.24); c.lineTo(w * 0.26, 0); c.lineTo(0, h * 0.24); c.lineTo(-w * 0.26, 0); c.closePath(); c.fill(); } c.restore();
-  },
+  // a pool: a red chip laid on the cloth; yours in black and gold
+  lamp: marker('roll', { ring: '255,252,240', under: '40,20,0', glow: '255,226,150', paint(c, r, own) {
+    const [body, spot, face, sign] = own ? ['#15110b', '#f3d38c', '#f6dc9a', '#15110b'] : ['#c4202c', '#fbf4e0', '#fbf4e0', '#b3202a'];
+    c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = r * 0.45; c.shadowOffsetY = r * 0.22; c.fillStyle = '#1c1003'; dot(c, r * 1.06); c.fill(); c.shadowColor = 'transparent';
+    c.fillStyle = body; dot(c, r); c.fill(); c.strokeStyle = spot; c.lineWidth = r * 0.28; for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6 + 0.26; c.beginPath(); c.arc(0, 0, r * 0.85, a - 0.24, a + 0.24); c.stroke(); }
+    c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = Math.max(0.5, r * 0.06); dot(c, r); c.stroke(); c.fillStyle = face; dot(c, r * 0.60); c.fill(); c.stroke();
+    // a diamond on it, on yours a spade
+    c.fillStyle = sign; c.beginPath(); if (own) { const q = r * 0.44; c.moveTo(0, -q); c.bezierCurveTo(q * 0.25, -q * 0.45, q, -q * 0.1, q * 0.82, q * 0.34); c.bezierCurveTo(q * 0.7, q * 0.62, q * 0.28, q * 0.55, q * 0.12, q * 0.36); c.lineTo(q * 0.3, q * 0.9); c.lineTo(-q * 0.3, q * 0.9); c.lineTo(-q * 0.12, q * 0.36); c.bezierCurveTo(-q * 0.28, q * 0.55, -q * 0.7, q * 0.62, -q * 0.82, q * 0.34); c.bezierCurveTo(-q, -q * 0.1, -q * 0.25, -q * 0.45, 0, -q); } else { c.moveTo(0, -r * 0.42); c.lineTo(r * 0.31, 0); c.lineTo(0, r * 0.42); c.lineTo(-r * 0.31, 0); } c.closePath(); c.fill();
+  } }),
   // a mail plane on its round (flyers.js)
   ship(c, P, t, seen = 1) {
     if (seen <= 0) return; const S = rounds(t, 46, 1.05), k = P.r * 0.42 * (2.4 / (2.4 - S.z)), x = P.cx + S.x * P.r, y = P.cy + (0.10 + 0.24 * S.z + S.bob * 0.014) * P.r;
@@ -277,23 +255,16 @@ const ROLL = {
 
 // ── Jade Temple ──────────────────────────────────────────────────────────────────────
 const JADE = {
-  frag: CARVED, dim: 'rgba(2,8,5,.66)', long: 1250, most: 3, say: '240,205,132', needs: [STAND.jade.src, '/jade/bird.webp?v=4a472f9f', '/jade/flame.webp?v=10d1a283'],
+  frag: CARVED, dim: 'rgba(2,8,5,.66)', say: '240,205,132', needs: [STAND.jade.src, '/jade/bird.webp?v=4a472f9f', '/jade/flame.webp?v=10d1a283'],
   place: placeIn(STAND.jade),
   stand(c, P) { deepRim(c, P); const im = pic(STAND.jade.src); if (im) c.drawImage(im, P.x, P.y, STAND.jade.w * P.k, STAND.jade.h * P.k); else plainStand(c, P, STAND.jade, '#0c2a1c', '#2b7a54', '#8fd8b0'); },
-  // a pool: a green fire in a small gold bowl, yours a larger one
-  lamp(c, x, y, P, { own = false, lit = 0, t = 0, small = false } = {}) {
-    const q = Math.max(own ? 5.2 : small ? 2.2 : 3.5, P.r * (own ? 0.042 : small ? 0.016 : 0.027)), im = pic('/jade/flame.webp?v=10d1a283'), h = q * (own ? 6.2 : 5) * (1 + 0.5 * lit); if (own) ringsOut(c, x, y, q, t, '140,255,196');
-    c.globalCompositeOperation = 'lighter'; glow(c, x, y - q, q * (3 + 3.4 * lit), '96,255,186', 0.42 + 0.5 * lit); c.globalCompositeOperation = 'source-over';
-    c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.ellipse(x + q * 0.2, y + q * 0.5, q * 1.2, q * 0.8, 0, 0, TAU); c.fill(); const g = c.createLinearGradient(x - q, 0, x + q, 0); g.addColorStop(0, '#7a531c'); g.addColorStop(0.4, '#f6dc9a'); g.addColorStop(1, '#5a3a10'); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, q, q * 0.62, 0, 0, TAU); c.fill(); c.fillStyle = '#04140c'; c.beginPath(); c.ellipse(x, y - q * 0.1, q * 0.7, q * 0.38, 0, 0, TAU); c.fill();
-    if (im) { const w = im.naturalWidth / 12, i = calm() ? 3 : Math.floor(t * 13 + x * 0.7) % 12; c.drawImage(im, i * w, 0, w, im.naturalHeight, x - h / 3, y - h * 0.96, h / 1.5, h); } else { c.fillStyle = '#7dffb9'; c.beginPath(); c.arc(x, y - q * 0.6, q * 0.6, 0, TAU); c.fill(); }
+  // a pool: a green fire in a ring of gold; yours larger, the gold brighter
+  lamp: marker('jade', { ring: '140,255,196', under: '2,16,10', glow: '96,255,186', paint(c, r, own) {
+    c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = r * 0.5; c.shadowOffsetY = r * 0.2; c.fillStyle = '#0b0702'; dot(c, r * 1.08); c.fill(); c.shadowColor = 'transparent'; c.fillStyle = metal(c, r, own ? ['#ffffff', '#ffe9ae', '#e0a63c', '#ffe9ae', '#8a5a14'] : GOLD); dot(c, r); c.fill();
+    const g = c.createRadialGradient(0, r * 0.2, 0, 0, 0, r * 0.8); g.addColorStop(0, '#0f6b45'); g.addColorStop(1, '#021a10'); c.fillStyle = g; dot(c, r * 0.76); c.fill(); c.strokeStyle = '#3a240a'; c.lineWidth = Math.max(0.5, r * 0.08); c.stroke();
   },
-  // light running from one to the other, sparks falling from it
-  bolt(c, a, b, put, P, q, seed) {
-    const pts = overGlobe(a, b, put, P, 0.36, 44); if (!pts) return; const s = smooth(q / 0.86), fade = q > 0.80 ? (1 - q) / 0.2 : 1, w = Math.max(1.6, P.r * 0.014); c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 6; i++) { trace(c, pts, Math.max(0, s - 0.09 * (i + 1)), s); for (const [z, m] of [[`rgba(40,220,140,${0.10 * fade})`, 5], [`rgba(120,255,190,${0.22 * fade})`, 2.2], [`rgba(236,255,244,${0.30 * fade})`, 0.9]]) { c.strokeStyle = z; c.lineWidth = w * m; c.stroke(); } }      // brightest where it has got to
-    for (let i = 0; i < 10; i++) { const u = s - 0.05 * i - 0.02 * ((seed * 7 + i * 3) % 5); if (u <= 0 || u >= 1) continue; const [x, y, , on] = along(pts, u); if (on) glow(c, x + Math.sin(i * 2.3 + seed) * w * 2, y + (s - u) * P.r * 0.24, w * 1.5, '190,255,190', 0.7 * fade * (1 - i / 10)); }
-    const [x, y, , on] = along(pts, Math.min(0.999, s)); if (on && s < 0.99) { glow(c, x, y, w * 9, '96,255,186', 0.75 * fade); glow(c, x, y, w * 3, '244,255,248', fade); } c.restore();
-  },
+  // the fire in it burns
+  live(c, r, own, t, x) { const im = pic('/jade/flame.webp?v=10d1a283'); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, r * 1.25, '96,255,186', own ? 0.75 : 0.5); c.globalCompositeOperation = 'source-over'; if (im) { const w = im.naturalWidth / 12, i = calm() ? 3 : Math.floor(t * 13 + x * 0.7) % 12, q = r * 1.40; c.drawImage(im, i * w, 0, w, im.naturalHeight, -q / 3, -q * 0.56, q / 1.5, q); } else { c.fillStyle = '#7dffb9'; dot(c, r * 0.4); c.fill(); } } }),
   // a quetzal, gliding between the strokes of its wings (flyers.js)
   ship(c, P, t, seen = 1) {
     if (seen <= 0) return; const S = rounds(t, 52, 1.05), W = flight(calm() ? 5.8 : t), k = P.r * 0.48 * (2.4 / (2.4 - S.z)), x = P.cx + S.x * P.r, y = P.cy + (0.02 + 0.24 * S.z + S.bob * 0.03) * P.r;
@@ -301,7 +272,7 @@ const JADE = {
     fly(c, P, x, y, k, seen, quetzal(), (f, w, h, u) => f.draw(w, h, u, { heading: S.heading, bank: S.bank * 0.40, pitch: W.pitch, lift: W.lift, eye: 14 * DEG }, calm() ? 1 : t, { wing: W.wing, sway: S.turn * 0.55, trail: 0.4 - W.on * 0.4 }), '/jade/bird.webp?v=4a472f9f', 1.7, S);
   },
 };
-NOTE.needs = [STAND.note.src, '/note/balloon.webp?v=fd96a6a5', '/cash-glyph.png']; VAULT.needs = [STAND.vault.src, SHIP.src, '/vault/capsule.webp?v=33ea3b08'];
+NOTE.needs = [STAND.note.src, '/note/balloon.webp?v=fd96a6a5']; VAULT.needs = [STAND.vault.src, SHIP.src];
 export const noteGlobe = NOTE, vaultGlobe = VAULT, rollGlobe = ROLL, jadeGlobe = JADE;
 export const wakeLookGlobe = (G) => [WORLD, ...G.needs].forEach(pic);
 

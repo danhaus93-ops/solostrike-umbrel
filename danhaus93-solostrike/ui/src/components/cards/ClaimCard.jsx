@@ -6,7 +6,7 @@ import { fmtNum, timeAgo } from './num.js';
 import { explorerBlockUrl } from '../../coin.js';
 import { blockFeedRows, linkableHash } from '../../blockIssues.js';
 import { Case, Ghost, Trophy } from './art.jsx';
-import { Card, Part, fiveTones } from './kit.jsx';
+import { Card, List, Part, fiveTones } from './kit.jsx';
 
 export default function ClaimCard({ topFinders, soloSeen, blocks, issues, blockAlert, nameOf = (x) => x, lang = 'en', tt = (x) => x }) {
   const F = (topFinders || []).slice(0, 5), TONE = fiveTones(), all = F.reduce((a, f) => a + f.count, 0) || 1, solo = (soloSeen || []).slice(0, 3), rows = blockFeedRows(blocks, issues), found = rows.filter((r) => r.kind === 'found'), newest = found[0], n = (blocks || []).length;
@@ -31,13 +31,13 @@ export default function ClaimCard({ topFinders, soloSeen, blocks, issues, blockA
           {newest ? found.slice(0, 3).map((r, i) => <Trophy key={r.key} r={r} i={i} main={i === 0} hot={!!blockAlert && i === 0}/>) : <Ghost/>}
         </Case>
         {rows.length > 0 && (
-          <div className="lc-scroll" style={{ flex: '0 1 auto', maxHeight: '22cqh', marginTop: 'clamp(3px,1cqh,8px)' }}>
+          <List style={{ flex: '0 1 auto', maxHeight: '22cqh', marginTop: 'clamp(3px,1cqh,8px)' }}>
             {rows.map((r) => (r.kind === 'lost' ? (
               <div key={r.key} className="lc-row lc-line ls-block-lost" style={{ padding: '4px 0' }}><span className="lc-r" style={{ fontSize: 13 }}>✕</span><div className="lc-w"><div className="lc-r lc-cut" style={{ fontSize: '.66rem', fontWeight: 600 }}>{r.issue.title}</div><div className="lc-note lc-cut">{r.issue.finder ? `${nameOf(r.issue.finder)} · ` : ''}{r.issue.reason || (r.issue.kind === 'unsubmitted' ? tt('node did not answer') : tt('lost'))}</div></div><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{r.ts ? timeAgo(r.ts) : ''}</span></div>
             ) : (
               <div key={r.key} className="lc-row lc-line ls-block-found" style={{ padding: '4px 0' }}><b className="lc-g lc-mono" style={{ fontSize: '.68rem' }}>#{fmtNum(r.block.height)}</b><span className="lc-w lc-note lc-cut">{r.block.finder ? nameOf(r.block.finder) : linkableHash(r.block.hash) ? '' : tt('hash unknown')}</span><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{r.ts ? timeAgo(r.ts) : ''}</span>{linkableHash(r.block.hash) && <a href={explorerBlockUrl(r.block.hash)} target="_blank" rel="noopener noreferrer" aria-label={`#${r.block.height}`} style={{ color: 'var(--text-2)', fontSize: 12, padding: '2px 4px' }}>↗</a>}</div>
             )))}
-          </div>
+          </List>
         )}
       </Part>
     </Card>

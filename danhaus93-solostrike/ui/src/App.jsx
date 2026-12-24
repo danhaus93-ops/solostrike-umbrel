@@ -52,6 +52,7 @@ import RosterFlagPicker, { FlagNode } from './RosterFlagPicker.jsx';
 import { normalizeCode as normalizeRosterCode } from './rosterFlags.js';
 import { minerReadProblem, minerHasNoApi, NO_API_TEXT } from './minerRead.js';
 import { card } from './components/cards/shell.js';
+import { useMore } from './components/cards/box.js';
 import { ALL_CARDS, MINIMAL_PRESET, DEFAULT_PRESET, EVERYTHING_PRESET, DEFAULT_ORDER, orderFrom, visibleFrom } from './card-ids.js';
 import HashWeek from './components/cards/HashWeek.jsx';
 import { barScale, usualHr } from './components/cards/stats.js';
@@ -2278,7 +2279,8 @@ function HashrateTrend({ history, current }) {
 // iter27b: when `onRangeChange` is provided, the leftmost label in each row
 // becomes a clickable button that switches the parent chart's time window.
 // The currently-active range gets highlighted (amber border + amber text).
-function HashrateAverages({ averages, current, peak, range, onRangeChange , tt = (x) => x, grow = 0, usual = 0 }) {
+// pairs (3.9.39): two columns of them, on a short phone
+function HashrateAverages({ averages, current, peak, range, onRangeChange , tt = (x) => x, grow = 0, usual = 0, pairs = false }) {
   if (!averages) return null;
   const rows = [
     { key: 'hr1m',  label: '1M',  rangeKey: '1m'  },
@@ -2323,7 +2325,7 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange , tt =
           </div>
         )}
       </div>
-      <div style={{display:'flex', flexDirection:'column', gap:'0.32rem', ...(grow ? { flex: '1 0 auto', justifyContent: 'space-between' } : null)}}>
+      <div style={pairs ? {display:'grid', gridTemplateRows:'repeat(4, auto)', gridAutoFlow:'column', gridAutoColumns:'minmax(0,1fr)', gap:'0.32rem 1.1rem'} : {display:'flex', flexDirection:'column', gap:'0.32rem', ...(grow ? { flex: '1 0 auto', justifyContent: 'space-between' } : null)}}>
         {rows.map(r => {
           const v = averages[r.key] || 0;
           const { pct, over } = bar(v);
@@ -2724,7 +2726,7 @@ const strikeWhen = (at, lang) => {
   try { return today ? d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString(lang, { month: 'short', day: 'numeric' }); }
   catch (_) { return ''; }
 };
-function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x, bare = false }) {
+function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x, bare = false, size = 158 }) {
   const L = part();
   const who = by && by.name ? displayName(by.name, aliases) : '', when = who ? strikeWhen(by.at, lang) : '';
   const ok = netDiff > 0 && best > 0;
@@ -2756,7 +2758,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
       )}
       {L ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: bare ? 0 : '0.45rem', width: '100%', maxWidth: bare ? 330 : 'none' }}>
-          <div style={{ flex: 'none' }}><L.Strike value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText} label={`${p0}${pctText}${p1}`}/></div>
+          <div className="ls-strike-pic" style={{ flex: 'none', width: size, height: size }}><L.Strike value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText} label={`${p0}${pctText}${p1}`}/></div>
           <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
             <div data-closest-best="" style={{ ...L.figure, fontSize: '2.1rem', lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
             <div data-closest-pct="" style={{ color: 'var(--unit)', fontWeight: 700, margin: '0.1rem 0 0.3rem' }}>{p0}{pctText}{p1}</div>
@@ -2831,7 +2833,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   // holiday tree in whatever room is left between them. Outside a carousel
   // (the desktop pages) it stays full size; BTC's card is untouched.
   const cardRef = useRef(null), topRef = useRef(null), lowRef = useRef(null);
-  const [fit, setFit] = useState({ k: 1, top: 0, low: 0, more: 0 });   // more: px the chart gets when there is room to spare (3.9.37)
+  const [fit, setFit] = useState({ k: 1, top: 0, low: 0, more: 0, room: 0 });   // more: px the chart gets when there is room to spare (3.9.37); room: the slot's, in px
   const fitRef = useRef(fit);
   fitRef.current = fit;
   const burstRef = useRef({ t: -1e9, shrunk: false, room: 0 });
@@ -2851,6 +2853,8 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         - px(cc.paddingTop) - px(cc.paddingBottom) - px(cc.borderTopWidth) - px(cc.borderBottomWidth);
       const topH = top.offsetHeight - cur.more, lowH = low.offsetHeight;   // laid-out heights: the scale leaves these alone
       if (!(room > 0) || !(topH + lowH > 0)) return;
+      // 3.9.39: the sizes of the pictures go by the room first (`tight` below), and then it is measured
+      if (Math.abs(room - cur.room) > 2) { setFit({ ...cur, room }); requestAnimationFrame(measure); return; }
       // a box's height can change with its width (1/k of the card's) when a line
       // wraps, so once a burst of measures has shrunk k it doesn't grow it back
       // (that could see-saw); a new burst (after 0.8 s of quiet) or a new room
@@ -2867,7 +2871,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
       if (b.shrunk && again < 2) { clearTimeout(later); later = setTimeout(() => { again++; measure(); }, 900); }
       const spare = k === 1 ? Math.min(170, room - topH - lowH - 6) : 0, more = spare > 12 ? spare : 0;
       if (k === cur.k && Math.abs(more - cur.more) < 3 && (k === 1 || (topH === cur.top && lowH === cur.low))) return;
-      setFit({ k, top: topH, low: lowH, more });
+      setFit({ k, top: topH, low: lowH, more, room: cur.room });
     };
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measure()) : null;
@@ -2914,7 +2918,10 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   const animatedCurrent = useAnimatedNumber(current || 0);
   const [p0, p1] = fmtHr(animatedCurrent).split(' ');
 
-  const chartHeight = compact ? 105 : strike && isSteam() ? 100 : strike && L ? 84 : 140;
+  // 3.9.39: on short phones the pictures step back and the averages stand in two columns, so that the
+  // words need not shrink to nothing. 0 with room for all of it, 1 in a browser with bars above and below
+  const tight = hasStrike && fit.room > 0 ? Math.max(0, Math.min(1, (560 - fit.room) / 170)) : 0;
+  const chartHeight = compact ? 105 : Math.round(strike && isSteam() ? 100 - 38 * tight : strike && L ? 84 - 34 * tight : 140 - 60 * tight);
   // 3.9.37: the card has no empty foot. In a plain look the chart and the averages
   // share the room that is left; in a holiday's, its centerpiece has it, 120 px at
   // least, for which the chart gives up to 44 of its own. (Steampunk has its
@@ -2931,7 +2938,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         <span>▸ {tt('Firepower')} — {tt('Live')}</span>
         {peak > 0 && <span style={{color:'var(--unit, var(--amber-dim, #b37a1a))', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
       </div>
-      {L && !compact ? <div style={{ margin: '4px 0 0.6rem', flexShrink: 0 }}>{React.createElement(L.Hero, { ...figure(current), lang: strike?.lang, level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
+      {L && !compact ? <div style={{ margin: tight ? '4px auto 0.6rem' : '4px 0 0.6rem', width: `${(100 - 28 * tight).toFixed(1)}%`, flexShrink: 0 }}>{React.createElement(L.Hero, { ...figure(current), lang: strike?.lang, level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout text={fmtHr(current || 0).split(' ')[0]} unit={fmtHr(current || 0).split(' ')[1]} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
       <div style={{ fontFamily:'var(--fd)', fontSize:numberSize, fontWeight:700, letterSpacing:'0.01em', lineHeight:1, marginBottom:numberMarginBottom, display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.4rem', fontVariantNumeric:'tabular-nums' }}>
         {/* rev62 premium pass — metallic gold gradient on hero hashrate
             number (the most-stared-at element in the app). Flat #F5A623
@@ -2983,7 +2990,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
        </div>
       </div>
       {!compact && averages && (
-        <HashrateAverages averages={averages} current={current} peak={peak} range={range} onRangeChange={setRange} tt={tt} grow={fills && !stands ? 0.7 : 0} usual={usual}/>
+        <HashrateAverages averages={averages} current={current} peak={peak} range={range} onRangeChange={setRange} tt={tt} grow={fills && !stands ? 0.7 : 0} usual={usual} pairs={tight > 0.6}/>
       )}
     </>
   );
@@ -3011,7 +3018,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
     <div ref={cardRef} data-fit-scale={hasStrike ? fit.k : undefined} style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', ...(strike ? { minHeight:'100%' } : { height:'100%' })}} className="fade-in ss-card-chrome">
       {hasStrike ? fitBox(topRef, fit.top, inner) : inner}
       {stands && <HolidayPiece decor={piece} want={120}/>}
-      {hasStrike && fitBox(lowRef, fit.low, <ClosestStrike {...strike}/>)}
+      {hasStrike && fitBox(lowRef, fit.low, <ClosestStrike {...strike} size={Math.round(158 - 36 * tight)}/>)}
     </div>
   );
 }
@@ -3045,6 +3052,7 @@ function UptimeSparkline({ history }) {
 
 // ── Worker grid ───────────────────────────────────────────────────────────────
 function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, tt = (x) => x }) {
+  const more = useMore();
   // v3.1.3: drag-to-reorder crew. Order persists per-device (localStorage, same
   // pattern as dashboard card order). Saved workers pin to their slot; the rest
   // keep the default online-first/hashrate order below them.
@@ -3101,7 +3109,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
           <span style={{color:'var(--text-3)',fontSize:'0.65rem',wordBreak:'break-all'}}>user: {IS_CASH ? `${payoutAddress || 'bitcoincash:q…'}.worker_name` : 'worker_name'} · pass: x</span>
         </div>
       ) : (
-        <div style={{display:'flex',flexDirection:'column',gap:'0.4rem',flex:1,minHeight:0,overflowY:'auto'}}>
+        <div ref={more} className="ls-list" style={{display:'flex',flexDirection:'column',gap:'0.4rem',flex:1,minHeight:0,overflowY:'auto'}}>
           {display.map(w=>{
             const on=w.status!=='offline';
             const workAccepted = w.shares || 0;
@@ -3237,7 +3245,7 @@ function BitcoinNodePanel({ nodeInfo, sync = null, zmq = null, tt = (x) => x }) 
   const connected = ni.connected;
   const relayStr = ni.relayFee != null ? `${(ni.relayFee * 1e5).toFixed(2)} ${FEE_UNIT}` : '—';
   return (
-    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
+    <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome ls-node">
       <div style={{...cardTitle, color:'var(--amber)', display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0}}>
         <span>▸ {tt('Bitcoin Node')}</span>
         <span style={{display:'inline-flex', alignItems:'center', gap:5, color: connected?'var(--green)':'var(--red)', fontSize:'0.55rem', letterSpacing:'0.12em'}}>
@@ -3627,7 +3635,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       // 3.9.23: what the look's pickaxe strikes (a present, an egg...), the big gold one too (3.9.35)
       const what = huntStrike(isGold, getThemeById(shownThemeId())?.holiday?.decor, roomy);
       const edge = own ? Math.min(what.blockSize * 3.3 * roomy, W / 5, H / 4) : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
-      const wide = Math.max(22, edge), low = Math.max(18, edge), high = Math.max(26, edge, own ? Math.min(what.size * 2.75 * roomy * 1.12, H * 0.42) : 0);   // above it the pickaxe, raised
+      const wide = Math.max(22, edge), low = Math.max(18, edge), high = Math.max(26, edge, own ? Math.min(what.size * 2.75 * roomy * 1.24, H * 0.42) : 0);   // above it the pickaxe, raised
       const place = () => [wide + Math.random() * Math.max(1, W - 2 * wide), high + Math.random() * Math.max(1, H - high - low)];
       // 3.9.39: the painted ones are large, so each takes the clearest of a few places
       let spot = place();
@@ -3690,7 +3698,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         if (blockAlpha > 0.05) {
           const haloR = bs * (s.ore ? (own ? 3.2 : 2.2) * roomy : s.gold && s.piece ? 1.7 : 1.3);
           const haloAlpha = blockAlpha * 0.35 * (s.gold ? 1.4 : 1.0);
-          if (own) { if (s.ore) own.halo(ctx, s.x, s.y, haloR, haloAlpha, strike); } else {
+          if (own) { if (s.ore) own.halo(ctx, s.x, s.y, Math.min(haloR, s.x - 3, W - s.x - 3, H - s.y - 3), haloAlpha, strike); } else {
           const halo = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, haloR);
           const glowRgb = s.tint ? s.tint.rgb : s.ore ? ORE_GLOW : '247, 147, 26';
           halo.addColorStop(0, `rgba(${s.tint || s.ore ? glowRgb : '255, 165, 60'}, ${haloAlpha})`);
@@ -3800,8 +3808,8 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           let yOffset, xOffset, rotation;
           // 3.9.39: near the top it is raised as far as the card goes, and more to the
           // side: until then the card's edge cut its head off
-          const lift = Math.min(1.4, Math.max(0.5, (s.y - s.size * 0.62) / s.size));
-          const side = Math.max(-0.25, Math.min(0.25 + (1.4 - lift) * 0.6, (W - s.x - s.size * 0.58) / s.size));
+          const lift = Math.min(1.4, Math.max(0.5, (s.y - s.size * 0.74) / s.size));
+          const side = Math.max(-0.25, Math.min(0.25 + (1.4 - lift) * 0.6, (W - s.x - s.size * 0.74) / s.size));
           if (p < 0.20) {
             yOffset = -s.size * lift * (0.29 + blockIn * 0.71);
             xOffset = s.size * side * blockIn;
@@ -7314,7 +7322,7 @@ function resetBestDiff(worker) {
 
 // ── Recent network blocks ─────────────────────────────────────────────────────
 function RecentBlocksPanel({ tt = (x) => x, netBlocks, privateMode }) {
-  const list = netBlocks || [];
+  const list = netBlocks || [], more = useMore();
   // v3.4.0: never render a blank card. In Private Mode the network block feed
   // is intentionally off — SAY so. (A blank card here previously misled users
   // into disabling Private Mode to \"fix\" it.)
@@ -7335,7 +7343,7 @@ function RecentBlocksPanel({ tt = (x) => x, netBlocks, privateMode }) {
   return (
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, color:'var(--amber)', flexShrink:0}}>{emo(tt('▸ The Ledger — Solo Winners ⚡'))}</div>
-      <div className="ls-ledger" style={{display:'flex',flexDirection:'column',gap:'0.35rem',flex:1,minHeight:0,overflowY:'auto'}}>
+      <div ref={more} className="ls-list" style={{display:'flex',flexDirection:'column',gap:'0.35rem',flex:1,minHeight:0,overflowY:'auto'}}>
         {list.slice(0,15).map(b=>(
           <div key={b.id} style={{display:'flex',alignItems:'center',gap:'0.6rem',padding:'0.55rem 0.8rem',background:'transparent',border:`1px solid ${b.isSolo?'rgba(var(--amber-rgb),0.35)':'var(--border)'}`,boxShadow:b.isSolo?'0 0 10px rgba(var(--amber-rgb),0.12)':'none', minWidth:0}}>
             <span style={{fontSize:13,color:b.isSolo?'var(--amber)':'var(--text-3)',flexShrink:0,...(isSteam()?{width:22,textAlign:'center'}:null)}}>{b.isSolo?emo('⚡'):'▪'}</span>
@@ -11937,7 +11945,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
 
       const pools = canvas._globePools;
       if (old) {
-        // 3.9.37, Steampunk: lamps for the pools, lightning between them, the stand, the airship
+        // 3.9.37, Steampunk: lamps for the pools, lightning between them, the stand, the airship. The
+        // Cash looks: a marker for every pool, and nothing between them
         const put = (v) => {
           const yx = v[0] * cosYaw + v[2] * sinYaw, yz = -v[0] * sinYaw + v[2] * cosYaw, tx = yx * cosTilt - v[1] * sinTilt, ty = yx * sinTilt + v[1] * cosTilt;
           return [cx + tx * markerRadius, cy - (ty * cosPitch - yz * sinPitch) * markerRadius, ty * sinPitch + yz * cosPitch];
@@ -11948,6 +11957,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           const from = String(tag).startsWith('peer:') ? pools.find((p) => p.pubkey === tag.slice(5)) : pools.find((p) => p.isOwn);
           if (!from) continue;
           lit.set(from.pubkey, now);
+          if (!art.bolt) continue;
           const others = pools.filter((p) => p !== from && put(at(p))[2] > 0.05);
           if (bolts.length < art.most && others.length && put(at(from))[2] > 0.05) bolts.push({ a: at(from), to: others[Math.floor(Math.random() * others.length)], t: now, seed: (Math.random() * 1e6) | 0 });
         }
@@ -11955,13 +11965,12 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         const base = { cx, cy, r: markerRadius, inner: old.inner };
         if (useWebGL) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
         art.stand(ctx, old, tiltRad);
-        const seen = pools.map((p) => ({ p, q: put(at(p)) })).filter((s) => s.q[2] > -0.02).sort((a, b) => (a.p.isOwn ? 1 : 0) - (b.p.isOwn ? 1 : 0));
-        for (const { p, q } of seen) art.lamp(ctx, q[0], q[1], base, { own: p.isOwn, t, small: pools.length > 40, lit: Math.max(0, 1 - (now - (lit.get(p.pubkey) || -1e9)) / 700) });
+        const seen = pools.map((p) => ({ p, q: put(at(p)) })).filter((s) => s.q[2] > -0.02).sort((a, b) => (a.p.isOwn ? 1 : 0) - (b.p.isOwn ? 1 : 0) || (art.bolt ? 0 : a.q[1] - b.q[1]));
+        for (const { p, q } of seen) art.lamp(ctx, q[0], q[1], base, { own: p.isOwn, t, small: pools.length > 40, many: pools.length, z: q[2], lit: Math.max(0, 1 - (now - (lit.get(p.pubkey) || -1e9)) / 700) });
         for (let i = bolts.length - 1; i >= 0; i--) {
           const b = bolts[i], q = (now - b.t) / art.long;
           if (q >= 1) { bolts.splice(i, 1); lit.set(b.to.pubkey, now - 250); continue; }
-          if (art.frag) art.bolt(ctx, b.a, at(b.to), put, base, q, b.seed);
-          else art.bolt(ctx, b.a, at(b.to), put, base, Math.min(1, (1 - q) * 1.6), b.seed + Math.floor(now / 62));
+          art.bolt(ctx, b.a, at(b.to), put, base, Math.min(1, (1 - q) * 1.6), b.seed + Math.floor(now / 62));
         }
         // it makes way while a pin is placed
         canvas._shipSeen = Math.max(0, Math.min(1, (canvas._shipSeen ?? 1) + (placingPinRef.current ? -dt * 5 : dt * 2)));

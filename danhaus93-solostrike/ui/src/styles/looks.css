@@ -101,8 +101,13 @@
 :root[data-theme="cash-note"] [data-tier] { filter:none !important; }
 /* the newest block shines past the edge of its row */
 :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .lc-train { box-sizing:content-box; padding:10px 12px 0; margin:-10px -12px 0; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .lc-car { top:10px; left:12px; }
-/* The Ledger goes on under the frame: its last row in view fades out, and at its end it stands clear */
-:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .ls-ledger { padding-bottom:20px; -webkit-mask-image:linear-gradient(#000 calc(100% - 26px), transparent); mask-image:linear-gradient(#000 calc(100% - 26px), transparent); }
+/* a list that goes on under the frame: its last row in view fades out, until its end is there (cards/box.js, useMore) */
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) [data-more] { -webkit-mask-image:linear-gradient(#000 calc(100% - 28px), transparent); mask-image:linear-gradient(#000 calc(100% - 28px), transparent); }
+/* System Health: four gauges over a picture; on a short card larger ones and no picture */
+.lk-gauges { --hg:min(42cqw, 24.4cqh - 21px, 172px); }
+@container lc (max-height: 520px) { .lk-gauges { --hg:min(42cqw, 31cqh - 26px); flex:1 1 0 !important; min-height:0; } .lk-gap { display:none; } }
+/* Firepower: the wheel, the seal or the amulet at the size its card has for it (App.jsx) */
+.ls-strike-pic > svg { width:100%; height:100%; }
 /* the smallest phones (320 by 568): The Hunt gives up some of its picture, and its last row clears the frame */
 @media (max-width:767px) and (max-height:600px) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .ss-carousel div:has(> div > [data-hunt-view]) { min-height:0 !important; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .ss-carousel [data-hunt-view] { min-height:84px !important; } }
 /* The Hunt takes all the room its card leaves (a swiped card has a height of its own) */
@@ -184,11 +189,13 @@
    keeps clear of it (the card's other styles, and its layouts: components/vault/VaultCard.jsx) */
 :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc { --f:13px; --fw:40px; border-radius:3px; background:var(--surface); box-shadow:0 16px 36px rgba(0,0,0,.75); }
 :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .rent-slot > .vc { --f:7px; --fw:22px; }
+/* Steampunk's, Eye of the Storm: in the riveted frame its other cards have */
+:root[data-theme="cash-steam"] .vc { --f:9px; --fw:30px; border-radius:6px; } :root[data-theme="cash-steam"] .rent-slot > .vc { --f:7px; --fw:24px; } :root[data-theme="cash-steam"] .vc-title { letter-spacing:.075em; } :root[data-theme="cash-steam"] .vc::after { border:var(--f) solid transparent; border-image:var(--steam-frame) 90 / var(--fw) / 0 round; border-radius:6px; }
 :root:is([data-theme="cash-roll"], [data-theme="cash-jade"]) .vc { --fw:48px; } :root:is([data-theme="cash-roll"], [data-theme="cash-jade"]) .rent-slot > .vc { --fw:26px; }
-:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-in { padding:calc(var(--f) + clamp(1px, 1.7cqh - 2px, 11px)) calc(var(--f) + 11px) calc(var(--f) + clamp(1px, 1.4cqh - 2px, 8px)); }
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"], [data-theme="cash-steam"]) .vc-in { padding:calc(var(--f) + clamp(1px, 1.7cqh - 2px, 11px)) calc(var(--f) + 11px) calc(var(--f) + clamp(1px, 1.4cqh - 2px, 8px)); }
 :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-title { letter-spacing:.045em; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-lab { font-size:calc(var(--lab) * .97); letter-spacing:0; }
 @container vault (max-width:310px) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-title { letter-spacing:0; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-head { gap:5px; } }
-@container vault (min-width:700px) or (max-height:199px) or ((max-height:269px) and (max-width:699px)) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-in { padding:calc(var(--f) + clamp(2px, 1.8cqh, 12px)) calc(var(--f) + clamp(8px, 1.2cqw, 18px)) calc(var(--f) + clamp(2px, 1.8cqh, 12px)) 0; } }
+@container vault (min-width:700px) or (max-height:199px) or ((max-height:269px) and (max-width:699px)) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"], [data-theme="cash-steam"]) .vc-in { padding:calc(var(--f) + clamp(2px, 1.8cqh, 12px)) calc(var(--f) + clamp(8px, 1.2cqw, 18px)) calc(var(--f) + clamp(2px, 1.8cqh, 12px)) 0; } }
 :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc::after { border:var(--f) solid transparent; border-radius:3px; }
 :root[data-theme="cash-note"] .vc::after { border-image:url(/note/frame.svg?v=18ff3bad) 120 / var(--fw) / 0 round; }
 :root[data-theme="cash-vault"] .vc::after { border-image:url(/vault/frame.webp?v=12510612) 120 / var(--fw) / 0 stretch; }
@@ -234,7 +241,7 @@
 .lk-dial { width:100%; height:100%; display:block; animation:lkDial 5.2s cubic-bezier(.6,0,.3,1) infinite; }
 @keyframes lkDial { 0% { transform:rotate(0) } 22% { transform:rotate(250deg) } 28% { transform:rotate(250deg) } 48% { transform:rotate(-60deg) } 54% { transform:rotate(-60deg) } 70% { transform:rotate(130deg) } 78% { transform:rotate(130deg) } 100% { transform:rotate(360deg) } }
 .lk-mark { position:absolute; left:50%; top:-14px; margin-left:-11px; border:11px solid transparent; border-top:20px solid #e3b75f; filter:drop-shadow(0 2px 2px #000); }
-.lk-word { position:relative; z-index:2; margin-top:10px; font-family:var(--fd); font-weight:700; font-size:min(7.6vw, 32px); letter-spacing:.2em; padding-left:.2em; color:#eef7f2; }
+.lk-word { position:relative; z-index:2; margin-top:10px; font-family:var(--fd); font-weight:700; font-size:min(6.8vw, 32px); letter-spacing:.18em; padding-left:.18em; color:#eef7f2; }
 .lk-splash.vault .lk-word { background:linear-gradient(180deg,#fff6d8 6%,#f0cd84 45%,#a97a30 55%,#f0cd84 94%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
 .lk-sub { position:relative; z-index:2; font-family:var(--fm); font-size:.72rem; letter-spacing:.24em; text-transform:uppercase; color:#b4d3bd; }
 .lscc.look .lscc-meta { font-size:12.4px; white-space:nowrap; }

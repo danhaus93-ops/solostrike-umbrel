@@ -10,7 +10,7 @@ import LookGauge from '../looks/Gauge.jsx';
 import { look } from '../looks/look.js';
 import { tones } from '../looks/tones.js';
 import { ltr } from './num.js';
-import { useOnScreen } from './box.js';
+import { useMore, useOnScreen } from './box.js';
 export { useBox } from './box.js';
 
 export function Card({ id, title, right, onClick, children, label }) {
@@ -24,6 +24,9 @@ export function Card({ id, title, right, onClick, children, label }) {
     </div>
   );
 }
+
+// a list that can be scrolled inside its card
+export const List = ({ className = '', ...rest }) => <div ref={useMore()} className={`${className} lc-scroll`.trim()} {...rest}/>;
 
 // a part of a card under its own small heading; grow: it takes the room that is left
 export const Part = ({ title, right, grow = false, className = '', fill = false, children, ...rest }) => (

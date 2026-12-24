@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // how large a box has become, in px: [ref, width, height]
 export function useBox() {
@@ -24,4 +24,19 @@ export function useOnScreen(tell) {
     return () => { watch.unobserve(el); el.lcTell = null; };
   }, []);
   return ref;
+}
+
+// A list with more of it below its edge is marked data-more: the looks let its last row fade
+// out instead of cutting it in two (styles/looks.css), until it is scrolled to its end.
+// → the ref for it
+export function useMore() {
+  const el = useRef(null), off = useRef(null), mark = () => { const e = el.current; if (e) e.toggleAttribute('data-more', e.scrollHeight - e.clientHeight - e.scrollTop > 3); };
+  useEffect(mark);
+  return useCallback((e) => {
+    if (off.current) off.current();
+    el.current = e; off.current = null; if (!e) return;
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(mark); if (ro) ro.observe(e);
+    e.addEventListener('scroll', mark, { passive: true });
+    off.current = () => { e.removeEventListener('scroll', mark); if (ro) ro.disconnect(); };
+  }, []);
 }

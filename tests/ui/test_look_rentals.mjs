@@ -1,6 +1,6 @@
 // The rental card's own scene in each of LoneStrike Cash's looks (3.9.39): Print
-// the Note, Crack the Safe, Royal Flush, Break the Seals. They stand in for Crack
-// the Vault, so what a share and a block do there has to be the same here. The
+// the Note, Crack the Safe, Royal Flush, Break the Seals, and Steampunk's Eye of
+// the Storm. They stand in for Crack the Vault, so what a share and a block do there has to be the same here. The
 // card itself, in a browser, is test_rental_card_browser.py's (--look).
 //
 //   node --test tests/ui/test_look_rentals.mjs
@@ -27,10 +27,11 @@ const root = { theme: '', getAttribute: () => root.theme, dataset: {} };
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }), documentElement: root };
 
 const SRC = '../../danhaus93-solostrike/ui/src/', L = `${SRC}components/looks/rental/`;
-const { createPrint } = await import(`${L}print.js`), { createSafe } = await import(`${L}safe.js`), { createFlush } = await import(`${L}flush.js`), { createSeals } = await import(`${L}seals.js`);
+const { createPrint } = await import(`${L}print.js`), { createSafe } = await import(`${L}safe.js`), { createFlush } = await import(`${L}flush.js`), { createSeals } = await import(`${L}seals.js`), { createStorm } = await import(`${L}storm.js`);
 const { CRACK } = await import(`${SRC}components/vault/scene.js`);
 const { CASH_DICT } = await import(`${SRC}i18n-cash.js`);
-const NET = 559.11e9, SCENES = { 'Print the Note': createPrint, 'Crack the Safe': createSafe, 'Royal Flush': createFlush, 'Break the Seals': createSeals };
+const NET = 559.11e9, SCENES = { 'Print the Note': createPrint, 'Crack the Safe': createSafe, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Eye of the Storm': createStorm };
+const ALIVE = ['Eye of the Storm'];      // the storm turns all the time; the others rest when nothing happens
 
 const scene = (create, o = {}) => {
   const V = create({ text: { open: 'OPEN', block: 'BLOCK', vault: 'ROUND', fresh: 'NEW', sum: '3.13' }, ...o }); let t = 50; bad.length = 0;
@@ -39,6 +40,7 @@ const scene = (create, o = {}) => {
 };
 
 for (const [name, create] of Object.entries(SCENES)) {
+  const alive = ALIVE.includes(name);
   test(`${name}: a share takes the steps it has earned, and they stay taken`, () => {
     const V = scene(create); V.load({ best: 0, cracked: 0 }); V.run(0.1);
     V.share(2e7, V.now()); assert.equal(V.run(2.5).open, 0);
@@ -47,7 +49,7 @@ for (const [name, create] of Object.entries(SCENES)) {
     V.setNet(NET * 1.2); assert.equal(V.run(1).open, 3);
     V.share(NET * 0.999, V.now()); assert.equal(V.run(3).open, 4);     // the last one is for a block
     assert.equal(V.run(3).best, NET * 0.999);
-    assert.equal(V.busy(V.now()), false);                              // and then it is still
+    assert.equal(V.busy(V.now()), alive);                              // and then it is still
   });
 
   test(`${name}: a block opens it, pays out, and the next round starts with what came meanwhile`, () => {
@@ -59,7 +61,7 @@ for (const [name, create] of Object.entries(SCENES)) {
     s = V.run(CRACK.closed - 6.6 + 0.2); assert.equal(s.paying, false); assert.equal(s.cracked, 1);
     s = V.run(CRACK.end - CRACK.closed + 1.5);
     assert.equal(s.celebrating, false); assert.equal(s.best, 7e8); assert.equal(s.open, 2);
-    assert.equal(V.run(3).cracked, 1); assert.equal(V.busy(V.now()), false);
+    assert.equal(V.run(3).cracked, 1); assert.equal(V.busy(V.now()), alive);
   });
 
   test(`${name}: two blocks at once, one after the other; and a round with a dozen behind it`, () => {
@@ -68,7 +70,7 @@ for (const [name, create] of Object.entries(SCENES)) {
     assert.equal(V.run(CRACK.end + 0.2).cracked, 13);
     assert.equal(V.state(V.now()).paying, true);
     assert.equal(V.run(CRACK.end + 4).cracked, 14);
-    assert.equal(V.busy(V.now()), false);
+    assert.equal(V.busy(V.now()), alive);
   });
 
   test(`${name}: Static Mode, open for eight seconds with nothing moving, then the next round`, () => {
@@ -89,12 +91,12 @@ for (const [name, create] of Object.entries(SCENES)) {
   });
 }
 
-test('each look has its own card, and the vault stays Steampunk\'s and the green look\'s', async () => {
+test('each look has its own card, and the vault stays the green look\'s', async () => {
   const src = fs.readFileSync(new URL(`${L}index.js`, import.meta.url), 'utf8'), { VAULT_WORDS, rentalLook, rentalTitle } = await import(`${L}index.js`);
   const looks = fs.readFileSync(new URL(`${SRC}components/looks/look.js`, import.meta.url), 'utf8');
   assert.match(looks, /data-theme/);
   const titles = {};
-  for (const [theme, title] of [['cash-note', 'Print the Note'], ['cash-vault', 'Crack the Safe'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Crack the Vault'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
+  for (const [theme, title] of [['cash-note', 'Print the Note'], ['cash-vault', 'Crack the Safe'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Eye of the Storm'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
     root.theme = root.dataset.theme = theme; titles[theme] = title;
     assert.equal(rentalTitle(), title, theme);
     const own = rentalLook(); assert.equal(own ? own.words.title : VAULT_WORDS.title, title, theme);

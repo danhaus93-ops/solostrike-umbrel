@@ -5,7 +5,7 @@ import { fmtFiat, fmtNum, ltr } from './num.js';
 import MinerArt from '../MinerArt.jsx';
 import { isSteam } from '../steam/calm.js';
 import { Meter } from '../steam/Pieces.jsx';
-import { Card, Part, Stats } from './kit.jsx';
+import { Card, List, Part, Stats } from './kit.jsx';
 import { fleetPower } from './stats.js';
 
 const watts = (w) => (w >= 10000 ? [(w / 1000).toFixed(1), 'kW'] : [w >= 100 ? fmtNum(w) : w.toFixed(1), 'W']);
@@ -39,7 +39,7 @@ export default function FleetCard({ workers, price, currency = 'USD', onPrice, o
         )}
       </div>
       <Part title={tt('Most efficient first')} right="J/TH" grow>
-        <div className="lc-fill lc-scroll" style={{ display: 'flex', flexDirection: 'column' }}>
+        <List className="lc-fill" style={{ display: 'flex', flexDirection: 'column' }}>
           {F.list.map((r, i) => {
             const col = F.list.length > 1 && i === 0 ? 'var(--green)' : F.list.length > 2 && i === F.list.length - 1 ? 'var(--red)' : 'var(--amber)';
             return (
@@ -52,7 +52,7 @@ export default function FleetCard({ workers, price, currency = 'USD', onPrice, o
               </div>
             );
           })}
-        </div>
+        </List>
       </Part>
     </Card>
   );

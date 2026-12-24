@@ -29,6 +29,14 @@ export const CASH_DICT = {
   "Behind the door": "Tras la puerta",
   "Door": "Puerta",
   "New seals": "Nuevos sellos",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Ojo de la tormenta",
+  "Lamps lit": "Lámparas",
+  "Storms caught": "Tormentas",
+  "In the storm": "En la tormenta",
+  "Lightning caught": "Rayo atrapado",
+  "Storm no.": "Tormenta",
+  "A new storm": "Nueva tormenta",
   "For this round, from the work done on it": "Para esta ronda, según el trabajo hecho en ella",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Muestra durante un minuto la tarjeta de un alquiler de hashrate, con números inventados y un bloque.",
@@ -155,6 +163,14 @@ export const CASH_DICT = {
   "Behind the door": "门后",
   "Door": "石门",
   "New seals": "新封印",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "风暴之眼",
+  "Lamps lit": "点亮的灯",
+  "Storms caught": "捕获的风暴",
+  "In the storm": "风暴之中",
+  "Lightning caught": "捕获闪电",
+  "Storm no.": "风暴",
+  "A new storm": "新的风暴",
   "For this round, from the work done on it": "就本轮而言，按已完成的工作计算",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "显示一分钟租用算力时的卡片，数字是虚构的，还会挖到一个区块。",
@@ -281,6 +297,14 @@ export const CASH_DICT = {
   "Behind the door": "दरवाज़े के पीछे",
   "Door": "दरवाज़ा",
   "New seals": "नई मुहरें",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "तूफ़ान की आँख",
+  "Lamps lit": "जले लैंप",
+  "Storms caught": "पकड़े तूफ़ान",
+  "In the storm": "तूफ़ान में",
+  "Lightning caught": "बिजली पकड़ी",
+  "Storm no.": "तूफ़ान",
+  "A new storm": "नया तूफ़ान",
   "For this round, from the work done on it": "इस दौर के लिए, इस पर किए गए काम से",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "hashrate किराये वाला कार्ड एक मिनट के लिए दिखाता है, बनाए हुए नंबरों और एक ब्लॉक के साथ।",
@@ -407,6 +431,14 @@ export const CASH_DICT = {
   "Behind the door": "خلف الباب",
   "Door": "باب",
   "New seals": "أختام جديدة",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "عين العاصفة",
+  "Lamps lit": "مصابيح مضاءة",
+  "Storms caught": "عواصف",
+  "In the storm": "في العاصفة",
+  "Lightning caught": "أُمسك البرق",
+  "Storm no.": "العاصفة",
+  "A new storm": "عاصفة جديدة",
   "For this round, from the work done on it": "لهذه الجولة، من العمل المنجز عليها",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "يعرض بطاقة استئجار الـ hashrate لمدة دقيقة، بأرقام غير حقيقية وكتلة.",
@@ -533,6 +565,14 @@ export const CASH_DICT = {
   "Behind the door": "Atrás da porta",
   "Door": "Porta",
   "New seals": "Novos selos",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Olho da tempestade",
+  "Lamps lit": "Lâmpadas",
+  "Storms caught": "Tempestades",
+  "In the storm": "Na tempestade",
+  "Lightning caught": "Raio capturado",
+  "Storm no.": "Tempestade",
+  "A new storm": "Nova tempestade",
   "For this round, from the work done on it": "Para esta rodada, pelo trabalho feito nela",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Mostra por um minuto o cartão de um aluguel de hashrate, com números inventados e um bloco.",
@@ -659,6 +699,14 @@ export const CASH_DICT = {
   "Behind the door": "Derrière la porte",
   "Door": "Porte",
   "New seals": "Nouveaux sceaux",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "L’œil du cyclone",
+  "Lamps lit": "Lampes",
+  "Storms caught": "Tempêtes",
+  "In the storm": "Dans la tempête",
+  "Lightning caught": "Foudre captée",
+  "Storm no.": "Tempête",
+  "A new storm": "Nouvelle tempête",
   "For this round, from the work done on it": "Pour cette manche, d’après le travail fourni",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Affiche pendant une minute la carte d'une location de hashrate, avec des chiffres inventés et un bloc.",
@@ -785,6 +833,14 @@ export const CASH_DICT = {
   "Behind the door": "Hinter der Tür",
   "Door": "Tür",
   "New seals": "Neue Siegel",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Auge des Sturms",
+  "Lamps lit": "Lampen an",
+  "Storms caught": "Stürme",
+  "In the storm": "Im Sturm",
+  "Lightning caught": "Blitz gefangen",
+  "Storm no.": "Sturm",
+  "A new storm": "Neuer Sturm",
   "For this round, from the work done on it": "Für diese Runde, aus der geleisteten Arbeit",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Zeigt eine Minute lang die Karte für gemietete Hashrate, mit erfundenen Zahlen und einem Block.",
@@ -911,6 +967,14 @@ export const CASH_DICT = {
   "Behind the door": "扉の奥",
   "Door": "扉",
   "New seals": "新しい封印",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "嵐の目",
+  "Lamps lit": "灯ったランプ",
+  "Storms caught": "捕らえた嵐",
+  "In the storm": "嵐の中",
+  "Lightning caught": "稲妻を捕獲",
+  "Storm no.": "嵐",
+  "A new storm": "新たな嵐",
   "For this round, from the work done on it": "この回について、行った作業から",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "hashrate レンタル用のカードを1分間表示します。数字は架空のもので、ブロックも1つ見つかります。",
@@ -1037,6 +1101,14 @@ export const CASH_DICT = {
   "Behind the door": "За дверью",
   "Door": "Дверь",
   "New seals": "Новые печати",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Глаз бури",
+  "Lamps lit": "Лампы",
+  "Storms caught": "Бури",
+  "In the storm": "В буре",
+  "Lightning caught": "Молния поймана",
+  "Storm no.": "Буря",
+  "A new storm": "Новая буря",
   "For this round, from the work done on it": "Для этого раунда, по проделанной работе",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Минуту показывает карточку аренды hashrate с вымышленными числами и одним блоком.",
@@ -1163,6 +1235,14 @@ export const CASH_DICT = {
   "Behind the door": "Dietro la porta",
   "Door": "Porta",
   "New seals": "Nuovi sigilli",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Occhio del ciclone",
+  "Lamps lit": "Lampade",
+  "Storms caught": "Tempeste",
+  "In the storm": "Nella tempesta",
+  "Lightning caught": "Fulmine preso",
+  "Storm no.": "Tempesta",
+  "A new storm": "Nuova tempesta",
   "For this round, from the work done on it": "Per questo giro, dal lavoro svolto",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Mostra per un minuto la scheda di un noleggio di hashrate, con numeri inventati e un blocco.",
@@ -1289,6 +1369,14 @@ export const CASH_DICT = {
   "Behind the door": "문 뒤",
   "Door": "문",
   "New seals": "새 봉인",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "폭풍의 눈",
+  "Lamps lit": "켜진 램프",
+  "Storms caught": "잡은 폭풍",
+  "In the storm": "폭풍 속",
+  "Lightning caught": "번개 포착",
+  "Storm no.": "폭풍",
+  "A new storm": "새 폭풍",
   "For this round, from the work done on it": "이번 판에 들인 작업 기준",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "hashrate 대여 카드를 1분 동안 보여 줍니다. 숫자는 가상이며 블록도 하나 찾습니다.",
@@ -1415,6 +1503,14 @@ export const CASH_DICT = {
   "Behind the door": "Di balik pintu",
   "Door": "Pintu",
   "New seals": "Segel baru",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Mata badai",
+  "Lamps lit": "Lampu nyala",
+  "Storms caught": "Badai",
+  "In the storm": "Di dalam badai",
+  "Lightning caught": "Petir tertangkap",
+  "Storm no.": "Badai",
+  "A new storm": "Badai baru",
   "For this round, from the work done on it": "Untuk ronde ini, dari kerja yang dilakukan",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Menampilkan kartu sewa hashrate selama satu menit, dengan angka rekaan dan satu blok.",
@@ -1541,6 +1637,14 @@ export const CASH_DICT = {
   "Behind the door": "Sau cánh cửa",
   "Door": "Cửa",
   "New seals": "Phong ấn mới",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Mắt bão",
+  "Lamps lit": "Đèn sáng",
+  "Storms caught": "Bão đã bắt",
+  "In the storm": "Trong bão",
+  "Lightning caught": "Bắt được sét",
+  "Storm no.": "Bão",
+  "A new storm": "Cơn bão mới",
   "For this round, from the work done on it": "Cho vòng này, từ công việc đã làm",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Hiện thẻ thuê hashrate trong một phút, với số liệu giả và một khối.",
@@ -1667,6 +1771,14 @@ export const CASH_DICT = {
   "Behind the door": "Kapının ardı",
   "Door": "Kapı",
   "New seals": "Yeni mühürler",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Fırtınanın gözü",
+  "Lamps lit": "Lambalar",
+  "Storms caught": "Fırtınalar",
+  "In the storm": "Fırtınada",
+  "Lightning caught": "Yıldırım yakalandı",
+  "Storm no.": "Fırtına",
+  "A new storm": "Yeni fırtına",
   "For this round, from the work done on it": "Bu tur için, yapılan işe göre",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Hashrate kiralama kartını bir dakika boyunca uydurma sayılarla ve bir blokla gösterir.",
@@ -1793,6 +1905,14 @@ export const CASH_DICT = {
   "Behind the door": "หลังประตู",
   "Door": "ประตู",
   "New seals": "ผนึกใหม่",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "ตาพายุ",
+  "Lamps lit": "โคมที่ติด",
+  "Storms caught": "พายุที่จับได้",
+  "In the storm": "ในพายุ",
+  "Lightning caught": "จับสายฟ้าได้",
+  "Storm no.": "พายุ",
+  "A new storm": "พายุลูกใหม่",
   "For this round, from the work done on it": "สำหรับรอบนี้ จากงานที่ทำไปแล้ว",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "แสดงการ์ดเช่า hashrate เป็นเวลาหนึ่งนาที ด้วยตัวเลขสมมติและบล็อกหนึ่งบล็อก",
@@ -1919,6 +2039,14 @@ export const CASH_DICT = {
   "Behind the door": "Za drzwiami",
   "Door": "Drzwi",
   "New seals": "Nowe pieczęcie",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Oko burzy",
+  "Lamps lit": "Lampy",
+  "Storms caught": "Burze",
+  "In the storm": "W burzy",
+  "Lightning caught": "Złapany piorun",
+  "Storm no.": "Burza",
+  "A new storm": "Nowa burza",
   "For this round, from the work done on it": "Dla tej rundy, z wykonanej pracy",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Przez minutę pokazuje kartę najmu hashrate, ze zmyślonymi liczbami i jednym blokiem.",
@@ -2045,6 +2173,14 @@ export const CASH_DICT = {
   "Behind the door": "Achter de deur",
   "Door": "Deur",
   "New seals": "Nieuwe zegels",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Oog van de storm",
+  "Lamps lit": "Lampen aan",
+  "Storms caught": "Stormen",
+  "In the storm": "In de storm",
+  "Lightning caught": "Bliksem gevangen",
+  "Storm no.": "Storm",
+  "A new storm": "Nieuwe storm",
   "For this round, from the work done on it": "Voor deze ronde, uit het gedane werk",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Toont een minuut lang de kaart voor gehuurde hashrate, met verzonnen cijfers en een blok.",
@@ -2171,6 +2307,14 @@ export const CASH_DICT = {
   "Behind the door": "За дверима",
   "Door": "Двері",
   "New seals": "Нові печаті",
+  // and in Steampunk, 3.9.39: Eye of the Storm
+  "Eye of the Storm": "Око бурі",
+  "Lamps lit": "Лампи",
+  "Storms caught": "Бурі",
+  "In the storm": "У бурі",
+  "Lightning caught": "Блискавку впіймано",
+  "Storm no.": "Буря",
+  "A new storm": "Нова буря",
   "For this round, from the work done on it": "Для цього раунду, за виконаною роботою",
   // 3.9.31: Crack the Vault, the card for a hashrate rental
   "Shows the card for a hashrate rental for a minute, with made-up numbers and a block.": "Хвилину показує картку оренди hashrate з вигаданими числами та одним блоком.",

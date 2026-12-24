@@ -8,6 +8,7 @@
 //   words   how the lettering over it looks; from: where the bills come out of; fly: how, if not to all sides
 //   paint(view, pics, tools)  makes the parts that don't change, once per size
 //   draw(x, S, art)           one frame; S says how things stand (below)
+//   alive   something always moves in it, share or no share
 import { TAU, clamp, mix, EASE, rng, rgba, drawMark, rr, tween, at, go, moving, shortDiff } from '../../rental/draw.js';
 import { CRACK, LOCK_COUNT, lockAt, locksOpened, nearBlock } from '../../vault/scene.js';
 
@@ -101,7 +102,7 @@ export const stepScene = (look) => function createSteps(options = {}) {
     const fl = t - flash; if (fl > -0.08 && fl < 0.8) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(230,255,240,${0.55 * Math.exp(-(fl + 0.08) * 7)})`; x.fillRect(view.x0 - 9, view.y0 - 9, view.x1 - view.x0 + 18, view.y1 - view.y0 + 18); x.globalCompositeOperation = 'source-over'; }
     x.restore(); dirty = false; return busy(t);
   }
-  const busy = (t) => dirty || (!!crack && !calm) || (steps.length > 0 && !calm) || runs.length > 0 || shakes.length > 0 || t - noteT0 < 3.2 || moving(fill, t) || moving(spin, t) || moving(pile, t) || locks.some((l) => moving(l, t));
+  const busy = (t) => dirty || (look.alive && !calm) || (!!crack && !calm) || (steps.length > 0 && !calm) || runs.length > 0 || shakes.length > 0 || t - noteT0 < 3.2 || moving(fill, t) || moving(spin, t) || moving(pile, t) || locks.some((l) => moving(l, t));
   return {
     resize, setNet, load, share, block, frame, busy,
     setArt: (a) => { pics = a || null; if (view) paint(); dirty = true; }, setCalm: (v) => { calm = !!v; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); if (view) paint(); dirty = true; },

@@ -5,7 +5,7 @@ import React, { useMemo } from 'react';
 import { fmtDurationMs } from './num.js';
 import { IS_CASH } from '../../coin.js';
 import MinerArt from '../MinerArt.jsx';
-import { Card, Part, useTick } from './kit.jsx';
+import { Card, List, Part, useTick } from './kit.jsx';
 import { crewOnline, minerDay } from './stats.js';
 
 const IDLE = IS_CASH ? 'var(--gold)' : 'var(--amber)';       // Cash's amber is its green, the same as Active's
@@ -33,7 +33,7 @@ export default function Connections({ workers, outages, pool, nameOf = (x) => x,
       </div>
       <Part title={tt('The last 24 hours')} right={tt('15 min a square')} grow>
         {crew.length === 0 ? <div className="lc-empty">{tt('No miners connected yet.')}</div> : (
-          <div className="lc-fill lc-scroll" style={{ display: 'flex', flexDirection: 'column' }}>
+          <List className="lc-fill" style={{ display: 'flex', flexDirection: 'column' }}>
             {crew.map(({ w, d }) => (
               <div key={w.name} className="lc-row lc-line" data-miner-day={w.name} onClick={onWorkerClick ? () => onWorkerClick(w) : undefined}
                 style={{ flex: '1 0 auto', maxHeight: 92, padding: 'clamp(3px,1cqh,8px) 0', cursor: onWorkerClick ? 'pointer' : undefined }}>
@@ -50,7 +50,7 @@ export default function Connections({ workers, outages, pool, nameOf = (x) => x,
                 </div>
               </div>
             ))}
-          </div>
+          </List>
         )}
         {crew.length > 0 && <div className="lc-row" style={{ justifyContent: 'space-between', paddingInlineStart: 43, paddingTop: 3, direction: 'ltr' }}><span className="lc-note" style={{ fontSize: '.5rem', color: 'var(--dim)' }}>{clock(now - 864e5, lang)}</span><span className="lc-note" style={{ fontSize: '.5rem', color: 'var(--dim)' }}>{tt('now')}</span></div>}
       </Part>
