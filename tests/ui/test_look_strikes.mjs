@@ -44,3 +44,13 @@ test('each strikes with its own things', () => {
   const own = { 'cash-note': /^\/note\//, 'cash-vault': /^\/vault\//, 'cash-roll': /^\/roll\//, 'cash-jade': /^\/(jade\/|steam\/storm-valley)/, 'cash-steam': /^\/steam\//, steampunk: /^\/steam\// };
   assert.ok(asked.size > 8); for (const q of asked) { const [t, f] = q.split(' '); if (own[t]) assert.match(f, own[t], q); assert.ok(fs.existsSync(path.join(UI, 'public', f.split('?')[0])), f); }
 });
+
+// Gavin, Dec 24: "For the Hunt card. Should remove the other animations [...] I mean for the BCH app",
+// "Lets keep the lightining strike and pick axe."
+test('LoneStrike Cash has the pickaxe and the lightning to choose from, LoneStrike all four; the pickaxe is Cash\'s first', () => {
+  const app = src('App.jsx'), i = app.indexOf('const HUNT_ANIM_OPTIONS = '), j = app.indexOf('function saveHuntAnim'); assert.ok(i > 0 && j > i);
+  const of = (cash, saved) => { let kept = saved; const store = { getItem: () => kept, setItem: (k, v) => { kept = v; } }; return new Function('IS_CASH', 'localStorage', 'LS_HUNT_ANIM', app.slice(i, j) + '; return [HUNT_ANIM_OPTIONS.map((o) => o.id), loadHuntAnim()];')(cash, store, 'x'); };
+  assert.deepEqual(of(true, null), [['pickaxe', 'lightning'], 'pickaxe']); assert.equal(of(true, 'lightning')[1], 'lightning');
+  for (const gone of ['noncefield', 'ticker', 'what']) assert.equal(of(true, gone)[1], 'pickaxe', gone);
+  assert.deepEqual(of(false, null)[0].sort(), ['lightning', 'noncefield', 'pickaxe', 'ticker']); for (const v of of(false, null)[0]) assert.equal(of(false, v)[1], v); assert.equal(of(false, 'sonar')[1], 'lightning');
+});

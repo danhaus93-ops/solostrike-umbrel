@@ -9,19 +9,24 @@
 // from a room full of cash.
 //
 // Gavin, Dec 24: "Should the vault rental be called crack the vault? Also be more vault looking?
-// Round not square?" Until then this was a square safe. Painted by Gemini for him (tools/rental_art.py).
+// Round not square?" Until then this was a square safe. The wall with its doorway, the door and the
+// hinge are his paintings (Gemini; tools/vault_art.py), and so are the lock and the lamps (tools/rental_art.py);
+// without them the scene is drawn.
 import { EASE, clamp, mix, rgba, rng } from '../../rental/draw.js';
 import { CRACK, LOCK_COUNT, circle, put, shine, stepScene, tag } from './steps.js';
 
 const TAU = Math.PI * 2, FONT = "'Oswald','Josefin Sans',sans-serif", TXT = "'Josefin Sans',sans-serif", C = clamp;
 // the middle of the door; its frame's outer and inner edge, the door, the lock; the hinge's axis, right of the middle
-const CX = 31, E = 133, RI = 119.5, RD = 111, LR = 75, HANG = 117, K = LR / 88;
+const CX = 31, E = 136, RI = 117, RD = 110, LR = 62, HANG = 118, K = LR / 88;
+// where the doorway is in the painting: its middle and how wide its frame is, as parts of the picture; how much of its
+// edges is marble and nothing else; and the painted hinge, a pixel of it in units, across and down
+const DOORWAY = [0.4992, 0.5003, 0.8033], MARBLE = 0.088, HK = [0.179, 0.195];
 // the rings (outer and inner edge, as the painting has them), the knob, half a notch, how wide the bolt is
 const RINGS = [[1, 0.795], [0.785, 0.61], [0.6, 0.45], [0.445, 0.305], [0.295, 0.146]].map(([a, b]) => [a * LR, b * LR]), HUB = 12.6 * K, SLOT = 5.2 * K, ROD = 4.6 * K;
 // how far the door swings, how far off it is seen from, and its steps from the front to the back: radius, from and to how deep
-const SWING = 1.47, DEEP = 2300, THICK = [[RD, 0, 10], [RD - 7, 10, 29], [RD - 14, 29, 43]], BOLTS = 12, boltAt = (i) => ((i + 0.5) * TAU) / BOLTS;
+const SWING = 1.47, DEEP = 2300, THICK = [[RD, 0, 10], [RD - 7, 10, 29], [RD - 14, 29, 43]], BOLTS = 12, boltAt = (i) => (i * TAU) / BOLTS;
 const LX = -137, LAMP = 18.5, lampY = (j) => 103 - 52.5 * j;
-const MINT = [95, 240, 170], GOLD = [255, 214, 120], FLAT = ['#b78f4f', '#a9b0ad', '#2b2e2c', '#b78f4f', '#3a3833'], norm = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
+const MINT = [95, 240, 170], GOLD = [255, 214, 120], FLAT = ['#a4a8a9', '#a98349', '#2b2e2c', '#b78f4f', '#3a3833'], norm = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 const ringPath = (x, [a, b]) => { x.beginPath(); x.arc(0, 0, a, 0, TAU); x.arc(0, 0, b, 0, TAU, true); };
 // brushed metal seen from the front: light and dark in turns round the middle
 const STEEL = [[0, '#c3ccc8'], [0.07, '#7b8783'], [0.17, '#57625e'], [0.27, '#a3aeaa'], [0.36, '#5b6662'], [0.48, '#dfe6e2'], [0.56, '#87928e'], [0.67, '#4b5652'], [0.78, '#97a29e'], [0.88, '#5f6a66'], [1, '#c3ccc8']];
@@ -40,7 +45,7 @@ const ROUND = [[0, '#1d2422'], [0.10, '#6d7874'], [0.30, '#f1f6f3'], [0.44, '#a5
 // its rim one looks (a, from -90 to 90 degrees)
 const side = (a) => C(0.40 + 0.20 * Math.cos(a + 0.75) + 0.46 * Math.exp(-(((a + 0.60) / 0.17) ** 2)) - 0.22 * Math.exp(-(((a + 0.22) / 0.13) ** 2)) + 0.26 * Math.exp(-(((a - 0.18) / 0.10) ** 2)) - 0.16 * Math.exp(-(((a - 0.62) / 0.22) ** 2)) + 0.12 * Math.exp(-(((a - 1.02) / 0.10) ** 2)) - 0.12 * Math.max(0, a), 0, 1);
 const tone = (lo, hi, q) => { const m = (i) => Math.round(lo[i] + (hi[i] - lo[i]) * q); return `rgb(${m(0)},${m(1)},${m(2)})`; };
-const SIDE = Array.from({ length: 41 }, (_, i) => { const a = -Math.PI / 2 + (i / 40) * Math.PI, q = side(a); return [(Math.sin(a) + 1) / 2, { steel: tone([16, 21, 20], [238, 245, 241], q), brass: tone([44, 28, 8], [255, 234, 176], q), dim: tone([7, 10, 9], [120, 132, 126], q) }]; });
+const SIDE = Array.from({ length: 41 }, (_, i) => { const a = -Math.PI / 2 + (i / 40) * Math.PI, q = side(a); return [(Math.sin(a) + 1) / 2, { steel: tone([19, 20, 20], [236, 238, 236], q), brass: tone([40, 27, 12], [238, 205, 146], q), dim: tone([7, 10, 9], [120, 132, 126], q) }]; });
 
 function ringArt(x, j, P) {
   const [a, b] = RINGS[j]; x.save(); ringPath(x, RINGS[j]); x.clip();
@@ -60,27 +65,31 @@ function doorArt(x, P) {
 }
 // the hinge: the column stands on the frame; its two arms are bolted to the door
 const arms = (x, P) => {
-  if (P.arms) { const h = 74, w = (h * P.arms.width) / P.arms.height; x.drawImage(P.arms, HANG + 1 - w, -h / 2, w, h); return; }
+  if (P.arms) { x.save(); x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 9; x.shadowOffsetY = 4; x.drawImage(P.arms, HANG - 275 * HK[0], -236 * HK[1], 232 * HK[0], 472 * HK[1]); x.restore(); return; }
   for (const s of [-1, 1]) {
     const y = s * 25; x.save(); x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 7; x.shadowOffsetY = 3; x.beginPath(); x.moveTo(HANG, y - 6); x.lineTo(HANG - 20, y - 7); x.arc(HANG - 29, y, 9.5, -Math.PI * 0.42, -Math.PI * 1.58, true); x.lineTo(HANG - 20, y + 7); x.lineTo(HANG, y + 6); x.closePath(); x.fillStyle = rodFill(x, y, 20, [[0, '#dbe3df'], [0.18, '#a3aeaa'], [0.52, '#5d6965'], [0.86, '#333c39'], [1, '#1a201e']]); x.fill(); x.restore();
     x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 0.7; x.stroke(); ball(x, HANG - 29, y, 4.2); ball(x, HANG - 13, y, 2.6);
   }
 };
 const column = (x, P) => {
-  if (P.column) { const h = 112, w = (h * P.column.width) / P.column.height; x.drawImage(P.column, HANG - w / 2, -h / 2, w, h); return; }
+  if (P.column) { x.drawImage(P.column, HANG - 59 * HK[0], -236 * HK[1], 118 * HK[0], 472 * HK[1]); return; }
   const g = (c, w) => { const f = x.createLinearGradient(HANG - w, 0, HANG + w, 0); for (const [q, k] of c) f.addColorStop(q, k); return f; }, box = (w, t, h, c, r) => { x.beginPath(); if (x.roundRect) x.roundRect(HANG - w, t, w * 2, h, r); else x.rect(HANG - w, t, w * 2, h); x.fillStyle = g(c, w); x.fill(); };
   box(7, -48, 96, ROUND, 1); for (const t of [-54, 43]) { box(8.6, t, 11, GILT, 2.5); } for (const y of [-25, 25]) box(8, y - 8, 16, ROUND, 1.5); for (const y of [-34.4, -17, 15.4, 32.8]) box(8.2, y, 1.7, GILT, 0.5);
 };
 
 const roundvault = {
-  size: [330, 276], turn: 0.6, from: [CX - 26, 0],
+  size: [330, 289], turn: 0.6, from: [CX - 26, 0],
   words: { font: FONT, under: TXT, weight: 500, size: 0.98, big: '#fff3cf', small: '#8ff0bd', patch: [3, 10, 7], glow: 'rgba(255,205,110,.85)', at: [CX * 0.4, 2] },
   paint(v, P, T) {
     const R = T.R, shadow = (x, b, y) => { x.shadowColor = 'rgba(0,0,0,.75)'; x.shadowBlur = b * R; x.shadowOffsetY = y * R; };
     // the wall, as wide as the card, with the doorway in it and the room behind; darker behind the heading and towards its edges
     const wall = T.layer(v.x0 - 2, v.y0 - 2, v.x1 + 2, v.y1 + 2, (x) => {
       const l = v.x0 - 2, t = v.y0 - 2, w = v.x1 - v.x0 + 4, h = v.y1 - v.y0 + 4, im = P.wall;
-      if (im) { const k = (E * 2) / (im.width * DOORWAY[2]); x.drawImage(im, CX - im.width * DOORWAY[0] * k, -im.height * DOORWAY[1] * k, im.width * k, im.height * k); }
+      if (im) {
+        // its edges are marble alone: turned over and over they go on as far as the card does, and the brass lines with them
+        const k = (E * 2) / (im.width * DOORWAY[2]), across = (at, size, lo, hi) => { const m = size * MARBLE, out = [[0, size, at, 1]]; for (let i = 0; at - i * m * k > lo && i < 40; i++) out.push([0, m, at - (i + 1) * m * k, i % 2 ? 1 : -1]); for (let i = 0; at + size * k + i * m * k < hi && i < 40; i++) out.push([size - m, m, at + size * k + i * m * k, i % 2 ? 1 : -1]); return out; };
+        for (const [sx, sw, dx, fx] of across(CX - im.width * DOORWAY[0] * k, im.width, l, l + w)) for (const [sy, sh, dy, fy] of across(-im.height * DOORWAY[1] * k, im.height, t, t + h)) { x.save(); x.translate(fx > 0 ? dx : dx + sw * k, fy > 0 ? dy : dy + sh * k); x.scale(fx, fy); x.drawImage(im, sx, sy, sw, sh, -0.25, -0.25, sw * k + 0.5, sh * k + 0.5); x.restore(); }
+      }
       else {
         x.fillStyle = '#0b1512'; x.fillRect(l, t, w, h); const n = rng(9); for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const a = CX + i * 84 - 42, b = j * 78 - 39; x.fillStyle = `rgba(${26 + n() * 14},${52 + n() * 18},${43 + n() * 14},.55)`; x.fillRect(a + 0.6, b + 0.6, 82.8, 76.8); }
         x.strokeStyle = 'rgba(214,172,96,.34)'; x.lineWidth = 0.9; for (let i = -4; i <= 5; i++) { x.beginPath(); x.moveTo(CX + i * 84 - 42, t); x.lineTo(CX + i * 84 - 42, t + h); x.moveTo(l, i * 78 - 39); x.lineTo(l + w, i * 78 - 39); x.stroke(); }
@@ -103,11 +112,12 @@ const roundvault = {
     const rod = T.layer(-9, -92, 9, 3, (x) => { x.shadowColor = 'rgba(0,0,0,.75)'; x.shadowBlur = 3 * R; x.shadowOffsetX = R; if (im) { x.drawImage(im, 110, 290, 81, 90, -ROD, -92, ROD * 2, 88.4); x.drawImage(im, 110, 380, 81, 37, -ROD, -3.8, ROD * 2, 3.8); } else { x.fillStyle = '#d9b062'; x.fillRect(-ROD, -92, ROD * 2, 92); } });
     const handle = T.layer(-44, -34, 44, 50, (x) => { shadow(x, 5, 3); if (P.handle) { const k = (17 * K) / 93.7; x.drawImage(P.handle, -210 * k, -140 * k, 420 * k, 383 * k); } else { circle(x, 17 * K); x.fillStyle = '#b78f4f'; x.fill(); } });
     // one of the twelve bolts, lying to the right, and the brass it slides into
-    const bolt = T.layer(RD - 16, -7, RI + 9, 7, (x) => { x.fillStyle = rodFill(x, 0, 9.6, ROUND); x.fillRect(RD - 15, -4.8, RI - RD + 18, 9.6); }), keep = T.layer(RI - 3, -9, E + 1, 9, (x) => { shadow(x, 2, 1); x.beginPath(); if (x.roundRect) x.roundRect(RI - 1, -7.4, E - RI - 3.6, 14.8, 1.6); else x.rect(RI - 1, -7.4, E - RI - 3.6, 14.8); x.fillStyle = rodFill(x, 0, 14.8, GILT); x.fill(); });
+    const bolt = T.layer(RD - 16, -7, RI + 9, 7, (x) => { if (P.rod) x.drawImage(P.rod, RD - 15, -5, RI - RD + 18, 10); else { x.fillStyle = rodFill(x, 0, 9.6, ROUND); x.fillRect(RD - 15, -4.8, RI - RD + 18, 9.6); } }), keep = T.layer(RI - 3, -9, E + 1, 9, (x) => { shadow(x, 2, 1); x.beginPath(); if (x.roundRect) x.roundRect(RI - 1, -7.4, E - RI - 3.6, 14.8, 1.6); else x.rect(RI - 1, -7.4, E - RI - 3.6, 14.8); x.fillStyle = rodFill(x, 0, 14.8, GILT); x.fill(); });
+    const into = T.layer(RI - 4, -6, RI + 1, 6, (x) => { const g = x.createLinearGradient(RI - 4, 0, RI + 0.4, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.8)'); x.fillStyle = g; x.fillRect(RI - 4, -5, 5, 10); });      // where a bolt goes into the frame
     const hinge = T.layer(HANG - 13, -60, HANG + 14, 62, (x) => { shadow(x, 5, 3); column(x, P); });
     // the lamps on their pipe, from the foot up; dark until their ring is in line
     const reach = (y) => CX - Math.sqrt(E * E - y * y), pipe = T.layer(LX - LAMP - 6, -E, CX, E, (x) => {
-      const run = (l, t, w, h) => { const g = w > h ? x.createLinearGradient(0, t, 0, t + h) : x.createLinearGradient(l, 0, l + w, 0); for (const [q, c] of [[0, '#3c2a10'], [0.3, '#e3c078'], [0.55, '#a77d3b'], [1, '#2a1c08']]) g.addColorStop(q, c); x.fillStyle = g; x.fillRect(l, t, w, h); };
+      const run = (l, t, w, h) => { const g = w > h ? x.createLinearGradient(0, t, 0, t + h) : x.createLinearGradient(l, 0, l + w, 0); for (const [q, c] of [[0, '#33240f'], [0.3, '#cfa869'], [0.55, '#8f6a37'], [1, '#231808']]) g.addColorStop(q, c); x.fillStyle = g; x.fillRect(l, t, w, h); };
       shadow(x, 3, 2); run(LX - 2.4, lampY(4), 4.8, lampY(0) - lampY(4) + 28); for (const j of [0, 2, 4]) run(LX, lampY(j) - 2.4, reach(lampY(j)) - LX + 3, 4.8);
     });
     const lamp = T.disc(LAMP + 5, (x) => { x.save(); shadow(x, 4, 2.4); if (P.light) x.drawImage(P.light, -LAMP, -LAMP, LAMP * 2, LAMP * 2); else { circle(x, LAMP); x.fillStyle = '#b78f4f'; x.fill(); } x.restore(); circle(x, LAMP * 0.59); x.fillStyle = 'rgba(4,12,9,.62)'; x.fill(); }, 1.2);
@@ -115,7 +125,7 @@ const roundvault = {
     // light through the gap round the door, and out of it
     const slit = (c) => T.disc(E + 22, (x) => { const g = x.createRadialGradient(0, 0, RD - 9, 0, 0, E + 21), q = (r) => (r - RD + 9) / (E + 30 - RD); g.addColorStop(0, rgba(c, 0)); g.addColorStop(q(RD), rgba(c, 0.85)); g.addColorStop(q((RD + RI) / 2), rgba(c.map((n) => Math.round(n + (255 - n) * 0.6)), 1)); g.addColorStop(q(RI), rgba(c, 0.8)); g.addColorStop(q(RI + 8), rgba(c, 0.26)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(-E - 22, -E - 22, E * 2 + 44, E * 2 + 44); }, 0.7);
     const leaf = document.createElement('canvas'); leaf.width = leaf.height = Math.ceil(E * 2 * R);
-    return { wall, door, bed, rings, sheen, latch, rod, handle, bolt, keep, hinge, pipe, lamp, mint: glow(MINT), gold: glow(GOLD), slits: [slit(MINT), slit(GOLD)], leaf, trolley: P.trolley || null, cash: P.cash || null, R, P };
+    return { wall, door, bed, rings, sheen, latch, rod, handle, bolt, keep, into, hinge, pipe, lamp, mint: glow(MINT), gold: glow(GOLD), slits: [slit(MINT), slit(GOLD)], leaf, trolley: P.trolley || null, cash: P.cash || null, R, P };
   },
   draw(x, S, A) {
     const { t, blk, open } = S; put(x, A.wall); put(x, A.pipe);
@@ -131,16 +141,16 @@ const roundvault = {
     x.save(); x.translate(CX, 0);
     // the room behind the door: dark while it is shut
     if (open < 1) { circle(x, RI + 0.6); x.fillStyle = `rgba(2,6,5,${1 - open})`; x.fill(); }
-    if (open > 0) shine(x, -16, -14, 170, GOLD, (0.30 + 0.04 * Math.sin(t * 5)) * open);
+    if (open > 0) shine(x, -16, -20, 150, GOLD, (0.13 + 0.03 * Math.sin(t * 5)) * open);
     // the gap: the more rings in line, the more light in it; gold once the last one is
     const back = blk >= 0 ? (i) => { const o = C((blk - CRACK.unlock - 0.045 * i) / 0.13, 0, 1), s = C((blk - CRACK.closed - 0.05 - 0.035 * i) / 0.13, 0, 1); return S.calm ? 1 : EASE.io(o) * (1 - EASE.io(s)); } : () => 0;
     { const done = blk > CRACK.unlock ? C((blk - CRACK.unlock) / 0.5, 0, 1) * (blk > CRACK.shut ? C((CRACK.closed + 0.5 - blk) / 1.2, 0, 1) : 1) : 0; let lit = 0; for (let j = 0; j < LOCK_COUNT; j++) lit += S.step(j); let come = 0; for (const r of S.runs) come = Math.max(come, r.f * Math.exp(-r.age * 3));
       const m = C(0.10 * lit + 0.45 * come, 0, 1) * (1 - done) * (S.calm ? 1 : 0.93 + 0.07 * Math.sin(t * 2.3)); x.save(); x.globalCompositeOperation = 'lighter'; if (m > 0.01) { x.globalAlpha = m; put(x, A.slits[0]); } if (done > 0.01 && open < 1) { x.globalAlpha = done * (0.86 - 0.5 * open); put(x, A.slits[1]); } x.restore(); }
-    for (let i = 0; i < BOLTS; i++) { const o = back(i); x.save(); x.rotate(boltAt(i)); if (o < 0.99) { x.save(); x.beginPath(); x.rect(0, -8, E, 16); x.clip(); x.translate(-12.5 * o, 0); put(x, A.bolt); x.restore(); } put(x, A.keep); x.restore(); }
+    for (let i = 0; i < BOLTS; i++) { const o = back(i); x.save(); x.rotate(boltAt(i)); if (o < 0.99) { x.save(); x.beginPath(); x.rect(0, -8, A.P.wall ? RI + 0.4 : E, 16); x.clip(); x.translate(-12.5 * o, 0); put(x, A.bolt); x.translate(12.5 * o, 0); if (A.P.wall && o < 0.4) put(x, A.into); x.restore(); } if (!A.P.wall) put(x, A.keep); x.restore(); }      // the painted frame has holes for them
     if (open <= 0.001) { put(x, A.door); front(x, S, A); }
     else ajar(x, S, A);
     put(x, A.hinge);
-    if (S.text.vault && S.view.labels) tag(x, `${S.text.vault} ${S.won + 1}`, 0, E * 0.945, { font: TXT, size: 9, pad: 7, fill: '#0b0f0d', line: '#d9b062', ink: '#f6dc9a' });
+    if (S.text.vault && S.view.labels) tag(x, `${S.text.vault} ${S.won + 1}`, 0, 125.4, { font: TXT, size: 9, pad: 7, fill: '#0b0f0d', line: '#d9b062', ink: '#f6dc9a' });
     x.restore();
     // vaults opened before: their cash, on its trolley in front of it
     const n = Math.ceil(S.pile - 1e-6); if (n > 0) {
@@ -182,13 +192,11 @@ function ajar(x, S, A) {
   for (let i = THICK.length - 1; i >= 0; i--) {
     const [r, k0, k1] = THICK[i]; drum(r, k0, k1, 'steel'); drum(r, k1 - 1.8, k1, 'brass'); if (i) { drum(r, k0, k0 + 2.6, 'dim'); } else drum(r, 0, 1.4, 'steel');
     // the bolts in the second step, drawn in: a brass ring, and the end of the bolt in it
-    if (i === 1) for (let b = 0; b < BOLTS; b++) { const a = norm(Math.PI - boltAt(b)); if (Math.abs(a) > 1.45) continue; const m = Math.cos(a), k = (k0 + k1) / 2 + 0.4, p = rim(r + 0.4, a, k), h = rim(r + 2.4, a, k), w = 7 * s * p[2], v = 7 * m * p[2]; x.beginPath(); x.ellipse(p[0], p[1], w, v, 0, 0, TAU); x.fillStyle = '#c79d52'; x.fill(); x.lineWidth = 0.7; x.strokeStyle = 'rgba(255,240,190,.8)'; x.stroke(); x.beginPath(); x.ellipse(p[0], p[1], w * 0.76, v * 0.76, 0, 0, TAU); x.fillStyle = '#0b0f0e'; x.fill(); const g = x.createRadialGradient(h[0] - w * 0.2, h[1] - v * 0.25, 0.2, h[0], h[1], Math.max(w, v) * 0.66); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#c6d1cc'); g.addColorStop(1, '#4b5652'); x.beginPath(); x.ellipse(h[0], h[1], w * 0.62, v * 0.62, 0, 0, TAU); x.fillStyle = g; x.fill(); }
+    if (i === 1) for (let b = 0; b < BOLTS; b++) { const a = norm(Math.PI - boltAt(b)); if (Math.abs(a) > 1.45) continue; const m = Math.cos(a), k = (k0 + k1) / 2 + 0.4, p = rim(r + 0.4, a, k), h = rim(r + 2.4, a, k), w = 7 * s * p[2], v = 7 * m * p[2]; x.beginPath(); x.ellipse(p[0], p[1], w, v, 0, 0, TAU); x.fillStyle = '#a98349'; x.fill(); x.lineWidth = 0.7; x.strokeStyle = 'rgba(245,218,166,.75)'; x.stroke(); x.beginPath(); x.ellipse(p[0], p[1], w * 0.76, v * 0.76, 0, 0, TAU); x.fillStyle = '#0b0f0e'; x.fill(); const g = x.createRadialGradient(h[0] - w * 0.2, h[1] - v * 0.25, 0.2, h[0], h[1], Math.max(w, v) * 0.66); g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#c6d1cc'); g.addColorStop(1, '#4b5652'); x.beginPath(); x.ellipse(h[0], h[1], w * 0.62, v * 0.62, 0, 0, TAU); x.fillStyle = g; x.fill(); }
   }
   // the front, turned away from the light
   const L = -RD - 2, W = HANG - L; for (let i = 0; i < N; i++) { const p0 = L + (i / N) * W, p1 = p0 + W / N, a = pt(p0, 0), b = pt(p1, 0), q = pt((p0 + p1) / 2, 0)[2]; if (b[0] - a[0] > 0.002) { const more = 0.6, k = (b[0] - a[0]) / (p1 - p0); x.drawImage(d, (p0 - more + E) * R, 0, (W / N + more * 2) * R, d.height, a[0] - more * k, -E * q, b[0] - a[0] + more * 2 * k, E * 2 * q); } }
   x.beginPath(); for (let i = 0; i <= 60; i++) { const p = rim(RD, (i / 60) * TAU, 0); if (i) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); } x.closePath(); x.fillStyle = `rgba(2,8,5,${0.55 * s})`; x.fill();
 }
-// where the doorway stands in the painting of the wall: its middle, and how wide its frame is, as parts of the picture
-const DOORWAY = [0.5, 0.5, 0.667];
 export const createRoundVault = stepScene(roundvault);
-export const roundVaultPictures = { rings: '/vault/rings.webp?v=a9927e6f', latch: '/vault/latch.webp?v=97a8dff8', handle: '/vault/handle.webp?v=44b7d9a0', light: '/vault/light.webp?v=aeb17464', cash: '/vault/cash.webp?v=a7539c0b', trolley: '/vault/trolley.webp?v=1b055abc', inside: '/vault/inside.webp?v=7285145a' };
+export const roundVaultPictures = { wall: '/vault/doorway.webp?v=bd982d9b', door: '/vault/door.webp?v=d11335cf', column: '/vault/column.webp?v=c44c0eb3', arms: '/vault/arms.webp?v=2b9e3a08', rod: '/vault/rod.webp?v=df4b0ffc', rings: '/vault/lock.webp?v=bb91b65a', latch: '/vault/latch.webp?v=97a8dff8', handle: '/vault/handle.webp?v=44b7d9a0', light: '/vault/light.webp?v=aeb17464', trolley: '/vault/trolley.webp?v=1b055abc' };

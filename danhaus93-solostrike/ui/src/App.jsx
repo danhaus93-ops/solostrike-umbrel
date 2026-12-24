@@ -5745,8 +5745,11 @@ async function publishRosterFlagToApi(code) {
 }
 
 // Hunt card animation style (mirrors Pulse pattern)
+// 3.9.40: LoneStrike Cash has the two that are made of something else in each of its looks, the
+// pickaxe first. Gavin: "For the Hunt card. Should remove the other animations [...] I mean for the
+// BCH app", and then: "Lets keep the lightining strike and pick axe."
 const LS_HUNT_ANIM = 'ss_hunt_anim_v1';   // 'noncefield' | 'lightning' | 'pickaxe' | 'ticker'
-const HUNT_ANIM_OPTIONS = [
+const HUNT_ANIM_OPTIONS = IS_CASH ? [{ id: 'pickaxe', label: 'Pickaxe Strike' }, { id: 'lightning', label: 'The Strike' }] : [
   { id: 'noncefield', label: 'Nonce Field' },
   // v1.11.x: 'sonar' was removed — weakest mining metaphor (echo detection
   // doesn't match compute-grinding) and visually redundant with Nonce Field's
@@ -5764,7 +5767,7 @@ const HUNT_ANIM_OPTIONS = [
 // and it tells new users immediately "this is mining" — vs noncefield's
 // abstract grid which requires explanation. Existing users keep their
 // chosen animation; only first-install users hit this default.
-const HUNT_ANIM_DEFAULT = 'ticker';
+const HUNT_ANIM_DEFAULT = IS_CASH ? 'pickaxe' : 'ticker';
 function loadHuntAnim() {
   try {
     const v = localStorage.getItem(LS_HUNT_ANIM);

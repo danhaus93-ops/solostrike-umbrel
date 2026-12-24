@@ -270,7 +270,17 @@ def main():
                     check('  no block peeps in at the edge of its row', peep == 0, peep)
 
             print(f'--- {look}: the Hunt in Performance Mode', flush=True)
-            for anim in ('pickaxe', 'lightning', 'noncefield', 'ticker'):
+            # LoneStrike Cash has these two; whoever had picked one of the others sees the pickaxe
+            for anim in ('noncefield', 'ticker'):
+                app.ctx.close()
+                app = App(look, hunt=anim, census=census)
+                check(f'{anim} saved: the pickaxe', app.card('[data-hunt-view]').locator('[data-hunt-view]').get_attribute('data-hunt-view') == 'pickaxe')
+            app.page.locator('header').get_by_text('⚙').first.click()
+            app.page.locator('button', has_text=re.compile(r'^\s*hunt\s*$', re.I)).first.click()
+            app.page.wait_for_timeout(300)
+            styles = [t for t in (b.strip().lower() for b in app.page.locator('.ls-pop button').all_inner_texts()) if t in ('pickaxe strike', 'the strike', 'nonce field', 'hash ticker')]
+            check('  two to choose from in the settings, the pickaxe first', styles == ['pickaxe strike', 'the strike'], styles)
+            for anim in ('pickaxe', 'lightning'):
                 app.ctx.close()
                 app = App(look, still=True, hunt=anim, census=census)
                 view = app.card('[data-hunt-view]').locator('[data-hunt-view]')
