@@ -1,10 +1,11 @@
-// Strike Gold's own strings (3.9.32: LoneStrike's card for a hashrate rental), in the
-// dashboard's other languages; English is the key itself. What it shares with
-// LoneStrike Cash's Crack the Vault is in i18n-cash.js, which makeTT reads after this
-// one: "each 10× harder" is about layers here, and about locks there.
+// Strike Gold's own strings (3.9.32: LoneStrike's card for a hashrate rental; in Steampunk
+// it is the Iron Mole), in the dashboard's other languages; English is the key itself.
+// What it shares with LoneStrike Cash's Crack the Vault is in i18n-cash.js, which makeTT
+// reads after this one: "each 10× harder" is about layers here, and about locks there.
 export const MINE_DICT = {
  "es": {
   "Strike Gold": "Encuentra oro",
+  "The Iron Mole": "El topo de hierro",
   "Layers down": "Capas",
   "each 10× harder": "cada una 10× más",
   "Gold strikes": "Hallazgos",
@@ -18,6 +19,7 @@ export const MINE_DICT = {
  },
  "zh": {
   "Strike Gold": "挖到金矿",
+  "The Iron Mole": "铁鼹鼠",
   "Layers down": "已钻地层",
   "each 10× harder": "每层难 10 倍",
   "Gold strikes": "挖到金子",
@@ -31,6 +33,7 @@ export const MINE_DICT = {
  },
  "hi": {
   "Strike Gold": "सोना निकालो",
+  "The Iron Mole": "लोहे का छछूंदर",
   "Layers down": "पार परतें",
   "Gold strikes": "सोना मिला",
   "Down there": "नीचे है",
@@ -43,6 +46,7 @@ export const MINE_DICT = {
  },
  "ar": {
   "Strike Gold": "اعثر على الذهب",
+  "The Iron Mole": "الخلد الحديدي",
   "Layers down": "الطبقات",
   "each 10× harder": "كل طبقة أصعب 10×",
   "Gold strikes": "مرات الذهب",
@@ -56,6 +60,7 @@ export const MINE_DICT = {
  },
  "pt": {
   "Strike Gold": "Encontre ouro",
+  "The Iron Mole": "A toupeira de ferro",
   "Layers down": "Camadas",
   "Gold strikes": "Achados",
   "Down there": "Lá embaixo",
@@ -68,6 +73,7 @@ export const MINE_DICT = {
  },
  "fr": {
   "Strike Gold": "Trouvez l'or",
+  "The Iron Mole": "La taupe de fer",
   "Layers down": "Couches",
   "each 10× harder": "chacune 10× plus dure",
   "Gold strikes": "Filons",
@@ -81,6 +87,7 @@ export const MINE_DICT = {
  },
  "de": {
   "Strike Gold": "Stoß auf Gold",
+  "The Iron Mole": "Eisenmaulwurf",
   "Layers down": "Schichten",
   "Gold strikes": "Goldfunde",
   "Down there": "Da unten",
@@ -93,6 +100,7 @@ export const MINE_DICT = {
  },
  "ja": {
   "Strike Gold": "金脈を掘り当てろ",
+  "The Iron Mole": "鉄のモグラ",
   "Layers down": "掘った層",
   "each 10× harder": "1層ごとに10倍",
   "Gold strikes": "金の発見",
@@ -106,6 +114,7 @@ export const MINE_DICT = {
  },
  "ru": {
   "Strike Gold": "Найди золото",
+  "The Iron Mole": "Железный крот",
   "Layers down": "Слои",
   "Gold strikes": "Находки",
   "Down there": "Там внизу",
@@ -118,6 +127,7 @@ export const MINE_DICT = {
  },
  "it": {
   "Strike Gold": "Trova l'oro",
+  "The Iron Mole": "La talpa di ferro",
   "Layers down": "Strati",
   "each 10× harder": "ognuno 10× più duro",
   "Gold strikes": "Filoni",
@@ -131,6 +141,7 @@ export const MINE_DICT = {
  },
  "ko": {
   "Strike Gold": "금맥을 찾아라",
+  "The Iron Mole": "강철 두더지",
   "Layers down": "뚫은 층",
   "each 10× harder": "한 층마다 10배",
   "Gold strikes": "금 발견",
@@ -144,6 +155,7 @@ export const MINE_DICT = {
  },
  "id": {
   "Strike Gold": "Temukan emas",
+  "The Iron Mole": "Tikus mondok besi",
   "Layers down": "Lapisan",
   "each 10× harder": "makin sulit 10×",
   "Gold strikes": "Emas ditemukan",
@@ -157,6 +169,7 @@ export const MINE_DICT = {
  },
  "vi": {
   "Strike Gold": "Đào trúng vàng",
+  "The Iron Mole": "Chuột chũi sắt",
   "Layers down": "Lớp đã khoan",
   "each 10× harder": "mỗi lớp khó 10×",
   "Gold strikes": "Lần trúng vàng",
@@ -170,6 +183,7 @@ export const MINE_DICT = {
  },
  "tr": {
   "Strike Gold": "Altını bul",
+  "The Iron Mole": "Demir köstebek",
   "Layers down": "Katman",
   "Gold strikes": "Altın bulundu",
   "Down there": "Aşağıda",
@@ -182,6 +196,7 @@ export const MINE_DICT = {
  },
  "th": {
   "Strike Gold": "ขุดหาทอง",
+  "The Iron Mole": "ตัวตุ่นเหล็ก",
   "Layers down": "ชั้นที่เจาะ",
   "Gold strikes": "เจอทอง",
   "Down there": "ข้างล่างนั้น",
@@ -194,6 +209,7 @@ export const MINE_DICT = {
  },
  "pl": {
   "Strike Gold": "Znajdź złoto",
+  "The Iron Mole": "Żelazny kret",
   "Layers down": "Warstwy",
   "each 10× harder": "każda 10× twardsza",
   "Gold strikes": "Trafienia",
@@ -207,6 +223,7 @@ export const MINE_DICT = {
  },
  "nl": {
   "Strike Gold": "Vind het goud",
+  "The Iron Mole": "De ijzeren mol",
   "Layers down": "Lagen",
   "each 10× harder": "elke 10× zwaarder",
   "Gold strikes": "Goud gevonden",
@@ -220,6 +237,7 @@ export const MINE_DICT = {
  },
  "uk": {
   "Strike Gold": "Знайди золото",
+  "The Iron Mole": "Залізний кріт",
   "Layers down": "Шари",
   "Gold strikes": "Знахідки",
   "Down there": "Там унизу",

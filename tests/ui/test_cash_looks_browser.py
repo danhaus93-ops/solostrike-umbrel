@@ -279,7 +279,10 @@ def main():
                 check(f'{anim}: a picture is there', a.std() > (4 if anim == 'pickaxe' else 14), a.std())
                 check('  and stands', float((np.abs(a - b).max(axis=2) > 12).mean()) < .001, float((np.abs(a - b).max(axis=2) > 12).mean()))
                 check('  with nothing drawn behind it', g1 == g0, g1 - g0)
-                check('  not in Bitcoin\'s orange', float(((a[..., 0] > 200) & (a[..., 1] > 90) & (a[..., 1] < 175) & (a[..., 2] < 80)).mean()) < .004)
+                # its hue is 33 degrees; brass and gold, which High Roller's lightning is made of, are yellower
+                r, g, bl = (a[..., k].astype(float) for k in range(3)); hue = 60 * (g - bl) / np.maximum(r - bl, 1)
+                orange = float(((r > 200) & (r > g) & (g > bl) & (bl < r * .32) & (hue > 26) & (hue < 37)).mean())
+                check('  not in Bitcoin\'s orange', orange < .004, orange)
                 check('  no picture of it is fetched', app.page.locator('[data-hunt-view] img').count() == 0)
                 app.shot('hunt-' + anim)
             app.close()

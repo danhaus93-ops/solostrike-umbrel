@@ -11,6 +11,7 @@
 // finished shaft's until the ground has moved on (rental/useRentalScene.js).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createMine, LAYER_COUNT, STRIKE } from './scene.js';
+import { createMole, isMole, mineTitle } from './mole.js';
 import { mineStats, money, workerOf } from './stats.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
@@ -124,8 +125,17 @@ function place({ mode, W, H, top, bottom, right, root, at }) {
   return { w: W, h: H, box: { ground: W, sy, cy, top: up, rig: W * 0.44, dim: { down: bottom - Math.min(28 * s, h * 0.083) }, words: { x: W / 2, y: sy + (cy - sy) * 0.52, k: Math.min(s, 1.5, Math.max((cy - sy) / 105, 0.62)) } } };
 }
 
+// In Steampunk it is the Iron Mole (mole.js, 3.9.39): the same ground, dug from the top of the card down
+function placeMole(on) {
+  const P = place(on), { mode, H, top, bottom } = on, B = P.box; B.inset = 15;      // px: clear of the riveted frame
+  if (mode === 'wide' || mode === 'strip') B.sy = H * (mode === 'wide' ? 0.075 : 0.05);
+  else { B.sy = top + 3; B.words.y = B.sy + (B.cy - B.sy) * 0.5; if (mode === 'side') { B.words.x = Math.max(B.dim.right, 60) / 2; B.words.k = Math.min(B.words.k, (bottom - top) / 210); } }
+  return P;
+}
+
 // The paintings (their own address when they change: the browser keeps them)
 const loadPaintings = paintings({ rig: '/mine/rig.webp?v=080e0116', heap: '/mine/heap.webp?v=e553ea1c', ground: '/mine/ground.webp?v=9e8e4dc8' });
+const loadMole = paintings({ rock: '/mine/mole-rock.webp', mole: '/mine/mole-engine.webp', screw: '/mine/mole-screw.webp', frame: '/mine/mole-frame.webp', lamp: '/mine/mole-lamp.webp', pail: '/mine/mole-pail.webp', chunks: '/mine/mole-chunks.webp' });
 
 export default function MineCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, xmas = false, tt = (x) => x }) {
   const [pick, setPick] = useState(null);
@@ -137,10 +147,10 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
   const net = Number(network && network.difficulty) || 0;
   const reward = Number(blockReward && blockReward.totalBtc) || 3.125;
   const canvas = useRef(null), slot = useRef(null);
-  const still = useReducedMotion();
+  const still = useReducedMotion(), [iron] = useState(isMole), title = mineTitle();      // the page loads again when the theme is changed
   const text = useMemo(() => { const up = (s) => tt(s).toLocaleUpperCase(); return { deep: up('Shares this deep'), togo: tt('{n}× to go'), strike: up('Gold strike!') }; }, [tt]);
-  const { showing, scene, wake } = useRentalScene({ create: createMine, place, mode: '--mc-mode', canvas, slot, rental, net, reward, unit: 'BTC', hold, calm: calm || still, text,
-    setup: withPaintings(loadPaintings) });
+  const { showing, scene, wake } = useRentalScene({ create: iron ? createMole : createMine, place: iron ? placeMole : place, mode: '--mc-mode', canvas, slot, rental, net, reward, unit: 'BTC', hold, calm: calm || still, text,
+    setup: withPaintings(iron ? loadMole : loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
   useEffect(() => { if (scene.current) { scene.current.setLook({ xmas: !!xmas, snow: SNOW[xmas] ?? 1 }); wake.current(); } }, [xmas]);
@@ -169,10 +179,10 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
   return (
     <div className="mc" data-rental={rental.kind}>
       <style>{CSS}</style>
-      <canvas ref={canvas} className="mc-cv" role="img" aria-label={`${tt('Strike Gold')}: ${tt('Layers down')} ${layers}/${LAYER_COUNT}`} />
+      <canvas ref={canvas} className="mc-cv" role="img" aria-label={`${tt(title)}: ${tt('Layers down')} ${layers}/${LAYER_COUNT}`} />
       <div className="mc-in">
         <div className="mc-head">
-          <div className="mc-title" data-fit>▸ {tt('Strike Gold')}</div>
+          <div className="mc-title" data-fit>▸ {tt(title)}</div>
           <div className="mc-chip" data-fit><i /><span>{(list.length > 1 && SHORT[rental.kind]) || tt(KINDS[rental.kind] || KINDS.rental)} · {rental.proto === 'sv2' ? 'SV2' : 'SV1'}</span>
             {list.length > 1 && <button type="button" aria-label={tt('Next rental')} onClick={() => setPick(list[(at + 1) % list.length].name)}>{at + 1}/{list.length} ›</button>}
           </div>

@@ -143,7 +143,7 @@ const roll = {
     },
   }),
   bead: beads(() => chip(0), (i) => chip(1 + (i % 3)), '255,208,110', 1.28),
-  bolt: (c, a, b, k, seed, w) => light(c, a, b, seed, k, ['255,160,40', '255,222,140', '255,250,230'], w), spark: spark('255,196,90', '255,250,230'),
+  bolt: (c, a, b, k, seed, w) => light(c, a, b, seed, k, ['255,198,84', '255,228,152', '255,250,230'], w), spark: spark('255,196,90', '255,250,230'),
 };
 const CHIPS = [['#e0ab45', '#fff4cf'], ['#0f7a50', '#f6ecd0'], ['#b3242c', '#f6ecd0'], ['#171c1a', '#e8c47a']];
 const chip = (k) => once(`chip${k}`, () => { const cv = canvasOf(64), c = cv.getContext('2d'), [a, b] = CHIPS[k]; c.fillStyle = a; c.beginPath(); c.arc(32, 32, 30, 0, TAU); c.fill(); c.strokeStyle = b; c.lineWidth = 10; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(32, 32, 25, (i * TAU) / 6, (i * TAU) / 6 + 0.42); c.stroke(); } c.fillStyle = b; c.beginPath(); c.arc(32, 32, 14, 0, TAU); c.fill(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2; c.beginPath(); c.arc(32, 32, 30, 0, TAU); c.stroke(); return cv; });

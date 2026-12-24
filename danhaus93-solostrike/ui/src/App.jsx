@@ -76,6 +76,7 @@ import VaultCard from './components/vault/VaultCard.jsx';
 import { rentalTitle } from './components/looks/rental/index.js';
 import VaultPreview from './components/vault/preview.jsx';
 import MineCard from './components/mine/MineCard.jsx';
+import { mineTitle } from './components/mine/mole.js';
 import MinePreview from './components/mine/preview.jsx';
 import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
@@ -7003,7 +7004,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         <div style={{...helperStyle, fontSize:'0.5rem', marginTop:5}}>
           <span style={{color:'var(--cyan)'}}>{tt('Renting hashrate?')}</span> {IS_CASH
             ? tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.').replace(tt('Crack the Vault'), tt(rentalTitle()))
-            : tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Gold card opens while it mines.')}
+            : tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Gold card opens while it mines.').replace(tt('Strike Gold'), tt(mineTitle()))}
         </div>
       </div>
 
@@ -8902,7 +8903,7 @@ function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, 
               letterSpacing: '0.14em', textTransform: 'uppercase',
               cursor: 'pointer',
             }}
-          >▸ {tt('Preview')}: {IS_CASH ? tt(rentalTitle()) : tt('Strike Gold')}</button>
+          >▸ {tt('Preview')}: {tt(IS_CASH ? rentalTitle() : mineTitle())}</button>
           <div style={{
             fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',
             marginTop: 6, lineHeight: 1.5,
