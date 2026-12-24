@@ -56,7 +56,7 @@ CARDS = {
              'low': (8.8e8, 1.1e8), 'low_at': 1, 'far': 1.92e12, 'far_at': 5, 'far_says': '1.92T', 'modes': {'phone': 'tall', 'tablet': 'side'}, 'preview': (3, 5)},
 }
 # LoneStrike Cash's looks have a scene and a name of their own in the vault's place (components/looks/rental/)
-OWN = {'steampunk': 'Eye of the Storm', 'greenback': 'Print the Note', 'vault': 'Crack the Vault', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
+OWN = {'steampunk': 'Eye of the Storm', 'greenback': 'Tip the Scales', 'vault': 'Crack the Vault', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
 C = ADDR = NET = None                       # the one this run is about: main() picks it
 LANGS = ['en', 'es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk']
 failures = []
@@ -153,7 +153,7 @@ def main():
     if args.look:
         C['title'] = OWN[args.look] if args.card == 'vault' else 'The Iron Mole'
     ADDR, NET, X, mine = C['addr'], C['net'], C['x'], args.card == 'mine'
-    alive = args.look == 'steampunk' and not mine         # its storm turns all the time
+    alive = args.look in ('steampunk', 'greenback') and not mine      # its storm turns all the time; the scales sway, and what is too weak to be a share clinks off
     least = 5 if args.look else 12           # points of light that make a picture; in a look's frame there is less room for one, and more bare ground beside it
     MEASURE, DRAWN, NUMBERS, PICTURE = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)) for q in (MEASURE, DRAWN, NUMBERS, PICTURE))
     of = lambda n: f"{n} of {C['steps']}"
@@ -353,7 +353,7 @@ def main():
             if mine:
                 check('while shares come in, the drill turns', page.evaluate(PICTURE) != still)
             else:
-                check('between shares nothing on the vault moves' if not alive else 'the storm turns between shares too', (page.evaluate(PICTURE) == still) != alive)
+                check('between shares nothing on the vault moves' if not alive else 'it moves between shares too', (page.evaluate(PICTURE) == still) != alive)
             check(f"its best share so far: {of(C['low_at'])}", a['steps'] == of(C['low_at']), a['steps'])
             page.push(state([rental(since, top=(C['far'], *C['low']), extra=(2.2e7, C['far']))]))
             moved = False

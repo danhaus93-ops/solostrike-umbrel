@@ -89,6 +89,20 @@ export const NEWS = [
       'Steampunk is yours to pick: until you do, the green you know stays as it is.',
     ],
   },
+  // 3.9.40 (LoneStrike Cash Dev 1.5.25): the four looks only LoneStrike Cash has
+  {
+    id: 'four-looks-bch-2026-12',
+    v: '3.9.40', on: '2026-12-24',
+    coin: 'bch',
+    tag: 'New',
+    title: 'Four new looks',
+    picture: { src: '/news/four-looks.webp?v=cac49156', alt: 'Greenback, The Vault, High Roller and Jade Temple' },
+    lines: [
+      'Settings → Themes has four looks that only LoneStrike Cash has: Greenback, an engraved banknote; The Vault, in steel and brass; High Roller, a casino in the twenties; and Jade Temple, deep in the jungle.',
+      'Each has its own counter and gauges, its own lightning and Pulse, a scene of its own for a block you find, and its own card while you rent hashrate.',
+      'They are yours to pick: until you do, the green you know stays as it is.',
+    ],
+  },
   // 3.9.28: Pulse past 10 PH/s (network-stats.js, censusHashrate). For every
   // install, both apps, both stores.
   {

@@ -1,5 +1,5 @@
-// The rental card's own scene in each of LoneStrike Cash's looks (3.9.40): Print
-// the Note, The Vault's own Crack the Vault, Royal Flush, Break the Seals, and Steampunk's
+// The rental card's own scene in each of LoneStrike Cash's looks (3.9.40): Tip
+// the Scales, The Vault's own Crack the Vault, Royal Flush, Break the Seals, and Steampunk's
 // Eye of the Storm. They stand in for the green vault, so what a share and a block do there has to be the same here. The
 // card itself, in a browser, is test_rental_card_browser.py's (--look).
 //
@@ -27,11 +27,11 @@ const root = { theme: '', getAttribute: () => root.theme, dataset: {} };
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }), documentElement: root };
 
 const SRC = '../../danhaus93-solostrike/ui/src/', L = `${SRC}components/looks/rental/`;
-const { createPrint } = await import(`${L}print.js`), { createRoundVault } = await import(`${L}roundvault.js`), { createFlush } = await import(`${L}flush.js`), { createSeals } = await import(`${L}seals.js`), { createStorm } = await import(`${L}storm.js`);
+const { createScales, aim } = await import(`${L}scales.js`), { createRoundVault } = await import(`${L}roundvault.js`), { createFlush } = await import(`${L}flush.js`), { createSeals } = await import(`${L}seals.js`), { createStorm } = await import(`${L}storm.js`);
 const { CRACK } = await import(`${SRC}components/vault/scene.js`);
 const { CASH_DICT } = await import(`${SRC}i18n-cash.js`);
-const NET = 559.11e9, SCENES = { 'Print the Note': createPrint, 'The Vault\'s Crack the Vault': createRoundVault, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Eye of the Storm': createStorm };
-const ALIVE = ['Eye of the Storm'];      // the storm turns all the time; the others rest when nothing happens
+const NET = 559.11e9, SCENES = { 'Tip the Scales': createScales, 'The Vault\'s Crack the Vault': createRoundVault, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Eye of the Storm': createStorm };
+const ALIVE = ['Eye of the Storm', 'Tip the Scales'];      // the storm turns all the time, and the scales hang in the air; the others rest when nothing happens
 
 const scene = (create, o = {}) => {
   const V = create({ text: { open: 'OPEN', block: 'BLOCK', vault: 'ROUND', fresh: 'NEW', sum: '3.13' }, ...o }); let t = 50; bad.length = 0;
@@ -96,7 +96,7 @@ test('each look has its own card, and the vault stays the green look\'s', async 
   const looks = fs.readFileSync(new URL(`${SRC}components/looks/look.js`, import.meta.url), 'utf8');
   assert.match(looks, /data-theme/);
   const titles = {};
-  for (const [theme, title] of [['cash-note', 'Print the Note'], ['cash-vault', 'Crack the Vault'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Eye of the Storm'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
+  for (const [theme, title] of [['cash-note', 'Tip the Scales'], ['cash-vault', 'Crack the Vault'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Eye of the Storm'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
     root.theme = root.dataset.theme = theme; titles[theme] = title;
     assert.equal(rentalTitle(), title, theme);
     const own = rentalLook(); assert.equal(own ? own.words.title : VAULT_WORDS.title, title, theme);
@@ -114,4 +114,22 @@ test('the hint on how to rent can name each look\'s card, in every language: the
   const hint = 'Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.';
   for (const [lang, dict] of Object.entries(CASH_DICT)) assert.ok(dict[hint] && dict[hint].includes(dict['Crack the Vault']), lang);
   for (const f of ['App.jsx', 'components/OnboardingWizard.jsx']) assert.ok(fs.readFileSync(new URL(SRC + f, import.meta.url), 'utf8').includes(`tt('${hint}').replace(tt('Crack the Vault'), tt(rentalTitle()))`), f);
+});
+
+// Gavin, Dec 24: "what makes the weights fall off??? Need to have the shares flowing in and trying to knock off the
+// weigjts?  The better the share the bigger the weight it moves???"
+test('Tip the Scales: a share goes for the weights it is good for, and rocks the first it is not', () => {
+  const all = [0, 1, 2, 3, 4], what = (f, up = all) => { const a = aim(f, up); return [a.take, a.at]; };
+  assert.deepEqual(what(0.17), [[], 0]); assert.deepEqual(what(0.36), [[0], 1]); assert.deepEqual(what(0.93), [[0, 1, 2, 3], 4]); assert.deepEqual(what(1), [all, undefined]);
+  assert.deepEqual(what(0.17, [3, 4]), [[], 3]); assert.deepEqual(what(0.36, [3, 4]), [[], 3]); assert.deepEqual(what(0.85, [3, 4]), [[3], 4]); assert.deepEqual(what(0.5, [4]), [[], 4]);
+  // the nearer it came the harder it hits, and the better it is the larger the pickaxe
+  assert.ok(aim(0.39, all).part > aim(0.25, all).part); let was = 0; for (const f of [0.05, 0.2, 0.5, 0.8, 0.99, 1]) { const { L } = aim(f, all); assert.ok(L > was, f); was = L; }
+});
+
+test('Tip the Scales: the weight is off when the pickaxe is there, not before', () => {
+  const V = scene(createScales); V.load({ best: 0, cracked: 0 }); V.run(0.2); V.share(6e9, V.now());
+  assert.equal(V.run(0.6).open, 0); assert.equal(V.run(2.4).open, 3);
+  V.share(NET * 0.9, V.now()); assert.equal(V.run(0.6).open, 3); assert.equal(V.run(2.4).open, 4);
+  // nothing flies in Static Mode: they are just off
+  const W = scene(createScales, { calm: true }); W.load({ best: 0, cracked: 0 }); W.run(0.1); W.share(6e9, W.now()); assert.equal(W.run(0.05).open, 3); assert.equal(W.busy(W.now()), false);
 });

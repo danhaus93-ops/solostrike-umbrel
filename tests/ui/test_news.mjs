@@ -26,12 +26,12 @@ test('every item has a unique id, a title and its paragraphs', () => {
 
 test('a community install of each app gets its own app\'s store news, an App Store install only the news for everyone', () => {
   assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
-  assert.deepEqual(ids(pending({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-bch-2026-12', 'four-looks-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
   // 3.9.28: Pulse past 10 PH/s is news for every install
   // 3.9.30: and so is the invite to join Pulse
   assert.deepEqual(ids(pending({ coin: 'btc', store: undefined, seen: [] })), ['steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   // 3.9.31: and Crack the Vault, for every LoneStrike Cash
-  assert.deepEqual(ids(pending({ coin: 'bch', store: 'official', seen: [] })), ['steampunk-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'bch', store: 'official', seen: [] })), ['steampunk-bch-2026-12', 'four-looks-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
 });
 
 // 3.9.40, Gavin: "it seems the news feeds are piled up for anyone new that installs and opens the app!"
@@ -110,7 +110,7 @@ test('3.9.30: the invite to join Pulse, for every install of both apps', () => {
   assert.ok(!/LoneStrike/.test(text), text);
   assert.ok(text.includes('Settings → Pulse') && text.includes('100% yours'));
   // an install that has seen all the old news gets it alone
-  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-btc-2026-12', 'steampunk-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12'];
+  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-btc-2026-12', 'steampunk-bch-2026-12', 'four-looks-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12'];
   for (const coin of ['btc', 'bch']) for (const store of ['community', undefined]) {
     assert.deepEqual(ids(pending({ coin, store, seen: old })), ['pulse-join-2026-12'], coin + ' ' + store);
   }
@@ -175,4 +175,11 @@ test('a picture in the news is a real file, asked for by its own hash, and small
   // every picture in the folder belongs to a news item
   const used = withOne.map((n) => n.picture.src.split('?')[0].split('/').pop()).sort();
   assert.deepEqual(fs.readdirSync(new URL('./public/news', PUB)).sort(), used);
+});
+
+test('3.9.40: the four looks, for every install of LoneStrike Cash and no LoneStrike', () => {
+  const v = NEWS.find((n) => n.id === 'four-looks-bch-2026-12'); assert.ok(v && v.coin === 'bch' && !v.store && v.picture);
+  const text = v.lines.join(' '), themes = fs.readFileSync(new URL('../../danhaus93-solostrike/ui/src/themes.js', import.meta.url), 'utf8');
+  for (const name of ['Greenback', 'The Vault', 'High Roller', 'Jade Temple']) { assert.ok(text.includes(name) && v.picture.alt.includes(name), name); assert.ok(themes.includes(`'${name}'`), `${name} is what Settings calls it`); }
+  assert.ok(text.includes('Settings → Themes')); assert.equal(newsFor({ coin: 'bch', seen: [], first: true, now: new Date(2026, 11, 26) }).items[0].id, v.id);
 });

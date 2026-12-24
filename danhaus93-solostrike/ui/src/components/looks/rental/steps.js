@@ -9,6 +9,7 @@
 //   paint(view, pics, tools)  makes the parts that don't change, once per size
 //   draw(x, S, art)           one frame; S says how things stand (below)
 //   alive   something always moves in it, share or no share
+//   hit     how long a share is on its way, in seconds, when it is seen coming: only then a step is taken
 import { TAU, clamp, mix, EASE, rng, rgba, drawMark, rr, tween, at, go, moving, shortDiff } from '../../rental/draw.js';
 import { CRACK, LOCK_COUNT, lockAt, locksOpened, nearBlock } from '../../vault/scene.js';
 
@@ -26,6 +27,12 @@ export const toolsFor = (v) => {
 export const put = (x, L) => x.drawImage(L.c, L.x0, L.y0, L.w, L.h);
 export const circle = (x, r, cx = 0, cy = 0) => { x.beginPath(); x.arc(cx, cy, r, 0, TAU); };
 export const shine = (x, px, py, r, c, a) => { if (a <= 0) return; x.save(); x.globalCompositeOperation = 'lighter'; const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, rgba(c, a)); g.addColorStop(0.45, rgba(c, a * 0.35)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); x.restore(); };
+// a picture that fills its room: cut off at the card's frame, and gone before the words under it
+export function inFrame(x, v, draw) {
+  const m = 5.5 / v.s; x.save(); x.beginPath(); x.rect(v.l - m, v.y0 - 1, v.r - v.l + m * 2, v.b - v.y0 + 4); x.clip(); draw(); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-out'; const g = x.createLinearGradient(0, v.b - 12, 0, v.b + 1); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(v.x0 - 9, v.b - 12, v.x1 - v.x0 + 18, 30); x.restore();
+}
+// a backdrop, where the numbers stand beside the picture (hug): it thins out towards them
+export function thinOut(x, v) { if (!v.hug) return; const a = v.r - 34, e = v.r + 5 / v.s, f = x.createLinearGradient(a, 0, e, 0); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, '#000'); x.save(); x.globalCompositeOperation = 'destination-out'; x.fillStyle = f; x.fillRect(a, v.y0 - 9, v.x1 - a + 18, v.y1 - v.y0 + 18); x.restore(); }
 // a small plate with a word on it, its middle at px, py
 export function tag(x, word, px, py, { size = 9, font, fill = 'rgba(2,14,9,.82)', line = 'rgba(224,186,116,.75)', ink = '#f3dfb4', pad = 5, least = 0, r = 2.5 } = {}) {
   x.font = `700 ${size}px ${font}`; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = Math.max(least, x.measureText(word).width + pad * 2), h = size * 1.42;
@@ -50,7 +57,7 @@ export const stepScene = (look) => function createSteps(options = {}) {
     const b = { l: 0, t: 0, r: w, b: h, labels: true, hug: false, ...(box || {}) }, [W0, H0] = look.size, W = b.r - b.l, H = b.b - b.t, s = Math.max(0.15, Math.min(W / W0, H / H0));
     const cx = b.hug && b.labels === false ? b.l + (W0 * s) / 2 + Math.max(0, W - W0 * s) * 0.3 : (b.l + b.r) / 2, cy = (b.t + b.b) / 2;
     if (view && art && view.w === w && view.h === h && view.dpr === dpr && Math.abs(view.s - s) < 0.001 && Math.abs(view.cx - cx) < 0.5 && Math.abs(view.cy - cy) < 0.5) return;
-    view = { w, h, dpr, s, cx, cy, labels: b.labels !== false && s > 0.52, x0: -cx / s, y0: -cy / s, x1: (w - cx) / s, y1: (h - cy) / s, l: (b.l - cx) / s, r: (b.r - cx) / s, t: (b.t - cy) / s, b: (b.b - cy) / s }; paint(); dirty = true;
+    view = { w, h, dpr, s, cx, cy, hug: !!b.hug, labels: b.labels !== false && s > 0.52, x0: -cx / s, y0: -cy / s, x1: (w - cx) / s, y1: (h - cy) / s, l: (b.l - cx) / s, r: (b.r - cx) / s, t: (b.t - cy) / s, b: (b.b - cy) / s }; paint(); dirty = true;
   }
   function setNet(d) { if (!(d > 0) || d === net) return; const first = !net; net = d; dirty = true; if (first && best) settle(); }
   function settle() { const n = locksOpened(best, net); fill.a = fill.b = nearBlock(best, net); fill.t0 = -1e9; locks.forEach((l, j) => { l.a = l.b = j < n && j < LAST ? 1 : 0; l.t0 = -1e9; }); dirty = true; }
@@ -60,14 +67,14 @@ export const stepScene = (look) => function createSteps(options = {}) {
   function share(sd, t) {
     if (!(sd > 0)) return; if (crack) { waiting = Math.max(waiting, sd); return; }
     const isBest = sd > best; if (isBest) best = sd; dirty = true; count++; if (calm) { if (isBest) settle(); return; }
-    const f = Math.max(nearBlock(sd, net), 0.05); go(spin, spin.b + 0.35 + f * 1.5, t, 0.42, EASE.back); runs.push({ t0: t, f, best: isBest && f > 0.12, seed: count }); if (runs.length > 8) runs.shift(); if (isBest) earn(t, 0.14 + 0.36 * f);
+    const f = Math.max(nearBlock(sd, net), 0.05); go(spin, spin.b + 0.35 + f * 1.5, t, 0.42, EASE.back); runs.push({ t0: t, f, sd, best: isBest && f > 0.12, seed: count }); if (runs.length > (look.keep || 8)) runs.shift(); if (isBest) earn(t, look.hit || 0.14 + 0.36 * f);
   }
   function block(t, amount) {
     if (crack) { queue.push(amount); return; } dirty = true; crack = { t0: t, amount: amount || '' }; noteT0 = -1e9; const T = (s) => t + s;
     if (calm) { steps = [[t, () => { locks.forEach((l) => go(l, 1, t, 0.001, EASE.io)); fill.a = fill.b = 1; }], [T(8), () => { won++; pile.a = pile.b = won; best = waiting; waiting = 0; crack = null; settle(); next(T(8)); }]]; return; }
     runs.push({ t0: t, f: 1, best: true, seed: ++count }); go(fill, 1, t, 0.5, EASE.out); go(spin, spin.b + 3, t, 1.2, EASE.io);
     steps = [
-      [T(CRACK.unlock), () => { locks.forEach((l, j) => { if (l.b < 1) go(l, 1, T(CRACK.unlock) - (j === LAST ? 0.12 : 0.3 - 0.05 * j), look.turn || 0.5, EASE.io, T(CRACK.unlock) - 0.3); }); flash = T(CRACK.unlock + 0.12); shakes.push(T(CRACK.unlock + 0.12)); }],
+      [T(CRACK.unlock), () => { let k = 0; locks.forEach((l, j) => { if (l.b < 1) go(l, 1, look.hit ? T(look.hit + 0.09 * k++) : T(CRACK.unlock) - (j === LAST ? 0.12 : 0.3 - 0.05 * j), look.turn || 0.5, EASE.io, T(CRACK.unlock) - 0.3); }); const w = (look.hit || CRACK.unlock) + 0.12; flash = look.hit ? -1e9 : T(w); shakes.push(T(w)); }],
       [T(CRACK.closed - 0.1), () => { won++; go(pile, won, T(CRACK.closed - 0.1), 0.6, EASE.drop); }],
       [T(CRACK.closed), () => { const c = T(CRACK.closed); best = 0; noteT0 = c; go(fill, 0, c, 0.9, EASE.io); locks.forEach((l, j) => go(l, 0, c + 0.05 + 0.08 * (LAST - j), 0.4, EASE.io, c)); go(spin, spin.b + 4, c, 1.6, EASE.io, c); }],
       [T(CRACK.end), () => { crack = null; best = waiting; waiting = 0; if (best) earn(T(CRACK.end)); next(T(CRACK.end)); }],
