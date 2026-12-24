@@ -151,7 +151,7 @@ def main():
     global C, ADDR, NET, MEASURE, DRAWN, NUMBERS, PICTURE
     C = dict(CARDS[args.card])
     if args.look:
-        C['title'] = OWN[args.look] if args.card == 'vault' else C['title']
+        C['title'] = OWN[args.look] if args.card == 'vault' else 'The Iron Mole'
     ADDR, NET, X, mine = C['addr'], C['net'], C['x'], args.card == 'mine'
     alive = args.look == 'steampunk' and not mine         # its storm turns all the time
     least = 5 if args.look else 12           # points of light that make a picture; in a look's frame there is less room for one, and more bare ground beside it
