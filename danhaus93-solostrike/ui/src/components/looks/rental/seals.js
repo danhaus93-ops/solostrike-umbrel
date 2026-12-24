@@ -44,7 +44,7 @@ const seals = {
       for (let j = 0; j < LOCK_COUNT; j++) { const [a, b] = spot(j); for (const [r, c] of [[SEAL + 5, '#4a3414'], [SEAL + 4, '#d9b062'], [SEAL + 2, '#07120c']]) { circle(x, r, a, b); x.fillStyle = c; x.fill(); } const [c1, d1] = spot(j, FLOW), [c0, d0] = spot(j, AT + SEAL); x.beginPath(); x.moveTo(c0, d0); x.lineTo(c1, d1); x.strokeStyle = '#d9b062'; x.lineWidth = 7; x.stroke(); x.strokeStyle = '#07120c'; x.lineWidth = 4.6; x.stroke(); }
       circle(x, 27); x.fillStyle = '#4a3414'; x.fill(); circle(x, 26); x.fillStyle = '#d9b062'; x.fill(); circle(x, 23.6); x.save(); x.clip(); x.fillStyle = '#123c29'; x.fillRect(-24, -24, 48, 48); if (P.plaque) x.drawImage(P.plaque, -30, -30, 60, 60); const g = x.createRadialGradient(-6, -8, 2, 0, 0, 24); g.addColorStop(0, 'rgba(210,255,226,.35)'); g.addColorStop(1, 'rgba(2,18,10,.75)'); x.fillStyle = g; x.fillRect(-24, -24, 48, 48); x.restore();
     });
-    const one = (j, on) => T.disc(SEAL + 1, (x) => { circle(x, SEAL); x.save(); x.clip(); const im = (P.seals || [])[j]; if (im) x.drawImage(im, -SEAL, -SEAL, SEAL * 2, SEAL * 2); else plainSeal(x, j, P); if (!on) { x.fillStyle = 'rgba(6,16,11,.46)'; x.fillRect(-SEAL, -SEAL, SEAL * 2, SEAL * 2); } x.restore(); }, 1.25);
+    const one = (j, on) => T.disc(SEAL + 1, (x) => { circle(x, SEAL); x.save(); x.clip(); const im = P[`seal${j + 1}`]; if (im) x.drawImage(im, -SEAL, -SEAL, SEAL * 2, SEAL * 2); else plainSeal(x, j, P); if (!on) { x.fillStyle = 'rgba(6,16,11,.46)'; x.fillRect(-SEAL, -SEAL, SEAL * 2, SEAL * 2); } x.restore(); }, 1.25);
     const mark = T.disc(26, (x) => { x.scale(27, 27); x.fillStyle = '#e9ffe9'; drawMark(x); }), markDim = T.disc(26, (x) => { x.scale(27, 27); x.fillStyle = '#e3bd74'; drawMark(x); });
     return { frame, shade, inside, door, on: [0, 1, 2, 3, 4].map((j) => one(j, true)), off: [0, 1, 2, 3, 4].map((j) => one(j, false)), mark, markDim, bowl: P.bowl || null, flame: P.flame || null, idol: P.jaguar || null, R };
   },
@@ -81,4 +81,4 @@ const seals = {
   },
 };
 export const createSeals = stepScene(seals);
-export const sealPictures = { treasure: '/jade/treasure.webp', door: '/jade/door.webp', bowl: '/jade/bowl.webp', flame: '/jade/flame.webp', jaguar: '/jade/jaguar.webp', plaque: '/jade/plaque.webp' };
+export const sealPictures = { treasure: '/jade/treasure.webp?v=c8a0f675', door: '/jade/door.webp?v=f7801874', bowl: '/jade/bowl.webp?v=3864884f', flame: '/jade/flame.webp?v=10d1a283', jaguar: '/jade/jaguar.webp?v=24dd55e8', plaque: '/jade/plaque.webp?v=6ee14640' };

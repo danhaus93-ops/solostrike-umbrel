@@ -55,6 +55,8 @@ CARDS = {
              'net': 134.68e12, 'price': 46700.0, 'pays': 3.1584, 'top': (48.7e9, 21.3e9, 14.8e9), 'steps': 7, 'best': 'Best share', 'party': '.ls-bfm', 'fall': (8.3, 13),
              'low': (8.8e8, 1.1e8), 'low_at': 1, 'far': 1.92e12, 'far_at': 5, 'far_says': '1.92T', 'modes': {'phone': 'tall', 'tablet': 'side'}, 'preview': (3, 5)},
 }
+# LoneStrike Cash's looks have a scene and a name of their own in the vault's place (components/looks/rental/)
+OWN = {'greenback': 'Print the Note', 'vault': 'Crack the Safe', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
 C = ADDR = NET = None                       # the one this run is about: main() picks it
 LANGS = ['en', 'es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk']
 failures = []
@@ -144,12 +146,14 @@ def main():
     ap.add_argument('--only', default='', help='run only the parts with one of these in their name (a|b)')
     ap.add_argument('--shots', default='', help='a folder for pictures of what it saw')
     ap.add_argument('--card', choices=sorted(CARDS), required=True)
-    ap.add_argument('--look', default='', help="one of LoneStrike Cash's looks (greenback, vault, roll, jade): the card in its frame")
+    ap.add_argument('--look', default='', help="one of LoneStrike Cash's looks (greenback, vault, roll, jade): its own scene, in its frame")
     args = ap.parse_args()
     global C, ADDR, NET, MEASURE, DRAWN, NUMBERS, PICTURE
-    C = CARDS[args.card]
+    C = dict(CARDS[args.card])
+    if args.look:
+        C['title'] = OWN[args.look]
     ADDR, NET, X, mine = C['addr'], C['net'], C['x'], args.card == 'mine'
-    least = 5 if args.look else 12           # points of light that make a picture; in a look's frame there is less room for the vault, and more bare wall beside it
+    least = 5 if args.look else 12           # points of light that make a picture; in a look's frame there is less room for one, and more bare ground beside it
     MEASURE, DRAWN, NUMBERS, PICTURE = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)) for q in (MEASURE, DRAWN, NUMBERS, PICTURE))
     of = lambda n: f"{n} of {C['steps']}"
 

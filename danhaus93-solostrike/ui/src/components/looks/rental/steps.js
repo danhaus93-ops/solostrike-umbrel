@@ -88,8 +88,8 @@ export const stepScene = (look) => function createSteps(options = {}) {
     const open = still ? 1 : blk > CRACK.shut ? 1 - EASE.io((blk - CRACK.shut) / (CRACK.closed - CRACK.shut)) : blk > CRACK.open ? EASE.io((blk - CRACK.open) / 1.5) : 0;
     let shake = 0; for (const s of shakes) { const d = t - s; if (d > 0) shake += Math.sin(d * 70) * 2.4 * Math.exp(-d * 9); }
     const k = view.dpr * view.s; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, Math.ceil(view.w * view.dpr), Math.ceil(view.h * view.dpr)); x.setTransform(k, 0, 0, k, view.cx * view.dpr, view.cy * view.dpr); x.imageSmoothingQuality = 'high';
-    // how things stand: which round this is, how near the best try came (0 to 1), each step taken (0 to 1) and how far along the next is, the shares coming in, a block's own time and how far it is open
-    const S = { t, calm, px: 1 / view.s, view, net, best, won, pile: at(pile, t), f, step: (j) => clamp(at(locks[j], t), 0, 1), part: (j) => clamp(f * LOCK_COUNT - j, 0, 1), diff: (j) => (net > 0 ? shortDiff(lockAt(j, net)) : ''), runs: runs.map((r) => ({ ...r, age: t - r.t0 })), spin: at(spin, t), blk, open, fresh: t - noteT0, text, still };
+    // how things stand: which round this is, how near the best try came (0 to 1), each step taken (0 to 1) and how far along the next is, the shares coming in, a block's own time and how far it is open; t: the time, for what goes on by itself (it stands still where nothing should move)
+    const S = { t: calm ? 0 : t, calm, px: 1 / view.s, view, net, best, won, pile: at(pile, t), f, step: (j) => clamp(at(locks[j], t), 0, 1), part: (j) => clamp(f * LOCK_COUNT - j, 0, 1), diff: (j) => (net > 0 ? shortDiff(lockAt(j, net)) : ''), runs: runs.map((r) => ({ ...r, age: t - r.t0 })), spin: at(spin, t), blk, open, fresh: t - noteT0, text, still };
     x.save(); x.translate(shake, shake * 0.4); look.draw(x, S, art);
     if (blk > 1.2 && !calm) {
       const fade = blk > CRACK.shut - 0.6 ? 1 - EASE.io(blk - CRACK.shut + 0.6) : 1, [ox, oy] = look.from || [0, 0];

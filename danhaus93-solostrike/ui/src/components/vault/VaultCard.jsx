@@ -103,11 +103,11 @@ const CSS = `
 // card: 24px on a wide screen, 30 below the vault on a phone (the masks above)
 // A look with a frame of its own (styles/looks.css) says how wide it is: the scene keeps inside it, and has no wall to go on behind it
 function place({ mode, W, H, top, bottom, right, root }) {
-  const f = parseFloat(getComputedStyle(root).getPropertyValue('--f')) || 0;
+  const css = getComputedStyle(root), f = parseFloat(css.getPropertyValue('--f')) || 0, gap = parseFloat(css.getPropertyValue('--head-gap')) || 0;   // the head can be a plate, to keep clear of
   if (mode === 'wide') { const w = Math.round(right + 14); return { w, h: H, box: { l: 6 + f, t: Math.max(H * 0.026, f + 3), r: w - 26, b: Math.min(H * 0.966, H - f - 3), top: 22, hug: true } }; }
   if (mode === 'strip') { const w = Math.round(right + 12); return { w, h: H, box: { l: 4 + f, t: 3 + f, r: w - 24, b: H - 5 - f, top: 14, labels: false, hug: true } }; }
-  if (mode === 'short') return { w: W, h: Math.round(bottom + 14), box: { l: 4 + f, t: top, r: right + 4, b: bottom - 2, top: 17, labels: false, hug: true } };
-  return { w: W, h: Math.round(bottom + 30), box: { l: 4 + f, t: top - 4, r: W - 4 - f, b: bottom - (f ? 2 : 6), top: 22 } };
+  if (mode === 'short') return { w: W, h: Math.round(bottom + 14), box: { l: 4 + f, t: top + gap, r: right + 4, b: bottom - 2, top: 17, labels: false, hug: true } };
+  return { w: W, h: Math.round(bottom + 30), box: { l: 4 + f, t: top - 4 + gap * 2, r: W - 4 - f, b: bottom - (f ? 2 : 6), top: 22 } };
 }
 
 // The paintings (their own address when they change: the browser keeps them)
@@ -125,7 +125,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   const canvas = useRef(null), slot = useRef(null);
   const still = useReducedMotion();
   const up = (s) => tt(s).toLocaleUpperCase();
-  const own = rentalLook(), say = own ? own.words : VAULT_WORDS, sum = reward.toFixed(2);
+  const own = rentalLook(), say = own ? own.words : VAULT_WORDS, sum = reward.toFixed(2);   // the page loads again when the theme is changed
   const text = useMemo(() => ({ open: up(say.open), block: up('Block'), vault: up(say.name), fresh: up(say.fresh), sum }), [tt, sum]);
   const { showing } = useRentalScene({ create: own ? own.create : createVault, place, mode: '--vc-mode', canvas, slot, rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
     setup: withPaintings(own ? own.load : loadPaintings) });

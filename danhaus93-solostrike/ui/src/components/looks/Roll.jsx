@@ -5,6 +5,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { fmtNum } from '../cards/num.js';
 import { calm } from '../steam/calm.js';
 import { Wheel } from './Vault.jsx';
+import { SUIT } from './suits.js';
+export { SUIT };
 export const cut = (s, n) => { const t = [...String(s || '')]; return t.length > n ? `${t.slice(0, n - 1).join('')}…` : t.join(''); };
 
 // how wide a reel and the point's strip are, and how large their figures, for so many reels
@@ -85,8 +87,7 @@ export function RollStrike({ value, frac, label }) {
   );
 }
 
-// the four suits, drawn: as letters a phone would make pictures of them
-export const SUIT = ['M50 88C46 74 38 70 24 70C12 70 4 60 4 49C4 38 13 30 24 31C28 31 31 32 33 34C28 28 27 22 28 16C31 5 41 0 50 0C59 0 69 5 72 16C73 22 72 28 67 34C69 32 72 31 76 31C87 30 96 38 96 49C96 60 88 70 76 70C62 70 54 74 50 88Z M50 60C51 82 56 94 66 100H34C44 94 49 82 50 60Z', 'M50 0C60 20 74 36 90 50C74 64 60 80 50 100C40 80 26 64 10 50C26 36 40 20 50 0Z', 'M50 0C60 22 96 36 96 62C96 76 85 84 74 82C64 81 58 76 55 70C56 84 60 94 68 100H32C40 94 44 84 45 70C42 76 36 81 26 82C15 84 4 76 4 62C4 36 40 22 50 0Z', 'M50 98C40 78 4 62 4 32C4 14 16 4 29 4C39 4 47 10 50 20C53 10 61 4 71 4C84 4 96 14 96 32C96 62 60 78 50 98Z'];
+// a block, as a playing card
 export function RollCard({ b, w, first }) {
   const s = SUIT[b.height % 4], ink = b.height % 2 ? '#a81f2b' : '#0c5a3a';
   const Corner = ({ t }) => <g transform={t}><path d={s} transform="translate(8 9) scale(.13)" fill={ink}/></g>;

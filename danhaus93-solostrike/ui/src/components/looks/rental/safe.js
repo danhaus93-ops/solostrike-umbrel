@@ -4,9 +4,9 @@
 // rings that are still loose, and light runs up the lamps round them as far as it came. A
 // block lets the bolt fall home: the door swings open on shelves of cash.
 import { EASE, clamp, drawMark, mix, rgba, rng, rr } from '../../rental/draw.js';
-import { CRACK, LOCK_COUNT, circle, put, shine, stepScene, tag } from './steps.js';
+import { LOCK_COUNT, circle, put, shine, stepScene, tag } from './steps.js';
 
-const TAU = Math.PI * 2, FONT = "'Oswald','Josefin Sans',sans-serif", TXT = "'Josefin Sans',sans-serif", E = 148, X0 = -E, RINGS = [[112, 94.5], [92.5, 75.5], [73.5, 57], [55, 40.5], [38.5, 26]], HUB = 24, LAMPS = 127.5, SLOT = 6.4, SWING = 1.32, DEEP = 780, THICK = 22;
+const TAU = Math.PI * 2, FONT = "'Oswald','Josefin Sans',sans-serif", TXT = "'Josefin Sans',sans-serif", E = 148, X0 = -E, RINGS = [[112, 94.5], [92.5, 75.5], [73.5, 57], [55, 40.5], [38.5, 26]], HUB = 24, LAMPS = 127.5, SLOT = 6.4, SWING = 1.3, DEEP = 2300, THICK = 26, JAMB = 12;
 const MINT = [95, 240, 170], GOLD = [255, 214, 120], METAL = ['steel', 'brass', 'black', 'steel', 'brass'], norm = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 const brassy = (x, x0, y0, x1, y1) => { const g = x.createLinearGradient(x0, y0, x1, y1); for (const [q, c] of [[0, '#fdeab6'], [0.28, '#c79a4b'], [0.5, '#f3d690'], [0.74, '#8a6326'], [1, '#d9b062']]) g.addColorStop(q, c); return g; };
 const ringPath = (x, [a, b]) => { x.beginPath(); x.arc(0, 0, a, 0, TAU); x.arc(0, 0, b, 0, TAU, true); };
@@ -58,7 +58,16 @@ const safe = {
     const knob = T.disc(HUB + 3, (x) => { x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 5 * R; x.shadowOffsetY = 2 * R; circle(x, HUB); x.fillStyle = brassy(x, -HUB, -HUB, HUB, HUB); x.fill(); x.shadowColor = 'transparent'; for (let i = 0; i < 48; i++) { const a = (i / 48) * TAU; x.beginPath(); x.moveTo(Math.cos(a) * (HUB - 0.5), Math.sin(a) * (HUB - 0.5)); x.lineTo(Math.cos(a) * (HUB - 3.6), Math.sin(a) * (HUB - 3.6)); x.strokeStyle = 'rgba(58,36,6,.75)'; x.lineWidth = 1.2; x.stroke(); } circle(x, HUB - 5); x.fillStyle = '#0b2019'; x.fill(); x.strokeStyle = '#f6dc9a'; x.lineWidth = 0.9; x.stroke(); });
     const mark = T.disc(20, (x) => { x.shadowColor = 'rgba(80,240,160,.95)'; x.shadowBlur = 7 * R; x.save(); x.scale(24, 24); x.fillStyle = '#7ff5bf'; drawMark(x); x.restore(); });
     const bolt = T.layer(-9, -130, 9, 3, (x) => { x.shadowColor = 'rgba(0,0,0,.75)'; x.shadowBlur = 3 * R; x.shadowOffsetX = 1 * R; if (P.bolt) { const w = 11.6, h = (w * P.bolt.naturalHeight) / P.bolt.naturalWidth; x.drawImage(P.bolt, -w / 2, -h, w, h); x.shadowColor = 'transparent'; x.fillStyle = brassy(x, -4.4, 0, 4.4, 0); x.fillRect(-4.4, -130, 8.8, 131 - h); } else { x.beginPath(); x.moveTo(-4.8, -130); x.lineTo(4.8, -130); x.lineTo(4.8, -6); x.lineTo(2.6, 0); x.lineTo(-2.6, 0); x.lineTo(-4.8, -6); x.closePath(); const g = x.createLinearGradient(-4.8, 0, 4.8, 0); for (const [q, c] of [[0, '#6a4614'], [0.3, '#fff0c0'], [0.5, '#e0b25c'], [1, '#5a3a10']]) g.addColorStop(q, c); x.fillStyle = g; x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = 'rgba(42,26,4,.9)'; x.lineWidth = 0.7; x.stroke(); for (let y = -120; y < -10; y += 9) { x.fillStyle = 'rgba(58,36,6,.55)'; x.fillRect(-4.8, y, 9.6, 1.1); } } });
-    const inside = T.layer(-E, -E, E, E, (x) => { rr(x, -E + 3, -E + 3, E * 2 - 6, E * 2 - 6, 5); x.clip(); x.fillStyle = '#0d1410'; x.fillRect(-E, -E, E * 2, E * 2); const im = P.shelves || P.inside; if (im) x.drawImage(im, -E, -E, E * 2, E * 2); for (const [a, b, c, d] of [[-E, 0, -E + 34, 0], [E, 0, E - 34, 0], [0, -E, 0, -E + 34], [0, E, 0, E - 26]]) { const g = x.createLinearGradient(a, b, c, d); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(-E, -E, E * 2, E * 2); } });
+    const inside = T.layer(-E - 2, -E - 2, E + 2, E + 2, (x) => {
+      const Q = E - JAMB; rr(x, -E, -E, E * 2, E * 2, 7); x.save(); x.clip(); x.fillStyle = '#4b5852'; x.fillRect(-E, -E, E * 2, E * 2);
+      // its four sides, each in the light it gets
+      for (const [n, sh] of [[0, 'rgba(0,0,0,.50)'], [1, 'rgba(0,0,0,.22)'], [2, 'rgba(255,255,255,.10)'], [3, 'rgba(0,0,0,.34)']]) { x.save(); x.rotate((n * Math.PI) / 2); x.beginPath(); x.moveTo(-E, -E); x.lineTo(E, -E); x.lineTo(Q, -Q); x.lineTo(-Q, -Q); x.closePath(); x.clip(); if (P.steel) x.drawImage(P.steel, 0, 0, P.steel.naturalWidth, P.steel.naturalHeight * 0.3, -E, -E, E * 2, JAMB); x.fillStyle = sh; x.fillRect(-E, -E, E * 2, JAMB); x.restore(); }
+      x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 0.8; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { x.beginPath(); x.moveTo(u * E, v * E); x.lineTo(u * Q, v * Q); x.stroke(); } x.restore();
+      rr(x, -E + 1.6, -E + 1.6, E * 2 - 3.2, E * 2 - 3.2, 6); x.strokeStyle = brassy(x, -E, -E, E, E); x.lineWidth = 3; x.stroke();
+      x.save(); rr(x, -Q, -Q, Q * 2, Q * 2, 3); x.clip(); x.fillStyle = '#0d1410'; x.fillRect(-Q, -Q, Q * 2, Q * 2); const im = P.shelves || P.inside; if (im) x.drawImage(im, -Q, -Q, Q * 2, Q * 2);
+      for (const [a, b, c, d] of [[-Q, 0, -Q + 34, 0], [Q, 0, Q - 34, 0], [0, -Q, 0, -Q + 34], [0, Q, 0, Q - 26]]) { const g = x.createLinearGradient(a, b, c, d); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(-Q, -Q, Q * 2, Q * 2); } x.restore();
+      rr(x, -Q, -Q, Q * 2, Q * 2, 3); x.strokeStyle = '#e0bd72'; x.lineWidth = 1.2; x.stroke();
+    });
     const lamp = (c) => T.layer(-9, -9, 9, 9, (x) => { const g = x.createRadialGradient(0, 0, 0, 0, 0, 9); g.addColorStop(0, rgba(c, 0.75)); g.addColorStop(0.4, rgba(c, 0.26)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(-9, -9, 18, 18); circle(x, 2.3); x.fillStyle = rgba(c, 1); x.fill(); circle(x, 1.1, -0.5, -0.5); x.fillStyle = 'rgba(255,255,255,.9)'; x.fill(); }, 1.3);
     const leaf = document.createElement('canvas'); leaf.width = leaf.height = Math.ceil((E + 2) * 2 * R);
     return { door, rings, sheen, knob, mark, bolt, inside, mint: lamp(MINT), gold: lamp(GOLD), leaf, bell: P.bell || null, cash: P.cash || null, R };
@@ -67,17 +76,28 @@ const safe = {
     const { t, blk, open } = S;
     if (open <= 0.001) { front(x, S, A); }
     else {
-      put(x, A.inside); shine(x, 0, 0, 190, GOLD, 0.30 * open + 0.06 * Math.sin(t * 5) * open);
+      x.save(); const z = 1 - 0.105 * open; x.scale(z, z);       // a step back from it, for the door to have room
+      put(x, A.inside); shine(x, 0, 0, 170, GOLD, 0.30 * open + 0.06 * Math.sin(t * 5) * open);
       const d = A.leaf, y = d.getContext('2d'), R = A.R, th = SWING * open, c = Math.cos(th), s = Math.sin(th), N = 60, w = E * 2 + 4; y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, d.width, d.height); y.setTransform(R, 0, 0, R, (E + 2) * R, (E + 2) * R); front(y, S, A);
       const pt = (u, v, k = 0) => { const X = X0 - 2 + u * c + k * s, Z = u * s - k * c, q = DEEP / (DEEP - Z); return [X * q, v * q]; };
-      // its thick edge, with the bolts in it
-      const [a, b, e, f] = [pt(w, -E, 0), pt(w, -E, THICK), pt(w, E, THICK), pt(w, E, 0)], g = x.createLinearGradient(a[0], 0, b[0], 0); g.addColorStop(0, '#f3d690'); g.addColorStop(0.12, '#4a3516'); g.addColorStop(1, '#0c1310'); x.beginPath(); for (const p of [a, b, e, f]) x.lineTo(p[0], p[1]); x.closePath(); x.fillStyle = g; x.fill(); for (const v of [-96, -32, 32, 96]) { const p = pt(w, v, THICK * 0.45), q = pt(w, v, THICK * 0.45 - 9); x.beginPath(); x.ellipse(p[0], p[1], Math.max(1, Math.abs(p[0] - q[0])), 6.4, 0, 0, TAU); x.fillStyle = '#d9b062'; x.fill(); x.strokeStyle = '#2a1c08'; x.lineWidth = 0.8; x.stroke(); }
+      // its shadow in the safe; its thick edge, turned steel, and the ends of the bolts
+      const [a, b, e, f] = [pt(w, -E, 0), pt(w, -E, THICK), pt(w, E, THICK), pt(w, E, 0)], W = b[0] - a[0];
+      x.save(); x.beginPath(); x.rect(-E, -E, E * 2, E * 2); x.clip(); const sh = x.createLinearGradient(b[0], 0, b[0] + 46 * s, 0); sh.addColorStop(0, `rgba(0,0,0,${0.75 * s})`); sh.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = sh; x.fillRect(b[0] - 1, -E, 48 * s + 1, E * 2); x.restore();
+      if (W > 0.5) {
+        const face = () => { x.beginPath(); for (const p of [a, b, e, f]) x.lineTo(p[0], p[1]); x.closePath(); }, g = x.createLinearGradient(a[0], 0, b[0], 0);
+        for (const [q, k] of [[0, '#6b4a18'], [0.05, '#f7dfa0'], [0.11, '#c79a4b'], [0.13, '#1a211e'], [0.17, '#8c9b94'], [0.34, '#dbe6e0'], [0.47, '#8b9a92'], [0.485, '#1c2421'], [0.505, '#a9b8b0'], [0.7, '#77857e'], [0.86, '#46524c'], [0.93, '#d9b062'], [1, '#2a1c08']]) g.addColorStop(q, k);
+        face(); x.fillStyle = g; x.fill(); x.save(); face(); x.clip(); const v = x.createLinearGradient(0, a[1], 0, f[1]); v.addColorStop(0, 'rgba(0,0,0,.42)'); v.addColorStop(0.22, 'rgba(0,0,0,0)'); v.addColorStop(0.72, 'rgba(0,0,0,.05)'); v.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = v; x.fillRect(a[0], a[1], W, f[1] - a[1]); x.restore();
+        const r = 8.2, sq = Math.max(0.08, Math.min(1, W / THICK)); for (const h of [-104, -35, 35, 104]) {
+          const p = pt(w, h, THICK * 0.5), q = pt(w + 8, h, THICK * 0.5); x.save(); x.translate(p[0], p[1]); x.scale(sq, 1); circle(x, r + 2.6); x.fillStyle = '#0c110f'; x.fill(); circle(x, r + 1.4); x.strokeStyle = '#d9b062'; x.lineWidth = 1.2; x.stroke(); x.restore();
+          x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.lineCap = 'butt'; x.lineWidth = r * 1.96; x.strokeStyle = '#59655f'; x.stroke();
+          x.save(); x.translate(q[0], q[1]); x.scale(sq, 1); const m = x.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.1, 0, 0, r); m.addColorStop(0, '#ffffff'); m.addColorStop(0.35, '#ccd8d1'); m.addColorStop(0.8, '#73817a'); m.addColorStop(1, '#2d3733'); circle(x, r); x.fillStyle = m; x.fill(); x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 0.7; x.stroke(); circle(x, r * 0.55); x.strokeStyle = 'rgba(20,28,24,.4)'; x.stroke(); x.restore();
+        }
+      }
       for (let i = 0; i < N; i++) { const u0 = (i / N) * w, u1 = u0 + w / N, p = pt(u0, -E - 2), q = pt(u1, -E - 2), m = pt((u0 + u1) / 2, -E - 2); if (q[0] > p[0]) x.drawImage(d, (i / N) * d.width, 0, d.width / N + 1, d.height, p[0], m[1], q[0] - p[0] + 0.7, -m[1] * 2); }
-      const p = pt(0, -E - 2), q = pt(w, -E - 2); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.lineTo(q[0], -q[1]); x.lineTo(p[0], -p[1]); x.closePath(); x.fillStyle = `rgba(2,8,5,${0.55 * s})`; x.fill();
+      const p = pt(0, -E - 2), q = pt(w, -E - 2); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.lineTo(q[0], -q[1]); x.lineTo(p[0], -p[1]); x.closePath(); x.fillStyle = `rgba(2,8,5,${0.55 * s})`; x.fill(); x.restore();
     }
     // safes opened before: a bundle for each
     const n = Math.ceil(S.pile - 1e-6); if (n > 0 && A.cash) { const bx = -E + 4, by = E - 8; for (let i = 0; i < Math.min(n, 3); i++) { const late = i === n - 1 ? 1 - clamp(S.pile - (n - 1), 0, 1) : 0; x.save(); x.globalAlpha = 1 - late; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 5 * A.R; x.drawImage(A.cash, bx + [0, 34, 17][i], by - [21, 21, 38][i] - late * 50, 36, 22.3); x.restore(); } if (n > 3) tag(x, `×${n}`, bx + 84, by - 9, { font: TXT, size: 11 }); }
-    void CRACK; void mix;
   },
 };
 const lampAt = (i) => -Math.PI / 2 + ((i + 0.5) / 52) * TAU;
@@ -101,4 +121,4 @@ function front(x, S, A) {
   if (S.text.vault && S.view.labels) tag(x, `${S.text.vault} ${S.won + 1}`, 0, E - 7.5, { font: TXT, size: 9, pad: 7, fill: '#0b0f0d', line: '#d9b062', ink: '#f6dc9a' });
 }
 export const createSafe = stepScene(safe);
-export const safePictures = { plate: '/vault/plate.webp', steel: '/vault/steel.webp', brass: '/vault/brass.webp', inside: '/vault/inside.webp', cash: '/vault/cash.webp' };
+export const safePictures = { plate: '/vault/plate.webp?v=edf86052', steel: '/vault/steel.webp?v=0a3bd614', brass: '/vault/brass.webp?v=e5e64337', inside: '/vault/inside.webp?v=7285145a', cash: '/vault/cash.webp?v=a7539c0b' };

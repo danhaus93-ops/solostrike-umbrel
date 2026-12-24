@@ -99,4 +99,4 @@ const print = {
   },
 };
 export const createPrint = stepScene(print);
-export const printPictures = { paper: '/note/paper.webp', frame: '/note/frame.svg', wash: '/note/wash.svg', medal: '/note/medal.svg', oval: '/note/oval.svg', seal: '/note/seal.svg', miner: '/note/miner.webp', picks: '/note/picks.webp', glyph: '/cash-glyph.png' };
+export const printPictures = { paper: '/note/paper.webp?v=4a3e502c', frame: '/note/frame.svg?v=18ff3bad', wash: '/note/wash.svg?v=ba25e9db', medal: '/note/medal.svg?v=8623683f', oval: '/note/oval.svg?v=b418d14c', seal: '/note/seal.svg?v=fbd64878', miner: '/note/miner.webp?v=ef9f486a', picks: '/note/picks.webp?v=42a29a22', glyph: '/cash-glyph.png' };

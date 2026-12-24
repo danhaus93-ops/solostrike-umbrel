@@ -2,7 +2,7 @@
 // over: ten, jack, queen, king, and the ace is the block. Every share throws a chip on the
 // pot. A block turns the ace, the hand shines, the pot is paid out in bills; then the cards
 // go back to the shoe and a new hand is dealt.
-import { SUIT } from '../Roll.jsx';
+import { SUIT } from '../suits.js';
 import { EASE, clamp, drawMark, mix, rgba, rr } from '../../rental/draw.js';
 import { CRACK, LOCK_COUNT, circle, put, shine, stepScene, tag } from './steps.js';
 
@@ -81,5 +81,5 @@ const flush = {
 };
 const put2 = (x, L, px, py) => x.drawImage(L.c, L.x0 + px, L.y0 + py, L.w, L.h);
 export const createFlush = stepScene(flush);
-export const flushPictures = { back: '/roll/card.webp', chip: '/roll/chip.webp', chips: '/roll/chips.webp' };
+export const flushPictures = { back: '/roll/card.webp?v=2349badf', chip: '/roll/chip.webp?v=99f2199b', chips: '/roll/chips.webp?v=3f193fea' };
 void rgba;
