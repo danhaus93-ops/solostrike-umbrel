@@ -22,6 +22,8 @@ const LAB = [71, 88];                                                 // its foo
 // how far apart the lamps stand: the card is wider than the scene on most phones
 const apart = (v) => clamp((v.r - v.l - 46) / 4, 58, 90);
 const rim = (a, k = 1) => ({ x: DOME[0] + Math.cos(a) * DOME[2] * k, y: DOME[1] + Math.sin(a) * DOME[3] * k });      // on the edge of the top, k of the way out
+// a soft light r across, from a picture of one: many of them a frame, and a gradient for each would be slow
+const spot = (x, L, px, py, r, a) => { if (a <= 0.01) return; const q = x.globalAlpha; x.globalAlpha = q * Math.min(1, a); x.drawImage(L.c, px - r, py - r, r * 2, r * 2); x.globalAlpha = q; };
 // lightning from a to b, with a few twigs; the same for the same seed
 function bolt(x, a, b, seed, k, w, twigs = 2, wild = 0.34) {
   const pts = jag(a, b, seed, wild, 0), r = rng(seed + 7), far = Math.hypot(b.x - a.x, b.y - a.y); strike(x, pts, k, w);
@@ -75,11 +77,14 @@ const storm = {
       circle(x, 11.5, 0, BULB); x.fillStyle = on ? '#b6ffe0' : 'rgba(40,80,68,.6)'; x.fill(); if (!on) { x.strokeStyle = '#9fd8c2'; x.lineWidth = 0.9; x.stroke(); x.fillStyle = '#8a6430'; x.fillRect(-1.8, BULB + 12, 3.6, LAND - BULB - 14); x.fillRect(-12, LAND - 5, 24, 5); }
     }, 1.1);
     const left = Math.max(v.l + 3, -2 * apart(v) - 24), [foot, wide] = LAB, lh = P.lab ? (wide * P.lab.height) / 2 / P.lab.width : 0, lab = P.lab ? [0, 1].map((n) => T.layer(left - 2, foot - lh - 2, left + wide + 2, foot + 3, (x) => { if (!n) { x.fillStyle = 'rgba(0,8,5,.5)'; x.beginPath(); x.ellipse(left + wide / 2, foot - 0.5, wide * 0.52, 2.6, 0, 0, TAU); x.fill(); } x.drawImage(P.lab, 0, (n * P.lab.height) / 2, P.lab.width, P.lab.height / 2, left, foot - lh, wide, lh); if (!n) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(8,38,30,.24)'; x.fillRect(left - 2, foot - lh - 2, wide + 4, lh + 5); } }, 1.1)) : null;
+    // the light that falls through the eye, softer towards its sides
+    const ray = T.layer(-86, EYE, 86, FEET, (x) => { x.globalCompositeOperation = 'lighter'; const g = x.createLinearGradient(0, EYE, 0, FEET); g.addColorStop(0, `rgba(${MINT},.085)`); g.addColorStop(0.5, `rgba(${MINT},.032)`); g.addColorStop(1, `rgba(${MINT},0)`); x.fillStyle = g; for (let i = 1; i <= 12; i++) { const k = (i / 12) ** 0.8; x.beginPath(); x.moveTo(-22 * k, EYE); x.lineTo(22 * k, EYE); x.lineTo(84 * k, FEET); x.lineTo(-84 * k, FEET); x.closePath(); x.fill(); } }, 0.7);
     // mist over the meadow, between the tower and the lamps
     const mist = T.layer(-110, -14, 110, 14, (x) => { const n = rng(5); for (let i = 0; i < 26; i++) { const px = -78 + n() * 156, r = 16 + n() * 22, a = 0.05 + 0.05 * n(); x.save(); x.translate(px, (n() - 0.5) * 7); x.scale(1, 0.30); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(176,226,208,${a})`); g.addColorStop(1, 'rgba(176,226,208,0)'); x.fillStyle = g; circle(x, r); x.fill(); x.restore(); } }, 0.6);
     // the lights of the town at the foot of the hills, a fifth of them with every lamp
-    const n = rng(23), town = Array.from({ length: 34 }, (_, i) => ({ x: -36 + n() * 178, y: SKYLINE - 3.4 + n() * 3.6, r: 0.5 + n() * 0.55, j: i % LOCK_COUNT, ph: n() * TAU }));
-    return { sky, tower, top, gleam: shines(top), coil, off: lamp(false), on: lamp(true), lab, left, mist, town, ring: P.ring || null, cash: P.cash || null, R };
+    const n = rng(23), houses = Array.from({ length: 34 }, () => ({ x: -36 + n() * 178, y: SKYLINE - 3.4 + n() * 3.6, r: 0.5 + n() * 0.55 })), light = (c, r = 40) => T.disc(r, (x) => glow(x, 0, 0, r, c, 1), 0.7);
+    const town = Array.from({ length: LOCK_COUNT }, (_, j) => T.layer(-42, SKYLINE - 9, 148, SKYLINE + 6, (x) => houses.forEach((l, k) => { if (k % LOCK_COUNT !== j) return; glow(x, l.x, l.y, 4.5, '255,220,140', 0.42); x.fillStyle = 'rgb(255,236,176)'; x.fillRect(l.x - l.r, l.y - l.r * 0.6, l.r * 2, l.r * 1.3); })));
+    return { sky, tower, top, gleam: shines(top), coil, off: lamp(false), on: lamp(true), lab, left, ray, mist, town, mint: light(MINT), white: light(WHITE), ring: P.ring || null, cash: P.cash || null, R };
   },
   draw(x, S, A) {
     const { t, blk } = S, C = clamp, live = !S.calm, rage = blk > 0.12 ? C((blk - 0.12) * 3, 0, 1) * C((CRACK.closed - blk) / 1.3, 0, 1) : 0, hit = blk > CRACK.unlock ? Math.exp(-(blk - CRACK.unlock) * 1.1) : 0;
@@ -102,18 +107,18 @@ const storm = {
     });
     if (rage && live) x.translate(Math.sin(t * 57) * 0.6 * hit, Math.sin(t * 43) * 0.5 * hit);
     put(x, A.sky);
-    if (live) { const slot = Math.floor(t / 4.7), r = rng(slot + 3), age = t - slot * 4.7, at = 0.4 + 3 * r(); if (r() < 0.62 && age > at && age < at + 0.34) { const s = r() < 0.5 ? -1 : 1, px = s * (74 + 74 * r()), k = age < at + 0.09 || (age > at + 0.15 && age < at + 0.24) ? 1 : 0.35; x.save(); x.globalCompositeOperation = 'lighter'; glow(x, px, SKYLINE - 34, 78, MINT, 0.20 * k); bolt(x, { x: px - 12 * s, y: SKYLINE - 78 - 16 * r() }, { x: px, y: SKYLINE - 7 }, slot * 7, 0.75 * k, 0.42, 1, 0.4); x.restore(); } }
+    if (live) { const slot = Math.floor(t / 4.7), r = rng(slot + 3), age = t - slot * 4.7, at = 0.4 + 3 * r(); if (r() < 0.62 && age > at && age < at + 0.34) { const s = r() < 0.5 ? -1 : 1, px = s * (74 + 74 * r()), k = age < at + 0.09 || (age > at + 0.15 && age < at + 0.24) ? 1 : 0.35; x.save(); x.globalCompositeOperation = 'lighter'; spot(x, A.mint, px, SKYLINE - 34, 78, 0.20 * k); bolt(x, { x: px - 12 * s, y: SKYLINE - 78 - 16 * r() }, { x: px, y: SKYLINE - 7 }, slot * 7, 0.75 * k, 0.42, 1, 0.4); x.restore(); } }
     // the storm turns, faster with every share, its inner part faster than its arms
-    const turn = -(live ? t * 0.055 + S.spin * 0.16 : 0.5), ring = (k, a, how) => { x.save(); x.translate(0, EYE); x.scale(k, k * FLAT); x.rotate(how); x.globalAlpha = a; x.drawImage(A.ring, -RING, -RING, RING * 2, RING * 2); x.restore(); };
+    const turn = -(live ? t * 0.055 + S.spin * 0.16 : 0.5), ring = (k, a, how) => { x.save(); x.imageSmoothingQuality = 'low'; x.translate(0, EYE); x.scale(k, k * FLAT); x.rotate(how); x.globalAlpha = a; x.drawImage(A.ring, -RING, -RING, RING * 2, RING * 2); x.restore(); };
     if (A.ring) { ring(1, 0.92, turn); ring(0.52, 0.85, turn * 1.8 + 1); const flash = Math.max(rage * (live && beat % 5 < 2 ? 0.34 : 0.14), pulse * 0.24); if (flash > 0.02) { x.globalCompositeOperation = 'lighter'; ring(1, flash, turn); x.globalCompositeOperation = 'source-over'; } }
     x.save(); x.globalCompositeOperation = 'lighter';
     // the eye, and what light falls through it
-    x.save(); x.translate(0, EYE); x.scale(1, FLAT); glow(x, 0, 0, 40 + 36 * S.open, WHITE, 0.24 + 0.22 * power + 0.30 * S.open); x.restore();
-    const ray = 0.10 + 0.10 * power + 0.36 * S.open; { const g = x.createLinearGradient(0, EYE, 0, FEET); g.addColorStop(0, `rgba(${MINT},${ray})`); g.addColorStop(0.5, `rgba(${MINT},${ray * 0.35})`); g.addColorStop(1, `rgba(${MINT},0)`); const a = 12 + 14 * S.open, b = 48 + 40 * S.open; for (const [k, m] of [[1, 0.5], [0.62, 0.5]]) { x.globalAlpha = m; x.fillStyle = g; x.beginPath(); x.moveTo(-a * k, EYE); x.lineTo(a * k, EYE); x.lineTo(b * k, FEET); x.lineTo(-b * k, FEET); x.closePath(); x.fill(); } x.globalAlpha = 1; }
+    x.save(); x.translate(0, EYE); x.scale(1, FLAT); spot(x, A.white, 0, 0, 40 + 36 * S.open, 0.24 + 0.22 * power + 0.30 * S.open); x.restore();
+    x.save(); x.scale(0.62 + 0.55 * S.open, 1); x.globalAlpha = C(0.20 + 0.18 * power + 0.55 * S.open, 0, 1); put(x, A.ray); x.restore();
     // the town
-    for (const l of A.town) { const on = Math.max(S.step(l.j), rage); if (on < 0.05) continue; const a = on * (live ? 0.75 + 0.25 * Math.sin(t * 1.3 + l.ph) : 0.9); x.fillStyle = `rgba(255,236,176,${a})`; x.fillRect(l.x - l.r, l.y - l.r * 0.6, l.r * 2, l.r * 1.3); glow(x, l.x, l.y, 4.5, '255,220,140', a * 0.42); }
+    A.town.forEach((L, j) => { const on = Math.max(S.step(j), rage); if (on < 0.05) return; x.globalAlpha = on * (live ? 0.84 + 0.16 * Math.sin(t * 1.3 + j * 1.9) : 0.9); put(x, L); }); x.globalAlpha = 1;
     x.restore();
-    if (A.lab) { put(x, A.lab[0]); const a = C(0.10 + 0.35 * S.f + 0.6 * pulse + rage, 0, 1) * (live ? 0.92 + 0.08 * Math.sin(t * 9.7) : 1); x.globalAlpha = a; put(x, A.lab[1]); x.globalAlpha = 1; x.save(); x.globalCompositeOperation = 'lighter'; x.translate(A.left + LAB[1] / 2, LAB[0] - 12); x.scale(1, 0.34); glow(x, 0, 0, LAB[1] * 0.62, '190,255,210', 0.20 * a); x.restore(); }
+    if (A.lab) { put(x, A.lab[0]); const a = C(0.10 + 0.35 * S.f + 0.6 * pulse + rage, 0, 1) * (live ? 0.92 + 0.08 * Math.sin(t * 9.7) : 1); x.globalAlpha = a; put(x, A.lab[1]); x.globalAlpha = 1; x.save(); x.globalCompositeOperation = 'lighter'; x.translate(A.left + LAB[1] / 2, LAB[0] - 12); x.scale(1, 0.34); spot(x, A.mint, 0, 0, LAB[1] * 0.62, 0.22 * a); x.restore(); }
     // rounds won before this one: a bundle for each, by the laboratory
     const n = Math.ceil(S.pile - 1e-6); if (n > 0 && A.cash) for (let i = 0; i < Math.min(n, 3); i++) { const late = i === n - 1 ? 1 - C(S.pile - (n - 1), 0, 1) : 0; x.save(); x.globalAlpha = 1 - late; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 5 * A.R; x.drawImage(A.cash, 1.5 * apart(S.view) - 17 + [0, 12, 6][i], FEET - 6 - [0, 0, 8][i] - 20 * late, 24, (24 * A.cash.height) / A.cash.width); x.restore(); }
     // lightning behind the tower
@@ -123,8 +128,8 @@ const storm = {
     put(x, A.tower);
     // power: up the coil, into the top, and a wave out of it
     x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = C(power * 0.9, 0, 1); put(x, A.coil); x.globalCompositeOperation = 'source-over'; x.globalAlpha = C((power - 0.10) * 1.05, 0, 0.88); put(x, A.top); x.globalCompositeOperation = 'lighter'; x.globalAlpha = C(0.16 + 0.80 * power, 0, 1); put(x, A.gleam); x.globalAlpha = 1;
-    for (const r of S.runs) if (r.age < 0.2 && live) { const y = mix(FEET - 24, TOP + 62, r.age / 0.2); glow(x, 0, y, 17, WHITE, 0.75); }
-    glow(x, DOME[0], DOME[1], 92, MINT, 0.12 + 0.30 * power);
+    for (const r of S.runs) if (r.age < 0.2 && live) { const y = mix(FEET - 24, TOP + 62, r.age / 0.2); spot(x, A.white, 0, y, 17, 0.75); }
+    spot(x, A.mint, DOME[0], DOME[1], 92, 0.12 + 0.30 * power);
     if (live) {
       for (const r of S.runs) { const q = (r.age - 0.16) / 1.0; if (q <= 0 || q >= 1) continue; for (const d of [0, 0.10]) { const p = C(q - d, 0, 1); if (p <= 0) continue; const e = EASE.out(p); x.lineCap = 'round'; x.lineWidth = 0.7 + 2.4 * (1 - p); x.strokeStyle = `rgba(${MINT},${(1 - p) ** 1.5 * (0.07 + 0.15 * r.f) * (d ? 0.55 : 1)})`; const fine = x.lineWidth; for (const h of [1.0, 0.78, 0.54, 0.30]) for (const s of [0, Math.PI]) { x.beginPath(); x.ellipse(DOME[0], DOME[1], 58 + 170 * e, 40 + 158 * e, 0, s - h, s + h); x.lineWidth = fine; x.stroke(); if (h > 0.7) continue; x.save(); x.globalAlpha = 0.22; x.lineWidth = fine * 4.5; x.stroke(); x.restore(); } } }
       // sparks off its rim all the time; a share throws one up into the clouds
@@ -140,13 +145,13 @@ const storm = {
     x.save(); x.globalCompositeOperation = 'lighter'; const touch = hits.map(([j, k, seed, w]) => [reach(x, j, px(j), seed, k, w), k]); x.restore();
     for (let j = 0; j < LOCK_COUNT; j++) {
       const a = Math.max(lamps[j], rage), at = px(j); x.save(); x.translate(at, 0);
-      if (a > 0.03) { x.save(); x.globalCompositeOperation = 'lighter'; x.translate(0, LAND - 1); x.scale(1, 0.22); glow(x, 0, 0, 34, MINT, 0.50 * a); x.restore(); }
-      put(x, A.off); if (a > 0.02) { x.globalAlpha = C(a * 1.05, 0, 1); put(x, A.on); x.globalAlpha = 1; x.globalCompositeOperation = 'lighter'; glow(x, -0.8, BULB, 42, MINT, 0.60 * a); glow(x, -0.8, BULB - 1, 10, WHITE, 0.60 * a); }
+      if (a > 0.03) { x.save(); x.globalCompositeOperation = 'lighter'; x.translate(0, LAND - 1); x.scale(1, 0.22); spot(x, A.mint, 0, 0, 34, 0.50 * a); x.restore(); }
+      put(x, A.off); if (a > 0.02) { x.globalAlpha = C(a * 1.05, 0, 1); put(x, A.on); x.globalAlpha = 1; x.globalCompositeOperation = 'lighter'; spot(x, A.mint, -0.8, BULB, 42, 0.60 * a); spot(x, A.white, -0.8, BULB - 1, 10, 0.60 * a); }
       x.restore();
       if (S.view.labels && S.net > 0) { const on = S.step(j) > 0.5, last = j === LOCK_COUNT - 1; tag(x, S.diff(j), at, LAND + 12.5, { font: FONT, size: Math.max(10, 9.4 * S.px), pad: 4, least: 34, r: 2, fill: '#06130f', line: on ? 'rgba(110,245,195,.9)' : last ? 'rgba(240,190,96,.95)' : 'rgba(160,214,190,.42)', ink: on ? '#c4ffe6' : last ? '#ffd989' : '#a9cdbd' }); }
     }
     // where it strikes the glass
-    x.save(); x.globalCompositeOperation = 'lighter'; for (const [b, k] of touch) { glow(x, b.x, b.y, 15, MINT, 0.8 * k); glow(x, b.x, b.y, 5.5, WHITE, k); } x.restore();
+    x.save(); x.globalCompositeOperation = 'lighter'; for (const [b, k] of touch) { spot(x, A.mint, b.x, b.y, 15, 0.8 * k); spot(x, A.white, b.x, b.y, 5.5, k); } x.restore();
   },
 };
 export const createStorm = stepScene(storm);

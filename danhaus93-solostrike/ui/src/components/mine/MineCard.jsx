@@ -93,6 +93,14 @@ const CSS = `
   .mc-lab{letter-spacing:.05em}
   .mc-cell{order:var(--o)}
 }
+/* Steampunk: in the riveted frame its other cards have (3.9.39) */
+:root[data-theme="steampunk"] .mc{--f:9px;--fw:30px;border-radius:6px}
+:root[data-theme="steampunk"] .rent-slot > .mc{--f:7px;--fw:24px}
+:root[data-theme="steampunk"] .mc::after{border:var(--f) solid transparent;border-image:var(--steam-frame) 90 / var(--fw) / 0 round}
+:root[data-theme="steampunk"] .mc-title{letter-spacing:.1em}
+:root[data-theme="steampunk"] .mc-in{padding:calc(var(--f) + clamp(2px,1.5cqh - 1px,9px)) clamp(19px,5.6cqw,24px) calc(var(--f) + clamp(1px,.7cqh - 1px,6px))}
+@container mine (min-width:700px){:root[data-theme="steampunk"] .mc-in{padding:calc(var(--f) + clamp(2px,2cqh,14px)) clamp(16px,2.2cqw,26px) calc(var(--f) + clamp(2px,2cqh,14px)) 0}}
+@container mine (max-height:199px) or ((max-height:269px) and (max-width:699px)){:root[data-theme="steampunk"] .mc-in{padding:calc(var(--f) + clamp(0px,1.4cqh,3px)) 18px calc(var(--f) + clamp(0px,1.4cqh,3px)) 0}}
 `;
 
 // Where the mine is in the layout the card is in: it fills the card. The rig

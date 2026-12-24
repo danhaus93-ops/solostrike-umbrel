@@ -146,14 +146,14 @@ def main():
     ap.add_argument('--only', default='', help='run only the parts with one of these in their name (a|b)')
     ap.add_argument('--shots', default='', help='a folder for pictures of what it saw')
     ap.add_argument('--card', choices=sorted(CARDS), required=True)
-    ap.add_argument('--look', default='', help="one of LoneStrike Cash's looks (greenback, vault, roll, jade, steampunk): its own scene, in its frame")
+    ap.add_argument('--look', default='', help="one of LoneStrike Cash's looks (greenback, vault, roll, jade, steampunk): its own scene, in its frame; for LoneStrike's card, steampunk")
     args = ap.parse_args()
     global C, ADDR, NET, MEASURE, DRAWN, NUMBERS, PICTURE
     C = dict(CARDS[args.card])
     if args.look:
-        C['title'] = OWN[args.look]
+        C['title'] = OWN[args.look] if args.card == 'vault' else C['title']
     ADDR, NET, X, mine = C['addr'], C['net'], C['x'], args.card == 'mine'
-    alive = args.look == 'steampunk'         # its storm turns all the time
+    alive = args.look == 'steampunk' and not mine         # its storm turns all the time
     least = 5 if args.look else 12           # points of light that make a picture; in a look's frame there is less room for one, and more bare ground beside it
     MEASURE, DRAWN, NUMBERS, PICTURE = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)) for q in (MEASURE, DRAWN, NUMBERS, PICTURE))
     of = lambda n: f"{n} of {C['steps']}"
