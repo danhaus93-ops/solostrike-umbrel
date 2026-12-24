@@ -144,6 +144,7 @@ def main():
     ap.add_argument('--only', default='', help='run only the parts with one of these in their name (a|b)')
     ap.add_argument('--shots', default='', help='a folder for pictures of what it saw')
     ap.add_argument('--card', choices=sorted(CARDS), required=True)
+    ap.add_argument('--look', default='', help="one of LoneStrike Cash's looks (greenback, vault, roll, jade): the card in its frame")
     args = ap.parse_args()
     global C, ADDR, NET, MEASURE, DRAWN, NUMBERS, PICTURE
     C = CARDS[args.card]
@@ -173,6 +174,8 @@ def main():
 
         def open_app(w, h, st, coin=None, lang='en', settings='', wait=f'.{X}-cells', motion=None):
             coin = coin or C['coin']
+            if args.look:
+                settings = f"localStorage.setItem('ss_theme_v1','{args.look}');{settings}"
             box = {'st': st, 'socks': []}
 
             def api(r):

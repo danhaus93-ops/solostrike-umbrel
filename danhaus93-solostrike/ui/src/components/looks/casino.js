@@ -180,7 +180,7 @@ export function createCasino(pic, ready) {
     lost: T.lost, destroy: T.destroy,
     // busy: the shares being played { p, q, b }; k: how large things are
     draw(E, t, busy, k) {
-      const dt = T.step(t); if (!E.quiet) ballAt -= dt / 4200 * TAU * (1 + 2.2 * E.lit) * 0.5; if (!T.begin(E, t, ready)) return F.canvas;
+      if (!T.begin(E, t, ready)) return F.canvas; const dt = T.step(t); if (!E.quiet) ballAt -= dt / 4200 * TAU * (1 + 2.2 * E.lit) * 0.5;
       const here = new Map(busy.map((b) => [b.p, b])), u = E.unit(), far = u * k < 46 ? 'far' : undefined, yours = E.pools[0], blink = E.quiet ? 0 : Math.floor(t / 150) % 3;
       // shadows
       for (const p of E.pools) { const f = T.facing(E, p.own ? FRONT : p.a); if (p.own) T.shade(p.x, p.y + 0.052 * k, p.z, 1.14 * k * BIG, 0.86 * k * BIG, f, 0.85); else T.shade(p.x, p.y, p.z, 0.86 * k, 0.74 * k, f, 0.8); if (u > 7.5) for (const b of p.bulbs) T.shade(b.x, b.y, b.z, 0.19 * k, 0.19 * k, 0, 0.6); }

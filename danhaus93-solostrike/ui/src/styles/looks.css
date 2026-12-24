@@ -169,6 +169,34 @@
 :root[data-see-through]:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) :is(.ss-carousel .ss-card-chrome, .ssdesk .panel, .ssdesk .band.b-data, .ssdesk .band.b-cols) { background:none !important; isolation:isolate; }
 :root[data-see-through]:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) :is(.ss-carousel .ss-card-chrome, .ssdesk .panel, .ssdesk .band.b-data, .ssdesk .band.b-cols)::before { content:''; display:block; position:absolute; inset:0; z-index:-1; pointer-events:none; animation:none; transform:none; filter:none; mask:none; -webkit-mask:none; mix-blend-mode:normal; border-radius:0; background:var(--surface); opacity:calc(var(--least) + (1 - var(--least)) * var(--look-fill, 1)); }
 :root[data-see-through] .ssdesk .panel .ss-card-chrome::before { display:none !important; }
+/* the rental's card, Crack the Vault, on each look's own ground and in its frame, which lies over the picture; what stands in the card
+   keeps clear of it (the card's other styles, and its layouts: components/vault/VaultCard.jsx) */
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc { --f:13px; --fw:40px; border-radius:3px; background:var(--surface); box-shadow:0 16px 36px rgba(0,0,0,.75); }
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .rent-slot > .vc { --f:7px; --fw:22px; }
+:root:is([data-theme="cash-roll"], [data-theme="cash-jade"]) .vc { --fw:48px; } :root:is([data-theme="cash-roll"], [data-theme="cash-jade"]) .rent-slot > .vc { --fw:26px; }
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-in { padding:calc(var(--f) + clamp(1px, 1.7cqh - 2px, 11px)) calc(var(--f) + 11px) calc(var(--f) + clamp(1px, 1.4cqh - 2px, 8px)); }
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-title { letter-spacing:.045em; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-lab { font-size:calc(var(--lab) * .97); letter-spacing:0; }
+@container vault (max-width:310px) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-title { letter-spacing:0; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-head { gap:5px; } }
+@container vault (min-width:700px) or (max-height:199px) or ((max-height:269px) and (max-width:699px)) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-in { padding:calc(var(--f) + clamp(2px, 1.8cqh, 12px)) calc(var(--f) + clamp(8px, 1.2cqw, 18px)) calc(var(--f) + clamp(2px, 1.8cqh, 12px)) 0; } }
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc::after { border:var(--f) solid transparent; border-radius:3px; }
+:root[data-theme="cash-note"] .vc::after { border-image:url(/note/frame.svg?v=18ff3bad) 120 / var(--fw) / 0 round; }
+:root[data-theme="cash-vault"] .vc::after { border-image:url(/vault/frame.webp?v=12510612) 120 / var(--fw) / 0 stretch; }
+:root[data-theme="cash-roll"] .vc::after { border-image:url(/roll/frame.webp?v=13714b57) 144 / var(--fw) / 0 stretch; }
+:root[data-theme="cash-jade"] .vc::after { border-image:url(/jade/frame.webp?v=c162b55a) 144 / var(--fw) / 0 round; }
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-cv { clip-path:inset(calc(var(--f) - 1px) calc(var(--f) - 1px) 0 calc(var(--f) - 1px)); }
+:root:is([data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-title { font-family:var(--ft); }
+/* on paper the vault is a picture printed on the note: it ends in a line, the title stands on a plate, and the figures are ink */
+:root[data-theme="cash-note"] .vc { color:#0f3022; } :root[data-theme="cash-note"] .vc-in { --mut:#33614b; }
+:root[data-theme="cash-note"] .vc-title { font-size:calc(var(--ttl) * .96); letter-spacing:0; } :root[data-theme="cash-note"] .vc-lab { font-size:calc(var(--lab) * .93); letter-spacing:0; } :root[data-theme="cash-note"] .vc-sub { font-size:calc(var(--sub) * .95); letter-spacing:-.03em; }   /* its letters are wide */
+:root[data-theme="cash-note"] .vc-head { background:#123a2b; padding:clamp(1px, 1.1cqh - 1px, 5px) 6px clamp(1px, 1.1cqh - 1px, 5px) 9px; margin:0 -4px clamp(0px, .4cqh, 2px); border-radius:1px; box-shadow:0 0 0 2px #e6eedd, 0 0 0 2.8px #123a2b; }
+:root[data-theme="cash-note"] .vc-chip { border-color:rgba(238,245,230,.45); }
+@container vault (min-height:560px) and (max-width:699px) { :root[data-theme="cash-note"] .vc-nums { padding-top:7px; } }
+:root[data-theme="cash-note"] .vc .good { color:#1f6b46; } :root[data-theme="cash-note"] .vc .gold, :root[data-theme="cash-note"] .vc .fair { color:#8c5a12; } :root[data-theme="cash-note"] .vc .bad { color:#a5341f; }
+:root[data-theme="cash-note"] .vc-foot b { color:#0f3022; } :root[data-theme="cash-note"] .vc-foot { border-top-color:rgba(18,58,43,.5); }
+:root[data-theme="cash-note"] .vc-cv { -webkit-mask-image:linear-gradient(#000 calc(100% - 31px), transparent 0); mask-image:linear-gradient(#000 calc(100% - 31px), transparent 0); }
+@container vault (max-height:559px) and (max-width:699px) { :root[data-theme="cash-note"] .vc-cv { -webkit-mask-image:linear-gradient(#000 calc(100% - 12px), transparent 0), linear-gradient(90deg, #000 57%, transparent 0); mask-image:linear-gradient(#000 calc(100% - 12px), transparent 0), linear-gradient(90deg, #000 57%, transparent 0); } }
+@container vault (min-width:700px) or (max-height:199px) or ((max-height:269px) and (max-width:699px)) { :root[data-theme="cash-note"] .vc-cv { -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 16px), transparent 0); mask-image:linear-gradient(90deg, #000 calc(100% - 16px), transparent 0); clip-path:inset(calc(var(--f) - 1px) 0 calc(var(--f) - 1px) calc(var(--f) - 1px)); } }
+:root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .rent-slot > .vc .vc-cv { clip-path:inset(calc(var(--f) - 1px) 0 calc(var(--f) - 1px) calc(var(--f) - 1px)); }
 /* ── on a computer ─────────────────────────────────────────────────────────────────────
    smaller frames, and what stands in a panel keeps clear of its corners; a card inside a panel has none of its own */
 :root[data-theme="cash-note"] .ssdesk, :root[data-theme="cash-vault"] .ssdesk { background:none; }

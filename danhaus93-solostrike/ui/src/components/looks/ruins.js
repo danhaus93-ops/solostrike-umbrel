@@ -137,7 +137,8 @@ export function createRuins(pic, ready) {
   return {
     lost: T.lost, destroy: T.destroy,
     draw(E, t, busy, k) {
-      if (!T.begin(E, t, ready)) return F.canvas;
+      // its fires are drawn over it (decks.js): until a share comes nothing in it changes
+      if (!T.begin(E, t, ready, !busy.length && E.lit < 0.004 && E.pools.every((p) => p.glow < 0.004))) return F.canvas; T.step(t);
       const here = new Map(busy.map((b) => [b.p, b])), u = E.unit(), far = u * k < 40 ? 'far' : undefined, K = k * BIG, o = E.pools[0];
       for (const p of E.pools) { if (p.own) T.shade(p.x, p.y, p.z, 1.62 * K, 1.62 * K, FRONT_JADE, 0.7); else T.shade(p.x, p.y, p.z, 0.92 * k, 0.92 * k, p.a, 0.75); if (u > 7.5) for (const b of p.bulbs) T.shade(b.x, b.y, b.z, 0.19 * k, 0.19 * k, 0, 0.55); }
       F.flush(true);

@@ -13,18 +13,19 @@ const DISC = () => { const s = new Shape(), n = 96, m = mat('#ffffff', 0, 0.42, 
 // outlines [[how far out, how high]...] and what they are made of
 export function createStage({ parts, paint, rim, foot, bays = 0.5 }) {
   const F = createForge(); if (!F) return null;
-  const kept = {}, P = {}; let at = null, last = 0, seen = '', was = null;
+  const kept = {}, P = {}; let at = null, last = 0, seen = '', was = null, rest = false;
   const shape = (k, make) => kept[k] || (kept[k] = F.shape(make()));
   const S = (k, a) => shape(a == null ? k : `${k}|${a}`, () => (k === 'patch' ? PATCH() : k === 'disc' ? DISC() : parts[k](a)));
   const ring = ([P0, m], R, k) => shape(k + R.toFixed(3), () => new Shape().turned(0, 0, 0, P0.map(([x, y]) => [R + x, y]), m, 96));
   const wall = (R, H) => shape(`wall${R.toFixed(3)}${H.toFixed(2)}`, () => new Shape().turned(0, 0, 0, [[R - 0.012, -H], [R - 0.012, -0.05]], mat('#ffffff', 0, 0.96, 0, 1), 96, Math.max(10, Math.round((R * TAU) / (H * bays)))));
   return {
     F, S, P,
-    // a new picture. false: the last one is still good (a big tower that nobody turns)
-    begin(E, t, ready) {
+    // a new picture. false: the last one is still good (nobody turns it and it is a moment old,
+    // a big tower's a little longer; or `idle`: nothing in it moves or shines, and it was drawn so)
+    begin(E, t, ready, idle = false) {
       const now = ready(), view = `${E.yaw}|${E.zoom}|${E.cs.p}|${E.at(0, 0, 0).y}|${E.W}x${E.H}@${E.D}|${now}`;
-      if (E.pools === was && view === seen && E.pools.length > 9 && t - last < 30) return false;
-      was = E.pools; seen = view; if (now !== at) { at = now; for (const k of Object.keys(paint)) { const [cv, wrap] = paint[k](now) || []; if (cv) P[k] = F.painting(cv, !!wrap); } }
+      if (E.pools === was && view === seen && ((idle && rest) || t - last < (E.pools.length > 9 ? 30 : 15))) return false;
+      was = E.pools; seen = view; rest = idle; if (now !== at) { at = now; for (const k of Object.keys(paint)) { const [cv, wrap] = paint[k](now) || []; if (cv) P[k] = F.painting(cv, !!wrap); } }
       F.begin(E);
       E.floors.forEach((f, i) => { const y = f.y; F.draw(S('disc'), { y, stretch: [f.R, 1, f.R], painting: P.floor }); F.draw(ring(rim, f.R, 'ring'), { y }); if (i === E.floors.length - 1) F.draw(ring(foot, f.R, 'foot'), { y }); else F.draw(wall(f.R, E.tall), { y, painting: P.bay }); });
       F.flush(); return true;
