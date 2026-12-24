@@ -44,7 +44,7 @@ const fitted = (g, im, w, h, from = null) => { const key = `${im.src || ''}|${w.
 const brass = (c, y0, y1) => { const g = c.createLinearGradient(0, y0, 0, y1); for (const [q, v] of [[0, '#7a531c'], [0.22, '#ffe9b4'], [0.45, '#c8964a'], [0.8, '#6d4617'], [1, '#2a1906']]) g.addColorStop(q, v); return g; };
 const ball = (c, x, y, r, tones = ['#fff6d8', '#e3b75f', '#8a5f20', '#2a1906']) => { const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.08, x, y, r); tones.forEach((v, i) => g.addColorStop(i / (tones.length - 1), v)); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
 const city = (o) => ({
-  files: o.ink ? o.files : { sky: '/steam/storm-valley.webp?v=f45431cc', ...o.files }, lasts: o.lasts, again: 0.9, inOrder: true,
+  files: o.ink ? o.files : { sky: '/steam/storm-valley.webp?v=f45431cc', ...o.files }, lasts: o.lasts, again: 0.9, inOrder: true, lit: !o.ink,
   places(W, H) {
     const G = H - 2, h = Math.min(H * 0.88, (W * o.wide) / o.tower[0]), w = h * o.tower[0], hs = Math.min(H * o.low, h * o.low * 1.12), ws = hs * o.street, half = w * o.hide, out = [];
     for (let i = 0; i * ws < W / 2 + 8; i++) for (const x of [W / 2 + half + i * ws, W / 2 - half - (i + 1) * ws]) for (const [a, b, tx, ty, row = 1] of o.houses) { const at = x + tx * ws; if (at > 7 && at < W - 7) out.push({ x: at, y: G - hs + ty * hs, G, tile: x, a, b, row, w: ws, h: hs }); }
@@ -201,8 +201,8 @@ export function createStrikes(id = themeId()) {
       while (t >= next) { const i = choose(); if (i >= 0) fire(i, chance() < 0.05 + (ths >= 30 ? 0.015 : 0)); next = t + clamp(-Math.log(1 - chance()) / rate, 0.16, 2.6); }
       while (bolts.length && t - bolts[0].t0 > 1) bolts.shift(); chips = chips.filter((p) => t - p.t0 < p.life); draw(c, true);
     },
-    // Performance Mode's one picture: three strikes, one of them golden, just as they land
-    pose(c, W, H, D) { lay(W, H, D); t = 100; bolts.length = 0; chips = []; hits.clear(); count = 0; const n = g.targets.length, mid = Math.floor(n / 2); for (const [i, big, ago] of [[0, false, 0.16], [mid, true, 0.12], [n - 1, false, 0.14], [Math.max(1, mid - 3), false, 0.5]]) if (i < n) fire(i, big, t - ago); draw(c, false); },
+    // Performance Mode's one picture: three strikes, one of them golden, just as they land; in a city, with their lights on already
+    pose(c, W, H, D) { lay(W, H, D); t = 100; bolts.length = 0; chips = []; hits.clear(); count = 0; const n = g.targets.length, mid = Math.floor(n / 2); for (const [i, big, ago] of [[0, false, 0.16], [mid, true, 0.12], [n - 1, false, 0.14], [Math.max(1, mid - 3), false, 0.5]]) if (i < n) fire(i, big, t - ago); if (L.lit) for (const h of hits.values()) h.t0 = t - 0.8; draw(c, false); },
     look: () => ({ targets: g ? g.targets.length : 0, bolts: bolts.length, chips: chips.length, hits: hits.size, fired: count, t }),
   };
 }
