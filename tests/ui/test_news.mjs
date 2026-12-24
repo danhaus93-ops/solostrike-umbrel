@@ -146,7 +146,9 @@ test('3.9.32: Strike Gold, for every install of LoneStrike and no LoneStrike Cas
   const v = NEWS.find((n) => n.id === 'strike-gold-2026-12');
   assert.ok(v && v.coin === 'btc' && !v.store);
   const text = v.title + ' ' + v.lines.join(' ');
-  for (const name of ['braiins', 'nicehash', 'rental', 'port 4334', 'Settings → Hunt']) assert.ok(text.includes(name), name);
+  for (const name of ['braiins', 'nicehash', 'rental', 'NiceHash port', 'Settings → Hunt']) assert.ok(text.includes(name), name);
+  // the App Store's LoneStrike has other ports: news for both names none of LoneStrike Test's
+  for (const n of NEWS) if (n.store !== 'community') assert.ok(!/\b(3333|3334|4333|4334|3336|3335|33335)\b/.test([n.title, ...n.lines].join(' ')), n.id);
   assert.ok(!/vault|BCH|Cash/i.test(text), text);
 });
 
