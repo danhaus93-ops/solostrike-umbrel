@@ -5,7 +5,7 @@
 // they have. A look brings a painter:
 //
 //   size    [wide, high], its own units; the scene is fitted into the room and centered
-//   words   how the lettering over it looks; from: where the bills come out of
+//   words   how the lettering over it looks; from: where the bills come out of; fly: how, if not to all sides
 //   paint(view, pics, tools)  makes the parts that don't change, once per size
 //   draw(x, S, art)           one frame; S says how things stand (below)
 import { TAU, clamp, mix, EASE, rng, rgba, drawMark, rr, tween, at, go, moving, shortDiff } from '../../rental/draw.js';
@@ -93,7 +93,7 @@ export const stepScene = (look) => function createSteps(options = {}) {
     x.save(); x.translate(shake, shake * 0.4); look.draw(x, S, art);
     if (blk > 1.2 && !calm) {
       const fade = blk > CRACK.shut - 0.6 ? 1 - EASE.io(blk - CRACK.shut + 0.6) : 1, [ox, oy] = look.from || [0, 0];
-      if (fade > 0) for (const b of BILLS) { const d = blk - b.at; if (d < 0) continue; const age = d % (b.life + 0.5); if (age > b.life) continue; const q = age / b.life; bill(x, ox + Math.cos(b.a) * b.v * age * (0.6 + q), oy + Math.sin(b.a) * b.v * 0.55 * age - b.up * age + 46 * age * age, b.w * (0.35 + 1.05 * q), b.ph + b.spin * age, b.ph + b.flip * age, clamp(age * 5, 0, 1) * clamp((1 - q) * 4, 0, 1) * fade); }
+      if (fade > 0) for (const b of BILLS) { const d = blk - b.at; if (d < 0) continue; const age = d % (b.life + 0.5); if (age > b.life) continue; const q = age / b.life; const [px, py] = look.fly ? look.fly(b, age, q) : [ox + Math.cos(b.a) * b.v * age * (0.6 + q), oy + Math.sin(b.a) * b.v * 0.55 * age - b.up * age + 46 * age * age]; bill(x, px, py, b.w * (0.35 + 1.05 * q), b.ph + b.spin * age, b.ph + b.flip * age, clamp(age * 5, 0, 1) * clamp((1 - q) * 4, 0, 1) * fade); }
       words(x, EASE.out((blk - CRACK.title) / 0.45) * fade, mix(1.35, 1, EASE.back((blk - CRACK.title) / 0.5)), text.open, crack.amount, 38, 25);
     }
     if (still) words(x, 1, 1, text.open, crack.amount, 38, 25);
