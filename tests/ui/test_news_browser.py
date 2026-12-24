@@ -47,11 +47,11 @@ def check(name, ok, detail=''):
 
 
 OWN_PK = 'ab12' + 'f' * 60
-OLD_NEWS = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12', 'steampunk-btc-2026-12', 'steampunk-bch-2026-12', 'four-looks-bch-2026-12']
+OLD_NEWS = ['app-store-btc-2026-12', 'town-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12', 'steampunk-btc-2026-12', 'steampunk-bch-2026-12', 'four-looks-bch-2026-12']
 
 
 ADDR = {'btc': 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'bch': 'bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a'}
-NEWEST = {'btc': 'steampunk-btc-2026-12', 'bch': 'four-looks-bch-2026-12'}      # of the news there is
+NEWEST = {'btc': 'town-btc-2026-12', 'bch': 'four-looks-bch-2026-12'}      # of the news there is
 
 
 def pulse(enabled, status='live'):

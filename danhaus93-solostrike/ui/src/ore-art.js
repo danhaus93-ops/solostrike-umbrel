@@ -86,6 +86,8 @@ export function paintOre(ctx, s, seed = 0) {
   ctx.drawImage(scaled(src, Math.max(12, Math.ceil((s * k) / 6) * 6)), -s / 2, -s / 2, s, s);
   return true;
 }
+// The look's own pickaxe, upright, or none
+export const lookPick = () => { const a = huntArt(); return (a && a.pick) || null; };
 // The look's own pickaxe round the origin, `size` high and held as the drawn one is; false if it has none
 export function paintPick(ctx, size) {
   const a = huntArt(), im = a && a.pick && picture(a.pick);

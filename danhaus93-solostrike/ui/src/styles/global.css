@@ -1655,3 +1655,9 @@ body.ss-in-iframe .ss-app-header {
 }
 /* the node's rows closer together there: its peers have the room */
 @media (max-width: 767px) and (max-height: 700px) { .ls-node > div:not(:first-child):not(:last-child) { padding-top:.34rem !important; padding-bottom:.34rem !important; } }
+
+/* 3.9.41: in the carousel the Hunt's picture takes all the room its card has, in every theme
+   (until then the ones the app came with stopped at 280px, over a gap). Scrolled down a page it keeps that. */
+.ss-carousel [data-hunt-view] { max-height:none !important; }
+/* and on the shortest phones it gives way, so that the figures under it are whole */
+@media (max-width:767px) and (max-height:600px) { .ss-carousel div:has(> div > [data-hunt-view]) { min-height:0 !important; } .ss-carousel [data-hunt-view] { min-height:84px !important; } }

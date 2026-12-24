@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.40"
+version: "3.9.41"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.41 — The town lights up
+
+
+  🏆 Find a block, and the Hunt card celebrates it now. When the full-screen party closes, one great golden bolt strikes, everything on the card lights up, and for 24 hours it says BLOCK FOUND with the number of your block. It works in every theme and with every Hunt animation. To see it now: Settings → Hunt → Preview Celebration shows the party, and then the card for a minute.
+
+
+  ⚡ The Strike in Steampunk hits a whole town now: a foundry, an observatory, a power house, a train station, a waterworks and an airship dock around a clock tower. A building that is hit lights up, so the more hashrate you have, the more of the town is lit. Golden bolts always go into the tower: its hands race, then settle on your own time again. The Tesla coils stay on Pulse, where each one is a pool.
+
+
+  📱 In the original themes the Hunt's animation now fills its card on tall phones, instead of stopping short of it. On the shortest ones it gives way, so that every number under it shows.
+
+
   v3.9.40 — The Iron Mole
 
 

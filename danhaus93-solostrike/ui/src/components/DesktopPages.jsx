@@ -588,6 +588,7 @@ export default function DesktopPages({
   stratumHealth, ticker = null, onOpenSettings, openModal, onWorkerClick,
   status = 'Mining Live', zmq = null, strikes = 0, lang = 'en', poolPin = null, crewTree = null,
   front = 0,                       // 3.9.31: a new value brings the first page up
+  hunt = 0,                        // 3.9.41: and here the one with the Hunt
 }){
   const tt = useMemo(()=>makeTT(lang),[lang]);
   _tt = tt;
@@ -606,6 +607,7 @@ export default function DesktopPages({
   const scalerRef=useRef(null);
   const go=useCallback(p=>{setPage(Math.max(0,Math.min(NP-1,p)));},[]);
   useEffect(()=>{ if(front) go(0); },[front,go]);
+  useEffect(()=>{ if(hunt) go(1); },[hunt,go]);
   const M=(name)=>()=>openModal&&openModal(name);
 
   useEffect(()=>{ pokeDots(); return ()=>clearTimeout(dotsTimer.current); },[page,pokeDots]);

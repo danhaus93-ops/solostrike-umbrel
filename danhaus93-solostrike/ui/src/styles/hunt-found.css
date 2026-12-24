@@ -1,0 +1,39 @@
+/* A block you found, on the Hunt card for a day (components/HuntFound.jsx, 3.9.41) */
+.hf { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; pointer-events:none; padding-bottom:8px; box-sizing:border-box; overflow:hidden; --hi:color-mix(in srgb, var(--amber) 55%, #fff); container:hf / size; }
+.hf-stand { position:relative; flex:0 1 50%; min-height:0; width:min(66%, 300px); container-type:size; display:flex; align-items:flex-end; justify-content:center; }
+.hf-block { position:relative; z-index:1; width:100%; height:100%; display:flex; align-items:flex-end; justify-content:center; }
+.hf-glow { position:absolute; left:50%; bottom:-12%; width:128%; height:112%; transform:translateX(-50%); background:radial-gradient(closest-side, rgba(255,206,104,.50), rgba(255,186,72,.20) 55%, transparent); animation:hfGlow 4.6s ease-in-out infinite; }
+@keyframes hfGlow { 0%,100% { opacity:.72; } 50% { opacity:1; } }
+:root .hf.hf .hf-plate { flex:none; position:relative; z-index:2; max-width:92%; height:auto; margin:5px 0 0 !important; padding:4px 16px 5px !important; white-space:nowrap; }
+:root .hf.hf .hf-plate b { display:block; font-family:var(--fd); font-size:clamp(.62rem, 3.4vw, .74rem); font-weight:700; line-height:1.2; letter-spacing:.09em; text-transform:uppercase; }
+:root .hf.hf .hf-plate span { display:block; font-family:var(--fm); font-size:clamp(.62rem, 3.4vw, .76rem); font-weight:700; line-height:1.25; letter-spacing:.03em; opacity:.92; }
+:root .hf.hf[data-look="steam"] .hf-plate { height:38px; padding:0 2px !important; }
+:root .hf.hf.storm .hf-plate { margin-bottom:2px !important; }
+/* Jade Temple: between its carved seals */
+:root[data-theme="cash-jade"] .hf.hf.storm .hf-plate { padding:4px 9px 5px !important; } :root[data-theme="cash-jade"] .hf.hf.storm .hf-plate b { font-size:min(3vw, .66rem); letter-spacing:.05em; }
+/* Greenback: a stamp, in the red of its serial numbers */
+:root[data-theme="cash-note"] .hf.hf .hf-plate { color:#a5341f !important; background:#f3f6ea !important; border:2px solid #a5341f; outline:.8px solid #a5341f; outline-offset:-5px; border-radius:3px; box-shadow:none; transform:rotate(-2.5deg); padding:6px 18px 6px !important; }
+:root[data-theme="cash-note"] .hf:not(.storm) .hf-plate { margin-top:-20px !important; }
+:root[data-theme="cash-note"] .hf-glow { background:radial-gradient(closest-side, rgba(239,244,230,.96), rgba(239,244,230,.7) 60%, transparent); animation:none; }
+:root[data-theme="cash-note"] .hf-stand { width:min(82%, 360px); flex-basis:44%; }
+/* these stand on a shelf in their case, and leave room for it: here there is none */
+:root:is([data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .hf-block > [data-trophy] { height:min(92cqh, 84cqw, 230px) !important; }
+/* little room, on a small phone: more of it for the block; none, and the plate stands alone */
+@container hf (max-height:239px) { .hf-stand { flex-basis:72%; } }
+@container hf (max-height:169px) { .hf-stand { display:none; } }
+/* new: one great strike, and there it stands */
+.hf-ring { position:absolute; left:50%; bottom:22%; width:74cqmin; height:74cqmin; margin:0 0 0 -37cqmin; border-radius:50%; border:3px solid rgba(255,222,140,.95); box-shadow:0 0 18px rgba(255,206,104,.9), inset 0 0 14px rgba(255,206,104,.6); opacity:0; animation:hfRing .9s .52s ease-out; }
+@keyframes hfRing { 0% { opacity:.95; transform:scale(.25); } 100% { opacity:0; transform:scale(2.1); } }
+.hf-block { animation:hfStand .55s .50s cubic-bezier(.2,1.5,.4,1) backwards; }
+@keyframes hfStand { 0% { opacity:0; transform:scale(.35); } 40% { opacity:1; } 100% { opacity:1; transform:none; } }
+.hf.pick .hf-block { animation:hfHit .5s .62s cubic-bezier(.3,1.6,.4,1); }
+@keyframes hfHit { 0% { transform:none; } 18% { transform:scale(1.07,.86) translateY(4%); } 45% { transform:scale(.96,1.05); } 100% { transform:none; } }
+.hf.pick .hf-ring { animation-delay:.62s; }
+.hf-pick { position:absolute; z-index:2; left:50%; bottom:60%; width:min(44cqw, 60cqh); margin-left:-4cqw; transform-origin:82% 88%; opacity:0; animation:hfPick 1.5s cubic-bezier(.55,0,.9,.35); }
+.hf-pick img { display:block; width:100%; height:auto; } .hf-pick.own img { width:118%; margin:0 0 0 -9%; transform:rotate(-28.6deg); }
+@keyframes hfPick { 0% { opacity:0; transform:translate(16%,6%) rotate(26deg); } 14% { opacity:1; } 28% { opacity:1; transform:translate(18%,4%) rotate(40deg); } 42% { opacity:1; transform:translate(-4%,26%) rotate(-30deg); } 56% { opacity:1; transform:translate(6%,14%) rotate(-10deg); } 100% { opacity:0; transform:translate(18%,2%) rotate(22deg); } }
+.hf-plate { animation:hfPlate .5s .95s cubic-bezier(.2,1.3,.4,1) backwards; }
+@keyframes hfPlate { 0% { opacity:0; translate:0 60%; } 100% { opacity:1; translate:none; } }
+.hf.storm .hf-plate { animation-delay:1.25s; }
+.hf.still *, .hf.still { animation:none !important; }
+@media (prefers-reduced-motion: reduce) { .hf * { animation:none !important; } .hf-pick { display:none; } }

@@ -443,6 +443,13 @@ export function createLightningWebGL(canvas, opts = {}) {
         intensity: mega ? 1 : (gold ? 0.7 : 0.4),
       });
     }
+    // on something that stands there: sparks where it lands
+    if (boltOpts.lands) {
+      for (let s = 0; s < (mega ? 26 : 5); s++) {
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, speed = (mega ? 60 : 30) + Math.random() * (mega ? 150 : 60);
+        state.sparks.push({ x: lastP.x, y: lastP.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, life: 0, maxLife: (mega ? 0.6 : 0.3) + Math.random() * 0.4 });
+      }
+    }
     if (mega) state.flash = Math.max(state.flash, 0.6);
     else if (gold) state.flash = Math.max(state.flash, 0.25);
     // Sparks at branch points
@@ -537,7 +544,13 @@ export function createLightningWebGL(canvas, opts = {}) {
         const isMega = scale === 'bfm'
           ? Math.random() < 0.04
           : (ths >= 30 && Math.random() < 0.015);
-        spawnBolt(isMega ? { type: 'mega' } : {});
+        // 3.9.41: a block you found stands there (stepOpts.found, its box): the storm has turned to
+        // gold, more than half of it goes into the block, and nothing comes down behind it
+        const f = stepOpts.found, x = f && (Math.random() < 0.55 ? f.x + f.w * (0.3 + 0.4 * Math.random()) : 8 + Math.random() * (state.W - 16));
+        spawnBolt(isMega && !f ? { type: 'mega' } : !f ? {} : {
+          x, type: isMega ? 'mega' : Math.random() < 0.8 ? 'gold' : undefined,
+          ...(x > f.x - 8 && x < f.x + f.w + 8 ? { targetY: f.y + f.h * 0.10, lands: true } : {}),
+        });
       }
     }
 

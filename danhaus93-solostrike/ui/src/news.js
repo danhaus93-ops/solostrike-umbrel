@@ -89,6 +89,21 @@ export const NEWS = [
       'Steampunk is yours to pick: until you do, the green you know stays as it is.',
     ],
   },
+  // 3.9.41: the Hunt card celebrates a block, and Steampunk's lightning hits a town. LoneStrike
+  // Cash has both, too: the story of its four looks says so
+  {
+    id: 'town-btc-2026-12',
+    v: '3.9.41', on: '2026-12-24',
+    coin: 'btc',
+    tag: 'New',
+    title: 'Find a block, light up the town',
+    picture: { src: '/news/town.webp?v=79544e69', alt: 'Steampunk: every light in town is on under a golden bolt' },
+    lines: [
+      'The Hunt card celebrates your blocks now. When the full-screen party closes, one great golden bolt strikes, everything on the card lights up, and for 24 hours it says BLOCK FOUND with the number of your block. Every theme does it its own way.',
+      'In Steampunk, The Strike hits a town around a clock tower. A building that is hit lights up, so the more hashrate you have, the more of the town is lit. The clock shows your own time.',
+      'Want to see it now? Settings → Hunt → Preview Celebration.',
+    ],
+  },
   // 3.9.40 (LoneStrike Cash Dev 1.5.25): the four looks only LoneStrike Cash has
   {
     id: 'four-looks-bch-2026-12',
@@ -100,6 +115,7 @@ export const NEWS = [
     lines: [
       'Settings → Themes has four looks that only LoneStrike Cash has: Greenback, an engraved banknote; The Vault, in steel and brass; High Roller, a casino in the twenties; and Jade Temple, deep in the jungle.',
       'Each has its own counter and gauges, its own lightning and Pulse, a scene of its own for a block you find, and its own card while you rent hashrate.',
+      'Find a block, and the Hunt card lights up too: for 24 hours it says BLOCK FOUND with the number of your block.',
       'They are yours to pick: until you do, the green you know stays as it is.',
     ],
   },

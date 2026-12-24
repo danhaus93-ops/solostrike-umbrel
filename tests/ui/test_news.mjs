@@ -25,11 +25,11 @@ test('every item has a unique id, a title and its paragraphs', () => {
 });
 
 test('a community install of each app gets its own app\'s store news, an App Store install only the news for everyone', () => {
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: [] })), ['app-store-btc-2026-12', 'steampunk-btc-2026-12', 'town-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   assert.deepEqual(ids(pending({ coin: 'bch', store: 'community', seen: [] })), ['cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-bch-2026-12', 'four-looks-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
   // 3.9.28: Pulse past 10 PH/s is news for every install
   // 3.9.30: and so is the invite to join Pulse
-  assert.deepEqual(ids(pending({ coin: 'btc', store: undefined, seen: [] })), ['steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: undefined, seen: [] })), ['steampunk-btc-2026-12', 'town-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   // 3.9.31: and Crack the Vault, for every LoneStrike Cash
   assert.deepEqual(ids(pending({ coin: 'bch', store: 'official', seen: [] })), ['steampunk-bch-2026-12', 'four-looks-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
 });
@@ -78,9 +78,9 @@ test('closed on this device: not shown again; a new item still is', () => {
   assert.deepEqual(readSeen(store), []);
   markSeen(['app-store-btc-2026-12'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12']);
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store) })), ['steampunk-btc-2026-12', 'town-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   const items = [...NEWS, { id: 'next', title: 't', lines: ['x'] }];
-  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12', 'next']);
+  assert.deepEqual(ids(pending({ coin: 'btc', store: 'community', seen: readSeen(store), items })), ['steampunk-btc-2026-12', 'town-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12', 'next']);
   markSeen(['next'], store);
   assert.deepEqual(readSeen(store), ['app-store-btc-2026-12', 'next']);
 });
@@ -110,7 +110,7 @@ test('3.9.30: the invite to join Pulse, for every install of both apps', () => {
   assert.ok(!/LoneStrike/.test(text), text);
   assert.ok(text.includes('Settings → Pulse') && text.includes('100% yours'));
   // an install that has seen all the old news gets it alone
-  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-btc-2026-12', 'steampunk-bch-2026-12', 'four-looks-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12'];
+  const old = ['app-store-btc-2026-12', 'cash-dev-ports-2026-12', 'app-store-bch-2026-12', 'steampunk-btc-2026-12', 'town-btc-2026-12', 'steampunk-bch-2026-12', 'four-looks-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'strike-gold-2026-12', 'year-review-2026-12', 'crew-pictures-2026-12'];
   for (const coin of ['btc', 'bch']) for (const store of ['community', undefined]) {
     assert.deepEqual(ids(pending({ coin, store, seen: old })), ['pulse-join-2026-12'], coin + ' ' + store);
   }

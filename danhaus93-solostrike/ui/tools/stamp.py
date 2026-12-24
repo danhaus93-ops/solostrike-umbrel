@@ -4,7 +4,7 @@
 Run it after changing a picture; tests/ui/test_miner_art.mjs checks it."""
 import glob, hashlib, os, re
 B = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-DIRS = 'steam|ore|note|vault|roll|jade|mine'
+DIRS = 'steam|ore|note|vault|roll|jade|mine|news'
 def stamped(m):
     with open(os.path.join(B, 'public', m.group(1)), 'rb') as f:
         return f"/{m.group(1)}?v={hashlib.md5(f.read()).hexdigest()[:8]}"

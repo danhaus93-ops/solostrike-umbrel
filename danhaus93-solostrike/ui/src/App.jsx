@@ -21,7 +21,9 @@ import { createConstellationCube } from './constellation-cube.js';
 import { pulseArt, floorsOf } from './components/looks/pulse.js';
 import StillDeck from './components/steam/StillDeck.jsx';
 import { createLightningWebGL } from './lightning-webgl.js';
-import { createStrikes, ownStrikes } from './components/looks/strikes.js';
+import { bill as billChip, createStrikes, ownStrikes } from './components/looks/strikes.js';
+import HuntFound from './components/HuntFound.jsx';
+import { huntFound, inTheWay } from './huntFound.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
@@ -522,7 +524,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.40'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.41'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -3303,7 +3305,7 @@ function BitcoinNodePanel({ nodeInfo, sync = null, zmq = null, tt = (x) => x }) 
 const NF_RGB = IS_CASH ? '52, 211, 153' : '245, 166, 35';
 const NF_HOT = IS_CASH ? '167, 243, 208' : '245, 200, 110';
 const NF_DIM = IS_CASH ? 'rgba(20, 90, 60, 0.18)' : 'rgba(120, 90, 30, 0.18)';
-function NonceField({ hashrate, huntAnim, performanceMode }) {
+function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
   const canvasRef = useRef(null);
   const lightningGLCanvasRef = useRef(null);   // rev54: WebGL canvas for lightning mode
   const lightningGLRef = useRef(null);          // rev54: WebGL renderer instance
@@ -3337,6 +3339,11 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
   useEffect(() => {
     hrRef.current = hashrate || 0;
   }, [hashrate]);
+  // 3.9.41: a block you found (huntFound.js). It comes up once the card is looked at, with one
+  // great strike, and stands there for as long as `found` says; foundBox is where, for the strikes
+  const foundRef = useRef(null), foundUp = useRef(''), foundBox = useRef(null), foundDue = useRef(false), [shownFound, setShownFound] = useState(null);
+  foundRef.current = found;
+  useEffect(() => { if (!found) { foundUp.current = ''; setShownFound(null); if (strikesRef.current) strikesRef.current.found(false); } }, [found && found.key]);
   useEffect(() => { huntAnimRef.current = huntAnim || 'noncefield'; }, [huntAnim]);
 
   // v1.11.41: Performance Mode ref — checked inside the rAF body to bail
@@ -3368,12 +3375,13 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
     // lightning draw permanently. The container holds both canvases and
     // is always rendered, so observing it gives accurate viewport state
     // regardless of which animation is active.
-    const isVisibleRef = { current: true };
+    // 3.9.41: seen, half of it at least: a block you found comes up then, not before
+    const isVisibleRef = { current: true, seen: typeof IntersectionObserver === 'undefined' };
     let intersectionObserver = null;
     if (typeof IntersectionObserver !== 'undefined') {
       intersectionObserver = new IntersectionObserver((entries) => {
-        for (const e of entries) isVisibleRef.current = e.isIntersecting;
-      }, { threshold: 0.01 });
+        for (const e of entries) { isVisibleRef.current = e.isIntersecting; isVisibleRef.seen = e.isIntersecting && e.intersectionRatio >= 0.5; }
+      }, { threshold: [0.01, 0.5] });
       intersectionObserver.observe(container);
     }
 
@@ -3641,11 +3649,14 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       const edge = own ? Math.min(what.blockSize * 3.3 * roomy, W / 5, H / 4) : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
       const wide = Math.max(22, edge), low = Math.max(18, edge), high = Math.max(26, edge, own ? Math.min(what.size * 2.75 * roomy * 1.24, H * 0.42) : 0);   // above it the pickaxe, raised
       const place = () => [wide + Math.random() * Math.max(1, W - 2 * wide), high + Math.random() * Math.max(1, H - high - low)];
+      // 3.9.41: a block you found stands on the card: the others are struck beside it
+      const free = ([x, y]) => !foundUp.current || !inTheWay(foundBox.current || { x: W * 0.2, y: H * 0.42, w: W * 0.6, h: H * 0.58 }, x, y, own ? edge * 0.55 : 16);
       // 3.9.40: the painted ones are large, so each takes the clearest of a few places
       let spot = place();
+      for (let k = 0; k < 12 && !free(spot); k++) spot = place();
       if (own && others.length) {
         const clear = ([x, y]) => Math.min(...others.map((o) => Math.hypot(o.x - x, (o.y - y) * 0.8) / (o.life > o.maxLife * 0.75 ? 0.5 : 1)));
-        for (let k = 0; k < 7; k++) { const p = place(); if (clear(p) > clear(spot)) spot = p; }
+        for (let k = 0; k < 7; k++) { const p = place(); if (free(p) && clear(p) > clear(spot)) spot = p; }
       }
       return {
         x: spot[0],
@@ -3676,7 +3687,13 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       const roomy = Math.min(1, Math.max(0.66, Math.min(W / 300, H / 220)));   // smaller on a small card
       const expected = spawnRate * dt;
       let toSpawn = Math.floor(expected) + (Math.random() < (expected - Math.floor(expected)) ? 1 : 0);
-      for (let i = 0; i < toSpawn; i++) strikes.push(newStrike(W, H, own, roomy, Math.random() < 0.05, strikes));
+      for (let i = 0; i < toSpawn; i++) strikes.push(newStrike(W, H, own, roomy, Math.random() < (foundUp.current ? 0.3 : 0.05), strikes));
+      // 3.9.41: what flies when the great pickaxe comes down on the block you found (HuntFound.jsx), 0.63 s on; bills in LoneStrike Cash
+      if (foundDue.current) {
+        foundDue.current = false;
+        const s = newStrike(W, H, own, roomy, true), b = foundBox.current, big = newStrike(W, H, own, roomy, true).shards.concat(newStrike(W, H, own, roomy, true).shards, newStrike(W, H, own, roomy, true).shards);
+        strikes.push({ ...s, only: true, ore: !!own || isSteam(), piece: null, x: W / 2, y: b ? b.y + 12 : H * 0.44, maxLife: 2.2, life: 2.2 * 0.55 - 0.63, shards: big.map((q) => ({ ...q, vx: q.vx * 2.3, vy: q.vy * 1.9 - 30, bill: IS_CASH && !/roll|jade/.test(_ssCurrentThemeId() || '') })) });
+      }
 
       for (let i = strikes.length - 1; i >= 0; i--) {
         const s = strikes[i];
@@ -3685,6 +3702,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         const p = s.life / s.maxLife;
 
         // Phase boundaries
+        if (s.only && foundBox.current && p < 0.55) s.y = foundBox.current.y + 12;      // out of the block, wherever it stands
         const blockIn = Math.min(1, p / 0.20);
         const swingFrom = 0.40, swingTo = 0.55;
         const swing = Math.max(0, Math.min(1, (p - swingFrom) / (swingTo - swingFrom)));
@@ -3699,7 +3717,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         const bs = s.blockSize * blockScale;
 
         // ── ORANGE BTC BLOCK with halo ──
-        if (blockAlpha > 0.05) {
+        if (blockAlpha > 0.05 && !s.only) {
           const haloR = bs * (s.ore ? (own ? 3.2 : 2.2) * roomy : s.gold && s.piece ? 1.7 : 1.3);
           const haloAlpha = blockAlpha * 0.35 * (s.gold ? 1.4 : 1.0);
           if (own) { if (s.ore) own.halo(ctx, s.x, s.y, Math.min(haloR, s.x - 3, W - s.x - 3, H - s.y - 3), haloAlpha, strike); } else {
@@ -3763,7 +3781,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         // (NO crater)
 
         // Gold shockwave ring
-        if (s.gold && !(own && own.pick) && strike > 0 && strike < 0.7) {
+        if (s.gold && !s.only && !(own && own.pick) && strike > 0 && strike < 0.7) {
           const ringR = 6 + strike * 36;
           const ringAlpha = (1 - strike / 0.7) * 0.85;
           const ringRgb = s.tint ? s.tint.rgb : '255, 220, 140';
@@ -3789,6 +3807,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
             ctx.rotate(sh.rot + sh.spin * shardElapsed);
             if (s.ore) { const k = own ? 2.4 * roomy : 1.7; ctx.scale(k, k); }
             ctx.globalAlpha = alpha;
+            if (sh.bill) { ctx.scale(1.25, 1.25); billChip(ctx, { turn: sh.rot + sh.spin * 0.35 * shardElapsed }); ctx.restore(); continue; }
             if (own && s.ore) { own.chip(ctx, sh); ctx.restore(); continue; }
             ctx.fillStyle = s.tint
               ? (sh.shade < 0.33 ? s.tint.light : sh.shade < 0.66 ? s.tint.mid : s.tint.dark)
@@ -3807,7 +3826,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         }
 
         // ── PICKAXE: rise → hold wound back → swing down → impact → fade ──
-        const pickaxeAlpha = blockIn * (1 - fadeOut);
+        const pickaxeAlpha = s.only ? 0 : blockIn * (1 - fadeOut);
         if (pickaxeAlpha > 0.05) {
           let yOffset, xOffset, rotation;
           // 3.9.40: near the top it is raised as far as the card goes, and more to the
@@ -4028,7 +4047,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         if (still.more === STILL_AGAIN) {
           const own = huntArt(), roomy = Math.min(1, Math.max(0.66, Math.min(W / 300, H / 220)));
           const few = [[0.50, 0.54, 0.62], [0.17, 0.32, 0.36], [0.84, 0.34, 0.80], [0.20, 0.82, 0.71], [0.81, 0.80, 0.47]], more = [[0.36, 0.20, 0.66], [0.66, 0.17, 0.42], [0.36, 0.76, 0.44], [0.64, 0.82, 0.76], [0.30, 0.50, 0.82], [0.71, 0.52, 0.64], [0.07, 0.58, 0.66], [0.94, 0.58, 0.40]];
-          pickaxeRef.current.strikes = (own || isSteam() ? few : [...few, ...more]).map(([x, y, at]) => { const s = newStrike(W, H, own, roomy, false); s.x = W * x; s.y = H * y; s.life = s.maxLife * at; return s; });
+          pickaxeRef.current.strikes = (own || isSteam() ? few : [...few, ...more]).filter(([x, y]) => !foundUp.current || !(x > 0.16 && x < 0.84 && y > 0.36)).map(([x, y, at]) => { const s = newStrike(W, H, own, roomy, false); s.x = W * x; s.y = H * y; s.life = s.maxLife * at; return s; });
         }
         ctx.clearRect(0, 0, W, H); drawPickaxe(0, W, H); return;
       }
@@ -4041,7 +4060,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         const r = a === 'lightning' ? createLightningWebGL(cv, { scale: 'hunt', theme: _ssCurrentTheme() }) : createNonceFieldWebGL(cv, { mode: 'hunt', theme: _ssCurrentTheme() });
         if (r && !r.failed) {
           r.resize();
-          if (a === 'lightning') { for (const [x, type] of [[0.24], [0.52, 'gold'], [0.79]]) r.spawnBolt({ x: W * x, type }); r.step(0.05, ths, false); } else r.step(6.4, ths, {});
+          if (a === 'lightning') { for (const [x, type, to] of foundUp.current ? [[0.17, 'gold'], [0.5, 'mega', foundBox.current ? (foundBox.current.y + 8) / H : 0.5], [0.84, 'gold']] : [[0.24], [0.52, 'gold'], [0.79]]) r.spawnBolt({ x: W * x, type, ...(to ? { targetY: H * to } : {}) }); r.step(0.05, ths, false); } else r.step(6.4, ths, {});
           ctx.drawImage(cv, 0, 0, W, H); r.destroy();
           const g = cv.getContext('webgl2') || cv.getContext('webgl'), off = g && g.getExtension('WEBGL_lose_context'); if (off) off.loseContext();
           return;
@@ -4074,6 +4093,13 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       }
       const { w: W, h: H } = dimsRef.current;
       const a = huntAnimRef.current;
+
+      // 3.9.41: a block you found comes up, now that the card is looked at
+      const block = foundRef.current;
+      if (block && isVisibleRef.seen && foundUp.current !== block.key) {
+        foundUp.current = block.key; foundDue.current = true; still.key = ''; setShownFound(block);
+        if (ownStrike) { const storm = strikesRef.current || (strikesRef.current = createStrikes()); storm.found(false); storm.found(true); }
+      }
 
       // Performance Mode: draw it if this size or this animation is new, else look again in a while
       if (perfModeRef.current) {
@@ -4109,7 +4135,9 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         }
         if (lightningGLRef.current && !lightningGLRef.current.failed) {
           // Drive WebGL renderer; 2D canvas is hidden via display:none in JSX
-          lightningGLRef.current.step(dt, (hrRef.current || 0) / 1e12, true);
+          const stands = foundUp.current ? foundBox.current || { x: W * 0.32, y: H * 0.46, w: W * 0.36, h: H * 0.54 } : null;
+          if (foundDue.current && stands) { foundDue.current = false; for (const type of ['mega', 'gold', 'gold']) lightningGLRef.current.spawnBolt({ type, x: W / 2, targetY: H * 0.52, lands: type === 'mega' }); }
+          lightningGLRef.current.step(dt, (hrRef.current || 0) / 1e12, true, stands ? { found: stands } : undefined);
           animRef.current = requestAnimationFrame(draw);
           return;
         }
@@ -4236,11 +4264,12 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         position: 'absolute', inset: 0,
         width: '100%', height: '100%',
       }}/>
+      {shownFound && <HuntFound found={shownFound} storm={huntAnim === 'lightning' && ownStrike} pick={huntAnim === 'pickaxe'} still={!!performanceMode} box={foundBox} tt={tt}/>}
     </div>
   );
 }
 
-function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, huntAnim, performanceMode, onOpen, lang = 'en' }) {
+function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, huntAnim, performanceMode, found = null, onOpen, lang = 'en' }) {
   const L = part();
   const tt = useMemo(() => makeTT(lang), [lang]);
   const { perBlock=0, expectedDays=null, perDay=0, perWeek=0, perMonth=0, perYear=0 } = odds||{};
@@ -4312,7 +4341,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
             </span>
           </div>
           <div style={{flex:1, minHeight:0, display:'flex'}}>
-            <NonceField hashrate={hashrate} huntAnim={huntAnim} performanceMode={performanceMode}/>
+            <NonceField hashrate={hashrate} huntAnim={huntAnim} performanceMode={performanceMode} found={found} tt={tt}/>
           </div>
         </div>
 
@@ -17013,7 +17042,23 @@ export default function App() {
     // Open modal with current Hunt animation theme
     setBlockFoundCelebration({ animType: huntAnim, block: newest });
   }, [poolState?.blocks, poolState?._loaded, huntAnim]);
-  const dismissBlockFound = useCallback(() => setBlockFoundCelebration(null), []);
+  // 3.9.41: when the party is closed, the Hunt card goes on with it for a day (huntFound.js);
+  // after Settings' preview for a minute, and there you are taken to it
+  const [foundPreview, setFoundPreview] = useState(null), partyRef = useRef(null);
+  partyRef.current = blockFoundCelebration;
+  const dismissBlockFound = useCallback(() => {
+    const was = partyRef.current;
+    setBlockFoundCelebration(null);
+    if (was && was.preview) { const ts = Date.now(); setFoundPreview({ ...was.block, height: was.block.height, ts, until: ts + 60000 }); }
+  }, []);
+  useEffect(() => {
+    if (!foundPreview) return undefined;
+    const over = setTimeout(() => setFoundPreview(null), Math.max(0, foundPreview.until - Date.now()));
+    const view = document.querySelector('[data-hunt-view]'), slide = view && view.closest('.ss-carousel > *');
+    if (slide) slide.parentElement.scrollTo({ left: slide.offsetLeft, behavior: 'smooth' }); else if (view && !view.closest('.ssdesk')) view.scrollIntoView({ block: 'center', behavior: 'smooth' });      // the computer version turns to its page (hunt=)
+    return () => clearTimeout(over);
+  }, [foundPreview]);
+  const foundOnHunt = huntFound({ blocks: poolState?.blocks, party: !!blockFoundCelebration, preview: foundPreview });
 
   // 3.9.23: the holiday decorations react to the mining. Each accepted share
   // sets off the look's small thing (a flake falls onto the snow bank, a light
@@ -17051,7 +17096,8 @@ export default function App() {
       hash: '0000000000000000000pre00view0celebrationdataonlyaaaaaaaaaaaa',
       ...(IS_CASH ? { shareDiff: 88416, protocol: 'sv1' } : {}),
     };
-    setBlockFoundCelebration({ animType: huntAnim, block: mock });
+    setShowSettings(false); setSettingsTab(null);
+    setBlockFoundCelebration({ animType: huntAnim, block: mock, preview: true });
   }, [poolState, huntAnim]);
   // 3.9.31: Settings → Hunt's preview of the rental card: its start time while it runs
   const [rentalPreview, setRentalPreview] = useState(0);
@@ -17635,7 +17681,7 @@ export default function App() {
     network: <NetworkCard tt={tt} network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} nodeInfo={poolState?.nodeInfo} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock} netBlocks={poolState?.netBlocks}/>,
     node: <BitcoinNodePanel tt={tt} nodeInfo={poolState?.nodeInfo} sync={poolState?.sync} zmq={poolState?.zmq}/>,
     stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
-    hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
+    hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} found={foundOnHunt} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
     luck: <LuckCard tt={tt} luck={poolState?.luck} odds={poolState?.odds} effort={poolState?.snapshots?.blockEffort} sharesThisRound={Math.max(0,(poolState?.shares?.accepted||0)-(poolState?._sharesAtLastBlock||0))} netDiff={Number(poolState?.network?.difficulty) || 0}/>,
     retarget: IS_CASH ? null : <RetargetCard tt={tt} lang={lang} retarget={poolState?.retarget}/>,
     shares: <ShareCard tt={tt} lang={lang} shares={poolState?.shares} pool={poolState?.pool} hashrate={poolState?.hashrate?.current} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,
@@ -17771,6 +17817,7 @@ export default function App() {
             ticker={<Ticker pillsSource={tickerPillsSource} enabled={tickerSettings.enabled && (tickerSettings.metricIds || []).length > 0} speedSec={tickerSettings.speedSec} lang={lang}/>}
             onOpenSettings={()=>setShowSettings(true)}
             front={rentalPreview}
+            hunt={foundPreview ? foundPreview.ts : 0}
             crewTree={hasPiece(holidayDecor?.decor) ? <HolidayPiece decor={holidayDecor.decor} max={300} down={8}/> : null}
             status={status === 'connected' ? 'Mining Live' : (status || 'Mining Live')}
             zmq={poolState?.zmq}
