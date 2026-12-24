@@ -301,14 +301,15 @@ def main():
             check('  the great one on its place in the painting', all(abs(v) < 1.5 for v in great), great)
             fire = app.card('Firepower')
             read = fire.locator('.ls-read')
-            check('the hashrate is on its bulbs, a figure each', read.locator('[data-bulb]').evaluate_all('(l) => l.map((e) => e.dataset.bulb).join("")') == '154' and read.get_attribute('aria-label').startswith('154 TH/s'), read.get_attribute('aria-label'))
+            check('the hashrate is on its bulbs, a figure each', read.locator('[data-bulb]').evaluate_all('(l) => l.map((e) => e.dataset.bulb).join("")') == '15440' and read.get_attribute('aria-label').startswith('154.40 TH/s'), read.get_attribute('aria-label'))
             check('  and the furnace burns beside them', app.until(lambda: app.moves(fire.locator('canvas.ls-furnace')) > .01))
             inside = fire.evaluate("(c) => { const k = c.querySelector('.ss-card-chrome').getBoundingClientRect(), r = c.querySelector('.ls-read').getBoundingClientRect(); return [r.left - k.left, k.right - r.right, r.height]; }")
             check('  all of it on the card', inside[0] > 8 and inside[1] > 8 and inside[2] > 90, inside)
             app.shot('hall')
             app.close()
         # "I think the decimal point needs to be more obvious" (Gavin, Dec 23)
-        for coin, now_, figures, before in (('bch', 6.51e12, '651', 1), ('btc', 24.4e12, '244', 2)):
+        # and two numbers after it, whatever the speed: "So if hash rate goes above 100.9 will steam punk add another 2 light bulbs?" (Dec 24)
+        for coin, now_, figures, before in (('bch', 6.51e12, '651', 1), ('btc', 24.4e12, '2440', 2), ('btc', 100.9e12, '10090', 3)):
             app = App(coin, hashrate={'current': now_, 'peak': now_ * 1.06, 'history': [], 'averages': {}})
             read = app.card('Firepower').locator('.ls-read')
             m = read.evaluate("""(e) => { const b = (k) => { const r = k.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, d = [...e.querySelectorAll('[data-bulb]')].map((g) => b(g.querySelector('.ls-flick path:last-child'))), p = e.querySelector('[data-point]');
