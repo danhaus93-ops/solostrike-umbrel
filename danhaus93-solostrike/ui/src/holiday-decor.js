@@ -3330,8 +3330,9 @@ function halvingLayer(env) {
 
 // ── 3.9.23: the moments of the days themselves ─────────────────────────────
 // The scenes look at this device's own clock for these:
-//   Christmas Eve, 6 pm to 6 am: the moon rises, and Santa's sleigh crosses
-//   it every 10 to 16 seconds, leaving a trail of stardust
+//   Christmas Eve, 6 pm to 6 am: a big full moon stands in the largest room a
+//   card leaves free (3.9.39), and Santa's sleigh crosses it every 16 to 24
+//   seconds, leaving a trail of stardust
 //   New Year's Eve: the last ten seconds counted down, then the new year in
 //   gold over two minutes of fireworks (Christmas's look shows on the 31st;
 //   New Year's look, which the page reloads into within 5 minutes, carries on)
@@ -3346,27 +3347,33 @@ function moonPicture() {
   if (!moonImg && typeof Image !== 'undefined') {
     moonImg = new Image();
     moonImg.decoding = 'async';
-    moonImg.src = '/moon.png';
+    moonImg.src = '/moon-big.webp?v=dcff1cc5';
   }
   return moonImg && moonImg.complete && moonImg.naturalWidth ? moonImg : null;
 }
 
-// Christmas Eve's night sky: the sleigh across the moon, leaving stardust. The
-// moon (the whole of it, 3.9.30) is out only while the sleigh is, so a card's
-// figures under it are only hidden while Santa passes
+// Christmas Eve's night sky: the sleigh across the moon, leaving stardust. 3.9.39:
+// the moon stands as large as the card has room for (moonRoom), all night; where a
+// card is full it is a small one at the edge, out only while the sleigh is, so the
+// figures under it are only hidden while Santa passes (3.9.30)
 function christmasEve(env, sleigh) {
-  let on = false, a = 0, check = 0, wait = 1.5, dust = 0;
+  let on = false, a = 0, check = 0, wait = 1.5, dust = 0, now = null;
   const fx = effects(env);
+  const goal = () => env.moonTo || edgeMoon(env, 0.9, true);
+  const moon = () => now || goal();
   // the height that crosses the moon
-  const moonY = () => { const m = edgeMoon(env, 0.9, true); return m.y - m.r * 0.15; };
+  const moonY = () => { const m = moon(); return m.y - m.r * 0.15; };
   return {
     on: () => on,
     moonY,
     step(dt) {
-      if ((check -= dt) <= 0) { check = 5; on = isEveNight(clock(env)); }
+      if ((check -= dt) <= 0) { check = 5; on = isEveNight(clock(env)); env.eve = on && env.level !== 'lights'; }
       fx.step(dt);
       const p = on ? sleigh.pos() : null;
-      a = clamp(a + (p ? dt / 1.2 : -dt / 1.5), 0, 1);
+      a = clamp(a + (p || (on && env.moonTo) ? dt / 1.2 : -dt / 1.5), 0, 1);
+      // to the next card's sky it glides, growing or shrinking; unseen it is there at once
+      const g = goal(), k = now && a > 0.02 ? Math.min(1, dt * 2.4) : 1;
+      now = now && k < 1 ? { x: now.x + (g.x - now.x) * k, y: now.y + (g.y - now.y) * k, r: now.r + (g.r - now.r) * k } : { ...g };
       if (!on) return;
       if (env.level !== 'lights' && (wait -= dt) <= 0 && sleigh.summon({ y: moonY() })) wait = rnd(16, 24);
       if (p && (dust -= dt) <= 0) {
@@ -3376,9 +3383,10 @@ function christmasEve(env, sleigh) {
     },
     draw(ctx) {
       if (a > 0) {
-        const m = edgeMoon(env, 0.9, true), img = moonPicture();
-        glow(ctx, m.x, m.y, m.r * 3.2, '#FFF3C4', 0.32 * a);
-        ctx.globalAlpha = a * 0.9;
+        const m = moon(), img = moonPicture();
+        glow(ctx, m.x, m.y, m.r * Math.min(3.2, 1.7 + 63 / m.r), '#FFF3C4', 0.42 * a);
+        glow(ctx, m.x, m.y, m.r * 1.3, '#FFF9E0', 0.75 * a);
+        ctx.globalAlpha = a * 0.96;
         if (img) ctx.drawImage(img, m.x - m.r, m.y - m.r, m.r * 2, m.r * 2);
         else { ctx.fillStyle = '#FFF6DA'; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, TAU); ctx.fill(); }
         ctx.globalAlpha = 1;
@@ -3877,6 +3885,8 @@ export function wordsOn(env) {
   const map = new Uint8Array(w * h), range = document.createRange(), rects = [];
   const clip = (v, n) => clamp(Math.floor(v / CELL), 0, n - 1);
   const off = (r) => !(r.width > 1 && r.height > 1) || r.bottom <= 0 || r.right <= 0 || r.top >= env.H || r.left >= env.W;
+  const full = env.eve ? new Uint8Array(w * h) : null;
+  const mark = (m, r) => { if (m === full) boxes.push([r.left, r.top, r.right, r.bottom]); for (let y = clip(r.top, h); y <= clip(r.bottom, h); y++) for (let x = clip(r.left, w); x <= clip(r.right, w); x++) m[y * w + x] = 1; }, boxes = [];
   for (const box of document.querySelectorAll('.ss-carousel > *, .ssdesk .viewport')) {
     if (off(box.getBoundingClientRect())) continue;
     const walk = document.createTreeWalker(box, 4 /* NodeFilter.SHOW_TEXT */);
@@ -3886,12 +3896,29 @@ export function wordsOn(env) {
       for (const r of range.getClientRects()) {
         if (off(r)) continue;
         rects.push([r.left, r.top, r.width, r.height]);
-        for (let y = clip(r.top, h); y <= clip(r.bottom, h); y++) for (let x = clip(r.left, w); x <= clip(r.right, w); x++) map[y * w + x] = 1;
+        mark(map, r);
+      }
+    }
+    // Christmas Eve's moon also keeps off the pictures, charts, bars and frames
+    if (full) for (const el of box.querySelectorAll('*')) {
+      if (el.ownerSVGElement) continue;
+      const r = el.getBoundingClientRect();
+      if (off(r)) continue;
+      if (/^(img|canvas|svg|video|input|button)$/i.test(el.tagName)) { mark(full, r); continue; }
+      const c = getComputedStyle(el), { left, top, right, bottom } = r;
+      if (!el.firstElementChild && (c.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor))) mark(full, r);
+      else if (r.width < env.W * 0.9) {
+        if (parseFloat(c.borderTopWidth)) mark(full, { left, right, top, bottom: top });
+        if (parseFloat(c.borderBottomWidth)) mark(full, { left, right, top: bottom, bottom });
+        if (parseFloat(c.borderLeftWidth)) mark(full, { left, right: left, top, bottom });
+        if (parseFloat(c.borderRightWidth)) mark(full, { left: right, right, top, bottom });
       }
     }
   }
+  if (full) for (const [x, y, dx, dy] of rects) mark(full, { left: x, top: y, right: x + dx, bottom: y + dy });
   return {
     rects,
+    free: full && { w, h, map: full, boxes },
     // how much of the square around a point is words, 0..1
     share(x, y, r) {
       let n = 0, all = 0;
@@ -3927,6 +3954,43 @@ function clearSky(env) {
   return best;
 }
 
+// 3.9.39: the largest round stretch of a card with nothing on it, for Christmas
+// Eve's moon: no words, pictures or frames; the higher one of two alike, and the one
+// it is in already as long as that is nearly as good. null: no card has room for it.
+export function moonRoom(env) {
+  const f = env.words && env.words.free;
+  if (!f) return null;
+  const { w, h, map, boxes } = f, top = env.top + (env.room || 21) + 14, low = env.ground - 52, far = new Float32Array(w * h);
+  const y0 = Math.floor(top / CELL), y1 = Math.min(h, Math.ceil(low / CELL)), most = Math.min(env.W * 0.3, 132), was = env.moonTo;
+  const at = (x, y) => (x < 0 || x >= w || y < y0 || y >= y1 ? 0 : far[y * w + x]);
+  // how far each square is from the nearest thing: once down, once up
+  for (let i = 0; i < far.length; i++) far[i] = map[i] ? 0 : 1e3;
+  for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) { const i = y * w + x; far[i] = Math.min(far[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.414, at(x + 1, y - 1) + 1.414); }
+  for (let y = y1 - 1; y >= y0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; far[i] = Math.min(far[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.414, at(x - 1, y + 1) + 1.414); }
+  // the same to the pixel, with a little air
+  const room = (x, y) => {
+    let d = Math.min(x, env.W - x, y - top, low - y);
+    for (const [l, t, r, b] of boxes) d = Math.min(d, Math.hypot(Math.max(l - x, 0, x - r), Math.max(t - y, 0, y - b)));
+    return d - 7;
+  };
+  const worth = (x, y, r) => Math.min(r, most) * (1 - 0.25 * (y - top) / Math.max(1, low - top)) - Math.abs(x - env.W / 2) * 0.02 + (was && Math.hypot(was.x - x, was.y - y) < 20 ? 9 : 0);
+  let best = null;
+  for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
+    if (at(x, y) < 3.4) continue;
+    const cx = (x + 0.5) * CELL, cy = (y + 0.5) * CELL, n = worth(cx, cy, at(x, y) * CELL);
+    if (!best || n > best.n) best = { x: cx, y: cy, n };
+  }
+  if (!best) return null;
+  let { x, y } = best, n = worth(x, y, room(x, y));
+  for (let s = CELL; s >= 1; s /= 2) for (let k = 0; k < 6; k++) {
+    let went = false;
+    for (const [i, j] of [[s, 0], [-s, 0], [0, s], [0, -s]]) { const m = worth(x + i, y + j, room(x + i, y + j)); if (m > n + 0.01) { x += i; y += j; n = m; went = true; } }
+    if (!went) break;
+  }
+  const r = Math.min(most, room(x, y));
+  return r >= 40 ? { x, y, r } : null;
+}
+
 // Where the header ends and the footer begins, so lights hang under the
 // header and props stand on the footer
 function measure(env) {
@@ -3949,6 +4013,7 @@ function measure(env) {
     if (r.height > 0 && r.top > env.H * 0.5 && r.top <= env.H) { env.ground = r.top; break; }
   }
   env.skyTo = clearSky(env);
+  env.moonTo = env.eve ? moonRoom(env) : null;
 }
 
 // opts.speed (3.9.17): the preview's fast-forward, a whole number of steps of
