@@ -21,6 +21,7 @@ import { createConstellationCube } from './constellation-cube.js';
 import { pulseArt, floorsOf } from './components/looks/pulse.js';
 import StillDeck from './components/steam/StillDeck.jsx';
 import { createLightningWebGL } from './lightning-webgl.js';
+import { createStrikes, ownStrikes } from './components/looks/strikes.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
@@ -134,8 +135,8 @@ function _ssCurrentThemeId() {
 }
 
 // 3.9.37: what draws the Strike Mesh: in the Steampunk theme Tesla coils on an iron
-// deck (components/steam/CoilDeck.js), in LoneStrike Cash's Greenback stacks of notes and in
-// The Vault safes round a bank (components/looks/decks.js), in every other the cubes
+// deck (components/steam/CoilDeck.js), in every other the cubes; LoneStrike Cash's own looks
+// have them made of what the look is made of (components/looks/mesh.js)
 const meshRenderer = () => { const art = pulseArt(); return art ? art.deck : createConstellationCube; };
 
 // v1.11.47: map theme.globe object → bakeWorldMapTexture palette format
@@ -3315,6 +3316,8 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
   const strikeRef = useRef({ active: false, t: 0, x: 0, y: 0 });
   const scanXRef = useRef(0);
   const lightningRef = useRef({ bolts: null, megaBolt: null });
+  // 3.9.39: in some themes The Strike hits something of their own (components/looks/strikes.js), drawn on the plain canvas
+  const ownStrike = useMemo(ownStrikes, []), strikesRef = useRef(null);
   const pickaxeRef = useRef({ strikes: null, megaStrike: null });
   // v1.11.x: ticker state. Same pattern as constellation-2d.js — persists
   // canvas-local arrays under refs so the animation useEffect doesn't need
@@ -4028,6 +4031,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         }
         ctx.clearRect(0, 0, W, H); drawPickaxe(0, W, H); return;
       }
+      if (a === 'lightning' && ownStrike) { ctx.clearRect(0, 0, W, H); (strikesRef.current || (strikesRef.current = createStrikes())).pose(ctx, W, H, dimsRef.current.dpr || 1); return; }      // its paintings come in late, too
       if (still.more !== STILL_AGAIN) return;
       ctx.clearRect(0, 0, W, H);
       if (a === 'ticker') { for (let i = 0; i < 70; i++) { ctx.clearRect(0, 0, W, H); drawTicker(0.1, W, H); } return; }
@@ -4083,6 +4087,12 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       // v1.8.5-rev70e: clear to transparent so card shows through.
       // Each animation draws full coverage so no ghosting.
       ctx.clearRect(0, 0, W, H);
+
+      if (a === 'lightning' && ownStrike) {
+        (strikesRef.current || (strikesRef.current = createStrikes())).step(ctx, W, H, dimsRef.current.dpr || 1, dt, (hrRef.current || 0) / 1e12);
+        animRef.current = requestAnimationFrame(draw);
+        return;
+      }
 
       // rev54: WebGL lightning path. Init lazily on first lightning frame.
       // If init fails, fall through to 2D drawLightning (keeps old behavior).
@@ -4205,7 +4215,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       background: (huntAnim === 'lightning' && _ssCurrentThemeId() === 'paper') ? '#8FB1D1' : 'transparent', /* data-hunt-view */
     }}>
       <canvas ref={canvasRef} data-hunt-still={performanceMode ? '' : undefined} style={{
-        display: huntAnim === 'lightning' && !performanceMode ? 'none' : 'block',
+        display: huntAnim === 'lightning' && !performanceMode && !ownStrike ? 'none' : 'block',
         width: '100%', height: '100%',
       }}/>
       {/* rev54: dedicated WebGL canvas for lightning mode. Layered separately
@@ -4213,7 +4223,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
           v1.11.51: container around this canvas gets a Paper-Light-only bg
           so WebGL additive blending has something to brighten against. */}
       <canvas ref={lightningGLCanvasRef} style={{
-        display: huntAnim === 'lightning' && !performanceMode ? 'block' : 'none',
+        display: huntAnim === 'lightning' && !performanceMode && !ownStrike ? 'block' : 'none',
         position: 'absolute', inset: 0,
         width: '100%', height: '100%',
       }}/>
@@ -9882,7 +9892,7 @@ const BlockSimulatorModal = React.memo(function BlockSimulatorModal_Impl({ onClo
           fontSize: '0.6rem', letterSpacing: '0.15em',
           textTransform: 'uppercase', pointerEvents: 'none',
         }}>
-          {peerCount > 999 ? (peerCount / 1000).toFixed(0) + 'K' : peerCount} {pulseArt() ? <>· {tt('Floors')} {floorsOf(peerCount)}</> : <>{tt('Peers')} · {tt(stageName)}</>}
+          {peerCount > 999 ? (peerCount / 1000).toFixed(0) + 'K' : peerCount} {pulseArt() && !pulseArt().cube ? <>· {tt('Floors')} {floorsOf(peerCount)}</> : <>{tt('Peers')} · {tt(stageName)}</>}
         </div>
         {/* Reset overlay (bottom-left) */}
         <div
@@ -12798,6 +12808,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         className={phone ? 'lp' : undefined}
         data-view={phone ? pulseAnim : undefined}
         data-deck={phone && pulseArt() ? '' : undefined}
+        data-cube={phone && (pulseArt() || {}).cube ? '' : undefined}
         data-flat={phone && performanceMode ? '' : undefined}
         style={phone ? undefined : {
           // v1.11.41: Restored flex:1 always — the inner containerRef now

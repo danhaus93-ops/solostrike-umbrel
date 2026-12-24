@@ -1,0 +1,46 @@
+// The Hunt's "The Strike" in LoneStrike Cash's own looks and in Steampunk (3.9.39): the lightning
+// strikes something of the look's own. Gavin: "What about in hunt he lightening strike? Should it
+// also match the overall theme of each?"
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../danhaus93-solostrike/ui');
+const at = (f) => pathToFileURL(path.join(UI, 'src', f)).href, src = (f) => fs.readFileSync(path.join(UI, 'src', f), 'utf8');
+
+let theme = 'cash-note', seen = []; const asked = new Set();
+const good = (v) => typeof v !== 'number' || Number.isFinite(v);
+const context = () => { const o = { globalAlpha: 1 }; return new Proxy(o, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? () => ({ width: 10 }) : /^getImageData$/.test(String(k)) ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : /Gradient$/.test(String(k)) ? (...a) => { assert.ok(a.every(good), `${String(k)}(${a})`); return { addColorStop(q, v) { assert.ok(q >= 0 && q <= 1 && !/NaN|undefined/.test(v), `${q} ${v}`); } }; } : (...a) => { assert.ok(a.every(good), `${String(k)}(${a})`); seen.push([String(k), ...a.map((v) => (typeof v === 'object' ? 'x' : typeof v === 'number' ? v.toFixed(3) : v))].join(' ')); }), set: (t, k, v) => { assert.ok(good(v), `${String(k)} = ${v}`); t[k] = v; return true; } }); };
+const canvas = () => { const c = context(); return { width: 0, height: 0, getContext: () => c }; };
+globalThis.window = { __LS_COIN: 'bch' };
+globalThis.document = { createElement: canvas, documentElement: { getAttribute: () => theme } };
+globalThis.localStorage = { getItem: () => null };
+globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 400; this.naturalHeight = 400; } set src(v) { this.at = v; asked.add(`${theme} ${v}`); } get src() { return this.at; } addEventListener() {} };
+const S = await import(at('components/looks/strikes.js'));
+const LOOKS = ['cash-note', 'cash-vault', 'cash-roll', 'cash-jade', 'cash-steam', 'steampunk'], SIZES = [[338, 330], [318, 190], [338, 540], [300, 150], [900, 300], [1180, 420]];
+
+test('the four looks and Steampunk have a Strike of their own, the other themes the lightning they had', () => {
+  for (const t of LOOKS) { theme = t; assert.ok(S.ownStrikes(), t); assert.ok(S.createStrikes(), t); }
+  for (const t of ['classic', 'emerald', 'cash', 'christmas', '']) { theme = t; assert.ok(!S.ownStrikes(), t); assert.equal(S.createStrikes(), null, t); }
+  const app = src('App.jsx'); assert.ok(app.includes('useMemo(ownStrikes, [])') && app.includes('lightning'), 'the Hunt asks for it');
+});
+
+test('on every card, small or wide, there is something to strike, and nothing is drawn at a place that is none', () => {
+  for (const t of LOOKS) for (const [W, H] of SIZES) { theme = t; const s = S.createStrikes(t), c = context(); for (let i = 0; i < 240; i++) s.step(c, W, H, 2, 1 / 30, 240); const q = s.look(); assert.ok(q.targets >= 3, `${t} ${W}x${H}: ${q.targets}`); assert.ok(q.fired >= 6, `${t} ${W}x${H}: ${q.fired} strikes in eight seconds`); assert.ok(q.bolts < 8 && q.chips < 160, JSON.stringify(q)); }
+});
+
+test('how often it strikes goes by the hashrate', () => {
+  for (const t of LOOKS) { theme = t; const n = [1, 60, 2000].map((ths) => { const s = S.createStrikes(t), c = context(); for (let i = 0; i < 1800; i++) s.step(c, 338, 330, 1, 1 / 15, ths); return s.look().fired / 120; });       // two minutes: strikes a second
+    assert.ok(n[0] > 0.6 && n[0] < 1.5, `${t}: ${n}`); assert.ok(n[1] > n[0] * 1.2, `${t}: ${n}`); assert.ok(n[2] > n[1] && n[2] < 4, `${t}: ${n}`); }
+});
+
+test('in Performance Mode it is one picture, the same every time', () => {
+  for (const t of LOOKS) { theme = t; const one = () => { const s = S.createStrikes(t), c = context(); s.pose(c, 338, 330, 2); seen = []; s.pose(c, 338, 330, 2); return seen.join('|'); }, a = one(); assert.ok(a.length > 300, t); assert.equal(one(), a, t); }
+});
+
+test('each strikes with its own things', () => {
+  const own = { 'cash-note': /^\/note\//, 'cash-vault': /^\/vault\//, 'cash-roll': /^\/roll\//, 'cash-jade': /^\/(jade\/|steam\/storm-valley)/, 'cash-steam': /^\/steam\//, steampunk: /^\/steam\// };
+  assert.ok(asked.size > 8); for (const q of asked) { const [t, f] = q.split(' '); if (own[t]) assert.match(f, own[t], q); assert.ok(fs.existsSync(path.join(UI, 'public', f.split('?')[0])), f); }
+});

@@ -37,6 +37,9 @@ export function createConstellationCube(canvas, opts = {}) {
   if (!canvas) return null;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  // 3.9.39: what the pools, the miners and the lightning are made of in LoneStrike Cash's
+  // own looks (components/looks/mesh.js); null in every other theme
+  const L = opts.look || null;
 
   // ─── Effect constants — kept in sync with constellation-2d.js ────────
   const FLASH_DUR = 1000;
@@ -100,8 +103,8 @@ export function createConstellationCube(canvas, opts = {}) {
   // User drag adds offset rotation. Zoom is uniform multiplier.
   // Pan offsets the screen origin (used when zoomed in for navigation).
   let autoRotY = 0;
-  let userRotX = 0.30;       // initial pitch — looking slightly down
-  let userRotY = 0;
+  let userRotX = L ? L.pitch : 0.30;       // initial pitch — looking slightly down
+  let userRotY = L ? L.yaw : 0;
   let zoom = 1.0;
   let panX = 0;
   let panY = 0;
@@ -427,6 +430,18 @@ export function createConstellationCube(canvas, opts = {}) {
   // Rotates around Y axis (auto-spin + user offset), then around X
   // (user-controlled pitch). Standard perspective divide using camera
   // distance. Returns screen coords + depth + scale factor.
+  // A look's block of pools fills the card as it stands there first, whole: seen a little
+  // from the side and from above its corners reach further than the others' do.
+  let fits = null;
+  function fit() {
+    const key = `${W}x${H}|${peers ? peers.length : 0}`; if (fits && fits.key === key) return fits;
+    const cy = Math.cos(L.yaw), sy = Math.sin(L.yaw), cx = Math.cos(L.pitch), sx = Math.sin(L.pitch); let l = 0, r = 0, u = 0, d = 0;
+    for (const v of peers || []) { const x = v.x * cy - v.z * sy, z1 = v.x * sy + v.z * cy, y = v.y * cx - z1 * sx, p = 1 / (1 - (v.y * sx + z1 * cx) / 4.2); l = Math.min(l, x * p); r = Math.max(r, x * p); u = Math.min(u, y * p); d = Math.max(d, y * p); }
+    const n = peers ? peers.length : 1, air = n > 50 ? 14 : n > 10 ? 24 : 32, up = 22, low = 10;      // clear of "Simulate Mesh" above it
+    const k = Math.max(20, Math.min((W - 2 * air) / Math.max(0.6, r - l), (H - up - low - 2 * air) / Math.max(0.6, d - u), Math.min(W, H) * 0.36));
+    fits = { key, k, x: -((l + r) / 2) * k, y: (up - low) / 2 - ((u + d) / 2) * k };
+    return fits;
+  }
   function project(v) {
     const cosY = Math.cos(autoRotY + userRotY);
     const sinY = Math.sin(autoRotY + userRotY);
@@ -438,10 +453,10 @@ export function createConstellationCube(canvas, opts = {}) {
     const z2 = v.y * sinX + z1 * cosX;
     const dist = 4.2;
     const persp = 1 / (1 - z2 / dist);
-    const screenScale = Math.min(W, H) * 0.30 * zoom;
+    const F = L ? fit() : null, screenScale = (F ? F.k : Math.min(W, H) * 0.30) * zoom;
     return {
-      x: W * 0.5 + panX + x1 * screenScale * persp,
-      y: H * 0.5 + panY + y1 * screenScale * persp,
+      x: W * 0.5 + panX + (F ? F.x * zoom : 0) + x1 * screenScale * persp,
+      y: H * 0.5 + panY + (F ? F.y * zoom : 0) + y1 * screenScale * persp,
       z: z2,
       scale: persp * zoom,
     };
@@ -623,7 +638,7 @@ export function createConstellationCube(canvas, opts = {}) {
     // autoRotY += dt * (0.20 / Math.max(1, zoom * 0.5));
     updateCamera();
 
-    const t = performance.now();
+    const t = L && dt == null ? 0 : performance.now();       // a look's mesh drawn once, for Performance Mode, stands
 
     // ─── Process incoming events ───────────────────────────────────────
     if (Array.isArray(flashStrikerEvents)) {
@@ -638,7 +653,7 @@ export function createConstellationCube(canvas, opts = {}) {
           energyPackets.push({ strikerIdx: realIdx, poolIdx: evt.poolIdx, start: t });
         }
         if (peers.length < 500) {
-          const toIdx = pickBoltTarget(evt.poolIdx);
+          const toIdx = L && evt.poolIdx && Math.random() < 0.5 ? 0 : pickBoltTarget(evt.poolIdx);
           if (toIdx >= 0) plasmaBolts.push({ fromIdx: evt.poolIdx, toIdx, start: t, duration: BOLT_DURATION });
         }
       }
@@ -653,7 +668,7 @@ export function createConstellationCube(canvas, opts = {}) {
         strikerFlashUntil[picked] = t + FLASH_DUR;
         if (peers.length < 500) {
           energyPackets.push({ strikerIdx: picked, poolIdx, start: t });
-          const toIdx = pickBoltTarget(poolIdx);
+          const toIdx = L && poolIdx && Math.random() < 0.5 ? 0 : pickBoltTarget(poolIdx);
           if (toIdx >= 0) plasmaBolts.push({ fromIdx: poolIdx, toIdx, start: t, duration: BOLT_DURATION });
         }
       }
@@ -681,6 +696,8 @@ export function createConstellationCube(canvas, opts = {}) {
       wkr.x = p.x; wkr.y = p.y; wkr.z = p.z; wkr.scale = p.scale;
       return { ...p, wkr, idx: i };
     });
+
+    if (L) { drawLook(t, projPeers, projWorkers); return; }
 
     // ─── Striker → peer amber lines ─────────────────────────────────────
     if (peers.length < 500) {
@@ -914,6 +931,45 @@ export function createConstellationCube(canvas, opts = {}) {
     ctx.restore();
   }
 
+  // ─── The same in a look of LoneStrike Cash's own ─────────────────────
+  // The places, the turning and the timing are the ones above; the look draws the things.
+  function drawLook(t, projPeers, projWorkers) {
+    const n = peers.length, D = dpr, GLOW = L.ink ? 'source-over' : 'lighter', cy = Math.cos(autoRotY + userRotY), sy = Math.sin(autoRotY + userRotY), cx = Math.cos(userRotX), sx = Math.sin(userRotX), T = { cy, sy, cx, sx };
+    const ease = 0.5 - 0.5 * Math.cos((t / 1500) % 1 * Math.PI * 2), many = n > 260, half = (n > 1000 ? 3 : n > 200 ? 4.6 : n > 50 ? 7 : n > 20 ? 8.6 : n > 10 ? 9.6 : 11) * (1 + 0.07 * ease), bead = n > 1000 ? 1.2 : n > 200 ? 1.7 : n > 50 ? 2.3 : 3.5;
+    const at = (a, b) => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
+    ctx.save(); ctx.imageSmoothingQuality = 'high';
+    // what ties the miners to their pool, and a few pools to each other
+    ctx.globalCompositeOperation = GLOW;
+    if (n < 500) { ctx.strokeStyle = `rgba(${L.line},${L.ink ? 0.55 : 0.42})`; ctx.lineWidth = 0.7; for (const w of workers) { const p = projPeers[w.poolIdx]; if (p) at(p, w); } }
+    if (n <= 8) { ctx.strokeStyle = `rgba(${L.net},${L.ink ? 0.30 : 0.24})`; ctx.lineWidth = 0.7; if (L.ink) ctx.setLineDash([3, 3]); for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) at(projPeers[i], projPeers[j]); ctx.setLineDash([]); }
+    // the lightning is drawn first, so its ends go into the blocks; a few at a time, however many shares come in
+    if (plasmaBolts.length > 14) plasmaBolts.splice(0, plasmaBolts.length - 14);
+    for (let i = plasmaBolts.length - 1; i >= 0; i--) {
+      const b = plasmaBolts[i], age = (t - b.start) / b.duration, a = projPeers[b.fromIdx], z = projPeers[b.toIdx];
+      if (age >= 1 || !a || !z) { plasmaBolts.splice(i, 1); continue; }
+      L.bolt(ctx, a, z, Math.min(1, (1 - age) * 1.4), Math.floor(b.start) + b.toIdx * 97 + Math.floor(age * (L.ink ? 3 : 9)) * 31, n > 50 ? 0.7 : 1);
+    }
+    ctx.globalAlpha = 1;
+    const queue = [...projPeers.map((p) => ({ p, z: p.z })), ...projWorkers.map((w) => ({ w, z: w.z }))].sort((a, b) => a.z - b.z);
+    for (const { p, w } of queue) {
+      if (p) {
+        const s = half * Math.sqrt(p.scale), own = !!p.peer.isOwn;
+        if (!many) { ctx.globalCompositeOperation = GLOW; L.aura(ctx, p.x, p.y, s, own, ease); ctx.globalCompositeOperation = 'source-over'; }
+        L.block(ctx, p.x, p.y, s, T, own, p.idx, D, many);
+      } else {
+        const left = w.idx < strikerFlashUntil.length ? (strikerFlashUntil[w.idx] - t) / FLASH_DUR : 0;
+        L.bead(ctx, w.x, w.y, bead * Math.sqrt(w.scale || 1), !!(peers[w.wkr.poolIdx] || {}).isOwn, left > 0 ? left ** 3 * (n > 200 ? 0.4 : 1) : 0, w.idx);
+      }
+    }
+    ctx.globalCompositeOperation = GLOW;
+    for (let i = energyPackets.length - 1; i >= 0; i--) {
+      const q = energyPackets[i], age = (t - q.start) / PACKET_DURATION, w = workers[q.strikerIdx], p = projPeers[q.poolIdx];
+      if (age >= 1 || !w || !p) { energyPackets.splice(i, 1); continue; }
+      L.spark(ctx, w.x + (p.x - w.x) * age, w.y + (p.y - w.y) * age);
+    }
+    ctx.restore();
+  }
+
   function destroy() {
     destroyed = true;
     peers = null;
@@ -959,7 +1015,7 @@ export function createConstellationCube(canvas, opts = {}) {
     },
     resetView() {
       panX = 0; panY = 0; zoom = 1.0;
-      userRotX = 0.30; userRotY = 0;
+      userRotX = L ? L.pitch : 0.30; userRotY = L ? L.yaw : 0;
       cameraTarget = null;
     },
     pingInteraction() {},
@@ -990,7 +1046,7 @@ export function createConstellationCube(canvas, opts = {}) {
     },
 
     // Provide pool screen positions (used by App.jsx plasma bolt overlay).
-    getPoolScreenPositions(_W, _H) {
+    getPoolScreenPositions: L ? () => [] : function (_W, _H) {      // a look draws its own lightning
       // We already have projected positions from the last frame.
       return lastProjPeers.map(p => ({ x: p.x, y: p.y }));
     },
