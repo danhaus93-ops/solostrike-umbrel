@@ -135,7 +135,7 @@ function placeMole(on) {
 
 // The paintings (their own address when they change: the browser keeps them)
 const loadPaintings = paintings({ rig: '/mine/rig.webp?v=080e0116', heap: '/mine/heap.webp?v=e553ea1c', ground: '/mine/ground.webp?v=9e8e4dc8' });
-const loadMole = paintings({ rock: '/mine/mole-rock.webp', mole: '/mine/mole-engine.webp', screw: '/mine/mole-screw.webp', frame: '/mine/mole-frame.webp', lamp: '/mine/mole-lamp.webp', pail: '/mine/mole-pail.webp', chunks: '/mine/mole-chunks.webp' });
+const loadMole = paintings({ rock: '/mine/mole-rock.webp?v=a61bfdbe', mole: '/mine/mole-engine.webp?v=8a52d1f3', screw: '/mine/mole-screw.webp?v=c9569622', frame: '/mine/mole-frame.webp?v=1bea0f2a', lamp: '/mine/mole-lamp.webp?v=274ce384', pail: '/mine/mole-pail.webp?v=eb83f59b', chunks: '/mine/mole-chunks.webp?v=9f73626c' });
 
 export default function MineCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, xmas = false, tt = (x) => x }) {
   const [pick, setPick] = useState(null);

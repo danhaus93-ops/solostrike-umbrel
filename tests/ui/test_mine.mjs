@@ -1,10 +1,14 @@
 // Strike Gold, LoneStrike's card for a hashrate rental (3.9.32): the numbers on
-// it, and what the mine does with a share and with a block. The card itself, in a
-// browser, is test_rental_card_browser.py's.
+// it, and what the mine does with a share and with a block; and the Iron Mole, which
+// it is in Steampunk (3.9.39): another picture that does the same. The card itself, in
+// a browser, is test_rental_card_browser.py's.
 //
 //   node --test tests/ui/test_mine.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // a canvas that draws nothing: the mine's timing runs off its frames
 const gradient = { addColorStop() {} };
@@ -14,6 +18,7 @@ globalThis.DOMMatrix = class { scale() { return this; } translate() { return thi
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 
 const { createMine, STRIKE, LAYER_COUNT, surfaceOf, depthOf, layerAt, layersDown, throughLayers, timesToGo } = await import('../../danhaus93-solostrike/ui/src/components/mine/scene.js');
+const { createMole, mineTitle, isMole, ART } = await import('../../danhaus93-solostrike/ui/src/components/mine/mole.js');
 const { mineStats, short1in } = await import('../../danhaus93-solostrike/ui/src/components/mine/stats.js');
 
 const NET = 134.68e12, T232 = 4294967296;
@@ -83,22 +88,23 @@ test('nothing is made up where there is nothing to go on', () => {
 
 // ---- the mine ----------------------------------------------------------------------
 const BOX = { ground: 369, sy: 186, cy: 344, top: 30, dim: { down: 352 }, words: { x: 184, y: 268, k: 1 } };
-function mine(o = {}) {
-  const V = createMine(o); V.setNet(NET); V.resize({ w: 369, h: 682, dpr: 1, box: BOX });
+const SCENES = { 'Strike Gold': createMine, 'the Iron Mole': createMole };
+function mine(make, o = {}) {
+  const V = make(o); V.setNet(NET); V.resize({ w: 369, h: 682, dpr: 1, box: BOX });
   let t = 100; V.run = (secs) => { const end = t + secs; while (t < end) { t += 1 / 30; V.frame(ctx, t); } return V.state(t); };
   V.now = () => t;
   return V;
 }
 
-test('it stands as it is found: the bit at the best share, a bar for every block', () => {
-  const V = mine(); V.load({ best: 48.7e9, cracked: 2, deep: { 8: 474, 9: 48, 10: 5 }, tries: [[1, 3e8], [2, 48.7e9]] });
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: it stands as it is found: the bit at the best share, a bar for every block`, () => {
+  const V = mine(make); V.load({ best: 48.7e9, cracked: 2, deep: { 8: 474, 9: 48, 10: 5 }, tries: [[1, 3e8], [2, 48.7e9]] });
   const s = V.run(0.2);
   assert.ok(Math.abs(s.depth - depthOf(48.7e9, NET)) < 1e-6); assert.equal(s.have, 2); assert.equal(s.down, 3);
   assert.deepEqual(s.counts, [527, 53, 5, 0, 0, 0, 0]);
 });
 
-test('a share is a shot down the shaft; only a better one moves the bit', () => {
-  const V = mine(); V.load({ best: 48.7e9, deep: {} }); const at = V.run(0.1).depth;
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: a share is a shot down the shaft; only a better one moves the bit`, () => {
+  const V = mine(make); V.load({ best: 48.7e9, deep: {} }); const at = V.run(0.1).depth;
   V.share(3e9, V.now()); let s = V.run(2);
   assert.equal(s.depth, at); assert.deepEqual(s.counts, [1, 1, 0, 0, 0, 0, 0], 'it got through two layers');
   V.share(1.92e12, V.now()); s = V.run(3);
@@ -109,8 +115,8 @@ test('a share is a shot down the shaft; only a better one moves the bit', () => 
   V.setNet(NET * 1.06); s = V.run(0.2); assert.ok(Math.abs(s.depth - depthOf(1.92e12, NET * 1.06)) < 1e-6);
 });
 
-test('a block: through to the gold, then a new shaft with what came meanwhile', () => {
-  const V = mine(); V.load({ best: 48.7e9, cracked: 0, deep: { 10: 5 } }); V.run(0.1);
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: a block: through to the gold, then a new shaft with what came meanwhile`, () => {
+  const V = mine(make); V.load({ best: 48.7e9, cracked: 0, deep: { 10: 5 } }); V.run(0.1);
   V.block(V.now(), '+3.16 BTC');
   let s = V.run(2); assert.equal(s.paying, true); assert.equal(s.cracked, 0); assert.equal(s.mirror, false);
   V.share(7e8, V.now()); V.setDeep({ 8: 1 });                          // while the gold comes down: for the next shaft
@@ -119,22 +125,22 @@ test('a block: through to the gold, then a new shaft with what came meanwhile', 
   s = V.run(STRIKE.end - STRIKE.moved + 1.5); assert.equal(s.celebrating, false); assert.equal(s.best, 7e8); assert.ok(Math.abs(s.depth - depthOf(7e8, NET)) < 1e-6); assert.equal(s.have, 1);
 });
 
-test('two blocks at once: one after the other', () => {
-  const V = mine(); V.load({ best: 2e10, cracked: 3 }); V.run(0.1);
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: two blocks at once: one after the other`, () => {
+  const V = mine(make); V.load({ best: 2e10, cracked: 3 }); V.run(0.1);
   V.block(V.now(), 'a'); V.block(V.now(), 'b');
   assert.equal(V.run(STRIKE.end + 0.2).cracked, 4); assert.equal(V.state(V.now()).paying, true);
   const s = V.run(STRIKE.end + 1); assert.equal(s.cracked, 5); assert.equal(s.celebrating, false); assert.equal(s.have, 5);
 });
 
-test('the drill turns while shares come in, and stops when they do', () => {
-  const V = mine(); V.load({ best: 2e10 }); V.run(1); assert.equal(V.busy(V.now()), true);
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: the drill turns while shares come in, and stops when they do`, () => {
+  const V = mine(make); V.load({ best: 2e10 }); V.run(1); assert.equal(V.busy(V.now()), true);
   V.setActive(false); V.run(1); assert.equal(V.busy(V.now()), false);
   V.share(5e8, V.now()); assert.equal(V.busy(V.now()), true); V.run(4); assert.equal(V.busy(V.now()), false);
   V.setActive(true); V.run(1); assert.equal(V.busy(V.now()), true);
 });
 
-test('Static Mode: eight seconds of gold, nothing moving, then the next shaft', () => {
-  const V = mine({ calm: true }); V.load({ best: 2e10, cracked: 0 }); V.run(0.1); assert.equal(V.busy(V.now()), false);
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: Static Mode: eight seconds of gold, nothing moving, then the next shaft`, () => {
+  const V = mine(make, { calm: true }); V.load({ best: 2e10, cracked: 0 }); V.run(0.1); assert.equal(V.busy(V.now()), false);
   V.share(3e11, V.now()); assert.equal(V.run(0.1).depth, depthOf(3e11, NET)); assert.equal(V.busy(V.now()), false);
   V.block(V.now(), 'x');
   let s = V.run(1); assert.equal(V.busy(V.now()), false); assert.equal(s.paying, true);
@@ -142,23 +148,43 @@ test('Static Mode: eight seconds of gold, nothing moving, then the next shaft', 
 });
 
 test('at Christmas it snows, unless the decorations say not to; a quiet mine still snows', () => {
-  const V = mine(); V.load({ best: 2e10 }); V.setActive(false); V.run(0.5); assert.equal(V.busy(V.now()), false);
+  const V = mine(createMine); V.load({ best: 2e10 }); V.setActive(false); V.run(0.5); assert.equal(V.busy(V.now()), false);
   V.setLook({ xmas: true, snow: 1 }); V.run(0.5); assert.equal(V.busy(V.now()), true);
   V.setLook({ xmas: true, snow: 0 }); V.run(0.5); assert.equal(V.busy(V.now()), false);
   V.setLook({ xmas: true, snow: 1 }); V.setCalm(true); V.run(0.5); assert.equal(V.busy(V.now()), false);
 });
 
-test('another rental: as it stands, with no animation', () => {
-  const V = mine(); V.load({ best: 2e10, cracked: 2 }); V.run(0.1); V.block(V.now(), 'x'); V.run(3);
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: another rental: as it stands, with no animation`, () => {
+  const V = mine(make); V.load({ best: 2e10, cracked: 2 }); V.run(0.1); V.block(V.now(), 'x'); V.run(3);
   V.load({ best: 1e8, cracked: 0 }); const s = V.run(0.1);
   assert.deepEqual([s.celebrating, s.cracked, s.have, s.down], [false, 0, 0, 1]);
 });
 
-test('before the paintings are in, and with none at all, it draws', () => {
-  const V = createMine(); assert.equal(V.frame(ctx, 1), false, 'nothing to draw on yet');
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: before the paintings are in, and with none at all, it draws`, () => {
+  const V = make(); assert.equal(V.frame(ctx, 1), false, 'nothing to draw on yet');
   V.resize({ w: 200, h: 140, dpr: 2, box: { ground: 138, sy: 60, cy: 125, top: 5, labels: false, dim: { right: 110 }, words: { x: 69, y: 90, k: 0.42 } } });
   V.load({ best: 0, cracked: 9, deep: {}, tries: [] }); V.frame(ctx, 2);          // no network difficulty known either
-  V.setArt({ rig: null, heap: null, ground: null }); V.frame(ctx, 3);
+  V.setArt({ rig: null, heap: null, ground: null, rock: null, mole: null }); V.frame(ctx, 3);
   V.setNet(NET); V.share(1e9, 4); V.frame(ctx, 5); V.block(6, '+3.16 BTC'); for (let t = 6; t < 20; t += 0.2) V.frame(ctx, t);
   assert.equal(V.state(20).cracked, 10);
+});
+
+// ---- the Iron Mole -----------------------------------------------------------------
+const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../danhaus93-solostrike/ui');
+// how large a WebP picture is, from its first bytes
+const size = (f) => { const b = fs.readFileSync(path.join(UI, 'public', f)), k = b.toString('latin1', 12, 16); return k === 'VP8X' ? [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)] : k === 'VP8 ' ? [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff] : null; };
+
+test('its pictures are there, and measure what the scene thinks they do', () => {
+  const card = fs.readFileSync(path.join(UI, 'src/components/mine/MineCard.jsx'), 'utf8'), files = [...card.matchAll(/'(\/mine\/mole-[a-z]+\.webp)\?v=[0-9a-f]{8}'/g)].map((m) => m[1]); assert.equal(files.length, 7); let bytes = 0; for (const f of files) bytes += fs.statSync(path.join(UI, 'public', f)).size; assert.ok(bytes < 600000, `${bytes} bytes`);
+  const [w, h] = size('/mine/mole-rock.webp'); assert.equal(ART.rock.length, LAYER_COUNT + 1); for (let i = 1; i < ART.rock.length; i++) assert.ok(ART.rock[i] > ART.rock[i - 1] + 90, 'a layer has room to be seen'); assert.ok(ART.rock[7] < h && h / w > 1.7, `${w}x${h}`);
+  const screw = size('/mine/mole-screw.webp'); assert.equal(screw[0] % ART.turns, 0, 'as many turns as it takes'); assert.ok(screw[0] <= 4096, 'an iPhone can hold it'); assert.ok(Math.abs(screw[0] / ART.turns / screw[1] - ART.screw.w / ART.screw.h) < 0.02);
+  const engine = size('/mine/mole-engine.webp'); assert.ok(Math.abs(engine[0] / engine[1] - ART.engine.w / ART.engine.h) < 0.02); const frame = size('/mine/mole-frame.webp'); assert.ok(Math.abs(frame[0] / frame[1] - ART.frame.w / ART.frame.all) < 0.02); const chunks = size('/mine/mole-chunks.webp'); assert.equal(chunks[0], chunks[1] * 4);
+});
+
+test('it is the card of LoneStrike\'s Steampunk, by name in every language, and of no other theme', async () => {
+  const { MINE_DICT } = await import('../../danhaus93-solostrike/ui/src/i18n-mine.js'); let theme = '';
+  const was = globalThis.document.documentElement; globalThis.document.documentElement = { getAttribute: () => theme };
+  for (const t of ['classic', 'gold', 'holidays', 'cash-steam', '']) { theme = t; assert.equal(isMole(), false, t); assert.equal(mineTitle(), 'Strike Gold'); } theme = 'steampunk'; assert.equal(isMole(), true); assert.equal(mineTitle(), 'The Iron Mole');
+  globalThis.document.documentElement = was; const hint = Object.keys(MINE_DICT.es).find((k) => k.startsWith('Use the same ports')); assert.ok(hint.includes('Strike Gold')); assert.equal(Object.keys(MINE_DICT).length, 18);
+  for (const [l, d] of Object.entries(MINE_DICT)) { assert.ok(d['The Iron Mole'] && d['The Iron Mole'] !== 'The Iron Mole', l); assert.ok(d[hint].includes(d['Strike Gold']), `${l}: the hint has the card's name in it as it is on the card`); assert.ok(d[hint].replace(d['Strike Gold'], d['The Iron Mole']).includes(d['The Iron Mole'])); }
 });
