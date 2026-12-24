@@ -14,6 +14,7 @@
 import { calm } from '../steam/calm.js';
 import { glow } from '../steam/spark.js';
 import { NOTE as SIZE, noteFace, useGlyph } from './stack.js';
+import { createPlane, createQuetzal, flight } from './flyers.js';
 
 const TAU = Math.PI * 2;
 export const WORLD = '/looks/world.webp';
@@ -227,6 +228,20 @@ const VAULT = {
   },
 };
 
+// ── what flies in the round ──────────────────────────────────────────────────────────
+const DEG = Math.PI / 180, once = (make) => { let f, tried = false; return () => { if (!tried) { tried = true; try { f = make(); } catch (e) { f = null; } } return f; }; }, plane = once(createPlane), quetzal = once(createQuetzal);
+// where it is on its round, which way that points, and how hard it turns there (always to its right): 1 at the ends, 0.58 in front
+const rounds = (t, lap, start) => { const S = cruise(t, lap, start), vx = S.vx * 0.62, vz = S.vz * 0.36, turn = 0.36 / Math.hypot(vx, vz); return { ...S, heading: Math.atan2(-vz, vx), turn, bank: turn ** 2.2 }; };
+// the flyer f at x, y, one of its units k wide, with a dark edge so that it stands off the globe; without the graphics for it, its flat picture, long units wide
+function fly(c, P, x, y, k, seen, f, draw, flat, long, S) {
+  const d = c.getTransform ? Math.abs(c.getTransform().a) || 1 : 1; let cv = null;
+  if (f) { const u = Math.max(24, Math.round(P.r * 0.52 * d)), w = Math.round(f.size[0] * u), h = Math.round(f.size[1] * u); try { cv = draw(f, w, h, u, calm()); } catch (e) { cv = null; } }
+  c.save(); c.globalAlpha = seen; c.translate(x, y); c.imageSmoothingQuality = 'high'; c.shadowColor = 'rgba(1,10,6,.9)'; c.shadowBlur = Math.max(2, P.r * 0.022) * d;
+  if (cv) c.drawImage(cv, -f.size[0] * k / 2, -f.size[1] * k / 2, f.size[0] * k, f.size[1] * k);
+  else { const im = pic(flat); if (im) { const side = Math.max(-1, Math.min(1, S.vx * 2.6)), w = k * long, h = (w * im.naturalHeight) / im.naturalWidth; c.scale(side > 0 ? -Math.max(0.2, side) : Math.max(0.2, -side), 1); c.drawImage(im, -w / 2, -h / 2, w, h); } }
+  c.restore();
+}
+
 // ── High Roller ──────────────────────────────────────────────────────────────────────
 // a shadow on the sphere, w by h, under what flies in front of it
 const shadowOn = (c, P, x, y, w, h, a = 0.5) => { c.save(); c.beginPath(); c.arc(P.cx, P.cy, P.r, 0, TAU); c.clip(); c.translate(x, y); c.scale(w, h); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.5, `rgba(0,0,0,${a * 0.6})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore(); };
@@ -253,25 +268,15 @@ const ROLL = {
     const im = pic('/roll/card.webp?v=2349badf'), h = Math.max(20, P.r * 0.22), w = h * 0.717, turn = Math.cos(s * 11 + seed); c.save(); c.translate(x, y); c.rotate(s * 5 + seed); c.scale(Math.max(0.12, Math.abs(turn)), 1); c.imageSmoothingQuality = 'high'; c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(-w / 2 + 1.5, -h / 2 + 2.5, w, h);
     if (turn > 0 && im) c.drawImage(im, -w / 2, -h / 2, w, h); else { c.fillStyle = '#faf5e6'; c.fillRect(-w / 2, -h / 2, w, h); c.strokeStyle = '#8f8468'; c.lineWidth = 0.8; c.strokeRect(-w / 2, -h / 2, w, h); c.fillStyle = seed % 2 ? '#a81f2b' : '#0c5a3a'; c.beginPath(); c.moveTo(0, -h * 0.24); c.lineTo(w * 0.26, 0); c.lineTo(0, h * 0.24); c.lineTo(-w * 0.26, 0); c.closePath(); c.fill(); } c.restore();
   },
-  // a mail plane on its round, its propeller a blur
+  // a mail plane on its round (flyers.js)
   ship(c, P, t, seen = 1) {
-    const im = pic('/roll/plane.webp?v=3731770d'); if (!im || seen <= 0) return;
-    const S = cruise(t, 46, 1.05), side = Math.max(-1, Math.min(1, S.vx * 2.6)), w = P.r * 0.66 * (2.4 / (2.4 - S.z)), h = (w * im.naturalHeight) / im.naturalWidth, x = P.cx + S.x * P.r, y = P.cy + (0.12 + 0.24 * S.z + S.bob * 0.014) * P.r, k = w / 1216;
-    shadowOn(c, P, x + P.r * (0.07 + 0.08 * S.z), y + P.r * (0.32 + 0.14 * S.z), w * 0.44 * Math.max(0.35, Math.abs(side)), h * 0.24);
-    c.save(); c.globalAlpha = seen; c.translate(x, y); c.scale(side > 0 ? -Math.max(0.16, side) : Math.max(0.16, -side), 1); if (!calm()) c.rotate(Math.sin(t * 0.61) * 0.03); c.drawImage(im, -w / 2, -h / 2, w, h);
-    c.translate(-w / 2 + 92 * k, -h / 2 + 262 * k); c.rotate(0.175); c.scale(0.17, 1); const r = 268 * k, g = c.createRadialGradient(0, 0, r * 0.12, 0, 0, r); g.addColorStop(0, 'rgba(230,205,150,.10)'); g.addColorStop(0.8, 'rgba(230,205,150,.30)'); g.addColorStop(1, 'rgba(255,226,160,.55)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
-    c.fillStyle = 'rgba(255,240,205,.34)'; const a = calm() ? 0.4 : t * 23; for (const q of [0, Math.PI]) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, a + q, a + q + 0.5); c.closePath(); c.fill(); } c.restore();
+    if (seen <= 0) return; const S = rounds(t, 46, 1.05), k = P.r * 0.42 * (2.4 / (2.4 - S.z)), x = P.cx + S.x * P.r, y = P.cy + (0.10 + 0.24 * S.z + S.bob * 0.014) * P.r;
+    shadowOn(c, P, x + P.r * (0.07 + 0.08 * S.z), y + P.r * (0.34 + 0.14 * S.z), k * (0.55 + 0.45 * Math.abs(Math.sin(S.heading))), P.r * 0.10);
+    fly(c, P, x, y, k, seen, plane(), (f, w, h, u, still) => f.draw(w, h, u, { heading: S.heading, bank: S.bank * 0.42, pitch: (3 + 1.6 * Math.sin(t * 0.61)) * DEG, eye: 17 * DEG }, t, still), '/roll/plane.webp?v=3731770d', 1.56, S);
   },
 };
 
 // ── Jade Temple ──────────────────────────────────────────────────────────────────────
-// the quetzal's wings go down and up again: eight pictures of it, made once for the size it is shown in
-const BIRD = { n: 8, size: 0, at: [] };
-function bird(im, w) {
-  const W = Math.round(w), H = Math.round((w * im.naturalHeight) / im.naturalWidth); if (Math.abs(BIRD.size - W) < 3) return BIRD.at; BIRD.size = W; BIRD.at = [];
-  const k = im.naturalHeight / H, line = H * 0.52, step = 2; for (let i = 0; i < BIRD.n; i++) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), down = 0.62 * (i / (BIRD.n - 1)), to = (y) => (y >= line ? y : line - (line - y) * (1 - down * smooth((line - y) / (H * 0.17)))); c.imageSmoothingQuality = 'high'; for (let y = 0; y < H; y += step) { const a = to(y), b = to(Math.min(H, y + step)); c.drawImage(im, 0, y * k, im.naturalWidth, step * k, 0, a, W, b - a + 0.6); } BIRD.at.push(cv); }
-  return BIRD.at;
-}
 const JADE = {
   frag: CARVED, dim: 'rgba(2,8,5,.66)', long: 1250, most: 3, say: '240,205,132', needs: [STAND.jade.src, '/jade/bird.webp?v=4a472f9f', '/jade/flame.webp?v=10d1a283'],
   place: placeIn(STAND.jade),
@@ -290,12 +295,11 @@ const JADE = {
     for (let i = 0; i < 10; i++) { const u = s - 0.05 * i - 0.02 * ((seed * 7 + i * 3) % 5); if (u <= 0 || u >= 1) continue; const [x, y, , on] = along(pts, u); if (on) glow(c, x + Math.sin(i * 2.3 + seed) * w * 2, y + (s - u) * P.r * 0.24, w * 1.5, '190,255,190', 0.7 * fade * (1 - i / 10)); }
     const [x, y, , on] = along(pts, Math.min(0.999, s)); if (on && s < 0.99) { glow(c, x, y, w * 9, '96,255,186', 0.75 * fade); glow(c, x, y, w * 3, '244,255,248', fade); } c.restore();
   },
-  // a quetzal, gliding between the beats of its wings
+  // a quetzal, gliding between the strokes of its wings (flyers.js)
   ship(c, P, t, seen = 1) {
-    const im = pic('/jade/bird.webp?v=4a472f9f'); if (!im || seen <= 0) return; const d = c.getTransform ? Math.abs(c.getTransform().a) || 1 : 1;
-    const S = cruise(t, 52, 1.05), side = Math.max(-1, Math.min(1, S.vx * 2.6)), w = P.r * 0.62 * (2.4 / (2.4 - S.z)), h = (w * im.naturalHeight) / im.naturalWidth, all = bird(im, P.r * 0.72 * d), beat = calm() ? 0 : Math.max(0, Math.sin(t * 7.4)) * (0.5 + 0.5 * Math.sin(t * 0.9)), i = Math.min(BIRD.n - 1, Math.round(beat * (BIRD.n - 1))), x = P.cx + S.x * P.r, y = P.cy + (0.04 + 0.24 * S.z + S.bob * 0.03 - beat * 0.03) * P.r;
-    shadowOn(c, P, x + P.r * (0.07 + 0.08 * S.z), y + P.r * (0.36 + 0.14 * S.z), w * 0.42 * Math.max(0.35, Math.abs(side)), h * 0.16, 0.45);
-    c.save(); c.globalAlpha = seen; c.translate(x, y); c.scale(side > 0 ? -Math.max(0.2, side) : Math.max(0.2, -side), 1); if (!calm()) c.rotate(-0.10 + Math.sin(t * 0.61) * 0.05); c.imageSmoothingQuality = 'high'; if (all[i]) c.drawImage(all[i], -w / 2, -h / 2, w, h); c.restore();
+    if (seen <= 0) return; const S = rounds(t, 52, 1.05), W = flight(calm() ? 5.8 : t), k = P.r * 0.48 * (2.4 / (2.4 - S.z)), x = P.cx + S.x * P.r, y = P.cy + (0.02 + 0.24 * S.z + S.bob * 0.03) * P.r;
+    shadowOn(c, P, x + P.r * (0.07 + 0.08 * S.z), y + P.r * (0.40 + 0.14 * S.z), k * (0.46 + 0.4 * Math.abs(Math.sin(S.heading))), P.r * 0.09, 0.45);
+    fly(c, P, x, y, k, seen, quetzal(), (f, w, h, u) => f.draw(w, h, u, { heading: S.heading, bank: S.bank * 0.40, pitch: W.pitch, lift: W.lift, eye: 14 * DEG }, calm() ? 1 : t, { wing: W.wing, sway: S.turn * 0.55, trail: 0.4 - W.on * 0.4 }), '/jade/bird.webp?v=4a472f9f', 1.7, S);
   },
 };
 NOTE.needs = [STAND.note.src, '/note/balloon.webp?v=fd96a6a5', '/cash-glyph.png']; VAULT.needs = [STAND.vault.src, SHIP.src, '/vault/capsule.webp?v=33ea3b08'];
