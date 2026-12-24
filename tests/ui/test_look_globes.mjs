@@ -38,15 +38,15 @@ test('each pool has a marker, its middle where the pool is; yours is the larger 
   for (const [name, globe] of Object.entries(LOOKS)) {
     const a = marker(globe, { many: 6 }), own = marker(globe, { many: 6, own: true });
     for (const m of [a, own]) assert.ok(Math.hypot(m.middle[0] - 200, m.middle[1] - 200) < 0.01, `${name}: ${m.middle}`);
-    assert.ok(a.wide / 1.35 >= 18 && a.wide / 1.35 <= 28, `${name}: ${a.wide / 1.35} px across, large enough to see`); assert.ok(own.wide > a.wide * 1.3, `${name}: yours stands out`);
+    assert.ok(a.wide / 1.35 >= 8 && a.wide / 1.35 <= 13, `${name}: ${a.wide / 1.35} px across, small and still to be seen`); assert.ok(own.wide > a.wide * 1.3, `${name}: yours stands out`);
   }
 });
 
 test('the more pools, the smaller the markers, down to a size that can still be seen', () => {
   for (const [name, globe] of Object.entries(LOOKS)) {
     const wide = [1, 12, 40, 100, 300].map((many) => marker(globe, { many }).wide); assert.equal(wide[0], wide[1], `${name}: up to twelve they are full size`);
-    for (let i = 2; i < wide.length; i++) assert.ok(wide[i] < wide[i - 1], `${name}: ${wide}`); assert.ok(wide.at(-1) / 1.35 > 7, `${name}: ${wide.at(-1) / 1.35} px with 300 pools`);
-    assert.ok(marker(globe, { many: 300, own: true }).wide / 1.35 > 20, `${name}: yours is never lost among them`);
+    for (let i = 2; i < wide.length; i++) assert.ok(wide[i] < wide[i - 1], `${name}: ${wide}`); assert.ok(wide.at(-1) / 1.35 > 4, `${name}: ${wide.at(-1) / 1.35} px with 300 pools`);
+    assert.ok(marker(globe, { many: 300, own: true }).wide / 1.35 > 12, `${name}: yours is never lost among them`);
   }
 });
 

@@ -158,12 +158,12 @@ function fly(c, P, x, y, k, seen, f, draw, flat, long, S, edge = 'rgba(1,10,6,.9
 // Gavin: "I think the globes shouldnt have the money, bank tubes etc etc. flying around. They
 // should have the markers to show pool locations." And of pins that hopped: "remove the bouncing
 // markers from globes. Just use the center icon as the pins?" (3.9.39) Yours is larger, with
-// rings running out from it; one whose miners have just sent in a share lights up. The more
-// pools, the smaller the markers, so that with a hundred of them the map can still be seen.
+// rings running out from it; one whose miners have just sent in a share lights up. They are
+// small ("the globe markers are way too big!"), and smaller still when there are many.
 const kept = new Map(), smooth = (v) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); };
 const dot = (c, r, y = 0) => { c.beginPath(); c.arc(0, y, r, 0, TAU); };
 const marker = (name, look) => (c, x, y, P, { own = false, lit = 0, t = 0, many = 1, z = 1 } = {}) => {
-  const all = Math.max(7.5, Math.min(17, P.r * 0.078)), r = own ? all * 1.42 * Math.max(0.74, Math.min(1, (12 / many) ** 0.16)) : all * Math.min(1, (12 / many) ** 0.30), still = calm(), seen = Math.max(0, Math.min(1, (z + 0.02) * 7));
+  const all = Math.max(3.8, Math.min(8.5, P.r * 0.037)), r = own ? all * 1.45 : all * Math.min(1, (12 / many) ** 0.22), still = calm(), seen = Math.max(0, Math.min(1, (z + 0.02) * 7));
   const d = c.getTransform ? Math.abs(c.getTransform().a) || 1 : 1, key = `${name}|${own ? 1 : 0}|${Math.round(r * d)}`, wide = r * 2.7; let art = kept.get(key);
   if (!art) { if (kept.size > 200) kept.clear(); art = document.createElement('canvas'); art.width = art.height = Math.ceil(wide * d); const k = art.getContext('2d'); k.scale(d, d); k.translate(wide / 2, wide / 2); k.lineJoin = 'round'; look.paint(k, r, own); kept.set(key, art); }
   c.save(); c.globalAlpha = seen; c.translate(x, y);

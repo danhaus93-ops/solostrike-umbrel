@@ -108,9 +108,10 @@ const storm = {
     if (rage && live) x.translate(Math.sin(t * 57) * 0.6 * hit, Math.sin(t * 43) * 0.5 * hit);
     put(x, A.sky);
     if (live) { const slot = Math.floor(t / 4.7), r = rng(slot + 3), age = t - slot * 4.7, at = 0.4 + 3 * r(); if (r() < 0.62 && age > at && age < at + 0.34) { const s = r() < 0.5 ? -1 : 1, px = s * (74 + 74 * r()), k = age < at + 0.09 || (age > at + 0.15 && age < at + 0.24) ? 1 : 0.35; x.save(); x.globalCompositeOperation = 'lighter'; spot(x, A.mint, px, SKYLINE - 34, 78, 0.20 * k); bolt(x, { x: px - 12 * s, y: SKYLINE - 78 - 16 * r() }, { x: px, y: SKYLINE - 7 }, slot * 7, 0.75 * k, 0.42, 1, 0.4); x.restore(); } }
-    // the storm turns, faster with every share, its inner part faster than its arms
-    const turn = -(live ? t * 0.055 + S.spin * 0.16 : 0.5), ring = (k, a, how) => { x.save(); x.imageSmoothingQuality = 'low'; x.translate(0, EYE); x.scale(k, k * FLAT); x.rotate(how); x.globalAlpha = a; x.drawImage(A.ring, -RING, -RING, RING * 2, RING * 2); x.restore(); };
-    if (A.ring) { ring(1, 0.92, turn); ring(0.52, 0.85, turn * 1.8 + 1); const flash = Math.max(rage * (live && beat % 5 < 2 ? 0.34 : 0.14), pulse * 0.24); if (flash > 0.02) { x.globalCompositeOperation = 'lighter'; ring(1, flash, turn); x.globalCompositeOperation = 'source-over'; } }
+    // the storm turns at one steady pace whatever comes in (Gavin: "the storm clouds above should be steady smooth swirl?"); only a
+    // block carries it round once more, gently in and gently out, so that it goes on where it would have been
+    const u = C(blk / CRACK.end, 0, 1), turn = -(live ? t * 0.09 + (blk > 0 ? TAU * u - Math.sin(TAU * u) : 0) : 0.5), ring = (k, a, how) => { x.save(); x.imageSmoothingQuality = 'low'; x.translate(0, EYE); x.scale(k, k * FLAT); x.rotate(how); x.globalAlpha = a; x.drawImage(A.ring, -RING, -RING, RING * 2, RING * 2); x.restore(); };
+    if (A.ring) { ring(1, 0.95, turn); if (rage > 0.02) { x.globalCompositeOperation = 'lighter'; ring(1, rage * 0.2, turn); x.globalCompositeOperation = 'source-over'; } }
     x.save(); x.globalCompositeOperation = 'lighter';
     // the eye, and what light falls through it
     x.save(); x.translate(0, EYE); x.scale(1, FLAT); spot(x, A.white, 0, 0, 40 + 36 * S.open, 0.24 + 0.22 * power + 0.30 * S.open); x.restore();
