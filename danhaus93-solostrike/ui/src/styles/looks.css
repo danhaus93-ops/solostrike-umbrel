@@ -94,6 +94,9 @@
 
 :root[data-theme="cash-note"] .lc-stats b { font-size:clamp(.8rem, 2.8cqh, 1.04rem); letter-spacing:-.01em; }   /* its figures are wide */
 :root[data-theme="cash-note"] .lc-lab, :root[data-theme="cash-vault"] .lc-lab { letter-spacing:.03em !important; }   /* the frame takes some of the width */
+@media (max-width:374px) { :root[data-theme="cash-note"] .lc-lab { letter-spacing:-.02em !important; } }
+/* the smallest phones (320 by 568): The Hunt gives up some of its picture, and its last row clears the frame */
+@media (max-width:767px) and (max-height:600px) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .ss-carousel div:has(> div > [data-hunt-view]) { min-height:0 !important; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .ss-carousel [data-hunt-view] { min-height:84px !important; } }
 /* The Hunt takes all the room its card leaves (a swiped card has a height of its own) */
 :root[data-theme="cash-note"] .ss-carousel [data-hunt-view], :root[data-theme="cash-vault"] .ss-carousel [data-hunt-view] { max-height:none !important; }
 /* the printed note */
