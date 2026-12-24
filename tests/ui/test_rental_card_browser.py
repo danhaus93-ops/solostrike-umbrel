@@ -125,7 +125,7 @@ MEASURE = """() => {
 # the picture is on its canvas: a wall alone, a bare sky, or nothing yet, has little light in it
 DRAWN = """() => { const cv = document.querySelector('.XX canvas'); if (!cv || cv.width < 40) return false; const x = cv.getContext('2d'); let n = 0;
   for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) { const d = x.getImageData(Math.round(cv.width * i / 20), Math.round(cv.height * j / 20), 1, 1).data; if (d[0] + d[1] + d[2] > 260) n++; }
-  return n >= 12; }"""
+  return n >= LEAST; }"""
 
 NUMBERS = """() => {
   const card = document.querySelector('.XX'), big = [...card.querySelectorAll('.XX-big')].map((e) => e.textContent);
@@ -149,7 +149,8 @@ def main():
     global C, ADDR, NET, MEASURE, DRAWN, NUMBERS, PICTURE
     C = CARDS[args.card]
     ADDR, NET, X, mine = C['addr'], C['net'], C['x'], args.card == 'mine'
-    MEASURE, DRAWN, NUMBERS, PICTURE = (q.replace('XX', X).replace('PARTY', C['party']) for q in (MEASURE, DRAWN, NUMBERS, PICTURE))
+    least = 5 if args.look else 12           # points of light that make a picture; in a look's frame there is less room for the vault, and more bare wall beside it
+    MEASURE, DRAWN, NUMBERS, PICTURE = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)) for q in (MEASURE, DRAWN, NUMBERS, PICTURE))
     of = lambda n: f"{n} of {C['steps']}"
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -308,7 +309,7 @@ def main():
             check(f'{name}: fits, nothing over anything else', ok, m and {k: m[k] for k in ('scroll', 'inner', 'out', 'over', 'card')})
             cut = [c for c in (m['cut'] if m else []) if c not in cut_ok]
             check(f'{name}: nothing cut off', not cut, cut)
-            check(f'{name}: the picture is drawn', m and m['lit'] >= 12 and m['canvas'][1] > 80, m and (m['lit'], m['canvas']))
+            check(f'{name}: the picture is drawn', m and m['lit'] >= least and m['canvas'][1] > 80, m and (m['lit'], m['canvas']))
 
         if part('sizes'):
             times = []
