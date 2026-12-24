@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
-import { NEWS, pendingNews, readSeen, markSeen } from '../../danhaus93-solostrike/ui/src/news.js';
+import { NEWS, newsFor, firstVisit, pendingNews, readSeen, markSeen } from '../../danhaus93-solostrike/ui/src/news.js';
 
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
 const ids = (items) => items.map((n) => n.id);
@@ -32,6 +32,38 @@ test('a community install of each app gets its own app\'s store news, an App Sto
   assert.deepEqual(ids(pending({ coin: 'btc', store: undefined, seen: [] })), ['steampunk-btc-2026-12', 'pulse-full-hashrate-2026-12', 'crew-pictures-2026-12', 'year-review-2026-12', 'strike-gold-2026-12', 'pulse-join-2026-12']);
   // 3.9.31: and Crack the Vault, for every LoneStrike Cash
   assert.deepEqual(ids(pending({ coin: 'bch', store: 'official', seen: [] })), ['steampunk-bch-2026-12', 'pulse-full-hashrate-2026-12', 'crack-the-vault-2026-12', 'crew-pictures-2026-12', 'pulse-join-2026-12']);
+});
+
+// 3.9.40, Gavin: "it seems the news feeds are piled up for anyone new that installs and opens the app!"
+const at = (o) => { const r = newsFor({ now: new Date(2026, 11, 25, 12), seen: [], ...o }); return { ...r, items: ids(r.items), more: ids(r.more) }; };
+test('every item says which release it came with, and when; at most one for newcomers in each app and store', () => {
+  for (const n of NEWS) { assert.match(n.v || '', /^\d+\.\d+\.\d+$/, n.id); assert.match(n.on || '', /^\d{4}-\d\d-\d\d$/, n.id); }
+  for (const coin of ['btc', 'bch']) for (const store of ['community', undefined]) assert.ok(pending({ coin, store, seen: [] }).filter((n) => n.welcome).length <= 1, coin + store);
+});
+
+test('a brand-new install gets no old news: only what was written for newcomers, and the rest counts as read', () => {
+  for (const coin of ['btc', 'bch']) {
+    const all = ids(pending({ coin, store: 'community', seen: [] })), a = at({ coin, store: 'community', first: true, fresh: true });
+    assert.deepEqual([a.items, a.more], [[`app-store-${coin}-2026-12`], []]); assert.deepEqual([...a.skip, ...a.items].sort(), [...all].sort());
+    const b = at({ coin, first: true, fresh: true }); assert.deepEqual([b.items, b.more], [[], []]); assert.deepEqual(b.skip.sort(), ids(pending({ coin, seen: [] })).sort());
+  }
+});
+
+test('a new phone on an app that has been running gets the newest story and no other; after two months, none', () => {
+  for (const coin of ['btc', 'bch']) for (const store of ['community', undefined]) {
+    const newest = pending({ coin, store, seen: [] }).reduce((a, b) => (b.v.split('.').at(-1) - a.v.split('.').at(-1) > 0 ? b : a)).id, a = at({ coin, store, first: true });
+    assert.deepEqual([a.items, a.more], [[newest], []], coin + store); assert.ok(a.skip.length >= 4 && !a.skip.includes(newest));
+    assert.deepEqual(at({ coin, store, first: true, now: new Date(2027, 5, 1) }).items, []);
+  }
+});
+
+test('a device that missed some: the newest in full, the others by title, newest first', () => {
+  const items = [['a', '3.9.9'], ['b', '3.10.0'], ['c', '3.9.40'], ['d', '3.9.40']].map(([id, v]) => ({ id, v, on: '2026-12-01', title: id, lines: ['x'] }));
+  assert.deepEqual(at({ coin: 'btc', items }), { items: ['b'], more: ['c', 'd', 'a'], skip: [] });
+  assert.deepEqual(at({ coin: 'btc', items, seen: ['b', 'c'] }), { items: ['d'], more: ['a'], skip: [] });
+  assert.deepEqual(at({ coin: 'btc', items, seen: 'all' }), { items: [], more: [], skip: [] });
+  const s = mem(); assert.equal(firstVisit(s), true); markSeen([], s); assert.equal(firstVisit(s), false); assert.equal(firstVisit(undefined), true);
+  assert.equal(firstVisit({ getItem: () => { throw new Error('no storage'); } }), true);
 });
 
 test('items for everyone, or for one coin or store', () => {

@@ -6,6 +6,8 @@
 //
 // Each item:
 //   id     never reused: a device that has seen it doesn't see it again
+//   v, on  the release it came with and that day, 'YYYY-MM-DD' (3.9.40): the newest is shown first
+//   welcome  true: for a brand-new install too, which gets no other old news (3.9.40)
 //   coin   'btc' (LoneStrike), 'bch' (LoneStrike Cash), or absent for both
 //   store  'community' (installed from the LoneStrike community app store),
 //          'official' (the Umbrel App Store, or anywhere else), or absent
@@ -21,6 +23,7 @@
 export const NEWS = [
   {
     id: 'app-store-btc-2026-12',
+    v: '3.9.25', on: '2026-12-20', welcome: true,
     coin: 'btc',
     store: 'community',
     tag: 'News',
@@ -34,6 +37,7 @@ export const NEWS = [
   // Store's LoneStrike Cash can run next to this one
   {
     id: 'cash-dev-ports-2026-12',
+    v: '3.9.27', on: '2026-12-20',
     coin: 'bch',
     store: 'community',
     tag: 'Update',
@@ -45,6 +49,7 @@ export const NEWS = [
   },
   {
     id: 'app-store-bch-2026-12',
+    v: '3.9.25', on: '2026-12-20', welcome: true,
     coin: 'bch',
     store: 'community',
     tag: 'News',
@@ -59,6 +64,7 @@ export const NEWS = [
   // 3.9.37: the Steampunk theme (3.9.36 said it was on the way)
   {
     id: 'steampunk-btc-2026-12',
+    v: '3.9.37', on: '2026-12-23',
     coin: 'btc',
     tag: 'New',
     title: 'Steampunk is here',
@@ -72,6 +78,7 @@ export const NEWS = [
   },
   {
     id: 'steampunk-bch-2026-12',
+    v: '3.9.37', on: '2026-12-23',
     coin: 'bch',
     tag: 'New',
     title: 'Steampunk is here',
@@ -86,6 +93,7 @@ export const NEWS = [
   // install, both apps, both stores.
   {
     id: 'pulse-full-hashrate-2026-12',
+    v: '3.9.28', on: '2026-12-20',
     tag: 'Update',
     title: 'Pulse shows big pools in full',
     lines: [
@@ -96,6 +104,7 @@ export const NEWS = [
   // 3.9.31: hashrate rentals on LoneStrike Cash, and their card
   {
     id: 'crack-the-vault-2026-12',
+    v: '3.9.31', on: '2026-12-22',
     coin: 'bch',
     tag: 'New',
     title: 'Renting hashrate? Crack the Vault',
@@ -108,6 +117,7 @@ export const NEWS = [
   // written without either one's name
   {
     id: 'crew-pictures-2026-12',
+    v: '3.9.34', on: '2026-12-22',
     tag: 'New',
     title: 'Your miners, as they look',
     lines: [
@@ -118,6 +128,7 @@ export const NEWS = [
   // 3.9.33: Year in Review, on Gavin's paintings
   {
     id: 'year-review-2026-12',
+    v: '3.9.33', on: '2026-12-22',
     coin: 'btc',
     until: '2027-01-15',
     tag: 'New',
@@ -130,6 +141,7 @@ export const NEWS = [
   // 3.9.32: hashrate rentals on any of LoneStrike's ports, and their new card
   {
     id: 'strike-gold-2026-12',
+    v: '3.9.32', on: '2026-12-22',
     coin: 'btc',
     tag: 'New',
     title: 'Renting hashrate? Strike Gold',
@@ -142,6 +154,7 @@ export const NEWS = [
   // install, both apps: written without either app's name, and shown as written
   {
     id: 'pulse-join-2026-12',
+    v: '3.9.30', on: '2026-12-21',
     tag: 'Pulse',
     title: 'Put your pool on the Pulse map',
     lines: [
@@ -164,6 +177,9 @@ export function readSeen(storage = globalThis.localStorage) {
   } catch (_) { return []; }
 }
 
+// This device has never been shown any news here. Without storage it is always the first time.
+export function firstVisit(storage = globalThis.localStorage) { try { return storage.getItem(SEEN_KEY) == null; } catch (_) { return true; } }
+
 export function markSeen(ids, storage = globalThis.localStorage) {
   try {
     const seen = readSeen(storage);
@@ -184,4 +200,19 @@ export function pendingNews({ coin, store, seen, items = NEWS, now = new Date() 
     && (!n.coin || n.coin === coin)
     && (!n.store || n.store === mine)
     && (!n.until || today <= n.until));
+}
+
+// What a device opens with (3.9.40). Gavin, Dec 24 2026: "it seems the news feeds are piled up for anyone new that
+// installs and opens the app!" It was shown all it hadn't closed, and someone new has closed nothing. So now it is one
+// story, the newest; the others it hasn't read are titles under it (more), to open or not.
+// A device that is here for the first time (first) hasn't read any, but old stories are no news to it: it gets the
+// newest alone, and that only while it is one. On a brand-new install (fresh: not set up yet) there is no news at all,
+// except what was written for newcomers (welcome). What it isn't shown counts as read (skip).
+const FRESH_DAYS = 60;
+const rank = (v) => String(v || '0').split('.').reduce((n, q) => n * 1000 + (parseInt(q, 10) || 0), 0);
+export function newsFor({ first = false, fresh = false, now = new Date(), ...which }) {
+  const all = pendingNews({ now, ...which }).sort((a, b) => rank(b.v) - rank(a.v));
+  if (!first) return { items: all.slice(0, 1), more: all.slice(1), skip: [] };
+  const items = all.filter((n) => (fresh ? n.welcome : !n.on || now - new Date(`${n.on}T00:00:00`) < FRESH_DAYS * 864e5)).slice(0, 1);
+  return { items, more: [], skip: all.filter((n) => !items.includes(n)).map((n) => n.id) };
 }

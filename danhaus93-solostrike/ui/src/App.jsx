@@ -47,7 +47,7 @@ import MinerPicker, { MinerPictureButton } from './components/MinerPicker.jsx';
 import { pickedModel, setMinerModels, minerKind } from './miner-catalog.js';
 import { yearReviewShows } from './year-review.js';
 import NewsPopup from './components/NewsPopup.jsx';
-import { pendingNews, readSeen, markSeen } from './news.js';
+import { newsFor, firstVisit, readSeen, markSeen } from './news.js';
 import { SUPPORTED, LANG_META, resolveLang, makeTT, dirFor } from './i18n.js';
 import RosterFlagPicker, { FlagNode } from './RosterFlagPicker.jsx';
 import { normalizeCode as normalizeRosterCode } from './rosterFlags.js';
@@ -16556,9 +16556,16 @@ export default function App() {
   const [healthDetailSnapshot, setHealthDetailSnapshot] = useState(null);
   // 3.9.25: news written into this release (news.js), shown once on each device
   // over the dashboard; LS_PORTS.store says whether this install came from the
-  // community store
-  const [newsItems, setNewsItems] = useState(() => pendingNews({ coin: COIN, store: LS_PORTS.store, seen: readSeen() }));
-  const closeNews = () => { markSeen(newsItems.map((n) => n.id)); setNewsItems([]); };
+  // community store.
+  // 3.9.40: one story at a time. A device that opens the app for the first time waits for the pool's state, which
+  // says whether this is a brand-new install or only a new phone (news.js, newsFor)
+  const [news, setNews] = useState(() => (firstVisit() ? null : newsFor({ coin: COIN, store: LS_PORTS.store, seen: readSeen() })));
+  useEffect(() => {
+    if (news || !poolState?._loaded) return;      // before that it has no address yet, whatever this install is
+    const n = newsFor({ coin: COIN, store: LS_PORTS.store, seen: readSeen(), first: true, fresh: !poolState.payoutAddress });
+    markSeen(n.skip); setNews(n);
+  }, [news, poolState]);
+  const closeNews = () => { markSeen([...news.items, ...news.more].map((n) => n.id)); setNews({ items: [], more: [], skip: [] }); };
   // 3.9.30: one tap to join Pulse, from the news, the Pulse card or the first-run
   // pop-up: what the switch in Settings → Pulse does. The next state update
   // (WebSocket) shows it on. Stable, so the memoised Pulse card can take it.
@@ -17873,7 +17880,7 @@ export default function App() {
             themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
         />
       )}
-      {newsItems.length > 0 && <NewsPopup items={newsItems} tt={tt} onClose={closeNews}
+      {news && news.items.length > 0 && <NewsPopup items={news.items} more={news.more} tt={tt} onClose={closeNews}
         pulse={pulseJoinState(poolState?.networkStats)} onAction={(kind) => (kind === 'join-pulse' ? joinPulse() : Promise.reject(new Error(kind)))}/>}
       {blockFoundCelebration && IS_CASH && (
         <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>

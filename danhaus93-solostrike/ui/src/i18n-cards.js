@@ -5,6 +5,8 @@
 const LANGS = ['es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk'];
 
 const WORDS = {
+  // the news: older stories, by title (3.9.40)
+  'Also new': ['También nuevo', '其他新内容', 'ये भी नया है', 'جديد أيضًا', 'Também novo', 'Autres nouveautés', 'Auch neu', 'その他の新着', 'Ещё новое', 'Altre novità', '그 밖의 새 소식', 'Yang baru lainnya', 'Tin mới khác', 'Diğer yenilikler', 'ข่าวใหม่อื่น ๆ', 'Inne nowości', 'Ook nieuw', 'Ще нове'],
   // Firepower, Strike Velocity
   'Live': ['En vivo', '实时', 'लाइव', 'مباشر', 'Ao vivo', 'En direct', 'Live', 'ライブ', 'Сейчас', 'In diretta', '실시간', 'Langsung', 'Trực tiếp', 'Canlı', 'สด', 'Na żywo', 'Live', 'Наживо'],
   'Peak': ['Pico', '峰值', 'शिखर', 'الذروة', 'Pico', 'Pic', 'Spitze', 'ピーク', 'Пик', 'Picco', '최고', 'Puncak', 'Đỉnh', 'Zirve', 'สูงสุด', 'Szczyt', 'Piek', 'Пік'],

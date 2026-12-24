@@ -6,6 +6,9 @@
 // the dashboard's Cash wording (LoneStrike → LoneStrike Cash) would rename the
 // stores it names.
 //
+// 3.9.40: one story, the newest; older ones the device hasn't read are titles
+// under it, to open or not (news.js, newsFor).
+//
 // 3.9.30: an item can carry an action. The one action is 'join-pulse': a
 // button that turns on Pulse broadcasting, as Settings → Pulse does. `pulse`
 // says where this pool stands: { on, canJoin, blocked }.
@@ -58,7 +61,52 @@ function JoinPulse({ pulse, onAction, label, tt }) {
   );
 }
 
-export default function NewsPopup({ items, onClose, tt = (x) => x, pulse = null, onAction = null }) {
+const Picture = ({ picture }) => (
+  <img src={picture.src} alt={picture.alt} draggable={false}
+    style={{display:'block', width:'100%', aspectRatio:'2 / 1', objectFit:'cover', borderRadius:6, border:'1px solid var(--border)', margin:'0 0 0.85rem', background:'var(--bg-deep)'}}/>
+);
+
+// what a story says, and what can be done about it
+const Story = ({ n, pulse, onAction, tt }) => (
+  <>
+    {(n.lines || []).map((l, j) => (
+      <p key={j} style={{fontFamily:'var(--fm)', fontSize:'0.76rem', lineHeight:1.6, color:'var(--text-2)', margin:'0 0 0.6rem'}}>{l}</p>
+    ))}
+    {n.action && n.action.kind === 'join-pulse' && (
+      <JoinPulse pulse={pulse} onAction={onAction} label={n.action.label} tt={tt}/>
+    )}
+    {n.link && n.link.href && (
+      <a href={n.link.href} target="_blank" rel="noopener noreferrer"
+        style={{fontFamily:'var(--fm)', fontSize:'0.74rem', color:'var(--amber)'}}>{n.link.label || n.link.href} ↗</a>
+    )}
+  </>
+);
+
+// 3.9.40: older news this device hasn't read, by title. A tap opens one, another closes it
+function Also({ more, pulse, onAction, tt }) {
+  const [open, setOpen] = useState('');
+  return (
+    <section data-ls-news-more="" style={{marginTop:'0.9rem', borderTop:'1px solid var(--border)', paddingTop:'0.8rem'}}>
+      <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.22em', textTransform:'uppercase', color:'var(--text-3)', marginBottom:'0.2rem'}}>{tt('Also new')}</div>
+      {more.map((n) => {
+        const on = open === n.id;
+        return (
+          <div key={n.id} data-ls-news-item={n.id} style={{borderBottom:'1px solid var(--border)'}}>
+            <button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : n.id)}
+              style={{display:'flex', alignItems:'center', gap:'0.6rem', width:'100%', minHeight:44, padding:'0.35rem 0', background:'none', border:'none', cursor:'pointer',
+                textAlign:'start', fontFamily:'var(--fd)', fontSize:'0.82rem', fontWeight:600, lineHeight:1.3, color: on ? 'var(--amber)' : 'var(--text-1)'}}>
+              <span style={{flex:1, minWidth:0}}>{n.title}</span>
+              <span aria-hidden="true" style={{color:'var(--amber)', fontSize:'0.7rem', transform: on ? 'rotate(90deg)' : 'none'}}>▸</span>
+            </button>
+            {on && <div style={{padding:'0.1rem 0 0.4rem'}}>{n.picture && <Picture picture={n.picture}/>}<Story n={n} pulse={pulse} onAction={onAction} tt={tt}/></div>}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+export default function NewsPopup({ items, more = [], onClose, tt = (x) => x, pulse = null, onAction = null }) {
   if (!Array.isArray(items) || !items.length) return null;
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="ls-news-title" data-ls-news=""
@@ -73,24 +121,15 @@ export default function NewsPopup({ items, onClose, tt = (x) => x, pulse = null,
         boxShadow:'0 0 40px rgba(0,0,0,0.6), 0 0 28px color-mix(in srgb, var(--amber) 16%, transparent)'}}>
         {items.map((n, i) => (
           <section key={n.id} data-ls-news-item={n.id} style={i ? {marginTop:'1.1rem', paddingTop:'1.1rem', borderTop:'1px solid var(--border)'} : undefined}>
-            {n.picture && <img src={n.picture.src} alt={n.picture.alt} draggable={false}
-              style={{display:'block', width:'100%', aspectRatio:'2 / 1', objectFit:'cover', borderRadius:6, border:'1px solid var(--border)', margin:'0 0 0.85rem', background:'var(--bg-deep)'}}/>}
+            {n.picture && <Picture picture={n.picture}/>}
             <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.22em', textTransform:'uppercase',
               color:'var(--amber)', marginBottom:'0.55rem'}}>{emo('📣')} {tt(n.tag || 'News')}</div>
             <h2 id={i === 0 ? 'ls-news-title' : undefined} style={{fontFamily:'var(--fd)', fontSize:'1.08rem', fontWeight:700,
               letterSpacing:'0.03em', color:'var(--text-1)', margin:'0 0 0.65rem', lineHeight:1.3}}>{n.title}</h2>
-            {(n.lines || []).map((l, j) => (
-              <p key={j} style={{fontFamily:'var(--fm)', fontSize:'0.76rem', lineHeight:1.6, color:'var(--text-2)', margin:'0 0 0.6rem'}}>{l}</p>
-            ))}
-            {n.action && n.action.kind === 'join-pulse' && (
-              <JoinPulse pulse={pulse} onAction={onAction} label={n.action.label} tt={tt}/>
-            )}
-            {n.link && n.link.href && (
-              <a href={n.link.href} target="_blank" rel="noopener noreferrer"
-                style={{fontFamily:'var(--fm)', fontSize:'0.74rem', color:'var(--amber)'}}>{n.link.label || n.link.href} ↗</a>
-            )}
+            <Story n={n} pulse={pulse} onAction={onAction} tt={tt}/>
           </section>
         ))}
+        {more.length > 0 && <Also more={more} pulse={pulse} onAction={onAction} tt={tt}/>}
         <button type="button" onClick={onClose}
           style={{width:'100%', marginTop:'0.55rem', padding:'0.78rem', background:'var(--amber)', color:'var(--on-hot, #000)', border:'none',
             fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.16em', fontSize:'0.74rem', textTransform:'uppercase', cursor:'pointer'}}>
