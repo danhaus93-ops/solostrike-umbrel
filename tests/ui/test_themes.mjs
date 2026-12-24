@@ -991,7 +991,51 @@ test('Christmas Eve: the whole moon, just inside the right edge, for the sleigh 
     assert.ok(p.x - p.r < W && p.x + p.r > W && p.x > W, `${W} px: Mid-Autumn's moon still only peeks in`);
   }
   const decor = fs.readFileSync(path.join(UI, 'src', 'holiday-decor.js'), 'utf8');
-  assert.equal((decor.match(/edgeMoon\(env, 0\.9, true\)/g) || []).length, 2, 'the sleigh is sent across the moon that is drawn');
+  assert.equal((decor.match(/edgeMoon\(env, 0\.9, true\)/g) || []).length, 1, 'one place says where the moon is, for the picture and for the sleigh');
+});
+
+test('Christmas Eve: the moon is as large as the card has room for, and on nothing (3.9.39)', () => {
+  const CELL = 12;
+  const card = (W, H, top, ground, boxes) => {
+    const w = Math.ceil(W / CELL), h = Math.ceil(H / CELL), map = new Uint8Array(w * h);
+    for (const [l, t, r, b] of boxes) for (let y = Math.max(0, Math.floor(t / CELL)); y <= Math.min(h - 1, Math.floor(b / CELL)); y++) for (let x = Math.max(0, Math.floor(l / CELL)); x <= Math.min(w - 1, Math.floor(r / CELL)); x++) map[y * w + x] = 1;
+    return { W, H, top, ground, room: 21, words: { free: { w, h, map, boxes } } };
+  };
+  const clear = (env, m) => env.words.free.boxes.every(([l, t, r, b]) => Math.hypot(Math.max(l - m.x, 0, m.x - r), Math.max(t - m.y, 0, m.y - b)) >= m.r + 6);
+  const inside = (env, m) => m.x - m.r >= 6 && m.x + m.r <= env.W - 6 && m.y - m.r > env.top && m.y + m.r < env.ground;
+  // Firepower: words at the top, the tree at the bottom, and the whole middle free
+  const fire = card(390, 844, 88, 822, [[32, 124, 350, 180], [60, 590, 330, 784]]), big = DECOR.moonRoom(fire);
+  assert.ok(big && big.r > 100 && big.r <= 390 * 0.3 + 0.01, `large: ${JSON.stringify(big)}`);
+  assert.ok(clear(fire, big) && inside(fire, big), 'on nothing, and whole on the screen');
+  // the Hunt: a gap between its picture and the reward
+  const hunt = card(390, 844, 88, 822, [[32, 124, 360, 176], [32, 184, 362, 467], [32, 589, 362, 649], [32, 664, 362, 764]]), gap = DECOR.moonRoom(hunt);
+  assert.ok(gap && gap.r > 48 && gap.r < 61, `as large as the gap: ${JSON.stringify(gap)}`);
+  assert.ok(clear(hunt, gap) && inside(hunt, gap));
+  // the crew: six rows and no room, so it stays the small one that comes with Santa
+  assert.equal(DECOR.moonRoom(card(390, 844, 88, 822, Array.from({ length: 7 }, (_, i) => [32, 124 + i * 96, 362, 212 + i * 96]))), null);
+  // it stays where it is while something else is only a little better
+  const two = card(390, 844, 88, 822, [[0, 90, 390, 180], [0, 420, 390, 440], [0, 690, 390, 822]]), first = DECOR.moonRoom(two);
+  two.moonTo = { x: 195, y: 560, r: 100 }; const kept = DECOR.moonRoom(two);
+  assert.ok(first && kept && first.y < 420, 'the upper one of two');
+  assert.ok(clear(two, first) && clear(two, kept));
+  // no page to measure: the small one
+  assert.equal(DECOR.moonRoom({ W: 390, H: 844, top: 88, ground: 822 }), null);
+  // a computer: never larger than a hand
+  const wide = DECOR.moonRoom(card(1440, 900, 56, 870, [[0, 60, 1440, 90]])); assert.ok(wide && wide.r <= 132);
+});
+
+test('Christmas Eve night: the moon stays up where there is room, and Santa crosses its middle (3.9.39)', () => {
+  const env = { W: 390, H: 844, top: 90, ground: 814, level: 'full', colors: HOLIDAY_THEMES.christmas.holiday.colors, clock: () => new Date(2026, 11, 24, 21, 0, 0) };
+  const scene = SCENES.christmas(env), eve = scene.layers.find((l) => l.moonY); env.moonTo = { x: 195, y: 460, r: 112 };
+  let away = 0; const seen = [];
+  for (let f = 0; f < 30 * 60; f++) { scene.step(1 / 30); const p = env.hooks.visitor.pos(); if (p) seen.push(p.y); else away++; }
+  assert.ok(env.eve, 'the night is known, so the card is measured for it');
+  assert.ok(away > 30 * 10 && seen.length > 30 * 8, 'Santa comes and goes');
+  assert.ok(seen.slice(60).every((y) => Math.abs(y - (460 - 112 * 0.15)) <= 9), `across it (${Math.min(...seen)}..${Math.max(...seen)})`);
+  assert.ok(Math.abs(eve.moonY() - (460 - 112 * 0.15)) < 0.5);
+  const calm = { ...env, level: 'lights', moonTo: null, hooks: undefined, eve: undefined }; const quiet = SCENES.christmas(calm); for (let f = 0; f < 60; f++) quiet.step(1 / 30);
+  assert.ok(!calm.eve, 'Lights only stays lights only');
+  assert.ok(fs.statSync(path.join(UI, 'public', 'moon-big.webp')).size < 40000);
 });
 
 test('Christmas Eve night: every pass of the sleigh crosses the moon (3.9.30)', () => {
