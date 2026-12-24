@@ -1,4 +1,4 @@
-// Pulse's Strike Mesh in LoneStrike Cash's own looks (3.9.39). Gavin: "What if we just go with the
+// Pulse's Strike Mesh in LoneStrike Cash's own looks (3.9.40). Gavin: "What if we just go with the
 // original design but in each of the themes? I feel like it scales better." So the four looks have the
 // block of pools every theme has, whole on the card with any number of them, made of what the look is
 // made of; Steampunk keeps its coils, and the other themes the cubes they had.

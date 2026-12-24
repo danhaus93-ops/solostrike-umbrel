@@ -329,7 +329,7 @@ const SS_SOLID_CARDS_KEY = 'ss_solid_cards';
 function applyCardFrost(frost, solid) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  // 3.9.39: LoneStrike Cash's own looks have painted cards; past 40 the hall shows through (looks.css)
+  // 3.9.40: LoneStrike Cash's own looks have painted cards; past 40 the hall shows through (looks.css)
   const seen = solid ? 1 : Math.min(1, (100 - Math.max(0, Math.min(100, Number(frost)))) / 60);
   root.style.setProperty('--look-fill', seen.toFixed(3));
   root.toggleAttribute('data-see-through', seen < 1);
@@ -522,7 +522,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.39'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.40'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2281,7 +2281,7 @@ function HashrateTrend({ history, current }) {
 // iter27b: when `onRangeChange` is provided, the leftmost label in each row
 // becomes a clickable button that switches the parent chart's time window.
 // The currently-active range gets highlighted (amber border + amber text).
-// pairs (3.9.39): two columns of them, on a short phone
+// pairs (3.9.40): two columns of them, on a short phone
 function HashrateAverages({ averages, current, peak, range, onRangeChange , tt = (x) => x, grow = 0, usual = 0, pairs = false }) {
   if (!averages) return null;
   const rows = [
@@ -2855,7 +2855,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         - px(cc.paddingTop) - px(cc.paddingBottom) - px(cc.borderTopWidth) - px(cc.borderBottomWidth);
       const topH = top.offsetHeight - cur.more, lowH = low.offsetHeight;   // laid-out heights: the scale leaves these alone
       if (!(room > 0) || !(topH + lowH > 0)) return;
-      // 3.9.39: the sizes of the pictures go by the room first (`tight` below), and then it is measured
+      // 3.9.40: the sizes of the pictures go by the room first (`tight` below), and then it is measured
       if (Math.abs(room - cur.room) > 2) { setFit({ ...cur, room }); requestAnimationFrame(measure); return; }
       // a box's height can change with its width (1/k of the card's) when a line
       // wraps, so once a burst of measures has shrunk k it doesn't grow it back
@@ -2920,7 +2920,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   const animatedCurrent = useAnimatedNumber(current || 0);
   const [p0, p1] = fmtHr(animatedCurrent).split(' ');
 
-  // 3.9.39: on short phones the pictures step back and the averages stand in two columns, so that the
+  // 3.9.40: on short phones the pictures step back and the averages stand in two columns, so that the
   // words need not shrink to nothing. 0 with room for all of it, 1 in a browser with bars above and below
   const tight = hasStrike && fit.room > 0 ? Math.max(0, Math.min(1, (560 - fit.room) / 170)) : 0;
   const chartHeight = compact ? 105 : Math.round(strike && isSteam() ? 100 - 38 * tight : strike && L ? 84 - 34 * tight : 140 - 60 * tight);
@@ -3317,7 +3317,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
   const strikeRef = useRef({ active: false, t: 0, x: 0, y: 0 });
   const scanXRef = useRef(0);
   const lightningRef = useRef({ bolts: null, megaBolt: null });
-  // 3.9.39: in some themes The Strike hits something of their own (components/looks/strikes.js), drawn on the plain canvas
+  // 3.9.40: in some themes The Strike hits something of their own (components/looks/strikes.js), drawn on the plain canvas
   const ownStrike = useMemo(ownStrikes, []), strikesRef = useRef(null);
   const pickaxeRef = useRef({ strikes: null, megaStrike: null });
   // v1.11.x: ticker state. Same pattern as constellation-2d.js — persists
@@ -3641,7 +3641,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       const edge = own ? Math.min(what.blockSize * 3.3 * roomy, W / 5, H / 4) : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
       const wide = Math.max(22, edge), low = Math.max(18, edge), high = Math.max(26, edge, own ? Math.min(what.size * 2.75 * roomy * 1.24, H * 0.42) : 0);   // above it the pickaxe, raised
       const place = () => [wide + Math.random() * Math.max(1, W - 2 * wide), high + Math.random() * Math.max(1, H - high - low)];
-      // 3.9.39: the painted ones are large, so each takes the clearest of a few places
+      // 3.9.40: the painted ones are large, so each takes the clearest of a few places
       let spot = place();
       if (own && others.length) {
         const clear = ([x, y]) => Math.min(...others.map((o) => Math.hypot(o.x - x, (o.y - y) * 0.8) / (o.life > o.maxLife * 0.75 ? 0.5 : 1)));
@@ -3810,7 +3810,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
         const pickaxeAlpha = blockIn * (1 - fadeOut);
         if (pickaxeAlpha > 0.05) {
           let yOffset, xOffset, rotation;
-          // 3.9.39: near the top it is raised as far as the card goes, and more to the
+          // 3.9.40: near the top it is raised as far as the card goes, and more to the
           // side: until then the card's edge cut its head off
           const lift = Math.min(1.4, Math.max(0.5, (s.y - s.size * 0.74) / s.size));
           const side = Math.max(-0.25, Math.min(0.25 + (1.4 - lift) * 0.6, (W - s.x - s.size * 0.74) / s.size));
@@ -4017,7 +4017,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       ctx.shadowBlur = 0;
     };
 
-    // Performance Mode: the theme's own picture, drawn once and then left alone (3.9.39). Until
+    // Performance Mode: the theme's own picture, drawn once and then left alone (3.9.40). Until
     // then one orange picture stood here in every theme, and the lightning or the nonce field
     // went on running behind it. What needs the graphics card is drawn on a canvas of its own,
     // copied, and let go again.
@@ -16695,7 +16695,7 @@ export default function App() {
   const onAliasesChange = (a) => { setAliases(a); saveAliases(a); };
   const onNotesChange = (n) => { setNotes(n); saveNotes(n); };
   const onMinimalModeChange = (v) => { setMinimalMode(v); saveMinimalMode(v); };
-  const onPerformanceModeChange = (v) => { setPerformanceMode(v); savePerformanceMode(v); const bg = window.__ssAnimatedBg; if (bg && bg.setStill) bg.setStill(v); }; // v1.11.41; the background too (3.9.39)
+  const onPerformanceModeChange = (v) => { setPerformanceMode(v); savePerformanceMode(v); const bg = window.__ssAnimatedBg; if (bg && bg.setStill) bg.setStill(v); }; // v1.11.41; the background too (3.9.40)
   const onDesktopCardModeChange = (v) => { setDesktopCardMode(v); saveDesktopCardMode(v); }; // v1.12.x
   const onVisibleCardsChange = (list) => { setVisibleCards(list); saveVisibleCards(list); };
 

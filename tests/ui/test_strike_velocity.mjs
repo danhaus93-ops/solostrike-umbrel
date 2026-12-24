@@ -86,7 +86,7 @@ for (const m of css.matchAll(/:root\[data-theme="([a-z0-9]+)"\]\s*\{([\s\S]*?)\}
   const v = vars(m[2]);
   if (v.amber || v.green || v.red || v['sv-anomaly']) looks.push([m[1], { ...root, ...v }]);
 }
-// LoneStrike Cash's own looks (3.9.39) keep theirs in files of their own. Greenback has two sets:
+// LoneStrike Cash's own looks (3.9.40) keep theirs in files of their own. Greenback has two sets:
 // the page's, and the paper's, where the card is. Until then its Anomaly and Offline were one red,
 // and High Roller's very nearly.
 for (const file of ['looks.css', 'looks-roll.css', 'looks-jade.css']) {

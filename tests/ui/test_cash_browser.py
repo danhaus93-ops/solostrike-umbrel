@@ -403,7 +403,7 @@ def main():
             open_settings(page)
             tabs = [t.strip().upper() for t in page.locator('div:has(> button)').filter(has_text='MAIN').first.locator('button').all_inner_texts()]
             check('a Pool tab', 'POOL' in tabs, tabs)
-            # 3.9.37: its own look and Steampunk in green copper; 3.9.39: Greenback, The Vault, High Roller and Jade Temple. None of LoneStrike's
+            # 3.9.37: its own look and Steampunk in green copper; 3.9.40: Greenback, The Vault, High Roller and Jade Temple. None of LoneStrike's
             win = page.locator('[style*="z-index: 300"]').first
             win.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).click()
             page.wait_for_timeout(400)

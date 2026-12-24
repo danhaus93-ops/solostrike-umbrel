@@ -1630,7 +1630,7 @@ body.ss-in-iframe .ss-app-header {
 :root[data-theme="cash-steam"] :is(.lscc-right, .lsc-right) { background:linear-gradient(160deg,rgba(2,26,19,.42),rgba(2,20,14,.66)), url(/ore/face2.webp?v=5705cd0b) 0 0/100% 100% #064635; }
 :root[data-theme="cash-steam"] :is(.lscc-left, .lsc-left) { background:linear-gradient(160deg,rgba(2,26,19,.42),rgba(2,20,14,.66)), url(/ore/face3.webp?v=924c4ecd) 0 0/100% 100% #086048; }
 
-/* 3.9.39: the Stratum card on small phones. Its last row, the password to use, was cut off by the
+/* 3.9.40: the Stratum card on small phones. Its last row, the password to use, was cut off by the
    card's foot at 375x667 (iPhone SE) and 360x640. Tighter there, and it can be scrolled where even
    that is not enough. */
 @media (max-width: 767px) and (max-height: 720px) {

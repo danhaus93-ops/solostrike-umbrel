@@ -1,4 +1,4 @@
-// The Hunt's "The Strike" in LoneStrike Cash's own looks and in Steampunk (3.9.39): the lightning
+// The Hunt's "The Strike" in LoneStrike Cash's own looks and in Steampunk (3.9.40): the lightning
 // strikes something of the look's own. Gavin: "What about in hunt he lightening strike? Should it
 // also match the overall theme of each?"
 import { test } from 'node:test';

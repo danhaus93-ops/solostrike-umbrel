@@ -1,4 +1,4 @@
-// Pulse's globe in LoneStrike Cash's own looks (3.9.39): a round marker for every pool, lying
+// Pulse's globe in LoneStrike Cash's own looks (3.9.40): a round marker for every pool, lying
 // on the globe, and nothing that flies from one to another. Steampunk keeps its lightning.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

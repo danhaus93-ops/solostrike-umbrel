@@ -1,4 +1,4 @@
-// The rental card's own scene in each of LoneStrike Cash's looks (3.9.39): Print
+// The rental card's own scene in each of LoneStrike Cash's looks (3.9.40): Print
 // the Note, Crack the Safe, Royal Flush, Break the Seals, and Steampunk's Eye of
 // the Storm. They stand in for Crack the Vault, so what a share and a block do there has to be the same here. The
 // card itself, in a browser, is test_rental_card_browser.py's (--look).

@@ -1,6 +1,6 @@
 // Strike Gold, LoneStrike's card for a hashrate rental (3.9.32): the numbers on
 // it, and what the mine does with a share and with a block; and the Iron Mole, which
-// it is in Steampunk (3.9.39): another picture that does the same. The card itself, in
+// it is in Steampunk (3.9.40): another picture that does the same. The card itself, in
 // a browser, is test_rental_card_browser.py's.
 //
 //   node --test tests/ui/test_mine.mjs

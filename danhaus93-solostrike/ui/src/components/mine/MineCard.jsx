@@ -94,7 +94,7 @@ const CSS = `
   .mc-lab{letter-spacing:.05em}
   .mc-cell{order:var(--o)}
 }
-/* Steampunk: in the riveted frame its other cards have (3.9.39) */
+/* Steampunk: in the riveted frame its other cards have (3.9.40) */
 :root[data-theme="steampunk"] .mc{--f:9px;--fw:30px;border-radius:6px}
 :root[data-theme="steampunk"] .rent-slot > .mc{--f:7px;--fw:24px}
 :root[data-theme="steampunk"] .mc::after{border:var(--f) solid transparent;border-image:var(--steam-frame) 90 / var(--fw) / 0 round}
@@ -125,7 +125,7 @@ function place({ mode, W, H, top, bottom, right, root, at }) {
   return { w: W, h: H, box: { ground: W, sy, cy, top: up, rig: W * 0.44, dim: { down: bottom - Math.min(28 * s, h * 0.083) }, words: { x: W / 2, y: sy + (cy - sy) * 0.52, k: Math.min(s, 1.5, Math.max((cy - sy) / 105, 0.62)) } } };
 }
 
-// In Steampunk it is the Iron Mole (mole.js, 3.9.39): the same ground, dug from the top of the card down
+// In Steampunk it is the Iron Mole (mole.js, 3.9.40): the same ground, dug from the top of the card down
 function placeMole(on) {
   const P = place(on), { mode, H, top, bottom } = on, B = P.box; B.inset = 15;      // px: clear of the riveted frame
   if (mode === 'wide' || mode === 'strip') B.sy = H * (mode === 'wide' ? 0.075 : 0.05);

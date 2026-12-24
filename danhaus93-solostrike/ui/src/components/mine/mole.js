@@ -1,4 +1,4 @@
-// The Iron Mole: Strike Gold's card in LoneStrike's Steampunk theme (3.9.39). Gavin, of four ideas
+// The Iron Mole: Strike Gold's card in LoneStrike's Steampunk theme (3.9.40). Gavin, of four ideas
 // Gemini had painted for it: "I kinda like the drill!"
 //
 // The ground, its seven layers and what a share does in it are Strike Gold's (scene.js): each layer

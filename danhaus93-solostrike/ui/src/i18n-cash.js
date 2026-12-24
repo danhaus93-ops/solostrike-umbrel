@@ -3,7 +3,7 @@
 // two apps' translations never collide; makeTT reads this one second.
 export const CASH_DICT = {
  "es": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "A imprimir",
   "Plates printed": "Planchas",
   "Notes printed": "Billetes",
@@ -29,7 +29,7 @@ export const CASH_DICT = {
   "Behind the door": "Tras la puerta",
   "Door": "Puerta",
   "New seals": "Nuevos sellos",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Ojo de la tormenta",
   "Lamps lit": "Lámparas",
   "Storms caught": "Tormentas",
@@ -137,7 +137,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Usa tu dirección de pago BCH como usuario, seguida de un punto y un nombre de trabajador. La parte después del punto es la etiqueta del trabajador mostrada en tu panel."
  },
  "zh": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "印制钞票",
   "Plates printed": "已印版次",
   "Notes printed": "已印钞票",
@@ -163,7 +163,7 @@ export const CASH_DICT = {
   "Behind the door": "门后",
   "Door": "石门",
   "New seals": "新封印",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "风暴之眼",
   "Lamps lit": "点亮的灯",
   "Storms caught": "捕获的风暴",
@@ -271,7 +271,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "用户名填你的 BCH 收款地址，后面加一个点和矿机名称。点号后面的部分是显示在你仪表板上的矿机标签。"
  },
  "hi": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "नोट छापो",
   "Plates printed": "छपी प्लेटें",
   "Notes printed": "छपे नोट",
@@ -297,7 +297,7 @@ export const CASH_DICT = {
   "Behind the door": "दरवाज़े के पीछे",
   "Door": "दरवाज़ा",
   "New seals": "नई मुहरें",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "तूफ़ान की आँख",
   "Lamps lit": "जले लैंप",
   "Storms caught": "पकड़े तूफ़ान",
@@ -405,7 +405,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "उपयोगकर्ता में अपना BCH भुगतान पता डालें, फिर एक डॉट और वर्कर का नाम। डॉट के बाद का हिस्सा आपके डैशबोर्ड पर दिखने वाला वर्कर लेबल है।"
  },
  "ar": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "اطبع الورقة",
   "Plates printed": "لوحات مطبوعة",
   "Notes printed": "أوراق مطبوعة",
@@ -431,7 +431,7 @@ export const CASH_DICT = {
   "Behind the door": "خلف الباب",
   "Door": "باب",
   "New seals": "أختام جديدة",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "عين العاصفة",
   "Lamps lit": "مصابيح مضاءة",
   "Storms caught": "عواصف",
@@ -539,7 +539,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "استخدم عنوان دفع BCH الخاص بك كاسم مستخدم، ثم نقطة واسم العامل. الجزء بعد النقطة هو اسم العامل الظاهر على لوحتك."
  },
  "pt": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Imprima a nota",
   "Plates printed": "Chapas",
   "Notes printed": "Notas",
@@ -565,7 +565,7 @@ export const CASH_DICT = {
   "Behind the door": "Atrás da porta",
   "Door": "Porta",
   "New seals": "Novos selos",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Olho da tempestade",
   "Lamps lit": "Lâmpadas",
   "Storms caught": "Tempestades",
@@ -673,7 +673,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Use seu endereço de pagamento BCH como usuário, depois um ponto e um nome de trabalhador. A parte após o ponto é o rótulo do trabalhador mostrado no seu painel."
  },
  "fr": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Imprimez le billet",
   "Plates printed": "Plaques tirées",
   "Notes printed": "Billets tirés",
@@ -699,7 +699,7 @@ export const CASH_DICT = {
   "Behind the door": "Derrière la porte",
   "Door": "Porte",
   "New seals": "Nouveaux sceaux",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "L’œil du cyclone",
   "Lamps lit": "Lampes",
   "Storms caught": "Tempêtes",
@@ -807,7 +807,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Utilisez votre adresse de paiement BCH comme utilisateur, puis un point et un nom de travailleur. La partie après le point est le libellé du travailleur affiché sur votre tableau de bord."
  },
  "de": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Druck den Schein",
   "Plates printed": "Druckplatten",
   "Notes printed": "Gedruckt",
@@ -833,7 +833,7 @@ export const CASH_DICT = {
   "Behind the door": "Hinter der Tür",
   "Door": "Tür",
   "New seals": "Neue Siegel",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Auge des Sturms",
   "Lamps lit": "Lampen an",
   "Storms caught": "Stürme",
@@ -941,7 +941,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Nimm deine BCH-Auszahlungsadresse als Benutzer, dann einen Punkt und einen Arbeiter-Namen. Der Teil nach dem Punkt ist die Arbeiter-Bezeichnung in deinem Dashboard."
  },
  "ja": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "紙幣を刷れ",
   "Plates printed": "刷った版",
   "Notes printed": "刷った紙幣",
@@ -967,7 +967,7 @@ export const CASH_DICT = {
   "Behind the door": "扉の奥",
   "Door": "扉",
   "New seals": "新しい封印",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "嵐の目",
   "Lamps lit": "灯ったランプ",
   "Storms caught": "捕らえた嵐",
@@ -1075,7 +1075,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "ユーザー欄には BCH の支払いアドレスを入れ、続けてドットとワーカー名を入れてください。ドットの後ろの部分が、ダッシュボードに表示されるワーカーのラベルです。"
  },
  "ru": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Напечатай купюру",
   "Plates printed": "Оттиски",
   "Notes printed": "Отпечатано",
@@ -1101,7 +1101,7 @@ export const CASH_DICT = {
   "Behind the door": "За дверью",
   "Door": "Дверь",
   "New seals": "Новые печати",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Глаз бури",
   "Lamps lit": "Лампы",
   "Storms caught": "Бури",
@@ -1209,7 +1209,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Укажите свой адрес выплат BCH как пользователя, затем точку и имя воркера. Часть после точки — это метка воркера на дашборде."
  },
  "it": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Stampa i soldi",
   "Plates printed": "Lastre",
   "Notes printed": "Banconote",
@@ -1235,7 +1235,7 @@ export const CASH_DICT = {
   "Behind the door": "Dietro la porta",
   "Door": "Porta",
   "New seals": "Nuovi sigilli",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Occhio del ciclone",
   "Lamps lit": "Lampade",
   "Storms caught": "Tempeste",
@@ -1343,7 +1343,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Usa il tuo indirizzo di pagamento BCH come utente, poi un punto e un nome del lavoratore. La parte dopo il punto è l'etichetta del lavoratore mostrata nella tua dashboard."
  },
  "ko": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "지폐를 찍어라",
   "Plates printed": "찍은 판",
   "Notes printed": "찍은 지폐",
@@ -1369,7 +1369,7 @@ export const CASH_DICT = {
   "Behind the door": "문 뒤",
   "Door": "문",
   "New seals": "새 봉인",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "폭풍의 눈",
   "Lamps lit": "켜진 램프",
   "Storms caught": "잡은 폭풍",
@@ -1477,7 +1477,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "사용자에는 BCH 지급 주소를 넣고, 이어서 점과 worker 이름을 넣으세요. 점 뒤의 부분이 대시보드에 표시되는 worker 라벨입니다."
  },
  "id": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Cetak uangnya",
   "Plates printed": "Pelat tercetak",
   "Notes printed": "Uang tercetak",
@@ -1503,7 +1503,7 @@ export const CASH_DICT = {
   "Behind the door": "Di balik pintu",
   "Door": "Pintu",
   "New seals": "Segel baru",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Mata badai",
   "Lamps lit": "Lampu nyala",
   "Storms caught": "Badai",
@@ -1611,7 +1611,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Gunakan alamat pembayaran BCH-mu sebagai pengguna, lalu titik dan nama pekerja. Bagian setelah titik adalah label pekerja yang tampil di dasbormu."
  },
  "vi": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "In tờ tiền",
   "Plates printed": "Bản đã in",
   "Notes printed": "Tiền đã in",
@@ -1637,7 +1637,7 @@ export const CASH_DICT = {
   "Behind the door": "Sau cánh cửa",
   "Door": "Cửa",
   "New seals": "Phong ấn mới",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Mắt bão",
   "Lamps lit": "Đèn sáng",
   "Storms caught": "Bão đã bắt",
@@ -1745,7 +1745,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Dùng địa chỉ nhận thưởng BCH của bạn làm người dùng, sau đó là dấu chấm và tên thợ. Phần sau dấu chấm là nhãn thợ hiển thị trên bảng điều khiển của bạn."
  },
  "tr": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Banknotu bas",
   "Plates printed": "Basılan kalıp",
   "Notes printed": "Basılan",
@@ -1771,7 +1771,7 @@ export const CASH_DICT = {
   "Behind the door": "Kapının ardı",
   "Door": "Kapı",
   "New seals": "Yeni mühürler",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Fırtınanın gözü",
   "Lamps lit": "Lambalar",
   "Storms caught": "Fırtınalar",
@@ -1879,7 +1879,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Kullanıcı olarak BCH ödeme adresinizi, ardından bir nokta ve bir işçi adı kullanın. Noktadan sonraki kısım, panonuzda görünen işçi etiketidir."
  },
  "th": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "พิมพ์ธนบัตร",
   "Plates printed": "แม่พิมพ์",
   "Notes printed": "ธนบัตร",
@@ -1905,7 +1905,7 @@ export const CASH_DICT = {
   "Behind the door": "หลังประตู",
   "Door": "ประตู",
   "New seals": "ผนึกใหม่",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "ตาพายุ",
   "Lamps lit": "โคมที่ติด",
   "Storms caught": "พายุที่จับได้",
@@ -2013,7 +2013,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "ใช้ที่อยู่รับเงิน BCH ของคุณเป็นชื่อผู้ใช้ ตามด้วยจุดและชื่อเวิร์กเกอร์ ส่วนหลังจุดคือป้ายชื่อเวิร์กเกอร์ที่แสดงบนแดชบอร์ดของคุณ"
  },
  "pl": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Wydrukuj banknot",
   "Plates printed": "Płyty",
   "Notes printed": "Banknoty",
@@ -2039,7 +2039,7 @@ export const CASH_DICT = {
   "Behind the door": "Za drzwiami",
   "Door": "Drzwi",
   "New seals": "Nowe pieczęcie",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Oko burzy",
   "Lamps lit": "Lampy",
   "Storms caught": "Burze",
@@ -2147,7 +2147,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Użyj adresu wypłat BCH jako użytkownika, potem kropki i nazwy pracownika. Część po kropce to etykieta pracownika pokazywana na pulpicie."
  },
  "nl": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Druk het biljet",
   "Plates printed": "Platen gedrukt",
   "Notes printed": "Gedrukt",
@@ -2173,7 +2173,7 @@ export const CASH_DICT = {
   "Behind the door": "Achter de deur",
   "Door": "Deur",
   "New seals": "Nieuwe zegels",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Oog van de storm",
   "Lamps lit": "Lampen aan",
   "Storms caught": "Stormen",
@@ -2281,7 +2281,7 @@ export const CASH_DICT = {
   "Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.": "Gebruik je BCH-uitbetalingsadres als gebruiker, dan een punt en een werkernaam. Het deel na de punt is het werker-label op je dashboard."
  },
  "uk": {
-  // 3.9.39: the same card in the four looks of LoneStrike Cash, each with words of its own
+  // 3.9.40: the same card in the four looks of LoneStrike Cash, each with words of its own
   "Print the Note": "Надрукуй купюру",
   "Plates printed": "Відбитки",
   "Notes printed": "Надруковано",
@@ -2307,7 +2307,7 @@ export const CASH_DICT = {
   "Behind the door": "За дверима",
   "Door": "Двері",
   "New seals": "Нові печаті",
-  // and in Steampunk, 3.9.39: Eye of the Storm
+  // and in Steampunk, 3.9.40: Eye of the Storm
   "Eye of the Storm": "Око бурі",
   "Lamps lit": "Лампи",
   "Storms caught": "Бурі",

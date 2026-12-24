@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LoneStrike Cash's own looks (3.9.39), Greenback, The Vault, High Roller and Jade Temple, in a
+"""LoneStrike Cash's own looks (3.9.40), Greenback, The Vault, High Roller and Jade Temple, in a
 browser, on the built UI:
 
   - they are Cash's alone: LoneStrike has none of them, and no other look asks for one of their pictures
@@ -17,6 +17,7 @@ browser, on the built UI:
   - every picture asked for is there, under an address that changes with it; without any, nothing breaks
 
     python3 tests/ui/test_cash_looks_browser.py --dist DIR --chrome PATH
+    python3 tests/ui/test_cash_looks_browser.py --dist DIR --webkit      (Safari's engine: an iPhone's)
 """
 import argparse
 import functools
@@ -102,6 +103,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
     ap.add_argument('--chrome', default='/usr/bin/google-chrome')
+    ap.add_argument('--webkit', action='store_true', help="Safari's engine, as Playwright installs it")
     ap.add_argument('--shots', default='', help='a folder for pictures of what it saw')
     ap.add_argument('--looks', default=','.join(LOOKS), help='only these')
     args = ap.parse_args()
@@ -115,9 +117,10 @@ def main():
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=args.dist))
     port = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://{"127.0.0.1" if args.webkit else HOST}:{port}/'
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=args.chrome, headless=True, args=[
+        browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run',
             '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
@@ -156,7 +159,7 @@ def main():
                         self.asked[m.group(1) + '/' + m.group(2)] = (r.status, bool(m.group(3)))
                 self.page.on('response', seen)
                 self.page.route_web_socket(re.compile(r'.*/api/ws.*'), (lambda s: self.socks.append(s)) if loading else self.sock)
-                self.page.goto(f'http://{HOST}:{port}/')
+                self.page.goto(base)
                 if loading:
                     return
                 self.page.wait_for_selector('.ssdesk' if size[0] >= 1000 else '.ss-carousel > *', timeout=30000)
@@ -204,7 +207,7 @@ def main():
             check(f'{coin}, "{theme}" saved: not one of them, and none of their pictures', css not in [L['css'] for L in LOOKS.values()] and not own, (css, sorted(own)[:6]))
             app.close()
 
-        pools = [{'pubkey': f'p{i}', 'hashrate': 5e13, 'workers': 1 + i, 'lastSeenAgoSec': 9, 'loc': [10 * i - 20, 25 * i - 60], 'isOwn': i == 0, 'version': '3.9.39'} for i in range(6)]
+        pools = [{'pubkey': f'p{i}', 'hashrate': 5e13, 'workers': 1 + i, 'lastSeenAgoSec': 9, 'loc': [10 * i - 20, 25 * i - 60], 'isOwn': i == 0, 'version': '3.9.40'} for i in range(6)]
         census = {'enabled': True, 'health': {'status': 'live'}, 'pools': 6, 'workers': 21, 'hashrate': 3e14, 'peers': pools}
 
         for look, L in ((k, v) for k, v in LOOKS.items() if k in args.looks.split(',')):

@@ -1,4 +1,4 @@
-// The Hunt's "The Strike" in LoneStrike Cash's own looks and in Steampunk (3.9.39). Gavin: "What
+// The Hunt's "The Strike" in LoneStrike Cash's own looks and in Steampunk (3.9.40). Gavin: "What
 // about in hunt he lightening strike? Should it also match the overall theme of each?" The other
 // themes have lightning alone (lightning-webgl.js); here it is made of what the theme is made of,
 // and strikes something that belongs there:

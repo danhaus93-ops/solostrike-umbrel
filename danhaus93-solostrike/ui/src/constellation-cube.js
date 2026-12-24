@@ -37,7 +37,7 @@ export function createConstellationCube(canvas, opts = {}) {
   if (!canvas) return null;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
-  // 3.9.39: what the pools, the miners and the lightning are made of in LoneStrike Cash's
+  // 3.9.40: what the pools, the miners and the lightning are made of in LoneStrike Cash's
   // own looks (components/looks/mesh.js); null in every other theme
   const L = opts.look || null;
 

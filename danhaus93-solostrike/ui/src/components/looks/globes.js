@@ -157,7 +157,7 @@ function fly(c, P, x, y, k, seen, f, draw, flat, long, S, edge = 'rgba(1,10,6,.9
 // ── the pools: a round marker for each, lying on the globe where its pool is ──────────
 // Gavin: "I think the globes shouldnt have the money, bank tubes etc etc. flying around. They
 // should have the markers to show pool locations." And of pins that hopped: "remove the bouncing
-// markers from globes. Just use the center icon as the pins?" (3.9.39) Yours is larger, with
+// markers from globes. Just use the center icon as the pins?" (3.9.40) Yours is larger, with
 // rings running out from it; one whose miners have just sent in a share lights up. They are
 // small ("the globe markers are way too big!"), and smaller still when there are many.
 const kept = new Map(), smooth = (v) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); };

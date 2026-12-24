@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.39"
+version: "3.9.40"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.40 — The Iron Mole
+
+
+  ⚙️ Renting hashrate in the Steampunk theme now has a machine of its own: the Iron Mole. It hangs in a steel shaft and screws its way down through seven layers of rock, and every better share takes it deeper. Find a block and the cave under it pays out. All the other themes keep Strike Gold.
+
+
+  ⚡ The Hunt's lightning in Steampunk now jumps between Tesla coils under a stormy sky.
+
+
+  🌙 Performance Mode now stops everything that moves: The Hunt stands still in your theme's own look, and so does the background.
+
+
+  📱 Cards fit shorter phones better. Firepower and Stratum no longer run past the bottom, longer lists fade out where there is more to scroll to, and long headings break onto a second line instead of running into each other.
+
+
   v3.9.39 — A big moon for Christmas Eve
 
 
