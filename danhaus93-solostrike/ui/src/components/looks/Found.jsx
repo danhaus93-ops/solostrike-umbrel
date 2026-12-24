@@ -16,7 +16,7 @@ export function NoteBill({ block, at, style, blank = false }) {
   const pay = sum.toFixed(3), T = { textAnchor: 'middle', fill: INK };
   return (
     <div className={`nb-bill${blank ? ' blank' : ''}`} style={style} role="img" aria-label={blank ? 'A blank note' : `Block ${fmtNum(h)}, ${pay} BCH, ${who}`}>
-      <svg viewBox="0 -7 640 276" width="100%" style={{ display: 'block' }}>
+      <svg viewBox="0 -7 640 276" width="100%" style={{ display: 'block', direction: 'ltr' }}>
         <image href="/note/wash.svg?v=ba25e9db" x="175" y="-14" width="290" height="290" opacity=".9"/>
         <image href="/note/wash.svg?v=ba25e9db" x="-90" y="-10" width="290" height="290" opacity=".55"/><image href="/note/wash.svg?v=ba25e9db" x="440" y="-10" width="290" height="290" opacity=".55"/>
         <text {...T} x="321" y="25" fontFamily="Old Standard TT" fontWeight="700" fontSize="24" letterSpacing="5.6">LONESTRIKE CASH</text>

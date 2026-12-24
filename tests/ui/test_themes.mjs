@@ -1506,3 +1506,13 @@ test('Peak and the units can be read in every look', () => {
     assert.ok((x + 0.05) / (y + 0.05) > 3, `${ids[k]}: ${((x + 0.05) / (y + 0.05)).toFixed(2)}:1`);
   });
 });
+
+// 3.9.42: LoneStrike Cash's four new looks were offered, and a tap on them did nothing: the check
+// in front of it went by another list. test_settings_browser.py taps them all
+test('what the picker offers is what it takes', () => {
+  const app = fs.readFileSync(path.join(UI, 'src', 'App.jsx'), 'utf8');
+  assert.ok(app.includes('{PICKER_IDS.map(id => {') && app.includes('if (!PICKER_IDS.includes(id)) return;'), 'one list for both');
+  assert.deepEqual(T.PICKER_IDS, T.THEME_IDS);
+  const themes = fs.readFileSync(path.join(UI, 'src', 'themes.js'), 'utf8');
+  assert.ok(themes.includes("export const PICKER_IDS = IS_CASH ? ['cash', ...Object.keys(CASH_LOOKS)] : THEME_IDS;"));
+});

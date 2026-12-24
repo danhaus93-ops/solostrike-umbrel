@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.41"
+version: "3.9.42"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,14 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.42 — LoneStrike Cash's looks, a tap away
+
+
+  In LoneStrike Cash, a tap on one of its four new looks in Settings → Themes
+  did nothing: Greenback, The Vault, High Roller and Jade Temple. Now it puts
+  them on. LoneStrike itself works as before.
+
+
   v3.9.41 — The town lights up
 
 

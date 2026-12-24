@@ -799,6 +799,9 @@ export const THEMES = {
 export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk', HOLIDAYS_ID];
 export const DEFAULT_THEME_ID = 'classic';
 const CASH_LOOKS = { steampunk: 'cash-steam', greenback: 'cash-note', vault: 'cash-vault', roll: 'cash-roll', jade: 'cash-jade' };
+// what Settings → Themes offers, and all that can be picked there: LoneStrike Cash's
+// looks have names of their own, which THEMES doesn't know (3.9.42)
+export const PICKER_IDS = IS_CASH ? ['cash', ...Object.keys(CASH_LOOKS)] : THEME_IDS;
 export const LS_THEME_KEY = 'ss_theme_v1';
 
 // The look a saved choice shows right now: Holidays is this month's holiday

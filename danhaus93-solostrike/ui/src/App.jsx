@@ -25,7 +25,7 @@ import { bill as billChip, createStrikes, ownStrikes } from './components/looks/
 import HuntFound from './components/HuntFound.jsx';
 import { huntFound, inTheWay } from './huntFound.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
-import { THEMES, THEME_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
+import { THEMES, PICKER_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
          HOLIDAY_PREVIEW_ORDER, HOLIDAY_FF_SPEED, loadHolidayPreview, saveHolidayPreview, stepHolidayPreview,
          loadHolidayFastForward, saveHolidayFastForward, holidayCountdown, bitcoinDay, halvingAt,
@@ -524,7 +524,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.41'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.42'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -8634,7 +8634,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
         gridTemplateColumns: 'repeat(2, 1fr)',
         gap: '0.5rem',
       }}>
-        {(IS_CASH ? ['cash', 'steampunk', 'greenback', 'vault', 'roll', 'jade'] : THEME_IDS).map(id => {
+        {PICKER_IDS.map(id => {
           const t = getThemeById(id);
           const selected = themeId === id;
           const steam = id === 'steampunk';   // its own metal: the painted hall in its brass frame
@@ -8650,7 +8650,7 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
           ];
           return (
             <button
-              key={id}
+              key={id} data-theme-tile={id} aria-pressed={selected}
               onClick={() => onThemeChange(id)}
               style={{
                 position: 'relative',
@@ -16893,7 +16893,7 @@ export default function App() {
   }, [lang]);
 
   const onThemeChange = useCallback((id) => {
-    if (!THEMES[id] && id !== HOLIDAYS_ID) return;
+    if (!PICKER_IDS.includes(id)) return;
     saveHolidayPreview(null);   // 3.9.17: picking a theme ends a preview
     saveTheme(id);
     setThemeId(id);

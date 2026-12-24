@@ -502,6 +502,43 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  settings:
+    # Settings, used by tapping (3.9.42): every theme of both apps goes on with a tap on its
+    # tile. LoneStrike Cash's four new looks didn't, and no test had ever tapped one.
+    name: Settings (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: Chrome, args: --chrome /usr/bin/google-chrome }
+          - { engine: Safari, args: --webkit }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow numpy
+      # as in the rental cards' job: give up on a stalled try, and try again
+      - name: Safari's engine
+        if: matrix.engine == 'Safari'
+        run: |
+          for i in 1 2 3; do
+            if timeout 300 python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1; then exit 0; fi
+            tail -20 "$RUNNER_TEMP/webkit-install.log"
+            sudo pkill -9 apt-get || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
+      - name: Every choice, by tapping
+        run: python3 -u tests/ui/test_settings_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+
   hunt-found:
     # A block you found, on the Hunt card for a day (3.9.41): in every theme and with every
     # animation of both apps, after the full-screen party, until it is a day old or lost

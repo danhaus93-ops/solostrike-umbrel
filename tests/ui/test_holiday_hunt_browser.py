@@ -141,7 +141,15 @@ def main():
                         break
                     continue
                 page.keyboard.press('ArrowLeft' if r and r['x'] < 0 else 'ArrowRight')
-                page.wait_for_timeout(1200)
+                # until it has moved and come to rest: a slow machine starts the slide seconds later,
+                # and another key by then went a page too far, back and forth without end
+                last = r
+                for _ in range(24):
+                    page.wait_for_timeout(500)
+                    now = page.evaluate(where)
+                    if now and r and abs(now['x'] - r['x']) > 40 and last and abs(now['x'] - last['x']) < 1:
+                        break
+                    last = now
             print('       the Hunt card\'s place while paging:', seen)
             page.wait_for_timeout(2000)
             return ctx, page, page.evaluate(where), errs, served

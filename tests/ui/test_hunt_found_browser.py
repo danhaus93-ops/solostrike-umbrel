@@ -202,6 +202,8 @@ def main():
                 app = App(coin, theme, anim, still=True)
                 app.up()
                 app.page.wait_for_timeout(7000)      # its one picture is drawn a few times, for paintings come in late
+                while time.time() % 60 > 56 or time.time() % 60 < 4:      # Steampunk's clock tower goes on by the minute, and may
+                    app.page.wait_for_timeout(500)
                 q, m = app.look(), app.moves(1200)
                 check('in Performance Mode it is there, and stands still', not stands(q, not storm) and not q['pick'] and m == 0, (stands(q, not storm), q and q['pick'], m))
                 app.shot(f'{coin}-{theme}-{anim}-still')
