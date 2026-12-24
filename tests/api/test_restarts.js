@@ -353,7 +353,10 @@ test('a save cut short by a full disk leaves persist.json as it was', async () =
     assert.deepEqual(st.blocks.map((b) => b.height), [HEIGHT - 50], 'the found block is still there');
     assert.equal(st.snapshots.blockEffort.length, 1, 'and the history');
     assert.deepEqual(st.bestDiffPulse, persist.bestDiffPulse, 'and the Pulse record');
-    assert.ok(!fs.readdirSync(box.cfg).some((f) => f.endsWith('.tmp')), 'no temporary file left behind');
+    // the API may be saving at this very moment, by way of one: gone within a few seconds is not left behind
+    const left = () => fs.readdirSync(box.cfg).filter((f) => f.endsWith('.tmp'));
+    for (const end = Date.now() + 5000; left().length && Date.now() < end;) await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(left(), [], 'no temporary file left behind');
   } finally {
     await box.close();
     fs.rmSync(fault, { force: true });

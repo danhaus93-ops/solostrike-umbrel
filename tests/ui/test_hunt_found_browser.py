@@ -126,7 +126,7 @@ def main():
                 if self.size[0] >= 1000:
                     self.page.keyboard.press('ArrowRight')
                     return
-                self.page.evaluate("() => { const c = document.querySelector('.ss-carousel'), i = [...c.children].findIndex((k) => k.querySelector('[data-hunt-view]')); c.scrollTo({ left: i * c.clientWidth, behavior: 'instant' }); }")
+                self.page.evaluate("() => { const c = document.querySelector('.ss-carousel'), i = [...c.children].findIndex((k) => k.querySelector('[data-hunt-view]')); c.scrollTo({ left: i * c.clientWidth * (getComputedStyle(c).direction === 'rtl' ? -1 : 1), behavior: 'instant' }); }")
 
             def look(self):
                 return self.page.evaluate(LOOK)
