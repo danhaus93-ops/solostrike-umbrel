@@ -3,9 +3,9 @@
 // themes have lightning alone (lightning-webgl.js); here it is made of what the theme is made of,
 // and strikes something that belongs there:
 //
-//   Greenback     a storm an engraver cut, over his rocks and his anvil, all in ink on paper
-//   The Vault     arcs from a brass rail to a wall of deposit boxes; the one struck springs open
-//   High Roller   golden lightning on the numbers of a roulette table
+//   Greenback     a storm an engraver cut, over a mining town, all in ink on paper
+//   The Vault     a bank's tower and its city at night; what is struck lights up, from the roof down
+//   High Roller   golden lightning on a palace of light bulbs and the street beside it
 //   Jade Temple   a storm over the temple; carved seals light up, and the door between them
 //   Steampunk     a row of Tesla coils under the clouds, passing it on from one to the next
 //
@@ -34,105 +34,91 @@ const cloudy = (g, h, tint, a = 1) => { const im = g.pics.sky; if (!im) return n
 // a picture w by h (or a part of it), at the size it is shown in
 const fitted = (g, im, w, h, from = null) => { const key = `${im.src || ''}|${w.toFixed(1)}|${from ? from.join() : ''}`; if (!g.kept.has(key)) { const cv = canvasOf(w * g.D, h * g.D), c = cv.getContext('2d'), [sx, sy, sw, sh] = from || [0, 0, im.naturalWidth || im.width, im.naturalHeight || im.height]; c.imageSmoothingQuality = 'high'; c.drawImage(im, sx, sy, sw, sh, 0, 0, cv.width, cv.height); g.kept.set(key, cv); } return g.kept.get(key); };
 
-// ── Greenback ────────────────────────────────────────────────────────────────────────
-const INK = '18,58,43', RED = '165,52,31', PAPER = '#eff4e6';
-// a zigzag as in old prints: long strokes down, short ones back, broad in the middle and sharp at both ends. side(f): the line f of its width to the right of its middle (-1: its left edge)
-function zigzag(a, b, seed, n, w) {
-  const r = rng(seed), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, flip = seed % 2 ? 1 : -1, mid = [];
-  for (let i = 0; i <= n; i++) { const end = i === 0 || i === n, t = i / n, off = end ? 0 : (i % 2 ? 1 : -1) * flip * len * (0.050 + 0.030 * r()), u = end ? t : t + (i % 2 ? 0.36 : -0.32) / n; mid.push({ x: a.x + dx * u + nx * off, y: a.y + dy * u + ny * off, w: w * Math.min(1, t / 0.16) * (1 - t) ** 0.72 }); }
-  const out = mid.map((p, i) => { const A = mid[Math.max(0, i - 1)], B = mid[Math.min(n, i + 1)], u = (q, z) => { const l = Math.hypot(z.x - q.x, z.y - q.y) || 1; return [-(z.y - q.y) / l, (z.x - q.x) / l]; }, e = i > 0 ? u(A, p) : u(p, B), f = i < n ? u(p, B) : u(A, p), mx = e[0] + f[0], my = e[1] + f[1], l = Math.hypot(mx, my) || 1, k = 1 / Math.max(0.42, (mx * e[0] + my * e[1]) / l); return [(mx / l) * k, (my / l) * k]; });
-  return { mid, side: (f) => mid.map((p, i) => ({ x: p.x - out[i][0] * p.w * f, y: p.y - out[i][1] * p.w * f })) };
-}
-// an engraver's storm cloud: round shapes, one over the other, shaded with lines along their undersides
-function engravedClouds(c, W, h, seed) {
-  const r = rng(seed), ink = (a) => `rgba(${INK},${a})`;
-  for (let i = 0; i < W / 5; i++) { const x = r() * W * 1.1, y = h * (0.45 + 0.35 * r()), l = h * (0.25 + 0.55 * r()); c.strokeStyle = ink(0.16 + 0.18 * r()); c.lineWidth = 0.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - l * 0.34, y + l); c.stroke(); }     // rain, far off
-  for (const [y0, R] of [[0.56, 0.30], [0.34, 0.36], [0.06, 0.42]]) {
-    let x = -h * 0.3 + r() * h * 0.2; while (x < W + h * 0.4) {
-      const q = h * R * (0.78 + 0.5 * r()), y = h * y0 + (r() - 0.5) * h * 0.13; c.fillStyle = PAPER; c.beginPath(); c.arc(x, y, q, 0, TAU); c.fill();
-      c.save(); c.beginPath(); c.arc(x, y, q, 0, TAU); c.clip(); c.lineCap = 'butt';
-      for (let k = 0, d = 0; d < q * 0.80; k++) { const z = d / q, a0 = 0.10 + 0.9 * z + 0.25 * r() * z, a1 = Math.PI - 0.16 - 0.95 * z - 0.25 * r() * z; if (a1 > a0) { c.strokeStyle = ink(0.95 - 0.35 * z); c.lineWidth = Math.max(0.45, 1.5 * (1 - z * 1.15)); c.beginPath(); c.arc(x - q * 0.03, y - q * 0.02 - d * 0.30, q - d, a0, a1); c.stroke(); } d += Math.max(1.7, q * (0.050 + 0.035 * z)); }
-      c.restore(); c.strokeStyle = ink(0.95); c.lineWidth = 1.3; c.beginPath(); c.arc(x, y, q, -0.12, Math.PI + 0.12); c.stroke(); x += q * (1.05 + 0.4 * r());
-    }
-  }
-}
-const note = {
-  files: { rock1: '/note/rock1.webp?v=dda85606', rock2: '/note/rock2.webp?v=5600959f', rock3: '/note/rock3.webp?v=56976311', anvil: '/note/anvil.webp?v=a76ff8e5' },
-  places(W, H) { const s = clamp(Math.min(H * 0.37, W * 0.285), 40, 118); let n = clamp(Math.round(W / (s * 1.34)), 3, 9); if (n % 2 === 0) n--; const gap = (W - s) / (n - 1), G = H - 9; return Array.from({ length: n }, (_, i) => { const mid = i === (n - 1) / 2; return { x: s / 2 + gap * i, y: G - s * (mid ? 0.86 : 0.84), s, G, anvil: mid, k: ['rock1', 'rock3', 'rock2'][i % 3] }; }); },
-  base(c, g) {
-    const G = g.H - 9; engravedClouds(c, g.W, g.H * 0.46, 7); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 1.3; c.beginPath(); c.moveTo(0, G); c.lineTo(g.W, G); c.stroke();
-    const r = rng(3); c.lineWidth = 0.7; for (let i = 0; i < g.W / 3; i++) { const x = r() * g.W, l = 3 + r() * 13, y = G + 2 + r() * 6; c.strokeStyle = `rgba(${INK},${0.35 + 0.4 * r()})`; c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y); c.stroke(); }
-  },
-  from: (T, r, g) => ({ x: clamp(T.x + (r() - 0.5) * g.W * 0.42, 8, g.W - 8), y: g.H * (0.13 + 0.12 * r()) }),
-  target(c, T, g, q, big) {
-    const jolt = q < 0.3 ? Math.sin(q * 70) * 1.8 * (1 - q / 0.3) : 0, im = g.pics[T.anvil ? 'anvil' : T.k]; if (!im) return; c.save(); c.translate(T.x + jolt, T.G);
-    if (T.anvil) { const w = T.s * 1.22, iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, h = (w * ih * 0.475) / iw; c.drawImage(fitted(g, im, w, h, [0, ih * 0.525, iw, ih * 0.475]), -w / 2, -h + 4, w, h); } else c.drawImage(fitted(g, im, T.s, T.s), -T.s / 2, -T.s * 0.965, T.s, T.s);
-    c.restore();
-    if (q < 0.75) { const a = (1 - q / 0.75) * 0.95; rays(c, T.x, T.y, T.s * 0.20, T.s * ((big ? 0.62 : 0.46) + 0.36 * q), 18, RED, a, Math.max(1, T.s * 0.018)); if (big) rays(c, T.x, T.y, T.s * 0.7, T.s * (0.86 + 0.4 * q), 26, RED, a * 0.7, 1); }
-  },
-  bolt(c, b, k, g) {
-    const z = clamp(g.H / 230, 0.7, 1.5), w = (b.big ? 9.5 : 7) * z, n = 7, one = (P, fill) => {
-      line(c, [...P.side(-1), ...P.side(1).reverse()]); c.closePath(); c.fillStyle = fill; c.fill(); c.strokeStyle = `rgba(${INK},.62)`; c.lineWidth = 0.7; for (const f of [0.30, 0.55, 0.78]) { line(c, P.side(f)); c.stroke(); } line(c, [...P.side(-1), ...P.side(1).reverse()]); c.closePath(); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 1.4; c.lineJoin = 'miter'; c.miterLimit = 6; c.stroke(); };
-    c.save(); c.globalAlpha = k; const P = zigzag(b.a, b.b, b.seed, n, w), fill = b.big ? '#d8583c' : '#fcfef7', r = rng(b.seed + 1);
-    for (const s of [-1, 1]) { const p = P.mid[s < 0 ? 3 : 5], l = g.H * (0.14 + 0.08 * r()); one(zigzag(p, { x: p.x + s * l * 0.95, y: p.y + l * 0.9 }, b.seed + 9 + s, 5, w * 0.46), fill); }
-    one(P, fill); c.restore();
-  },
-  longer: 0.10, chips: 9, chip(c, p) { c.beginPath(); p.v.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fillStyle = p.shade < 0.55 ? PAPER : `rgb(${INK})`; c.fill(); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 0.7; c.stroke(); },
-};
-
-// ── The Vault ────────────────────────────────────────────────────────────────────────
+// ── a storm over a place: Greenback, The Vault, High Roller ──────────────────────────
+// Gavin, of the first ones, an anvil, sparks over deposit boxes and gold on a roulette table: "Im still not quite
+// happy with the lightening strike [...] I do like the Jade lightening strike though." So these are what Jade Temple's
+// is, a storm over a place: something tall in the middle, a street of lower things to both sides, as far as the card
+// goes. A bolt goes into a mast, and the lights of that building come on from the roof down; they stay on for a while,
+// so the more hashrate, the more of the city is lit. His paintings, with their lights and without: tools/city_art.py;
+// Greenback's town is engraved, and what is struck there is its own negative for a while: tools/ink_city_art.py.
 const brass = (c, y0, y1) => { const g = c.createLinearGradient(0, y0, 0, y1); for (const [q, v] of [[0, '#7a531c'], [0.22, '#ffe9b4'], [0.45, '#c8964a'], [0.8, '#6d4617'], [1, '#2a1906']]) g.addColorStop(q, v); return g; };
 const ball = (c, x, y, r, tones = ['#fff6d8', '#e3b75f', '#8a5f20', '#2a1906']) => { const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.08, x, y, r); tones.forEach((v, i) => g.addColorStop(i / (tones.length - 1), v)); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
-const vault = {
-  files: { box: '/vault/box.webp?v=023ace66', open: '/vault/drawer.webp?v=c856bc05' },
-  shape(W, H) { const rows = H > 160 ? 2 : 1, s = clamp((H * 0.56) / rows, 32, 82), cols = Math.max(4, Math.round(W / (s + 3))), w = W / cols, u = clamp(H / 230, 0.62, 1.5), n = clamp(Math.round(W / 118), 3, 9); return { rows, cols, w, h: Math.min(s, w) * 0.97, u, balls: Array.from({ length: n }, (_, i) => ({ x: (W * (i + 0.5)) / n, y: 41 * u, r: 6.6 * u })) }; },
-  places(W, H) { const S = this.shape(W, H), out = []; for (let r = 0; r < S.rows; r++) for (let i = 0; i < S.cols; i++) out.push({ x: S.w * (i + 0.5), cy: H - (S.rows - r - 0.5) * (S.h + 2) - 2, s: S.w - 2, h: S.h, y: H - (S.rows - r - 0.5) * (S.h + 2) - 2 - S.h * 0.22 }); return out; },
+const city = (o) => ({
+  files: o.ink ? o.files : { sky: '/steam/storm-valley.webp?v=f45431cc', ...o.files }, lasts: o.lasts, again: 0.9, inOrder: true,
+  places(W, H) {
+    const G = H - 2, h = Math.min(H * 0.88, (W * o.wide) / o.tower[0]), w = h * o.tower[0], hs = Math.min(H * o.low, h * o.low * 1.12), ws = hs * o.street, half = w * o.hide, out = [];
+    for (let i = 0; i * ws < W / 2 + 8; i++) for (const x of [W / 2 + half + i * ws, W / 2 - half - (i + 1) * ws]) for (const [a, b, tx, ty, row = 1] of o.houses) { const at = x + tx * ws; if (at > 7 && at < W - 7) out.push({ x: at, y: G - hs + ty * hs, G, tile: x, a, b, row, w: ws, h: hs }); }
+    out.sort((p, q) => p.x - q.x); out.push({ x: W / 2 + (o.tower[1] - 0.5) * w, y: G - h + o.tower[2] * h, G, tower: true, w, h, half }); return out;
+  },
   base(c, g) {
-    const S = this.shape(g.W, g.H), top = g.H - S.rows * (S.h + 2) - 7, u = S.u; c.fillStyle = 'rgba(3,9,7,.82)'; c.fillRect(0, top, g.W, g.H - top); c.fillStyle = brass(c, top - 1, top + 4); c.fillRect(0, top - 1, g.W, 4.4);
-    for (const T of g.targets) if (g.pics.box) { c.drawImage(fitted(g, g.pics.box, T.s, T.h), T.x - T.s / 2, T.cy - T.h / 2, T.s, T.h); }
-    const dark = c.createLinearGradient(0, top, 0, g.H); dark.addColorStop(0, 'rgba(2,10,8,.10)'); dark.addColorStop(1, 'rgba(2,10,8,.46)'); c.fillStyle = dark; c.fillRect(0, top + 4, g.W, g.H - top - 4);
-    // the rail, and what hangs from it: porcelain, and a ball for the arcs to leave from
-    c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, 13.5 * u, g.W, 3); c.fillStyle = brass(c, 5 * u, 13.5 * u); c.fillRect(0, 5 * u, g.W, 8.5 * u);
-    for (const B of S.balls) { c.fillStyle = brass(c, 3 * u, 15.5 * u); c.fillRect(B.x - 6 * u, 3 * u, 12 * u, 12.5 * u); for (let i = 0; i < 4; i++) { const y = (18 + i * 4.6) * u, w = (15 - i * 1.7) * u, q = c.createLinearGradient(B.x - w / 2, 0, B.x + w / 2, 0); for (const [z, v] of [[0, '#04130d'], [0.28, '#6fd3a4'], [0.45, '#1f6f4c'], [1, '#03100b']]) q.addColorStop(z, v); c.fillStyle = q; c.beginPath(); c.ellipse(B.x, y, w / 2, 2.7 * u, 0, 0, TAU); c.fill(); } ball(c, B.x, B.y, B.r); }
+    const { W, H } = g, T = g.targets[g.targets.length - 1]; if (o.heaven) o.heaven(c, g, T); else {
+      const cl = cloudy(g, H * 0.72, o.sky, 0.95); if (cl) c.drawImage(cl, 0, 0, W, H * 0.72);
+      const haze = c.createRadialGradient(W / 2, H, 0, W / 2, H, Math.max(W * 0.62, H)); haze.addColorStop(0, `rgba(${o.haze},.34)`); haze.addColorStop(1, `rgba(${o.haze},0)`); c.fillStyle = haze; c.fillRect(0, 0, W, H);
+    }
+    const im = g.pics.street, hs = Math.min(H * o.low, T.h * o.low * 1.12), ws = hs * o.street, G = T.G; if (im) { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, S = fitted(g, im, ws, hs, [0, 0, iw, ih / (o.rows || 2)]); for (let i = 0; i * ws < W / 2 + 8; i++) for (const x of [W / 2 + T.half + i * ws, W / 2 - T.half - (i + 1) * ws]) c.drawImage(S, x, G - hs, ws + 0.5, hs); }
+    if (o.ink) return; const it = g.pics.tower; if (it) { c.save(); c.shadowColor = 'rgba(0,3,2,.85)'; c.shadowBlur = 14 * g.D; c.drawImage(fitted(g, it, T.w, T.h, [0, 0, (it.naturalWidth || it.width) / 2, it.naturalHeight || it.height]), W / 2 - T.w / 2, T.G - T.h, T.w, T.h); c.restore(); }
+    const low = c.createLinearGradient(0, H * 0.72, 0, H); low.addColorStop(0, 'rgba(0,4,3,0)'); low.addColorStop(1, 'rgba(0,4,3,.42)'); c.fillStyle = low; c.fillRect(0, H * 0.72, W, H * 0.28);
   },
-  from(T, r, g) { const S = this.shape(g.W, g.H), near = [...S.balls].sort((a, b) => Math.abs(a.x - T.x) - Math.abs(b.x - T.x)), B = near[r() < 0.68 ? 0 : 1] || near[0]; return { x: B.x, y: B.y + B.r * 0.7 }; },
-  target(c, T, g, q, big) {
-    if (q >= 1) return; const out = ease(q / 0.13) * (1 - ease((q - 0.74) / 0.26)), im = g.pics.open; c.save(); c.translate(T.x, T.cy);
-    c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, T.s * (0.9 + 0.3 * out), big ? '255,206,112' : '110,245,175', (0.75 - 0.35 * q) * Math.max(out, 1 - q * 6)); c.globalCompositeOperation = 'source-over';
-    if (im && out > 0.02) { const k = 0.86 + 0.42 * out, w = T.s * k, h = (w * (im.naturalHeight || im.height)) / (im.naturalWidth || im.width); c.globalAlpha = Math.min(1, out * 3); c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 9 * g.D; c.shadowOffsetY = 3 * g.D; c.drawImage(fitted(g, im, T.s * 1.28, (T.s * 1.28 * h) / w), -w / 2, -h * 0.52, w, h); c.shadowColor = 'transparent'; }
-    if (q < 0.16) { c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(210,255,232,${0.6 * (1 - q / 0.16)})`; c.fillRect(-T.s / 2, -T.h / 2, T.s, T.h); } c.restore();
+  // out of the clouds over it; into the tall one, which reaches up to them, from the side
+  from: (T, r, g) => { const s = r() < 0.5 ? -1 : 1, far = Math.min(g.W, 620); return { x: clamp(T.x + (T.tower ? s * far * (0.20 + 0.16 * r()) : (r() - 0.5) * Math.min(g.W * 0.34, 190)), 6, g.W - 6), y: g.H * (0.01 + 0.06 * r()) }; },
+  target(c, T, g, q, big, seed, live, t) {
+    const im = g.pics[T.tower ? 'tower' : 'street'], iw = im ? im.naturalWidth || im.width : 0, ih = im ? im.naturalHeight || im.height : 0, part = ih / (o.rows || 2), x0 = T.tower ? g.W / 2 - T.w / 2 : T.tile, y0 = T.G - T.h;
+    if (T.tower && im) c.drawImage(fitted(g, im, T.w, T.h, [0, 0, iw / 2, ih]), x0, y0, T.w, T.h);      // in front of the street, whatever is lit there
+    const s = q * o.lasts, on = q >= 1 ? 0 : o.ink ? 1 : 1 - ease((q - 0.55) / 0.45), back = o.ink ? (T.G - T.y + 8) * ease((q - 0.66) / 0.34) : 0;      // engraved, it can't fade: it goes the way it came
+    if (im && on > 0) {      // its lights, from the roof down
+      const down = T.y - 6 + (T.G - T.y + 8) * ease(s / 0.55), l = T.tower ? x0 : x0 + T.a * T.w, w = T.tower ? T.w : (T.b - T.a) * T.w, S = T.tower ? fitted(g, im, T.w, T.h, [iw / 2, 0, iw / 2, ih]) : fitted(g, im, T.w, T.h, [0, part * T.row, iw, part]);
+      const top = back ? T.y - 6 + back : y0 - 2; c.save(); c.beginPath(); c.rect(l, top, w, Math.max(0, down - top)); c.clip(); c.globalAlpha = on * (live && s < 0.5 && !o.ink ? 0.72 + 0.28 * Math.sin(s * 90) : 1); c.drawImage(S, x0, y0, T.w, T.h); c.restore();
+      if (o.flare) o.flare(c, T, g, s, big); else { c.save(); c.globalCompositeOperation = 'lighter'; const k = Math.exp(-s * 2.6), col = big ? GOLD : o.light; glow(c, T.x, T.y, g.H * (big ? 0.34 : 0.22), col.far, 0.8 * k); glow(c, T.x, T.y, g.H * 0.055, col.core, 0.9 * k); glow(c, l + w / 2, T.G - (T.G - T.y) * 0.36, (T.tower ? T.w * 0.75 : w) * 0.95, o.windows, 0.20 * on); c.restore(); }
+    }
+    if (T.tower && o.over) o.over(c, T, g, x0, y0, q < 1 ? s : 99, s > 0.12 ? on : 0, live, t);
   },
-  bolt(c, b, k, g) { light(c, b.a, b.b, b.seed + b.beat * 31, k, (b.big ? 1.05 : 0.72) * clamp(g.H / 230, 0.7, 1.4), b.big ? GOLD : SPARK, 2, 0.26); },
-  chips: 5, more: 10, chip(c, p) { const w = 6.4, h = w * (0.16 + 0.36 * Math.abs(Math.cos(p.turn * 3))); c.fillStyle = '#e7f1dd'; c.fillRect(-w / 2, -h / 2, w, h); c.fillStyle = '#3d9a68'; c.fillRect(-w / 2 + 0.4, -h / 2 + 0.35, w - 0.8, Math.max(0.2, h - 0.7)); c.fillStyle = '#d9f3e0'; c.beginPath(); c.ellipse(0, 0, 1, Math.min(1, h * 0.32), 0, 0, TAU); c.fill(); },
-};
+  bolt(c, b, k, g) { if (o.bolt) { o.bolt(c, b, k, g); return; } const col = b.big ? GOLD : o.light; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, b.a.x, b.a.y, g.H * (b.big ? 0.62 : 0.46), col.far, 0.30 * k); c.restore(); light(c, b.a, b.b, b.seed + b.beat * 31, k, (b.big ? 1.2 : 0.80) * clamp(g.H / 230, 0.7, 1.4), col, b.big ? 4 : 2, 0.30); },
+  longer: o.ink ? 0.12 : 0, chips: o.ink ? 7 : 5, more: 9, chip: o.chip,
+});
+const bill = (c, p) => { const w = 6.4, h = w * (0.16 + 0.36 * Math.abs(Math.cos(p.turn * 3))); c.fillStyle = '#e7f1dd'; c.fillRect(-w / 2, -h / 2, w, h); c.fillStyle = '#3d9a68'; c.fillRect(-w / 2 + 0.4, -h / 2 + 0.35, w - 0.8, Math.max(0.2, h - 0.7)); c.fillStyle = '#d9f3e0'; c.beginPath(); c.ellipse(0, 0, 1, Math.min(1, h * 0.32), 0, 0, TAU); c.fill(); };
+const counter = (c, p) => { const f = 0.22 + 0.78 * Math.abs(Math.cos(p.turn * 3)); c.scale(1, f); c.fillStyle = p.shade < 0.33 ? '#b3202a' : p.shade < 0.66 ? '#0f7a4c' : '#1a1c1a'; c.beginPath(); c.arc(0, 0, 3.3, 0, TAU); c.fill(); c.strokeStyle = '#fbf4e0'; c.lineWidth = 1.1; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, 2.8, i * 1.571, i * 1.571 + 0.6); c.stroke(); } };
 
-// ── High Roller ──────────────────────────────────────────────────────────────────────
-const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]), CREAM = '#f6ecd0';
-const roll = {
-  files: { wheel: '/roll/wheel.webp?v=27709eb7' }, font: "700 20px 'Josefin Sans'",
-  shape(W, H) { const cols = W > 262 ? 12 : W > 200 ? 9 : 6, w = Math.min(W / (cols + 1.02), 58), h = clamp(H * 0.158, 19, 46), x = (W - w * (cols + 1)) / 2; const y = H - 3 * h - 4, u = clamp(H / 230, 0.7, 1.4), free = y - 16 * u; return { cols, w, h, x, y, u, wheel: free > 118 ? { x: W / 2, y: 16 * u + free / 2, r: Math.min(free / 2 - 9, W * 0.40, 190) } : null }; },
-  places(W, H) { const S = this.shape(W, H), out = [{ x: S.x + S.w / 2, y: S.y + S.h * 1.5, n: 0, tall: 1 }]; for (let i = 0; i < S.cols; i++) for (let r = 0; r < 3; r++) out.push({ x: S.x + S.w * (i + 1.5), y: S.y + S.h * (r + 0.5), n: 3 * i + 3 - r, col: i }); return out; },
-  oval(c, x, y, w, h, n, k = 1) { const tall = n === 0 ? 1.6 : 1; c.fillStyle = n === 0 ? '#0d7a4a' : REDS.has(n) ? '#b3202a' : '#14110d'; c.beginPath(); c.ellipse(x, y, w * 0.41 * k, h * 0.39 * k * tall, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(246,236,208,.55)'; c.lineWidth = 0.8 * k; c.stroke(); c.fillStyle = CREAM; c.font = `700 ${Math.min(h * 0.50, w * 0.52) * k}px 'Josefin Sans',sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), x, y + h * 0.055 * k); },
-  base(c, g) {
-    const S = this.shape(g.W, g.H), R = S.x + S.w * (S.cols + 1); c.fillStyle = 'rgba(0,14,8,.42)'; c.fillRect(S.x, S.y, R - S.x, S.h * 3); c.strokeStyle = CREAM; c.lineWidth = 1.5; c.beginPath(); c.moveTo(S.x + S.w, S.y); c.lineTo(S.x + S.w * 0.35, S.y); c.quadraticCurveTo(S.x, S.y + S.h * 1.5, S.x + S.w * 0.35, S.y + S.h * 3); c.lineTo(S.x + S.w, S.y + S.h * 3); c.stroke(); c.strokeRect(S.x + S.w, S.y, S.w * S.cols, S.h * 3);
-    c.lineWidth = 0.9; c.strokeStyle = 'rgba(246,236,208,.72)'; c.beginPath(); for (let i = 1; i < S.cols; i++) { c.moveTo(S.x + S.w * (i + 1), S.y); c.lineTo(S.x + S.w * (i + 1), S.y + S.h * 3); } for (const r of [1, 2]) { c.moveTo(S.x + S.w, S.y + S.h * r); c.lineTo(R, S.y + S.h * r); } c.stroke();
-    for (const T of g.targets) this.oval(c, T.x, T.y, S.w, S.h, T.n);
-    // the sign above it: a strip of brass, its lamps out
-    const u = clamp(g.H / 230, 0.7, 1.4); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 14 * u, g.W, 3); c.fillStyle = brass(c, 2 * u, 14 * u); c.fillRect(0, 2 * u, g.W, 12 * u);
+// ── Greenback: an engraver's storm over a mining town ────────────────────────────────
+// a dark sky, as they are cut: fine lines side by side, heavy at the top and thinner towards the ground. The
+// lightning is where there is no ink
+const INK = '18,58,43', RED = '165,52,31', PAPER = '#eff4e6';
+const note = city({
+  ink: true, wide: 0.47, lasts: 1.9, files: { tower: '/note/headframe.webp?v=b3865e80', street: '/note/town.webp?v=2285430e', clouds: '/note/clouds.webp?v=a991d898' }, tower: [0.6194, 0.5481, 0.0124], street: 3.2006, rows: 3, low: 0.36, hide: 0.44,
+  houses: [[0, 0.0417, 0.0182, 0.2688, 1], [0.0147, 0.3561, 0.2385, 0.0940, 2], [0.3196, 0.5793, 0.3960, 0.0301, 1], [0.4947, 0.7591, 0.6251, 0.2613, 2], [0.6886, 1, 0.8978, 0.2726, 1]],
+  heaven(c, g) {
+    const { W, H } = g, u = clamp(H / 300, 0.8, 1.4), low = H * 0.90; c.fillStyle = `rgb(${INK})`; for (let y = 1; y < low; y += 2.5 * u) { const q = y / low; c.fillRect(0, y, W, u * (0.26 + 1.25 * (1 - q) ** 1.9)); }
+    const im = g.pics.clouds; if (im) { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, h = Math.max(clamp(H * 0.42, 60, 230), W < 520 ? (W * 1.12 * ih) / iw : 0), w = (h * iw) / ih, S = fitted(g, im, w, h); for (let i = 0, x = (W - w) / 2 - Math.ceil(Math.max(0, (W - w) / 2) / (w * 0.84)) * w * 0.84; x < W; i++, x += w * 0.84) { c.save(); if (Math.round((x - (W - w) / 2) / (w * 0.84)) % 2) { c.translate(x + w, 0); c.scale(-1, 1); } else c.translate(x, 0); c.drawImage(S, 0, -h * 0.07, w, h); c.restore(); } }
+    c.fillStyle = `rgb(${INK})`; c.fillRect(0, H - 2.4, W, 1.6);
   },
-  over(c, g, t, live) { const u = clamp(g.H / 230, 0.7, 1.4), O = this.shape(g.W, g.H).wheel, im = g.pics.wheel; if (O && im) { const S = fitted(g, im, O.r * 2, O.r * 2); c.save(); c.translate(O.x, O.y); c.save(); c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 16 * g.D; c.shadowOffsetY = 5 * g.D; c.fillStyle = '#1a0c06'; c.beginPath(); c.arc(0, 0, O.r * 0.97, 0, TAU); c.fill(); c.restore(); c.rotate(live ? t * 0.22 : 0.3); c.drawImage(S, -O.r, -O.r, O.r * 2, O.r * 2); c.restore(); c.fillStyle = 'rgba(2,20,12,.30)'; c.beginPath(); c.arc(O.x, O.y, O.r * 0.985, 0, TAU); c.fill(); }
-    const n = Math.round(g.W / (15 * u)), at = live ? Math.floor(t * 5) : 0; for (let i = 0; i < n; i++) { const x = (g.W * (i + 0.5)) / n, on = (i + at) % 3 === 0 ? 1 : 0.28; ball(c, x, 8 * u, 3 * u, on === 1 ? ['#ffffff', '#ffe9a8', '#f0a83a'] : ['#c99a52', '#7a531c', '#3a240a']); if (on === 1) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, 8 * u, 10 * u, '255,200,100', 0.55); c.restore(); } } },
-  from: (T, r, g) => ({ x: clamp(T.x + (r() - 0.5) * g.W * 0.5, 6, g.W - 6), y: 14 * clamp(g.H / 230, 0.7, 1.4) }),
-  target(c, T, g, q, big) {
-    if (q >= 1) return; const S = this.shape(g.W, g.H), up = ease(q / 0.12) * (1 - ease((q - 0.62) / 0.38)), w = S.w, h = T.tall ? S.h * 3 : S.h; c.save();
-    if (big && !T.tall) { c.fillStyle = `rgba(255,206,110,${0.34 * (1 - q)})`; c.fillRect(T.x - w / 2, S.y, w, S.h * 3); }
-    c.fillStyle = `rgba(255,214,120,${0.62 * (1 - q)})`; c.fillRect(T.x - w / 2, T.y - h / 2, w, h); c.strokeStyle = `rgba(255,240,196,${1 - q})`; c.lineWidth = 2; c.strokeRect(T.x - w / 2, T.y - h / 2, w, h);
-    const k = 1 + (big ? 0.95 : 0.52) * up, y = T.y - S.h * (big ? 0.5 : 0.22) * up; c.globalCompositeOperation = 'lighter'; glow(c, T.x, y, S.w * (1.1 + 0.5 * up), '255,196,90', 0.75 * up); rays(c, T.x, y, S.w * 0.62 * k, S.w * (0.82 + 0.25 * q) * k, 20, '255,224,150', up * 0.9, 1.4); c.globalCompositeOperation = 'source-over';
-    if (up > 0.02) { c.fillStyle = '#f3cf86'; c.beginPath(); c.ellipse(T.x, y, S.w * 0.47 * k, S.h * 0.46 * k * (T.tall ? 1.55 : 1), 0, 0, TAU); c.fill(); this.oval(c, T.x, y, S.w, S.h, T.n, k); } c.restore();
+  flare(c, T, g, s, big) { const k = clamp(1 - s / 0.9); if (k <= 0) return; const r = g.H * (big ? 0.075 : 0.05); rays(c, T.x, T.y, r * 0.9, r * (2.0 + 1.6 * (1 - k)), big ? 24 : 16, RED, k, Math.max(1.1, r * 0.09)); },
+  bolt(c, b, k, g) {
+    const z = clamp(g.H / 230, 0.7, 1.4) * (b.big ? 1.35 : 1), pts = jag(b.a, b.b, b.seed + b.beat * 31, 0.30, 0), r = rng(b.seed + 5), far = Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y), all = [[pts, 1]];
+    for (let i = 0; i < (b.big ? 5 : 3); i++) { const p = pts[Math.floor(pts.length * (0.15 + 0.6 * r()))], d = Math.atan2(b.b.y - b.a.y, b.b.x - b.a.x) + (r() < 0.5 ? -1 : 1) * (0.4 + 0.7 * r()), l = far * (0.16 + 0.26 * r()); all.push([jag(p, { x: p.x + Math.cos(d) * l, y: p.y + Math.sin(d) * l }, b.seed + 11 + i, 0.40, 0), 0.5]); }
+    // the ink gives way round it, then the bolt, bare paper with an edge of ink
+    c.save(); c.lineJoin = c.lineCap = 'round'; for (const [w, a] of [[26, 0.16], [15, 0.24], [8.5, 0.40]]) for (const [P, f] of all) { c.strokeStyle = `rgba(239,244,230,${a * k})`; c.lineWidth = w * z * (0.4 + 0.6 * f); line(c, P); c.stroke(); }
+    c.globalAlpha = k; for (const [col, w] of [[`rgb(${INK})`, 4.4], [b.big ? '#e2664a' : '#fdfff8', 2.7]]) for (const [P, f] of all) { c.strokeStyle = col; c.lineWidth = w * z * f + (col[0] === '#' ? 0 : 0.5); line(c, P); c.stroke(); } c.restore();
   },
-  bolt(c, b, k, g) { light(c, b.a, b.b, b.seed + b.beat * 31, k, (b.big ? 1.15 : 0.80) * clamp(g.H / 230, 0.7, 1.4), GOLD, 2, 0.28); },
-  chips: 3, more: 11, chip(c, p) { const f = 0.22 + 0.78 * Math.abs(Math.cos(p.turn * 3)); c.scale(1, f); c.fillStyle = p.shade < 0.33 ? '#b3202a' : p.shade < 0.66 ? '#0f7a4c' : '#1a1c1a'; c.beginPath(); c.arc(0, 0, 3.3, 0, TAU); c.fill(); c.strokeStyle = '#fbf4e0'; c.lineWidth = 1.1; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, 2.8, i * 1.571, i * 1.571 + 0.6); c.stroke(); } },
-};
+  chip(c, p) { c.beginPath(); p.v.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fillStyle = p.shade < 0.55 ? PAPER : `rgb(${INK})`; c.fill(); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 0.7; c.stroke(); },
+});
+
+// ── The Vault: a bank's tower, in a city of the twenties ─────────────────────────────
+const vault = city({
+  files: { tower: '/vault/tower.webp?v=972cbe5a', street: '/vault/street.webp?v=5d4be226' }, tower: [0.4772, 0.5, 0.0029], street: 1.8104, low: 0.50, hide: 0.40,
+  houses: [[0, 0.1664, 0.0832, 0.0052], [0.1664, 0.3343, 0.2511, 0.2494], [0.3343, 0.5022, 0.4189, 0.0364], [0.5022, 0.6686, 0.5854, 0.2909], [0.6686, 0.8321, 0.7504, 0.0286], [0.8321, 1, 0.9154, 0.2831]],
+  wide: 0.60, lasts: 3.4, sky: '#3f6f60', haze: '70,150,122', light: SPARK, windows: '255,206,122', chip: bill,
+});
+
+// ── High Roller: a palace of light bulbs ─────────────────────────────────────────────
+const roll = city({
+  files: { tower: '/roll/tower.webp?v=8823c1d7', street: '/roll/street.webp?v=10f3c571' }, tower: [0.7975, 0.5009, 0.0028], street: 2.0654, low: 0.44, hide: 0.47,
+  houses: [[0, 0.2247, 0.1131, 0.0062], [0.2247, 0.4163, 0.3198, 0.3302], [0.4163, 0.6214, 0.5173, 0.2461], [0.6214, 0.7994, 0.7089, 0.1153], [0.7994, 1, 0.8974, 0.3551]],
+  wide: 0.50, lasts: 2.8, sky: '#4a7258', haze: '210,170,92', light: GOLD, windows: '255,200,104', chip: counter,
+  // the wheel on the roof goes round, and faster when the palace is struck
+  over(c, T, g, x0, y0, s, on, live, t) {
+    const im = g.pics.tower; if (!im) return; const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, x = x0 + 0.5009 * T.w, y = y0 + 0.3258 * T.h, r = 0.1238 * T.h; if (live) { const dt = clamp(t - (g.wheelAt === undefined ? t : g.wheelAt), 0, 0.2); g.wheelAt = t; g.wheel = (g.wheel || 0) + dt * (0.35 + 7 * Math.exp(-s * 1.1)); }
+    for (const [half, a] of [[0, 1], [iw / 2, on]]) if (a > 0.01) { c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip(); c.globalAlpha = a; c.translate(x, y); c.rotate(g.wheel || 0); c.drawImage(fitted(g, im, T.w, T.h, [half, 0, iw / 2, ih]), x0 - x, y0 - y, T.w, T.h); c.restore(); }
+  },
+});
 
 // ── Jade Temple ──────────────────────────────────────────────────────────────────────
 const JADE = { far: '60,235,150', mid: '170,255,214', core: '244,255,250' };
@@ -199,11 +185,12 @@ export function createStrikes(id = themeId()) {
     const T = g.targets[i], seed = ++count * 7 + 3, r = rng(seed); bolts.push({ i, a: L.from(T, r, g), b: { x: T.x, y: T.y }, t0: at, lasts: (big ? 0.50 : 0.30) + (L.longer || 0), big, seed }); hits.set(i, { t0: at + 0.05, big, seed });
     for (let k = 0, n = L.chips + (big ? L.more || L.chips : 0); k < n; k++) { const a = -Math.PI / 2 + (r() - 0.5) * 2.3, v = 45 + 85 * r(), m = 3 + Math.floor(r() * 3), q = 1.5 + 2.1 * r(); chips.push({ x: T.x, y: T.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t0: at + 0.05, life: 0.55 + 0.45 * r(), rot: r() * TAU, spin: (r() - 0.5) * 12, shade: r(), v: Array.from({ length: m }, (_, j) => [Math.cos((j / m) * TAU + r()) * q, Math.sin((j / m) * TAU + r()) * q]) }); }
   }
-  function choose() { const free = g.targets.map((_, i) => i).filter((i) => !hits.has(i) || t - hits.get(i).t0 > LASTS * 0.8); return free.length ? free[Math.floor(chance() * free.length)] : -1; }
+  const stay = L.lasts || LASTS, again = L.again || LASTS * 0.8;
+  function choose() { const free = g.targets.map((_, i) => i).filter((i) => !hits.has(i) || t - hits.get(i).t0 > again); return free.length ? free[Math.floor(chance() * free.length)] : -1; }
   function draw(c, live) {
     c.drawImage(g.base, 0, 0, g.W, g.H); if (L.over) L.over(c, g, t, live);
     // what stands there; what was struck last lies over the rest
-    const order = g.targets.map((T, i) => [T, hits.get(i)]).sort((a, b) => (a[1] ? a[1].t0 : -1) - (b[1] ? b[1].t0 : -1)); for (const [T, h] of order) { const q = h ? (t - h.t0) / LASTS : 1; c.save(); L.target(c, T, g, q < 0 ? 1 : q, !!(h && h.big), h ? h.seed : 0, live); c.restore(); }
+    const order = g.targets.map((T, i) => [T, hits.get(i)]); if (!L.inOrder) order.sort((a, b) => (a[1] ? a[1].t0 : -1) - (b[1] ? b[1].t0 : -1)); for (const [T, h] of order) { const q = h ? (t - h.t0) / stay : 1; c.save(); L.target(c, T, g, q < 0 ? 1 : q, !!(h && h.big), h ? h.seed : 0, live, t); c.restore(); }
     for (const b of bolts) { const q = (t - b.t0) / b.lasts; if (q < 0 || q > 1) continue; b.beat = live ? Math.floor((t - b.t0) / 0.07) : 0; L.bolt(c, b, q < 0.62 ? 1 : 1 - (q - 0.62) / 0.38, g); }
     for (const p of chips) { const a = t - p.t0, q = a / p.life; if (q <= 0 || q >= 1) continue; c.save(); c.globalAlpha = Math.min(1, (1 - q) * 2.2); c.translate(p.x + p.vx * a, p.y + p.vy * a + 150 * a * a); p.turn = p.rot + p.spin * a; c.rotate(p.turn); L.chip(c, p); c.restore(); }
   }

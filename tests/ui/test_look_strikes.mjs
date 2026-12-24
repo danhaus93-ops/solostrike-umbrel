@@ -41,7 +41,7 @@ test('in Performance Mode it is one picture, the same every time', () => {
 });
 
 test('each strikes with its own things', () => {
-  const own = { 'cash-note': /^\/note\//, 'cash-vault': /^\/vault\//, 'cash-roll': /^\/roll\//, 'cash-jade': /^\/(jade\/|steam\/storm-valley)/, 'cash-steam': /^\/steam\//, steampunk: /^\/steam\// };
+  const own = { 'cash-note': /^\/note\//, 'cash-vault': /^\/(vault\/|steam\/storm-valley)/, 'cash-roll': /^\/(roll\/|steam\/storm-valley)/, 'cash-jade': /^\/(jade\/|steam\/storm-valley)/, 'cash-steam': /^\/steam\//, steampunk: /^\/steam\// };
   assert.ok(asked.size > 8); for (const q of asked) { const [t, f] = q.split(' '); if (own[t]) assert.match(f, own[t], q); assert.ok(fs.existsSync(path.join(UI, 'public', f.split('?')[0])), f); }
 });
 
