@@ -2,13 +2,14 @@
 // step is one of them: the border, the lathe-work, the portrait, the figures, and last the
 // red seal, which is the block. Every share turns the star wheel and sends the roller over
 // the sheet; what the next plate has printed so far stands on it in pale ink. A block brings
-// the stamp down: the note is done and goes on the pile, and a new sheet is laid in.
-import { EASE, clamp, mix, rr } from '../../rental/draw.js';
+// the stamp down: the note is done and goes on the pile, and a new sheet is laid in. Its press
+// and tools are drawn by Gemini for Gavin.
+import { EASE, clamp, rr } from '../../rental/draw.js';
 import { noteFace, useGlyph } from '../stack.js';
 import { CRACK, LOCK_COUNT, circle, put, stepScene } from './steps.js';
 
 const TAU = Math.PI * 2, INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f', TITLE = "'Abril Fatface',serif", BOOK = "'Old Standard TT',serif", TYPE = "'Courier Prime',monospace";
-const NW = 314, NH = 145, NY = -147, K = 0.444, SEAL = [517, 117], PLATES = 20, WHEEL = [101, 97, 49];
+const NW = 314, NH = 145, NY = -147, K = 0.444, SEAL = [517, 117], PLATES = 20, WHEEL = [113, 95, 50], PRESS = [18, 149, 128];     // the wheel's middle and size; the press's foot and width
 const onNote = (x, draw) => { x.save(); x.translate(-NW / 2 + 15, NY + 14.4); x.scale(K, K); draw(x); x.restore(); };
 const text = (x, s, px, py, size, font, { gap = 0, weight = 400, fill = INK, align = 'center', max } = {}) => { x.font = `${weight} ${size}px ${font}`; x.fillStyle = fill; x.textAlign = align; x.textBaseline = 'alphabetic'; if ('letterSpacing' in x) x.letterSpacing = `${gap}px`; x.fillText(s, px, py, max); if ('letterSpacing' in x) x.letterSpacing = '0px'; };
 // ruled in ink: a shape filled with fine lines, thicker towards the dark side
@@ -48,32 +49,21 @@ const print = {
         const nx = sx === s ? Math.max(1, Math.round(dw / c)) : 1, ny = sy === s ? Math.max(1, Math.round(dh / c)) : 1; for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) x.drawImage(P.frame, sx, sy, sw, sh, dx + (a * dw) / nx, dy + (b * dh) / ny, dw / nx + 0.2, dh / ny + 0.2); } }
       onNote(x, (y) => f(y, P, sum, T));
     }, 1.15));
-    // the press: its bed under the sheet, uprights, two rollers; and the star wheel that turns them
-    const press = T.layer(-165, 36, 165, 150, (x) => {
-      if (P.press) { const w = 176, h = (w * P.press.naturalHeight) / P.press.naturalWidth, k = Math.min(1, 108 / h); x.drawImage(P.press, 6 - (w * k) / 2, 147 - h * k, w * k, h * k); }
-      else {
-        x.lineWidth = 1.3; x.strokeStyle = INK; const part = (l, t, w, h, tone, dir = 1, r = 1) => { rr(x, l, t, w, h, r); x.fillStyle = PAPER; x.fill(); x.save(); x.clip(); ruled(x, l, t, w, h, 1.5, tone, dir); x.restore(); rr(x, l, t, w, h, r); x.stroke(); }, round = (q) => 0.10 + 0.85 * Math.abs(q - 0.30) ** 1.2, flat = (q) => 0.12 + 0.5 * q;
-        for (const l of [-62, 40]) { part(l, 50, 17, 92, flat); part(l - 7, 138, 31, 9, (q) => 0.3 + 0.4 * q, 0); part(l - 3, 45, 23, 7, (q) => 0.2 + 0.5 * q, 0); } part(-45, 60, 85, 23, round, 0, 3); part(-45, 92, 85, 23, round, 0, 3); part(-112, 84, 190, 7, (q) => 0.2 + 0.5 * q, 0); part(-45, 122, 85, 8, flat, 0); x.fillStyle = '#f8fbf1'; x.fillRect(-104, 81, 66, 3); x.strokeRect(-104, 81, 66, 3);
-      }
-    });
-    const wheel = T.disc(WHEEL[2] + 3, (x) => {
-      if (P.wheel) { const d = (WHEEL[2] + 2) * 2, k = d / Math.max(P.wheel.naturalWidth, P.wheel.naturalHeight); x.drawImage(P.wheel, (-P.wheel.naturalWidth * k) / 2, (-P.wheel.naturalHeight * k) / 2, P.wheel.naturalWidth * k, P.wheel.naturalHeight * k); return; }
-      x.strokeStyle = INK; x.lineWidth = 1.2; for (let i = 0; i < 8; i++) { x.save(); x.rotate((i / 8) * TAU); x.beginPath(); x.moveTo(8, -3.2); x.lineTo(36, -2.4); x.lineTo(38, -4); x.lineTo(45, -4.4); x.arc(45, 0, 4.4, -Math.PI / 2, Math.PI / 2); x.lineTo(38, 4); x.lineTo(36, 2.4); x.lineTo(8, 3.2); x.closePath(); x.fillStyle = PAPER; x.fill(); x.save(); x.clip(); ruled(x, 6, -5, 46, 10, 1.45, (q) => 0.08 + 0.75 * q, 0); x.restore(); x.stroke(); x.restore(); }
-      circle(x, 13); x.fillStyle = PAPER; x.fill(); x.save(); x.clip(); ruled(x, -13, -13, 26, 26, 1.5, (q) => 0.1 + 0.55 * q, 0); x.restore(); circle(x, 13); x.stroke(); circle(x, 5.4); x.fillStyle = INK; x.fill(); circle(x, 2); x.fillStyle = PAPER; x.fill();
-    });
+    // the press, and the great wheel beside it that every share turns; without their pictures, a plain table
+    const pic = (im, w, foot, mid) => T.layer(mid - w / 2 - 2, foot - (w * (im ? im.naturalHeight / im.naturalWidth : 0.6)) - 2, mid + w / 2 + 2, foot + 2, (x) => { if (im) { const h = (w * im.naturalHeight) / im.naturalWidth; x.drawImage(im, mid - w / 2, foot - h, w, h); } });
+    const press = pic(P.press, PRESS[2], PRESS[1], PRESS[0]), rack = pic(P.rack, 86, 148, -120), pot = pic(P.pot, 42, 150, -69);
+    const wheel = T.disc(WHEEL[2] + 3, (x) => { if (P.wheel) { const d = (WHEEL[2] + 2) * 2; x.drawImage(P.wheel, -d / 2, -d / 2, d, d); } else { circle(x, WHEEL[2] - 6); x.strokeStyle = INK; x.lineWidth = 3; x.stroke(); } });
     const roller = T.layer(-13, NY - 8, 13, NY + NH + 8, (x) => { x.shadowColor = 'rgba(8,32,22,.5)'; x.shadowBlur = 8 * T.R; x.shadowOffsetX = 3 * T.R; rr(x, -9, NY - 4, 18, NH + 8, 4); x.fillStyle = PAPER; x.fill(); x.shadowColor = 'transparent'; x.save(); x.clip(); ruled(x, -9, NY - 4, 18, NH + 8, 1.5, (q) => 0.12 + 0.85 * Math.abs(q - 0.28) ** 1.1, 1); x.restore(); rr(x, -9, NY - 4, 18, NH + 8, 4); x.strokeStyle = INK; x.lineWidth = 1.2; x.stroke(); });
-    const stamp = T.layer(-26, -96, 26, 4, (x) => { if (P.stamp) { const h = 92, w = (h * P.stamp.naturalWidth) / P.stamp.naturalHeight; x.drawImage(P.stamp, -w / 2, -h, w, h); return; } x.strokeStyle = INK; x.lineWidth = 1.3; const p = (draw, l, t, w, h) => { draw(); x.fillStyle = PAPER; x.fill(); x.save(); x.clip(); ruled(x, l, t, w, h, 1.5, (q) => 0.1 + 0.85 * Math.abs(q - 0.3) ** 1.1, 1); x.restore(); draw(); x.stroke(); }; p(() => { x.beginPath(); x.moveTo(-6, -22); x.bezierCurveTo(-5, -40, -13, -52, -10, -70); x.bezierCurveTo(-8, -92, 8, -92, 10, -70); x.bezierCurveTo(13, -52, 5, -40, 6, -22); x.closePath(); }, -14, -92, 28, 72); p(() => rr(x, -10, -24, 20, 8, 1.5), -10, -24, 20, 8); p(() => rr(x, -21, -16, 42, 15, 2), -21, -16, 42, 15); });
+    const stamp = T.layer(-26, -98, 26, 4, (x) => { if (P.stamp) { const h = 96, w = (h * P.stamp.naturalWidth) / P.stamp.naturalHeight; x.drawImage(P.stamp, -w / 2, -h, w, h); } else { x.fillStyle = INK; x.fillRect(-20, -16, 40, 16); x.fillRect(-6, -80, 12, 66); } });
     useGlyph(P.glyph || null); const one = T.layer(-26, -13, 26, 13, (x) => { x.shadowColor = 'rgba(8,32,22,.4)'; x.shadowBlur = 3 * T.R; x.drawImage(noteFace(useGlyph(null)), -25, -11, 50, 22.1); });
-    const pot = P.pot ? T.layer(-24, -40, 24, 2, (x) => { const h = 40, w = (h * P.pot.naturalWidth) / P.pot.naturalHeight, k = Math.min(1, 46 / w); x.drawImage(P.pot, (-w * k) / 2, -h * k, w * k, h * k); }) : null;
-    return { sheet, pass, press, wheel, roller, stamp, one, pot };
+    const many = P.bundle ? pic(P.bundle, 48, 0, 0) : null;
+    return { sheet, pass, press, wheel, roller, stamp, one, pot, rack, many };
   },
   draw(x, S, A) {
     const { t, blk, open } = S, fresh = S.fresh >= 0 && S.fresh < 1.05 && blk >= CRACK.closed - 0.02, step = (j) => (fresh ? 0 : S.step(j)), part = (j) => (fresh ? 0 : S.part(j)); let next = 0; while (next < LOCK_COUNT && step(next) > 0.5) next++;
-    put(x, A.press);
-    x.save(); x.translate(WHEEL[0], WHEEL[1]); x.rotate(S.calm ? 0.2 : S.spin * 0.9); put(x, A.wheel); x.restore();
-    if (A.pot) x.drawImage(A.pot.c, -139 + A.pot.x0, 146 + A.pot.y0, A.pot.w, A.pot.h);
-    // notes printed before
-    const n = Math.ceil(S.pile - 1e-6), bx = -128, by = A.pot ? 92 : 134; if (n > 0) { for (let i = 0; i < Math.min(n, 5); i++) { const late = i === Math.min(n, 5) - 1 ? 1 - clamp(S.pile - (n - 1), 0, 1) : 0; x.save(); x.globalAlpha = 1 - late; x.translate(bx + ((i * 7) % 5) - 2, by - i * 4.6 - late * 26); x.rotate((((i * 13) % 7) - 3) * 0.035); put(x, A.one); x.restore(); } if (n > 1) text(x, `×${n}`, bx + 33, by - 2, 13, TITLE, { align: 'left' }); }
+    put(x, A.rack); x.save(); x.translate(WHEEL[0], WHEEL[1]); x.rotate(S.calm ? 0.2 : S.spin * 0.9); put(x, A.wheel); x.restore(); put(x, A.press); put(x, A.pot);
+    // notes printed before: one, or a bundle of them
+    const n = Math.ceil(S.pile - 1e-6), late = n > 0 ? 1 - clamp(S.pile - (n - 1), 0, 1) : 0, bx = -118, by = 148; if (n > 0) { x.save(); if (n === 1) { x.globalAlpha = 1 - late; x.translate(bx, by - 12 - late * 26); x.rotate(-0.05); put(x, A.one); } else { x.translate(bx, by + 1); if (A.many) put(x, A.many); else put(x, A.one); } x.restore(); if (n > 1) { const w = 22 + String(n).length * 6; rr(x, bx - w / 2, by - 12, w, 14, 2); x.fillStyle = INK; x.fill(); text(x, `×${n}`, bx, by - 1.6, 11, TITLE, { fill: PAPER }); } }
     // the sheet: when it is done it goes off to the left, and a new one comes from the right
     const out = blk > CRACK.shut && !S.calm ? EASE.io((blk - CRACK.shut) / 1.1) : 0, into = fresh && !S.calm ? 1 - EASE.out((S.fresh - 0.05) / 0.75) : 0, dx = fresh ? into * 350 : -out * 350, big = 1 + 0.035 * open * (1 - out);
     x.save(); x.translate(dx, 0); x.translate(0, NY + NH / 2); x.scale(big, big); x.translate(0, -NY - NH / 2); put(x, A.sheet);
@@ -95,8 +85,7 @@ const print = {
       x.globalAlpha = on || j === next || last ? 1 : 0.72; text(x, S.diff(j), 10.5, last ? 0.5 : 3.8, Math.max(10.5, 9 * S.px), TYPE, { weight: 700, fill: last ? RED : INK, max: 32 }); if (last) text(x, S.text.block, 10.5, 9.6, Math.max(7.6, 7 * S.px), BOOK, { weight: 700, fill: RED, max: 32 }); x.globalAlpha = 1;
       if (on) { x.beginPath(); x.moveTo(w / 2 - 8.6, -h / 2 + 2.6); x.lineTo(w / 2 - 6, -h / 2 + 5.6); x.lineTo(w / 2 - 1.4, -h / 2 - 1.8); x.strokeStyle = last ? RED : INK; x.lineWidth = 1.9; x.lineCap = 'round'; x.stroke(); } x.restore();
     }
-    void mix;
   },
 };
 export const createPrint = stepScene(print);
-export const printPictures = { paper: '/note/paper.webp?v=4a3e502c', frame: '/note/frame.svg?v=18ff3bad', wash: '/note/wash.svg?v=ba25e9db', medal: '/note/medal.svg?v=8623683f', oval: '/note/oval.svg?v=b418d14c', seal: '/note/seal.svg?v=fbd64878', miner: '/note/miner.webp?v=ef9f486a', picks: '/note/picks.webp?v=42a29a22', glyph: '/cash-glyph.png' };
+export const printPictures = { paper: '/note/paper.webp?v=4a3e502c', frame: '/note/frame.svg?v=18ff3bad', wash: '/note/wash.svg?v=ba25e9db', medal: '/note/medal.svg?v=8623683f', oval: '/note/oval.svg?v=b418d14c', seal: '/note/seal.svg?v=fbd64878', miner: '/note/miner.webp?v=ef9f486a', picks: '/note/picks.webp?v=42a29a22', glyph: '/cash-glyph.png', press: '/note/press.webp?v=9c345197', wheel: '/note/crank.webp?v=31b446d5', stamp: '/note/stamp.webp?v=de3d5fd8', pot: '/note/inkpot.webp?v=c6fc64f0', bundle: '/note/bundle.webp?v=65fb797a', rack: '/note/rack.webp?v=3682a008' };

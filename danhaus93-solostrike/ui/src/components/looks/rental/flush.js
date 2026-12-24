@@ -1,9 +1,9 @@
 // High Roller's rental card: a royal flush, dealt face down. Each step turns the next card
 // over: ten, jack, queen, king, and the ace is the block. Every share throws a chip on the
 // pot. A block turns the ace, the hand shines, the pot is paid out in bills; then the cards
-// go back to the shoe and a new hand is dealt.
+// go back to the shoe and a new hand is dealt. Painted by Gemini for Gavin.
 import { SUIT } from '../suits.js';
-import { EASE, clamp, drawMark, mix, rgba, rr } from '../../rental/draw.js';
+import { EASE, clamp, mix, rr } from '../../rental/draw.js';
 import { CRACK, LOCK_COUNT, circle, put, shine, stepScene, tag } from './steps.js';
 
 const W = 75, H = 105, ROUND = 6, HUB = [0, 338], REACH = 400, STEP = 0.1475, FACE = "'Limelight',serif", TXT = "'Josefin Sans',sans-serif", NAME = ['10', 'J', 'Q', 'K', 'A'], INK = '#0b4a31', GOLD = [255, 220, 140];
@@ -12,17 +12,15 @@ const lean = (j) => (j - 2) * STEP, place = (j, r = REACH) => [HUB[0] + Math.sin
 const spade = (x, px, py, h, fill, up = true) => { const p = new Path2D(SUIT[2]); x.save(); x.translate(px, py); if (!up) x.rotate(Math.PI); x.scale(h / 100, h / 100); x.translate(-50, -50); x.fillStyle = fill; x.fill(p); x.restore(); };
 
 function face(x, j, P) {
-  rr(x, -W / 2, -H / 2, W, H, ROUND); const g = x.createLinearGradient(-W / 2, -H / 2, W / 2, H / 2); g.addColorStop(0, '#fffaec'); g.addColorStop(1, '#efe3c6'); x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(90,66,24,.8)'; x.lineWidth = 0.9; x.stroke();
-  for (const up of j > 0 && j < 4 ? [1] : [1, -1]) { x.save(); x.scale(up, up); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = `400 ${j ? 18 : 16}px ${FACE}`; x.fillText(NAME[j], -W / 2 + 10, -H / 2 + 17.5, 16.5); spade(x, -W / 2 + 10, -H / 2 + 26.5, 10.5, INK); x.restore(); }
-  if (j === 0) { for (const [a, b] of [[-1, -1.5], [1, -1.5], [-1, -0.5], [1, -0.5], [-1, 0.5], [1, 0.5], [-1, 1.5], [1, 1.5], [0, -1], [0, 1]]) spade(x, a * 11, b * 23.5, 14, INK, b < 0); return; }
-  if (j === 4) {
-    if (P.ace) { const h = 70, w = (h * P.ace.naturalWidth) / P.ace.naturalHeight; x.drawImage(P.ace, -w / 2, -h / 2, w, h); return; }
-    x.save(); x.shadowColor = 'rgba(201,154,75,.9)'; x.shadowBlur = 5; spade(x, 0, -1, 58, INK); x.restore(); x.save(); x.translate(0, 3); x.scale(23, 23); x.fillStyle = '#f0cf86'; drawMark(x); x.restore(); return;
+  const im = [null, P.jack, P.queen, P.king][j], sign = (up) => { x.save(); x.scale(up, up); x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = `400 ${j ? 18 : 16}px ${FACE}`; x.fillText(NAME[j], -W / 2 + 10, -H / 2 + 17.5, 16.5); spade(x, -W / 2 + 10, -H / 2 + 26.5, 10.5, INK); x.restore(); };
+  rr(x, -W / 2, -H / 2, W, H, ROUND); const g = x.createLinearGradient(-W / 2, -H / 2, W / 2, H / 2); g.addColorStop(0, '#fffaec'); g.addColorStop(1, '#efe3c6'); x.fillStyle = g; x.fill();
+  if (im) {     // a court card: the painted one, its frame stepping round the sign in two of its corners
+    x.save(); rr(x, -W / 2, -H / 2, W, H, ROUND); x.clip(); x.drawImage(im, -W / 2 - 0.4, -H / 2 - 0.4, W + 0.8, H + 0.8); for (const up of [1, -1]) { x.save(); x.scale(up, up); x.fillStyle = '#fbf3e0'; x.fillRect(-W / 2, -H / 2, 20, 35); x.strokeStyle = '#c29a55'; x.lineWidth = 0.8; x.beginPath(); x.moveTo(-W / 2 + 20, -H / 2 + 4.4); x.lineTo(-W / 2 + 20, -H / 2 + 35); x.lineTo(-W / 2 + 4.4, -H / 2 + 35); x.stroke(); x.restore(); } x.restore();
   }
-  const im = [P.jack, P.queen, P.king][j - 1], w = 49, h = 84;
-  x.save(); x.translate(6.5, 0); x.save(); rr(x, -w / 2, -h / 2, w, h, 2.5); x.clip(); if (im) { const k = Math.max(w / im.naturalWidth, h / im.naturalHeight); x.drawImage(im, (-im.naturalWidth * k) / 2, -h / 2, im.naturalWidth * k, im.naturalHeight * k); }
-  else { x.fillStyle = '#0e4a33'; x.fillRect(-w / 2, -h / 2, w, h); x.strokeStyle = 'rgba(240,207,134,.5)'; x.lineWidth = 0.7; for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2; x.beginPath(); x.moveTo(Math.cos(a) * 19, Math.sin(a) * 19); x.lineTo(Math.cos(a) * 70, Math.sin(a) * 70); x.stroke(); } circle(x, 19); x.fillStyle = '#0a2c1f'; x.fill(); x.strokeStyle = '#f0cf86'; x.lineWidth = 1.6; x.stroke(); x.fillStyle = '#f6dc9a'; x.font = `400 29px ${FACE}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(NAME[j], 0, 1.5); }
-  x.restore(); rr(x, -w / 2, -h / 2, w, h, 2.5); x.strokeStyle = '#b98a3c'; x.lineWidth = 1.1; x.stroke(); x.restore();
+  rr(x, -W / 2, -H / 2, W, H, ROUND); x.strokeStyle = 'rgba(90,66,24,.8)'; x.lineWidth = 0.9; x.stroke(); sign(1); sign(-1);
+  if (j === 0) for (const [a, b] of [[-1, -1.5], [1, -1.5], [-1, -0.5], [1, -0.5], [-1, 0.5], [1, 0.5], [-1, 1.5], [1, 1.5], [0, -1], [0, 1]]) spade(x, a * 11, b * 23.5, 14, INK, b < 0);
+  else if (j === 4) { if (P.ace) { const h = 72, w = (h * P.ace.naturalWidth) / P.ace.naturalHeight; x.drawImage(P.ace, -w / 2, -h / 2, w, h); } else spade(x, 0, -1, 58, INK); }
+  else if (!im) { x.fillStyle = INK; x.font = `400 40px ${FACE}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(NAME[j], 0, 2); }
 }
 
 const chipAt = (x, im, px, py, d, turn, flat = 0.42, alpha = 1) => { if (!im) return; x.save(); x.globalAlpha *= alpha; x.translate(px, py); x.fillStyle = 'rgba(0,0,0,.42)'; x.beginPath(); x.ellipse(d * 0.05, d * 0.10, d * 0.52, d * 0.52 * flat, 0, 0, 7); x.fill(); x.fillStyle = '#083523'; x.beginPath(); x.ellipse(0, d * 0.055, d * 0.5, d * 0.5 * flat, 0, 0, 7); x.fill(); x.scale(1, flat); x.rotate(turn); x.drawImage(im, -d / 2, -d / 2, d, d); x.restore(); };
@@ -35,21 +33,12 @@ const flush = {
     const faces = NAME.map((n, j) => T.layer(-W / 2 - 8, -H / 2 - 6, W / 2 + 8, H / 2 + 12, (x) => { const c = T.layer(-W / 2 - 1, -H / 2 - 1, W / 2 + 1, H / 2 + 1, (y) => face(y, j, P)); x.shadowColor = 'rgba(0,0,0,.62)'; x.shadowBlur = 6 * T.R; x.shadowOffsetY = 2.6 * T.R; put(x, c); }));
     // the cloth: two gold lines, a place for every card, the pot, the shoe
     const cloth = T.layer(v.x0, v.y0, v.x1, v.y1, (x) => {
-      for (const [r, w, a] of [[REACH - H / 2 - 33, 1.5, 0.62], [REACH - H / 2 - 36.5, 0.6, 0.45]]) { x.beginPath(); x.arc(HUB[0], HUB[1], r, -Math.PI / 2 - 0.47, -Math.PI / 2 + 0.47); x.strokeStyle = `rgba(240,207,134,${a})`; x.lineWidth = w; x.stroke(); }
+      for (const [r, w, a] of [[REACH - H / 2 - 38, 1.5, 0.62], [REACH - H / 2 - 41.5, 0.6, 0.45]]) { x.beginPath(); x.arc(HUB[0], HUB[1], r, -Math.PI / 2 - 0.47, -Math.PI / 2 + 0.47); x.strokeStyle = `rgba(240,207,134,${a})`; x.lineWidth = w; x.stroke(); }
       for (let j = 0; j < LOCK_COUNT; j++) { const [px, py] = place(j); x.save(); x.translate(px, py); x.rotate(lean(j)); rr(x, -W / 2 + 3, -H / 2 + 3, W - 6, H - 6, 5); x.strokeStyle = 'rgba(240,207,134,.28)'; x.lineWidth = 1; x.stroke(); x.restore(); }
       x.fillStyle = 'rgba(0,0,0,.34)'; x.beginPath(); x.ellipse(POT[0], POT[1] + 26, 86, 24, 0, 0, 7); x.fill();
     });
-    const pot = T.layer(-90, -62, 90, 44, (x) => {
-      if (P.heap) { const w = 158, h = (w * P.heap.naturalHeight) / P.heap.naturalWidth; x.drawImage(P.heap, -w / 2, 38 - h, w, h); return; }
-      const st = (a, b, k, n) => { if (!P.chips) return; const w = 42 * k, h = 50 * k, q = n; x.save(); x.beginPath(); x.rect(a - w, b - h * q, w * 2, h * q + 2); x.clip(); x.restore(); x.drawImage(P.chips, a - w / 2, b - h, w, h); };
-      st(-46, 18, 0.92, 1); st(48, 19, 0.88, 1); st(-14, 12, 1.12, 1); st(24, 13, 1.0, 1); st(-30, 30, 0.86, 1); st(6, 33, 0.94, 1); st(40, 33, 0.72, 1);
-      for (const [a, b, d, r] of [[-62, 34, 26, 0.3], [-10, 38, 25, 1.2], [66, 33, 24, 2.1], [30, 40, 25, 0.9]]) chipAt(x, P.chip, a, b, d, r);
-    });
-    const shoe = T.layer(-44, -40, 44, 40, (x) => {
-      x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 6 * T.R; x.shadowOffsetY = 3 * T.R; if (P.shoe) { const h = 66, w = (h * P.shoe.naturalWidth) / P.shoe.naturalHeight, k = Math.min(1, 80 / w); x.drawImage(P.shoe, (-w * k) / 2, 30 - h * k, w * k, h * k); return; }
-      x.beginPath(); x.moveTo(-30, 28); x.lineTo(-22, -20); x.lineTo(30, -28); x.lineTo(33, 28); x.closePath(); const g = x.createLinearGradient(-30, -28, 30, 28); g.addColorStop(0, '#2c2f2c'); g.addColorStop(0.5, '#0c0e0d'); g.addColorStop(1, '#1b1e1c'); x.fillStyle = g; x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = '#d9a94e'; x.lineWidth = 1.6; x.stroke();
-      x.save(); x.beginPath(); x.moveTo(-20, 22); x.lineTo(-15, -13); x.lineTo(16, -18); x.lineTo(18, 22); x.closePath(); x.clip(); if (P.back) x.drawImage(P.back, -22, -22, 42, 58); x.restore(); x.beginPath(); x.moveTo(-20, 22); x.lineTo(-15, -13); x.lineTo(16, -18); x.lineTo(18, 22); x.closePath(); x.stroke();
-    });
+    const pot = T.layer(-90, -78, 90, 44, (x) => { if (!P.heap) return; const w = 136, h = (w * P.heap.naturalHeight) / P.heap.naturalWidth; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 6 * T.R; x.shadowOffsetY = 3 * T.R; x.drawImage(P.heap, -w / 2, 38 - h, w, h); });
+    const shoe = T.layer(-52, -44, 52, 40, (x) => { if (!P.shoe) return; const w = 86, h = (w * P.shoe.naturalHeight) / P.shoe.naturalWidth; x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 6 * T.R; x.shadowOffsetY = 3 * T.R; x.drawImage(P.shoe, -w / 2, 32 - h, w, h); });
     const stack = P.chips ? T.layer(-17, -40, 17, 4, (x) => { x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.ellipse(1, 0, 16, 4, 0, 0, 7); x.fill(); x.drawImage(P.chips, -15.5, -37, 31, 37); }) : null;
     return { back, faces, cloth, pot, shoe, stack, chip: P.chip || null };
   },
@@ -81,5 +70,4 @@ const flush = {
 };
 const put2 = (x, L, px, py) => x.drawImage(L.c, L.x0 + px, L.y0 + py, L.w, L.h);
 export const createFlush = stepScene(flush);
-export const flushPictures = { back: '/roll/card.webp?v=2349badf', chip: '/roll/chip.webp?v=99f2199b', chips: '/roll/chips.webp?v=3f193fea' };
-void rgba;
+export const flushPictures = { back: '/roll/card.webp?v=2349badf', chip: '/roll/chip.webp?v=99f2199b', chips: '/roll/chips.webp?v=3f193fea', jack: '/roll/jack.webp?v=a643039e', queen: '/roll/queen.webp?v=b0c8faa1', king: '/roll/king.webp?v=be6d48bb', ace: '/roll/ace.webp?v=45d4eece', shoe: '/roll/shoe.webp?v=a69d3d71', heap: '/roll/heap.webp?v=9f0bca4c' };
