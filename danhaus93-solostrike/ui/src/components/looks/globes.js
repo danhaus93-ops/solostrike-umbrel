@@ -14,7 +14,7 @@
 import { calm } from '../steam/calm.js';
 import { glow } from '../steam/spark.js';
 import { NOTE as SIZE, noteFace, useGlyph } from './stack.js';
-import { createPlane, createQuetzal, flight } from './flyers.js';
+import { createBalloon, createPlane, createQuetzal, flight } from './flyers.js';
 
 const TAU = Math.PI * 2;
 export const WORLD = '/looks/world.webp';
@@ -152,6 +152,20 @@ const smooth = (t) => { const q = Math.max(0, Math.min(1, t)); return q * q * (3
 // a slow round in front of the globe, always in sight: over to one side and back, nearer and farther
 const cruise = (t, lap, start) => { const a = calm() ? start : (t * TAU) / lap + start, vx = -Math.sin(a), vz = Math.cos(a); return { x: Math.cos(a) * 0.62, z: Math.sin(a) * 0.36, vx, vz, bob: calm() ? 0 : Math.sin(t * 0.83) }; };
 
+// ── what flies in the round ──────────────────────────────────────────────────────────
+const DEG = Math.PI / 180, once = (make) => { let f, tried = false; return () => { if (!tried) { tried = true; try { f = make(); } catch (e) { f = null; } } return f; }; }, plane = once(createPlane), quetzal = once(createQuetzal), balloon = once(createBalloon);
+// where it is on its round, which way that points, and how hard it turns there (always to its right): 1 at the ends, 0.58 in front
+const rounds = (t, lap, start) => { const S = cruise(t, lap, start), vx = S.vx * 0.62, vz = S.vz * 0.36, turn = 0.36 / Math.hypot(vx, vz); return { ...S, heading: Math.atan2(-vz, vx), turn, bank: turn ** 2.2 }; };
+// the flyer f at x, y, one of its units k wide, with a dark edge so that it stands off the globe; without the graphics for it, its flat picture, long units wide
+function fly(c, P, x, y, k, seen, f, draw, flat, long, S, edge = 'rgba(1,10,6,.9)') {
+  const d = c.getTransform ? Math.abs(c.getTransform().a) || 1 : 1; let cv = null;
+  if (f) { const u = Math.max(24, Math.round(P.r * 0.52 * d)), w = Math.round(f.size[0] * u), h = Math.round(f.size[1] * u); try { cv = draw(f, w, h, u, calm()); } catch (e) { cv = null; } }
+  c.save(); c.globalAlpha = seen; c.translate(x, y); c.imageSmoothingQuality = 'high'; c.shadowColor = edge; c.shadowBlur = Math.max(2, P.r * 0.022) * d;
+  if (cv) c.drawImage(cv, -f.size[0] * k / 2, -f.size[1] * k / 2, f.size[0] * k, f.size[1] * k);
+  else { const im = pic(flat); if (im) { const side = Math.max(-1, Math.min(1, S.vx * 2.6)), w = k * long, h = (w * im.naturalHeight) / im.naturalWidth; c.scale(side > 0 ? -Math.max(0.2, side) : Math.max(0.2, -side), 1); c.drawImage(im, -w / 2, -h / 2, w, h); } }
+  c.restore();
+}
+
 // ── Greenback ────────────────────────────────────────────────────────────────────────
 const INK = '18,58,43', RED = '165,52,31', PAPER = '#eef4e5';
 const NOTE = {
@@ -176,11 +190,10 @@ const NOTE = {
     const flip = Math.cos(s * 8 + seed), k = 0.4 + 0.6 * Math.abs(flip); c.save(); c.translate(x, y); c.rotate(Math.sin(s * 6 + seed) * 0.4); c.transform(1, 0, 0.16 * flip, k, 0, 0);
     c.imageSmoothingQuality = 'high'; c.fillStyle = `rgba(${INK},.28)`; c.fillRect(-w / 2 + 1.5, -h / 2 + 2.5, w, h); c.drawImage(im, -w / 2, -h / 2, w, h); c.strokeStyle = `rgb(${INK})`; c.lineWidth = 1; c.strokeRect(-w / 2, -h / 2, w, h); c.restore();
   },
-  // a balloon drifting past
+  // a balloon drifting past, turning as it goes (flyers.js)
   ship(c, P, t, seen = 1) {
-    const im = pic('/note/balloon.webp?v=fd96a6a5'); if (!im || seen <= 0) return;
-    const S = cruise(t, 74, 0.9), z = 2.4 / (2.4 - S.z), h = P.r * 0.62 * z, w = (h * im.naturalWidth) / im.naturalHeight, x = P.cx + S.x * P.r, y = P.cy + (0.06 + 0.2 * S.z + S.bob * 0.02) * P.r;
-    c.save(); c.globalAlpha = seen; c.translate(x, y); c.rotate(calm() ? 0 : Math.sin(t * 0.61) * 0.035); c.drawImage(im, -w / 2, -h / 2, w, h); c.restore();
+    if (seen <= 0) return; const S = cruise(t, 74, 0.9), k = P.r * 0.31 * (2.4 / (2.4 - S.z)), x = P.cx + S.x * P.r, y = P.cy + (0.06 + 0.2 * S.z + S.bob * 0.02) * P.r, still = calm();
+    fly(c, P, x, y, k, seen, balloon(), (f, w, h, u) => f.draw(w, h, u, { heading: still ? 0 : t * 0.16, bank: still ? 0 : Math.sin(t * 0.61) * 0.035, eye: 7 * DEG }, t, Math.max(1, u / 86)), '/note/balloon.webp?v=fd96a6a5', 1.22, { vx: -1 }, 'rgba(238,244,229,.95)');
   },
 };
 
@@ -227,20 +240,6 @@ const VAULT = {
     side(i, 1); if (n > i) side(i + 1, n - i); c.restore();
   },
 };
-
-// ── what flies in the round ──────────────────────────────────────────────────────────
-const DEG = Math.PI / 180, once = (make) => { let f, tried = false; return () => { if (!tried) { tried = true; try { f = make(); } catch (e) { f = null; } } return f; }; }, plane = once(createPlane), quetzal = once(createQuetzal);
-// where it is on its round, which way that points, and how hard it turns there (always to its right): 1 at the ends, 0.58 in front
-const rounds = (t, lap, start) => { const S = cruise(t, lap, start), vx = S.vx * 0.62, vz = S.vz * 0.36, turn = 0.36 / Math.hypot(vx, vz); return { ...S, heading: Math.atan2(-vz, vx), turn, bank: turn ** 2.2 }; };
-// the flyer f at x, y, one of its units k wide, with a dark edge so that it stands off the globe; without the graphics for it, its flat picture, long units wide
-function fly(c, P, x, y, k, seen, f, draw, flat, long, S) {
-  const d = c.getTransform ? Math.abs(c.getTransform().a) || 1 : 1; let cv = null;
-  if (f) { const u = Math.max(24, Math.round(P.r * 0.52 * d)), w = Math.round(f.size[0] * u), h = Math.round(f.size[1] * u); try { cv = draw(f, w, h, u, calm()); } catch (e) { cv = null; } }
-  c.save(); c.globalAlpha = seen; c.translate(x, y); c.imageSmoothingQuality = 'high'; c.shadowColor = 'rgba(1,10,6,.9)'; c.shadowBlur = Math.max(2, P.r * 0.022) * d;
-  if (cv) c.drawImage(cv, -f.size[0] * k / 2, -f.size[1] * k / 2, f.size[0] * k, f.size[1] * k);
-  else { const im = pic(flat); if (im) { const side = Math.max(-1, Math.min(1, S.vx * 2.6)), w = k * long, h = (w * im.naturalHeight) / im.naturalWidth; c.scale(side > 0 ? -Math.max(0.2, side) : Math.max(0.2, -side), 1); c.drawImage(im, -w / 2, -h / 2, w, h); } }
-  c.restore();
-}
 
 // ── High Roller ──────────────────────────────────────────────────────────────────────
 // a shadow on the sphere, w by h, under what flies in front of it

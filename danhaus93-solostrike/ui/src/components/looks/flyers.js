@@ -1,6 +1,7 @@
-// What cruises in front of two of the globes, in the round (globes.js): High Roller's mail
-// plane, and Jade Temple's quetzal with wings of real joints and feathers. Both are models,
-// drawn anew for every picture from wherever they are seen, on a small canvas of their own.
+// What cruises in front of three of the globes, in the round (globes.js): High Roller's mail
+// plane, Jade Temple's quetzal with wings of real joints and feathers, and Greenback's balloon,
+// all in an engraver's lines. They are models, drawn anew for every picture from wherever they
+// are seen, on a small canvas of their own.
 //
 // Everything in them stands in the flyer's own frame: x ahead, y up, z to its right.
 import { Shape, mat, turnX } from './forge.js';
@@ -26,7 +27,7 @@ void main() {
   gl_Position = vec4(e.x * uFit.x, e.y * uFit.y, -e.z * 0.25, 1.0 - e.z * uFit.z);
 }`;
 const TOP = `
-precision highp float; varying vec3 vN, vW; varying vec2 vT; varying vec4 vC, vM; uniform sampler2D uTex; uniform float uKind;
+precision highp float; varying vec3 vN, vW; varying vec2 vT; varying vec4 vC, vM; uniform sampler2D uTex; uniform float uKind; uniform vec2 uFine;
 const vec3 L = vec3(-0.458, 0.657, 0.598);
 vec3 done(vec3 c) { float top = max(c.r, max(c.g, c.b)); return sqrt(c * (1.0 - exp(-1.35 * top)) / max(top, 0.001) * 1.12); }`;
 // enamel, brass and glass. uKind 1: a painted skin; 2: the airscrew's disc
@@ -65,21 +66,46 @@ void main() {
   gl_FragColor = vec4(done(c), 1.0);
 }`;
 
+// Greenback's: nothing but ink on paper. Its tones are lines, as on the globe under it (globes.js); vM.a says of what a piece is:
+// 0 the envelope, .2 wicker, .4 plain ink, .6 paper with an edge. vT.x round it, vT.y from its top down
+const INKED = `#extension GL_OES_standard_derivatives : enable
+${TOP}
+const vec3 INK = vec3(0.071, 0.227, 0.169), PAPER = vec3(0.933, 0.957, 0.898);
+float lines(float v, float tone) { float w = max(fwidth(v), 1e-4), d = abs(fract(v) - 0.5) * 2.0; return mix(1.0 - smoothstep(tone - w * 1.3, tone + w * 1.3, 1.0 - d), tone, smoothstep(0.45, 0.85, w)); }
+float at(float d, float px) { float w = max(fwidth(d), 1e-5); return 1.0 - smoothstep(px * 0.5 - 0.6, px * 0.5 + 0.6, abs(d) / w); }
+void main() {
+  vec3 N = normalize(vN); bool inside = N.z < 0.0; if (inside) N = -N; float kind = vM.a, px = uFine.x, many = uFine.y, dark = 1.0 - clamp(dot(N, vec3(-0.470, 0.336, 0.816)) * 1.05, 0.0, 1.0), k = 0.0, edge = smoothstep(0.34, 0.12, N.z);
+  if (kind > 0.5) k = max(lines(vT.y * 5.0, 0.12 + 0.6 * dark), edge); else if (kind > 0.3) k = 1.0;
+  else if (kind > 0.1) { float r = floor(vT.y * 9.0), q = fract(vT.x * 22.0 + 0.5 * mod(r, 2.0)); k = max(lines(vT.y * 9.0, 0.14 + 0.5 * dark), step(0.5, q) * lines(vT.x * 88.0, 0.22 + 0.5 * dark)); if (inside) k = 0.88; k = max(k, edge); }
+  else {
+    float g = vT.x * 16.0, a = fract(g), odd = mod(floor(g), 2.0), v = vT.y, low = smoothstep(0.470, 0.474, v), t = clamp(0.02 + 0.66 * pow(dark, 1.5) + (0.13 + 0.13 * dark) * odd, 0.03, 0.88), rope = abs(a - 0.5) * 2.0;
+    k = t < 0.09 ? 0.0 : lines(v * many, t); if (t > 0.50) k = max(k, lines(g * floor(many / 8.0), (t - 0.50) * 1.5));                       // across, and up and down where it is darkest
+    k = max(k, at(abs(a - 0.5) - 0.5, px * 1.5));                                                                         // its gores
+    if (odd < 0.5 && v < 0.40) { float s = v * 8.0; k = max(k, max(at(fract(a + s) - 0.5, px), at(fract(a - s) - 0.5, px))); }                                             // a net over the light ones
+    // the belt round its middle, and the cloth hung from it
+    if (v > 0.415 && v < 0.472) { float q = (v - 0.415) / 0.057; k = dark > 0.45 ? lines(v * many * 2.0, (dark - 0.45) * 0.9) : 0.0; k = max(k, max(at(q - 0.22, px), at(q - 0.78, px))); vec2 b = vec2(fract(g * 2.0) - 0.5, (q - 0.5) * 1.5); k = max(k, 1.0 - smoothstep(0.17, 0.25, length(b))); }
+    float hang = 0.500 + 0.036 * (1.0 - rope * rope); if (v >= 0.472 && v < hang) k = lines((v - 0.472) / (hang - 0.472) * 3.0, 0.16 + 0.40 * dark);
+    k = max(k, max(at(v - 0.415, px * 1.6), at(v - 0.472, px * 1.6))); if (v > 0.472) k = max(k, at(v - hang, px * 1.6)); if (v > 0.47 && v < 0.545 && rope > 0.93) k = 1.0;
+    if (inside) k = 0.95; k = max(k, edge);
+  }
+  gl_FragColor = vec4(mix(PAPER, INK, clamp(k, 0.0, 1.0)), 1.0);
+}`;
+
 function createPainter(frag, eyes = 0.10) {
   const canvas = document.createElement('canvas'), want = { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' }, gl = canvas.getContext('webgl', want); if (!gl) return null;
   const many = gl.getExtension('ANGLE_instanced_arrays'); gl.getExtension('OES_standard_derivatives'); if (!many) return null;
   const NAMES = ['aP', 'aN', 'aT', 'aC', 'aM', 'iX', 'iY', 'iZ', 'iK'], p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]]) { const k = gl.createShader(t); gl.shaderSource(k, s); gl.compileShader(k); if (!gl.getShaderParameter(k, gl.COMPILE_STATUS)) return null; gl.attachShader(p, k); } NAMES.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
-  const U = {}; for (const n of ['uPose', 'uFit', 'uTex', 'uKind']) U[n] = gl.getUniformLocation(p, n); const cells = gl.createBuffer(); let list = new Float32Array(16 * 256);
+  const U = {}; for (const n of ['uPose', 'uFit', 'uTex', 'uKind', 'uFine']) U[n] = gl.getUniformLocation(p, n); const cells = gl.createBuffer(); let list = new Float32Array(16 * 256);
   return {
     canvas, shape: (s) => s.build(gl), lost: () => gl.isContextLost(), destroy() { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); },
     painting(cv) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; },
     // a new picture, w by h pixels, in which one unit is `unit` of them. pose: which way it flies { heading, pitch, bank } and where its middle is
-    begin(w, h, unit, { heading = 0, pitch = 0, bank = 0, lift = 0, middle = [0, 0, 0], eye = 11 * RAD }) {
+    begin(w, h, unit, { heading = 0, pitch = 0, bank = 0, lift = 0, middle = [0, 0, 0], eye = 11 * RAD, fine = 1 }) {
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       // it rolls about its length, noses up, turns; then it is looked at from a little above
       const cb = Math.cos(bank), sb = Math.sin(bank), cp = Math.cos(pitch), sp = Math.sin(pitch), ch = Math.cos(heading), sh = Math.sin(heading), ce = Math.cos(eye), se = Math.sin(eye);
       const col = ([x, y, z], o) => { let a = x, b = y * cb - z * sb, c = y * sb + z * cb; [a, b] = [a * cp - b * sp, a * sp + b * cp]; [a, c] = [a * ch + c * sh, c * ch - a * sh]; b += o ? lift : 0; return [a, b * ce - c * se, b * se + c * ce, o ? 1 : 0]; };
-      gl.useProgram(p); gl.uniformMatrix4fv(U.uPose, false, [...col([1, 0, 0]), ...col([0, 1, 0]), ...col([0, 0, 1]), ...col(middle.map((v) => -v), true)]); gl.uniform3f(U.uFit, (2 * unit) / w, (2 * unit) / h, eyes); gl.uniform1i(U.uTex, 0);
+      gl.useProgram(p); gl.uniformMatrix4fv(U.uPose, false, [...col([1, 0, 0]), ...col([0, 1, 0]), ...col([0, 0, 1]), ...col(middle.map((v) => -v), true)]); gl.uniform3f(U.uFit, (2 * unit) / w, (2 * unit) / h, eyes); gl.uniform1i(U.uTex, 0); if (U.uFine) gl.uniform2f(U.uFine, fine, Math.round(clamp(unit * 0.35, 26, 96)));
     },
     // a shape, once for each 16 numbers of v (three rows of a matrix, and what a feather does)
     draw(s, v, n = v.length / 16, { kind = 0, painting = null, over = false } = {}) {
@@ -252,7 +278,22 @@ function feathers(w, side, into, t) {
   return { S, E, W, T };
 }
 
-// ── both, ready to be asked for a picture ────────────────────────────────────────────
+// ── the balloon ──────────────────────────────────────────────────────────────────────
+function buildBalloon(F) {
+  const S = new Shape(), of = (k) => ({ r: null, c: [0, 0, 0], m: [0, 0, 0, k * 255] }), bag = of(0), wicker = of(0.2), ink = of(0.4), paper = of(0.6);
+  const round = (R, m, n = 72) => skin(S, R.map(([r, y]) => Array.from({ length: n + 1 }, (_, j) => { const a = (j / n) * TAU; return [r * Math.cos(a), y, r * Math.sin(a)]; })), (u, v) => ({ of: m, u: v, v: u }), { closed: true, flip: -1 });
+  // the envelope, from its crown to its mouth
+  round(ribs([[0.004, 0.990], [0.150, 0.975], [0.330, 0.905], [0.480, 0.780], [0.570, 0.610], [0.594, 0.430], [0.560, 0.240], [0.470, 0.050], [0.340, -0.140], [0.215, -0.300], [0.130, -0.420], [0.104, -0.480]], 5), bag);
+  round([[0.108, -0.478], [0.112, -0.520], [0.108, -0.560]], paper, 36); round([[0.030, -0.560], [0.034, -0.640], [0.014, -0.650]], ink, 14);
+  for (let i = 0; i < 16; i++) { const a = ((i + 0.5) / 16) * TAU, c = Math.cos(a), s = Math.sin(a); rodTo(S, [0.560 * c, 0.250, 0.560 * s], [0.150 * c, -0.700, 0.150 * s], 0.0042, ink, 1, 5); if (i % 2) rodTo(S, [0.150 * c, -0.700, 0.150 * s], [0.172 * c, -0.865, 0.172 * s], 0.0050, ink, 1, 5); }
+  round([[0.143, -0.690], [0.162, -0.700], [0.143, -0.712]], ink, 36);
+  // the basket, open above, with its rim and its bags of sand
+  round([[0.168, -0.865], [0.166, -1.040], [0.150, -1.062], [0.004, -1.064]], wicker, 40); round([[0.164, -0.850], [0.184, -0.862], [0.176, -0.882]], ink, 40);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; ball(S, [0.192 * Math.cos(a), -0.935, 0.192 * Math.sin(a)], [0.024, 0.042, 0.024], paper, 7); rodTo(S, [0.186 * Math.cos(a), -0.865, 0.186 * Math.sin(a)], [0.192 * Math.cos(a), -0.900, 0.192 * Math.sin(a)], 0.004, ink, 1, 5); }
+  return { all: F.shape(S) };
+}
+
+// ── ready to be asked for a picture ────────────────────────────────────────────
 // w, h: the picture in pixels; unit: pixels to one of the flyer's units; t in seconds; still: nothing in it moves
 export function createPlane() {
   let F = createPainter(METAL), K = F && buildPlane(F); if (!F) return null;
@@ -281,6 +322,17 @@ export function createQuetzal() {
       for (const [i, s] of [[2, 1.6], [3, -1.6]]) T('train', -0.32, 0.070, s * 0.024, s * 0.075 + sway * 0.08, 0.05, 0.66, 0.075, [0.10, 0.030, t * 5.4 + i, s * 0.03 + sway * 0.12]);
       F.begin(w, h, unit, { middle: [-0.22, 0, 0], ...pose }); F.draw(K.trunk, STILL); for (const k of ['arm', 'hand', 'lining', 'cover', 'tail', 'train']) F.draw(K[k], L[k], L[k].length / 16, { kind: 1 });
       return F.canvas;
+    },
+    destroy: () => F.destroy && F.destroy(),
+  };
+}
+export function createBalloon() {
+  let F = createPainter(INKED, 0.06), K = F && buildBalloon(F); if (!F) return null;
+  return {
+    size: [1.5, 2.3],
+    draw(w, h, unit, pose, t, fine) {
+      if (F.lost()) { F.destroy(); F = createPainter(INKED, 0.06); if (!F) { F = { lost: () => false, gone: true }; } else K = buildBalloon(F); } if (F.gone) return null;
+      F.begin(w, h, unit, { ...pose, fine }); F.draw(K.all, STILL); return F.canvas;
     },
     destroy: () => F.destroy && F.destroy(),
   };
