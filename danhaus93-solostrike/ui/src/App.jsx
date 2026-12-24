@@ -4079,6 +4079,7 @@ function NonceField({ hashrate, huntAnim, performanceMode }) {
       if (perfModeRef.current) {
         const key = `${a} ${Math.round(W)}x${Math.round(H)}`;
         if (still.key !== key) { still.key = key; still.more = STILL_AGAIN; }
+        const min = a === 'lightning' && ownStrike ? Math.floor(Date.now() / 60000) : 0; if (still.min !== min) { still.min = min; still.more = Math.max(still.more, 1); }      // Steampunk's clock tower is right by the minute
         if (still.more > 0) { drawStill(a, W, H); still.more--; }
         later();
         return;

@@ -7,7 +7,7 @@
 //   The Vault     a bank's tower and its city at night; what is struck lights up, from the roof down
 //   High Roller   golden lightning on a palace of light bulbs and the street beside it
 //   Jade Temple   a storm over the temple; carved seals light up, and the door between them
-//   Steampunk     a row of Tesla coils under the clouds, passing it on from one to the next
+//   Steampunk     a town of gaslight and iron with a clock tower, whose hands race when it is struck
 //
 // How often it strikes goes by the pool's hashrate, as it did before: about once a second with a
 // few miners, three times with a rack of them. One in twenty is a golden one.
@@ -34,7 +34,7 @@ const cloudy = (g, h, tint, a = 1) => { const im = g.pics.sky; if (!im) return n
 // a picture w by h (or a part of it), at the size it is shown in
 const fitted = (g, im, w, h, from = null) => { const key = `${im.src || ''}|${w.toFixed(1)}|${from ? from.join() : ''}`; if (!g.kept.has(key)) { const cv = canvasOf(w * g.D, h * g.D), c = cv.getContext('2d'), [sx, sy, sw, sh] = from || [0, 0, im.naturalWidth || im.width, im.naturalHeight || im.height]; c.imageSmoothingQuality = 'high'; c.drawImage(im, sx, sy, sw, sh, 0, 0, cv.width, cv.height); g.kept.set(key, cv); } return g.kept.get(key); };
 
-// ── a storm over a place: Greenback, The Vault, High Roller ──────────────────────────
+// ── a storm over a place: Greenback, The Vault, High Roller, Steampunk ───────────────
 // Gavin, of the first ones, an anvil, sparks over deposit boxes and gold on a roulette table: "Im still not quite
 // happy with the lightening strike [...] I do like the Jade lightening strike though." So these are what Jade Temple's
 // is, a storm over a place: something tall in the middle, a street of lower things to both sides, as far as the card
@@ -46,8 +46,8 @@ const ball = (c, x, y, r, tones = ['#fff6d8', '#e3b75f', '#8a5f20', '#2a1906']) 
 const city = (o) => ({
   files: o.ink ? o.files : { sky: '/steam/storm-valley.webp?v=f45431cc', ...o.files }, lasts: o.lasts, again: 0.9, inOrder: true, lit: !o.ink,
   places(W, H) {
-    const G = H - 2, h = Math.min(H * 0.88, (W * o.wide) / o.tower[0]), w = h * o.tower[0], hs = Math.min(H * o.low, h * o.low * 1.12), ws = hs * o.street, half = w * o.hide, out = [];
-    for (let i = 0; i * ws < W / 2 + 8; i++) for (const x of [W / 2 + half + i * ws, W / 2 - half - (i + 1) * ws]) for (const [a, b, tx, ty, row = 1] of o.houses) { const at = x + tx * ws; if (at > 7 && at < W - 7) out.push({ x: at, y: G - hs + ty * hs, G, tile: x, a, b, row, w: ws, h: hs }); }
+    const G = H - (o.rail ? o.rail + 1 : 2), h = Math.min(H * (o.tall || 0.88), (W * o.wide) / o.tower[0]), w = h * o.tower[0], hs = Math.min(H * o.low, h * o.low * 1.12), ws = hs * o.street, half = w * o.hide, out = [];
+    for (let i = 0; i * ws < W / 2 + 8; i++) for (const x of [W / 2 + half + i * ws, W / 2 - half - (i + 1) * ws]) for (const [a, b, tx, ty, row = 1] of o.houses) { const at = x + tx * ws; if (at > 13 && at < W - 13) out.push({ x: at, y: G - hs + ty * hs, G, tile: x, a, b, row, w: ws, h: hs }); }
     out.sort((p, q) => p.x - q.x); out.push({ x: W / 2 + (o.tower[1] - 0.5) * w, y: G - h + o.tower[2] * h, G, tower: true, w, h, half }); return out;
   },
   base(c, g) {
@@ -58,9 +58,10 @@ const city = (o) => ({
     const im = g.pics.street, hs = Math.min(H * o.low, T.h * o.low * 1.12), ws = hs * o.street, G = T.G; if (im) { const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, S = fitted(g, im, ws, hs, [0, 0, iw, ih / (o.rows || 2)]); for (let i = 0; i * ws < W / 2 + 8; i++) for (const x of [W / 2 + T.half + i * ws, W / 2 - T.half - (i + 1) * ws]) c.drawImage(S, x, G - hs, ws + 0.5, hs); }
     if (o.ink) return; const it = g.pics.tower; if (it) { c.save(); c.shadowColor = 'rgba(0,3,2,.85)'; c.shadowBlur = 14 * g.D; c.drawImage(fitted(g, it, T.w, T.h, [0, 0, (it.naturalWidth || it.width) / 2, it.naturalHeight || it.height]), W / 2 - T.w / 2, T.G - T.h, T.w, T.h); c.restore(); }
     const low = c.createLinearGradient(0, H * 0.72, 0, H); low.addColorStop(0, 'rgba(0,4,3,0)'); low.addColorStop(1, 'rgba(0,4,3,.42)'); c.fillStyle = low; c.fillRect(0, H * 0.72, W, H * 0.28);
+    if (o.rail) { c.fillStyle = brass(c, G, G + o.rail); c.globalAlpha = 0.9; c.fillRect(0, G, W, o.rail); c.globalAlpha = 1; for (let x = 9; x < W; x += 24) ball(c, x, G + o.rail / 2, 1.9); }
   },
   // out of the clouds over it; into the tall one, which reaches up to them, from the side
-  from: (T, r, g) => { const s = r() < 0.5 ? -1 : 1, far = Math.min(g.W, 620); return { x: clamp(T.x + (T.tower ? s * far * (0.20 + 0.16 * r()) : (r() - 0.5) * Math.min(g.W * 0.34, 190)), 6, g.W - 6), y: g.H * (0.01 + 0.06 * r()) }; },
+  from: (T, r, g) => { const s = r() < 0.5 ? -1 : 1, far = Math.min(g.W, 620); return { x: clamp(T.x + (T.tower ? s * far * (0.20 + 0.16 * r()) : (r() - 0.5) * Math.min(g.W * 0.34, 190)), 16, g.W - 16), y: g.H * (0.01 + 0.06 * r()) }; },
   target(c, T, g, q, big, seed, live, t) {
     const im = g.pics[T.tower ? 'tower' : 'street'], iw = im ? im.naturalWidth || im.width : 0, ih = im ? im.naturalHeight || im.height : 0, part = ih / (o.rows || 2), x0 = T.tower ? g.W / 2 - T.w / 2 : T.tile, y0 = T.G - T.h;
     if (T.tower && im) c.drawImage(fitted(g, im, T.w, T.h, [0, 0, iw / 2, ih]), x0, y0, T.w, T.h);      // in front of the street, whatever is lit there
@@ -70,10 +71,10 @@ const city = (o) => ({
       const top = back ? T.y - 6 + back : y0 - 2; c.save(); c.beginPath(); c.rect(l, top, w, Math.max(0, down - top)); c.clip(); c.globalAlpha = on * (live && s < 0.5 && !o.ink ? 0.72 + 0.28 * Math.sin(s * 90) : 1); c.drawImage(S, x0, y0, T.w, T.h); c.restore();
       if (o.flare) o.flare(c, T, g, s, big); else { c.save(); c.globalCompositeOperation = 'lighter'; const k = Math.exp(-s * 2.6), col = big ? GOLD : o.light; glow(c, T.x, T.y, g.H * (big ? 0.34 : 0.22), col.far, 0.8 * k); glow(c, T.x, T.y, g.H * 0.055, col.core, 0.9 * k); glow(c, l + w / 2, T.G - (T.G - T.y) * 0.36, (T.tower ? T.w * 0.75 : w) * 0.95, o.windows, 0.20 * on); c.restore(); }
     }
-    if (T.tower && o.over) o.over(c, T, g, x0, y0, q < 1 ? s : 99, s > 0.12 ? on : 0, live, t);
+    if (T.tower && o.over) o.over(c, T, g, x0, y0, q < 1 ? s : 99, s > 0.12 ? on : 0, live, t, seed);
   },
-  bolt(c, b, k, g) { if (o.bolt) { o.bolt(c, b, k, g); return; } const col = b.big ? GOLD : o.light; c.save(); c.globalCompositeOperation = 'lighter'; glow(c, b.a.x, b.a.y, g.H * (b.big ? 0.62 : 0.46), col.far, 0.30 * k); c.restore(); light(c, b.a, b.b, b.seed + b.beat * 31, k, (b.big ? 1.2 : 0.80) * clamp(g.H / 230, 0.7, 1.4), col, b.big ? 4 : 2, 0.30); },
-  longer: o.ink ? 0.12 : 0, chips: o.ink ? 7 : 5, more: 9, chip: o.chip,
+  bolt(c, b, k, g) { if (o.bolt) { o.bolt(c, b, k, g); return; } const col = b.big ? GOLD : o.light; c.save(); c.globalCompositeOperation = 'source-atop'; glow(c, b.a.x, b.a.y, g.H * (b.big ? 0.62 : 0.46), col.mid, 0.34 * k); c.restore(); light(c, b.a, b.b, b.seed + b.beat * 31, k, (b.big ? 1.2 : 0.80) * clamp(g.H / 230, 0.7, 1.4), col, b.big ? 4 : 2, 0.30); },
+  longer: o.ink ? 0.12 : 0, chips: o.ink ? 7 : 5, more: 9, chip: o.chip, over: o.air, prize: o.prize ? (g) => g.targets.length - 1 : null,
 });
 const bill = (c, p) => { const w = 6.4, h = w * (0.16 + 0.36 * Math.abs(Math.cos(p.turn * 3))); c.fillStyle = '#e7f1dd'; c.fillRect(-w / 2, -h / 2, w, h); c.fillStyle = '#3d9a68'; c.fillRect(-w / 2 + 0.4, -h / 2 + 0.35, w - 0.8, Math.max(0.2, h - 0.7)); c.fillStyle = '#d9f3e0'; c.beginPath(); c.ellipse(0, 0, 1, Math.min(1, h * 0.32), 0, 0, TAU); c.fill(); };
 const counter = (c, p) => { const f = 0.22 + 0.78 * Math.abs(Math.cos(p.turn * 3)); c.scale(1, f); c.fillStyle = p.shade < 0.33 ? '#b3202a' : p.shade < 0.66 ? '#0f7a4c' : '#1a1c1a'; c.beginPath(); c.arc(0, 0, 3.3, 0, TAU); c.fill(); c.strokeStyle = '#fbf4e0'; c.lineWidth = 1.1; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, 2.8, i * 1.571, i * 1.571 + 0.6); c.stroke(); } };
@@ -149,24 +150,32 @@ const jade = {
   chips: 6, more: 7, chip(c, p) { c.beginPath(); p.v.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fillStyle = p.shade < 0.5 ? '#6fe3a8' : p.shade < 0.8 ? '#1f8f60' : '#f3d690'; c.fill(); },
 };
 
-// ── Steampunk ────────────────────────────────────────────────────────────────────────
-const steam = {
-  files: { sky: '/steam/storm-valley.webp?v=f45431cc', big: IS_CASH ? '/steam/coil-cash.webp?v=25216aaf' : '/steam/coil.webp?v=e7cfcd8f', small: IS_CASH ? '/steam/coil2-cash.webp?v=07375d75' : '/steam/coil2.webp?v=90c585d7' },
-  places(W, H) { const hb = H * 0.62, hs = H * 0.49; let n = clamp(Math.round(W / (hs * 0.78)), 3, 11); if (n % 2 === 0) n--; const G = H - 10, step = W / n; return Array.from({ length: n }, (_, i) => { const mid = i === (n - 1) / 2, h = mid ? hb : hs; return { x: step * (i + 0.5), h, w: h * (mid ? 201 / 325 : 163 / 303), G, big: mid, y: G - h * (mid ? 0.955 : 0.965), i }; }); },
-  base(c, g) {
-    const cl = cloudy(g, g.H * 0.60, IS_CASH ? '#4a8a74' : '#86705a', IS_CASH ? 0.92 : 0.8); if (cl) c.drawImage(cl, 0, 0, g.W, g.H * 0.60);
-    for (const T of g.targets) { const im = g.pics[T.big ? 'big' : 'small']; c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.ellipse(T.x, T.G, T.w * 0.56, 3.4, 0, 0, TAU); c.fill(); if (im) c.drawImage(fitted(g, im, T.w, T.h), T.x - T.w / 2, T.G - T.h, T.w, T.h); }
-    const G = g.H - 10; c.fillStyle = brass(c, G, G + 9); c.globalAlpha = 0.9; c.fillRect(0, G, g.W, 9); c.globalAlpha = 1; for (let x = 9; x < g.W; x += 24) ball(c, x, G + 4.6, 1.9);
+// ── Steampunk: a town of gaslight and iron ───────────────────────────────────────────
+// It was a row of Tesla coils. Gavin: "It looks cool however seems redundant with the pulse mesh?" There a coil
+// stands for a pool; here his town stands in the storm (his painting: tools/city_art.py). Its clock tells the time
+// where you are. A golden bolt always goes into the tower, and whenever it is struck, the hands race, the wheels
+// under them turn faster, and both settle again on the right time.
+const FACE = [0.4961, 0.3771], WHEELS = [[0.4961, 0.5450, 0.0300, 1], [0.4297, 0.5964, 0.0240, -1.25], [0.5854, 0.6271, 0.0166, 1.8]], STACKS = [[0.0484, 0.4051], [0.1414, 0.4051]], SMOKE = IS_CASH ? '150,186,170' : '186,172,156';
+const steam = city({
+  files: { tower: '/steam/clock.webp?v=d17dad7b', street: '/steam/town.webp?v=a1513e04' }, tower: [0.2743, 0.4948, 0.0029], street: 2.4398, tall: 0.83, low: 0.55, hide: 0.40, rail: 9, prize: true,
+  houses: [[0, 0.1746, 0.0930, 0.2917], [0.1746, 0.3140, 0.2770, 0.3796], [0.3140, 0.4886, 0.3994, 0.1690], [0.4886, 0.6774, 0.5787, 0.2917], [0.6774, 0.8321, 0.7514, 0.3310], [0.8321, 1, 0.9061, 0.0023]],
+  wide: 0.60, lasts: 3.2, sky: IS_CASH ? '#4a8a74' : '#86705a', haze: IS_CASH ? '84,168,130' : '196,136,78', light: SPARK, windows: '255,186,92',
+  chip(c, p) { c.fillStyle = `rgba(${p.shade < 0.5 ? SPARK.mid : SPARK.core},1)`; c.beginPath(); c.arc(0, 0, 0.8 + p.shade * 0.8, 0, TAU); c.fill(); },
+  // smoke out of the foundry's stacks, with the wind
+  air(c, g, t, live) {
+    const seen = new Set(), S = g.puff || (g.puff = (() => { const cv = canvasOf(48, 48), q = cv.getContext('2d'), v = q.createRadialGradient(24, 24, 0, 24, 24, 24); v.addColorStop(0, `rgba(${SMOKE},.50)`); v.addColorStop(0.45, `rgba(${SMOKE},.27)`); v.addColorStop(1, `rgba(${SMOKE},0)`); q.fillStyle = v; q.fillRect(0, 0, 48, 48); return cv; })());
+    c.save(); for (const T of g.targets) { if (T.tower || seen.has(T.tile)) continue; seen.add(T.tile); for (const [sx, sy] of STACKS) { const x = T.tile + sx * T.w, y = T.G - T.h + sy * T.h; if (x < -30 || x > g.W + 10) continue; for (let i = 0; i < 9; i++) { const q = ((live ? t * 0.13 : 0.4) + i / 9 + sx * 3) % 1, r = T.h * (0.036 + 0.15 * q); c.globalAlpha = 0.74 * Math.min(1, q * 9) * (1 - q) ** 1.25; c.drawImage(S, x + T.h * 0.36 * q ** 1.5 + Math.sin(q * 9 + i) * T.h * 0.012 - r, y - T.h * 0.40 * q - r, r * 2, r * 2); } } } c.restore();
   },
-  from: (T, r, g) => ({ x: clamp(T.x + (r() - 0.5) * g.W * 0.36, 6, g.W - 6), y: g.H * (0.01 + 0.08 * r()) }),
-  target(c, T, g, q, big, seed, live) {
-    if (q >= 1) return; const a = 1 - ease(q), y = T.y + T.h * (T.big ? 0.06 : 0.07); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, T.x, y, T.h * (T.big ? 0.52 : 0.40), SPARK.far, 0.85 * a); glow(c, T.x, y, T.h * 0.14, SPARK.core, 0.9 * a); glow(c, T.x, T.G - T.h * 0.42, T.h * 0.30, SPARK.far, 0.32 * a); c.restore();
-    // and on to the next
-    if (live && q > 0.06 && q < 0.34) for (const d of [-1, 1]) { const N = g.targets[T.i + d]; if (N && (big || (seed + d) % 3)) light(c, { x: T.x + d * T.w * (T.big ? 0.34 : 0.18), y }, { x: N.x - d * N.w * (N.big ? 0.40 : 0.16), y: N.y + N.h * 0.07 }, seed * 3 + d + Math.floor(q * 18) * 7, (1 - q / 0.34) * 0.9, 0.52, SPARK, 1, 0.34); }
+  over(c, T, g, x0, y0, s, on, live, t, seed) {
+    const im = g.pics.tower; if (!im) return; const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, dt = live ? clamp(t - (g.clockAt === undefined ? t : g.clockAt), 0, 0.2) : 0; g.clockAt = t;
+    if (live && seed && s < 1 && g.struckBy !== seed) { g.struckBy = seed; g.race = (g.race || 0) + 1; } g.race = (g.race || 0) * Math.exp(-dt * 1.7); g.wheels = (g.wheels || 0) + dt * (0.22 + 4.5 * g.race);
+    for (const [wx, wy, wr, way] of WHEELS) { const x = x0 + wx * T.w, y = y0 + wy * T.h, r = wr * T.h; for (const [half, a] of [[0, 1], [iw / 2, on]]) if (a > 0.01) { c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip(); c.globalAlpha = a; c.translate(x, y); c.rotate(g.wheels * way); c.drawImage(fitted(g, im, T.w, T.h, [half, 0, iw / 2, ih]), x0 - x, y0 - y, T.w, T.h); c.restore(); } }
+    const x = x0 + FACE[0] * T.w, y = y0 + FACE[1] * T.h, d = new Date(), m = d.getMinutes() + (live ? d.getSeconds() / 60 : 0), u = T.h / 200;
+    c.save(); if (on > 0) { c.globalCompositeOperation = 'lighter'; glow(c, x, y, T.h * 0.20, '255,206,128', 0.55 * on); glow(c, x, y, T.h * 0.055, '255,240,206', 0.45 * on); c.globalCompositeOperation = 'source-over'; }
+    c.strokeStyle = '#1d0e05'; c.lineCap = 'round'; for (const [turn, l, w] of [[(d.getHours() % 12 + m / 60) / 12 - g.race, 0.0235, 1.9], [m / 60 - 4 * g.race, 0.0365, 1.25]]) { const a = turn * TAU - Math.PI / 2; c.lineWidth = w * u; c.beginPath(); c.moveTo(x - Math.cos(a) * T.h * 0.006, y - Math.sin(a) * T.h * 0.006); c.lineTo(x + Math.cos(a) * T.h * l, y + Math.sin(a) * T.h * l); c.stroke(); }
+    c.fillStyle = '#1d0e05'; c.beginPath(); c.arc(x, y, 1.5 * u, 0, TAU); c.fill(); c.restore();
   },
-  bolt(c, b, k, g) { light(c, b.a, b.b, b.seed + b.beat * 31, k, (b.big ? 1.2 : 0.80) * clamp(g.H / 230, 0.7, 1.4), SPARK, b.big ? 4 : 2, 0.30); },
-  chips: 5, more: 8, chip(c, p) { c.fillStyle = `rgba(${p.shade < 0.5 ? SPARK.mid : SPARK.core},1)`; c.beginPath(); c.arc(0, 0, 0.8 + p.shade * 0.8, 0, TAU); c.fill(); },
-};
+});
 
 // ── the storm itself ─────────────────────────────────────────────────────────────────
 const LOOKS = { 'cash-note': note, 'cash-vault': vault, 'cash-roll': roll, 'cash-jade': jade, 'cash-steam': steam, steampunk: steam };
@@ -198,11 +207,11 @@ export function createStrikes(id = themeId()) {
     // one frame, dt seconds on, with the pool at ths terahash
     step(c, W, H, D, dt, ths) {
       lay(W, H, D); t += dt; const rate = 0.95 + 2.1 * (1 - Math.exp(-Math.max(0, ths || 0) / 110));
-      while (t >= next) { const i = choose(); if (i >= 0) fire(i, chance() < 0.05 + (ths >= 30 ? 0.015 : 0)); next = t + clamp(-Math.log(1 - chance()) / rate, 0.16, 2.6); }
+      while (t >= next) { const big = chance() < 0.05 + (ths >= 30 ? 0.015 : 0), i = big && L.prize ? L.prize(g) : choose(); if (i >= 0) fire(i, big); next = t + clamp(-Math.log(1 - chance()) / rate, 0.16, 2.6); }
       while (bolts.length && t - bolts[0].t0 > 1) bolts.shift(); chips = chips.filter((p) => t - p.t0 < p.life); draw(c, true);
     },
     // Performance Mode's one picture: three strikes, one of them golden, just as they land; in a city, with their lights on already
-    pose(c, W, H, D) { lay(W, H, D); t = 100; bolts.length = 0; chips = []; hits.clear(); count = 0; const n = g.targets.length, mid = Math.floor(n / 2); for (const [i, big, ago] of [[0, false, 0.16], [mid, true, 0.12], [n - 1, false, 0.14], [Math.max(1, mid - 3), false, 0.5]]) if (i < n) fire(i, big, t - ago); if (L.lit) for (const h of hits.values()) h.t0 = t - 0.8; draw(c, false); },
-    look: () => ({ targets: g ? g.targets.length : 0, bolts: bolts.length, chips: chips.length, hits: hits.size, fired: count, t }),
+    pose(c, W, H, D) { lay(W, H, D); t = 100; bolts.length = 0; chips = []; hits.clear(); count = 0; const n = g.targets.length, mid = Math.floor(n / 2); for (const [i, big, ago] of L.prize ? [[n - 1, true, 0.12], [0, false, 0.16], [mid, false, 0.14], [Math.max(1, mid - 3), false, 0.5]] : [[0, false, 0.16], [mid, true, 0.12], [n - 1, false, 0.14], [Math.max(1, mid - 3), false, 0.5]]) if (i < n) fire(i, big, t - ago); if (L.lit) for (const h of hits.values()) h.t0 = t - 0.8; draw(c, false); },
+    look: () => ({ golden: bolts.filter((b) => b.big).map((b) => b.i), targets: g ? g.targets.length : 0, bolts: bolts.length, chips: chips.length, hits: hits.size, fired: count, t }),
   };
 }

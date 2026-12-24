@@ -36,8 +36,19 @@ test('how often it strikes goes by the hashrate', () => {
     assert.ok(n[0] > 0.6 && n[0] < 1.5, `${t}: ${n}`); assert.ok(n[1] > n[0] * 1.2, `${t}: ${n}`); assert.ok(n[2] > n[1] && n[2] < 4, `${t}: ${n}`); }
 });
 
-test('in Performance Mode it is one picture, the same every time', () => {
-  for (const t of LOOKS) { theme = t; const one = () => { const s = S.createStrikes(t), c = context(); s.pose(c, 338, 330, 2); seen = []; s.pose(c, 338, 330, 2); return seen.join('|'); }, a = one(); assert.ok(a.length > 300, t); assert.equal(one(), a, t); }
+// Steampunk's was a row of Tesla coils. Gavin, Dec 24: "It looks cool however seems redundant with the pulse mesh?"
+test('Steampunk has a town with a clock tower, not the coils of its Pulse; golden bolts go into the tower only', () => {
+  const file = src('components/looks/strikes.js'); assert.ok(/steam\/clock\.webp/.test(file) && /steam\/town\.webp/.test(file)); assert.ok(!/steam\/coil/.test(file));
+  for (const t of ['steampunk', 'cash-steam']) for (const [W, H] of [SIZES[0], SIZES[5]]) { theme = t; const s = S.createStrikes(t), c = context(), at = new Set(); for (let i = 0; i < 900; i++) { s.step(c, W, H, 1, 1 / 10, 300); s.look().golden.forEach((q) => at.add(q)); } assert.deepEqual([...at], [s.look().targets - 1], `${t} ${W}x${H}`); }
+  theme = 'cash-vault'; const v = S.createStrikes(theme), c = context(), at = new Set(); for (let i = 0; i < 900; i++) { v.step(c, 338, 330, 1, 1 / 10, 300); v.look().golden.forEach((q) => at.add(q)); } assert.ok(at.size > 1, 'elsewhere they go anywhere');
+});
+
+test('in Performance Mode it is one picture, the same every time; Steampunk\'s clock goes on by the minute', () => {
+  const Real = Date; let now = 1798148000000; globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
+  try {
+    const shot = (t) => { const s = S.createStrikes(t), c = context(); s.pose(c, 338, 330, 2); seen = []; s.pose(c, 338, 330, 2); return seen.join('|'); };
+    for (const t of LOOKS) { theme = t; now = 1798148000000; const a = shot(t); assert.ok(a.length > 300, t); now += 5000; assert.equal(shot(t), a, t); now += 60000; if (/steam/.test(t)) assert.notEqual(shot(t), a, t); else assert.equal(shot(t), a, t); }
+  } finally { globalThis.Date = Real; }
 });
 
 test('each strikes with its own things', () => {
