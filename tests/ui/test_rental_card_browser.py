@@ -56,7 +56,7 @@ CARDS = {
              'low': (8.8e8, 1.1e8), 'low_at': 1, 'far': 1.92e12, 'far_at': 5, 'far_says': '1.92T', 'modes': {'phone': 'tall', 'tablet': 'side'}, 'preview': (3, 5)},
 }
 # LoneStrike Cash's looks have a scene and a name of their own in the vault's place (components/looks/rental/)
-OWN = {'steampunk': 'Eye of the Storm', 'greenback': 'Print the Note', 'vault': 'Crack the Safe', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
+OWN = {'steampunk': 'Eye of the Storm', 'greenback': 'Print the Note', 'vault': 'Crack the Vault', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
 C = ADDR = NET = None                       # the one this run is about: main() picks it
 LANGS = ['en', 'es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk']
 failures = []

@@ -1,6 +1,6 @@
 // The rental card's own scene in each of LoneStrike Cash's looks (3.9.40): Print
-// the Note, Crack the Safe, Royal Flush, Break the Seals, and Steampunk's Eye of
-// the Storm. They stand in for Crack the Vault, so what a share and a block do there has to be the same here. The
+// the Note, The Vault's own Crack the Vault, Royal Flush, Break the Seals, and Steampunk's
+// Eye of the Storm. They stand in for the green vault, so what a share and a block do there has to be the same here. The
 // card itself, in a browser, is test_rental_card_browser.py's (--look).
 //
 //   node --test tests/ui/test_look_rentals.mjs
@@ -27,10 +27,10 @@ const root = { theme: '', getAttribute: () => root.theme, dataset: {} };
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }), documentElement: root };
 
 const SRC = '../../danhaus93-solostrike/ui/src/', L = `${SRC}components/looks/rental/`;
-const { createPrint } = await import(`${L}print.js`), { createSafe } = await import(`${L}safe.js`), { createFlush } = await import(`${L}flush.js`), { createSeals } = await import(`${L}seals.js`), { createStorm } = await import(`${L}storm.js`);
+const { createPrint } = await import(`${L}print.js`), { createRoundVault } = await import(`${L}roundvault.js`), { createFlush } = await import(`${L}flush.js`), { createSeals } = await import(`${L}seals.js`), { createStorm } = await import(`${L}storm.js`);
 const { CRACK } = await import(`${SRC}components/vault/scene.js`);
 const { CASH_DICT } = await import(`${SRC}i18n-cash.js`);
-const NET = 559.11e9, SCENES = { 'Print the Note': createPrint, 'Crack the Safe': createSafe, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Eye of the Storm': createStorm };
+const NET = 559.11e9, SCENES = { 'Print the Note': createPrint, 'The Vault\'s Crack the Vault': createRoundVault, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Eye of the Storm': createStorm };
 const ALIVE = ['Eye of the Storm'];      // the storm turns all the time; the others rest when nothing happens
 
 const scene = (create, o = {}) => {
@@ -96,11 +96,12 @@ test('each look has its own card, and the vault stays the green look\'s', async 
   const looks = fs.readFileSync(new URL(`${SRC}components/looks/look.js`, import.meta.url), 'utf8');
   assert.match(looks, /data-theme/);
   const titles = {};
-  for (const [theme, title] of [['cash-note', 'Print the Note'], ['cash-vault', 'Crack the Safe'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Eye of the Storm'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
+  for (const [theme, title] of [['cash-note', 'Print the Note'], ['cash-vault', 'Crack the Vault'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Eye of the Storm'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
     root.theme = root.dataset.theme = theme; titles[theme] = title;
     assert.equal(rentalTitle(), title, theme);
     const own = rentalLook(); assert.equal(own ? own.words.title : VAULT_WORDS.title, title, theme);
     if (own) assert.deepEqual(Object.keys(own.words).sort(), Object.keys(VAULT_WORDS).sort(), theme);
+    assert.equal(!!own, !!theme && theme !== 'cash', theme);       // The Vault's has the green one's name, but is a scene of its own
   }
   // every word of theirs in the eighteen other languages
   const words = new Set([...src.matchAll(/(?:title|steps|won|prize|open|name|fresh): '([^']+)'/g)].map((m) => m[1]).concat([...src.matchAll(/TIP = '([^']+)'/g)].map((m) => m[1])));

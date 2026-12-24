@@ -397,7 +397,7 @@ jobs:
   rental-scenes:
     # The rental card's other scenes (3.9.40): the Iron Mole in LoneStrike's Steampunk,
     # and in LoneStrike Cash one for each of its looks: Eye of the Storm, Print the Note,
-    # Crack the Safe, Royal Flush and Break the Seals. What the two above are asked,
+    # The Vault's Crack the Vault, Royal Flush and Break the Seals. What the two above are asked,
     # without the parts that are the same in every theme.
     name: Rental scenes ${{ matrix.part }} (${{ matrix.engine }})
     runs-on: ubuntu-24.04

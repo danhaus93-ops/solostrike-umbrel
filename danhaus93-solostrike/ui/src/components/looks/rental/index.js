@@ -1,11 +1,12 @@
-// Which picture the rental card has, and what it calls things. Crack the Vault belongs to
-// LoneStrike Cash's own green look and the holidays; Steampunk and the four others each have a
-// scene of their own, with the same five steps and the same numbers (steps.js).
+// Which picture the rental card has, and what it calls things. The green vault (vault/scene.js)
+// belongs to LoneStrike Cash's own look and the holidays; Steampunk and the four others each have a
+// scene of their own, with the same five steps and the same numbers (steps.js). The Vault's is a
+// vault too, in steel and brass, and has the same name.
 import { paintings } from '../../rental/paintings.js';
 import { look } from '../look.js';
 import { createFlush, flushPictures } from './flush.js';
 import { createPrint, printPictures } from './print.js';
-import { createSafe, safePictures } from './safe.js';
+import { createRoundVault, roundVaultPictures } from './roundvault.js';
 import { createSeals, sealPictures } from './seals.js';
 import { createStorm, stormPictures } from './storm.js';
 
@@ -14,7 +15,7 @@ export const VAULT_WORDS = { title: 'Crack the Vault', steps: 'Locks open', won:
 const TIP = 'For this round, from the work done on it';
 const SCENES = {
   note: { create: createPrint, pictures: printPictures, fonts: ["400 20px 'Abril Fatface'", "700 20px 'Old Standard TT'", "400 20px 'Old Standard TT'", "700 20px 'Courier Prime'"], words: { title: 'Print the Note', steps: 'Plates printed', won: 'Notes printed', prize: 'On the note', open: 'Note printed', name: 'Note', fresh: 'New sheet', tip: TIP } },
-  vault: { create: createSafe, pictures: safePictures, fonts: ["500 20px 'Oswald'", "700 20px 'Josefin Sans'"], words: { title: 'Crack the Safe', steps: 'Rings in line', won: 'Cracked', prize: 'In the safe', open: 'Safe open', name: 'Safe no.', fresh: 'New combination', tip: TIP } },
+  vault: { create: createRoundVault, pictures: roundVaultPictures, fonts: ["500 20px 'Oswald'", "700 20px 'Josefin Sans'"], words: { title: 'Crack the Vault', steps: 'Rings in line', won: 'Cracked', prize: 'In the vault', open: 'Vault open', name: 'Vault', fresh: 'New combination', tip: VAULT_WORDS.tip } },
   roll: { create: createFlush, pictures: flushPictures, fonts: ["400 20px 'Limelight'", "700 20px 'Josefin Sans'"], words: { title: 'Royal Flush', steps: 'Cards turned', won: 'Hands won', prize: 'In the pot', open: 'Royal flush', name: 'Hand', fresh: 'New deal', tip: TIP } },
   jade: { create: createSeals, pictures: sealPictures, fonts: ["700 20px 'Cinzel'", "700 20px 'Philosopher'"], words: { title: 'Break the Seals', steps: 'Seals broken', won: 'Doors opened', prize: 'Behind the door', open: 'Seals broken', name: 'Door', fresh: 'New seals', tip: TIP } },
   steam: { create: createStorm, pictures: stormPictures, fonts: ["700 20px 'Chakra Petch'"], words: { title: 'Eye of the Storm', steps: 'Lamps lit', won: 'Storms caught', prize: 'In the storm', open: 'Lightning caught', name: 'Storm no.', fresh: 'A new storm', tip: TIP } },

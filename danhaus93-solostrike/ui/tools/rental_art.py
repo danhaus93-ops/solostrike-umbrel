@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The pictures of the four looks' rental cards, from Gavin's four sheets of Dec 23, 20:28 (cut out by scan/pieces/rental.py,
-after making them four times as sharp): The Vault's safe, High Roller's court cards, Jade Temple's seals, Greenback's press.  rental_art.py [note]"""
+after making them four times as sharp): The Vault's lock (and the safe of its Strike Mesh), High Roller's court cards, Jade Temple's seals, Greenback's press.  rental_art.py [note]"""
 import os, sys
 import cv2
 import numpy as np
@@ -20,8 +20,9 @@ def stone(im, much=.85): a = np.asarray(im).astype(np.float32); left = np.clip(n
 def square(im):
     m = max(im.size); s = Image.new('RGBA', (m, m)); s.paste(im, ((m - im.width) // 2, (m - im.height) // 2)); return s
 def magenta():
-    for n, k in (('lock', dict(w=640)), ('front', dict(w=720)), ('shelves', dict(w=720)), ('bolt', dict(h=420)), ('handle', dict(w=420)), ('lamp', dict(w=190))):
-        im = edge(cut(n), 16 if n in ('bolt', 'handle') else 11); save(fit(square(im) if n in ('lock', 'lamp') else im, **k), f'vault/{dict(lock="rings", front="safe", shelves="safe-open", bolt="latch", handle="handle", lamp="light")[n]}.webp')
+    for n, k in (('lock', dict(w=640)), ('front', dict(w=720)), ('bolt', dict(h=420)), ('handle', dict(w=420)), ('lamp', dict(w=190))):
+        im = edge(cut(n), 16 if n in ('bolt', 'handle') else 11); save(fit(square(im) if n in ('lock', 'lamp') else im, **k), f'vault/{dict(lock="rings", front="safe", bolt="latch", handle="handle", lamp="light")[n]}.webp')
+    t = Image.open('/home/claude/scan/pieces/spare/vault-trolley.webp').convert('RGBA'); save(fit(t.crop(t.getbbox()), w=300), 'vault/trolley.webp', 90)      # from the nine pieces of Dec 23, 14:57 (pieces2.py)
     for n in ('jack', 'queen', 'king'): save(fit(cut(n), w=440), f'roll/{n}.webp', 84)
     save(fit(cut('ace'), h=460), 'roll/ace.webp', 84); save(fit(cut('shoe'), w=440), 'roll/shoe.webp', 84); save(fit(cut('heap'), w=680), 'roll/heap.webp', 84)
     for i in range(1, 6): save(fit(square(stone(cut(f'seal{i}'))), w=330), f'jade/seal{i}.webp', 84)
