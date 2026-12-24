@@ -3,6 +3,9 @@
 // ahead of the other cards on a phone and in Strike Velocity's place on a wide
 // screen, and has the whole height of its slot: nothing on it scrolls.
 //
+// Four of LoneStrike Cash's looks have a scene and words of their own in the vault's
+// place (looks/rental/): the same five steps, the same numbers, the same card.
+//
 // scene.js draws the vault and stats.js works out the numbers; this feeds both
 // from poolState.rentals (api/src/rentals.js) and lays them out. A share goes to
 // the scene as it comes in; a block opens the vault once the full-screen
@@ -14,6 +17,7 @@ import { vaultStats, money, workerOf } from './stats.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
 import { paintings, withPaintings } from '../rental/paintings.js';
+import { VAULT_WORDS, rentalLook } from '../looks/rental/index.js';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', preview: 'Preview' };
 const SHORT = { braiins: 'Braiins', nicehash: 'NiceHash', mrr: 'MRR' };     // beside "1/2", where there is less room
@@ -97,13 +101,13 @@ const CSS = `
 
 // Where the vault goes in the layout the card is in. The wall fades out into the
 // card: 24px on a wide screen, 30 below the vault on a phone (the masks above)
-// A look with a frame of its own (styles/looks.css) says how wide it is: the vault keeps inside it, the wall goes on behind
+// A look with a frame of its own (styles/looks.css) says how wide it is: the scene keeps inside it, and has no wall to go on behind it
 function place({ mode, W, H, top, bottom, right, root }) {
   const f = parseFloat(getComputedStyle(root).getPropertyValue('--f')) || 0;
   if (mode === 'wide') { const w = Math.round(right + 14); return { w, h: H, box: { l: 6 + f, t: Math.max(H * 0.026, f + 3), r: w - 26, b: Math.min(H * 0.966, H - f - 3), top: 22, hug: true } }; }
   if (mode === 'strip') { const w = Math.round(right + 12); return { w, h: H, box: { l: 4 + f, t: 3 + f, r: w - 24, b: H - 5 - f, top: 14, labels: false, hug: true } }; }
   if (mode === 'short') return { w: W, h: Math.round(bottom + 14), box: { l: 4 + f, t: top, r: right + 4, b: bottom - 2, top: 17, labels: false, hug: true } };
-  return { w: W, h: Math.round(bottom + 30), box: { l: 4 + f, t: top - 4, r: W - 4 - f, b: bottom - 6, top: 22 } };
+  return { w: W, h: Math.round(bottom + 30), box: { l: 4 + f, t: top - 4, r: W - 4 - f, b: bottom - (f ? 2 : 6), top: 22 } };
 }
 
 // The paintings (their own address when they change: the browser keeps them)
@@ -121,9 +125,10 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   const canvas = useRef(null), slot = useRef(null);
   const still = useReducedMotion();
   const up = (s) => tt(s).toLocaleUpperCase();
-  const text = useMemo(() => ({ open: up('Vault open'), block: up('Block'), vault: up('Vault'), fresh: up('New combination') }), [tt]);
-  const { showing } = useRentalScene({ create: createVault, place, mode: '--vc-mode', canvas, slot, rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
-    setup: withPaintings(loadPaintings) });
+  const own = rentalLook(), say = own ? own.words : VAULT_WORDS, sum = reward.toFixed(2);
+  const text = useMemo(() => ({ open: up(say.open), block: up('Block'), vault: up(say.name), fresh: up(say.fresh), sum }), [tt, sum]);
+  const { showing } = useRentalScene({ create: own ? own.create : createVault, place, mode: '--vc-mode', canvas, slot, rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
+    setup: withPaintings(own ? own.load : loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
   if (!rental) return null;
@@ -139,24 +144,24 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   );
   const [everyN, everyU] = s.every;
   return (
-    <div className="vc" data-rental={rental.kind}>
+    <div className={own ? 'vc own' : 'vc'} data-rental={rental.kind}>
       <style>{CSS}</style>
-      <canvas ref={canvas} className="vc-cv" role="img" aria-label={`${tt('Crack the Vault')}: ${tt('{n} of 5').replace('{n}', locks)} ${tt('Locks open')}`} />
+      <canvas ref={canvas} className="vc-cv" role="img" aria-label={`${tt(say.title)}: ${tt('{n} of 5').replace('{n}', locks)} ${tt(say.steps)}`} />
       <div className="vc-in">
         <div className="vc-head">
-          <div className="vc-title">▸ {tt('Crack the Vault')}</div>
+          <div className="vc-title">▸ {tt(say.title)}</div>
           <div className="vc-chip"><i /><span>{(list.length > 1 && SHORT[rental.kind]) || tt(KINDS[rental.kind] || KINDS.rental)} · {rental.proto === 'sv2' ? 'SV2' : 'SV1'}</span>
             {list.length > 1 && <button type="button" aria-label={tt('Next rental')} onClick={() => setPick(list[(at + 1) % list.length].name)}>{at + 1}/{list.length} ›</button>}
           </div>
         </div>
         <div className="vc-scene" ref={slot} />
         <div className="vc-nums">
-          <div className="vc-num"><div className="vc-lab">{tt('Locks open')}</div><div className="vc-big good">{tt('{n} of 5').replace('{n}', locks)}</div><div className="vc-sub">{tt('each 10× harder')}</div></div>
-          <div className="vc-num"><div className="vc-lab">{tt('Cracked')}</div><div className="vc-big">{s.cracked}</div><div className="vc-sub">{s.cracked ? `+${s.won.toFixed(2)} BCH` : tt('so far')}</div></div>
-          <div className="vc-num"><div className="vc-lab">{tt('In the vault')}</div><div className="vc-big gold">{reward.toFixed(2)} BCH</div><div className="vc-sub">{money(reward * (Number(fiatPrice) || 0), currency) || '\u00a0'}</div></div>
+          <div className="vc-num"><div className="vc-lab">{tt(say.steps)}</div><div className="vc-big good">{tt('{n} of 5').replace('{n}', locks)}</div><div className="vc-sub">{tt('each 10× harder')}</div></div>
+          <div className="vc-num"><div className="vc-lab">{tt(say.won)}</div><div className="vc-big">{s.cracked}</div><div className="vc-sub">{s.cracked ? `+${s.won.toFixed(2)} BCH` : tt('so far')}</div></div>
+          <div className="vc-num"><div className="vc-lab">{tt(say.prize)}</div><div className="vc-big gold">{reward.toFixed(2)} BCH</div><div className="vc-sub">{money(reward * (Number(fiatPrice) || 0), currency) || '\u00a0'}</div></div>
         </div>
         <div className="vc-cells">
-          {cell('Chance so far', <Odds c={s.chances[0]} tt={tt}/>, 0, { first: true, cls: 'good', title: tt('For this vault, from the work done on it') })}
+          {cell('Chance so far', <Odds c={s.chances[0]} tt={tt}/>, 0, { first: true, cls: 'good', title: tt(say.tip) })}
           {cell('This hour', <Odds c={s.chances[1]} tt={tt}/>, 1, { first: true })}
           {cell('Next 24 hours', <Odds c={s.chances[2]} tt={tt}/>, 2, { first: true })}
           {cell('Best try', s.top[0][0], 5, { first: true, unit: s.top[0][1], cls: 'gold', title: s.ofBlock ? tt('{p} of a block').replace('{p}', s.ofBlock) : undefined })}

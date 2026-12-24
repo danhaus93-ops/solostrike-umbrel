@@ -1,4 +1,5 @@
 import { LS_PORTS } from '../App';
+import { rentalTitle } from './looks/rental/index.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { emo } from './steam/Icon.jsx';
 import { QRCodeSVG } from 'qrcode.react';
@@ -327,7 +328,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
           textTransform:'uppercase', color:'var(--amber)', marginBottom:6}}>{tt('Renting hashrate?')}</div>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.68rem', color:'var(--text-1)', lineHeight:1.6}}>
           {IS_CASH
-            ? tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.')
+            ? tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Crack the Vault card opens while it mines.').replace(tt('Crack the Vault'), tt(rentalTitle()))
             : tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Gold card opens while it mines.')}
         </div>
       </div>
