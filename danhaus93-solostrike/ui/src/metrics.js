@@ -251,7 +251,7 @@ const ALL_METRICS = [
 
   // ── RETARGET (v1.11.46): difficulty change indicator ──
   // Promoted from header into ticker. RED if positive (harder), GREEN if negative.
-  { id: 'retarget_pct', label: 'Difficulty Retarget', category: 'Network', color: 'var(--btc)',
+  { id: 'retarget_pct', label: 'Difficulty Retarget', category: 'Network', color: 'var(--btc-orange)',
     render: (s) => {
       const pct = s?.retarget?.difficultyChange;
       if (pct == null) return { prefix: 'RETARGET', value: '—' };
@@ -263,7 +263,7 @@ const ALL_METRICS = [
   // ── COMPOSITE (v1.11.44): latest block info as a single ticker pill ──
   // Includes the outlined ₿ cube glyph (rendered inline in App.jsx Ticker
   // when render() returns glyph:true), plus height, miner, age.
-  { id: 'latest_block', label: 'Latest Block', category: 'Network', color: 'var(--btc)',
+  { id: 'latest_block', label: 'Latest Block', category: 'Network', color: 'var(--btc-orange)',
     render: (s) => {
       const latest = s.netBlocks?.[0];
       if (!latest) return { prefix: 'LATEST', value: '—', glyph: true, valClass: 'cyan' };

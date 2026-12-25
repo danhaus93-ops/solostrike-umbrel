@@ -159,6 +159,9 @@ async function install({ persist = null, hashrate = null, conf = null } = {}) {
       await Promise.race([done, sleep(10000)]);
       if (p.exitCode == null && p.signalCode == null) p.kill('SIGKILL');
     },
+    // its exit code, when it ends by itself
+    ends: () => { const p = proc; return Promise.race([p.exitCode != null ? p.exitCode : new Promise((r) => p.once('exit', r)), sleep(10000).then(() => 'still running')]); },
+    get: async (p) => (await fetch(base + p, { headers: { 'x-api-key': key } })).json(),
     state: async () => (await fetch(base + '/api/state', { headers: { 'x-api-key': key } })).json(),
     post: async (p, body = {}) => (await fetch(base + p, { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json' },
       body: JSON.stringify(body) })).json(),
@@ -202,6 +205,10 @@ test('saved history, Near Strikes, block effort, best-share trend and the Pulse 
     await box.start();
     let st = await box.state();
     assert.equal(st.snapshots.closestCalls.length, 1, 'Near Strikes kept');
+    // 3.9.43: by this node's clock all of the epoch's blocks came within a second. The forecast stays within
+    // what the network allows, where it said "+60000000%"
+    const next = await until('a forecast of the difficulty', async () => (await box.state()).retarget);
+    assert.ok(next.difficultyChange <= 300 && next.difficultyChange >= -75 && next.remainingTime > 0, JSON.stringify(next).slice(0, 160));
     assert.equal(st.snapshots.closestCalls[0].ts, persist.snapshots.closestCalls[0].ts, 'with when it was struck');
     assert.deepEqual(st.snapshots.blockEffort.map((e) => e.effortPct), [42.5], 'block effort kept');
     assert.ok(st.snapshots.bestTrend.length >= 2, 'the best-share trend kept');
@@ -281,6 +288,67 @@ test('a block ckpool found while the API was stopped shows when it starts, once;
     assert.equal(st.blockIssues.filter((i) => i.height === HEIGHT + 2).length, 1, 'the lost block still once');
   } finally {
     await box.close();
+  }
+});
+
+// 3.9.43: Settings -> Main -> Backup & Migrate, the way the store's news tells people to move from the
+// community app to the App Store's. The import wrote the files, and the restart it asks for wrote what
+// the process still knew over them: blocks, near strikes, the record, the days and the counts were gone.
+test('a backup brought to another install is there after the restart it asks for', async () => {
+  const now = Date.now(), { days, persist } = savedHistory(now);
+  const from = await install({ persist }), to = await install();
+  try {
+    await from.start();
+    from.shares(40);
+    await until('40 shares counted', async () => (await from.state()).shares.acceptedCount === 40);
+    await from.stop();                       // saved
+    await from.start();
+    const a = await from.state(), backup = await from.get('/api/backup/export');
+    assert.equal(backup.schema, 1);
+
+    await to.start();
+    to.shares(7);
+    await until('the new install counts its own', async () => (await to.state()).shares.acceptedCount === 7);
+    assert.deepEqual(await to.post('/api/backup/import', backup), { ok: true, restartRequired: true });
+    to.shares(3);                            // it mines on until the restart
+    await to.post('/api/config', { privateMode: true });
+    await sleep(3000);
+    await to.stop();
+    await to.start();
+    const b = await until('the shares since the import count too', async () => { const s = await to.state(); return s.shares.acceptedCount === 43 && s; });
+    assert.deepEqual(b.blocks.map((x) => x.height), a.blocks.map((x) => x.height), 'the found blocks');
+    assert.deepEqual(b.snapshots.closestCalls.map((c) => [c.workerName, c.diff, c.ts]), a.snapshots.closestCalls.map((c) => [c.workerName, c.diff, c.ts]), 'Near Strikes');
+    assert.deepEqual(b.snapshots.blockEffort.map((e) => e.effortPct), [42.5], 'block effort');
+    assert.deepEqual(b.bestDiffPulse, a.bestDiffPulse, 'the Pulse Best Diff record');
+    assert.equal(b.shareStatsStartedAt, a.shareStatsStartedAt, 'counting since');
+    assert.ok(days.every((d) => to.persisted().snapshots.daily.some((x) => x.date === d)), 'the days');
+    assert.equal((await to.get('/api/config')).payoutAddress, ADDR);
+    // and it saves again, as always
+    to.shares(5);
+    await until('new shares', async () => (await to.state()).shares.acceptedCount === 48);
+    await to.stop();
+    await to.start();
+    await sleep(2500);
+    assert.equal((await to.state()).shares.acceptedCount, 48, 'after another restart');
+  } finally {
+    await from.close();
+    await to.close();
+  }
+});
+
+test('a backup nobody restarts for is loaded all the same: the API ends by itself, for Docker to start it again', async () => {
+  const from = await install({ persist: savedHistory(Date.now()).persist }), to = await install();
+  try {
+    await from.start();
+    const backup = await from.get('/api/backup/export'), blocks = (await from.state()).blocks.map((x) => x.height);
+    await to.start({ LS_RESTORE_RESTART_MS: '1500' });
+    assert.deepEqual(await to.post('/api/backup/import', backup), { ok: true, restartRequired: true });
+    assert.equal(await to.ends(), 1, 'an exit code that restart: on-failure acts on');
+    await to.start();
+    assert.deepEqual((await to.state()).blocks.map((x) => x.height), blocks);
+  } finally {
+    await from.close();
+    await to.close();
   }
 });
 

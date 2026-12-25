@@ -27,13 +27,16 @@ const DEF = {
   _loaded: false,
 };
 
-export function usePool() {
+// again(): run before the page shows anything, if the pool wasn't up at first: what was asked for
+// once, as the page loaded (the ports), got no answer then
+export function usePool(again) {
   const [state, setState]           = useState(DEF);
   const [connected, setConnected]   = useState(false);
   const [blockAlert, setBlockAlert] = useState(null);
   const wsRef       = useRef(null);
   const retryRef    = useRef(null);
   const retryCount  = useRef(0);
+  const heardRef    = useRef(false);   // the WebSocket has brought the pool's state
 
   useEffect(() => {
     // v1.10.1 SECURITY: payoutAddress no longer comes from /api/state (which
@@ -48,24 +51,35 @@ export function usePool() {
     // connection holds the request for 20-30s before the browser gives up.
     // 8s is generous for local Umbrel (which responds in <500ms typically)
     // while killing zombie requests fast.
-    const ctrl = new AbortController();
-    const killTimer = setTimeout(() => ctrl.abort(), 8000);
-    Promise.all([
-      fetch('/api/state',  { signal: ctrl.signal }).then(r => r.json()).catch(() => ({})),
-      fetch('/api/config', { signal: ctrl.signal }).then(r => r.json()).catch(() => ({})),
-    ]).then(([stateData, configData]) => {
-      clearTimeout(killTimer);
-      setState(p => ({
-        ...p,
-        ...stateData,
-        // Merge payoutAddress from /api/config (auth-gated). If session
-        // failed (configData empty), payoutAddress stays null and the
-        // UI will treat it as not-yet-set, which is the correct fallback.
-        payoutAddress: configData.payoutAddress || null,
-        _loaded: true,
-      }));
-    });
-    return () => { clearTimeout(killTimer); ctrl.abort(); };
+    //
+    // 3.9.43: no answer isn't an answer. While an update starts the pool, the page
+    // is up before the API is: the two came back empty, which read as "no payout
+    // address", and a pool that had one for months asked for it again until the
+    // WebSocket got through. Now it asks again and the loading screen stays. (A 401
+    // is an answer: the unlock page. And if the WebSocket has brought the state by
+    // the fifth try, that will do.)
+    let ctrl = null, timer = null, gone = false, tries = 0;
+    const load = () => {
+      const mine = ctrl = new AbortController();
+      const killTimer = setTimeout(() => mine.abort(), 8000);
+      const get = (url) => fetch(url, { signal: mine.signal })
+        .then((r) => (r.ok || r.status === 401 ? r.json().catch(() => null) : null)).catch(() => null);
+      Promise.all([get('/api/state'), get('/api/config')]).then(([stateData, configData]) => {
+        clearTimeout(killTimer);
+        if (gone) return;
+        if ((!stateData || !configData) && !(++tries >= 5 && heardRef.current)) { timer = setTimeout(load, 2000); return; }
+        const show = () => { if (!gone) setState(p => ({
+          ...p,
+          ...(stateData || {}),
+          // Merge payoutAddress from /api/config (auth-gated).
+          payoutAddress: configData ? configData.payoutAddress || null : p.payoutAddress,
+          _loaded: true,
+        })); };
+        if (tries && again) again().then(show, show); else show();
+      });
+    };
+    load();
+    return () => { gone = true; clearTimeout(timer); if (ctrl) ctrl.abort(); };
   }, []);
 
   const connect = useCallback(() => {
@@ -94,6 +108,7 @@ export function usePool() {
       try {
         const msg = JSON.parse(e.data);
         if (msg.type === 'STATE_UPDATE') {
+          heardRef.current = true;
           // v1.11.39: compact WS broadcasts strip 4 heavy fields to keep
           // payload small. Was 132KB → should now be ~10-15KB total.
           // Initial /api/state load delivers the full payload; subsequent
@@ -278,6 +293,10 @@ export function usePool() {
         }
         else if (msg.type === 'BLOCK_FOUND') {
           setBlockAlert(msg.data);
+          // 3.9.43: into the list at once. The full-screen party goes by it, and the next update
+          // that has it can be five seconds away
+          const b = msg.data;
+          if (b && Number.isFinite(b.height)) setState(p => (!p._loaded || (p.blocks || []).some(x => x.height === b.height) ? p : { ...p, blocks: [b, ...(p.blocks || [])] }));
           setTimeout(() => setBlockAlert(null), 8000);
         }
         else if (msg.type === 'CONFIG') {

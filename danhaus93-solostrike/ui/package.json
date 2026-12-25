@@ -1,6 +1,6 @@
 {
   "name": "solostrike-ui",
-  "version": "3.9.42",
+  "version": "3.9.43",
   "type": "module",
   "engines": {
     "node": ">=18.0.0"

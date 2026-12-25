@@ -1602,7 +1602,9 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       torHealth.lastProbeAt = Date.now();
       torHealth.lastProbeOk = probe.ok;
       if (!probe.ok) {
-        torHealth.state = 'fallback';
+        // 3.9.43: it stays off then, and says so: 'fallback' is for a Tor that is on and can't be
+        // reached for now, and Settings showed the switch as on the next time
+        torHealth.state = cfg.pulseTorEnabled ? 'fallback' : 'off';
         torHealth.consecutiveFailures++;
         torHealth.lastError = 'probe-failed:' + (probe.error || 'unknown');
         state.networkStats.security.torEnabled = false;

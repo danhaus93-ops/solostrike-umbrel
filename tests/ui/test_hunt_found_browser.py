@@ -12,8 +12,10 @@ What it checks:
          nothing comes up before the card is looked at; in Performance Mode nothing of it moves
   sizes  the same on phones small and large, and on a computer
   life   a block found while you watch: the full-screen party first, and the Hunt only after it is
-         closed; a block of yesterday, a lost one and one solved elsewhere show nothing; a day
-         later it is gone; Settings' preview goes from the party to the card, for a minute
+         closed; the party comes with the pool's own message, not with the next update, and leaves
+         nothing on the screen (3.9.43); a block of yesterday, a lost one and one solved elsewhere
+         show nothing; a day later it is gone; Settings' preview goes from the party to the card,
+         for a minute
   words  it fits in all eighteen languages, on the smallest phone
 """
 import argparse
@@ -131,13 +133,14 @@ def main():
             def look(self):
                 return self.page.evaluate(LOOK)
 
-            def up(self, ms=9000):      # it is up, and its plate has come to rest
-                end = time.time() + ms / 1000
-                q = self.look()
-                while time.time() < end and not (q and q['on'] and float(q['seen']) > .99):
+            def up(self, ms=15000):      # it is up, and its plate has come to rest: in one place, three looks in a row
+                end, was, same = time.time() + ms / 1000, None, 0
+                while time.time() < end and same < 3:
                     self.page.wait_for_timeout(150)
                     q = self.look()
-                self.page.wait_for_timeout(500)
+                    at = [round(v) for v in q['plate']] if q and q['on'] and float(q['seen']) > .99 else None
+                    same, was = (same + 1 if at and at == was else 0), at
+                self.page.wait_for_timeout(300)
                 return self.look()
 
             def picture(self):
@@ -242,6 +245,33 @@ def main():
                 app.say(blocks=[{**block(coin, 0), 'state': 'orphaned'}, old])
                 app.page.wait_for_timeout(900)
                 check('a block that is lost again takes it down', not app.look()['on'], app.look())
+                check('no errors on the page', not app.errors, app.errors[:2])
+                app.close()
+            # 3.9.43: an old box ("BLOCK STRUCK!", tap to dismiss) came up first, under the party, and stayed
+            # over the dashboard after it; the party itself waited for the next update, up to 5 seconds away
+            OVER = r"""() => [...document.querySelectorAll('body *')].filter((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return c.position === 'fixed' && c.visibility !== 'hidden' && +c.opacity > .05
+              && r.width > 200 && r.height > 120 && r.top < innerHeight && r.bottom > 0 && e.innerText.trim(); }).map((e) => e.innerText.replace(/\s+/g, ' ').slice(0, 90))"""
+            for coin, theme in (('btc', 'classic'), ('btc', 'steampunk'), ('bch', 'cash'), ('bch', 'jade')):
+                print(f"--- the pool's own message about a block ({coin} {theme})", flush=True)
+                app = App(coin, theme, 'lightning', blocks=[])
+                app.page.wait_for_timeout(1500)
+                before = app.page.evaluate(OVER)
+                num = '904,321' if coin == 'btc' else '931,204'
+                app.socks[-1].send(json.dumps({'type': 'BLOCK_FOUND', 'data': block(coin, 0)}))
+                end, over = time.time() + 6, []
+                while time.time() < end and not any(num in x or num.replace(',', '') in x.replace(' ', '') for x in over):
+                    app.page.wait_for_timeout(100)
+                    over = [x for x in app.page.evaluate(OVER) if x not in before]
+                check('the party comes with it, without waiting for an update', any(num in x or num.replace(',', '') in x.replace(' ', '') for x in over), over)
+                app.page.wait_for_timeout(1800)
+                over = [x for x in app.page.evaluate(OVER) if x not in before]
+                check('and nothing else over it', not any(re.search('tap to dismiss', x, re.I) for x in over), over)
+                app.page.mouse.click(195, 300)
+                app.page.wait_for_timeout(1500)
+                over = [x for x in app.page.evaluate(OVER) if x not in before]
+                check('closed with one tap, and nothing is left on the screen', not over, over)
+                q = app.up()
+                check('the Hunt goes on with it', q and q['on'] and num in q['words'], q)
                 check('no errors on the page', not app.errors, app.errors[:2])
                 app.close()
             print('--- what shows nothing', flush=True)

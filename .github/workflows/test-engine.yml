@@ -504,7 +504,8 @@ jobs:
 
   settings:
     # Settings, used by tapping (3.9.42): every theme of both apps goes on with a tap on its
-    # tile. LoneStrike Cash's four new looks didn't, and no test had ever tapped one.
+    # tile. LoneStrike Cash's four new looks didn't, and no test had ever tapped one. And the
+    # app as a person first meets it, and what comes up by itself at the top (3.9.43).
     name: Settings (${{ matrix.engine }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -538,6 +539,14 @@ jobs:
           exit 1
       - name: Every choice, by tapping
         run: python3 -u tests/ui/test_settings_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+      # 3.9.43: a new install, another phone, an update still starting the pool, against a server
+      # that wants the app password as an Umbrel's does. The setup used to come up before it
+      - name: The first visit
+        if: ${{ !cancelled() }}
+        run: python3 -u tests/ui/test_first_visit_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+      - name: The banners at the top
+        if: ${{ !cancelled() }}
+        run: python3 -u tests/ui/test_banners_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
 
   hunt-found:
     # A block you found, on the Hunt card for a day (3.9.41): in every theme and with every

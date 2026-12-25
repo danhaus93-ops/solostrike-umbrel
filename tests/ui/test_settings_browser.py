@@ -31,6 +31,8 @@ HOST = 'settings.lonestrike.test'
 # what each tile puts on, in the order of Settings → Themes. The last of LoneStrike's is Holidays: a look of its own for the day
 LOOKS = {'btc': ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk', None],
          'bch': ['cash', 'cash-steam', 'cash-note', 'cash-vault', 'cash-roll', 'cash-jade']}
+# the tick of the tile that is on lies clear of the letters of its name
+CLEAR = "() => { const b = document.querySelector('.ls-pop [data-theme-tile][aria-pressed=true]'), t = [...b.querySelectorAll('span')].find((e) => e.textContent === '✓').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(b.querySelector('div > div')); return [...g.getClientRects()].every((r) => r.right <= t.left + 1 || r.top >= t.bottom || r.bottom <= t.top); }"
 failures = []
 
 
@@ -114,6 +116,7 @@ def main():
                 settings(page, 'Themes')
                 tiles(page).first.wait_for()
                 check('  and its tile has the tick, alone', on(page) == [ids[i]], on(page))
+                check('  beside its name, not on it', page.evaluate(CLEAR), page.evaluate(CLEAR))
             check('no errors on the page', not page.errs, page.errs[:2])
             ctx.close()
         browser.close()

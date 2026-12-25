@@ -6,7 +6,7 @@ import { fmtNum, timeAgo } from './num.js';
 import { explorerBlockUrl } from '../../coin.js';
 import { blockFeedRows, linkableHash } from '../../blockIssues.js';
 import { Case, Ghost, Trophy } from './art.jsx';
-import { Card, List, Part, fiveTones } from './kit.jsx';
+import { Card, Csv, List, Part, fiveTones } from './kit.jsx';
 
 export default function ClaimCard({ topFinders, soloSeen, blocks, issues, blockAlert, nameOf = (x) => x, lang = 'en', tt = (x) => x }) {
   const F = (topFinders || []).slice(0, 5), TONE = fiveTones(), all = F.reduce((a, f) => a + f.count, 0) || 1, solo = (soloSeen || []).slice(0, 3), rows = blockFeedRows(blocks, issues), found = rows.filter((r) => r.kind === 'found'), newest = found[0], n = (blocks || []).length;
@@ -26,7 +26,7 @@ export default function ClaimCard({ topFinders, soloSeen, blocks, issues, blockA
           {solo.map((b, i) => <div key={b.h} className={`lc-row lc-line${i === 2 ? ' t1' : i === 1 ? ' t3' : ''}`} style={{ padding: 'clamp(1px,.7cqh,5px) 0' }} data-solo={b.h}><span className="lc-mono" style={{ fontSize: '.68rem', fontWeight: 700 }}>{fmtNum(b.h)}</span><span className="lc-w lc-g lc-cut" style={{ fontSize: '.64rem', fontWeight: 600 }}>{b.pool}</span><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{timeAgo(b.t)}</span></div>)}
         </Part>
       )}
-      <Part grow title={tt('Solo Strikes — {n} total').replace('{n}', n)} right={n > 0 ? <a href="/api/export/blocks.csv" download style={{ color: 'var(--cyan)', textDecoration: 'none', padding: '4px 0 4px 10px' }}>{tt('⬇ CSV')}</a> : null}>
+      <Part grow title={tt('Solo Strikes — {n} total').replace('{n}', n)} right={n > 0 ? <Csv of="blocks" style={{ padding: '4px 0 4px 10px' }}>{tt('⬇ CSV')}</Csv> : null}>
         <Case lit={!!newest} n={found.length} plate={newest ? [`#${fmtNum(newest.block.height)}${found.length > 3 ? ` +${found.length - 1}` : ''}`, [newest.block.finder ? nameOf(newest.block.finder) : '', newest.ts ? day(newest.ts) : ''].filter(Boolean).join(' · ')] : [tt('Reserved for your first block'), 'No. ________']}>
           {newest ? found.slice(0, 3).map((r, i) => <Trophy key={r.key} r={r} i={i} main={i === 0} hot={!!blockAlert && i === 0}/>) : <Ghost/>}
         </Case>

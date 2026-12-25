@@ -62,6 +62,7 @@ html{background:var(--bg-void)}
 ::selection{background:rgba(245,166,35,0.2)}
 
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes lsFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes blockBoom{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
 /* v1.11.41: Times Square LED megaboard. Per-pill flow animated via Web

@@ -524,7 +524,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.42'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.43'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -1276,7 +1276,7 @@ function CopyablePort({ health, port, ssl }) {
           fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.1em',
           fontWeight:800, whiteSpace:'nowrap',
           boxShadow:'0 2px 8px rgba(var(--amber-rgb),0.5)',
-          animation:'fadeIn 0.18s ease both',
+          animation:'lsFadeIn 0.18s ease both',
           pointerEvents:'none', zIndex:10,
         }}>✓ COPIED</span>
       )}
@@ -1914,12 +1914,30 @@ function SyncWarningBanner({ sync, tt = (x) => x }) {
   );
 }
 
+// 3.9.43: the banners at the top of the screen stand under each other: offline miners, hot ones, then a
+// block that is in trouble. They were pinned to the same spot, so "2 WORKERS OFFLINE" hid the other two.
+// Each tells the next how much room it takes, in a CSS variable.
+function useBannerRoom(name, shown) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current, root = document.documentElement.style;
+    if (!shown || !el) return undefined;
+    const set = () => root.setProperty(name, `${Math.ceil(el.getBoundingClientRect().height) + 6}px`);
+    set();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set);
+    ro?.observe(el);
+    return () => { ro?.disconnect(); root.removeProperty(name); };
+  }, [name, shown]);
+  return ref;
+}
+
 // ── Hot-miner banner (v1.9.0) ────────────────────────────────────────────────
 // Shows a single dismissible banner at the top of the screen when one or more
 // workers report tempC ≥ TEMP_RED_C. The banner collapses multiple hot miners
 // into one entry with a count + tap-to-expand. Mirrors the style/behavior of
-// OfflineToasts so the two banners coexist visually. Dismissal is per-session
-// (in component state) — re-mounts on next page reload.
+// OfflineToasts. A dismissed miner stays quiet until it has cooled off (3.9.43:
+// 5 °C under red); before, it never warned again while the page was open, and
+// dismissing a second miner brought the first one's warning back.
 function HotMinerBanner({ workers, aliases }) {
   const [dismissed, setDismissed] = useState(new Set());
   const [expanded, setExpanded]   = useState(false);
@@ -1930,6 +1948,16 @@ function HotMinerBanner({ workers, aliases }) {
     return Number.isFinite(t) && t >= tempFor(w.name).red; // v3.1.1 per-miner
   });
   const visible = hot.filter(w => !dismissed.has(w.name));
+  const room = useBannerRoom('--ls-hot-room', visible.length > 0);
+  useEffect(() => {
+    setDismissed(prev => {
+      const next = [...prev].filter(name => {
+        const t = (workers || []).find(w => w && w.name === name)?.live?.tempC;
+        return !(Number.isFinite(t) && t < tempFor(name).red - 5);
+      });
+      return next.length === prev.size ? prev : new Set(next);
+    });
+  }, [workers]);
   if (visible.length === 0) return null;
 
   const dismiss = (name) => {
@@ -1941,12 +1969,12 @@ function HotMinerBanner({ workers, aliases }) {
   };
 
   const dismissAll = () => {
-    setDismissed(new Set(visible.map(w => w.name)));
+    setDismissed(prev => new Set([...prev, ...visible.map(w => w.name)]));
   };
 
   return (
-    <div style={{
-      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem)',
+    <div className="ls-hot-alert" ref={room} style={{
+      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem + var(--ls-off-room, 0px))',
       left:'0.75rem', right:'0.75rem',
       zIndex:240,
       pointerEvents:'auto',
@@ -2036,7 +2064,7 @@ function BlockIssueBanner({ tt = (x) => x, poolState, aliases }) {
   };
   return (
     <div className="ls-block-alert" role="alert" data-tone={note.tone} style={{
-      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem)', left:'0.75rem', right:'0.75rem',
+      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem + var(--ls-off-room, 0px) + var(--ls-hot-room, 0px))', left:'0.75rem', right:'0.75rem',
       zIndex:245, pointerEvents:'auto',
     }}>
       <div style={{
@@ -2096,6 +2124,8 @@ function OfflineToasts({ workers, aliases }) {
         const idx = next.findIndex(b => b.name === w.name);
         if (prevStatus && prevStatus !== 'offline' && isOffline && idx === -1) {
           next.push({ name:w.name, displayName:displayName(w.name, aliases), lastSeen:w.lastSeen, minerType:w.minerType, recovered:false });
+        } else if (idx !== -1 && isOffline && next[idx].recovered) {
+          next[idx] = { ...next[idx], recovered:false, lastSeen:w.lastSeen };   // gone again before "back online" was
         } else if (idx !== -1 && !isOffline && !next[idx].recovered) {
           // v1.8.3-rev27: stamp recoveredAt so the auto-dismiss interval can age
           // each banner independently. Previous per-effect setTimeout approach
@@ -2126,6 +2156,7 @@ function OfflineToasts({ workers, aliases }) {
 
   const dismiss = (name) => setBanners(b => b.filter(x => x.name !== name));
   const dismissAll = () => setBanners([]);
+  const room = useBannerRoom('--ls-off-room', banners.length > 0);
 
   if (!banners.length) return null;
 
@@ -2134,7 +2165,7 @@ function OfflineToasts({ workers, aliases }) {
   const offlineCount     = offlineBanners.length;
 
   return (
-    <div style={{
+    <div className="ls-offline-alert" ref={room} style={{
       position:'fixed', top:'calc(env(safe-area-inset-top) + 4px)', left:'50%',
       transform:'translateX(-50%)', zIndex:1000, maxWidth:'min(96vw, 480px)',
       width:'calc(100% - 16px)', display:'flex', flexDirection:'column', gap:6,
@@ -6842,6 +6873,7 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 // useStratumHost() so the footer ports and any other stratum URL builder
 // uses the same configured value.
 // v1.11.41: memoized to skip re-renders when props unchanged across WS broadcasts
+// (sv2Key: LS_PORTS isn't a prop, so its late arrival has to be one to draw the card again)
 const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stratumHealth, startedAt, tt = (x) => x }) {
   const [copied, setCopied] = useState('');
 
@@ -7410,37 +7442,6 @@ function RecentBlocksPanel({ tt = (x) => x, netBlocks, privateMode }) {
   );
 }
 
-// ── Confetti / block alert ────────────────────────────────────────────────────
-function Confetti() {
-  const pieces = useMemo(() => Array.from({length: 60}).map((_, i) => ({
-    id: i,
-    left: Math.random() * 100,
-    delay: Math.random() * 0.5,
-    duration: 2 + Math.random() * 1.5,
-    color: ['#F5A623', '#39FF6A', '#00FFD1', '#fff'][i % 4],
-  })), []);
-  return <div style={{position:'fixed', inset:0, pointerEvents:'none', zIndex:1000, overflow:'hidden'}}>{pieces.map(p=>(
-    <div key={p.id} style={{position:'absolute', top:'-20px', left:`${p.left}%`, width:6, height:14, background:p.color, animation:`confettiFall ${p.duration}s ${p.delay}s linear forwards`, transform:'rotate(0deg)'}}/>
-  ))}</div>;
-}
-function BlockAlert({ tt = (x) => x, show, block, onDismiss }) {
-  if (!show||!block) return null;
-  return (
-    <>
-      <Confetti/>
-      <div onClick={onDismiss} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.85)',zIndex:999,display:'flex',alignItems:'center',justifyContent:'center',padding:'1rem',cursor:'pointer'}}>
-        <div style={{textAlign:'center',background:'var(--bg-elevated, #15161a)',border:'1px solid var(--amber)',padding:'2.4rem 2rem',width:'min(420px, 100%)',boxSizing:'border-box',boxShadow:'0 0 50px rgba(var(--amber-rgb),0.5)'}}>
-          <div style={{fontSize:60,animation:'pulse 1.2s infinite',willChange:'opacity'}}>{emo('⚡')}</div>
-          <div style={{fontFamily:'var(--fd)',fontSize:'2rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em',marginTop:14,textShadow:'0 0 25px var(--amber)'}}>{tt('BLOCK STRUCK!')}</div>
-          <div style={{fontFamily:'var(--fm)',fontSize:'1.05rem',color:'var(--text-1)',marginTop:8}}>Block #{fmtNum(block.height||0)}</div>
-          <div style={{fontFamily:'var(--fd)',fontSize:'1.4rem',color:'var(--green)',fontWeight:700,marginTop:14,textShadow:'0 0 14px rgba(57,255,106,0.45)'}}>+{(block.reward||0).toFixed(3)} {TICKER}</div>
-          <div style={{fontSize:'0.7rem',color:'var(--text-2)',marginTop:14,fontFamily:'var(--fd)',letterSpacing:'0.1em'}}>{tt('tap to dismiss')}</div>
-        </div>
-      </div>
-    </>
-  );
-}
-
 // ── Setup Form ────────────────────────────────────────────────────────────────
 function SetupForm({ tt = (x) => x, saveConfig }) {
   const [a, setA] = useState('');
@@ -7914,7 +7915,8 @@ function BackupSection({ tt = (x) => x }) {
       hasIdentity: !!p.nostrPrivkey,
       firstSeen: p.pulseFirstSeen ? new Date(p.pulseFirstSeen).toLocaleDateString() : null,
       addr: c.payoutAddress ? (c.payoutAddress.slice(0, 8) + '\u2026' + c.payoutAddress.slice(-4)) : null,
-      nearMisses: Array.isArray(p.closestCalls) ? p.closestCalls.length : 0,
+      nearMisses: ((p.snapshots && p.snapshots.closestCalls) || p.closestCalls || []).length,
+      blocks: Array.isArray(p.blocks) ? p.blocks.length : 0,
       hooks: Array.isArray(blob.files.webhooks) ? blob.files.webhooks.length : 0,
     });
   };
@@ -7953,7 +7955,8 @@ function BackupSection({ tt = (x) => x }) {
     <div style={{padding:'0.85rem 1rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginTop:18}}>
       <div style={{fontFamily:'var(--fd)',fontSize:'0.58rem',letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:8}}>💾 {tt('Backup & Migrate')}</div>
       <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',lineHeight:1.55,marginBottom:14}}>
-        {tt('Moves your Pulse identity, payout address, settings and stats history to another install. Found blocks and best diff are rebuilt from your pool logs, so they stay behind.')}
+        {IS_CASH ? tt('Moves your Pulse identity, payout address, settings and stats history to another install. Your found blocks stay with the pool that found them.')
+          : tt('Moves your Pulse identity, payout address, settings, found blocks and stats history to another install.')}
       </div>
 
       <div style={group}>{tt('Export')}</div>
@@ -7967,18 +7970,18 @@ function BackupSection({ tt = (x) => x }) {
       <input type="file" accept="application/json,.json" onChange={onFile}
         style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-2)',marginBottom:8,display:'block'}}/>
       <textarea value={paste} onChange={e=>setPaste(e.target.value)} placeholder={tt('\u2026or paste the backup JSON here')}
-        style={{width:'100%',minHeight:52,padding:'6px 8px',fontFamily:'var(--fm)',fontSize:'0.58rem',background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)',boxSizing:'border-box',resize:'vertical'}}/>
+        style={{width:'100%',minHeight:52,padding:'6px 8px',fontFamily:'var(--fm)',fontSize:'0.58rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',boxSizing:'border-box',resize:'vertical'}}/>
       {paste.trim() && !preview && (
         <button onClick={()=>inspect(paste)} style={{...btn, marginTop:6}}>{tt('Check backup')}</button>
       )}
 
       {preview && (
-        <div style={{marginTop:10,padding:'8px 10px',background:'var(--bg)',border:'1px solid var(--amber)'}}>
+        <div style={{marginTop:10,padding:'8px 10px',background:'var(--bg-deep)',border:'1px solid var(--amber)'}}>
           <div style={{fontFamily:'var(--fd)',fontSize:'0.56rem',letterSpacing:'0.1em',textTransform:'uppercase',color:'var(--amber)',marginBottom:6}}>{tt('This backup contains')}</div>
           <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-1)',lineHeight:1.7}}>
             {preview.hasIdentity ? <div>{tt('Pulse identity')}{preview.firstSeen ? ' \u00b7 ' + tt('joined') + ' ' + preview.firstSeen : ''}</div> : <div style={{color:'var(--text-3)'}}>{tt('No Pulse identity')}</div>}
             {preview.addr && <div>{tt('Payout')} {preview.addr}</div>}
-            <div>{preview.nearMisses} {tt('near misses')} \u00b7 {preview.hooks} {tt('webhooks')}</div>
+            <div>{preview.blocks > 0 && <>{preview.blocks} {tt('blocks found')} {'\u00b7'} </>}{preview.nearMisses} {tt('near misses')} {'\u00b7'} {preview.hooks} {tt('webhooks')}</div>
             <div style={{color:'var(--text-3)',fontSize:'0.56rem',marginTop:4}}>{tt('From v')}{preview.appVersion} \u00b7 {preview.exportedAt.slice(0,10)}</div>
           </div>
           <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--red)',marginTop:8,lineHeight:1.5}}>
@@ -8674,8 +8677,8 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
                 minHeight: 60,
               }}>
                 <div style={{
-                  fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '0.85rem',
-                  color: tile ? tile.name : t.css['--amber'], letterSpacing: '0.08em',
+                  fontFamily: 'var(--fd)', fontWeight: 700, fontSize: selected ? 'min(0.85rem, 3.1vw)' : '0.85rem',
+                  color: tile ? tile.name : t.css['--amber'], letterSpacing: selected ? '0.04em' : '0.08em', paddingRight: selected ? 16 : 0,      // room for the tick
                 }}>{hol ? <>{tt('Holidays')} {t.holiday ? t.holiday.emoji : '🎁'}</> : tt(t.label)}</div>
                 {hol && (
                   <div style={{
@@ -9003,7 +9006,7 @@ function ApiKeySection({ tt = (x) => x }) {
         <button onClick={reveal} style={btn}>{tt('Reveal key')}</button>
       ) : (
         <div>
-          <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--amber)',wordBreak:'break-all',userSelect:'all',padding:'6px 8px',background:'var(--bg)',border:'1px solid var(--border)',marginBottom:6}}>{keyVal}</div>
+          <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--amber)',wordBreak:'break-all',userSelect:'all',padding:'6px 8px',background:'var(--bg-deep)',border:'1px solid var(--border)',marginBottom:6}}>{keyVal}</div>
           <button onClick={copy} style={btn}>{copied ? '\u2713 ' + tt('Copied') : tt('Copy')}</button>
         </div>
       )}
@@ -9014,7 +9017,7 @@ function ApiKeySection({ tt = (x) => x }) {
       <div style={hint}>{tt('Paste a key copied from a device that already works.')}</div>
       <div style={{display:'flex',gap:6}}>
         <input value={paste} onChange={e=>setPaste(e.target.value)} placeholder={tt('Paste API key\u2026')}
-          style={{flex:1,minWidth:0,padding:'6px 8px',fontFamily:'var(--fm)',fontSize:'0.62rem',background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
+          style={{flex:1,minWidth:0,padding:'6px 8px',fontFamily:'var(--fm)',fontSize:'0.62rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
         <button onClick={applyPaste} style={btn}>{tt('Pair')}</button>
       </div>
       {err && <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--red)',marginTop:6}}>{err}</div>}
@@ -9065,7 +9068,7 @@ function DeviceApiSection({ tt = (x) => x }) {
       )}
       {info && info.enabled && (
         <>
-          <div className="ls-device-url" style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--amber)',wordBreak:'break-all',userSelect:'all',padding:'6px 8px',background:'var(--bg)',border:'1px solid var(--border)',marginBottom:8}}>{url}</div>
+          <div className="ls-device-url" style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--amber)',wordBreak:'break-all',userSelect:'all',padding:'6px 8px',background:'var(--bg-deep)',border:'1px solid var(--border)',marginBottom:8}}>{url}</div>
           <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
             <button className="ls-device-copy" onClick={copy} style={btn}>{copied ? '✓ ' + tt('Copied') : tt('Copy URL')}</button>
             <a className="ls-device-open" href={url} target="_blank" rel="noopener noreferrer" style={{...btn, textDecoration:'none', display:'inline-block'}}>{tt('Open')}</a>
@@ -9085,6 +9088,8 @@ function DeviceApiSection({ tt = (x) => x }) {
 // v3.4.1: full-screen gate for an unpaired device. Replaces the fallthrough to
 // the setup form (which implied a fresh pool). The how-to lives ON the screen:
 // where the key is, a paste field, and an SSH fallback \u2014 no Discord required.
+// where the API key is, in the app's folder on an Umbrel: each app's own, from the App Store or ours
+const KEY_FILE = { btc: 'lonestrike/data/config', 'btc-community': 'danhaus93-solostrike/data/config', bch: 'lonestrike-cash/data/lonestrike', 'bch-community': 'sslabs-solostrike-cash/data/lonestrike' };
 function PairGate({ tt = (x) => x }) {
   const [paste, setPaste] = useState('');
   const [err, setErr]     = useState('');
@@ -9124,7 +9129,7 @@ function PairGate({ tt = (x) => x }) {
   const num  = {fontFamily:'var(--fd)',fontSize:'0.7rem',fontWeight:700,color:'var(--amber)',flexShrink:0};
   const txt  = {fontFamily:'var(--fm)',fontSize:'0.68rem',color:'var(--text-1)',lineHeight:1.55};
   return (
-    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'1.2rem',background:'var(--bg)'}}>
+    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'1.2rem'}}>
       <div style={{width:'min(440px, 100%)',boxSizing:'border-box',padding:'1.4rem',background:'var(--bg-raised)',border:'1px solid var(--border)'}} className="fade-in">
         <div style={{fontFamily:'var(--fd)',fontSize:'1rem',fontWeight:700,letterSpacing:'0.06em',color:'var(--amber)',marginBottom:10}}>{emo('🔑')} {tt('Pair this device')}</div>
         <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',lineHeight:1.6,marginBottom:14}}>
@@ -9137,7 +9142,7 @@ function PairGate({ tt = (x) => x }) {
               : tt('Enter the app password. umbrelOS shows it as the Default password when you open LoneStrike; to see it again, right-click (or long-press) the LoneStrike icon on your Umbrel home screen.')}</span></div>
             <div style={{display:'flex',gap:6,marginTop:8}}>
               <input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>{ if (e.key === 'Enter') unlock(); }} placeholder={onStartOS ? tt('Dashboard password\u2026') : tt('App password\u2026')} autoFocus autoComplete="current-password"
-                style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
+                style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
               <button onClick={unlock} disabled={busy} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'var(--on-hot, #000)',opacity:busy?0.6:1}}>{tt('Unlock')}</button>
             </div>
             <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:12}}>{tt('Or paste the API key from a device that already works:')}</div>
@@ -9147,13 +9152,13 @@ function PairGate({ tt = (x) => x }) {
         {!passwordMode && <div style={step}><span style={num}>2.</span><span style={txt}>{tt('Paste it below.')}</span></div>}
         <div style={{display:'flex',gap:6,marginTop:12}}>
           <input value={paste} onChange={e=>setPaste(e.target.value)} placeholder={tt('Paste API key\u2026')} autoFocus={!passwordMode}
-            style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
+            style={{flex:1,minWidth:0,padding:'10px',fontFamily:'var(--fm)',fontSize:16,background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)'}}/>
           <button onClick={apply} style={{padding:'10px 16px',fontFamily:'var(--fd)',fontSize:'0.68rem',fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',cursor:'pointer',border:'none',background:'var(--amber)',color:'var(--on-hot, #000)'}}>{tt('Pair')}</button>
         </div>
         {err && <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--red)',marginTop:8}}>{err}</div>}
         <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:14,lineHeight:1.6}}>
           {tt('No paired device handy? Over SSH:')}<br/>
-          <span style={{userSelect:'all',color:'var(--text-2)'}}>cat ~/umbrel/app-data/danhaus93-solostrike/data/config/api-key</span> <span style={{display:'block',marginTop:3,userSelect:'all',color:'var(--text-2)'}}>official install: cat ~/umbrel/app-data/lonestrike/data/config/api-key</span>
+          <span style={{userSelect:'all',color:'var(--text-2)',overflowWrap:'anywhere'}}>cat ~/umbrel/app-data/{KEY_FILE[(IS_CASH ? 'bch' : 'btc') + (LS_PORTS.store === 'community' ? '-community' : '')]}/api-key</span>
         </div>
       </div>
     </div>
@@ -16564,16 +16569,29 @@ export default function App() {
     window.addEventListener('ls-auth-401', h);
     return () => window.removeEventListener('ls-auth-401', h);
   }, []);
-  const { connected, state: poolState, blockAlert, saveConfig, getConfig } = usePool();
+  const { connected, state: poolState, blockAlert, saveConfig, getConfig } = usePool(loadPorts);
   // v3.6.1 (hotfix): declared AFTER poolState — v3.6.0 placed this above the
   // usePool() line, and the dependency array evaluated poolState in its TDZ,
   // crashing every render. // map components fetch coastline data outside poolState's reach; give
   // them the privacy prefs via a window flag refreshed on every state update.
   useEffect(() => { try { window.__LS_PRIVACY = { lock: !!poolState?.privateMode, ...(poolState?.privacy || {}) }; } catch (e) {} }, [poolState]);
+  // 3.9.43: the pool makes its SV2 key the first time it starts, which on a new install is after the payout
+  // address. The ports are read once, so the setup's own "connect your miners" and the Stratum card had no SV2
+  // address until somebody loaded the page again: they are read again until the key is there.
+  const [, setSv2Key] = useState(null);
+  useEffect(() => {
+    if (!poolState?._loaded || authBlocked || LS_PORTS.sv2Pubkey) return undefined;
+    let timer = null, tries = 0, gone = false;
+    const ask = () => loadPorts().then(() => {
+      if (gone) return;
+      if (LS_PORTS.sv2Pubkey) setSv2Key(LS_PORTS.sv2Pubkey);
+      else timer = setTimeout(ask, ++tries < 30 ? 4000 : 60000);
+    });
+    timer = setTimeout(ask, 1000);
+    return () => { gone = true; clearTimeout(timer); };
+  }, [poolState?._loaded, poolState?.payoutAddress, authBlocked]);
   TEMP_OVERRIDES = poolState?.tempOverrides || TEMP_OVERRIDES; // v3.1.1 per-miner thresholds sync
   if (poolState?.minerModels) setMinerModels(poolState.minerModels);   // 3.9.34: the miners picked by hand
-  const lastBlock = blockAlert; // alias — block alert IS the last block info
-  const setBlockAlert = () => {}; // no-op since usePool auto-clears
   const refreshConfig = () => { fetch('/api/state').then(r=>r.json()).catch(()=>{}); };
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(null);   // 3.9.30: the tab Settings opens at, or its first
@@ -16591,10 +16609,12 @@ export default function App() {
   // says whether this is a brand-new install or only a new phone (news.js, newsFor)
   const [news, setNews] = useState(() => (firstVisit() ? null : newsFor({ coin: COIN, store: LS_PORTS.store, seen: readSeen() })));
   useEffect(() => {
-    if (news || !poolState?._loaded) return;      // before that it has no address yet, whatever this install is
+    // before that it has no address yet, whatever this install is; nor behind the app password (3.9.43: a new
+    // phone passed for a brand-new install there, and the story it should have got was marked as read)
+    if (news || authBlocked || !poolState?._loaded) return;
     const n = newsFor({ coin: COIN, store: LS_PORTS.store, seen: readSeen(), first: true, fresh: !poolState.payoutAddress });
     markSeen(n.skip); setNews(n);
-  }, [news, poolState]);
+  }, [news, poolState, authBlocked]);
   const closeNews = () => { markSeen([...news.items, ...news.more].map((n) => n.id)); setNews({ items: [], more: [], skip: [] }); };
   // 3.9.30: one tap to join Pulse, from the news, the Pulse card or the first-run
   // pop-up: what the switch in Settings → Pulse does. The next state update
@@ -16753,12 +16773,15 @@ export default function App() {
     saveTickerMetrics(next.metricIds);
   }, []);
 
-  // First-time onboarding
+  // First-time onboarding, once the pool has said that it has no address, and only in a browser
+  // it talks to (3.9.43). It came up before either was known: on a new install, ahead of the app
+  // password, so its address step ended in "unauthorized"; and on every other phone or computer
+  // of a pool that had long been set up, each time it was opened.
   useEffect(() => {
-    if (poolState && !poolState.payoutAddress && !hasCompletedWizard()) {
+    if (poolState?._loaded && !authBlocked && !poolState.payoutAddress && !hasCompletedWizard()) {
       setShowOnboarding(true);
     }
-  }, [poolState?.payoutAddress]);
+  }, [poolState?._loaded, poolState?.payoutAddress, authBlocked]);
 
   // Drag handlers
   const onDragStart = (id) => setDraggedId(id);
@@ -17547,6 +17570,12 @@ export default function App() {
     );
   }
 
+  // v3.4.1: unpaired device gets the pairing gate, NOT the setup form (which
+  // implied a fresh pool and invited re-entering the payout address).
+  if (authBlocked) {
+    return <PairGate tt={tt}/>;
+  }
+
   if (showOnboarding) {
     return (
       <OnboardingWizard
@@ -17560,12 +17589,6 @@ export default function App() {
         onSkip={() => setShowOnboarding(false)}
       />
     );
-  }
-
-  // v3.4.1: unpaired device gets the pairing gate, NOT the setup form (which
-  // implied a fresh pool and invited re-entering the payout address).
-  if (authBlocked) {
-    return <PairGate tt={tt}/>;
   }
 
   if (poolState && !poolState.payoutAddress) {
@@ -17680,7 +17703,7 @@ export default function App() {
     workers: <WorkerGrid tt={tt} workers={workers} aliases={aliases} outages={poolState?.outages} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
     network: <NetworkCard tt={tt} network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} nodeInfo={poolState?.nodeInfo} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock} netBlocks={poolState?.netBlocks}/>,
     node: <BitcoinNodePanel tt={tt} nodeInfo={poolState?.nodeInfo} sync={poolState?.sync} zmq={poolState?.zmq}/>,
-    stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt}/>,
+    stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt} sv2Key={LS_PORTS.sv2Pubkey}/>,
     hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} found={foundOnHunt} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
     luck: <LuckCard tt={tt} luck={poolState?.luck} odds={poolState?.odds} effort={poolState?.snapshots?.blockEffort} sharesThisRound={Math.max(0,(poolState?.shares?.accepted||0)-(poolState?._sharesAtLastBlock||0))} netDiff={Number(poolState?.network?.difficulty) || 0}/>,
     retarget: IS_CASH ? null : <RetargetCard tt={tt} lang={lang} retarget={poolState?.retarget}/>,
@@ -17867,7 +17890,6 @@ export default function App() {
       </footer>
       )}
 
-      <BlockAlert tt={tt} show={!!blockAlert} block={lastBlock} onDismiss={()=>setBlockAlert(false)}/>
       <OfflineToasts workers={workers} aliases={aliases}/>
       <HotMinerBanner workers={workers} aliases={aliases}/>
       <BlockIssueBanner tt={tt} poolState={poolState} aliases={aliases}/>

@@ -11,6 +11,7 @@ import { look } from '../looks/look.js';
 import { tones } from '../looks/tones.js';
 import { ltr } from './num.js';
 import { useMore, useOnScreen } from './box.js';
+import { saveCsv } from '../../download.js';
 export { useBox } from './box.js';
 
 export function Card({ id, title, right, onClick, children, label }) {
@@ -24,6 +25,12 @@ export function Card({ id, title, right, onClick, children, label }) {
     </div>
   );
 }
+
+// "⬇ CSV": a file the API makes (download.js)
+export const Csv = ({ of, style, children }) => (
+  <button type="button" data-csv={of} onClick={(e) => { e.stopPropagation(); saveCsv(of).catch(() => {}); }}
+    style={{ background: 'none', border: 0, borderRadius: 0, boxShadow: 'none', font: 'inherit', letterSpacing: 'inherit', textTransform: 'inherit', textShadow: 'inherit', color: 'var(--cyan)', cursor: 'pointer', whiteSpace: 'nowrap', ...style }}>{children}</button>
+);
 
 // a list that can be scrolled inside its card
 export const List = ({ className = '', ...rest }) => <div ref={useMore()} className={`${className} lc-scroll`.trim()} {...rest}/>;

@@ -498,8 +498,13 @@ async function luxosProfileVoltageMv(ip, freqHint) {
   return v < 100 ? Math.round(v * 1000) : Math.round(v); // volts -> mV
 }
 
+// 3.9.43: always answers. A reply it couldn't read threw inside a promise that then never ended: the miner
+// kept its last reading, or none, without a word why, and every try left one more promise behind.
 function tryCgminer(ip) {
-  return new Promise(async (resolve) => {
+  return readCgminer(ip).catch((e) => ({ ok: false, alignmentStatus: 'unreachable', error: `unreadable reply: ${e.message}` }));
+}
+function readCgminer(ip) {
+  return new Promise(async (resolve, reject) => { try {
     const [poolsRes, summaryRes, statsRes, devsRes, powerRes, versionRes] = await Promise.all([
       cgminerCommand(ip, 'pools'),
       cgminerCommand(ip, 'summary'),
@@ -558,7 +563,7 @@ function tryCgminer(ip) {
     }
 
     resolve({ ok: true, adapter: 'cgminer', pools, live });
-  });
+  } catch (e) { reject(e); } });
 }
 
 // ── TNA-OS envelope normalizer ───────────────────────────────────────────────
@@ -678,7 +683,6 @@ function extractCgminerLive(summary, stats, devs, fwDesc, power = [], version = 
     efficiencyJTH: null,
     frequencyMhz: null,
     coreVoltageMv: null,
-    inputVoltageV: null,
     coreVoltageSetMv: null,
     sharesAccepted: null,
     sharesRejected: null,
@@ -1413,7 +1417,7 @@ function computeAlignment(pools, payoutAddress) {
     return { status: 'disabled', error: 'pools_not_array', configuredPools: [] };
   }
 
-  const configuredPools = pools.map(p => {
+  const configuredPools = pools.filter(p => p && typeof p === 'object').map(p => {
     const url      = p.URL ?? p.url ?? null;
     const user     = p.User ?? p.user ?? null;
     const priority = p.Priority ?? p.priority ?? null;

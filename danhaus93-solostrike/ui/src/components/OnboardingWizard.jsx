@@ -123,7 +123,7 @@ function StepLanguage({ tt = (x)=>x, lang = 'en', onLangChange, onNext }) {
         })}
       </div>
       <div style={{display:'flex', gap:8}}>
-        <button style={btnPrimary} onClick={onNext}>{tt('Continue')} →</button>
+        <button style={btnPrimary} onClick={onNext}>{tt('Continue')}{'\u00a0'}→</button>
       </div>
     </>
   );
@@ -163,7 +163,7 @@ function StepWelcome({ tt = (x)=>x, onNext, onBack, onSkip }) {
       </div>
       <div style={{display:'flex', gap:8}}>
         <button style={btnSecondary} onClick={onBack}>← {tt('Back')}</button>
-        <button style={btnPrimary} onClick={onNext}>{tt('Get Started')} →</button>
+        <button style={btnPrimary} onClick={onNext}>{tt('Get Started')}{'\u00a0'}→</button>
       </div>
       <div style={skipLink} onClick={onSkip}>{tt('Skip setup')}</div>
     </>
@@ -229,7 +229,7 @@ function StepAddress({ tt = (x)=>x, addr, setAddr, onNext, onBack, onSkip, loadi
           onClick={() => valid && onNext()}
           disabled={!valid || loading}
         >
-          {loading ? tt('Saving…') : `${tt('Continue')} →`}
+          {loading ? tt('Saving…') : `${tt('Continue')}\u00a0→`}
         </button>
       </div>
       <div style={skipLink} onClick={onSkip}>{tt('Skip setup')}</div>
@@ -349,7 +349,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
       </div>
       <div style={{display:'flex', gap:8}}>
         <button style={btnSecondary} onClick={onBack}>← {tt('Back')}</button>
-        <button style={btnPrimary} onClick={onNext}>{tt("I've Connected My Miners")} →</button>
+        <button style={btnPrimary} onClick={onNext}>{tt("I've Connected My Miners")}{'\u00a0'}→</button>
       </div>
       <div style={skipLink} onClick={onSkip}>{tt('Skip setup')}</div>
     </>
@@ -432,7 +432,7 @@ function StepWaiting({ tt = (x)=>x, onNext, onBack, onSkip }) {
         <button style={btnSecondary} onClick={onBack}>← {tt('Back')}</button>
         {showContinue && (
           <button style={btnPrimary} onClick={onNext}>
-            {firstWorker ? `${tt("Let's Go")} →` : `${tt('Continue anyway')} →`}
+            {firstWorker ? `${tt("Let's Go")}\u00a0→` : `${tt('Continue anyway')}\u00a0→`}
           </button>
         )}
       </div>
@@ -474,7 +474,7 @@ function StepTour({ tt = (x)=>x, onDone, onBack }) {
       </div>
       <div style={{display:'flex', gap:8}}>
         <button style={btnSecondary} onClick={onBack}>← {tt('Back')}</button>
-        <button style={btnPrimary} onClick={onDone}>{tt('Enter Dashboard')} →</button>
+        <button style={btnPrimary} onClick={onDone}>{tt('Enter Dashboard')}{'\u00a0'}→</button>
       </div>
     </>
   );
@@ -483,6 +483,8 @@ function StepTour({ tt = (x)=>x, onDone, onBack }) {
 // ── Main wizard component ────────────────────────────────────────────────
 export default function OnboardingWizard({ onComplete, onSkip: onSkipProp, tt = (x)=>x, lang = 'en', onLangChange }) {
   const [step, setStep] = useState(1);
+  const top = useRef(null);
+  useEffect(() => { if (top.current) top.current.scrollTop = 0; }, [step]);      // each step from its top: the one before may have been long
   const [addr, setAddr] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -516,7 +518,7 @@ export default function OnboardingWizard({ onComplete, onSkip: onSkipProp, tt = 
   const skip = () => { if (onSkipProp) onSkipProp(); else finish(); };
 
   return (
-    <div style={layoutOuter}>
+    <div ref={top} style={layoutOuter}>
       <div style={{width:'min(560px, 100%)'}}>
         <div style={{textAlign:'center', marginBottom:'0.5rem'}}>
           <span style={{fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:700,

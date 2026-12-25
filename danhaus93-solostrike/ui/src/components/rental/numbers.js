@@ -74,15 +74,15 @@ export function rentalStats({ rental, net, reward, price, years, now = Date.now(
   const hr = r.hashrate > 0 ? r.hashrate : 0;
   const top = (r.vault && r.vault.top) || [];
   const mins = Math.max(r.last - r.since, 0) / 60000;
-  const tries = r.accepted + r.rejected;
+  const accepted = Number(r.accepted) || 0, rejected = Number(r.rejected) || 0, tries = accepted + rejected, blocks = r.blocks || [];
   const soFar = D ? chanceOf(((r.vault && r.vault.work) || 0) / D) : 0;
   const inHour = D && hr ? chanceOf((hr * HOUR) / perBlock) : 0, inDay = D && hr ? chanceOf((hr * DAY) / perBlock) : 0;
   const pays = D && reward > 0 ? (r.work / D) * reward : 0;    // what this much work earns on average, in BCH
-  const perMin = mins >= 1 ? r.accepted / mins : null;
-  const rej = tries > 0 ? r.rejected / tries : 0;
+  const perMin = mins >= 1 ? accepted / mins : null;
+  const rej = tries > 0 ? rejected / tries : 0;
   return {
-    found: r.blocks.length,
-    won: r.blocks.reduce((a, b) => a + (Number(b.amount) || Number(reward) || 0), 0),
+    found: blocks.length,
+    won: blocks.reduce((a, b) => a + (Number(b.amount) || Number(reward) || 0), 0),
     chances: [odds(soFar), odds(inHour), odds(inDay)],         // of a block: so far, this hour, the next 24 hours
     every: D && hr ? every(perBlock / hr, years) : ['–', ''],
     top: [0, 1, 2].map((i) => diffParts(top[i])),
@@ -90,7 +90,7 @@ export function rentalStats({ rental, net, reward, price, years, now = Date.now(
     speed: rateParts(hr), average: r.average > 0 ? rateParts(r.average) : ['–', ''],
     rejected: tries > 0 ? (rej > 0 && rej < 0.001 ? '<0.1%' : (rej * 100).toFixed(1) + '%') : '–',
     rejectLevel: rej < 0.01 ? 'good' : rej < 0.03 ? 'fair' : 'bad',
-    tries: r.accepted.toLocaleString('en-US'),
+    tries: accepted.toLocaleString('en-US'),
     perMin: perMin == null ? '–' : perMin >= 10 ? Math.round(perMin).toLocaleString('en-US') : perMin.toFixed(1),
     work: workParts(r.work),
     pays, paysFiat: pays > 0 && price > 0 ? pays * price : null,

@@ -137,7 +137,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.42',
+  version: '3.9.43',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -197,7 +197,12 @@ async function loadConfig() {
   } catch (e) { await keepUnreadable(CONFIG_FILE, e); }
   return {};
 }
+// 3.9.43: a backup was loaded (/api/backup/import) and waits for the restart: from then on nothing
+// this process knows is written over it. It was: every stop saves on its way out, and a timer each
+// minute, so of a backup's history nothing was ever left after the restart it asks for.
+let restored = false;
 async function saveConfig() {
+  if (restored) return;
   try {
     await writeJsonAtomic(CONFIG_FILE, cfg);
   } catch (e) { console.error('saveConfig failed:', e.message); }
@@ -296,6 +301,7 @@ async function loadPersist() {
 let _persistChain = Promise.resolve();
 async function savePersist(obj) {
   _persistChain = _persistChain.then(async () => {
+    if (restored) return;
     try {
       let existing = _persistMirror || {};
       try {
@@ -348,6 +354,7 @@ async function loadHooks() {
   } catch (e) { console.error('loadHooks failed:', e.message); }
 }
 async function saveHooks() {
+  if (restored) return;
   try {
     await writeJsonAtomic(HOOKS_FILE, state.webhooks || []);
   } catch (e) { console.error('saveHooks failed:', e.message); }
@@ -586,7 +593,10 @@ async function pollBitcoind() {
       const elapsedSec = (Date.now() / 1000) - startBlock.time;
       const blocksDoneInEpoch = blocks - retargetEpochStart;
       const expectedSecPerBlock = 600;
-      const actualSecPerBlock = blocksDoneInEpoch > 0 ? elapsedSec / blocksDoneInEpoch : expectedSecPerBlock;
+      // 3.9.43: within what the network allows, a quarter to four times the difficulty. Minutes after a
+      // change, one quick block read as "+2900%", and a first block stamped ahead of the clock as a
+      // change in minus time.
+      const actualSecPerBlock = blocksDoneInEpoch > 0 ? Math.min(2400, Math.max(150, elapsedSec / blocksDoneInEpoch)) : expectedSecPerBlock;
       const change = ((expectedSecPerBlock / actualSecPerBlock) - 1) * 100;
       const remainingTime = remainingBlocks * actualSecPerBlock * 1000;
 
@@ -1028,10 +1038,20 @@ app.post('/api/backup/import', express.json({ limit: '8mb' }), async (req, res) 
     const pk = f.persist && f.persist.nostrPrivkey;
     if (pk != null && typeof pk !== 'string') return res.status(400).json({ error: 'bad-identity' });
 
-    if (f.config)   await writeJsonAtomic(CONFIG_FILE,  f.config);
-    if (f.persist)  await writeJsonAtomic(PERSIST_FILE, f.persist);
-    if (f.webhooks) await writeJsonAtomic(HOOKS_FILE,   f.webhooks);
+    // how far this install has read its own logs stays its own: the backup's places are in others
+    const persist = f.persist && { ...f.persist, sharelogCursors: { ...state.sharelogCursors }, blockWatch: state.blockWatch };
+    const had = restored;
+    restored = true;
+    try {
+      await _persistChain;             // a save under way first
+      if (f.config)   await writeJsonAtomic(CONFIG_FILE,  f.config);
+      if (persist)    await writeJsonAtomic(PERSIST_FILE, persist);
+      if (f.webhooks) await writeJsonAtomic(HOOKS_FILE,   f.webhooks);
+    } catch (e) { restored = had; throw e; }
     console.log('[backup] imported (schema', blob.schema + ', from', (blob.appVersion || 'unknown') + ') — restart required');
+    // Until that restart nothing is kept, a new setting neither. If nobody does it, this process ends
+    // by itself, and Docker (restart: on-failure) starts it again on the backup.
+    setTimeout(() => { console.log('[backup] restarting to load it'); process.exit(1); }, Number(process.env.LS_RESTORE_RESTART_MS) || 10 * 60e3).unref();
     return res.json({ ok: true, restartRequired: true });
   } catch (e) {
     console.error('[backup] import failed:', e.message);

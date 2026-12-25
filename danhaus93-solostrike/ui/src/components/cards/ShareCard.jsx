@@ -3,7 +3,7 @@
 // then, three quarters of it empty.
 import React, { useMemo } from 'react';
 import { fmtDiff, fmtNum } from './num.js';
-import { Card, Part, Stats } from './kit.jsx';
+import { Card, Csv, Part, Stats } from './kit.jsx';
 import { refused, shareBars, smallPct } from './stats.js';
 
 const WHY = {
@@ -26,7 +26,7 @@ export default function ShareCard({ shares, pool, hashrate = 0, bestshare = 0, b
   const day = since > 0 ? new Date(since).toLocaleDateString(lang) : '';
   return (
     <Card id="shares" title={tt('Share Stats')} onClick={onOpen}
-      right={<a href="/api/export/workers.csv" download onClick={(e) => e.stopPropagation()} style={{ flex: 'none', fontSize: '.6rem', letterSpacing: '.1em', color: 'var(--cyan)', textDecoration: 'none', whiteSpace: 'nowrap', padding: '4px 0 4px 8px', margin: '-4px 0' }}>{tt('⬇ CSV')}</a>}>
+      right={<Csv of="workers" style={{ flex: 'none', fontSize: '.6rem', letterSpacing: '.1em', padding: '4px 0 4px 8px', margin: '-4px 0' }}>{tt('⬇ CSV')}</Csv>}>
       <div className="lc-row" style={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <div style={{ minWidth: 0 }}>
           <span className="lc-lab">{tt('Accepted Work')}</span>

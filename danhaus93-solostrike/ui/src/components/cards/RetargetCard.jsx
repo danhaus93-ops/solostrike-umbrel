@@ -9,7 +9,7 @@ const say = (d, lang, how) => { try { return d.toLocaleString(lang, how); } catc
 const signed = (v, n = 2) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(n)}`;
 
 export default function RetargetCard({ retarget, lang = 'en', tt = (x) => x }) {
-  if (!retarget) return <Card id="retarget" title={tt('Difficulty Retarget')}><div className="lc-empty">{tt('Collecting data…')}</div></Card>;
+  if (!retarget || !Number.isFinite(retarget.difficultyChange)) return <Card id="retarget" title={tt('Difficulty Retarget')}><div className="lc-empty">{tt('Collecting data…')}</div></Card>;
   const { progressPercent = 0, difficultyChange: chg = 0, remainingBlocks = 0, remainingTime = 0, prevDifficultyChange: prev = null, history } = retarget;
   const pct = Math.max(0, Math.min(100, progressPercent)), top = [4, 10, 20, 50, 100].find((x) => Math.abs(chg) <= x * 0.97) || 300, when = remainingTime > 0 ? new Date(Date.now() + remainingTime) : null;
   const past = epochChanges(history, 12), bars = [...past, { next: true, chg }], mx = Math.max(1, ...bars.map((b) => Math.abs(b.chg))), up = Math.max(0, ...bars.map((b) => b.chg)), dn = Math.max(0, ...bars.map((b) => -b.chg)), all = Math.max(up + dn, mx * 0.3);

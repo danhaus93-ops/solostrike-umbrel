@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.42"
+version: "3.9.43"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,33 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.43 — Checked from top to bottom
+
+
+  🔑 On a first visit the app password comes first now, and then the setup. Until now the setup came up before it, and the payout address typed there could not be saved. A second phone or computer goes straight to your dashboard. And while an update is still starting the pool, the app waits for it instead of asking for an address.
+
+
+  📡 The setup and the Stratum card show your Stratum V2 address as soon as the pool has made its key. You no longer have to load the page again.
+
+
+  🏆 Find a block, and the celebration starts at once, up to five seconds sooner. The old "BLOCK STRUCK!" box that came up behind it, and stayed on the screen after it, is gone.
+
+
+  💾 A backup keeps its history when you bring it to another install: your days, near strikes and block efforts. The restart it asks for used to lose them.
+
+
+  ⬇ CSV on Share Stats and on Claim Jumpers saves your miners and your blocks again, instead of an error.
+
+
+  🔥 Offline miners, a miner that runs hot and a block in trouble each have their own place at the top of the screen now. They used to cover each other. A hot miner you dismissed warns you again once it has cooled down and heats up.
+
+
+  🎯 Right after a difficulty change, the forecast for the next one stays within what the network allows, instead of showing numbers like +2900%.
+
+
+  🧅 The Tor switch goes back to off when Tor could not be turned on.
+
+
   v3.9.42 — LoneStrike Cash's looks, a tap away
 
 

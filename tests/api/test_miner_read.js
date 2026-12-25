@@ -7,12 +7,16 @@
 // there is no API to read and nothing for its owner to fix. Firmware that
 // says it is NerdMiner or NerdNOS now records "no-api" when a read fails, and
 // every other miner keeps the code that tells its owner what went wrong.
+//
+// And a reply that makes no sense (3.9.43) is a miner that can't be read, not a
+// reading that never ends.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 
 const SRC = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api', 'src');
-const { failedReadAlignment } = require(path.join(SRC, 'miner-poller.js'));
+const poller = require(path.join(SRC, 'miner-poller.js'));
+const { failedReadAlignment } = poller;
 const { detectMinerBest } = require(path.join(SRC, 'miner-detect.js'));
 
 const http404 = { ok: false, alignmentStatus: 'disabled', error: 'http_404' };
@@ -52,4 +56,35 @@ test('only the start of the user agent counts', () => {
   // a worker name or a later token that mentions a NerdMiner is not the firmware
   assert.equal(failedReadAlignment(http404, 'bitaxe/BM1370 (nerdminerv2/ fan build)').status, 'disabled');
   assert.equal(failedReadAlignment(http404, 'my-nerdnos/1').status, 'disabled');
+});
+
+test('a miner that answers nonsense gets a record that says so, every time', async () => {
+  const net = require('net'), fs = require('fs'), os = require('os');
+  let say = {};
+  const srv = net.createServer((s) => {
+    s.on('error', () => {});
+    s.on('data', (d) => {
+      const c = JSON.parse(d.toString()).command;
+      s.end(JSON.stringify(c in say ? say[c] : { STATUS: [{ STATUS: 'S', Description: 'cgminer 4.11' }], [c.toUpperCase()]: [] }));
+    });
+  });
+  await new Promise((r, no) => srv.once('error', no).listen(4028, '127.0.0.2', r));     // the port every miner answers on
+  const real = global.setInterval;
+  global.setInterval = (...a) => { const t = real(...a); t.unref(); return t; };     // its rounds would keep the test from ending
+  try {
+    await poller.startMinerPoller({ getMeta: () => [{ name: 'odd', ip: '127.0.0.2', userAgent: 'cgminer' }], getPayoutAddress: () => 'bc1qexample',
+      getWorkerVendor: () => 'Bitmain', configDir: fs.mkdtempSync(path.join(os.tmpdir(), 'ls-odd-')), enabled: false });
+    global.setInterval = real;
+    const read = () => Promise.race([poller.pollOne('odd'), new Promise((r) => { setTimeout(() => r('no end'), 9000).unref(); })]);
+    for (const c of ['pools', 'summary', 'stats', 'devs']) {
+      say = { [c]: null };
+      const r = await read();
+      assert.equal(r.alignment && r.alignment.status, 'unreachable', `${c}: ${JSON.stringify(r)}`);
+      assert.match(r.error, /unreadable reply/);
+    }
+    say = { pools: { STATUS: [], POOLS: [null, { URL: 'stratum+tcp://umbrel.local:3333', User: 'bc1qexample.odd', 'Stratum Active': true }] } };
+    assert.equal((await read()).alignment.configuredPools.length, 1);
+    say = {};
+    assert.equal((await read()).error, null, 'and a good reply after it is read');
+  } finally { global.setInterval = real; srv.close(); }
 });
