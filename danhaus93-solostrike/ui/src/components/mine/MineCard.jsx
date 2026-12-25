@@ -16,6 +16,7 @@ import { mineStats, money, workerOf } from './stats.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
 import { useFitWords } from '../rental/fitWords.js';
+import Amount from '../Amount.jsx';
 import { paintings, withPaintings } from '../rental/paintings.js';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', preview: 'Preview' };
@@ -209,7 +210,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
           {cell('A minute', s.perMin, 9)}
           {cell('Work done', s.work[0], 13, { first: true, unit: s.work[1] })}
           {cell('Block every', everyN, 3, { first: true, unit: everyU ? tt(everyU) : '', title: tt('On average, at this speed') })}
-          {cell('Expected pay', s.paysFiat ? money(s.paysFiat, currency) : s.pays > 0 ? s.pays.toFixed(4) : '–', 4, { unit: !s.paysFiat && s.pays > 0 ? 'BTC' : '', title: tt('What this much work earns on average') })}
+          {cell('Expected pay', s.paysFiat ? <Amount wide={.606}>{money(s.paysFiat, currency)}</Amount> : s.pays > 0 ? s.pays.toFixed(4) : '–', 4, { unit: !s.paysFiat && s.pays > 0 ? 'BTC' : '', title: tt('What this much work earns on average') })}
           {cell('Of your pool', s.share, 14)}
         </div>
         <div className="mc-foot mc-sub"><span>{tt('worker')} <b>{worker}</b></span><span>{tt('This rental')} · {tt('{t} in').replace('{t}', s.time)}</span></div>

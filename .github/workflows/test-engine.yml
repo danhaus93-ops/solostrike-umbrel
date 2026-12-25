@@ -305,6 +305,10 @@ jobs:
           exit 1
       - name: The cards, in this browser
         run: python3 -u tests/ui/test_cards_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+      # 3.9.47: amounts in each country's own money, the longest of them too, and
+      # no "1.5e-10" for the smallest miner
+      - name: Money, and very small numbers
+        run: python3 -u tests/ui/test_money_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
 
   steampunk:
     # The Steampunk theme (3.9.37), in both apps: only there for those who pick it,

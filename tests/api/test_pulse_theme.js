@@ -1,4 +1,4 @@
-// Tests for the theme on Pulse broadcasts (3.9.46).
+// Tests for the theme on Pulse broadcasts (3.9.47).
 //
 //   cd danhaus93-solostrike/api && npm ci && node --test ../../tests/api/test_pulse_theme.js
 //
@@ -21,7 +21,7 @@ const WebSocket = require(require.resolve('ws', { paths: [API] }));
 const RIG = path.join(__dirname, 'pulse_platform_rig.js');
 
 const event = (content) => finalizeEvent({ kind: 30078, created_at: Math.floor(Date.now() / 1000), tags: [['t', 'solostrike-stats'], ['d', `t-${Math.random().toString(16).slice(2)}`]], content: JSON.stringify(content) }, generateSecretKey());
-const census = (extra) => ({ hashrate: 1.2e12, workers: 1, version: '3.9.46', blocks: 0, ...extra });
+const census = (extra) => ({ hashrate: 1.2e12, workers: 1, version: '3.9.47', blocks: 0, ...extra });
 const read = (extra) => validateAndExtractEvent(event(census(extra)), 'f'.repeat(64));
 
 test('an id is an id: small letters, digits and dashes, 2 to 20 of them', () => {
@@ -31,7 +31,7 @@ test('an id is an id: small letters, digits and dashes, 2 to 20 of them', () => 
 
 test('a broadcast keeps its theme; anything that is no id reads as not said, and the pool still counts', () => {
   assert.equal(read({ theme: 'steampunk' }).payload.theme, 'steampunk');
-  assert.equal(read({}).payload.theme, null, 'a version before 3.9.46');
+  assert.equal(read({}).payload.theme, null, 'a version before 3.9.47');
   for (const theme of ['<b>x</b>', 'STEAM', 12, { a: 1 }, ['classic'], null, 'x'.repeat(500)]) {
     const r = read({ theme });
     assert.equal(r.ok, true); assert.equal(r.payload.theme, null, JSON.stringify(theme).slice(0, 40));

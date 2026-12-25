@@ -3,7 +3,7 @@
 browser, on the built UI:
 
   - they are Cash's alone: LoneStrike has none of them, and no other look asks for one of their pictures
-  - the hashrate always has two numbers after the point, on a phone and on a computer
+  - the hashrate has two numbers after the point, but not two zeros, on a phone and on a computer
     ("But what if the hash power is 100.11?", Gavin, Dec 23)
   - no picture, corner or word lies over other words: small phones and large, in several languages
   - nothing runs behind their halls
@@ -212,7 +212,7 @@ def main():
 
         for look, L in ((k, v) for k, v in LOOKS.items() if k in args.looks.split(',')):
             print(f'--- {look}: its hashrate', flush=True)
-            for hr, want in ((6.51e12, '6.51 TH/s'), (100.114e12, '100.11 TH/s'), (244e12, '244.00 TH/s'), (999.997e12, '1.00 PH/s')):
+            for hr, want in ((6.51e12, '6.51 TH/s'), (100.114e12, '100.11 TH/s'), (244e12, '244 TH/s'), (999.997e12, '1 PH/s')):
                 app = App(look, hashrate=hr)
                 hero = app.card('svg[role="img"][aria-label*="H/s"]').locator('svg[role="img"][aria-label*="H/s"]').first
                 label = hero.get_attribute('aria-label')

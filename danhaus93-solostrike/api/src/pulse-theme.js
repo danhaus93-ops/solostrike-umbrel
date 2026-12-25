@@ -1,4 +1,4 @@
-// Which theme a pool's dashboard wears, for the Strikers list (3.9.46).
+// Which theme a pool's dashboard wears, for the Strikers list (3.9.47).
 //
 // A theme is a choice of the browser, kept in the browser: the pool knows it only because the
 // dashboard tells it (POST /api/network-stats/theme) and sends it along like the OS (platform.js).

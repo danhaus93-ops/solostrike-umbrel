@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+import React, { Fragment, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { usePool } from './hooks/usePool.js';
@@ -47,6 +47,9 @@ import SteamSplash from './components/steam/SteamSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
 import YearReviewCard from './components/YearReview.jsx';
 import MinerArt from './components/MinerArt.jsx';
+import Amount from './components/Amount.jsx';
+import ThemeCoin from './components/ThemeCoin.jsx';
+import { COINS } from './themeCoins.js';
 import MinerPicker, { MinerPictureButton } from './components/MinerPicker.jsx';
 import { pickedModel, setMinerModels, minerKind } from './miner-catalog.js';
 import { yearReviewShows } from './year-review.js';
@@ -8513,10 +8516,12 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
                 position: 'relative',
                 minHeight: 60,
               }}>
-                <div style={{
-                  fontFamily: 'var(--fd)', fontWeight: 700, fontSize: selected ? 'min(0.85rem, 3.1vw)' : '0.85rem',
-                  color: tile ? tile.name : t.css['--amber'], letterSpacing: selected ? '0.04em' : '0.08em', paddingRight: selected ? 16 : 0,      // room for the tick
-                }}>{hol ? <>{tt('Holidays')} {t.holiday ? t.holiday.emoji : '🎁'}</> : tt(t.label)}</div>
+                <img src={COINS[COIN][id][0]} width={38} height={38} alt="" draggable={false} style={{ position: 'absolute', insetInlineEnd: 7, top: steam || tile ? 6 : 9, width: 38, height: 38, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.6))' }}/>
+                <div style={{ containerType: 'inline-size', marginInlineEnd: 42, minHeight: '2rem', display: 'grid', alignItems: 'center' }}>      {/* beside the coin */}
+                  <div style={{ fontFamily: 'var(--fd)', fontWeight: 700, lineHeight: 1.2, letterSpacing: '0.02em', color: tile ? tile.name : t.css['--amber'],
+                    fontSize: `min(0.8rem, calc(100cqw / ${(Math.max(1, ...(hol ? tt('Holidays') : tt(t.label)).split(/\s+/).map((w) => w.length)) * .635).toFixed(2)}))`,
+                  }}>{hol ? <>{tt('Holidays')} {t.holiday ? t.holiday.emoji : '🎁'}</> : tt(t.label)}</div>
+                </div>
                 {hol && (
                   <div style={{
                     fontFamily: 'var(--fm)', fontSize: '0.58rem', letterSpacing: '0.03em',
@@ -9070,8 +9075,6 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
 // ── Pulse tab ─────────────────────────────────────────────────────────────────
 // what this browser last told the pool about its theme
 const LS_THEME_TOLD = 'ss_theme_told_v1';
-// 3.9.46: a theme as a dot in its two colors
-const ThemeDot = ({ colors }) => <i aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1]} 50%)` }}/>;
 
 function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimChange, poolPin, onPoolPinChange, rosterFlag='auto', onRosterFlagChange }) {
   const [err, setErr] = useState('');
@@ -9305,7 +9308,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
             );
           })()}
 
-          {/* 3.9.46: and by theme */}
+          {/* 3.9.47: and by theme */}
           {(() => {
             const split = themeSplit(ns.themes);
             return split && (
@@ -9313,8 +9316,8 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
                 <div style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 5 }}>{tt('Themes in network')}</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {split.map((r) => (
-                    <div key={r.key} data-theme-id={r.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'var(--fm)', fontSize: '0.62rem', padding: '2px 6px', background: 'var(--bg-raised)', border: '1px solid var(--border)' }}>
-                      {r.colors && <ThemeDot colors={r.colors}/>}
+                    <div key={r.key} data-theme-id={r.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'var(--fm)', fontSize: '0.62rem', padding: '3px 8px 3px 4px', background: 'var(--bg-raised)', border: '1px solid var(--border)' }}>
+                      <ThemeCoin art={r.coin || undefined} size={22}/>
                       <span style={{ color: 'var(--text-2)' }}>{r.name ? tt(r.name) : r.key === 'other' ? tt('Other themes') : tt('Older versions')}</span>
                       <span style={{ color: 'var(--amber)' }}>×{r.count}</span>
                     </div>
@@ -13725,6 +13728,8 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
   // LAVA color stripe on left edge (when ≥3 Strikers so it matches the bar).
   // v1.12.x: Joined Nd ago badge.
   // v1.11.2: earned badges, tappable for drill-down.
+  // 3.9.47: called as a function, not used as a tag. It is made anew with every update, and as a tag of its own each
+  // update threw every row away and built it again: coins blinked, and a tap got lost when it fell in between.
   const Row = ({ p, idx }) => {
     const isOwn = !!p.isOwn;
     const rank = rankByPubkey.get(p.pubkey) ?? idx;
@@ -13734,6 +13739,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
     const showStripe = ranked.length >= 3;
     const stripeColor = showStripe ? lavaColor(rank) : null;
     const badges = deriveBadges(p, ranked);
+    const th = themeBadge(p, ns.ownTheme || loadTheme());      // yours: what the others see, not what this browser wears
     return (
       <div
         onClick={() => setDrillPeer({ ...p, no: idx + 1 })}
@@ -13762,7 +13768,11 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             boxShadow:`0 0 8px ${stripeColor}66`,
           }}/>
         )}
-        <div style={{display:'flex', flexDirection:'column', gap:3, minWidth:0, flex:'1 1 auto', marginLeft: stripeColor ? 6 : 0}}>
+        {/* 3.9.47: the coin of the theme it wears, a blank one if its version doesn't say */}
+        <span className="ls-theme-coin" data-theme-id={th ? th.id : ''} style={{ flexShrink:0, marginInline: `${stripeColor ? 4 : 0}px 9px` }}>
+          <ThemeCoin art={th ? th.coin : undefined} size={38} name={th ? `${tt('Theme')}: ${tt(th.name)}` : ''}/>
+        </span>
+        <div style={{display:'flex', flexDirection:'column', gap:3, minWidth:0, flex:'1 1 auto'}}>
           <div style={{display:'flex', alignItems:'center', gap:6, flexWrap:'wrap'}}>
             <span style={{
               fontFamily:'var(--fd)',
@@ -13788,20 +13798,6 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                   padding:'1px 6px', letterSpacing:'0.06em', borderRadius:2,
                 }}>
                   {os}
-                </span>
-              );
-            })()}
-            {/* 3.9.46: and the theme it wears, in that theme's two colors; versions before 3.9.46 don't say */}
-            {(() => {
-              const th = themeBadge(p, ns.ownTheme || loadTheme());      // yours: what the others see, not what this browser wears
-              return th && (
-                <span className="ls-theme-badge" data-theme-id={th.id} title={tt('Theme')} style={{
-                  display:'inline-flex', alignItems:'center', gap:4,
-                  fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)',
-                  background:'rgba(255,255,255,0.05)', border:'1px solid var(--border)',
-                  padding:'1px 6px', letterSpacing:'0.06em', borderRadius:2,
-                }}>
-                  <ThemeDot colors={th.colors}/>{tt(th.name)}
                 </span>
               );
             })()}
@@ -13834,9 +13830,6 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
           <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)'}}>
             {tt(p.workers === 1 ? '{n} worker' : '{n} workers').replace('{n}', p.workers)} · v{p.version || '?'}
             {joined && (<> · <span title={tt("Joined")}>{joined}</span></>)}
-            {dispHash > 0 && ranked.length >= 2 && (
-              <> · <span style={{color:'rgba(var(--amber-rgb),0.65)'}}>{tt('{p}% of network').replace('{p}', pct.toFixed(1))}</span></>
-            )}
           </div>
         </div>
         <div style={{textAlign:'right', flexShrink:0}}>
@@ -13849,7 +13842,10 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
           }}>
             {fmtPulseHr(p.hashrate)}
           </div>
-          <div style={{fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:3}}>
+          <div style={{fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:4, whiteSpace:'nowrap'}}>
+            {dispHash > 0 && ranked.length >= 2 && (
+              <><span title={tt('{p}% of network').replace('{p}', pct.toFixed(1))} style={{color:'rgba(var(--amber-rgb),0.75)'}}>{pct.toFixed(1)}%</span> · </>
+            )}
             {fmtAgo(p.lastSeenAgoSec)}
           </div>
         </div>
@@ -14111,7 +14107,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
 
             {shownPeers.length === 1 && shownPeers[0].isOwn && (
               <>
-                <Row p={shownPeers[0]} idx={0}/>
+                {Row({ p: shownPeers[0], idx: 0 })}
                 <div style={{
                   textAlign:'center', padding:'1rem 0.5rem',
                   background:'var(--bg-raised)',
@@ -14126,7 +14122,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             )}
 
             {!(shownPeers.length === 1 && shownPeers[0].isOwn) && shownPeers.map((p, i) => (
-              <Row key={p.pubkey} p={p} idx={i}/>
+              <Fragment key={p.pubkey}>{Row({ p, idx: i })}</Fragment>
             ))}
 
           </div>
@@ -14256,6 +14252,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
         const geo = flagFromLoc(p.loc);
         const joined = fmtJoined(p.firstSeen);
         const badges = deriveBadges(p, ranked);
+        const th = themeBadge(p, ns.ownTheme || loadTheme());
         return (
           <div
             onClick={() => setDrillPeer(null)}
@@ -14300,20 +14297,25 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                 >✕</button>
               </div>
 
-              {/* hashrate hero */}
+              {/* hashrate hero, beside the coin of its theme */}
               <div style={{
-                textAlign:'center', padding:'0.75rem', marginBottom:'1rem',
+                display:'flex', alignItems:'center', justifyContent:'center', gap:'1.1rem',
+                padding:'0.85rem 0.75rem', marginBottom:'1rem',
                 background:'var(--bg-raised)', border:'1px solid var(--border)',
               }}>
-                <div style={{
-                  fontFamily:'var(--fd)', fontSize:'1.6rem', fontWeight:700,
-                  color:'var(--amber)', lineHeight:1,
-                }}>{fmtPulseHr(p.hashrate)}</div>
-                {dispHash > 0 && (
-                  <div style={{fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:4}}>
-                    {tt('{p}% of network').replace('{p}', pct.toFixed(1))}
-                  </div>
-                )}
+                <ThemeCoin big size={96} art={th ? th.coin : undefined} name={th ? tt(th.name) : ''}/>
+                <div style={{minWidth:0, textAlign:'start'}}>
+                  <div style={{
+                    fontFamily:'var(--fd)', fontSize:'1.6rem', fontWeight:700,
+                    color:'var(--amber)', lineHeight:1,
+                  }}>{fmtPulseHr(p.hashrate)}</div>
+                  {dispHash > 0 && (
+                    <div style={{fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:5}}>
+                      {tt('{p}% of network').replace('{p}', pct.toFixed(1))}
+                    </div>
+                  )}
+                  {th && <div data-theme-name="" style={{fontFamily:'var(--fd)', fontSize:'0.72rem', fontWeight:600, color:'var(--text-1)', letterSpacing:'0.06em', marginTop:9}}>{tt(th.name)}</div>}
+                </div>
               </div>
 
               {/* stat grid */}
@@ -14598,8 +14600,8 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                     {rewardBtc.toFixed(3)} <span style={{fontSize:'1rem'}}>{TICKER}</span>
                   </div>
                   {fiatPrice > 0 && (
-                    <div style={{ fontFamily:'var(--fd)', fontSize:'1.15rem', fontWeight:700, color:'var(--text-1)', marginTop:5 }}>
-                      ≈ {fmtFiat(rewardFiat, money)}
+                    <div style={{ fontFamily:'var(--fd)', fontWeight:700, color:'var(--text-1)', marginTop:5 }}>
+                      <Amount size="1.15rem">{`≈ ${fmtFiat(rewardFiat, money)}`}</Amount>
                     </div>
                   )}
                   <div style={{ fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)', marginTop:6, lineHeight:1.5 }}>
@@ -14803,30 +14805,20 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
 
                   {haveBurn && (
                     <>
-                      {/* Daily/monthly burn rate */}
-                      <div style={{
-                        display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:'0.5rem',
-                        marginBottom:'0.7rem',
-                      }}>
-                        <div style={{textAlign:'center', padding:'0.5rem 0.4rem', background:'var(--bg-deep)', border:'1px solid var(--border)'}}>
-                          <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('PER DAY')}</div>
-                          <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', fontWeight:700, color:'var(--text-1)', marginTop:3}}>
-                            {fmtFiat(costPerDay, money)}
+                      {/* Daily/monthly burn rate: side by side, or a line each when the amounts are long ("Rp 85.410.000") */}
+                      {(() => {
+                        const costs = [[tt('PER DAY'), costPerDay], [tt('PER MONTH'), costPerMonth], [tt('PER YEAR'), costPerYear]].map(([l, v]) => [l, fmtFiat(v, money)]), long = costs.some(([, v]) => v.length > (window.innerWidth < 360 ? 8 : 10));
+                        return (
+                          <div style={{ display:'grid', gridTemplateColumns: long ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))', gap: long ? 3 : '0.5rem', marginBottom:'0.7rem' }}>
+                            {costs.map(([l, v]) => (
+                              <div key={l} style={{ padding: long ? '0.35rem 0.6rem' : '0.5rem 0.4rem', background:'var(--bg-deep)', border:'1px solid var(--border)', ...(long ? { display:'grid', gridTemplateColumns:'auto minmax(0, 1fr)', gap:10, alignItems:'baseline', textAlign:'end' } : { textAlign:'center' }) }}>
+                                <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>{l}</div>
+                                <div style={{fontFamily:'var(--fd)', fontWeight:700, color:'var(--text-1)', marginTop: long ? 0 : 3}}><Amount size="0.85rem">{v}</Amount></div>
+                              </div>
+                            ))}
                           </div>
-                        </div>
-                        <div style={{textAlign:'center', padding:'0.5rem 0.4rem', background:'var(--bg-deep)', border:'1px solid var(--border)'}}>
-                          <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('PER MONTH')}</div>
-                          <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', fontWeight:700, color:'var(--text-1)', marginTop:3}}>
-                            {fmtFiat(costPerMonth, money)}
-                          </div>
-                        </div>
-                        <div style={{textAlign:'center', padding:'0.5rem 0.4rem', background:'var(--bg-deep)', border:'1px solid var(--border)'}}>
-                          <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('PER YEAR')}</div>
-                          <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', fontWeight:700, color:'var(--text-1)', marginTop:3}}>
-                            {fmtFiat(costPerYear, money)}
-                          </div>
-                        </div>
-                      </div>
+                        );
+                      })()}
 
                       {/* Net profit calculation — main reveal */}
                       {netP50 != null && (
@@ -14839,21 +14831,22 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.12em', color:'var(--text-2)', textTransform:'uppercase', marginBottom:8, textAlign:'center'}}>
                             {tt('IF YOU STRIKE AT THE 50% MARK')}
                           </div>
-                          <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:6, alignItems:'center'}}>
-                            <div style={{textAlign:'center'}}>
-                              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.1em', textTransform:'uppercase'}}>{tt('STRIKE PAYS')}</div>
-                              <div style={{fontFamily:'var(--fd)', fontSize:'0.95rem', fontWeight:700, color:'var(--amber)', marginTop:3}}>
-                                {fmtFiat(rewardFiat, money)}
+                          {(() => {
+                            const pays = fmtFiat(rewardFiat, money), cost = fmtFiat(costToP50, money), long = Math.max(pays.length, cost.length) > (window.innerWidth < 360 ? 10 : 12);
+                            const cell = (l, v, color, minus) => (
+                              <div style={long ? { display:'grid', gridTemplateColumns:'auto minmax(0, 1fr)', gap:10, alignItems:'baseline', textAlign:'end' } : { textAlign:'center' }}>
+                                <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.1em', textTransform:'uppercase'}}>{l}</div>
+                                <div style={{fontFamily:'var(--fd)', fontWeight:700, color, marginTop: long ? 0 : 3}}><Amount size="0.95rem">{(long && minus ? '− ' : '') + v}</Amount></div>
                               </div>
-                            </div>
-                            <div style={{textAlign:'center', fontFamily:'var(--fd)', fontSize:'1.2rem', color:'var(--text-2)'}}>−</div>
-                            <div style={{textAlign:'center'}}>
-                              <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.1em', textTransform:'uppercase'}}>{tt('POWER COST')}</div>
-                              <div style={{fontFamily:'var(--fd)', fontSize:'0.95rem', fontWeight:700, color:'var(--text-1)', marginTop:3}}>
-                                {fmtFiat(costToP50, money)}
+                            );
+                            return (
+                              <div style={{ display:'grid', gridTemplateColumns: long ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) auto minmax(0, 1fr)', gap: long ? 3 : 6, alignItems:'center' }}>
+                                {cell(tt('STRIKE PAYS'), pays, 'var(--amber)')}
+                                {!long && <div style={{textAlign:'center', fontFamily:'var(--fd)', fontSize:'1.2rem', color:'var(--text-2)'}}>−</div>}
+                                {cell(tt('POWER COST'), cost, 'var(--text-1)', true)}
                               </div>
-                            </div>
-                          </div>
+                            );
+                          })()}
                           <div style={{
                             marginTop:9, paddingTop:9, borderTop:'1px dashed rgba(var(--amber-rgb),0.18)',
                             textAlign:'center',
@@ -14862,12 +14855,12 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                               {netP50 >= 0 ? tt('NET PROFIT') : tt('NET LOSS')}
                             </div>
                             <div style={{
-                              fontFamily:'var(--fd)', fontSize:'1.4rem', fontWeight:800,
+                              fontFamily:'var(--fd)', fontWeight:800,
                               color: netP50 >= 0 ? 'var(--green)' : 'var(--red)',
                               textShadow: netP50 >= 0 ? '0 0 10px rgba(57,255,106,0.4)' : '0 0 10px rgba(255,71,87,0.4)',
                               lineHeight:1.1,
                             }}>
-                              {netP50 >= 0 ? '+' : ''}{fmtFiat(netP50, money)}
+                              <Amount size="1.4rem">{`${netP50 >= 0 ? '+' : ''}${fmtFiat(netP50, money)}`}</Amount>
                             </div>
                           </div>
                         </div>
@@ -16738,7 +16731,7 @@ export default function App() {
     setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 80);
   }, []);
 
-  // 3.9.46: the pool learns which theme this dashboard wears, for its badge in the Strikers
+  // 3.9.47: the pool learns which theme this dashboard wears, for its coin in the Strikers
   // list (themeBadge.js). Picking a theme loads the page again, so once a load is enough.
   const themeTold = useRef(false);
   const poolTheme = poolState?.networkStats?.ownTheme;

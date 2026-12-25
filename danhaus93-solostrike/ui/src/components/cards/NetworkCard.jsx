@@ -2,6 +2,7 @@
 // come (in mine carts in the Steampunk theme, as a chain of cubes in every other), how long it
 // has been since the newest, and how much is waiting for the next one.
 import React, { useEffect, useRef, useState } from 'react';
+import Amount from '../Amount.jsx';
 import { fmtBtc, fmtDiff, fmtFiat, fmtHr, fmtNum, ltr, priceIn, timeAgo } from './num.js';
 import { IS_CASH, TICKER } from '../../coin.js';
 import { calm, isSteam } from '../steam/calm.js';
@@ -108,7 +109,7 @@ export default function NetworkCard({ network, blockReward, mempool, nodeInfo, p
   const latest = { tx: lb.txCount || lb.txs || lb.tx_count || first.tx_count || null, weight: IS_CASH ? null : lb.weight || lb.blockWeight || null, size: IS_CASH ? lb.size || null : null };
   const n = nodeInfo || {}, m = mempool || {}, net = network || {}, held = waiting(n.mempoolBytes, IS_CASH), full = Math.min(4, Math.max(IS_CASH ? 1 : 3, Math.ceil(held)));
   const cells = [[tt('Block Height'), fmtNum(network && network.height)], [tt('Difficulty'), fmtDiff(network && network.difficulty)], [<>{tt('Net Hashrate')}{net.hashrateOver && <> · {net.hashrateOver === 'day' ? '24h' : '7d'}</>}</>, <NetHashrate net={net}/>, 'lc-c'],
-    showPrice ? [tt('{c} price').replace('{c}', TICKER) + (prices._oracle ? ' ⛓' : ''), fmtFiat(price, money), 'lc-c'] : [tt('Mempool TXs'), fmtNum(n.mempoolCount || 0)]];
+    showPrice ? [tt('{c} price').replace('{c}', TICKER) + (prices._oracle ? ' ⛓' : ''), <Amount size="clamp(.84rem,3cqh,1.05rem)">{fmtFiat(price, money)}</Amount>, 'lc-c'] : [tt('Mempool TXs'), fmtNum(n.mempoolCount || 0)]];
   const fees = [m.feeFast, m.feeMid, m.feeLow].filter((x) => x > 0);
   return (
     <Card id="network" title={tt('Bitcoin Network')}>

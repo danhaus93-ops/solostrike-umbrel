@@ -65,7 +65,7 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 - **Lonestrike Pulse** — opt-in network census with 5 ambient animation styles (Sluice Box, Cave Glimmers, Hash Ticker, Conveyor of Ore, Forge Embers) and optional Bitcoin Symbols (₿) mode
 - **The Crew** — every worker individually monitored, online/offline status, hashrate per device, persistent offline banners with auto-recovery flash
 - **Bitcoin Node panel** — Core version + subversion string, peer count, relay fee, mempool size
-- **Bitcoin Network** — block reward (subsidy + fees), block weight, tx count, BTC price in 7 currencies, fee tiers
+- **Bitcoin Network** — block reward (subsidy + fees), block weight, tx count, BTC price in your own currency, fee tiers
 - **Sticky header cluster** — pool status, scrolling metric ticker, latest block, sync warnings, ZMQ indicator
 
 ### 🎯 Historical Intelligence
@@ -98,7 +98,7 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 - **Stratum connection card** — copy-button setup for ASIC / hobby / SSL ports with live port status
 - **Worker aliases** — rename miners to friendly names for the dashboard
 - **Customizable top strip & ticker** — pick from 29 metrics across 6 categories
-- **7-currency BTC price** — USD, EUR, GBP, CAD, CHF, AUD, JPY
+- **Prices in your own currency** — it starts with your device's time zone, and Settings → Main has 147 to pick from. The time zone stays in your browser; the prices come from mempool.space, and from Coinbase's public list for the currencies mempool.space doesn't have
 - **Minimal Mode** — strip the UI down to just the essentials
 
 ### 🔌 Integrations
@@ -319,7 +319,7 @@ Automatic detection identifies the miner type from share patterns and displays i
 When enabled (Settings → Privacy), LoneStrike blocks ALL outbound API calls:
 
 - ❌ mempool.space (block/fee data)
-- ❌ BTC price APIs (all 7 currencies)
+- ❌ Price lists (mempool.space, and Coinbase for currencies mempool.space doesn't have)
 - ❌ Network difficulty lookups
 - ❌ Pulse network broadcast/subscribe
 
@@ -330,7 +330,7 @@ The dashboard continues to run fully on local data from your own Bitcoin Core. M
 Pulse is **opt-in only.** When enabled:
 
 - Each install generates an ephemeral nostr signing keypair. The private key is stored locally and never transmitted.
-- Broadcasts contain ONLY: aggregate pool hashrate, worker count, blocks-found counter, app version. **No BTC address, no IP, no hostname, no per-worker data, no share details.**
+- Broadcasts contain ONLY: aggregate pool hashrate, worker count, blocks-found counter, app version, the system it runs on (Umbrel or StartOS) and the dashboard's theme, plus a rough location, flag, name, best difficulty or tuning if you add them yourself. **No BTC address, no IP, no hostname, no per-worker data, no share details.**
 - Optionally routes through Umbrel’s `tor_proxy` for circuit-level anonymity.
 - Toggle off at any time; previously broadcast events live for 5 minutes on relays then expire.
 

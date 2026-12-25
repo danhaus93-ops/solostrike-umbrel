@@ -521,12 +521,12 @@ def main():
         run(platform_badges)
 
         def theme_badges():
-            # 3.9.46: beside the OS, the theme each pool's dashboard wears: none for a version before,
-            # and none for a theme this version doesn't know. Settings → Pulse counts them.
+            # 3.9.47: the coin of the theme each pool's dashboard wears: a blank one for a version before,
+            # and for a theme this version doesn't know. Settings → Pulse counts them.
             def peer(pk, hashrate, theme, own=False):
-                return {'pubkey': pk * 64, 'hashrate': hashrate, 'workers': 2, 'blocks': 0, 'version': '3.9.46' if theme else '3.9.45', 'loc': None, 'rf': None,
+                return {'pubkey': pk * 64, 'hashrate': hashrate, 'workers': 2, 'blocks': 0, 'version': '3.9.47' if theme else '3.9.46', 'loc': None, 'rf': None,
                         'os': 'umbrel', 'theme': theme, 'lastSeenAgoSec': 30, 'filtered': False, 'isOwn': own, 'firstSeen': 1765000000, 'lastStrike': None}
-            ns = {'enabled': True, 'pools': 5, 'hashrate': 21e12, 'workers': 10, 'blocks': 0, 'versions': {'3.9.46': 4, '3.9.45': 1}, 'platforms': {'umbrel': 5, 'startos': 0, 'unknown': 0},
+            ns = {'enabled': True, 'pools': 5, 'hashrate': 21e12, 'workers': 10, 'blocks': 0, 'versions': {'3.9.47': 4, '3.9.46': 1}, 'platforms': {'umbrel': 5, 'startos': 0, 'unknown': 0},
                   'themes': {'steampunk': 2, 'holidays': 1, 'a-theme-of-tomorrow': 1, 'unknown': 1}, 'ownTheme': 'steampunk',
                   'peers': [peer('a', 9e12, 'holidays'), peer('b', 5e12, 'steampunk', own=True), peer('c', 3e12, None), peer('d', 2e12, 'steampunk'), peer('e', 2e12, 'a-theme-of-tomorrow')],
                   'relayStatus': {f'wss://relay{i}.example': 'connected' for i in range(8)},
@@ -536,10 +536,26 @@ def main():
             try:
                 page.goto(f'http://{HOST}:{port}/')
                 page.locator('[title="Tap to see Strikers"]').first.click()
-                page.locator('.ls-theme-badge').first.wait_for()
-                rows = page.evaluate("[...document.querySelectorAll('.ls-theme-badge')].map(b => [b.textContent.trim(), /YOU/.test(b.parentElement.textContent)])")
-                check('Strikers: each pool with its theme beside the OS; none for an older version or a theme from the future',
-                      sorted(r[0] for r in rows) == ['Holidays', 'Steampunk', 'Steampunk'] and [r[0] for r in rows if r[1]] == ['Steampunk'], rows)
+                page.locator('.ls-theme-coin').first.wait_for()
+                rows = page.evaluate("""[...document.querySelectorAll('.ls-theme-coin')].map((b) => { const i = b.querySelector('img'); return [b.dataset.themeId, i.getAttribute('src').split('?')[0], i.alt, /YOU/.test(b.parentElement.textContent)]; })""")
+                check('Strikers: each pool with the coin of its theme, a blank one for an older version or a theme from the future',
+                      sorted((r[0], r[1]) for r in rows) == [('', '/coins/blank.webp'), ('', '/coins/blank.webp'), ('holidays', '/coins/btc-holidays.webp'), ('steampunk', '/coins/btc-steampunk.webp'), ('steampunk', '/coins/btc-steampunk.webp')]
+                      and [r[0] for r in rows if r[3]] == ['steampunk'], rows)
+                check('  which says its name to whoever can\'t see it', {r[2] for r in rows} == {'', 'Theme: Holidays', 'Theme: Steampunk'}, rows)
+                loaded = page.evaluate("Promise.all([...document.querySelectorAll('.ls-theme-coin img')].map((i) => i.decode().then(() => i.naturalWidth, () => 0)))")
+                check('  and every one of them is there', loaded == [144] * 5, loaded)
+                got_it = page.locator('button', has_text=re.compile(r'^\s*GOT IT\s*$', re.I))      # the page about Pulse, on a first visit
+                if got_it.count():
+                    got_it.first.click()
+                page.locator('.ls-theme-coin[data-theme-id="holidays"]').click()
+                page.locator('.ls-coin').wait_for()
+                one = page.evaluate("(() => { const c = document.querySelector('.ls-coin'), i = [...c.querySelectorAll('img')]; return { src: [...new Set(i.map((x) => x.getAttribute('src').split('?')[0]))], says: c.getAttribute('aria-label'), name: document.querySelector('[data-theme-name]').textContent, moves: c.querySelector('.ls-coin-in').getAnimations().length }; })()")
+                check('one of them alone: its large coin, with the name', one['src'] == ['/coins/btc-holidays-l.webp'] and one['says'] == one['name'] == 'Holidays', one)
+                # tapped, it spins once more; with less motion it lies still
+                page.wait_for_function("!document.querySelector('.ls-coin-in').getAnimations().some((a) => a.playState === 'running')")
+                page.locator('.ls-coin').click()
+                turns = page.evaluate("document.querySelector('.ls-coin-in').getAnimations().filter((a) => a.playState === 'running').map((a) => a.animationName)")
+                check('  which spins when it is tapped', turns == ['ls-coin-spin'], turns)
                 page.goto(f'http://{HOST}:{port}/')
                 page.locator('.ls-pulse-badge').first.wait_for()
                 page.locator('button', has_text='⚙').first.click()
@@ -551,7 +567,7 @@ def main():
             finally:
                 API['/api/state'] = {'status': 'running'}
                 API.pop('/api/network-stats', None)
-        print('Pulse theme badges')
+        print('Pulse theme coins')
         run(theme_badges)
 
         def themes():

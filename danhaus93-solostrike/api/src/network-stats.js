@@ -589,7 +589,7 @@ function validateAndExtractEvent(ev, ourPubkey) {
       // v3.9.5: the OS the pool runs on, 'umbrel' or 'startos'; null from
       // versions before 3.9.5 and for any value this version doesn't know.
       os: platformFromBroadcast(data.os),
-      // 3.9.46: the theme its dashboard wears; null from older versions
+      // 3.9.47: the theme its dashboard wears; null from older versions
       theme: themeId(data.theme),
       alias: (typeof data.alias === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9 ._'\-]{0,22}[A-Za-z0-9])?$/.test(data.alias.trim().replace(/\s+/g,' ')) ? data.alias.trim().replace(/\s+/g,' ') : null) },
   };
@@ -701,7 +701,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     peers: [],
     benchmarks: [],  // v2.x: per-bucket crowdsourced tuning aggregates
     ownPubkey: '',  // populated below once pubkey closure var exists
-    ownTheme: themeId(cfg.pulseTheme),   // 3.9.46: null until a dashboard says which theme it wears
+    ownTheme: themeId(cfg.pulseTheme),   // 3.9.47: null until a dashboard says which theme it wears
     // v1.11.6: network historical stats — restored from persist.json if present
     peakHashrate: cfg.networkStatsPeakHashrate || 0,
     peakHashrateTs: cfg.networkStatsPeakHashrateTs || 0,
@@ -1055,7 +1055,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       loc: result.payload.loc,  // null if not broadcast by peer
       rf: result.payload.rf,    // self-declared region code, or null
       os: result.payload.os,    // v3.9.5: 'umbrel' / 'startos', or null (older version)
-      theme: result.payload.theme,   // 3.9.46: the id of its dashboard's theme, or null (older version)
+      theme: result.payload.theme,   // 3.9.47: the id of its dashboard's theme, or null (older version)
       receivedAt: result.created_at,
       firstSeen: peerFirstSeen,
       // v1.12.x: most recent block this peer claims to have found
@@ -1184,7 +1184,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     const versions = {};
     // v3.9.5: counted pools by OS; 'unknown' is a version before 3.9.5
     const platforms = { umbrel: 0, startos: 0, unknown: 0 };
-    // 3.9.46: and by theme; no name of a theme can be 'unknown' here that is one
+    // 3.9.47: and by theme; no name of a theme can be 'unknown' here that is one
     const themes = {};
     for (const [, e] of activeEntries) {
       hashrate += e.hashrate;
@@ -1209,7 +1209,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       loc: e.loc || null,  // [lat, lon] on 5° grid, or null
       rf: e.rf || null,    // self-declared region code ("US"/"US-TX"), or null
       os: e.os || null,    // v3.9.5: 'umbrel' / 'startos', or null (older version)
-      theme: e.theme || null,   // 3.9.46: the id of its theme, or null (older version)
+      theme: e.theme || null,   // 3.9.47: the id of its theme, or null (older version)
       lastSeenAgoSec: Math.max(0, Math.floor(Date.now() / 1000 - e.receivedAt)),
       filtered: !filteredPubkeys.has(pk),
       isOwn: pk === pubkey,
@@ -1325,7 +1325,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       // v3.9.5: which OS this pool runs on, for the Strikers list's badge.
       // Versions before 3.9.5 read only the fields they know and ignore it.
       os: lsPlatform(),
-      // 3.9.46: the theme picked last on this pool's dashboard (pulse-theme.js)
+      // 3.9.47: the theme picked last on this pool's dashboard (pulse-theme.js)
       ...(themeId(cfg.pulseTheme) ? { theme: cfg.pulseTheme } : {}),
       // Optional: only include if user has opted into broadcasting their
       // approximate pool location. Always re-snapped to 5° grid here as a
@@ -1511,7 +1511,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       if (a) { const o = aliasReg.resolve(a); state2 = o ? (o.pubkey === pubkey ? 'verified' : 'impostor') : 'unverified'; }
       return { alias: a, pubkey, handle: 'striker-' + pubkey.slice(0, 4), state: state2, configured: aliasReg.isConfigured(), registry: aliasReg.current() };
     },
-    // 3.9.46: the dashboard says which theme it wears; true when that is a theme's id
+    // 3.9.47: the dashboard says which theme it wears; true when that is a theme's id
     setTheme(id) {
       const theme = themeId(id);
       if (!theme) return false;

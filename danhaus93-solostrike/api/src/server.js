@@ -1895,7 +1895,7 @@ app.post('/api/network-stats/roster-flag', async (req, res) => {
   res.json({ ok: true, rosterFlag: cfg.rosterFlag });
 });
 
-// 3.9.46: which theme the dashboard wears, for this pool's badge in the Strikers list. Kept with
+// 3.9.47: which theme the dashboard wears, for this pool's coin in the Strikers list. Kept with
 // Pulse off, too: it goes nowhere until Pulse is on.
 app.post('/api/network-stats/theme', async (req, res) => {
   if (!networkStatsController) return res.status(503).json({ error: 'network-stats not initialized yet' });

@@ -30,10 +30,10 @@ export default function FleetCard({ workers, price, currency = 'USD', onPrice, o
             <button type="submit" disabled={busy} style={{ padding: '7px 11px', fontFamily: 'var(--fd)', fontSize: '.62rem', fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--on-hot, #000)', background: 'var(--amber)', border: 0, borderRadius: 5, cursor: 'pointer' }}>{tt('Save')}</button>
           </form>
         ) : (
-          <div className="lc-row" style={{ justifyContent: 'space-between' }}>
+          <div className="lc-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 2 }}>      {/* a long amount sends the month onto a line of its own */}
             {isSteam() && <Meter watts={F.watts} size="clamp(44px,11.6cqh,62px)"/>}
-            <div className="lc-w"><span className="lc-lab">{tt('Electricity')}</span><div style={{ whiteSpace: 'nowrap' }}><b className="lc-g" data-cost="" style={{ fontSize: 'clamp(1.15rem,4.2cqh,1.55rem)', lineHeight: 1.15 }}>{fmtFiat(F.cost, currency)}</b> <span style={{ fontSize: '.62rem', color: 'var(--text-2)' }}>{tt('a day')}</span></div></div>
-            <div style={{ textAlign: 'end', minWidth: 0 }}><div style={{ fontSize: '.72rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{tt('{p} a month').replace('{p}', () => fmtFiat(F.cost * 30.44, currency, { whole: true }))}</div>
+            <div style={{ flex: '1 0 auto', maxWidth: '100%' }}><span className="lc-lab">{tt('Electricity')}</span><div style={{ whiteSpace: 'nowrap' }}><b className="lc-g" data-cost="" style={{ fontSize: 'clamp(1.15rem,4.2cqh,1.55rem)', lineHeight: 1.15 }}>{fmtFiat(F.cost, currency)}</b> <span style={{ fontSize: '.62rem', color: 'var(--text-2)' }}>{tt('a day')}</span></div></div>
+            <div style={{ textAlign: 'end', flex: '0 0 auto', marginInlineStart: 'auto' }}><div style={{ fontSize: '.72rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{tt('{p} a month').replace('{p}', () => fmtFiat(F.cost * 30.44, currency, { whole: true }))}</div>
               <button type="button" className="lc-link lc-note" onClick={() => setEdit(true)} style={{ color: 'var(--cyan)', fontFamily: 'var(--fm)', fontSize: '.66rem', padding: '7px 0 5px 12px', margin: '-3px 0 -5px', whiteSpace: 'nowrap' }}>{unit} ✎</button></div>
           </div>
         )}
