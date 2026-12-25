@@ -30,6 +30,7 @@ import { zmqBadge } from '../zmqBadge.js';
 import { IS_CASH } from '../coin.js';
 import { svScale, svKind, SV_COLORS } from '../strike-velocity.js';
 import { FP_FILL_STOPS } from '../firepower-fill.js';
+import { hope } from './cards/LuckCard.jsx';
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import { fitCrew } from './crew-fit.js';
 import { makeTT } from '../i18n.js';
@@ -959,7 +960,7 @@ export default function DesktopPages({
             </div>
             <div className="band b-data" style={{gridTemplateColumns:'1fr 1fr 1fr',minHeight:0,alignSelf:'end'}}>
               <div className="col" style={{paddingLeft:0,borderLeft:0}}><div className="ch">{tt('Lifetime Records')}</div>{DL(_tt('Best ever (fleet)'),hrShort(Math.max(poolState?.bestshareLifetime||0,poolState?.bestshare||0)),'amber')}{DL(_tt('Best worker'),topMiners[0]?(displayName?displayName(topMiners[0].name,aliases):topMiners[0].name):'—')}{DL(_tt('Closest to block'),closest,'cyan')}{DL(_tt('Peak hashrate'),fmtTH(Math.max(peak,poolState?.yearReview?.peakHashrate||0))+' T')}</div>
-              <div className="col"><div className="ch">{tt('Luck Summary')}</div>{DL(_tt('Luck'),luck.luck!=null?Math.round(luck.luck)+'%':'—','amber')}{DL(_tt('Blocks found'),luck.blocksFound??0)}{DL(_tt('Blocks expected'),luck.blocksExpected!=null?luck.blocksExpected.toFixed(3):'—')}{DL(_tt('Shares this round'),round>0?hrShort(round):'—')}</div>
+              <div className="col"><div className="ch">{tt('Luck Summary')}</div>{DL(_tt('Luck'),luck.luck!=null?Math.round(luck.luck)+'%':'—','amber')}{DL(_tt('Blocks found'),luck.blocksFound??0)}{DL(_tt('Blocks expected'),luck.blocksExpected!=null?hope(luck.blocksExpected):'—')}{DL(_tt('Shares this round'),round>0?hrShort(round):'—')}</div>
               <div className="col"><div className="ch">{tt('Fleet Efficiency')}</div>{(()=>{const totHr=(workers||[]).filter(w=>w&&w.status!=='offline').reduce((x,w)=>x+(w.hashrate||0),0),best=power.list.find(r=>r.j>0);return <>{DL(_tt('Total power'),power.watts>0?fmtNum(Math.round(power.watts))+' W':'—')}{DL(_tt('Avg J/TH'),power.jth>0?power.jth.toFixed(1):'—','amber')}{DL(_tt('Best rig J/TH'),best?best.j.toFixed(1):'—','green')}{DL(_tt('Fleet hashrate'),totHr>0?fmtTH(totHr)+' T':'—')}</>;})()}</div>
             </div>
           </div>
