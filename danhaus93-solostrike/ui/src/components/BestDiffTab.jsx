@@ -30,9 +30,10 @@ function fmtDiff(n) {
 function fmtAgo(tsSec, tt) {
   if (!Number.isFinite(tsSec) || tsSec <= 0) return '—';
   const s = Math.max(0, Math.floor(Date.now() / 1000) - tsSec);
-  if (s < 3600) return Math.max(1, Math.floor(s / 60)) + 'm ' + tt('ago');
-  if (s < 86400) return Math.floor(s / 3600) + 'h ' + tt('ago');
-  if (s < 86400 * 30) return Math.floor(s / 86400) + 'd ' + tt('ago');
+  const ago = (n) => tt('{n} ago').replace('{n}', n);
+  if (s < 3600) return ago(Math.max(1, Math.floor(s / 60)) + 'm');
+  if (s < 86400) return ago(Math.floor(s / 3600) + 'h');
+  if (s < 86400 * 30) return ago(Math.floor(s / 86400) + 'd');
   const d = new Date(tsSec * 1000);
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }

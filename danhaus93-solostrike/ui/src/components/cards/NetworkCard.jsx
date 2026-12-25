@@ -136,7 +136,7 @@ export default function NetworkCard({ network, blockReward, mempool, nodeInfo, p
           </div>
         </Part>
       )}
-      {!IS_CASH && (privateMode || (prices && prices._oracle)) && <div style={{ fontSize: '.5rem', color: 'var(--cyan)', textAlign: 'center', letterSpacing: '.08em' }}>{prices && prices._oracle && price != null ? '⛓ ON-CHAIN PRICE — UTXORACLE (PREV UTC DAY)' : '🔒 PRICE HIDDEN — PRIVATE MODE'}</div>}
+      {!IS_CASH && (privateMode || (prices && prices._oracle)) && <div style={{ fontSize: '.5rem', color: 'var(--cyan)', textAlign: 'center', letterSpacing: '.08em' }}>{prices && prices._oracle && price != null ? `⛓ ${tt('ON-CHAIN PRICE — UTXORACLE (PREV UTC DAY)')}` : `🔒 ${tt('PRICE HIDDEN — PRIVATE MODE')}`}</div>}
     </Card>
   );
 }

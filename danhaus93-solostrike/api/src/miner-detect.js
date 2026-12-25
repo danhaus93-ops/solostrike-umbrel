@@ -28,7 +28,7 @@ const WORKERNAME_PATTERNS = [
   { match: /\.bitaxe/i,                                        type: 'BitAxe',               icon: '◆',  vendor: 'OSS' },
   // 3.9.32: every tag that makes a worker a rental (rentals.js), by its marketplace
   { match: /\.nicehash/i,                                      type: 'NiceHash',             icon: '⚡', vendor: 'Rented' },
-  { match: /\.mrr/i,                                           type: 'MiningRigRentals',     icon: '⚡', vendor: 'Rented' },
+  { match: /\.mrr(?![a-z])/i,                                  type: 'MiningRigRentals',     icon: '⚡', vendor: 'Rented' },
   { match: RENTAL_NAME,                                        type: 'Braiins Rental',       icon: '⚡', vendor: 'Rented' },
   { match: /\.whatsminer|\.m3[0-9]|\.m5[0-9]|\.m6[0-9]/i,      type: 'Whatsminer',           icon: '⛏',  vendor: 'MicroBT' },
   { match: /\.t3|\.innosilicon/i,                              type: 'Innosilicon',          icon: '⛏',  vendor: 'Innosilicon' },

@@ -30,7 +30,8 @@ import { zmqBadge } from '../zmqBadge.js';
 import { IS_CASH } from '../coin.js';
 import { svScale, svKind, SV_COLORS } from '../strike-velocity.js';
 import { FP_FILL_STOPS } from '../firepower-fill.js';
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import { fitCrew } from './crew-fit.js';
 import { makeTT } from '../i18n.js';
 import { lsCopyOrShow } from '../clipboard.js';
 import MinerArt from './MinerArt.jsx';
@@ -328,6 +329,8 @@ const CSS = `
 .ssdesk .crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));grid-auto-rows:max-content;align-content:start;gap:6px 12px;min-height:0;overflow-y:auto;flex:1;padding-right:2px}
 /* 3.9.30: at Christmas the Crew takes only the room its rigs need, and the tree the rest */
 .ssdesk .has-tree .crew{flex:0 1 auto}
+/* 3.9.46: a few miners fill it, larger (crew-fit.js) */
+.ssdesk .crew[data-fit]{align-content:space-evenly}.ssdesk .crew[data-fit] .mi{zoom:var(--k,1)}
 .ssdesk .miner{cursor:pointer;border-radius:7px;padding:5px 7px;transition:background .15s,box-shadow .15s;container:miner/inline-size;min-width:0}
 /* 3.9.33: the miner's picture beside its name and numbers */
 .ssdesk .miner .mi{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 7px}
@@ -463,9 +466,18 @@ function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
 
 /* ---------- Crew tile grid (real workers) ---------- */
 function Crew({ workers, aliases, displayName, onWorkerClick }){
-  const list=(workers||[]).slice(0,60);
+  const list=(workers||[]).slice(0,60), n=list.length;
+  const box=useRef(null);
+  useLayoutEffect(()=>{
+    const el=box.current; if(!el) return undefined;
+    let seen=''; const size=()=>`${el.clientWidth}x${el.clientHeight}`, fit=()=>{ fitCrew(el,n); seen=size(); };
+    fit();
+    if(typeof ResizeObserver==='undefined') return undefined;
+    const ro=new ResizeObserver(()=>{ if(size()!==seen) fit(); }); ro.observe(el);
+    return ()=>ro.disconnect();
+  },[n]);
   return (
-    <div className="crew">
+    <div className="crew" ref={box}>
       {list.map((w,i)=>{
         const live=w.live||{}; const on=(w.hashrate||0)>0 && w.status!=='offline';
         const tC=Number.isFinite(live.tempC)?Math.round(live.tempC):null;
@@ -478,7 +490,7 @@ function Crew({ workers, aliases, displayName, onWorkerClick }){
         return (
           <div key={w.name||i} className={`miner${on?'':' off'}`} onClick={()=>onWorkerClick&&onWorkerClick(w)} title={w.minerType||''}><div className="mi">
             <MinerArt w={on?w:{...w,status:'offline'}} size={34} className="art"/>
-            <div className="top"><span className="dot"/><Sv2Tag w={w}/><span className="nm">{name}</span><span className="hash">{on?hrShort(w.hashrate):'off'}</span></div>
+            <div className="top"><span className="dot"/><Sv2Tag w={w}/><span className="nm">{name}</span><span className="hash">{on?hrShort(w.hashrate):_tt('off')}</span></div>
             <div className="tele"><div className={tcls}><b>{tC!=null?tC+'°':'—'}</b>{_tt('temp')}</div><div><b>{fan}</b>{_tt('fan')}</div><div><b>{fw}</b>{_tt('fw')}</div><div><b>{acc}</b>{_tt('acc')}</div></div>
             <div className="uptime" title={`Uptime over last 24h · ${samples.length}/${SLOTS} samples`}>{Array.from({length:SLOTS}).map((_,j)=>{const isPh=j<ph;const s=isPh?null:samples[j-ph];const cls=isPh?'':(s&&s.status==='online'?'on':'dn');return <i key={j} className={cls}/>;})}</div>
           </div></div>
@@ -956,7 +968,7 @@ export default function DesktopPages({
 
       <footer className="ss-foot">
         {/* v3.9.3: the version first, as in the phone footer ("LoneStrike" is in the header) */}
-        <span className="ff-brand"><span className="ls-footer-version">v{SHOWN_VERSION}</span>{IS_CASH ? ' · asicseer-pool' : ' · ckpool-solo'}{poolState?.privateMode?' · 🔒 PRIVATE':''}</span>
+        <span className="ff-brand"><span className="ls-footer-version">v{SHOWN_VERSION}</span>{IS_CASH ? ' · asicseer-pool' : ' · ckpool-solo'}{poolState?.privateMode?` · 🔒 ${_tt('PRIVATE')}`:''}</span>
         <a className="ff-gh" href="https://github.com/danhaus93-ops/solostrike-umbrel" target="_blank" rel="noopener noreferrer" title={_tt("View source on GitHub")}>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
         </a>

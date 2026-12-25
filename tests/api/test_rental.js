@@ -154,7 +154,8 @@ test('miner detection labels every rental name as rented, by its marketplace', (
     const d = detectMinerBest(`${ADDR}.${name}`, '');
     assert.deepEqual([d.type, d.vendor], [type, 'Rented'], name);
   }
-  for (const n of ['bitaxe', 'mybraiins', 'myrental']) { assert.equal(RENTAL_NAME.test(`${ADDR}.${n}`), false, n); assert.equal(kindByName(`${ADDR}.${n}`), null, n); }
+  // 3.9.46: .mrr begins other names, too, and such a miner at home got a rental's difficulty and its card
+  for (const n of ['bitaxe', 'mybraiins', 'myrental', 'MrRobot', 'mrrabbit2']) { assert.notEqual(detectMinerBest(`${ADDR}.${n}`, '').vendor, 'Rented', n); assert.equal(RENTAL_NAME.test(`${ADDR}.${n}`), false, n); assert.equal(kindByName(`${ADDR}.${n}`), null, n); }
 });
 
 test('the engine starts the same names high (lonestrike-ckpool, rental-difficulty.patch)', () => {

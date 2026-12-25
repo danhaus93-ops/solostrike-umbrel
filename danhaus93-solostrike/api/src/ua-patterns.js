@@ -63,7 +63,7 @@ const UA_PATTERNS = [
 
   // ── Rentals / hashpower marketplaces ─────────────────────────────────────
   { match: /nicehash/i,                           type: 'NiceHash',           icon: '⚡', vendor: 'Rented' },
-  { match: /miningrigrentals|mrr/i,               type: 'MiningRigRentals',   icon: '⚡', vendor: 'Rented' },
+  { match: /miningrigrentals|\bmrr\b/i,           type: 'MiningRigRentals',   icon: '⚡', vendor: 'Rented' },
   { match: /hashpower|rental/i,                   type: 'Rental',             icon: '⚡', vendor: 'Rented' },
 
   // ── Generic miner software (lowest priority fallbacks) ──────────────────

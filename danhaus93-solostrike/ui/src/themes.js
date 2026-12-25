@@ -738,7 +738,7 @@ export const THEMES = {
     label: 'Greenback',
     description: 'An engraved banknote',
     // how it shows itself in Settings → Themes: a scrap of the note, framed
-    tile: { frame: 'url(/note/frame.svg?v=18ff3bad) 120 / 22px / 0 round', back: 'radial-gradient(ellipse 80% 90% at 40% 30%, rgba(250,253,243,.9), rgba(250,253,243,0) 75%), url(/note/paper.webp?v=4a3e502c) 0 0 / 200px 200px, #d6e1cb', name: '#123a2b', swatches: ['#123a2b', '#2c6a4d', '#9cc4a5', '#eef4e5', '#a5341f'] },
+    tile: { frame: 'url(/note/frame.svg?v=87e5399d) 120 / 22px / 0 round', back: 'radial-gradient(ellipse 80% 90% at 40% 30%, rgba(250,253,243,.9), rgba(250,253,243,0) 75%), url(/note/paper.webp?v=4a3e502c) 0 0 / 200px 200px, #d6e1cb', name: '#123a2b', swatches: ['#123a2b', '#2c6a4d', '#9cc4a5', '#eef4e5', '#a5341f'] },
     css: { '--bg-void': '#050d0a', '--bg-deep': '#08140f', '--bg-surface': '#0c1c16', '--bg-raised': '#11261e', '--bg-elevated': '#173228', '--amber': '#5FD0A2', '--amber-hot': '#E3FFF2', '--amber-dim': '#2F7A5F', '--btc-orange': '#10B981', '--btc-orange-glow': 'rgba(16,185,129,0.45)', '--cyan': '#8FE3CB', '--red': '#FB7185', '--green': '#5FD0A2' },
     bg: { bgBase: [0.012, 0.035, 0.026], blockBase: [0.05, 0.15, 0.11], blockPulse: [0.18, 0.72, 0.48], blockBevel: [0.07, 0.20, 0.15], topRadial: [0.03, 0.10, 0.07] },
     lightning: { core: [0.92, 1.0, 0.97], glow: [0.45, 0.95, 0.72], bloom: [0.10, 0.70, 0.46], air: CASH_AIR },

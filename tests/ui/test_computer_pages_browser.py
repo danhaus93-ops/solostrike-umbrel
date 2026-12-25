@@ -11,8 +11,10 @@ tap on The Hunt opened nothing. In a window lower than about 660 pixels the rows
   taps     Strikers, the Reckoning, Share Stats and System Health open, in English and in Spanish
   room     on a phone on its side, tablets, small laptops and a big screen: no word cut off, none over
            another; where the page is higher than the window, it scrolls to its end
+  fit      a few miners fill The Crew's panel; Performance Mode's map keeps the world's shape, there
+           and on a phone, and a tap puts your pin on the place under it (3.9.46)
 
-    python3 tests/ui/test_computer_pages_browser.py --dist DIR --chrome PATH [--part numbers|taps|room]
+    python3 tests/ui/test_computer_pages_browser.py --dist DIR --chrome PATH [--part numbers|taps|room|fit]
     python3 tests/ui/test_computer_pages_browser.py --dist DIR --webkit      (Safari's engine: an iPad's)
 """
 import argparse
@@ -79,7 +81,7 @@ def main():
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
     ap.add_argument('--chrome', default='/usr/bin/google-chrome')
     ap.add_argument('--webkit', action='store_true', help="Safari's engine, as Playwright installs it")
-    ap.add_argument('--part', default='numbers|taps|room')
+    ap.add_argument('--part', default='numbers|taps|room|fit')
     args = ap.parse_args()
     parts = args.part.split('|')
 
@@ -97,12 +99,12 @@ def main():
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
         class App:
-            def __init__(self, coin='btc', theme=None, size=(1280, 800), lang='en', health=None, **more):
+            def __init__(self, coin='btc', theme=None, size=(1280, 800), lang='en', health=None, store=None, wait='.ssdesk .viewport', **more):
                 self.st = {**copy.deepcopy(T.state(coin)), **more}
                 self.errors = []
                 self.ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block', locale='en-US', timezone_id='America/Chicago')
                 keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': lang, 'ss_performance_mode_v1': 'true',
-                        'ss_theme_v1': theme or ('cash' if coin == 'bch' else 'classic')}
+                        'ss_theme_v1': theme or ('cash' if coin == 'bch' else 'classic'), **(store or {})}
                 self.ctx.add_init_script('for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);' % json.dumps(keep))
                 self.ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
                 self.ctx.route('https://**', lambda r: r.abort())
@@ -115,7 +117,7 @@ def main():
                 self.socks = []
                 self.page.route_web_socket(re.compile(r'.*/api/ws.*'), lambda s: (self.socks.append(s), s.send(json.dumps({'type': 'STATE_UPDATE', 'data': self.st}))))
                 self.page.goto(base)
-                self.page.wait_for_selector('.ssdesk .viewport', timeout=30000)
+                self.page.wait_for_selector(wait, timeout=30000, state='attached')
                 self.page.wait_for_timeout(1800)
                 self.at = 0
 
@@ -255,6 +257,60 @@ def main():
                             bad.append((k + 1, q))
                     check(f'{coin} {theme} at {size[0]}x{size[1]}: every word on all five pages', not bad and not app.errors, (bad[:2], app.errors[:1]))
                     app.close()
+
+        if 'fit' in parts:
+            print('--- the crew fills its panel', flush=True)
+            CREW = """() => { const c = document.querySelector('.ssdesk .crew'), b = c.getBoundingClientRect(), t = [...c.querySelectorAll('.miner')].map((e) => e.getBoundingClientRect()), P = c.closest('.panel').getBoundingClientRect();
+              const inside = t.every((r) => r.left >= b.left - 1 && r.right <= b.right + 1), over = t.some((r, i) => t.some((q, j) => j > i && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1));
+              return { n: t.length, k: +(c.style.getPropertyValue('--k') || 1), room: c.scrollHeight - c.clientHeight, inside, over, filled: (Math.max(...t.map((r) => r.bottom)) - Math.min(...t.map((r) => r.top))) / b.height, foot: Math.round(P.bottom - b.bottom) }; }"""
+            for coin, size in (('btc', (1440, 900)), ('btc', (1920, 1080)), ('btc', (1024, 690)), ('bch', (1366, 768))):
+                some = T.state(coin)['workers']
+                got = {}
+                for n in (1, 3, 6, 14, 60):
+                    app = App(coin, size=size, workers=[{**some[i % len(some)], 'name': f'{some[i % len(some)]["name"]}{i}'} for i in range(n)])
+                    got[n] = app.page.evaluate(CREW)
+                    app.close()
+                ok = lambda n, g: g['n'] == n and g['inside'] and not g['over'] and (g['room'] <= 1 if g['k'] > 1 else True)
+                check(f'{coin} at {size[0]}x{size[1]}: 1 to 60 miners, each in its place', all(ok(n, g) for n, g in got.items()), got)
+                check('  few miners stand large, sixty as before', got[1]['k'] >= 1.7 and got[6]['k'] >= got[14]['k'] and got[6]['k'] >= 1.25 and got[6]['filled'] >= .7 and got[60]['k'] == 1, got)
+            app = App('btc', size=(1440, 900))
+            was = app.page.evaluate(CREW)
+            app.page.set_viewport_size({'width': 1100, 'height': 720})
+            app.page.wait_for_timeout(600)
+            now_ = app.page.evaluate(CREW)
+            check('and they follow the window', was['k'] > now_['k'] and now_['inside'] and now_['room'] <= 1, (was, now_))
+            app.close()
+
+            print('--- the flat map of the world', flush=True)
+            PLACES = [(38.95, -92.33), (51.5, 0), (-33.9, 151.2), (35.7, 139.7)]
+            pulse = {'enabled': True, 'pools': 4, 'hashrate': 2e14, 'workers': 9, 'relayStatus': {}, 'versions': {},
+                     'peers': [{'pubkey': str(i) * 64, 'hashrate': 5e13, 'workers': 2, 'loc': list(q), 'isOwn': False} for i, q in enumerate(PLACES)]}
+            MAP = """() => { const m = document.querySelector('.ls-flatmap'), r = m.getBoundingClientRect(), v = m.parentElement.getBoundingClientRect(), i = m.querySelector('img');
+              const at = (e) => { const q = e.getBoundingClientRect(); return [90 - ((q.top + q.height / 2 - r.top) / r.height) * 180, ((q.left + q.width / 2 - r.left) / r.width) * 360 - 180].map((x) => Math.round(x * 10) / 10); };
+              return { shape: r.width / r.height, x: r.left, y: r.top, w: r.width, h: r.height, fills: Math.max(r.width / v.width, r.height / v.height), within: r.left >= v.left - 1 && r.right <= v.right + 1 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1,
+                loaded: i.complete && i.naturalWidth > 0, pins: [...m.querySelectorAll('.ss-static-strike-marker:not(.own) .dot')].map(at), own: [...m.querySelectorAll('.ss-static-strike-marker.own .dot')].map(at) }; }"""
+            for coin, size in (('btc', (1440, 900)), ('bch', (1280, 700)), ('btc', (390, 844)), ('bch', (320, 568))):
+                phone = size[0] < 600
+                app = App(coin, size=size, store={'ss_pulse_anim_v1': 'globe'}, networkStats=pulse, **({'wait': '.ss-carousel > *'} if phone else {}))
+                if phone:
+                    app.page.evaluate("() => { const c = document.querySelector('.ss-carousel'), e = [...c.children].findIndex((x) => x.querySelector('.ls-flatmap')); c.scrollTo({ left: e * c.clientWidth, behavior: 'instant' }); }")
+                else:
+                    app.to(1)
+                app.page.wait_for_timeout(900)
+                m = app.page.evaluate(MAP)
+                check(f'{coin} at {size[0]}x{size[1]}: the world in its own shape, as big as fits', abs(m['shape'] - 2 ** .5) < .02 and m['fills'] > .99 and m['within'] and m['loaded'], m)
+                near = lambda a, b: abs(a[0] - b[0]) < 1.5 and abs(a[1] - b[1]) < 1.5
+                check('  every pool on its place', len(m['pins']) == 4 and all(near(a, b) for a, b in zip(m['pins'], PLACES)), m['pins'])
+                lat, lon = 40, -90
+                tap = lambda: (app.page.mouse.click(m['x'] + (lon + 180) / 360 * m['w'], m['y'] + (90 - lat) / 180 * m['h']), app.page.wait_for_timeout(500))
+                tap()
+                check('  a tap alone pins nothing', app.page.evaluate(MAP)['own'] == [])
+                app.page.evaluate("() => document.querySelector('.ls-flatmap').parentElement.parentElement.querySelector('.ls-pin').click()")
+                app.page.wait_for_timeout(200)
+                tap()
+                own, button = app.page.evaluate(MAP)['own'], app.page.evaluate("() => document.querySelector('.ls-flatmap').parentElement.parentElement.querySelector('.ls-pin').getAttribute('aria-label')")
+                check('  after the pin button it puts yours where you tap', len(own) == 1 and abs(own[0][0] - lat) <= 3 and abs(own[0][1] - lon) <= 3 and button == 'Move pin' and not app.errors, (own, button, app.errors[:1]))
+                app.close()
         browser.close()
     srv.shutdown()
     print('\nall passed' if not failures else f'\n{len(failures)} FAILED: ' + '; '.join(failures))

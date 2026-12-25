@@ -50,7 +50,7 @@
   --text-1:#0f3022; --text-2:#33614b; --text-3:#5f8570; --amber:#164a35; --amber-hot:#0c2f21; --amber-dim:#2f6b4f; --amber-rgb:22,74,53; --cyan:#1c6249; --green:#1f6b46; --red:#a5341f; --gold:#8c5a12; --gold-rgb:140,90,18; --unit:#a5341f;
   --bg-void:#d5e0cb; --bg-deep:#c6d5bd; --bg-surface:#dfe8d4; --bg-raised:#e8efdf; --bg-elevated:#f0f5e8; --border:rgba(18,58,43,.28); --border-hot:rgba(18,58,43,.6); --chart1:#164a35; --chart2:#a5341f; --sv-anomaly:#b5830f; --up-rgb:31,107,70; --down-rgb:165,52,31; --spark:#a5341f; --tier4:#a5631a; --tier5:#a5341f; --btc-orange:#1f6b46; --glow-a:none; --peer-in:#b0761a; --peer-out:#123f2d; --peer-hole:#eff4e6; --on-hot:#f3f8ec;
   color:var(--text-1);
-  border:13px solid transparent !important; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 40px / 0 round !important; border-radius:3px !important;
+  border:13px solid transparent !important; border-image:url(/note/frame.svg?v=87e5399d) 120 / 40px / 0 round !important; border-radius:3px !important;
   background:var(--surface) !important; background-clip:border-box !important; background-origin:border-box !important;
   box-shadow:0 14px 34px rgba(0,0,0,.55), 0 2px 0 #98ac90 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; text-shadow:none !important;
 }
@@ -117,7 +117,7 @@
 /* The Hunt takes all the room its card leaves (a swiped card has a height of its own) */
 :root[data-theme="cash-note"] .ss-carousel [data-hunt-view], :root[data-theme="cash-vault"] .ss-carousel [data-hunt-view] { max-height:none !important; }
 /* the printed note */
-.nb-bill { box-sizing:border-box; border:15px solid transparent; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 46px / 0 round; background:radial-gradient(ellipse 60% 80% at 50% 45%, #f6faee, rgba(246,250,238,0) 75%), url(/note/paper.webp?v=4a3e502c) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; box-shadow:0 10px 24px rgba(0,0,0,.45); }
+.nb-bill { box-sizing:border-box; border:15px solid transparent; border-image:url(/note/frame.svg?v=87e5399d) 120 / 46px / 0 round; background:radial-gradient(ellipse 60% 80% at 50% 45%, #f6faee, rgba(246,250,238,0) 75%), url(/note/paper.webp?v=4a3e502c) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; box-shadow:0 10px 24px rgba(0,0,0,.45); }
 .lc-case .nb-bill { border-width:8px; border-image-width:25px; }
 .nb-bill.blank { filter:saturate(.55) opacity(.72); }
 .lscc.note { background:radial-gradient(110% 70% at 50% 40%, #1c6146, #0c3324 52%, #05180f) !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
@@ -133,7 +133,7 @@
 .lscc.look .lscc-meta { position:absolute; left:0; right:0; bottom:84px; margin:0 auto; width:max-content; max-width:calc(100vw - 28px); box-sizing:border-box; padding:14px 20px; }
 .lscc.note .lscc-kick { color:#b9dcc4; }
 .lscc.note .lscc-head { font-family:'Abril Fatface'; font-weight:400; background:linear-gradient(180deg,#ffffff,#d5e6cb 60%,#9cc4a5); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 2px 0 #05180f) drop-shadow(0 0 14px rgba(200,240,210,.35)); }
-.lscc.note .lscc-meta { color:#33614b; border:11px solid transparent; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 34px / 0 round; background:url(/note/paper.webp?v=4a3e502c) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; }
+.lscc.note .lscc-meta { color:#33614b; border:11px solid transparent; border-image:url(/note/frame.svg?v=87e5399d) 120 / 34px / 0 round; background:url(/note/paper.webp?v=4a3e502c) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; }
 .lscc.note .lscc-meta b { color:#a5341f; } .lscc.note .lscc-meta .lscc-proto { color:#164a35; font-weight:700; }
 .lscc.vault { background:#040806 !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
 .lscc-hall { position:absolute; inset:0; overflow:hidden; }
@@ -203,7 +203,7 @@
 @container vault (max-width:310px) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-title { letter-spacing:0; } :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc-head { gap:5px; } }
 @container vault (min-width:700px) or (max-height:199px) or ((max-height:269px) and (max-width:699px)) { :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"], [data-theme="cash-steam"]) .vc-in { padding:calc(var(--f) + clamp(2px, 1.8cqh, 12px)) calc(var(--f) + clamp(8px, 1.2cqw, 18px)) calc(var(--f) + clamp(2px, 1.8cqh, 12px)) 0; } }
 :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .vc::after { border:var(--f) solid transparent; border-radius:3px; }
-:root[data-theme="cash-note"] .vc::after { border-image:url(/note/frame.svg?v=18ff3bad) 120 / var(--fw) / 0 round; }
+:root[data-theme="cash-note"] .vc::after { border-image:url(/note/frame.svg?v=87e5399d) 120 / var(--fw) / 0 round; }
 :root[data-theme="cash-vault"] .vc::after { border-image:url(/vault/frame.webp?v=12510612) 120 / var(--fw) / 0 stretch; }
 :root[data-theme="cash-roll"] .vc::after { border-image:url(/roll/frame.webp?v=13714b57) 144 / var(--fw) / 0 stretch; }
 :root[data-theme="cash-jade"] .vc::after { border-image:url(/jade/frame.webp?v=c162b55a) 144 / var(--fw) / 0 round; }
@@ -226,7 +226,7 @@
    smaller frames, and what stands in a panel keeps clear of its corners; a card inside a panel has none of its own */
 :root[data-theme="cash-note"] .ssdesk, :root[data-theme="cash-vault"] .ssdesk { background:none; }
 :root[data-theme="cash-note"] .ssdesk .viewport::before, :root[data-theme="cash-vault"] .ssdesk .viewport::before { display:none; }
-:root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/note/frame.svg?v=18ff3bad) 120 / 27px / 0 round !important; padding:9px 20px 13px; }
+:root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/note/frame.svg?v=87e5399d) 120 / 27px / 0 round !important; padding:9px 20px 13px; }
 :root[data-theme="cash-vault"] .ssdesk .panel, :root[data-theme="cash-vault"] .ssdesk .band.b-data, :root[data-theme="cash-vault"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/vault/frame.webp?v=12510612) 120 / 28px / 0 stretch !important; padding:9px 20px 13px; }
 :root[data-theme="cash-note"] .ssdesk .panel .ss-card-chrome, :root[data-theme="cash-vault"] .ssdesk .panel .ss-card-chrome { border:0 !important; border-image:none !important; background:none !important; box-shadow:none !important; padding:0 !important; }
 :root[data-theme="cash-note"] .ssdesk .apphead { padding:5px 14px 6px; background:linear-gradient(180deg, #0d3526, #08241a); border-bottom:0; box-shadow:0 1px 0 #eef5e6, 0 4px 0 #123a2b, 0 5px 0 #a9d9b9, 0 10px 18px rgba(0,0,0,.4); }

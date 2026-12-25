@@ -121,7 +121,7 @@ const st = {
   flbl: { fontFamily: "var(--fd)", fontSize: 10, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--text-3)", marginBottom: 5, display: "flex", justifyContent: "space-between", alignItems: "center" },
   sel: { display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "11px 12px", border: "1px solid var(--border-hot, rgba(245,166,35,.4))", borderRadius: 9, background: "var(--bg-void, #060708)", color: "var(--text-1)", fontFamily: "var(--fm)", fontSize: 14, cursor: "pointer", boxSizing: "border-box" },
   chip: { width: 24, height: 18, borderRadius: 3, border: "1px solid var(--border-hot, rgba(245,166,35,.4))", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--fd)", fontSize: 9, color: "var(--amber)", flex: "none" },
-  nm: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  nm: { flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: "anywhere" },   // a long one takes a second line (3.9.46: "Auto — from map pin" was cut in 13 languages)
   auto: { color: "var(--text-3)", fontStyle: "italic" },
   ca: { color: "var(--text-3)" },
   panel: { marginTop: 6, border: "1px solid var(--border)", borderRadius: 9, background: "var(--bg-void, #060708)", overflow: "hidden" },

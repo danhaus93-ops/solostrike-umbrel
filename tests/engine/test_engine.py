@@ -837,7 +837,8 @@ try:
     def rentals_next_to_home_miners():
         for port in (3333, 3334):
             for rig, agent, want in (('bitaxe', 'bitaxe/BM1370/v2.9.0', 1), ('x', 'NiceHash/1.0.0', 500000), ('braiins', '', 500000),
-                                     ('nicehash', '', 500000), ('rental', '', 500000), ('mybraiins', 'cgminer/4.12.1', 1)):
+                                     ('nicehash', '', 500000), ('rental', '', 500000), ('mrr2', '', 500000), ('mybraiins', 'cgminer/4.12.1', 1),
+                                     ('MrRobot', 'bitaxe/BM1370/v2.9.0', 1)):      # r9 (3.9.46): .mrr begins his name, too
                 m = Stratum(f'{ADDR}.{rig}', port=port, agent=agent)
                 got = m.first_job_diff()
                 m.close()

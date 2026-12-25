@@ -1998,7 +1998,7 @@ function spider(env) {
       ctx.save();
       ctx.translate(x, y - 7);
       ctx.rotate(Math.sin(t * 1.1) * 0.08);
-      const done = paintSpider(ctx, 30);
+      const done = paintSpider(ctx, 40);
       ctx.restore();
       if (done) return;
       ctx.strokeStyle = '#1A1025';
@@ -2282,9 +2282,9 @@ function bats(env, colors) {
   const n = Math.round(clamp((env.W * env.H) / 45000, 5, 12));
   const make = (anywhere) => {
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const s = rnd(22, 38);
+    const s = rnd(25, 40);
     return { dir, s, speed: rnd(45, 95), y0: rnd(env.top + 20, env.top + (env.ground - env.top) * 0.62), bob: rnd(8, 22),
-             bobF: rnd(0.8, 1.6), flapF: rnd(6, 10), phase: rnd(0, TAU), alpha: rnd(0.7, 0.9),
+             bobF: rnd(0.8, 1.6), flapF: rnd(6, 10), phase: rnd(0, TAU), alpha: rnd(0.86, 1),
              x: anywhere ? rnd(0, env.W) : (dir > 0 ? -s * 2 : env.W + s * 2) };
   };
   const list = Array.from({ length: n }, () => make(true));

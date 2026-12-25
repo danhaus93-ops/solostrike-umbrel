@@ -162,6 +162,10 @@
 .lp > * { flex:none; }
 .lp > .lp-view { flex:1 1 0; min-height:0; max-height:calc((100cqw + 2 * var(--reach)) * var(--tall)); margin:0 calc(-1 * var(--reach)); position:relative; overflow:hidden; }
 .lp[data-flat] > .lp-view { max-height:100cqw; margin:0; }
+.lp[data-flat][data-view="globe"] > .lp-view { max-height:calc((100cqw + 2 * var(--reach)) / 1.4142); margin:0 calc(-1 * var(--reach)); }
+/* the map of the world in it, on a phone and on a computer: as big as fits, in the world's own shape
+   (App.jsx, FlatMap: 1.4142 to 1). Its view is a size container */
+.ls-flatmap { position:absolute; inset:0; margin:auto; width:min(100cqw, 141.42cqh); height:min(100cqh, 70.711cqw); overflow:hidden; }
 /* in the scrolling list the card is as high as it needs to be */
 .ss-grid .lp { container-type:inline-size; flex:none; margin:-6px 0 0; }
 .ss-grid .lp > .lp-view { flex:none; height:calc((100cqw + 2 * var(--reach)) * var(--tall)); }

@@ -69,7 +69,7 @@ const BY_ID = Object.fromEntries(CATALOG.map((m) => [m.id, m]));
 const FIRST = ['bitaxe', 'nerdqaxe', 'nerdoctaxe', 'bitaxe-hex', 'gekko-axe', 'lucky-miner', 'nerdminer', 'usb-stick', 'avalon-nano', 'avalon-mini', 'avalon-q', 'braiins-mini', 'apollo', 'bitdsk', 'heatbit', 'antminer-s21', 'antminer-s19', 'antminer-s17', 'antminer-s9'];
 export const TO_PICK = [...FIRST.map((id) => BY_ID[id]), ...CATALOG.filter((m) => !FIRST.includes(m.id))];
 // rented, by the tags the API and the pool know (api/src/rentals.js)
-const RENTED = /(?:^|\.)(?:braiins|hashpower|nicehash|mrr|rental)/i;
+const RENTED = /(?:^|\.)(?:braiins|hashpower|nicehash|mrr(?![a-z])|rental)/i;
 
 // picked by hand: { worker name: id }, from the API with every state. One just picked
 // here stays until the API's own list has changed: its next state may still be the old one

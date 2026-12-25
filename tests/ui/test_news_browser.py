@@ -3,7 +3,7 @@
 served with a stand-in API, as LoneStrike and as LoneStrike Cash, installed
 from the community store or the Umbrel App Store.
 
-    python3 tests/ui/test_news_browser.py --dist /tmp/ls-ui-dist [--chrome PATH]
+    python3 tests/ui/test_news_browser.py --dist /tmp/ls-ui-dist [--chrome PATH] [--shots DIR]
 
 What it checks:
   - 3.9.40, one story at a time. A brand-new install: from the community store
@@ -18,6 +18,8 @@ What it checks:
   - the way it gives to save history exists: Settings → Main → Backup & Migrate
   - on a desktop the card keeps its width (global.css caps every element at
     100vw with !important, which beat an inline max-width)
+  - 3.9.46: on the smallest phones GOT IT stands on the screen with any story
+    open, and each story can be read to its end above it
   - 3.9.30, the invite to join Pulse: every install of both apps gets it; a
     pool not on Pulse gets a JOIN PULSE button that turns broadcasting on (one
     POST) and then says it's on; a pool on Pulse is told so; with Pulse off in
@@ -79,6 +81,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
     ap.add_argument('--chrome', default='/usr/bin/google-chrome')
+    ap.add_argument('--shots', default='', help='a folder for pictures of the smallest phones')
     args = ap.parse_args()
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -296,6 +299,31 @@ def main():
                   and 'Couldn’t join Pulse from here' in text and join(page).count() == 1 and joined(page).count() == 0, text[-200:])
         finally:
             ctx.close()
+
+        for coin in ('btc', 'bch'):
+            app = 'LoneStrike' if coin == 'btc' else 'LoneStrike Cash'
+            print(f'{app}: the smallest phones')
+            for size in ((320, 480), (320, 568), (667, 375)):
+                ctx, page, errors = open_app(coin, None, size, seen=['x'])
+                try:
+                    bad, n = [], 0
+                    for id_ in [None] + titles(page):
+                        if id_:
+                            page.locator(f'[data-ls-news-item="{id_}"] button').first.click()
+                            page.wait_for_timeout(60)
+                        r = page.evaluate('''() => { const b = document.querySelector('[data-ls-news-body]'), c = document.querySelector('[data-ls-news-close]').getBoundingClientRect();
+                            b.scrollTop = 1e6; const last = [...b.querySelectorAll('p, a, button, h2')].filter((e) => e.offsetParent).pop().getBoundingClientRect(), box = b.getBoundingClientRect(); b.scrollTop = 0;
+                            return { got: [Math.round(c.top), Math.round(c.bottom), innerHeight], end: Math.round(last.bottom), foot: Math.round(box.bottom), body: Math.round(box.height), wide: b.scrollWidth - b.clientWidth }; }''')
+                        n += 1
+                        if not (r['got'][0] >= 0 and r['got'][1] <= r['got'][2] and r['end'] <= r['foot'] + 1 and r['body'] >= 120 and r['wide'] <= 0):
+                            bad.append((id_, r))
+                    check(f'{app} at {size[0]}x{size[1]}: GOT IT on the screen with each of {n} stories, and each to its end', n >= 5 and not bad, bad[:2])
+                    if args.shots:
+                        page.screenshot(path=f'{args.shots}/news-{coin}-{size[0]}x{size[1]}.png')
+                    got_it(page)
+                    check(f'{app} at {size[0]}x{size[1]}: and it closes them', pop(page).count() == 0 and not errors, errors[:2])
+                finally:
+                    ctx.close()
 
         print('desktop')
         ctx, page, errors = open_app('btc', 'community', (1280, 860))

@@ -42,6 +42,7 @@ test('from a name alone, only what hardly means anything else', () => {
 
 test('rented hashrate, however it is named', () => {
   for (const n of ['braiins', 'Braiins2', 'nicehash', 'mrr1', 'rental', 'hashpower.7']) assert.equal(minerKind({ name: ADDR + n }), 'rack', n);
+  for (const n of ['MrRobot', 'mrrabbit2']) assert.notEqual(minerKind({ name: ADDR + n }), 'rack', n);
   assert.equal(minerKind({ name: ADDR + 'x', minerVendor: 'Rented' }), 'rack');
 });
 

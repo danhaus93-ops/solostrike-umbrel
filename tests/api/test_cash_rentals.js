@@ -33,12 +33,12 @@ function setup(file) {
 }
 
 test('which worker names are rentals', () => {
-  const yes = { braiins: 'braiins', 'big.braiins-2': 'braiins', BRAIINS: 'braiins', hashpower: 'braiins', nicehash: 'nicehash', mrr: 'mrr', rental: 'rental', rental2: 'rental' };
+  const yes = { braiins: 'braiins', 'big.braiins-2': 'braiins', BRAIINS: 'braiins', hashpower: 'braiins', nicehash: 'nicehash', mrr: 'mrr', mrr2: 'mrr', 'MRR-a': 'mrr', 'MrRobot.mrr': 'mrr', rental: 'rental', rental2: 'rental' };
   for (const [n, kind] of Object.entries(yes)) {
     assert.equal(kindByName(`${ADDR}.${n}`), kind, n);
     assert.equal(kindByName(n), kind, n + ', without the address');
   }
-  for (const n of ['bitaxe', 'white1', 'mybraiins', 'myrental', 's19xp', '']) assert.equal(kindByName(`${ADDR}.${n}`), null, n);
+  for (const n of ['bitaxe', 'white1', 'mybraiins', 'myrental', 's19xp', 'MrRobot', 'mrrabbit2', '']) assert.equal(kindByName(`${ADDR}.${n}`), null, n);
 });
 
 test('the tags are the ones the SV1 pool starts high (umbrel-bch-apps, rental-difficulty.patch)', () => {

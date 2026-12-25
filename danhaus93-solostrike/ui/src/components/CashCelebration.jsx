@@ -214,7 +214,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       <canvas ref={canvasRef} className="lscc-bills"/>
       <div ref={flashRef} className="lscc-flash"/>
       <div className="lscc-wrap">
-        <div className="lscc-kick">{sv2 ? 'Stratum V2' : 'Stratum V1'} · solo</div>
+        <div className="lscc-kick">{sv2 ? 'Stratum V2' : 'Stratum V1'} · {tt('solo')}</div>
         <div className="lscc-head" style={{ fontSize: headSize(tt('BLOCK FOUND'), steam || look ? 10.2 : 13) }}>{tt('BLOCK FOUND')}</div>
         {!steam && !look && <div className="lscc-scene">
           <div className="lscc-glow"/>
@@ -236,8 +236,8 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
           <div className="lscc-pick" aria-hidden="true">{'\u26CF\uFE0F'}</div>
         </div>}
         <div className="lscc-meta">
-          height <b>{block && block.height != null ? Number(block.height).toLocaleString() : '—'}</b>
-          {'\u00a0\u00b7\u00a0 '}solve diff <b>{solve ? fmtDiff(solve) : '—'}</b>
+          {tt('height')} <b>{block && block.height != null ? Number(block.height).toLocaleString() : '—'}</b>
+          {'\u00a0\u00b7\u00a0 '}{tt('solve diff')} <b>{solve ? fmtDiff(solve) : '—'}</b>
           {'\u00a0\u00b7\u00a0 '}<span className="lscc-proto">{proto}</span>
         </div>
       </div>

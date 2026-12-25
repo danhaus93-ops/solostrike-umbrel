@@ -116,9 +116,12 @@ export default function NewsPopup({ items, more = [], onClose, tt = (x) => x, pu
         padding:'calc(env(safe-area-inset-top) + 1rem) 1rem calc(env(safe-area-inset-bottom) + 1rem)'}}>
       {/* width, not maxWidth: global.css caps every element at 100vw with
           !important, which outranks an inline max-width */}
+      {/* 3.9.46: the stories scroll, GOT IT doesn't. It was the last line of the pop-up, and with a
+          long story it lay below the edge of a small phone: nothing said that there was a way out */}
       <div className="ls-pop" style={{background:'var(--bg-surface)', border:'1px solid var(--amber-dim)', width:'min(440px, 100%)',
-        maxHeight:'100%', overflowY:'auto', padding:'1.25rem 1.15rem 1.05rem',
+        maxHeight:'100%', overflow:'hidden', padding:0, display:'flex', flexDirection:'column',
         boxShadow:'0 0 40px rgba(0,0,0,0.6), 0 0 28px color-mix(in srgb, var(--amber) 16%, transparent)'}}>
+       <div data-ls-news-body="" style={{flex:'1 1 auto', minHeight:0, overflowY:'auto', WebkitOverflowScrolling:'touch', padding:'1.25rem 1.15rem 0.35rem'}}>
         {items.map((n, i) => (
           <section key={n.id} data-ls-news-item={n.id} style={i ? {marginTop:'1.1rem', paddingTop:'1.1rem', borderTop:'1px solid var(--border)'} : undefined}>
             {n.picture && <Picture picture={n.picture}/>}
@@ -130,11 +133,14 @@ export default function NewsPopup({ items, more = [], onClose, tt = (x) => x, pu
           </section>
         ))}
         {more.length > 0 && <Also more={more} pulse={pulse} onAction={onAction} tt={tt}/>}
-        <button type="button" onClick={onClose}
-          style={{width:'100%', marginTop:'0.55rem', padding:'0.78rem', background:'var(--amber)', color:'var(--on-hot, #000)', border:'none',
+       </div>
+       <div style={{flex:'none', padding:'0.6rem 1.15rem 1.05rem', borderTop:'1px solid var(--border)'}}>
+        <button type="button" onClick={onClose} data-ls-news-close=""
+          style={{display:'block', width:'100%', padding:'0.78rem', background:'var(--amber)', color:'var(--on-hot, #000)', border:'none',
             fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.16em', fontSize:'0.74rem', textTransform:'uppercase', cursor:'pointer'}}>
           {tt('Got it')}
         </button>
+       </div>
       </div>
     </div>
   );

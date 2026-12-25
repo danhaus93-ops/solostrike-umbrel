@@ -27,7 +27,7 @@ const fs = require('fs');
 const TAGS = [
   [/\.(?:braiins|hashpower)/i, 'braiins'],
   [/\.nicehash/i, 'nicehash'],
-  [/\.mrr/i, 'mrr'],
+  [/\.mrr(?![a-z])/i, 'mrr'],           // with a letter after it, it is another name: .MrRobot (3.9.46)
   [/\.rental/i, 'rental'],
 ];
 const RUN_GAP_MS = 60 * 60 * 1000;    // silent this long: the next share starts a new run

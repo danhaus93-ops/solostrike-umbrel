@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.45"
+version: "3.9.46"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.46 — The whole app in your language
+
+
+  🌍 Settings, the pop-ups and the banners speak every language the app has now. About 250 texts there were still in English for everybody, and three labels came up in the wrong language: a German read "Hobby Port" in Arabic. Names such as Strikers, and the disclaimer about tuning, stay in English on purpose.
+
+
+  🤖 A miner named MrRobot is your own miner again. LoneStrike read the start of that name as .mrr, the tag for MiningRigRentals, and gave it the high difficulty of a rental.
+
+
+  🗺 The world map in Performance Mode has its real shape; it was stretched. Your pin moves only after you tap the pin button there, so a stray tap no longer moves your pool.
+
+
+  🖥 On a computer, The Crew fills its panel: with a few miners the tiles grow to about twice the size.
+
+
+  🎃 Halloween's bats and spider have an edge of moonlight, so you can see them. And on a small phone, GOT IT stays on the screen while you read the news.
+
+
   v3.9.45 — Odds without the noise
 
 

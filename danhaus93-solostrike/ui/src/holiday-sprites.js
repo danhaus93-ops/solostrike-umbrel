@@ -110,9 +110,9 @@ export function paintBat(ctx, w, flap) {
   return piece(ctx, 'bat', flap > 0 ? 0 : 1, w);
 }
 
-// the spider hanging by its thread from the origin, w wide
+// the spider hanging by its thread from the origin, w wide with its moonlight
 export function paintSpider(ctx, w) {
-  return piece(ctx, 'spider', 0, w, 0.5, 0.08);
+  return piece(ctx, 'spider', 0, w, 0.5, 0.16);
 }
 
 // ── the worldwide holidays (3.9.11) ─────────────────────────────────────

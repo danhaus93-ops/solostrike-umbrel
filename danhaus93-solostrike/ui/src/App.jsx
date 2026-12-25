@@ -17,6 +17,7 @@ import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWiz
 import BestDiffTab from './components/BestDiffTab';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { createGlobeWebGL, bakeWorldMapTexture } from './globe-webgl.js';
+import { flatMapAt } from './flat-map.js';
 import { createConstellationCube } from './constellation-cube.js';
 import { pulseArt, floorsOf } from './components/looks/pulse.js';
 import StillDeck from './components/steam/StillDeck.jsx';
@@ -524,7 +525,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.45'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.46'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -1236,7 +1237,7 @@ function PortLight({ health, port }) {
 // ── CopyablePort (v1.7.12) ────────────────────────────────────────────────────
 // Wraps PortLight in a tappable container that copies the full stratum URL
 // to clipboard. Shows a brief floating "✓ COPIED" toast above the port number.
-function CopyablePort({ health, port, ssl }) {
+function CopyablePort({ health, port, ssl, tt = (x) => x }) {
   const [copied, setCopied] = useState(false);
   const onCopy = (e) => {
     e.preventDefault();
@@ -1278,7 +1279,7 @@ function CopyablePort({ health, port, ssl }) {
           boxShadow:'0 2px 8px rgba(var(--amber-rgb),0.5)',
           animation:'lsFadeIn 0.18s ease both',
           pointerEvents:'none', zIndex:10,
-        }}>✓ COPIED</span>
+        }}>✓ {tt('COPIED')}</span>
       )}
     </span>
   );
@@ -1938,7 +1939,7 @@ function useBannerRoom(name, shown) {
 // OfflineToasts. A dismissed miner stays quiet until it has cooled off (3.9.43:
 // 5 °C under red); before, it never warned again while the page was open, and
 // dismissing a second miner brought the first one's warning back.
-function HotMinerBanner({ workers, aliases }) {
+function HotMinerBanner({ workers, aliases, tt = (x) => x }) {
   const [dismissed, setDismissed] = useState(new Set());
   const [expanded, setExpanded]   = useState(false);
 
@@ -1993,20 +1994,20 @@ function HotMinerBanner({ workers, aliases }) {
           <div style={{flex:1,minWidth:0}}>
             <div style={{fontFamily:'var(--fd)',fontSize:'0.62rem',letterSpacing:'0.1em',color:'var(--red)',textTransform:'uppercase'}}>
               {visible.length === 1
-                ? `Hot miner: ${displayName(visible[0].name, aliases)} at ${Math.round(visible[0].live.tempC)}°C`
-                : `${visible.length} miners running hot: ${visible.map(x => displayName(x.name, aliases)).join(', ')}`}
+                ? tt('Hot miner: {name} at {t}°C').replace('{t}', Math.round(visible[0].live.tempC)).replace('{name}', () => displayName(visible[0].name, aliases))
+                : tt('{n} miners running hot: {names}').replace('{n}', visible.length).replace('{names}', () => visible.map(x => displayName(x.name, aliases)).join(', '))}
             </div>
             {visible.length > 1 && (
               <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-2)',marginTop:2,cursor:'pointer'}}
                    onClick={()=>setExpanded(v=>!v)}>
-                {expanded ? '▾ Tap to collapse' : '▸ Tap to expand'}
+                {expanded ? `▾ ${tt('Tap to collapse')}` : `▸ ${tt('Tap to expand')}`}
               </div>
             )}
           </div>
           <button onClick={dismissAll}
                   style={{background:'transparent',border:'none',color:'var(--text-2)',cursor:'pointer',
                           fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.1em',padding:'2px 6px'}}>
-            DISMISS
+            {tt('DISMISS')}
           </button>
         </div>
         {visible.length > 1 && expanded && (
@@ -2103,7 +2104,7 @@ function BlockIssueBanner({ tt = (x) => x, poolState, aliases }) {
 }
 
 // ── Offline toast ─────────────────────────────────────────────────────────────
-function OfflineToasts({ workers, aliases }) {
+function OfflineToasts({ workers, aliases, tt = (x) => x }) {
   // ── Persistent worker-offline banners (v1.7.12) ────────────────────────
   // Replaced auto-dismissing toasts with banners that stay visible until either
   // (a) the user taps × to dismiss, or (b) the worker comes back online — at
@@ -2190,7 +2191,7 @@ function OfflineToasts({ workers, aliases }) {
         }}>
           <span style={{color:'var(--green, #39ff6a)', fontFamily:'var(--fd)', fontWeight:800, fontSize:'0.85rem'}}>✓</span>
           <span style={{flex:1, fontFamily:'var(--fd)', fontSize:'0.62rem', color:'var(--green, #39ff6a)', letterSpacing:'0.1em', textTransform:'uppercase', fontWeight:700, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>
-            {b.displayName} BACK ONLINE
+            {tt('{name} BACK ONLINE').replace('{name}', () => b.displayName)}
           </span>
         </div>
       ))}
@@ -2216,8 +2217,8 @@ function OfflineToasts({ workers, aliases }) {
             <span style={{color:'var(--amber)', fontFamily:'var(--fd)', fontSize:'1rem', filter:'drop-shadow(0 0 4px rgba(var(--amber-rgb),0.5))'}}>⚠</span>
             <span style={{flex:1, minWidth:0, fontFamily:'var(--fd)', fontSize:'0.62rem', color:'var(--amber)', letterSpacing:'0.1em', textTransform:'uppercase', fontWeight:700, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>
               {offlineCount === 1
-                ? `${offlineBanners[0].displayName} OFFLINE`
-                : `${offlineCount} WORKERS OFFLINE`}
+                ? tt('{name} OFFLINE').replace('{name}', () => offlineBanners[0].displayName)
+                : tt('{n} WORKERS OFFLINE').replace('{n}', offlineCount)}
             </span>
             {offlineCount > 1 && (
               <span style={{color:'var(--amber)', fontSize:'0.85rem', lineHeight:1, transform: collapsed ? 'rotate(0deg)' : 'rotate(180deg)', transition:'transform 0.2s ease', flexShrink:0, opacity:0.85}}>▾</span>
@@ -3128,7 +3129,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
   // 3.9.37: one, two or three miners have the whole card, each shown large
   if (sorted.length > 0 && sorted.length <= 3) {
     return <CrewHero workers={display} outages={outages} nameOf={(n) => displayName(n, aliases)} labelOf={minerLabel} tempFor={tempFor} onWorkerClick={onWorkerClick} tt={tt}
-      tag={(w) => { const pa = w.poolAlignment, m = pa && pa.status ? poolAlignMeta(pa.status) : null; return <><Sv2Tag w={w}/>{m && <span title={(minerReadProblem(pa) || m).label} style={{fontFamily:'var(--fd)',fontSize:'0.52rem',letterSpacing:'0.05em',color:m.color,border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>{m.glyph} {m.shortLabel}</span>}</>; }}/>;
+      tag={(w) => { const pa = w.poolAlignment, m = pa && pa.status ? poolAlignMeta(pa.status) : null; return <><Sv2Tag w={w}/>{m && <span title={tt((minerReadProblem(pa) || m).label)} style={{fontFamily:'var(--fd)',fontSize:'0.52rem',letterSpacing:'0.05em',color:m.color,border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>{m.glyph} {m.shortLabel}</span>}</>; }}/>;
   }
 
   return (
@@ -3186,7 +3187,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
                       const m = poolAlignMeta(pa.status);
                       if (!m) return null;
                       return (
-                        <span title={(minerReadProblem(pa) || m).label}
+                        <span title={tt((minerReadProblem(pa) || m).label)}
                               style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.06em',color:m.color,
                                       border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',
                                       whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>
@@ -7001,15 +7002,15 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         </div>
         <div style={{...helperStyle, marginTop:5, fontSize:'0.6rem'}}>
           {IS_CASH
-            ? (<>{LS_PORTS.main} {tt('Stratum V1, any miner')}{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>(SV2 firmware)</span></span>)}</>)
+            ? (<>{LS_PORTS.main} {tt('Stratum V1, any miner')}{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>({tt('SV2 firmware')})</span></span>)}</>)
             : (<>
-          {LS_PORTS.main} ASIC · {LS_PORTS.hobby} Hobby · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>(SV2 firmware)</span></span>)}
+          {LS_PORTS.main} ASIC · {LS_PORTS.hobby} Hobby · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>({tt('SV2 firmware')})</span></span>)}
             </>)}
         </div>
         {LS_PORTS.sv2Pubkey && (
           <div style={{display:'flex', alignItems:'center', gap:6, marginTop:6, minWidth:0}}>
             <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:IS_CASH ? 'var(--cyan)' : 'rgba(245,166,35,0.8)',
-              textTransform:'uppercase', flexShrink:0}}>SV2 key</span>
+              textTransform:'uppercase', flexShrink:0}}>{tt('SV2 key')}</span>
             {/* 3.8.6: the whole key, wrapped, as the setup wizard shows it. Cut
                 off with an ellipsis, a key selected by hand from here came out
                 incomplete, and a miner given an unreadable key skips the check. */}
@@ -7063,7 +7064,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         </div>
         {!payoutAddress && (
           <div style={{...helperStyle, color:'var(--amber)', marginTop:4}}>
-            ⚠ Set payout address in Settings
+            ⚠ {tt('Set payout address in Settings')}
           </div>
         )}
         {/* 3.9.31, LoneStrike too since 3.9.32: a rental needs no port of its own, its name says it's one */}
@@ -7211,8 +7212,8 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
   const kvRow = { display:'flex', justifyContent:'space-between', alignItems:'center', padding:'0.4rem 0.6rem', background:'var(--bg-raised)', border:'1px solid var(--border)', marginBottom:3 };
   const kvLabel = { fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--text-2)' };
   const kvVal = { fontFamily:'var(--fm)', fontSize:'0.75rem', color:'var(--text-1)', textAlign:'right' };
-  const heroBox = { background:'var(--bg-raised)', border:'1px solid var(--border)', padding:'0.7rem', textAlign:'center' };
-  const heroLbl = { fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--text-2)', marginBottom:4 };
+  const heroBox = { background:'var(--bg-raised)', border:'1px solid var(--border)', padding:'0.7rem 0.35rem', textAlign:'center', overflowWrap:'anywhere' };
+  const heroLbl = { fontFamily:'var(--fd)', fontSize:'min(0.5rem, 2.2vw)', letterSpacing:'0.07em', textTransform:'uppercase', color:'var(--text-2)', marginBottom:4 };
   const heroVal = { fontFamily:'var(--fd)', fontSize:'1.1rem', fontWeight:700, lineHeight:1 };
 
   return (
@@ -7230,7 +7231,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
 
           <div style={section}>
             <div style={secTitle}>{tt('▸ Pool Share Health')}</div>
-            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:'0.5rem',marginBottom:'0.5rem'}}>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(3, minmax(0, 1fr))',gap:'0.5rem',marginBottom:'0.5rem'}}>
               <div style={heroBox}><div style={heroLbl}>{tt('Accepted')}</div><div style={{...heroVal,color:'var(--green)'}}>{fmtNum(totalAccepted)}</div></div>
               <div style={heroBox}><div style={heroLbl}>{tt('Rejected')}</div><div style={{...heroVal,color:totalRejected>0?'var(--red)':'var(--text-2)'}}>{fmtNum(totalRejected)}</div></div>
               <div style={heroBox}><div style={heroLbl}>{tt('Stale')}</div><div style={{...heroVal,color:totalStale>0?'var(--amber)':'var(--text-2)'}}>{fmtNum(totalStale)}</div></div>
@@ -7246,7 +7247,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
               const sessMs = sessStart ? Date.now() - sessStart : 0;
               const sessHrs = sessMs / 3600000;
               const sessLabel = sessStart
-                ? `${new Date(sessStart).toLocaleDateString(undefined,{month:'short',day:'numeric'})} ${new Date(sessStart).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · ${fmtDurationMs(sessMs)} ago`
+                ? `${new Date(sessStart).toLocaleDateString(undefined,{month:'short',day:'numeric'})} ${new Date(sessStart).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · ${tt('{n} ago').replace('{n}', fmtDurationMs(sessMs))}`
                 : '—';
 
               // Average accepted-share difficulty
@@ -7331,18 +7332,18 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
             ) : (
               reasonRows.map(([reason, count]) => (
                 <div key={reason} style={kvRow}>
-                  <span style={{...kvLabel,textTransform:'none',letterSpacing:'0.02em',color:classifyReason(reason)}}>{reason}</span>
+                  <span style={{...kvLabel,textTransform:'none',letterSpacing:'0.02em',color:classifyReason(reason)}}>{tt(reason)}</span>
                   <span style={{...kvVal,color:'var(--text-1)',fontWeight:600}}>{fmtNum(count)}</span>
                 </div>
               ))
             )}
             <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:'0.4rem',lineHeight:1.4}}>
-              <span style={{color:'var(--amber)'}}>{tt('amber')}</span> = stale/latency · <span style={{color:'var(--red)'}}>{tt('red')}</span> = hardware/config · <span style={{color:'var(--text-2)'}}>{tt('grey')}</span> = rare
+              <span style={{color:'var(--amber)'}}>{tt('amber')}</span> = {tt('stale/latency')} · <span style={{color:'var(--red)'}}>{tt('red')}</span> = {tt('hardware/config')} · <span style={{color:'var(--text-2)'}}>{tt('grey')}</span> = {tt('rare')}
             </div>
           </div>
 
           <div style={section}>
-            <div style={secTitle}>▸ Per-Worker Health ({workerRows.length})</div>
+            <div style={secTitle}>{tt('▸ Per-Worker Health')} ({workerRows.length})</div>
             {workerRows.length === 0 ? (
               <div style={{textAlign:'center',padding:'1rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontFamily:'var(--fd)',fontSize:'0.65rem',letterSpacing:'0.1em',textTransform:'uppercase'}}>
                 {tt('Gathering data…')}
@@ -7361,8 +7362,8 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
                   <div style={{display:'flex',justifyContent:'space-between',fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-2)'}}>
                     <span>
                       <span style={{color:'var(--green)'}}>{fmtNum(se.accepted||0)}</span>
-                      {' · '}<span style={{color:(se.rejected||0) > 0 ? 'var(--red)' : 'var(--text-3)'}}>{fmtNum(se.rejected||0)} rej</span>
-                      {' · '}<span style={{color:(se.stale||0) > 0 ? 'var(--amber)' : 'var(--text-3)'}}>{fmtNum(se.stale||0)} stale</span>
+                      {' · '}<span style={{color:(se.rejected||0) > 0 ? 'var(--red)' : 'var(--text-3)'}}>{fmtNum(se.rejected||0)} {tt('rej')}</span>
+                      {' · '}<span style={{color:(se.stale||0) > 0 ? 'var(--amber)' : 'var(--text-3)'}}>{fmtNum(se.stale||0)} {tt('stale')}</span>
                     </span>
                     <span>
                       {se.port && <>:{se.port}</>}
@@ -7460,7 +7461,7 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
       <div style={{width:'min(500px, 100%)', boxSizing:'border-box', background:'var(--bg-surface)', border:'1px solid var(--amber)', padding:'1.8rem'}}>
         <h2 style={{fontFamily:'var(--fd)', color:'var(--amber)', letterSpacing:'0.1em', fontSize:'1.1rem', display:'flex', alignItems:'center', gap:'0.5rem'}}>
           <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1.2rem', height:'1.2rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
-          {APP_NAME} Setup
+          {tt('{app} Setup').replace('{app}', APP_NAME)}
         </h2>
         <p style={{color:'var(--text-2)', fontSize:'0.78rem', marginTop:8, lineHeight:1.5}}>{tt("Set your Bitcoin payout address to begin mining. You're 100% solo — if you find a block, you keep all of it.")}</p>
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginTop:18, marginBottom:6}}>{tt('Bitcoin Payout Address')}</label>
@@ -7468,7 +7469,7 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
           style={{width:'100%',padding:'0.7rem',background:'var(--bg-deep)',border:`1px solid ${err?'var(--red)':'var(--border)'}`,color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.85rem',outline:'none',boxSizing:'border-box'}}/>
         {err && <div style={{color:'var(--red)', fontSize:'0.7rem', marginTop:6, fontFamily:'var(--fm)'}}>⚠ {err}</div>}
         <button onClick={submit} disabled={loading} style={{width:'100%',padding:'0.85rem',marginTop:18,background:'var(--amber)',color:'var(--on-hot, #000)',border:'none',fontFamily:'var(--fd)',fontWeight:700,letterSpacing:'0.1em',fontSize:'0.85rem',cursor:loading?'wait':'pointer',textTransform:'uppercase',opacity:loading?0.6:1}}>
-          {loading ? 'Saving…' : 'START MINING →'}
+          {loading ? tt('Saving…') : tt('START MINING →')}
         </button>
       </div>
     </div>
@@ -7661,7 +7662,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
             {tt(headline.text)}
           </div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-3)', marginTop:4}}>
-            v{details.version || '—'} · uptime {fmtDuration(details.uptime)}
+            v{details.version || '—'} · {tt('uptime')} {fmtDuration(details.uptime)}
           </div>
         </div>
 
@@ -7692,7 +7693,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
         {/* Recent errors */}
         {recentErrors.length > 0 && (
           <div style={section}>
-            <div style={secTitle}>Recent errors ({recentErrors.length})</div>
+            <div style={secTitle}>{tt('Recent errors')} ({recentErrors.length})</div>
             <div style={{maxHeight:180, overflowY:'auto', background:'var(--bg-deep)', border:'1px solid var(--border)', padding:'0.5rem'}}>
               {recentErrors.map((err, i) => (
                 <div key={i} style={{
@@ -7701,7 +7702,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
                 }}>
                   <div style={{color:'var(--red)'}}>{err.msg || '—'}</div>
                   <div style={{color:'var(--text-3)', fontSize:'0.6rem', marginTop:2}}>
-                    {err.path || '—'} · {fmtDuration(Date.now() - (err.ts || 0))} ago
+                    {err.path || '—'} · {tt('{n} ago').replace('{n}', fmtDuration(Date.now() - (err.ts || 0)))}
                   </div>
                 </div>
               ))}
@@ -7730,7 +7731,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
           </div>
           <div style={kvRow}>
             <span style={kvLabel}>{tt('Private Mode')}</span>
-            <span style={kvVal}>{details.privateMode ? 'ON' : 'OFF'}</span>
+            <span style={kvVal}>{details.privateMode ? tt('ON') : tt('OFF')}</span>
           </div>
           {details.zmqEndpoint && (
             <div style={kvRow}>
@@ -7756,7 +7757,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
             marginTop:'0.5rem',
           }}
         >
-          {refreshing ? 'Refreshing…' : '↻ Refresh'}
+          {refreshing ? tt('Refreshing…') : `↻ ${tt('Refresh')}`}
         </button>
       </div>
     </div>
@@ -8465,10 +8466,10 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
           {tt('Minimal (3)')}
         </button>
         <button onClick={()=>applyPreset(DEFAULT_PRESET)} style={presetBtnStyle(matchesPreset(DEFAULT_PRESET))}>
-          Default ({DEFAULT_PRESET.length})
+          {tt('Default')} ({DEFAULT_PRESET.length})
         </button>
         <button onClick={()=>applyPreset(EVERYTHING_PRESET)} style={presetBtnStyle(matchesPreset(EVERYTHING_PRESET))}>
-          Everything ({EVERYTHING_PRESET.length})
+          {tt('Everything')} ({EVERYTHING_PRESET.length})
         </button>
       </div>
 
@@ -8488,7 +8489,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
         })}
       </div>
       <div style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-3)', marginTop:4}}>
-        {tt('Showing:')} <span style={{color:'var(--amber)'}}>{visibleCards.length}</span> of {ALL_CARDS.length} cards
+        {tt('Showing:')} <span style={{color:'var(--amber)'}}>{visibleCards.length}</span> / {ALL_CARDS.length}
       </div>
 
       <div style={sectionTitle}>▸ {tt('Scrolling Ticker')}</div>
@@ -8532,13 +8533,13 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
             ))}
           </div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-3)', marginTop:4}}>
-            {tt('Selected:')} <span style={{color:'var(--amber)'}}>{(tickerSettings.metricIds || []).length}</span> metric{(tickerSettings.metricIds || []).length===1?'':'s'}
+            {tt('Selected:')} <span style={{color:'var(--amber)'}}>{(tickerSettings.metricIds || []).length}</span>
           </div>
 
           <div style={{...rowLabel, marginTop:'0.9rem'}}>
-            {tt('Scroll speed:')} <span style={{color:'var(--amber)'}}>{tickerSettings.speedSec}s per loop</span>
+            {tt('Scroll speed:')} <span style={{color:'var(--amber)'}}>{tt('{n}s per loop').replace('{n}', tickerSettings.speedSec)}</span>
             <span style={{color:'var(--text-3)', marginLeft:6, fontSize:'0.52rem'}}>
-              ({tickerSettings.speedSec <= 6 ? 'very fast' : tickerSettings.speedSec <= 15 ? tt('fast') : tickerSettings.speedSec <= 35 ? tt('medium') : 'slow'})
+              ({tickerSettings.speedSec <= 6 ? tt('very fast') : tickerSettings.speedSec <= 15 ? tt('fast') : tickerSettings.speedSec <= 35 ? tt('medium') : tt('slow')})
             </span>
           </div>
           <input type="range" min="3" max="90" step="1" value={tickerSettings.speedSec} onChange={e=>onTickerSettingsChange({ ...tickerSettings, speedSec: parseInt(e.target.value,10) })}
@@ -9375,7 +9376,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
             })()}
             {torMode === 'unreachable' && (
               <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--amber)',padding:'0.4rem 0.55rem',background:'rgba(var(--amber-rgb),0.06)',border:'1px dashed rgba(var(--amber-rgb),0.4)',marginTop:6,lineHeight:1.5}}>
-                ⚠ {tt('Tor unreachable:')} <span style={{fontFamily:'var(--fm)',color:'var(--text-1)'}}>{torError || (isStartOS() ? 'check the Tor service on StartOS' : 'check Umbrel Tor service')}</span>. {tt('Pulse continues broadcasting direct.')}
+                ⚠ {tt('Tor unreachable:')} <span style={{fontFamily:'var(--fm)',color:'var(--text-1)'}}>{torError || (isStartOS() ? tt('check the Tor service on StartOS') : tt('check Umbrel Tor service'))}</span>. {tt('Pulse continues broadcasting direct.')}
               </div>
             )}
           </div>
@@ -10154,6 +10155,18 @@ function StaticPulseStrikes({ peers, ownPin }) {
   );
 }
 
+// Performance Mode's map of the world, with everybody's pins (flat-map.js)
+function FlatMap({ peers, ownPin }) {
+  return (
+    <div className="ls-flatmap">
+      {/* v1.11.48: each theme's own picture, baked from the globe's bakeWorldMapTexture in its colours */}
+      <img src={`/static/pulse-map-${_ssCurrentThemeId()}.png`} alt="" draggable={false}
+        style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'fill', pointerEvents:'none', background:'var(--bg-void)' }}/>
+      <StaticPulseStrikes peers={peers} ownPin={ownPin}/>
+    </div>
+  );
+}
+
 // ── v1.11.47 — Static Pulse Globe (themed SVG replacement for pulse-map.png) ──
 // Replaces the baked amber pulse-map.png with an SVG world map that themes
 // correctly. Uses the SAME world-atlas-land-50m.json dataset that the live
@@ -10887,15 +10900,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     const clickY = e.clientY - rect.top;
 
     // v1.11.41: Performance Mode uses a flat equirectangular map (not a
-    // globe disk). Use 2D projection instead of inverse orthographic math.
-    // The visible map fills the container exactly (objectFit:contain on a
-    // 2:1 aspect container = no letterbox), so canvas dimensions match
-    // visible map dimensions. Tap (x, y) → (lon, lat) directly.
-    //
-    // NOTE: The baked pulse-map.png uses a shifted latitude range
-    // [-84, +90] instead of [-90, +90] so Antarctica's coastline reaches
-    // the bottom edge of the image. The inverse projection must use the
-    // same range or pins drift south.
+    // globe disk): flatMapAt says which place on Earth was tapped.
     if (perfModeRef.current) {
       // v1.11.41: Suppress tap-to-pin if the user just finished a pinch
       // gesture (didPinchRef gets set on 2-finger touchend).
@@ -10903,20 +10908,9 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         didPinchRef.current = false;
         return;
       }
-      // v1.11.41: Inverse-transform click coords if user has zoomed/panned.
-      // Wrapper transform is: translate(panX, panY) scale(zoom)
-      // with origin 50% 50%. To recover pre-transform coords:
-      //   cx = (clickX - W/2 - pan.x) / zoom + W/2
-      //   cy = (clickY - H/2 - pan.y) / zoom + H/2
-      const W = rect.width, H = rect.height;
-      const cx = (clickX - W/2 - staticPan.x) / staticZoom + W/2;
-      const cy = (clickY - H/2 - staticPan.y) / staticZoom + H/2;
-      // v1.11.41: Standard equirectangular [-90, +90] — keeps pin
-      // placement aligned with the live globe's sphere projection.
-      const lonDeg = (cx / W) * 360 - 180;
-      const latDeg = 90 - (cy / H) * 180;
-      if (latDeg > 90 || latDeg < -90 || lonDeg > 180 || lonDeg < -180) return;
-      const pinned = snapPinTo5Deg(latDeg, lonDeg);
+      const at = flatMapAt(clickX, clickY, rect.width, rect.height, staticZoom, staticPan);
+      if (!at) return;
+      const pinned = snapPinTo5Deg(at.lat, at.lon);
       onPoolPinChange(pinned);
       setPlacingPin(false);
       return;
@@ -11072,19 +11066,15 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         didPinchRef.current = false;
         return;
       }
-      if (pulseAnim !== 'globe' || !onPoolPinChange) return;
+      // 3.9.46: only after the pin button, as on the globe. Any tap on the map moved your pin, and told Pulse
+      if (pulseAnim !== 'globe' || !onPoolPinChange || !placingPinRef.current) return;
       const container = containerRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();  // NOT el (wrapper) — it's scaled
-      const W = rect.width, H = rect.height;
-      const clickX = e.clientX - rect.left;
-      const clickY = e.clientY - rect.top;
-      const cx = (clickX - W/2 - staticPan.x) / staticZoom + W/2;
-      const cy = (clickY - H/2 - staticPan.y) / staticZoom + H/2;
-      const lonDeg = (cx / W) * 360 - 180;
-      const latDeg = 90 - (cy / H) * 180;
-      if (latDeg > 90 || latDeg < -90 || lonDeg > 180 || lonDeg < -180) return;
-      onPoolPinChange(snapPinTo5Deg(latDeg, lonDeg));
+      const at = flatMapAt(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, staticZoom, staticPan);
+      if (!at) return;
+      onPoolPinChange(snapPinTo5Deg(at.lat, at.lon));
+      setPlacingPin(false);
     };
 
     el.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -12622,7 +12612,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
             <div
               ref={staticWrapperRef}
               style={{
-                position:'absolute', inset:0, zIndex:1,
+                position:'absolute', inset:0, zIndex:1, containerType:'size',
                 transform: `translate(${staticPan.x}px, ${staticPan.y}px) scale(${staticZoom})`,
                 transformOrigin: '50% 50%',
                 transition: (pinchStartRef.current || panStartRef.current) ? 'none' : 'transform 0.18s ease-out',
@@ -12630,29 +12620,11 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 pointerEvents: 'auto',
               }}
             >
-              {pulseAnim === 'globe' && (
-                /* v1.11.48: pre-baked themed pulse-map. Each theme has its
-                   own PNG (pulse-map-{themeId}.png) baked from the live
-                   globe's bakeWorldMapTexture with the theme's palette.
-                   Page reload on theme change ensures the right one loads. */
-                <img
-                  src={`/static/pulse-map-${_ssCurrentThemeId()}.png`}
-                  alt=""
-                  draggable={false}
-                  style={{
-                    position:'absolute', inset:0,
-                    width:'100%', height:'100%',
-                    objectFit:'fill',
-                    pointerEvents:'none',
-                    background:'var(--bg-void)',
-                  }}
-                />
-              )}
               {pulseAnim === 'block' && (
                 <StaticPulseMesh tt={tt} peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
               )}
               {pulseAnim === 'globe' && (
-                <StaticPulseStrikes peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
+                <FlatMap peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin}/>
               )}
             </div>
           )}
@@ -12802,15 +12774,15 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         }}>
           {pulseAnim === 'globe' ? (
             <span style={{fontStyle:'italic', letterSpacing:'0.04em'}}>
-              Pool locations are approximate.
+              {tt('Pool locations are approximate.')}
             </span>
           ) : (
             <>
-              <span style={{color:'var(--amber)', fontWeight:600}}>100% SOLO ·</span> Your blocks stay yours.
+              <span style={{color:'var(--amber)', fontWeight:600}}>{tt('100% SOLO')} ·</span> {tt('Your blocks stay yours.')}
             </>
           )}
           {onOpenStrikers && (ns.peers && ns.peers.length > 0) && (
-            <span style={{marginLeft:6, color:'var(--amber)', fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em'}}>▸ TAP STRIKERS</span>
+            <span style={{marginLeft:6, color:'var(--amber)', fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em'}}>▸ {tt('TAP STRIKERS')}</span>
           )}
         </div>
         </div>
@@ -12915,7 +12887,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           <div
             ref={staticWrapperRef}
             style={{
-              position:'absolute', inset:0, zIndex:1,
+              position:'absolute', inset:0, zIndex:1, containerType:'size',
               transform: `translate(${staticPan.x}px, ${staticPan.y}px) scale(${staticZoom})`,
               transformOrigin: '50% 50%',
               transition: (pinchStartRef.current || panStartRef.current) ? 'none' : 'transform 0.18s ease-out',
@@ -12923,26 +12895,11 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
               pointerEvents: 'auto',
             }}
           >
-            {pulseAnim === 'globe' && (
-              /* v1.11.48: themed pulse-map (see note above) */
-              <img
-                src={`/static/pulse-map-${_ssCurrentThemeId()}.png`}
-                alt=""
-                draggable={false}
-                style={{
-                  position:'absolute', inset:0,
-                  width:'100%', height:'100%',
-                  objectFit:'fill',
-                  pointerEvents:'none',
-                  background:'var(--bg-void)',
-                }}
-              />
-            )}
             {pulseAnim === 'block' && (
               <StaticPulseMesh tt={tt} peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
             )}
             {pulseAnim === 'globe' && (
-              <StaticPulseStrikes peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin} />
+              <FlatMap peers={Array.isArray(ns.peers) ? ns.peers.filter(p => p && !p.filtered) : []} ownPin={poolPin}/>
             )}
           </div>
         )}
@@ -13528,13 +13485,8 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
     if (!ts) return '';
     const diff = Math.max(0, Date.now() - ts);
     const s = Math.floor(diff / 1000);
-    if (s < 60) return 'now';
-    const m = Math.floor(s / 60);
-    if (m < 60) return `${m}m ago`;
-    const h = Math.floor(m / 60);
-    if (h < 24) return `${h}h ago`;
-    const d = Math.floor(h / 24);
-    return `${d}d ago`;
+    if (s < 60) return tt('now');
+    return timeAgo(ts);
   };
 
   // ── v1.11.6: pop-pop animation trigger on Strikers count change ───────
@@ -13730,9 +13682,8 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
   };
 
   const fmtAgo = (sec) => {
-    if (!sec || sec < 60) return 'now';
-    if (sec < 3600) return Math.floor(sec / 60) + 'm ago';
-    return Math.floor(sec / 3600) + 'h ago';
+    if (!sec || sec < 60) return tt('now');
+    return tt('{n} ago').replace('{n}', sec < 3600 ? Math.floor(sec / 60) + 'm' : Math.floor(sec / 3600) + 'h');
   };
 
   // v1.11.2: derive badges from already-broadcast peer data — no new
@@ -13798,7 +13749,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
         // (Nostr signs every event) but the UI no longer reveals which Striker
         // found the block. Maintains the "celebrate together but stay private"
         // ethos. YOU stays as YOU since you already know it's you.
-        label: p.isOwn ? 'YOU' : '⛏ A STRIKER',
+        label: p.isOwn ? tt('YOU') : `⛏ ${tt('A STRIKER')}`,
         pubkey: p.pubkey,
       });
     }
@@ -13815,11 +13766,8 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
   const fmtStrikeAgo = (ts) => {
     if (!Number.isFinite(ts)) return '';
     const secs = Math.floor(Date.now() / 1000 - ts);
-    if (secs < 60) return 'just now';
-    if (secs < 3600) return Math.floor(secs / 60) + 'm ago';
-    if (secs < 86400) return Math.floor(secs / 3600) + 'h ago';
-    const days = Math.floor(secs / 86400);
-    return days + 'd ago';
+    if (secs < 60) return tt('just now');
+    return tt('{n} ago').replace('{n}', secs < 3600 ? Math.floor(secs / 60) + 'm' : secs < 86400 ? Math.floor(secs / 3600) + 'h' : Math.floor(secs / 86400) + 'd');
   };
 
   const section = { marginBottom:'1rem' };
@@ -13862,7 +13810,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
           {ranked.map((p, i) => {
             const color = lavaColor(i);
             const pct = ((p.hashrate || 0) / dispHash) * 100;
-            const label = p.isOwn ? 'YOU' : `#${String(i + 1).padStart(2, '0')}`;
+            const label = p.isOwn ? tt('YOU') : `#${String(i + 1).padStart(2, '0')}`;
             return (
               <div key={p.pubkey} style={{display:'flex', alignItems:'center', gap:4}}>
                 <span style={{
@@ -13963,7 +13911,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
               color: isOwn ? 'var(--amber)' : 'var(--text-1)',
               letterSpacing:'0.08em',
             }}>
-              {isOwn ? 'YOU' : `STRIKER ${String(idx + 1).padStart(2, '0')}`}
+              {isOwn ? tt('YOU') : `STRIKER ${String(idx + 1).padStart(2, '0')}`}
             </span>
             {(() => {
               const rf = p.rf ? normalizeRosterCode(p.rf) : null;
@@ -14000,7 +13948,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                 data-badge={b}
                 src={BADGE_META[b].art}
                 width={22} height={22} alt={BADGE_META[b].label} draggable={false}
-                title={`${BADGE_META[b].label} — ${BADGE_META[b].desc}`}
+                title={`${BADGE_META[b].label} — ${tt(BADGE_META[b].desc)}`}
                 className={isOwn && newlyEarnedBadges.has(b) ? 'ss-badge-unlock' : ''}
                 style={{ width:22, height:22, margin:'-3px 0', display:'block', flexShrink:0, filter:'drop-shadow(0 1px 2px rgba(0,0,0,.5))' }}
               />
@@ -14010,10 +13958,10 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             )}
           </div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)'}}>
-            {p.workers} worker{p.workers===1?'':'s'} · v{p.version || '?'}
+            {tt(p.workers === 1 ? '{n} worker' : '{n} workers').replace('{n}', p.workers)} · v{p.version || '?'}
             {joined && (<> · <span title={tt("Joined")}>{joined}</span></>)}
             {dispHash > 0 && ranked.length >= 2 && (
-              <> · <span style={{color:'rgba(var(--amber-rgb),0.65)'}}>{pct.toFixed(1)}% of network</span></>
+              <> · <span style={{color:'rgba(var(--amber-rgb),0.65)'}}>{tt('{p}% of network').replace('{p}', pct.toFixed(1))}</span></>
             )}
           </div>
         </div>
@@ -14157,10 +14105,10 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                 fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-2)',
               }}>
                 {peakHr > 0 && (
-                  <span>◇ Peak {fmtPulseHr(peakHr)}{peakTs > 0 ? ` · ${fmtRelativeTime(peakTs)}` : ''}</span>
+                  <span>◇ {tt('Peak')} {fmtPulseHr(peakHr)}{peakTs > 0 ? ` · ${fmtRelativeTime(peakTs)}` : ''}</span>
                 )}
                 {totalStrikes > 0 && (
-                  <span style={{color:'var(--green)'}}>⛏ {totalStrikes} {totalStrikes === 1 ? 'strike' : 'strikes'}</span>
+                  <span style={{color:'var(--green)'}}>⛏ {tt(totalStrikes === 1 ? '{n} strike' : '{n} strikes').replace('{n}', totalStrikes)}</span>
                 )}
               </div>
             )}
@@ -14189,7 +14137,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             return (
               <div style={section}>
                 <div style={{...secTitle, display:'flex', justifyContent:'space-between', alignItems:'center'}}>
-                  <span>▸ Personal Goal {goal > 0 && <>· {goal} TH/s</>}</span>
+                  <span>{tt('▸ Personal Goal')} {goal > 0 && <>· {goal} TH/s</>}</span>
                   <input
                     type="number"
                     min="0"
@@ -14224,8 +14172,8 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                     </div>
                     <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)'}}>
                       {yourHr >= goal
-                        ? <span style={{color:'var(--green)'}}>✓ Goal reached! You're at {yourHr.toFixed(1)} TH/s ({((yourHr/goal)*100).toFixed(0)}% of goal).</span>
-                        : <>+{(goal - yourHr).toFixed(1)} TH/s to go · {((yourHr/goal)*100).toFixed(0)}% there</>
+                        ? <span style={{color:'var(--green)'}}>✓ {tt('Goal reached! You are at {hr} TH/s ({p}% of goal).').replace('{hr}', yourHr.toFixed(1)).replace('{p}', ((yourHr/goal)*100).toFixed(0))}</span>
+                        : <>{tt('+{hr} TH/s to go · {p}% there').replace('{hr}', (goal - yourHr).toFixed(1)).replace('{p}', ((yourHr/goal)*100).toFixed(0))}</>
                       }
                     </div>
                   </>
@@ -14259,7 +14207,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                     borderColor: showFiltered ? 'var(--amber)' : 'var(--border)',
                   }}
                 >
-                  {showFiltered ? '◉ HIDE FILTERED' : `◯ SHOW ${filteredCount} FILTERED`}
+                  {showFiltered ? `◉ ${tt('HIDE FILTERED')}` : `◯ ${tt('SHOW {n} FILTERED').replace('{n}', filteredCount)}`}
                 </button>
               )}
             </div>
@@ -14282,7 +14230,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                   lineHeight:1.5,
                 }}>
                   {tt('Your pulse broadcasts every 2.5 min over nostr.')}<br/>
-                  Other Strikers will appear here as they come online.
+                  {tt('Other Strikers will appear here as they come online.')}
                 </div>
               </div>
             )}
@@ -14459,7 +14407,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                     fontFamily:'var(--fd)', fontSize:'1rem',
                     fontWeight:700, letterSpacing:'0.08em',
                   }}>
-                    {isOwn ? 'YOU' : `STRIKER ${String(p.no).padStart(2, '0')}`}
+                    {isOwn ? tt('YOU') : `STRIKER ${String(p.no).padStart(2, '0')}`}
                   </span>
                   {(() => {
                     const rf = p.rf ? normalizeRosterCode(p.rf) : null;
@@ -14470,7 +14418,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                     color:'rgba(var(--amber-rgb),0.65)', fontSize:'0.6rem', fontFamily:'var(--fd)',
                     background:'rgba(var(--amber-rgb),0.1)', border:'1px solid rgba(var(--amber-rgb),0.2)',
                     padding:'2px 8px', borderRadius:2, letterSpacing:'0.08em',
-                  }}>RANK #{rank + 1}</span>
+                  }}>{tt('RANK')} #{rank + 1}</span>
                 </div>
                 <button
                   onClick={() => setDrillPeer(null)}
@@ -14489,7 +14437,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                 }}>{fmtPulseHr(p.hashrate)}</div>
                 {dispHash > 0 && (
                   <div style={{fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:4}}>
-                    {pct.toFixed(1)}% of network
+                    {tt('{p}% of network').replace('{p}', pct.toFixed(1))}
                   </div>
                 )}
               </div>
@@ -14533,7 +14481,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                         <img src={m.art} width={44} height={44} alt="" draggable={false} style={{width:44,height:44,flexShrink:0,filter:'drop-shadow(0 2px 4px rgba(0,0,0,.5))'}}/>
                         <div style={{flex:1, minWidth:0}}>
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.7rem', fontWeight:600, color:'var(--text-1)', letterSpacing:'0.05em'}}>{m.label}</div>
-                          <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)'}}>{m.desc}</div>
+                          <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)'}}>{tt(m.desc)}</div>
                         </div>
                       </div>
                     );
@@ -14719,7 +14667,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
       <div style={{ marginBottom: '0.65rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
           <span style={{ fontFamily: 'var(--fd)', fontSize: '0.78rem', fontWeight: 700, color: accent || 'var(--text-1)', letterSpacing: '0.05em' }}>
-            {label} <span style={{ fontFamily: 'var(--fm)', fontSize: '0.65rem', color: 'var(--text-2)', fontWeight: 400, letterSpacing: 0 }}>({pct}% chance)</span>
+            {label} <span style={{ fontFamily: 'var(--fm)', fontSize: '0.65rem', color: 'var(--text-2)', fontWeight: 400, letterSpacing: 0 }}>({tt('{p}% chance').replace('{p}', pct)})</span>
           </span>
           <span style={{ fontFamily: 'var(--fd)', fontSize: '0.85rem', fontWeight: 700, color: accent || 'var(--text-1)' }}>
             {fmtDays(days)}
@@ -14736,7 +14684,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
           }} />
         </div>
         <div style={{ fontFamily: 'var(--fm)', fontSize: '0.65rem', color: 'var(--text-2)', marginTop: 3 }}>
-          by {fmtDate(days)}
+          {tt('by {d}').replace('{d}', fmtDate(days))}
         </div>
       </div>
     );
@@ -14792,7 +14740,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                 <div style={{...secTitle, display:'flex', justifyContent:'space-between', alignItems:'baseline'}}>
                   <span>{tt('▸ Firepower Simulator')}</span>
                   <span style={{fontFamily:'var(--fd)', fontSize:'0.65rem', color: hashMult === 1 ? 'var(--text-2)' : 'var(--amber)', fontWeight:700, letterSpacing:'0.05em'}}>
-                    {hashMult.toFixed(2)}× current
+                    {tt('{n}× current').replace('{n}', hashMult.toFixed(2))}
                   </span>
                 </div>
                 <div style={{background:'var(--bg-raised)', border:'1px solid var(--border)', padding:'0.85rem 1rem'}}>
@@ -14838,7 +14786,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)',
                       textAlign:'center', lineHeight:1.5,
                     }}>
-                      {simHash > baseHash ? 'Adding ' : 'Removing '}
+                      {simHash > baseHash ? tt('Adding') : tt('Removing')}{' '}
                       <span style={{color:'var(--amber)', fontWeight:600}}>{fmtHr(Math.abs(simHash - baseHash))}</span> {tt('moves your strike horizon from')}
                       <span style={{color:'var(--text-2)'}}> {fmtDays(baselineP50)}</span>
                       <span style={{color:'var(--text-2)'}}> → </span>
@@ -14920,7 +14868,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       color: netP50 >= 0 ? 'var(--green)' : 'var(--red)',
                       letterSpacing:'0.05em',
                     }}>
-                      {netP50 >= 0 ? 'PROFITABLE' : 'BURNING'}
+                      {netP50 >= 0 ? tt('PROFITABLE') : tt('BURNING')}
                     </span>
                   )}
                 </div>
@@ -15038,7 +14986,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                             textAlign:'center',
                           }}>
                             <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.12em', textTransform:'uppercase', marginBottom:3}}>
-                              NET {netP50 >= 0 ? 'PROFIT' : 'LOSS'}
+                              {netP50 >= 0 ? tt('NET PROFIT') : tt('NET LOSS')}
                             </div>
                             <div style={{
                               fontFamily:'var(--fd)', fontSize:'1.4rem', fontWeight:800,
@@ -15485,7 +15433,7 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
 // visible without parsing a small pill. The whole section hides when there's
 // nothing meaningful to show (ESP-Miner family devices that don't expose pool
 // config, or first-poll-pending state).
-function PoolAlignmentBlock({ worker }) {
+function PoolAlignmentBlock({ worker, tt = (x) => x }) {
   const [busy, setBusy]   = React.useState(false);
   const [error, setError] = React.useState('');
   const [override, setOverride] = React.useState(null); // optimistic recheck result
@@ -15499,7 +15447,7 @@ function PoolAlignmentBlock({ worker }) {
   if (minerHasNoApi(pa)) {
     return (
       <div style={section}>
-        <div className="ls-no-api" style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-3)',lineHeight:1.5}}>{NO_API_TEXT}</div>
+        <div className="ls-no-api" style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-3)',lineHeight:1.5}}>{tt(NO_API_TEXT)}</div>
       </div>
     );
   }
@@ -15530,7 +15478,7 @@ function PoolAlignmentBlock({ worker }) {
     }
   };
 
-  const checkedAt = pa.lastCheckedAt ? `Last checked ${fmtAgoShort(pa.lastCheckedAt)}` : null;
+  const checkedAt = pa.lastCheckedAt ? tt('Last checked {t}').replace('{t}', timeAgo(pa.lastCheckedAt)) : null;
 
   return (
     <div style={section}>
@@ -15543,14 +15491,14 @@ function PoolAlignmentBlock({ worker }) {
           display:'flex', alignItems:'center', gap:'0.4rem',
         }}>
           <span style={{fontSize:'0.85rem'}}>{meta.glyph}</span>
-          <span className="ls-align-label">{problem ? problem.label : meta.label}</span>
+          <span className="ls-align-label">{tt(problem ? problem.label : meta.label)}</span>
         </div>
         <button onClick={recheck} disabled={busy}
                 style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.1em',
                         background:'transparent',border:'1px solid var(--border)',
                         color:busy?'var(--text-3)':'var(--cyan)',padding:'2px 8px',
                         cursor:busy?'wait':'pointer',borderRadius:2}}>
-          {busy ? 'CHECKING\u2026' : 'RECHECK'}
+          {busy ? tt('CHECKING…') : tt('RECHECK')}
         </button>
       </div>
 
@@ -15560,7 +15508,7 @@ function PoolAlignmentBlock({ worker }) {
 
       {(pa.status === 'aligned' || pa.status === 'backup' || pa.status === 'misaligned' || pa.status === 'unverifiable') && pa.activePool && (
         <div style={kvRow}>
-          <span style={kvLabel}>Active pool</span>
+          <span style={kvLabel}>{tt('Active pool')}</span>
           <span style={{...kvVal,fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--cyan)',overflow:'hidden',textOverflow:'ellipsis'}}>
             {pa.activePool}
           </span>
@@ -15569,38 +15517,32 @@ function PoolAlignmentBlock({ worker }) {
 
       {pa.status === 'misaligned' && (
         <div style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--red)',padding:'0.4rem 0',lineHeight:1.5}}>
-          This miner is not configured to point at {APP_NAME}. Open the
-          miner web UI and add {APP_NAME} as a pool to bring it home.
+          {tt('This miner is not set up for {app}. Open its web page and add {app} as a pool to bring it home.').replaceAll('{app}', APP_NAME)}
         </div>
       )}
 
       {pa.status === 'backup' && (
         <div style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--amber)',padding:'0.4rem 0',lineHeight:1.5}}>
-          {APP_NAME} is configured but a different pool is currently
-          active. The miner will switch to {APP_NAME} if its primary
-          fails — or you can promote it to primary in the miner UI.
+          {tt('{app} is set up on this miner, but another pool is active. The miner switches to {app} if that one fails, or you can make {app} the first pool on its web page.').replaceAll('{app}', APP_NAME)}
         </div>
       )}
 
       {pa.status === 'unverifiable' && (
         <div style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-3)',padding:'0.4rem 0',lineHeight:1.5}}>
-          This miner&rsquo;s firmware reports its configured pool URLs but
-          redacts the username, so we can&rsquo;t prove which one is
-          {APP_NAME}. If shares are landing in your dashboard, the miner
-          is fine — just not auto-verifiable.
+          {tt('This miner’s firmware lists its pools without the username, so there is no telling which one is {app}. If its shares show up here, the miner is fine.').replaceAll('{app}', APP_NAME)}
         </div>
       )}
 
       {problem && (
         <div className="ls-align-why" style={{fontFamily:'var(--fm)',fontSize:'0.65rem',color:'var(--text-3)',padding:'0.4rem 0',lineHeight:1.5}}>
-          {problem.text}
+          {tt(problem.text)}
         </div>
       )}
 
       {Array.isArray(pa.configuredPools) && pa.configuredPools.length > 0 && (
         <details style={{marginTop:'0.4rem'}}>
           <summary style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.1em',color:'var(--text-2)',cursor:'pointer',padding:'0.3rem 0'}}>
-            Configured pools ({pa.configuredPools.length})
+            {tt('Configured pools')} ({pa.configuredPools.length})
           </summary>
           <div style={{padding:'0.3rem 0'}}>
             {pa.configuredPools.map((p, i) => (
@@ -15610,12 +15552,12 @@ function PoolAlignmentBlock({ worker }) {
                                 color:p.active?'var(--green)':'var(--text-3)',
                                 border:`1px solid ${p.active?'var(--green)':'var(--text-3)'}`,
                                 padding:'1px 5px',borderRadius:2}}>
-                    {p.active ? 'ACTIVE' : `PRIO ${p.priority ?? '?'}`}
+                    {p.active ? tt('ACTIVE') : `PRIO ${p.priority ?? '?'}`}
                   </span>
                   <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)'}}>{p.status || ''}</span>
                 </div>
                 <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-1)',wordBreak:'break-all'}}>{p.url || '\u2014'}</div>
-                {p.user && <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',wordBreak:'break-all',marginTop:1}}>user: {p.user}</div>}
+                {p.user && <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',wordBreak:'break-all',marginTop:1}}>{tt('user')}: {p.user}</div>}
               </div>
             ))}
           </div>
@@ -15624,7 +15566,7 @@ function PoolAlignmentBlock({ worker }) {
 
       {pa.error && pa.status !== 'aligned' && (
         <div style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:'0.3rem'}}>
-          Code: {pa.error}
+          {tt('Code')}: {pa.error}
         </div>
       )}
 
@@ -16046,7 +15988,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
           onChange={e => set(clamp(snap(+e.target.value, step), lo, hi))}
           style={{ width: '100%', accentColor: 'var(--amber)' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--fd)', fontSize: '0.5rem', color: 'var(--text-3)' }}>
-          <span>{lo}</span><span style={{ color: 'var(--cyan)' }}>safe {(mode === 'safe' ? range : TUNE_RANGE[unit === 'MHz' ? 'freq' : 'volt'].safe).join('–')}</span><span>{hi}</span>
+          <span>{lo}</span><span style={{ color: 'var(--cyan)' }}>{tt('safe')} {(mode === 'safe' ? range : TUNE_RANGE[unit === 'MHz' ? 'freq' : 'volt'].safe).join('–')}</span><span>{hi}</span>
         </div>
       </div>
     );
@@ -16054,7 +15996,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
 
   return (
     <div style={sec}>
-      <div style={divider}><span style={dlbl}>▾ {tt('Controls')} <span style={tagS}>NEW</span></span><span style={ln} /></div>
+      <div style={divider}><span style={dlbl}>▾ {tt('Controls')} <span style={tagS}>{tt('NEW')}</span></span><span style={ln} /></div>
 
       {showGate ? (
         <div style={gate}>
@@ -16374,12 +16316,12 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
               <span style={{fontFamily:'var(--fd)',fontSize:'1.1rem',fontWeight:700,color:'var(--amber)',letterSpacing:'0.05em'}}>{displayName(w.name, aliases)}</span>
             </div>
             <div style={{fontFamily:'var(--fd)',fontSize:'0.58rem',letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:6}}>
-              {minerLabel(w) || 'Unknown miner'}{w.minerVendor && ` · ${w.minerVendor}`}
+              {minerLabel(w) || tt('Unknown miner')}{w.minerVendor && ` · ${w.minerVendor}`}
             </div>
             <div style={{display:'inline-flex',alignItems:'center',gap:5,fontFamily:'var(--fd)',fontSize:'0.58rem',letterSpacing:'0.12em',textTransform:'uppercase'}}>
               <span style={{width:6,height:6,borderRadius:'50%',background:on?'var(--green)':'var(--red)',boxShadow:`0 0 6px ${on?'var(--green)':'var(--red)'}`,animation:on?'pulse 2s ease-in-out infinite':'none',willChange:on?'opacity':'auto'}}/>
-              <span style={{color:on?'var(--green)':'var(--red)'}}>{on?'ONLINE':'OFFLINE'}</span>
-              <span style={{color:'var(--text-3)',marginLeft:8}}>last share {w.lastSeen?timeAgo(w.lastSeen):'—'}</span>
+              <span style={{color:on?'var(--green)':'var(--red)'}}>{on ? tt('ONLINE') : tt('OFFLINE')}</span>
+              <span style={{color:'var(--text-3)',marginLeft:8}}>{tt('last share')} {w.lastSeen?timeAgo(w.lastSeen):'—'}</span>
             </div>
           </div>
           <button onClick={onClose} style={{background:'none',border:'none',color:'var(--text-2)',cursor:'pointer',fontSize:22,padding:'0 4px',flexShrink:0}}>✕</button>
@@ -16388,8 +16330,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
 
         <div style={{padding:'1rem 1.25rem'}}>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'0.5rem',marginBottom:'1rem'}}>
-            <div style={heroBox}><div style={heroLbl}>{tt('Hashrate')}</div><div style={heroVal}>{on?fmtHr(w.hashrate):'offline'}</div></div>
-            <div style={{...heroBox, position:'relative'}}><div style={heroLbl}>{tt('Best Diff')}</div><div style={heroVal}>{fmtDiff(w.bestshare||0)}</div>{(w.bestever||0) > (w.bestshare||0) && <div style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:2}}>{tt('lifetime')}: {fmtDiff(w.bestever)}</div>}<button onClick={()=>resetBestDiff(w.name)} title="Reset best difficulty" style={{position:'absolute',top:5,right:5,background:'none',border:'1px solid var(--border-hot)',color:'var(--text-3)',fontSize:'0.62rem',lineHeight:1,padding:'2px 5px',borderRadius:3,cursor:'pointer'}}>⟲</button></div>
+            <div style={heroBox}><div style={heroLbl}>{tt('Hashrate')}</div><div style={heroVal}>{on ? fmtHr(w.hashrate) : tt('offline')}</div></div>
+            <div style={{...heroBox, position:'relative'}}><div style={{...heroLbl, margin:'0 14px 4px'}}>{tt('Best Diff')}</div><div style={heroVal}>{fmtDiff(w.bestshare||0)}</div>{(w.bestever||0) > (w.bestshare||0) && <div style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:2}}>{tt('lifetime')}: {fmtDiff(w.bestever)}</div>}<button onClick={()=>resetBestDiff(w.name)} title="Reset best difficulty" style={{position:'absolute',top:5,right:5,background:'none',border:'1px solid var(--border-hot)',color:'var(--text-3)',fontSize:'0.62rem',lineHeight:1,padding:'2px 5px',borderRadius:3,cursor:'pointer'}}>⟲</button></div>
             <div style={heroBox}><div style={heroLbl}>{tt('Work Done')}</div><div style={{...heroVal,color:'var(--green)'}}>{fmtDiff(work)}</div></div>
             <div style={heroBox}><div style={heroLbl}>{tt('Last Share')}</div><div style={{...heroVal,color:on?'var(--green)':'var(--text-2)'}}>{w.lastSeen?fmtAgoShort(w.lastSeen):'—'}</div></div>
           </div>
@@ -16401,8 +16343,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
             <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.35rem'}}>
               {[['5 min', w.hashrate5m], ['1 hour', w.hashrate1h], ['24 hours', w.hashrate24h], ['7 days', w.hashrate7d]].map(([lab, v]) => (
                 <div key={lab} className="ls-worker-avg" style={{display:'flex', justifyContent:'space-between', alignItems:'center', gap:6, background:'var(--bg-raised)', border:'1px solid var(--border)', padding:'0.4rem 0.6rem', minWidth:0}}>
-                  <span style={kvLabel}>{tt(lab)}</span>
-                  <span style={{fontFamily:'var(--fm)', fontSize:'0.75rem', color: v > 0 ? 'var(--text-1)' : 'var(--text-3)', whiteSpace:'nowrap'}}>{v > 0 ? fmtHr(v) : '—'}</span>
+                  <span style={{...kvLabel, letterSpacing:'0.04em'}}>{tt(lab)}</span>
+                  <span style={{fontFamily:'var(--fm)', fontSize:'min(0.75rem, 3.4vw)', color: v > 0 ? 'var(--text-1)' : 'var(--text-3)', whiteSpace:'nowrap'}}>{v > 0 ? fmtHr(v) : '—'}</span>
                 </div>
               ))}
             </div>
@@ -16414,7 +16356,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
           {/* 3.9.36: rented hashrate has no machine here to read, cool or tune */}
           {minerKind(w) !== 'rack' && (<>
             {/* v1.9.0: Pool alignment — verify miner is pointed at SoloStrike via TCP 4028 */}
-            <PoolAlignmentBlock worker={w}/>
+            <PoolAlignmentBlock worker={w} tt={tt}/>
             {/* v1.9.0: Live telemetry — temps, fans, hardware errors from the miner's local API */}
             <LiveStatsBlock tt={tt} worker={w}/>
             <WorkerTempAlerts tt={tt} worker={w}/>
@@ -16495,7 +16437,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
                   {w.ip} ↗
                 </a>
               ) : (
-                <span style={{...kvVal, color:'var(--text-3)'}}>— <span style={{fontSize:'0.6rem'}}>(waiting for auth)</span></span>
+                <span style={{...kvVal, color:'var(--text-3)'}}>— <span style={{fontSize:'0.6rem'}}>({tt('waiting for auth')})</span></span>
               )}
             </div>
             <div style={kvRow}><span style={kvLabel}>{tt('Worker User')}</span><span style={{...kvVal,fontSize:'0.62rem'}} title={w.name}>{w.name.length>32?w.name.slice(0,12)+'…'+w.name.slice(-16):w.name}</span></div>
@@ -17878,12 +17820,12 @@ export default function App() {
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
           </svg>
         </a>
-        {IS_CASH ? (<span style={{flexShrink:0}}>Ports <CopyablePort health={stratumHealth} port={LS_PORTS.main}/>{LS_PORTS.sv2 && (<span> · <span title="Stratum V2" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(52,211,153,0.45)', background:'rgba(52,211,153,0.06)', verticalAlign:'1px', marginRight:4}}>SV2</span><CopyablePort health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>) : (<span style={{flexShrink:0}}>Ports <CopyablePort health={stratumHealth} port={LS_PORTS.main}/> · <CopyablePort health={stratumHealth} port={LS_PORTS.hobby}/> · <span title="TLS encryption via stunnel" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span><CopyablePort health={stratumHealth} port={LS_PORTS.tls} ssl/>{LS_PORTS.sv2Pubkey && (<span> · <span title="Stratum V2 (encrypted): for miners with SV2 firmware" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(245,166,35,0.45)', background:'rgba(245,166,35,0.05)', verticalAlign:'1px'}}>SV2</span><CopyablePort health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>)}
+        {IS_CASH ? (<span style={{flexShrink:0}}>{tt('Ports')} <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/>{LS_PORTS.sv2 && (<span> · <span title="Stratum V2" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(52,211,153,0.45)', background:'rgba(52,211,153,0.06)', verticalAlign:'1px', marginRight:4}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>) : (<span style={{flexShrink:0}}>{tt('Ports')} <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/> · <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.hobby}/> · <span title="TLS encryption via stunnel" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.tls} ssl/>{LS_PORTS.sv2Pubkey && (<span> · <span title="Stratum V2 (encrypted): for miners with SV2 firmware" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(245,166,35,0.45)', background:'rgba(245,166,35,0.05)', verticalAlign:'1px'}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>)}
       </footer>
       )}
 
-      <OfflineToasts workers={workers} aliases={aliases}/>
-      <HotMinerBanner workers={workers} aliases={aliases}/>
+      <OfflineToasts workers={workers} aliases={aliases} tt={tt}/>
+      <HotMinerBanner workers={workers} aliases={aliases} tt={tt}/>
       <BlockIssueBanner tt={tt} poolState={poolState} aliases={aliases}/>
       {selectedWorker && (
         <WorkerDetailModal tt={tt} worker={selectedWorker} onClose={()=>setSelectedWorker(null)}
