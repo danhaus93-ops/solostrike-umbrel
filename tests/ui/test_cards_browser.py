@@ -52,6 +52,11 @@ RIGS = [('s19xp', 135e12, 'Antminer S19 XP', 3010, 68, 21.9), ('avalon-q', 88.4e
         ('nerdqaxe', 4.81e12, 'NerdQAxe++', 79, 58, 16.4), ('bitaxe', 1.23e12, 'Bitaxe Gamma', 18.4, 57, 15.0)]
 
 
+# the network's hashrate over the last week of blocks, and over the last day of them (3.9.45)
+NET = {'btc': {'hashrate': 1.06e21, 'hashrateOver': 'week', 'hashrateWeek': 1.06e21, 'hashrateDay': .974e21},
+       'bch': {'hashrate': 4.21e18, 'hashrateOver': 'week', 'hashrateWeek': 4.21e18, 'hashrateDay': 3.87e18}}
+
+
 def state(coin, crew=6, found=False, price=None):
     """A dashboard a week old: what /api/state sends for it."""
     now = int(time.time() * 1000)
@@ -93,7 +98,7 @@ def state(coin, crew=6, found=False, price=None):
     return {'status': 'running', 'payoutAddress': addr, 'prices': {'USD': 184.01 if cash else 87012}, 'netBlocks': blocks,
             'latestBlock': {'height': height, 'timestamp': blocks[0]['timestamp']}, 'blocks': won, 'blockIssues': lost,
             'blockReward': {'totalBtc': 3.156, 'subsidyBtc': 3.125, 'feesBtc': .031}, 'mempool': {'feeFast': 4, 'feeMid': 3, 'feeLow': 2, 'totalFeesBtc': .03},
-            'network': {'height': height, 'difficulty': diff, 'hashrate': 1.06e21}, 'workers': workers,
+            'network': {'height': height, 'difficulty': diff, **NET[coin]}, 'workers': workers,
             'nodeInfo': {'connected': True, 'subversion': '/Satoshi:30.0.0/', 'peers': 24, 'peersIn': 14, 'peersOut': 10, 'relayFee': 1e-6, 'mempoolCount': 4213, 'mempoolBytes': 2.4e6},
             'hashrate': {'current': total, 'history': week[-1440:], 'week': week, 'averages': {}},
             'pool': {'runtimeSec': 535000, 'workers': crew, 'idle': 1 if crew > 3 else 0, 'disconnected': 1 if crew > 3 else 0, 'hashrateWindows': win,
@@ -229,6 +234,19 @@ def main():
         pg = visit('btc', st)
         pg.evaluate(at, 'network')
         top = st['netBlocks'][0]['height']
+        cells = "() => Object.fromEntries([...document.querySelectorAll('[data-lc=network] .lc-line')].map((c) => [c.querySelector('.lc-lab').textContent, c.querySelector('.lc-lab + div').textContent]))"
+        # 3.9.45: a week of blocks, as mempool.space has it, with the last day beside it; the other way round once a drop is real
+        c = pg.evaluate(cells)
+        check("the network's hashrate over a week, and the last day's beside it", c.get('Net Hashrate · 7d') == '1060 EH/s24h 974', c)
+        pg.live({'network': {**st['network'], 'hashrate': 6.62e20, 'hashrateOver': 'day', 'hashrateWeek': 9.34e20, 'hashrateDay': 6.62e20}})
+        pg.wait_for_timeout(700)
+        c = pg.evaluate(cells)
+        check('  the other way round when it really dropped', c.get('Net Hashrate · 24h') == '662 EH/s7d 934', c)
+        pg.live({'network': {'height': top, 'difficulty': 1.4829e14, 'hashrate': 9e20, 'hashrateOver': None, 'hashrateWeek': 9e20, 'hashrateDay': 9e20}})
+        pg.wait_for_timeout(700)
+        c = pg.evaluate(cells)
+        check("  and as it is from a node that can't say", c.get('Net Hashrate') == '900 EH/s', c)
+        pg.live({'network': st['network']})
         check('the newest is the first, with its pool', pg.locator('[data-train]').get_attribute('data-train') == str(top) and 'Foundry USA' in pg.locator('[data-lc="network"]').inner_text())
         since = int(pg.locator('[data-since]').get_attribute('data-since'))
         now = int(time.time())

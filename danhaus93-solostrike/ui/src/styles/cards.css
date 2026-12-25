@@ -27,7 +27,7 @@
 .lc-lab { display:block; font-size:.52rem; line-height:1.3; letter-spacing:.12em; text-transform:uppercase; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lc-stats { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; }
 .lc-stats > div { min-width:0; }
-.lc-stats .lc-lab { letter-spacing:.07em; }
+.lc-stats .lc-lab, .lc-net .lc-lab { letter-spacing:.07em; }
 .lc-stats b { display:block; margin-top:2px; font-size:clamp(.86rem, 3.1cqh, 1.12rem); line-height:1.15; font-weight:700; white-space:nowrap; }
 .lc-stats b i, .lc-u { font-style:normal; font-weight:500; font-size:.58em; color:var(--text-2); margin-inline-start:.28em; }
 .lc-mid { text-align:center; }

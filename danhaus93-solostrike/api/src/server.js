@@ -37,6 +37,7 @@ const { startMinerPoller, setEnabled: setMinerPollerEnabled,
         getAllRecords, pollOne: pollOneMiner, getLiveForWorker } = require('./miner-poller');
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState, computeBlockReward } = require('./state-transform');
+const { createNetworkHashrate } = require('./odds');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
 const { mergeMinerModels }              = require('./miner-models');
@@ -101,7 +102,7 @@ const state = {
   minerModels: {},   // 3.9.34: the model picked for a miner { name: id } (miner-models.js)
   hashrate: { current: 0, history: [], week: [] },
   workers: {},
-  network: { height: 0, difficulty: 0, hashrate: 0 },
+  network: { height: 0, difficulty: 0, hashrate: 0 },   // hashrate, and what it is over: odds.js
   blockReward: { totalBtc: 0, base: 0, fees: 0, subsidyBtc: 0, feesBtc: 0, totalSats: 0 },
   mempool: { totalFeesBtc: 0, feeRate: null, feeFast: null, feeMid: null, feeLow: null },
   prices: {},
@@ -137,7 +138,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.44',
+  version: '3.9.45',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -447,6 +448,8 @@ async function tryFetchJson(url, ms = 6000) {
   } catch { return null; }
 }
 
+const networkHashrate = createNetworkHashrate(rpc);
+
 // ── Pollers ───────────────────────────────────────────────────────────────
 async function pollBitcoind() {
   try {
@@ -459,7 +462,7 @@ async function pollBitcoind() {
     ]);
     state.network.height = info.blocks;
     state.network.difficulty = info.difficulty;
-    state.network.hashrate = mining.networkhashps;
+    Object.assign(state.network, await networkHashrate(info.bestblockhash, mining.networkhashps));
     // the node's best block, so a block ZMQ never reported shows as missed
     noteNodeTip(state, info.bestblockhash, info.blocks);
 
@@ -521,48 +524,7 @@ async function pollBitcoind() {
       console.warn('[poll] getblocktemplate failed:', e.message);
     }
 
-    // v1.8.3-rev29: skip odds/luck computation if network hashrate hasn't
-    // been populated yet. Previously fell back to `state.network.hashrate || 1`,
-    // which during the ~15s startup window before pollBitcoind completes
-    // produced odds = myHr/1 (e.g. 86 trillion), making the dashboard briefly
-    // display "1 block every 0.0000…s days" before correcting.
-    if (!state.network.hashrate || state.network.hashrate <= 0) {
-      state.odds = null;
-      state.luck = null;
-      return;
-    }
-    const myHr = state.hashrate.current || 0;
-    const netHr = state.network.hashrate;
-    const blocksPerDay = 144;
-    const odds = myHr / netHr;
-    const expectedDaysPerBlock = odds > 0 ? (1 / odds) / blocksPerDay : null;
-    const perBlockProbWithinDay = 1 - Math.exp(-odds * blocksPerDay);
-    const perBlockProbWithinWeek = 1 - Math.exp(-odds * blocksPerDay * 7);
-    const perBlockProbWithinMonth = 1 - Math.exp(-odds * blocksPerDay * 30);
-    const perBlockProbWithinYear = 1 - Math.exp(-odds * blocksPerDay * 365);
-    state.odds = {
-      perBlock: odds,
-      expectedDays: expectedDaysPerBlock,
-      perDay: perBlockProbWithinDay,
-      perWeek: perBlockProbWithinWeek,
-      perMonth: perBlockProbWithinMonth,
-      perYear: perBlockProbWithinYear,
-    };
-
-    if (state.startedAt) {
-      const elapsedMs = Date.now() - state.startedAt;
-      const blocksExpected = (myHr / netHr) * (elapsedMs / 600000);
-      const blocksFound = (state.blocks || []).length;
-      const luckPct = blocksExpected > 0 ? (blocksFound / blocksExpected) * 100 : null;
-      const progress = (blocksExpected % 1) * 100;
-      state.luck = {
-        progress: blocksExpected < 1 ? blocksExpected * 100 : progress,
-        blocksExpected,
-        blocksFound,
-        luck: luckPct,
-      };
-    }
-
+    // (the odds and the luck: state-transform.js, from the difficulty)
     if (isCash) {
       // BCH adjusts difficulty every block (ASERT), so there is no epoch to
       // count down to. Instead: how far it moved over the last day of blocks.
@@ -1985,7 +1947,8 @@ app.get('/metrics', (req, res) => {
   add('solostrike_shares_rejected', 'Rejected shares (count)', 'counter', s.shares?.rejectedCount || 0);
   add('solostrike_shares_stale',    'Stale shares (count)',    'counter', s.shares?.stale || 0);
   add('solostrike_best_share', 'Best share difficulty (all-time)', 'gauge', s.bestshare || 0);
-  add('solostrike_network_hashrate', 'Bitcoin network hashrate (H/s)', 'gauge', s.network?.hashrate || 0);
+  add('solostrike_network_hashrate', 'Bitcoin network hashrate: over the last 1008 blocks, or the last 144 when it really changed (H/s)', 'gauge', s.network?.hashrate || 0);
+  add('solostrike_network_hashrate_day', 'Bitcoin network hashrate over the last 144 blocks, about a day (H/s)', 'gauge', s.network?.hashrateDay || 0);
   add('solostrike_network_difficulty', 'Bitcoin network difficulty', 'gauge', s.network?.difficulty || 0);
   add('solostrike_block_height', 'Latest block height', 'gauge', s.network?.height || 0);
   add('solostrike_node_connected', 'Bitcoin Core RPC reachable (1/0)', 'gauge', s.nodeInfo?.connected ? 1 : 0);

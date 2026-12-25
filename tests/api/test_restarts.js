@@ -69,6 +69,7 @@ function fakeNode() {
           case 'getblockchaininfo': result = { chain: 'main', blocks: HEIGHT + 2, headers: HEIGHT + 2, bestblockhash: hashAt(HEIGHT + 2),
             difficulty: 1.2e14, verificationprogress: 1, initialblockdownload: false, pruned: false, size_on_disk: 7e11, mediantime: Math.floor(Date.now() / 1000) }; break;
           case 'getmininginfo': result = { blocks: HEIGHT + 2, difficulty: 1.2e14, networkhashps: 9e20 }; break;
+          case 'getnetworkhashps': if (srv.over) result = srv.over[p[0]]; else error = { code: -32601, message: 'Method not found' }; break;
           case 'getmempoolinfo': result = { size: 1000, bytes: 500000, usage: 1000000, total_fee: 0.05 }; break;
           case 'getnetworkinfo': result = { version: 290000, subversion: '/Satoshi:29.0.0/', connections: 8, connections_in: 0, connections_out: 8 }; break;
           case 'getblocktemplate': result = { height: HEIGHT + 3, coinbasevalue: 315000000, transactions: [], bits: '17025ced', curtime: Math.floor(Date.now() / 1000) }; break;
@@ -120,7 +121,7 @@ async function install({ persist = null, hashrate = null, conf = null } = {}) {
   const node = await fakeNode();
   let proc = null, base = null, key = null;
   const self = {
-    cfg, logs, ck, sharelog,
+    cfg, logs, ck, sharelog, node,
     log: (t, msg) => fs.appendFileSync(path.join(logs, 'ckpool.log'), stamp(t) + msg + '\n'),
     shares: (n, sdiff = 12000) => {
       const t = Date.now() / 1000;
@@ -474,4 +475,36 @@ test('a stopped engine\'s last hashrate is not shown as current; it is again onc
   } finally {
     await box.close();
   }
+});
+
+// 3.9.45 (odds.js): not the node's own estimate over 120 blocks, which luck moves by 9%, and the odds with it
+test('the network\'s hashrate is a week\'s, as on mempool.space, with a day\'s beside it; the odds are the difficulty\'s', async () => {
+  const box = await install();
+  const seen = () => until('the node and the pool were read', async () => { const s = await box.state(); return s.network.hashrate > 0 && s.hashrate.current > 0 ? s : null; });
+  const said = (s) => [s.network.hashrate, s.network.hashrateOver, s.network.hashrateWeek, s.network.hashrateDay];
+  try {
+    box.node.over = { 1008: 8.41e20, 144: 8.34e20 };
+    await box.start();
+    let st = await seen();
+    assert.deepEqual(said(st), [8.41e20, 'week', 8.41e20, 8.34e20]);
+    assert.equal(st.hashrate.steady, 1.2e12, 'the hashrate the odds are for');
+    const days = 1.2e14 * 2 ** 32 / 1.2e12 / 86400;
+    assert.ok(Math.abs(st.odds.expectedDays / days - 1) < 1e-9, `${st.odds.expectedDays} days, not ${days}`);
+    await box.stop();
+
+    // half of the network went dark: the last day's, without waiting a week
+    box.node.over = { 1008: 7.9e20, 144: 4.6e20 };
+    await box.start();
+    st = await seen();
+    assert.deepEqual(said(st), [4.6e20, 'day', 7.9e20, 4.6e20]);
+    assert.ok(Math.abs(st.odds.expectedDays / days - 1) < 1e-9, 'and the odds stay what the difficulty makes them');
+    await box.stop();
+
+    // a node that doesn't know the call: its own estimate, and nothing said about how long it is over
+    box.node.over = null;
+    await box.start();
+    st = await seen();
+    assert.deepEqual(said(st), [9e20, null, 9e20, 9e20]);
+    assert.ok(Math.abs(st.odds.expectedDays / days - 1) < 1e-9);
+  } finally { await box.close(); }
 });

@@ -524,7 +524,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.44'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.45'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -14564,15 +14564,16 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
 // see when their next strike is statistically likely, slide their hashrate
 // to simulate hardware additions, and visualize the probability curve.
 //
-// Math primer: solo block-finding is a Bernoulli trial with per-block
-// probability p = yourHash / netHash. Probability of >=1 strike over N
-// blocks is 1 - (1-p)^N. Inverting:
-//   blocks-to-X-percent = log(1-X) / log(1-p)
-// Bitcoin produces 1 block per 10 minutes on average, so:
-//   days-to-X-percent = (blocks * 10) / (60 * 24)
+// Math primer (3.9.45): a block takes difficulty x 2^32 hashes on average, so
+// your miners find rate = hashrate / (difficulty x 2^32) of them a second.
+// Probability of >=1 strike in t seconds is 1 - e^(-rate x t). Inverting:
+//   days-to-X-percent = -ln(1-X) / rate / 86400
+// It was hashrate / network hashrate before, over the last 120 blocks: that is
+// an estimate, 9% off either way by luck alone, and the forecast went with it.
 function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
-  const baseHash = poolState?.hashrate?.current || 0;
-  const netHash = poolState?.network?.hashrate || 0;
+  const baseHash = poolState?.hashrate?.steady ?? poolState?.hashrate?.current ?? 0;   // api/src/odds.js
+  const netHash = poolState?.network?.hashrate || 0;                                   // over the last week of blocks
+  const difficulty = poolState?.network?.difficulty || 0;
 // blockReward is an object { subsidyBtc, feesBtc, totalBtc, totalSats } — use totalBtc
   const blockReward = poolState?.blockReward?.totalBtc || 3.125; // BTC
   const prices = poolState?.prices || {};
@@ -14597,23 +14598,17 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
     try { localStorage.setItem('ss_burn_kwh_v1', String(burnRate || 0)); } catch {}
   }, [burnRate]);
 
-  // Reset slider whenever the modal reopens or baseHash changes meaningfully
-  useEffect(() => { setHashMult(1.0); }, [baseHash]);
-
+  // (the slider is a multiple of your hashrate, so it stays where it is when that
+  // changes: until 3.9.44 every new reading put it back to 1x, once a minute)
   const simHash = baseHash * hashMult;
-  const haveData = baseHash > 0 && netHash > 0;
+  const haveData = baseHash > 0 && netHash > 0 && difficulty > 0;
 
   // ── Probability core ──
-  // p = per-block strike probability at simulated hashrate
-  const p = haveData ? Math.min(1, simHash / netHash) : 0;
+  // Blocks a day, on average, at a hashrate
+  const perDay = (hr) => haveData ? hr * 86400 / (difficulty * 4294967296) : 0;
+  const rate = perDay(simHash);
   // Days until cumulative probability of strike reaches X
-  const daysToX = (x) => {
-    if (!haveData || p <= 0) return null;
-    if (x >= 1) return null;
-    // log(1-x) / log(1-p) = blocks. * 10 min / (60*24) = days
-    const blocks = Math.log(1 - x) / Math.log(1 - p);
-    return blocks * 10 / (60 * 24);
-  };
+  const daysToX = (x) => (rate > 0 && x < 1 ? -Math.log(1 - x) / rate : null);
 
   const horizon = {
     p25: daysToX(0.25),
@@ -14623,18 +14618,12 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
   };
 
   // Daily / weekly / monthly strike chance at simulated hashrate
-  const blocksPerDay = 144;
-  const blocksPerWeek = 144 * 7;
-  const blocksPerMonth = 144 * 30;
-  const probDay = haveData ? 1 - Math.pow(1 - p, blocksPerDay) : 0;
-  const probWeek = haveData ? 1 - Math.pow(1 - p, blocksPerWeek) : 0;
-  const probMonth = haveData ? 1 - Math.pow(1 - p, blocksPerMonth) : 0;
+  const probDay = -Math.expm1(-rate);
+  const probWeek = -Math.expm1(-rate * 7);
+  const probMonth = -Math.expm1(-rate * 30);
 
   // Baseline (current hashrate) 50% horizon — for the "moves from X → Y" hint
-  const baseP = haveData ? Math.min(1, baseHash / netHash) : 0;
-  const baselineP50 = (haveData && baseP > 0 && baseP < 1)
-    ? (Math.log(0.5) / Math.log(1 - baseP)) * 10 / (60 * 24)
-    : null;
+  const baselineP50 = haveData ? Math.LN2 / perDay(baseHash) : null;
 
   // Reward calc — block subsidy + ~0.1 BTC fees average
   const rewardBtc = blockReward;
@@ -14793,7 +14782,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                     </div>
                   )}
                   <div style={{ fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)', marginTop:6, lineHeight:1.5 }}>
-                    {tt('Block subsidy at current height.')} <span style={{color:'var(--amber)'}}>{tt('100% yours.')}</span>
+                    {tt('Next Block Prize')} · <span style={{color:'var(--amber)'}}>{tt('100% yours.')}</span>
                   </div>
                 </div>
               </div>

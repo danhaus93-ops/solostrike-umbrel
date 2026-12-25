@@ -154,7 +154,7 @@ const ALL_METRICS = [
     } },
   { id: 'pool_share', label: 'Pool Share %', category: 'Odds', color: 'var(--cyan)',
     render: (s) => {
-      const pool = s.hashrate?.current || 0, net = s.network?.hashrate || 0;
+      const pool = s.hashrate?.steady ?? s.hashrate?.current ?? 0, net = s.network?.hashrate || 0;   // 3.9.45: both without the jumps
       if (!pool || !net) return { prefix: 'POOL SHARE', value: '—', valClass: 'cyan' };
       // iter28: auto-scaled decimal precision instead of scientific notation
       const pct = (pool / net) * 100;

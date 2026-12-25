@@ -29,6 +29,15 @@ test('before the pool reports a rate: a dash, and 0 with nothing hashing', () =>
   assert.equal(sharesPerMin({}), '0');
 });
 
+// 3.9.45: of the steady hashrate the odds use, and of the network's over a week (it was the last minute's of
+// yours against the last 120 blocks', and jumped with both)
+test('POOL SHARE is the steady hashrate\'s, of the network\'s', () => {
+  const share = (s) => metric('pool_share').render(s).value;
+  assert.equal(share({ hashrate: { current: 14e12, steady: 10e12 }, network: { hashrate: 1000e18, hashrateDay: 700e18 } }), '0.0000010%');
+  assert.equal(share({ hashrate: { current: 10e12 }, network: { hashrate: 1000e18 } }), '0.0000010%', 'an older API');
+  assert.equal(share({ hashrate: { current: 0, steady: 0 }, network: { hashrate: 1000e18 } }), '—');
+});
+
 test('the ticker pill uses it', () => {
   const m = metric('shares_per_min');
   assert.ok(m, 'the shares_per_min metric');

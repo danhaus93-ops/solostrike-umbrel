@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.44"
+version: "3.9.45"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.45 — Odds without the noise
+
+
+  🎯 Your odds come from the network's difficulty and your steady hashrate now. Until now they came from two estimates that jump with luck, and after a slow day on the network they looked up to 29% better than they were. The Hunt card, The Reckoning and the odds on a computer all use the new math.
+
+
+  🌐 The network's hashrate is the average of the last 7 days, as on mempool.space, with the last 24 hours next to it. Before, it was the last 120 blocks, less than a day, and luck alone moved it by 9%. If the network really drops, LoneStrike shows the last 24 hours by itself instead of waiting a week for the average.
+
+
+  🎚 The slider on The Reckoning stays where you put it. It used to jump back to 1x whenever your hashrate changed a little.
+
+
   v3.9.44 — A color key for your week
 
 

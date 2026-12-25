@@ -20,6 +20,7 @@ import copy
 import functools
 import http.server
 import json
+import math
 import os
 import re
 import socketserver
@@ -111,11 +112,17 @@ def main():
                 self.ctx.route('**/api/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(answers.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {'ok': True}))))
                 self.page = self.ctx.new_page()
                 self.page.on('pageerror', lambda e: self.errors.append(str(e)[:200]))
-                self.page.route_web_socket(re.compile(r'.*/api/ws.*'), lambda s: s.send(json.dumps({'type': 'STATE_UPDATE', 'data': self.st})))
+                self.socks = []
+                self.page.route_web_socket(re.compile(r'.*/api/ws.*'), lambda s: (self.socks.append(s), s.send(json.dumps({'type': 'STATE_UPDATE', 'data': self.st}))))
                 self.page.goto(base)
                 self.page.wait_for_selector('.ssdesk .viewport', timeout=30000)
                 self.page.wait_for_timeout(1800)
                 self.at = 0
+
+            def live(self, **d):
+                for s in self.socks:
+                    s.send(json.dumps({'type': 'STATE_UPDATE', 'data': d}))
+                self.page.wait_for_timeout(700)
 
             def to(self, k):
                 while self.at < k:
@@ -163,6 +170,8 @@ def main():
                 app.to(2)
                 r = app.rows(2)
                 check('Closest: how much of a block it was', r['strikes']['Closest'] == '0.12%', r['strikes'])
+                n, want = r['bitcoin cash network' if coin == 'bch' else 'bitcoin network'], ('4.21 E', '3.87 E') if coin == 'bch' else ('1060 E', '974 E')
+                check("the network's hashrate over a week and over the last day", (n.get('Hashrate 7d'), n.get('Hashrate 24h')) == want, n)
                 check('Yours: your blocks', r['strikes']['Yours'] == '2', r['strikes'])
                 check('a small number of shares as it is', r['share stats']['Total'] == '4,321', r['share stats'])
                 L = app.lights()
@@ -186,6 +195,28 @@ def main():
                 d = app.panel(4, 'refused')
                 check('why shares get refused, of all there were', '67%' in d and '33%' in d and 'Rejected: 9' in d and '24h' not in d, d)
                 check('no errors on the page', not app.errors, app.errors[:2])
+                app.close()
+                # 3.9.45: the forecast goes by the difficulty and your steady hashrate, not by what the network's or your last minute reads
+                app = App(coin, hashrate={**st['hashrate'], 'current': 140e12, 'steady': 100e12})
+                day = lambda hr, chance: -math.log(1 - chance / 100) * net * 2 ** 32 / hr / 86400
+                said = lambda d: f'{round(d * 24)}h' if d < 1 else f'{round(d)}d' if d < 365 else f'{d / 365:.1f}y' if d < 3650 else f'{round(d / 365)}y'
+                rows = lambda: dict(re.findall(r'\((\d+)% chance\)\s*([\d.]+[hdy])', app.page.locator('.ls-pop').inner_text()))
+                exact = {str(c): said(day(100e12, c)) for c in (25, 50, 75, 90)}
+                app.to(1)
+                app.page.locator('.ssdesk .viewport').nth(1).locator('.panel >> nth=1 >> .tap-hint').first.click()
+                app.page.wait_for_selector('.ls-pop', timeout=5000)
+                check('The Reckoning: as long as the difficulty makes it', rows() == exact, (rows(), exact))
+                text = app.page.locator('.ls-pop').inner_text()
+                check('  the prize is what the next block pays, fees and all', 'Next Block Prize' in text and 'subsidy' not in text.lower(), text[:200])
+                app.live(network={**st['network'], 'hashrate': st['network']['hashrate'] / 2}, hashrate={'current': 61e12, 'steady': 100e12, 'averages': {}, 'historyTail': [], 'weekTail': []})
+                check("  the same when the network's hashrate or your last minute's jumps", rows() == exact, (rows(), exact))
+                app.page.locator('.ls-pop input[type=range]').focus()
+                for _ in range(40):
+                    app.page.keyboard.press('ArrowRight')
+                app.page.wait_for_timeout(300)
+                more = rows()
+                app.live(hashrate={'current': 100e12, 'steady': 100.4e12, 'averages': {}, 'historyTail': [], 'weekTail': []})
+                check('  and the slider stays where you put it', more != exact and rows()['25'] != exact['25'] and rows()['90'] != exact['90'], (exact, more, rows()))
                 app.close()
                 app = App(coin, health='down')
                 app.to(2)

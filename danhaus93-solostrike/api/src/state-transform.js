@@ -6,6 +6,7 @@
 const { getAlignmentForWorker, getLiveForWorker } = require('./miner-poller');
 const { detectFromAsicModel } = require('./miner-detect');
 const { withZmqStatus } = require('./zmq-status');
+const { oddsFor, steadyHashrate } = require('./odds');
 
 // v1.12.x: when a worker's live telemetry includes the real chip ID
 // (ESP-Miner ASICModel), upgrade its detected model — the physical chip is
@@ -22,24 +23,9 @@ function applyAsicModelUpgrade(w, live) {
   return { ...w, minerType: det.type, minerIcon: det.icon || w.minerIcon, minerVendor: det.vendor, minerSource: 'asic-model' };
 }
 
+// 3.9.45: from the difficulty and a steady hashrate of yours, not from the network's estimated hashrate (odds.js)
 function computeOdds(state) {
-  const poolHR = state.hashrate?.current || 0;
-  const netHR  = state.network?.hashrate || 0;
-  if (!poolHR || !netHR) {
-    return { perBlock: 0, expectedDays: null, perDay: 0, perWeek: 0, perMonth: 0, perYear: 0 };
-  }
-  const perBlock     = poolHR / netHR;
-  const blocksPerDay = 144;
-  const blocksPerWk  = 144 * 7;
-  const blocksPerMo  = 144 * 30;
-  const blocksPerYr  = 144 * 365;
-  const notFind = 1 - perBlock;
-  const perDay   = 1 - Math.pow(notFind, blocksPerDay);
-  const perWeek  = 1 - Math.pow(notFind, blocksPerWk);
-  const perMonth = 1 - Math.pow(notFind, blocksPerMo);
-  const perYear  = 1 - Math.pow(notFind, blocksPerYr);
-  const expectedDays = (1 / perBlock) / blocksPerDay;
-  return { perBlock, expectedDays, perDay, perWeek, perMonth, perYear };
+  return oddsFor(steadyHashrate(state.hashrate), state.network?.difficulty);
 }
 
 function computeLuck(state) {
@@ -304,6 +290,7 @@ function transformState(state, opts) {
       // primary defense; this is the secondary safety net.
       hashrate: stateHashrate ? {
         current:     stateHashrate.current     || 0,
+        steady:      steadyHashrate(stateHashrate),
         averages:    stateHashrate.averages    || {},
         historyTail: Array.isArray(stateHashrate.history) ? stateHashrate.history.slice(-10) : [],
         weekTail:    Array.isArray(stateHashrate.week)    ? stateHashrate.week.slice(-10)    : [],
@@ -342,7 +329,8 @@ function transformState(state, opts) {
     } : {
       blocks: stateBlocks || [],
       networkStats: stateNetworkStats || undefined,
-      hashrate: stateHashrate || undefined,
+      // steady: what the odds are worked out from, for the forecast that simulates another one
+      hashrate: stateHashrate ? { ...stateHashrate, steady: steadyHashrate(stateHashrate) } : undefined,
       shares: stateShares || undefined,
       // 3.9.23: without the daily snapshots (400 days of them now; the
       // dashboard reads them only as this year-in-review summary)

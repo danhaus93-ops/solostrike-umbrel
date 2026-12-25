@@ -94,18 +94,26 @@ function Since({ at, tt, latest }) {
   );
 }
 
+// The network's hashrate (3.9.45, api/src/odds.js): over the last week of blocks, with the last day of them
+// beside it, or the other way round when it really changed. The small one without its unit if it is the same,
+// and none from a node that only gave its own estimate.
+function NetHashrate({ net }) {
+  const now = fmtHr(net.hashrate), day = net.hashrateOver === 'day', other = net.hashrateOver && (day ? net.hashrateWeek : net.hashrateDay), o = other > 0 ? fmtHr(other) : null;
+  return <bdi dir="ltr">{now}{o && <span className="lc-note" style={{ marginLeft: 7, whiteSpace: 'nowrap' }}>{day ? '7d' : '24h'} {o.split(' ')[1] === now.split(' ')[1] ? o.split(' ')[0] : o}</span>}</bdi>;
+}
+
 export default function NetworkCard({ network, blockReward, mempool, nodeInfo, prices, currency, privateMode, latestBlock, netBlocks, tt = (x) => x }) {
   const L = part(), price = prices && prices[currency], usd = price && blockReward ? blockReward.totalBtc * price : null, showPrice = price != null && (!privateMode || prices._oracle);
   const lb = latestBlock || {}, first = (netBlocks && netBlocks[0]) || {}, blocks = (netBlocks || []).filter((b) => b && b.height > 0);
   const latest = { tx: lb.txCount || lb.txs || lb.tx_count || first.tx_count || null, weight: IS_CASH ? null : lb.weight || lb.blockWeight || null, size: IS_CASH ? lb.size || null : null };
-  const n = nodeInfo || {}, m = mempool || {}, held = waiting(n.mempoolBytes, IS_CASH), full = Math.min(4, Math.max(IS_CASH ? 1 : 3, Math.ceil(held)));
-  const cells = [[tt('Block Height'), fmtNum(network && network.height)], [tt('Difficulty'), fmtDiff(network && network.difficulty)], [tt('Net Hashrate'), fmtHr(network && network.hashrate), 'lc-c'],
+  const n = nodeInfo || {}, m = mempool || {}, net = network || {}, held = waiting(n.mempoolBytes, IS_CASH), full = Math.min(4, Math.max(IS_CASH ? 1 : 3, Math.ceil(held)));
+  const cells = [[tt('Block Height'), fmtNum(network && network.height)], [tt('Difficulty'), fmtDiff(network && network.difficulty)], [<>{tt('Net Hashrate')}{net.hashrateOver && <> · {net.hashrateOver === 'day' ? '24h' : '7d'}</>}</>, <NetHashrate net={net}/>, 'lc-c'],
     showPrice ? [tt('{c} price').replace('{c}', TICKER) + (prices._oracle ? ' ⛓' : ''), fmtFiat(price, currency), 'lc-c'] : [tt('Mempool TXs'), fmtNum(n.mempoolCount || 0)]];
   const fees = [m.feeFast, m.feeMid, m.feeLow].filter((x) => x > 0);
   return (
     <Card id="network" title={tt('Bitcoin Network')}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'clamp(4px,1.35cqh,10px) 16px' }}>
-        {cells.map(([l, v, c]) => <div key={l} className="lc-line" style={{ minWidth: 0, paddingBottom: 'clamp(2px,.8cqh,6px)' }}><span className="lc-lab">{l}</span><div className={`lc-cut ${c || ''}`} style={{ fontSize: 'clamp(.84rem,3cqh,1.05rem)', fontWeight: 600, lineHeight: 1.25 }}>{v}</div></div>)}
+      <div className="lc-net" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'clamp(4px,1.35cqh,10px) 16px' }}>
+        {cells.map(([l, v, c], i) => <div key={i} className="lc-line" style={{ minWidth: 0, paddingBottom: 'clamp(2px,.8cqh,6px)' }}><span className="lc-lab">{l}</span><div className={`lc-cut ${c || ''}`} style={{ fontSize: 'clamp(.84rem,3cqh,1.05rem)', fontWeight: 600, lineHeight: 1.25 }}>{v}</div></div>)}
       </div>
       {blockReward && (
         <div className="lc-box lc-row" style={{ gap: 12 }}>
