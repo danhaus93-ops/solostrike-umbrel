@@ -567,7 +567,7 @@ def main():
                 pg.locator('button', has_text=re.compile(r'^\s*pool\s*$', re.I)).first.click()
                 pg.wait_for_selector('.ls-cash-pool')
                 text = pg.locator('.ls-cash-pool').inner_text()
-                check('the Pool tab speaks Spanish', 'dificultad del pool' in text.lower() and 'shares por minuto' in text.lower(), text[:200])
+                check('the Pool tab speaks Spanish', 'dificultad del pool' in text.lower() and 'participaciones por minuto' in text.lower(), text[:200])
             finally:
                 c.close()
         print('in Spanish')

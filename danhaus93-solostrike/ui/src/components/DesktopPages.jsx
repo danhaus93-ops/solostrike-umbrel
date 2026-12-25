@@ -374,7 +374,7 @@ const CSS = `
 .ssdesk .spswins{display:flex;flex-direction:column;justify-content:center;gap:10px;flex:1}
 .ssdesk .spsrow{display:flex;align-items:center;gap:10px}.ssdesk .spsrow .sl{font-family:var(--fd);font-size:.6rem;font-weight:700;color:var(--text-2);width:34px}
 .ssdesk .spsrow .sbar{flex:1;height:8px;background:var(--bg-deep);border-radius:4px;overflow:hidden}.ssdesk .spsrow .sbar i{display:block;height:100%;background:linear-gradient(90deg,rgba(0,255,209,.4),var(--cyan))}
-.ssdesk .spsrow .sv{font-family:var(--fd);font-size:.72rem;font-weight:700;color:var(--cyan);width:64px;text-align:right}
+.ssdesk .spsrow .sv{font-family:var(--fd);font-size:.72rem;font-weight:700;color:var(--cyan);min-width:64px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:end}
 .ssdesk .tschart{width:100%;display:block}.ssdesk .tschart svg{display:block;width:100%;height:100%}
 .ssdesk .tsc-cap{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--fd);font-size:9px;letter-spacing:.04em;padding:3px 2px 0;margin-top:2px}.ssdesk .tsc-cap .lo,.ssdesk .tsc-cap .hi{color:var(--text-3);opacity:.8}.ssdesk .tsc-cap .now{font-weight:700;font-size:11px}
 .ssdesk .donutwrap{display:flex;align-items:center;gap:14px;flex:1;justify-content:center}

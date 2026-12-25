@@ -309,7 +309,7 @@ def main():
                 app.page.wait_for_timeout(200)
                 tap()
                 own, button = app.page.evaluate(MAP)['own'], app.page.evaluate("() => document.querySelector('.ls-flatmap').parentElement.parentElement.querySelector('.ls-pin').getAttribute('aria-label')")
-                check('  after the pin button it puts yours where you tap', len(own) == 1 and abs(own[0][0] - lat) <= 3 and abs(own[0][1] - lon) <= 3 and button == 'Move pin' and not app.errors, (own, button, app.errors[:1]))
+                check('  after the pin button it puts yours where you tap', len(own) == 1 and abs(own[0][0] - lat) <= 3 and abs(own[0][1] - lon) <= 3 and button == 'Move my pin' and not app.errors, (own, button, app.errors[:1]))
                 app.close()
         browser.close()
     srv.shutdown()

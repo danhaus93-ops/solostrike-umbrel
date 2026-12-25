@@ -7404,7 +7404,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
   const Dot = ({ color }) => (
     <span style={{
       display:'inline-block', width:10, height:10, borderRadius:'50%',
-      background:color, marginRight:10, boxShadow:`0 0 8px ${color}`,
+      background:color, marginInlineEnd:10, boxShadow:`0 0 8px ${color}`,
       flexShrink:0,
     }}/>
   );
@@ -14577,7 +14577,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       height: 6,
                     }}
                   />
-                  <div style={{display:'flex', justifyContent:'space-between', fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:4}}>
+                  <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:4}}>
                     <span>0.1× ({fmtHr(baseHash * 0.1)})</span>
                     <button
                       onClick={() => setHashMult(1.0)}
@@ -14591,7 +14591,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       }}>
                       {tt('RESET')}
                     </button>
-                    <span>10× ({fmtHr(baseHash * 10)})</span>
+                    <span style={{textAlign:'end'}}>10× ({fmtHr(baseHash * 10)})</span>
                   </div>
                   {hashMult !== 1.0 && (
                     <div style={{
