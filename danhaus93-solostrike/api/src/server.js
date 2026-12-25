@@ -1873,6 +1873,16 @@ app.post('/api/network-stats/roster-flag', async (req, res) => {
   res.json({ ok: true, rosterFlag: cfg.rosterFlag });
 });
 
+// 3.9.46: which theme the dashboard wears, for this pool's badge in the Strikers list. Kept with
+// Pulse off, too: it goes nowhere until Pulse is on.
+app.post('/api/network-stats/theme', async (req, res) => {
+  if (!networkStatsController) return res.status(503).json({ error: 'network-stats not initialized yet' });
+  const before = cfg.pulseTheme;
+  if (!networkStatsController.setTheme((req.body || {}).theme)) return res.status(400).json({ error: 'bad-theme' });
+  if (cfg.pulseTheme !== before) await saveConfig();
+  res.json({ ok: true, theme: cfg.pulseTheme });
+});
+
 // v1.7.1 — Backup the encrypted identity to plaintext on user demand (localhost-only).
 app.post('/api/network-stats/export-backup', (req, res) => {
   if (!networkStatsController) return res.status(503).json({ error: 'network-stats not initialized yet' });

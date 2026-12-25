@@ -27,7 +27,7 @@ import { bill as billChip, createStrikes, ownStrikes } from './components/looks/
 import HuntFound from './components/HuntFound.jsx';
 import { huntFound, inTheWay } from './huntFound.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
-import { THEMES, PICKER_IDS, HOLIDAYS_ID, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
+import { THEMES, PICKER_IDS, HOLIDAYS_ID, LS_THEME_KEY, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
          HOLIDAY_PREVIEW_ORDER, HOLIDAY_FF_SPEED, loadHolidayPreview, saveHolidayPreview, stepHolidayPreview,
          loadHolidayFastForward, saveHolidayFastForward, holidayCountdown, bitcoinDay, halvingAt,
@@ -89,6 +89,7 @@ import { FP_FILL_STOPS } from './firepower-fill.js';
 import { blockAlertFor, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
 import { platformName, platformSplit } from './platformBadge.js';
+import { themeBadge, themeSplit, tellTheme } from './themeBadge.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -9050,6 +9051,11 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
 }
 
 // ── Pulse tab ─────────────────────────────────────────────────────────────────
+// what this browser last told the pool about its theme
+const LS_THEME_TOLD = 'ss_theme_told_v1';
+// 3.9.46: a theme as a dot in its two colors
+const ThemeDot = ({ colors }) => <i aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1]} 50%)` }}/>;
+
 function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimChange, poolPin, onPoolPinChange, rosterFlag='auto', onRosterFlagChange }) {
   const [err, setErr] = useState('');
   const [optimistic, setOptimistic] = useState(null); // null = use server, bool = override
@@ -9126,6 +9132,9 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
           <label htmlFor="pulse-on" style={{display:'block',fontFamily:'var(--fd)',fontSize:'0.74rem',fontWeight:700,color:'var(--amber)',cursor:'pointer',letterSpacing:'0.05em'}}>{emo('📡')} {tt('Join Pulse')}</label>
           <div style={{fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',marginTop:3,lineHeight:1.5}}>
             {tt("Broadcast your pool's anonymous stats to the LoneStrike Pulse network. See how many other solo pools exist. Opt-in, can be turned off any time.")}
+          </div>
+          <div className="ls-pulse-shares" style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)',marginTop:5,lineHeight:1.5}}>
+            {tt('What it sends: hashrate, number of miners, blocks found, version, OS and theme. Your place, flag, name, best difficulty and tuning only if you add them. Never your payout address or the names of your miners.')}
           </div>
         </div>
       </div>
@@ -9272,6 +9281,25 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
                     <div key={r.key} data-os={r.key} style={{ fontFamily: 'var(--fm)', fontSize: '0.62rem', padding: '2px 6px', background: 'var(--bg-raised)', border: '1px solid var(--border)' }}>
                       <span style={{ color: 'var(--text-2)' }}>{r.name || tt('Older versions')}</span>
                       <span style={{ color: 'var(--amber)', marginLeft: 4 }}>×{r.count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* 3.9.46: and by theme */}
+          {(() => {
+            const split = themeSplit(ns.themes);
+            return split && (
+              <div className="ls-theme-split" style={{ padding: '0.55rem', background: 'var(--bg-deep)', border: '1px solid var(--border)', marginTop: 6 }}>
+                <div style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)', marginBottom: 5 }}>{tt('Themes in network')}</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {split.map((r) => (
+                    <div key={r.key} data-theme-id={r.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'var(--fm)', fontSize: '0.62rem', padding: '2px 6px', background: 'var(--bg-raised)', border: '1px solid var(--border)' }}>
+                      {r.colors && <ThemeDot colors={r.colors}/>}
+                      <span style={{ color: 'var(--text-2)' }}>{r.name ? tt(r.name) : r.key === 'other' ? tt('Other themes') : tt('Older versions')}</span>
+                      <span style={{ color: 'var(--amber)' }}>×{r.count}</span>
                     </div>
                   ))}
                 </div>
@@ -13746,6 +13774,20 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                 </span>
               );
             })()}
+            {/* 3.9.46: and the theme it wears, in that theme's two colors; versions before 3.9.46 don't say */}
+            {(() => {
+              const th = themeBadge(p, loadTheme());
+              return th && (
+                <span className="ls-theme-badge" data-theme-id={th.id} title={tt('Theme')} style={{
+                  display:'inline-flex', alignItems:'center', gap:4,
+                  fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)',
+                  background:'rgba(255,255,255,0.05)', border:'1px solid var(--border)',
+                  padding:'1px 6px', letterSpacing:'0.06em', borderRadius:2,
+                }}>
+                  <ThemeDot colors={th.colors}/>{tt(th.name)}
+                </span>
+              );
+            })()}
             {ranked.length >= 2 && (
               <span style={{
                 fontFamily:'var(--fd)', fontSize:'0.55rem', color:'rgba(var(--amber-rgb),0.65)',
@@ -16679,6 +16721,20 @@ export default function App() {
     // (saveTheme above) so main.jsx applies it before any renderer runs.
     setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 80);
   }, []);
+
+  // 3.9.46: the pool learns which theme this dashboard wears, for its badge in the Strikers
+  // list (themeBadge.js). Picking a theme loads the page again, so once a load is enough.
+  const themeTold = useRef(false);
+  const poolTheme = poolState?.networkStats?.ownTheme;
+  useEffect(() => {
+    if (themeTold.current || !poolState?._loaded || authBlocked) return;
+    const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+    if (!tellTheme({ theme: themeId, picked: read(LS_THEME_KEY) != null, told: read(LS_THEME_TOLD), poolHas: poolTheme })) return;
+    themeTold.current = true;
+    fetch('/api/network-stats/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: themeId }) })
+      .then((r) => { if (r.ok) try { localStorage.setItem(LS_THEME_TOLD, themeId); } catch {} })
+      .catch(() => {});
+  }, [poolState?._loaded, authBlocked, poolTheme, themeId]);
 
   // 3.9.7: Holidays changes its look on the 1st of the month. A dashboard left
   // open across the change reloads into the new look, the same way picking a

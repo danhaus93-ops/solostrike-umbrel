@@ -16,6 +16,7 @@
 //   apiDir   another copy of the API to run (to check an older version);
 //            default this repository's
 //   hashrate the pool's hashrate in H/s (default 1.2e12; 3.9.28)
+//   theme    what its dashboard says it wears before Pulse is joined (3.9.46)
 'use strict';
 
 const path = require('path');
@@ -38,6 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     timings: { grace: 400, reconnect: 500, health: 100, handshake: 1500 },
   });
 
+  const themeTaken = sc.theme !== undefined && ctl.setTheme ? ctl.setTheme(sc.theme) : null;
   const deadline = Date.now() + (sc.waitMs || 10000);
   while (Date.now() < deadline && state.networkStats.relayStatus[sc.relay] !== 'connected') await sleep(20);
   const connected = state.networkStats.relayStatus[sc.relay] === 'connected';
@@ -48,9 +50,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     connected,
     pools: state.networkStats.pools,
     platforms: state.networkStats.platforms,
+    themes: state.networkStats.themes, ownTheme: state.networkStats.ownTheme, themeTaken, kept: cfg.pulseTheme,
     hashrate: state.networkStats.hashrate,
     peers: (state.networkStats.peers || []).map((p) => ({ isOwn: p.isOwn, os: p.os, workers: p.workers, version: p.version,
-      hashrate: p.hashrate })),
+      hashrate: p.hashrate, theme: p.theme })),
   }));
   process.exit(0);
 })().catch((e) => { console.log(JSON.stringify({ error: e.stack || String(e) })); process.exit(1); });
