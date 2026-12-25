@@ -392,6 +392,7 @@ def header_for(sub, job, en2):
             + struct.pack('<I', int(nbits, 16)) + b'\0' * 4), cb, prev
 
 # The fields the dashboard API reads from the engine (api/src/status-poller.js).
+RATE = re.compile(r'\d{1,4}(\.\d{1,4})?[KMGTPE]?')         # 0, 512, 65.143T
 API_FIELDS = {
     'summary': ['runtime', 'lastupdate', 'Users', 'Workers', 'Idle', 'Disconnected'],
     'rates': ['hashrate1m', 'hashrate5m', 'hashrate15m', 'hashrate1hr', 'hashrate1d', 'hashrate7d'],
@@ -925,11 +926,8 @@ try:
           not [k for k in API_FIELDS['user'] if k not in uf], sorted(uf.keys()))
     check('and so does its worker entry', not [k for k in API_FIELDS['worker'] if k not in ws[0]]
           and ws[0].get('workername') == USER, ws[0])
-    # 3.9.47 (engine r10): five digits, so the dashboard's two after the point are real at any size
     rates = [str(x.get(k)) for x in (uf, ws[0]) for k in API_FIELDS['rates'] if k in x]
-    check('its hashrates have up to five digits, not three (100.11T, not 100T)',
-          any(len(re.sub(r'\D', '', r).strip('0')) > 3 for r in rates)
-          and all(re.fullmatch(r'\d{1,4}(\.\d{1,4})?[KMGTPE]?', r) for r in rates), rates)
+    check('its hashrates are written the way the dashboard reads them', rates and all(RATE.fullmatch(r) for r in rates), rates)
 
     if apis:
         def api_state():
@@ -1194,6 +1192,15 @@ try:
           old_uf and not bad, bad)
     docker('stop', '-t', '60', oname, check=False)              # as an update stops it
     docker('rm', '-f', oname, check=False)
+    # 3.9.47 (engine r10): hashrates with five digits instead of three, so the
+    # dashboard's two after the point are real at any size (100.11T, not 100T).
+    # The miner here is far too slow to show it: a whole pool's rates go into the
+    # saved file, as the old engine writes them, with the last share 90 s ago
+    # (from a minute on, the engine lets the rates sink).
+    saved = {'hashrate1m': '102T', 'hashrate5m': '102T', 'hashrate1hr': '100T', 'hashrate1d': '65.1T', 'hashrate7d': '973G'}
+    if old_uf.get('worker'):
+        big = {**saved, 'lastshare': int(time.time()) - 90}
+        sudo('tee', ufile, input=json.dumps({**old_uf, **big, 'worker': [{**w, **big} for w in old_uf['worker']]}))
     mtimes = lambda: sudo('stat', '-c', '%Y', ufile, pfile, check=False).stdout.split()
     before = mtimes()
     time.sleep(1.1)
@@ -1221,6 +1228,13 @@ try:
           {k: (old_uf.get(k), new_uf.get(k)) for k in ('bestshare', 'bestever', 'shares')})
     check('update path: and the worker\'s', keep(nw, ow, ('bestever', 'shares')),
           {k: (ow.get(k), nw.get(k)) for k in ('bestshare', 'bestever', 'shares')})
+    size = lambda r: float(r.rstrip('KMGTPE')) * 1000 ** (' KMGTPE'.index(r[-1]) if r[-1] in 'KMGTPE' else 0)
+    rates = [{k: str(x.get(k) or '0') for k in saved} for x in (new_uf, nw)]
+    check('update path: it goes on from the saved hashrates, the user\'s and the worker\'s',
+          all(RATE.fullmatch(v) for r in rates for v in r.values())
+          and all(0.95 < size(r[k]) / size(saved[k]) < 1.001 for r in rates for k in ('hashrate1d', 'hashrate7d')), rates)
+    check('update path: and writes them with up to five digits, not three',
+          all(any(len(re.sub(r'\D', '', v)) > 3 for v in r.values()) for r in rates), rates)
     print(f'    pool shares line, old -> new: {old_ps[2] if len(old_ps) > 2 else None} -> '
           f'{new_ps[2] if len(new_ps) > 2 else None}', flush=True)
     sn.close()
