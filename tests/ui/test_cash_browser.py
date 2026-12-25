@@ -15,7 +15,7 @@ What it checks, on a phone-sized window against a stand-in API:
     and the same on the wide-screen pages, which draw their own chart (3.9.29)
   - the Firepower chart's fill on a phone: the wide-screen one (3.9.29)
   - Settings: a Pool tab; a Themes tab with its two looks, both green (3.9.37);
-    Main asks for a Bitcoin Cash address and has no currency; Privacy lists no mempool.space services
+    Main asks for a Bitcoin Cash address and has the currency (3.9.47); Privacy lists the price, from Coinbase, and no mempool.space services
   - the Pool tab: reads the difficulty range and saves it; shows SV2 and saves
     it; refuses a bad address without sending it; says when the pool runs a
     setting other than the saved one; downloads the SV2 log with the key
@@ -415,7 +415,7 @@ def main():
             page.wait_for_timeout(300)
             body = page.locator('[style*="z-index: 300"]').first.inner_text()
             check('Main asks for a Bitcoin Cash address', 'BITCOIN CASH PAYOUT ADDRESS' in body.upper(), body[:200])
-            check('and has no currency', 'CURRENCY' not in body.upper())
+            check('and has the currency of the time zone', 'CURRENCY' in body.upper() and page.locator('#ls-currency').input_value() == 'USD', body[:400])
             # in the Settings window: the Stratum card behind it has text boxes too
             ph = page.locator('[style*="z-index: 300"]').first.locator('input[type=text]').first.get_attribute('placeholder')
             check('with a cashaddr placeholder', ph and ph.startswith('bitcoincash:'), ph)
@@ -426,10 +426,11 @@ def main():
             page.locator('button', has_text=re.compile(r'^\s*privacy\s*$', re.I)).first.click()
             page.wait_for_timeout(300)
             body = page.locator('[style*="z-index: 300"]').first.inner_text()
-            for name in ('Network fee rates', 'Network blocks', 'Fiat price'):
+            for name in ('Network fee rates', 'Network blocks'):
                 check(f'no "{name}" (Cash reads its own node)', name not in body)
             check('Pulse and webhooks still listed', 'Pulse network' in body and 'Webhooks' in body)
-            check('the lockdown note says nothing about prices', 'fiat price' not in body.lower())
+            check('the price is a switch of its own, and says who is asked', 'Fiat price' in body and 'Coinbase · what a BCH is worth in your currency' in body and 'mempool.space' not in body, body[-700:])
+            check('the lockdown note promises no local source for it', 'local sources' not in body.lower())
         print('Privacy')
         run(privacy_tab)
 
