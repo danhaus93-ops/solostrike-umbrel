@@ -15,6 +15,7 @@ import { createMole, isMole, mineTitle } from './mole.js';
 import { mineStats, money, workerOf } from './stats.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
+import { useFitWords } from '../rental/fitWords.js';
 import { paintings, withPaintings } from '../rental/paintings.js';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', preview: 'Preview' };
@@ -164,6 +165,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
     const id = setTimeout(() => setCounted(true), STRIKE.title * 1000);
     return () => clearTimeout(id);
   }, [paying]);
+  useFitWords(() => canvas.current && canvas.current.parentElement, '.mc-lab,.mc-big,.mc-sub', [tt, rental, showing, counted]);
   if (!rental) return null;
 
   const s = mineStats({ rental: showing ? { ...rental, vault: showing.vault, blocks: counted ? rental.blocks : showing.blocks } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });

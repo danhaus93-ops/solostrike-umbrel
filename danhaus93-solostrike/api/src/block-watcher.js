@@ -47,6 +47,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { fill, inARow, numIn } = require('./say');
 
 const HEX64 = '([0-9a-fA-F]{64})';
 const PATTERNS = [
@@ -97,28 +98,29 @@ const JD_HASH_WAIT_MS = 5000;           // its hash line follows an SV2/JD solve
 const FINDER_WAITS_MS = [0, 3000, 6000]; // the share log trails ckpool.log by a poll or two
 const MAX_ISSUES = 50;
 
-// What the dashboard and webhooks say about a lost block.
-function issueText(i) {
-  const at = Number.isFinite(i.height) ? `block ${Number(i.height).toLocaleString('en-US')}` : 'a block';
-  const At = at[0].toUpperCase() + at.slice(1);
+// What the dashboard and webhooks say about a lost block. The dashboard gets the English and says it
+// in its reader's language (ui/src/words.js); a message to Discord is written in the pool's
+// (webhooks.js hands in its translator `t` and its way to write a number).
+function issueText(i, t = fill, num = numIn('en')) {
+  const n = Number.isFinite(i.height) ? num(Number(i.height)) : null;
+  const at = n ? t('block {n}', { n }) : t('a block');
+  // the reason is the node's own code
+  const why = (s) => (!i.reason ? s : /rejected it\.$/.test(s) ? s.replace(/\.$/, `: ${i.reason}.`) : s.replace(/([.。।]?)$/, ` (${i.reason})$1`));
   if (i.kind === 'not-submitted') {
-    return { title: 'Block-winning share not submitted',
-      message: 'A miner found a block-winning share, but its time (ntime) was out of range, so ckpool did '
-        + 'not submit it. Check that miner\'s clock and firmware.' };
+    return { title: t('Block-winning share not submitted'),
+      message: t("A miner found a block-winning share, but its time (ntime) was out of range, so ckpool did not submit it. Check that miner's clock and firmware.") };
   }
   if (i.kind === 'unsubmitted') {
-    return { title: `${At} was not submitted`,
-      message: `LoneStrike found ${at}, but your Bitcoin node did not answer for ${i.noAnswerSecs || 300} seconds, `
-        + 'so it never reached the network.'
-        + (i.savedFile ? ` ckpool saved it as ${i.savedFile} in its log folder.` : '') };
+    return { title: n ? t('Block {n} was not submitted', { n }) : t('A block was not submitted'),
+      message: inARow(t('LoneStrike found {at}, but your Bitcoin node did not answer for {s} seconds, so it never reached the network.', { at, s: i.noAnswerSecs || 300 }),
+        i.savedFile && t('ckpool saved it as {file} in its log folder.', { file: i.savedFile })) };
   }
   if (i.stale) {
-    return { title: `${At} lost the race`,
-      message: `LoneStrike found ${at}, but another block at that height reached your node first, `
-        + `so yours did not make the chain${i.reason ? ` (${i.reason})` : ''}.` };
+    return { title: n ? t('Block {n} lost the race', { n }) : t('A block lost the race'),
+      message: why(t('LoneStrike found {at}, but another block at that height reached your node first, so yours did not make the chain.', { at })) };
   }
-  return { title: `${At} was rejected`,
-    message: `LoneStrike found ${at}, but your Bitcoin node rejected it${i.reason ? `: ${i.reason}` : ''}.` };
+  return { title: n ? t('Block {n} was rejected', { n }) : t('A block was rejected'),
+    message: why(t('LoneStrike found {at}, but your Bitcoin node rejected it.', { at })) };
 }
 
 // The hash, reward and difficulty of a block the node accepted. Without a hash

@@ -451,7 +451,7 @@ function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
     <div className="apphead">
       <div className="ah-left">
         <img className="ah-pick" src="/pickaxe-icon.png" alt="⛏" draggable={false}/>
-        <span className="ah-wordmark">{_tt('LoneStrike')}</span><span className="ah-div"/>
+        <span className="ah-wordmark" lang="en">{_tt('LoneStrike')}</span><span className="ah-div"/>
         <span className="ah-status">{statusTxt}</span>
         <span className="ah-zmq">{zmqTxt}</span>
         <span className="ah-strikes">{page===0?<>{_tt('STRIKES')} <b>{strikes}</b></>:<>{_tt('PAGE')} <b>{page+1} / 5</b></>}</span>

@@ -100,6 +100,9 @@ releaseNotes: >-
   🌍 The whole app speaks every one of its 18 other languages now: Settings, the pop-ups and banners, the News, System Health, lost blocks, dates and all. About 500 texts were still in English for everybody, older ones kept words like share and worker, and three labels came up in the wrong language: a German read "Hobby Port" in Arabic. What stays in English everywhere: names like LoneStrike, Pulse and Strike, mining terms like hashrate, stratum and nonce, and units.
 
 
+  💬 Messages to Discord, Slack, ntfy and your own webhooks are written in the language you pick in Settings. So are the tiles on Umbrel's home screen and the sentence for gadgets that speak.
+
+
   🤖 A miner named MrRobot is your own miner again. LoneStrike read the start of that name as .mrr, the tag for MiningRigRentals, and gave it the high difficulty of a rental.
 
 
