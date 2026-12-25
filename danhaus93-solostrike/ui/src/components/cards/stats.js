@@ -6,6 +6,16 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const median = (l) => { if (!l.length) return 0; const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const DIP = 0.75, BURST = 1.6;                  // under three quarters of what is usual around then; far over it (a rental)
 
+// The averages, 1M to 7D, as Firepower has them: from the dashboard's own record of the hashrate.
+// The pool's own ones start over when it does, so after an update "7D" was the last few minutes
+// (4.99 TH/s here and 571 TH/s on Firepower: Gavin's two pictures, Dec 24). They fill in for
+// what the record does not have yet.
+export function windowsOf(hashrate, pool) {
+  const own = (hashrate && hashrate.averages) || {}, theirs = (pool && pool.hashrateWindows) || {}, out = {};
+  for (const [k, from] of [['hr1m', 'hr1m'], ['hr5m', 'hr5m'], ['hr15m', 'hr15m'], ['hr1h', 'hr1h'], ['hr6h', 'hr6h'], ['hr1d', 'hr24h'], ['hr7d', 'hr7d']]) out[k] = own[from] > 0 ? own[from] : theirs[k] || 0;
+  return out;
+}
+
 // ── the averages, 1M to 7D ───────────────────────────────────────────────────────────
 // what the pool usually makes: the middle one of its week's minutes, so that neither a
 // rental nor an outage of a few days changes it

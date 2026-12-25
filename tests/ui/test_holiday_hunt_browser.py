@@ -161,11 +161,16 @@ def main():
         gl = page.evaluate("() => !!document.createElement('canvas').getContext('webgl')")
         check('this Chrome draws WebGL (software)', gl)
         if shown and gl:
-            frames = []
-            for _ in range(50):
-                frames.append(page.screenshot(clip=clip))
-                page.wait_for_timeout(200)
-            red, green = bolt_colours(frames)
+            red = green = 0
+            for _ in range(4):      # a bolt takes its colour by chance: more of them are counted while the shares are near the edge
+                frames = []
+                for _ in range(50):
+                    frames.append(page.screenshot(clip=clip))
+                    page.wait_for_timeout(200)
+                r, g = bolt_colours(frames)
+                red, green = red + r, green + g
+                if min(red, green) >= 0.36 * (red + green) > 720:
+                    break
             tot = red + green
             share = (100 * red / tot) if tot else 0
             print(f'       bolt pixels: red {red}, green {green} ({share:.0f}% red)')

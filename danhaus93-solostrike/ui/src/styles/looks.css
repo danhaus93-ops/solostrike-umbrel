@@ -57,6 +57,8 @@
 :root[data-theme="cash-note"] .ss-card-chrome { padding:.7rem .72rem 1.02rem !important; }   /* clear of the corners */
 :root[data-theme="cash-note"] .ss-card-chrome::before { display:none; }
 :root[data-theme="cash-note"] .ss-card-chrome *, :root[data-theme="cash-note"] .ls-pop * { text-shadow:none !important; }
+/* Safari's grey for the examples in empty boxes all but vanishes on the note's paper (3.9.44) */
+:root[data-theme="cash-note"] ::placeholder { color:#5a7f6b; opacity:1; }
 :root[data-theme="cash-note"] .ss-drag-handle { top:15px; right:32px; color:#164a35 !important; }
 /* the averages: engraved bars, ink lines on paper */
 :root[data-theme="cash-note"] div:has(> [data-avg]) { height:9px !important; background:repeating-linear-gradient(0deg, rgba(18,58,43,.16) 0 .8px, transparent .8px 2.4px), #e3ebd9 !important; border:1px solid #123a2b !important; }

@@ -524,7 +524,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.43'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.44'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2803,7 +2803,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
         </div>
       ) : isSteam() && !bare ? (   /* the painted gauge with what it says beside it: that leaves the rest of the card more room */
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: '0.5rem' }}>
-          <div style={{ flex: 'none' }}><Gauge cash v={ok ? best / netDiff : 0} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} good={[.9, 1]} big={pctText} label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`} size={158}/></div>
+          <div style={{ flex: 'none' }}><Gauge cash v={ok ? best / netDiff : 0} marks={[[0,'0'],[.25,'25'],[.5,'50'],[.75,'75'],[1,'100']]} good={[.9, 1]} label={`${tt('Closest strike')}: ${p0}${pctText}${p1}`} size={158}/></div>
           <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
             <div data-closest-best="" style={{ fontFamily: 'var(--fd)', fontSize: '2.1rem', fontWeight: 700, lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
             <div data-closest-pct="" style={{ color: '#FCD34D', margin: '0.1rem 0 0.3rem' }}>{p0}{pctText}{p1}</div>
@@ -2951,7 +2951,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   // number in the app. Smooth tween on change creates a "system is alive"
   // feel. Uses the same useAnimatedNumber hook as the Pulse modal.
   const animatedCurrent = useAnimatedNumber(current || 0);
-  const [p0, p1] = fmtHr(animatedCurrent).split(' ');
+  const { text: p0, unit: p1 } = figure(animatedCurrent);      // two numbers after the point in every theme (3.9.44)
 
   // 3.9.40: on short phones the pictures step back and the averages stand in two columns, so that the
   // words need not shrink to nothing. 0 with room for all of it, 1 in a browser with bars above and below

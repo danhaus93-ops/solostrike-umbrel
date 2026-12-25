@@ -17,7 +17,7 @@
 // template's fit(). Single track translateX between pages. Desktop only (≥600).
 // ============================================================================
 
-import { fmtOddsInverse } from '../utils.js';
+import { fmtHr, fmtOddsInverse } from '../utils.js';
 import Readout from './steam/Readout.jsx';
 import { isSteam } from './steam/calm.js';
 import { part } from './looks/parts.jsx';
@@ -36,7 +36,7 @@ import { lsCopyOrShow } from '../clipboard.js';
 import MinerArt from './MinerArt.jsx';
 import Tier from './cards/Tier.jsx';
 import { ltr } from './cards/num.js';
-import { barScale, fleetPower, refused, smallPct, steadiness, usualHr } from './cards/stats.js';
+import { barScale, fleetPower, refused, smallPct, steadiness, usualHr, windowsOf } from './cards/stats.js';
 import { classifyShareTier } from '../near-strikes.js';
 import { toneOf } from './looks/tones.js';
 
@@ -633,7 +633,7 @@ export default function DesktopPages({
   const net=poolState?.network||{}, snap=poolState?.snapshots||{}, odds=poolState?.odds||{}, reward=poolState?.blockReward||{}, mp=poolState?.mempool||{}, retarget=poolState?.retarget||{}, luck=poolState?.luck||{};
   const blocks=Array.isArray(poolState?.netBlocks)?poolState.netBlocks:(Array.isArray(poolState?.blocks)?poolState.blocks:[]);
   const cur=hr.current||0, peak=pool.hashratePeak||hr.peak||0;
-  const windows=pool.hashrateWindows||{}, winBar=barScale(GAUGES.map(([,k])=>windows[k]||0),{usual:usualHr(hr.week)}), rented=GAUGES.some(([,k])=>winBar(windows[k]||0).over);      // 3.9.38: a rental's day no longer empties the other gauges
+  const windows=windowsOf(hr,pool), winBar=barScale(GAUGES.map(([,k])=>windows[k]||0),{usual:usualHr(hr.week)}), rented=GAUGES.some(([,k])=>winBar(windows[k]||0).over);      // 3.9.38: a rental's day no longer empties the other gauges
   const liveW=(workers||[]).filter(w=>(w.hashrate||0)>0 && w.status!=='offline').length, totW=(workers||[]).length;
   // 3.9.43: by its state, as the phone's badge has it: a ZMQ that missed a block, or can't connect, was "synced" here
   const zmqSays=zmqBadge(zmq||{}).text, zmqOk=zmqSays==='ZMQ'||zmqSays==='ZMQ WAITING';
@@ -760,7 +760,7 @@ export default function DesktopPages({
                 <div className="panel">
                   <div className="zlabel zlabel-row">{tt('Firepower')} — {fpTrend==='live'?_tt('Live'):fpTrend.toUpperCase()}<div className="fp-seg">{['live','1M','5M','15M','1H','6H','24H','7D'].map(r=><span key={r} className={fpTrend===r?'on':''} onClick={()=>setFpTrend(r)}>{r==='live'?'LIVE':r}</span>)}</div></div>
                   <div className="fp">
-                    <div className="fp-top">{isSteam()?<div style={{width:'min(100%, 318px)',flex:'none'}}><Readout {...figure(fpAvg)} size={.8} level={peak>0?fpAvg/peak:0}/></div>:part()?<div className="fp-look">{React.createElement(part().Hero,{...figure(fpAvg),lang,level:peak>0?fpAvg/peak:0})}</div>:<span className="fp-num goldnum">{fmtTH(fpAvg)}<span className="unit" style={{fontSize:'.5em'}}> TH/s</span></span>}<span className="fp-peak" style={{textTransform:'uppercase'}}>{_tt('Peak')} {fmtTH(peak)} · {_tt('LIVE')} {liveW}/{totW}</span></div>
+                    <div className="fp-top">{isSteam()?<div style={{width:'min(100%, 318px)',flex:'none'}}><Readout {...figure(fpAvg)} size={.8} level={peak>0?fpAvg/peak:0}/></div>:part()?<div className="fp-look">{React.createElement(part().Hero,{...figure(fpAvg),lang,level:peak>0?fpAvg/peak:0})}</div>:<span className="fp-num goldnum">{figure(fpAvg).text}<span className="unit" style={{fontSize:'.5em'}}> {figure(fpAvg).unit}</span></span>}<span className="fp-peak" style={{textTransform:'uppercase'}}>{_tt('Peak')} {fmtHr(peak)} · {_tt('LIVE')} {liveW}/{totW}</span></div>
                     <div className="fp-chart"><svg key={`fp-${fpTrend}`} viewBox="0 0 400 70" preserveAspectRatio="none">{fp&&<><defs><linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1">{FP_FILL_STOPS.map(s=><stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity}/>)}</linearGradient></defs><path d={fp.fill} fill="url(#hrG)" style={{transition:'none'}}/><path d={fp.ln} fill="none" stroke="var(--amber)" strokeWidth="1.5" strokeOpacity="0.9" style={{transition:'none'}}/></>}</svg></div>
                   </div>
                 </div>

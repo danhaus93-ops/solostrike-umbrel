@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.43"
+version: "3.9.44"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.44 — A color key for your week
+
+
+  🎨 Hashrate, 7 days has a color key now: less to more, a dip, and a spike, such as a rental. An hour with a short dip gets a red mark, so the squares match the list under them. In every theme the colors are far enough apart to tell them from each other.
+
+
+  🔢 The big hashrate shows two numbers after the point in every theme: 238.05 TH/s, where LoneStrike's own colors and the holidays said 238. On a computer it changes to PH/s above 1,000 TH/s, as on a phone.
+
+
+  📊 The averages on Hashrate, 7 days are the same as Firepower's now. They were the pool's own, which could differ from them, above all after a restart.
+
+
   v3.9.43 — Checked from top to bottom
 
 

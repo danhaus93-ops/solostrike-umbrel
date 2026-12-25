@@ -379,7 +379,7 @@ def main():
         check('  no longer called a part of the peak', not pg.evaluate(words))
         pg.context.close()
         same = {k: (3.2 if k in ('hr24h', 'hr1d', 'hr7d') else 5.4) * 1e12 for k in his}
-        plain = {**after, 'pool': {**after['pool'], 'hashrateWindows': same}}
+        plain = {**after, 'hashrate': {**after['hashrate'], 'averages': same}, 'pool': {**after['pool'], 'hashrateWindows': same}}
         pg = visit('btc', plain, (430, 932))
         check('  as they are in a week without one', pg.evaluate(words))
         pg.context.close()
@@ -389,6 +389,71 @@ def main():
             got = pg.evaluate(read)
             check('a computer: the same on its gauges' if st is after else '  and as ever without a rental', got == {'title': title, 'says': says, 'cut': cut}, got)
             pg.context.close()
+
+        # "should the 7 day hash rate have a color code?" and "Why is this duplicated?" (Gavin, Dec 24)
+        print("[11c] the week's colours, two numbers after the point, and nothing said twice")
+        now = int(time.time() * 1000)
+        noon = now - now % HOUR
+        slow = {k: 1 + .06 * math.sin(k * 1.7) for k in range(170)}
+
+        def his(t):
+            back = (noon - t) / HOUR
+            if 50 < back <= 54:
+                return 20e15
+            if 5.2 < back <= 5.6 or 30 < back <= 31:      # a short dip, and a whole hour
+                return 3e12
+            return 5e12 * slow[int((now - t) // HOUR) % 170]
+        colour = state('btc')
+        colour['hashrate'] = {**colour['hashrate'], 'current': 5.04e12, 'week': [{'ts': t, 'hr': his(t)} for t in range(now - 160 * HOUR, now, 5 * MIN)], 'averages': {'hr1m': 3.78e12, 'hr5m': 3.98e12, 'hr15m': 4.87e12, 'hr1h': 4.84e12, 'hr6h': 5.18e12, 'hr24h': 5.27e12, 'hr7d': 571e12}}
+        KEY = """() => { const c = document.querySelector('[data-lc="hashweek"]'), own = (e) => getComputedStyle(e.querySelector('b') && getComputedStyle(e.querySelector('b')).display !== 'none' ? e.querySelector('b') : e).backgroundColor;
+          const sq = [...c.querySelectorAll('.lc-key i')], cell = (k) => c.querySelector('.lc-week > i.' + k), strip = c.querySelector('.lc-week > i.part');
+          return { squares: sq.map(own), words: c.querySelector('.lc-key').innerText.toLowerCase().split(/\\s+/).filter(Boolean), dip: cell('dip') && own(cell('dip')), burst: cell('burst') && own(cell('burst')), bursts: c.querySelectorAll('.lc-week > i.burst').length,
+            dips: c.querySelectorAll('.lc-week > i.dip').length, parts: c.querySelectorAll('.lc-week > i.part').length, strip: strip && getComputedStyle(strip, '::after').backgroundColor, rows: c.querySelectorAll('[data-dip]').length, avg: [...c.querySelectorAll('.lc-avg .lc-row')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim()) }; }"""
+        pg = visit('btc', colour)
+        k = pg.evaluate(KEY)
+        check('the key: five squares from less to more, a dip and a spike', len(k['squares']) == 7 and k['words'] == ['less', 'more', 'dip', 'spike'], k)
+        check('  in the colours the hours have', k['dip'] == k['squares'][5] and k['burst'] == k['squares'][6], k)
+        check('a short dip leaves its mark on its hour, as the list below has it', k['dips'] >= 1 and 1 <= k['parts'] <= 2 and k['strip'] == k['squares'][5] and k['rows'] >= 2, k)
+        check("the averages are Firepower's, not the pool's since it last started", any('571 TH/s' in r and r.startswith('7D') for r in k['avg']) and any('5.27 TH/s' in r and r.startswith('1D') for r in k['avg']), k['avg'])
+        check('nothing runs over', not pg.evaluate(LOOK), pg.evaluate(LOOK)[:4])
+        pg.context.close()
+
+        def lab(rgb):
+            r = [x / 255 for x in rgb]
+            r = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in r]
+            f = [t ** (1 / 3) if t > .008856 else 7.787 * t + 16 / 116 for t in ((.4124 * r[0] + .3576 * r[1] + .1805 * r[2]) / .95047, .2126 * r[0] + .7152 * r[1] + .0722 * r[2], (.0193 * r[0] + .1192 * r[1] + .9505 * r[2]) / 1.08883)]
+            return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+        looks = [('btc', t, None) for t in ('classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk')] + [('bch', t, None) for t in ('cash', 'steampunk', 'greenback', 'vault', 'roll', 'jade')]
+        if not args.webkit:
+            looks += [('btc', 'holidays', h) for h in ('newyear', 'valentines', 'stpatricks', 'easter', 'memorial', 'july4', 'laborday', 'halloween', 'thanksgiving', 'christmas', 'lunarnewyear', 'pizzaday', 'diwali', 'muertos', 'midautumn', 'beach', 'tropical', 'fireflies')]
+        close, twice, digits = [], [], []
+        for app, theme, holiday in looks:
+            st = {**state(app), 'hashrate': {**state(app)['hashrate'], 'current': 238.05e12}}
+            pg = visit(app, st, theme=theme, holiday=holiday)
+            more, dip, spike = [lab([float(x) for x in re.findall(r'[\d.]+', c)[:3]]) for c in pg.evaluate(KEY)['squares'][4:]]
+            for a, b, what in ((more, dip, 'more and dip'), (more, spike, 'more and spike'), (dip, spike, 'dip and spike')):
+                far = sum((x - y) ** 2 for x, y in zip(a, b)) ** .5
+                if far < 26:
+                    close.append((app, holiday or theme, what, round(far)))
+            fire_card = "() => document.querySelector('[data-fire-chart]').closest('.ss-card-chrome')"
+            if theme not in ('steampunk', 'greenback', 'vault', 'roll', 'jade'):
+                pg.wait_for_timeout(900)
+                big = pg.evaluate(f"() => ({fire_card})().innerText")
+                if '238.05' not in big:
+                    digits.append((app, holiday or theme, big[:60]))
+            if app == 'bch':
+                says = pg.evaluate("() => document.querySelector('[data-closest-strike]').textContent")
+                if says.count('41.2G') != 1 or says.count('7.37%') != 1:
+                    twice.append((theme, says.count('41.2G'), says.count('7.37%')))
+            pg.context.close()
+        check(f'in all {len(looks)} looks the colours of the key can be told apart', not close, close)
+        check('two numbers after the point in the plain ones, too', not digits, digits)
+        check('Closest Strike says its number and its part of a block once', not twice, twice)
+        pg = visit('btc', {**colour, 'hashrate': {**colour['hashrate'], 'current': 22.81e15}}, (1440, 900), wait='.fp-num')
+        pg.wait_for_timeout(600)
+        big = pg.locator('.fp-num').first.inner_text().replace('\xa0', ' ')
+        check('on a computer as well, with its unit', re.sub(r'\s+', ' ', big).strip() == '22.81 PH/s', big)
+        pg.context.close()
 
         # "Can we make the globe bigger? so it fits just inside the screen space without
         # clipping/cutting?" (Gavin, Dec 23)

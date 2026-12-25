@@ -98,8 +98,14 @@ def main():
             say()
             a, b, c = box(OFF), box(HOT), box(BLOCK)
             check('two miners offline, and a block in trouble: all three can be read', a and b and c and a['y'] + a['height'] <= b['y'] and b['y'] + b['height'] <= c['y'] and c['y'] + c['height'] < size[1], (a, b, c))
-            check('with nothing over any of them', page.evaluate("""(sels) => sels.every((s) => { const e = document.querySelector(s), r = e.getBoundingClientRect();
-              return [.2, .5, .8].every((x) => [.2, .5, .8].every((y) => { const t = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return t && (e.contains(t) || t.contains(e)); })); })""", [OFF, HOT, BLOCK]))
+            OVER = """(sels) => sels.flatMap((s) => { const e = document.querySelector(s); if (!e) return [[s, 'gone']]; const r = e.getBoundingClientRect();
+              return [.2, .5, .8].flatMap((x) => [.2, .5, .8].map((y) => { const t = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return t && (e.contains(t) || t.contains(e)) ? null : [s, x, y, t && t.outerHTML.slice(0, 90)]; })).filter(Boolean); })"""
+            for _ in range(10):      # they glide to their places
+                over = page.evaluate(OVER, [OFF, HOT, BLOCK])
+                if not over:
+                    break
+                page.wait_for_timeout(300)
+            check('with nothing over any of them', not over, over[:3])
             page.locator(OFF).get_by_text('WORKERS OFFLINE').click()
             page.wait_for_timeout(400)
             a, b = box(OFF), box(HOT)

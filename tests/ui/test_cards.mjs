@@ -104,6 +104,16 @@ test('after a rental the averages of the miners at home still have their bars, a
   assert.deepEqual(S.barScale([0, 0])(0), { pct: 0, over: false, says: '0%' });
 });
 
+test("the averages: from the dashboard's own record, as Firepower has them, and the pool's only where it has none", async () => {
+  // Gavin's two cards after an update restarted the pool: 7D was 571 TH/s on one and 4.99 on the other
+  const { windowsOf } = await load('components/cards/stats.js');
+  const own = { hr1m: 3.78e12, hr5m: 3.98e12, hr15m: 4.87e12, hr1h: 4.84e12, hr6h: 5.18e12, hr24h: 5.27e12, hr7d: 571e12 }, pool = { hashrateWindows: { hr1m: 6.06e12, hr5m: 4.66e12, hr15m: 4.66e12, hr1h: 4.96e12, hr6h: 4.96e12, hr1d: 4.96e12, hr7d: 4.99e12 } };
+  const { hr24h, ...rest } = own;
+  assert.deepEqual(windowsOf({ averages: own }, pool), { ...rest, hr1d: hr24h });
+  assert.deepEqual(windowsOf({ averages: { hr1m: 1e12, hr7d: 0 } }, pool), { ...pool.hashrateWindows, hr1m: 1e12 });
+  assert.deepEqual(Object.values(windowsOf(null, null)), [0, 0, 0, 0, 0, 0, 0]);
+});
+
 test('nor does a rental make them unsteady', () => {
   const T = 1e12, day = Array.from({ length: 1440 }, (_, i) => ({ ts: i * 60e3, hr: (i > 200 && i < 400 ? 22000 : 5 + (i % 2) / 5) * T }));
   assert.equal(S.steadiness(day).pct, 0);

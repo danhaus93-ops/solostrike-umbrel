@@ -31,7 +31,8 @@ export function NoteHero({ text, unit, note = '', up = true, lang = 'en' }) {
   );
 }
 
-export function NoteSeal({ value, frac, pct }) {
+// what it is worth stands beside it: in the wreath are the tools (Gavin: "Why is this duplicated?")
+export function NoteSeal({ frac, pct }) {
   const n = 72, on = Math.round(frac * n);
   return (
     <svg viewBox="0 0 160 160" width="158" height="158" style={{ display: 'block' }} role="img" aria-label={pct}>
@@ -39,8 +40,7 @@ export function NoteSeal({ value, frac, pct }) {
       {Array.from({ length: n }, (_, i) => { const t = (i / n) * 2 * Math.PI - Math.PI / 2, a = 73.5, b = i % 6 ? 77 : 79; return <path key={i} d={`M${80 + a * Math.cos(t)} ${80 + a * Math.sin(t)}L${80 + b * Math.cos(t)} ${80 + b * Math.sin(t)}`} stroke={i < on ? RED : INK} strokeOpacity={i < on ? 1 : .45} strokeWidth={i < on ? 2.6 : 1}/>; })}
       <circle cx="80" cy="80" r="44" fill="#e3ebd9"/>
       <image href="/note/wreath.webp?v=b6bdb92e" x="24" y="22" width="112" height="110.3"/>
-      <text x="80" y="83" textAnchor="middle" fontFamily="Abril Fatface" fontSize={String(value).length > 5 ? 17 : 21} fill={INK}>{value}</text>
-      <text x="80" y="96" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="8.4" fill={RED}>{pct}</text>
+      <image href="/note/picks.webp?v=42a29a22" x="50" y="49.5" width="60" height="52.7"/>
     </svg>
   );
 }
