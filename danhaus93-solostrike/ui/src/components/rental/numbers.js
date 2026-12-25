@@ -3,6 +3,8 @@
 // and the network. No DOM in here: tests/ui/test_vault.mjs and test_mine.mjs run it
 // on its own.
 
+import { fmtFiat } from '../../money.js';
+
 const T232 = 4294967296;
 const HOUR = 3600, DAY = 86400;
 
@@ -15,7 +17,7 @@ export function withUnit(v, units, digits = 3) {
       return [q >= 1000 ? Math.round(q).toLocaleString('en-US') : q.toFixed(d), u];
     }
   }
-  return [v >= 1 ? String(Math.round(v)) : v.toPrecision(2), ''];
+  return [v >= 1 ? String(Math.round(v)) : v >= 0.01 ? v.toFixed(2) : '<0.01', ''];
 }
 const SI = [[1e21, 'Z'], [1e18, 'E'], [1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'K']];
 export const diffParts = (d) => withUnit(d, SI);
@@ -99,10 +101,6 @@ export function rentalStats({ rental, net, reward, price, years, now = Date.now(
   };
 }
 
-export function money(v, currency) {
-  if (!(v > 0)) return null;
-  try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD', maximumFractionDigits: v < 10 ? 2 : 0 }).format(v); }
-  catch (_) { return '$' + (v < 10 ? v.toFixed(2) : Math.round(v)); }
-}
+export const money = (v, currency) => (v > 0 ? fmtFiat(v, currency || 'USD', { whole: v >= 10 }) : null);
 // the worker's own name, without the payout address before it
 export const workerOf = (name) => { const s = String(name || '').replace(/ \(SV2\)$/, ''), i = s.indexOf('.'); return i >= 0 ? s.slice(i + 1) : s; };

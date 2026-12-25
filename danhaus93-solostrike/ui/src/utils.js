@@ -86,14 +86,7 @@ export function blockTimeAgo(unixTs){
   return timeAgo(unixTs*1000);
 }
 
-const CURRENCY_SYMBOLS = { USD:'$', EUR:'€', GBP:'£', CAD:'C$', CHF:'Fr', AUD:'A$', JPY:'¥' };
-export function fmtFiat(amount, currency='USD'){
-  if(amount==null||isNaN(amount))return'—';
-  const sym=CURRENCY_SYMBOLS[currency]||'$';
-  const digits=currency==='JPY'?0:2;
-  return`${sym}${amount.toLocaleString(undefined,{minimumFractionDigits:digits,maximumFractionDigits:digits})}`;
-}
-export const CURRENCIES = ['USD','EUR','GBP','CAD','CHF','AUD','JPY'];
+export { fmtFiat, CURRENCIES } from './money.js';
 
 // Bitcoin address validation — supports legacy (1…, 3…) and bech32 (bc1…, tb1…)
 const BTC_ADDR_RE = /^(bc1[a-z0-9]{6,87}|tb1[a-z0-9]{6,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/;

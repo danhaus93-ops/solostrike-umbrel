@@ -28,18 +28,19 @@ function computeOdds(state) {
   return oddsFor(steadyHashrate(state.hashrate), state.network?.difficulty);
 }
 
+// Hot Streak: how far this round is, how many blocks your work finds on average, and how that compares with what it found.
+// 3.9.47: from the work the pool has counted, which it keeps over a restart. Until then it was the hashrate added up since
+// the API had started, so after every update the gauge stood at 0.000000015% over a bar that said 0.043%.
 function computeLuck(state) {
   const netDiff = state.network?.difficulty || 0;
-  const avg     = state._avgState;
   const found   = (state.blocks || []).length;
-  if (!netDiff || !avg || !avg.totalHashTime) {
-    return { progress: 0, blocksExpected: 0, blocksFound: found, luck: null };
-  }
-  const hashesPerBlock = netDiff * Math.pow(2, 32);
-  const blocksExpected = avg.totalHashTime / hashesPerBlock;
-  const progress       = blocksExpected * 100;
-  const luck           = blocksExpected >= 0.01 ? (found / blocksExpected) * 100 : null;
-  return { progress, blocksExpected, blocksFound: found, luck };
+  if (!(netDiff > 0)) return { progress: 0, blocksExpected: 0, blocksFound: found, luck: null };
+  const round  = Math.max(0, (state.shares?.accepted || 0) - (state._sharesAtLastBlock || 0)) / netDiff;
+  const before = (state.snapshots?.blockEffort || []).filter((e) => e && Number.isFinite(e.effortPct));
+  const blocksExpected = before.reduce((sum, e) => sum + e.effortPct / 100, 0) + round;
+  // blocks from before the pool noted the work behind them are in `found`, but say nothing about luck
+  const luck = before.length && blocksExpected >= 0.01 ? (before.length / blocksExpected) * 100 : null;
+  return { progress: round * 100, blocksExpected, blocksFound: found, luck };
 }
 
 function computeTopFinders(state) {
@@ -250,6 +251,7 @@ function transformState(state, opts) {
     tempOverrides:        state.tempOverrides || {}, // v3.1.1: per-miner thresholds
     minerModels:          state.minerModels || {},   // 3.9.34: the model picked for a miner
     lang:                 state.lang || null,        // 3.9.46: what the pool itself writes in; null = never told
+    currencies:           state.currencies || [],    // 3.9.47: the ones it reads a price in (prices.js)
     localMempoolReachable: state.localMempoolReachable || false,
     topFinders:           computeTopFinders(state),
     blockReward:          computeBlockReward(state),

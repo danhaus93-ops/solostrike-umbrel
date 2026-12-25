@@ -29,6 +29,7 @@ process.on('uncaughtException', (err) => {
 const { startStatusPoller }             = require('./status-poller');
 const webhooks                          = require('./webhooks');
 const { say, langOf }                   = require('./say');
+const { createPrices, currencyOf, cleanCurrencies, addCurrency, MAIN: MAIN_CURRENCIES } = require('./prices');
 const { startUaTailer, getAllMeta }     = require('./ua-tailer');
 const { upsertMetaForWorker }           = require('./ua-tailer');
 const { pollSv2Telemetry }              = require('./sv2-telemetry');
@@ -88,7 +89,6 @@ const { createOracle } = require('./utxoracle'); // v3.1.0: UTXOracle v8 port (p
 
 const PUBLIC_FEES_URL    = 'https://mempool.space/api/v1/fees/recommended';
 const PUBLIC_BLOCKS_URL  = 'https://mempool.space/api/v1/blocks';
-const PUBLIC_PRICE_URL   = 'https://mempool.space/api/v1/prices';
 
 let networkStatsController = null;
 
@@ -107,7 +107,8 @@ const state = {
   network: { height: 0, difficulty: 0, hashrate: 0 },   // hashrate, and what it is over: odds.js
   blockReward: { totalBtc: 0, base: 0, fees: 0, subsidyBtc: 0, feesBtc: 0, totalSats: 0 },
   mempool: { totalFeesBtc: 0, feeRate: null, feeFast: null, feeMid: null, feeLow: null },
-  prices: {},
+  prices: {},                    // what a coin is worth, by currency (prices.js)
+  currencies: MAIN_CURRENCIES,   // 3.9.47: the ones the pool reads a price in; a dashboard with another one says so
   blocks: [],
   // v3.9.0: blocks found and lost (rejected, never submitted), newest first,
   // and while ckpool retries a block its node isn't answering, what it's doing
@@ -688,10 +689,13 @@ function maybeRunOracle() {
   if (!utxOracle.isRunning()) utxOracle.run().catch(() => {});
 }
 
+const prices = createPrices({ ticker: COIN.ticker, getJson: tryFetchJson });
+const priceIsOff = () => !!cfg.privateMode || !!(cfg.privacy && cfg.privacy.price === false);
 async function pollPrices() {
-  // v3.6.0: price toggle — UTXOracle takes over, same as lockdown
-  if (cfg.privateMode || (cfg.privacy && cfg.privacy.price === false)) {
-    const est = utxOracle.last();
+  // v3.6.0: price toggle — UTXOracle takes over, same as lockdown. It reads Bitcoin's chain, so LoneStrike Cash shows
+  // no amounts then.
+  if (priceIsOff()) {
+    const est = isCash ? null : utxOracle.last();
     if (est && (Date.now() - est.at) < 48 * 60 * 60 * 1000) {
       state.prices = { USD: est.price, _oracle: { source: 'utxoracle-v8', priceDate: est.priceDate, blocks: est.blocks, at: est.at } };
     } else {
@@ -699,8 +703,9 @@ async function pollPrices() {
     }
     return;
   }
-  const prices = await tryFetchJson(PUBLIC_PRICE_URL);
-  if (prices && typeof prices === 'object') state.prices = prices;
+  const now = await prices.read(cfg.currencies);
+  if (priceIsOff()) return pollPrices();   // switched off while the answer was on its way
+  state.prices = now;
 }
 
 // ── ZMQ client for instant block notifications ──────────────────────────────
@@ -1281,7 +1286,10 @@ app.post('/api/config', async (req, res) => {
     }
     // 3.9.46: the language the dashboard was set to; what the pool writes itself goes by it (say.js)
     const lang = langOf(req.body && req.body.lang);
+    // 3.9.47: the currency a dashboard shows amounts in; the pool reads its price from now on
+    const currency = currencyOf(req.body && req.body.currency);
     let addressChanged = false;
+    let pricesNow = false;   // 3.9.47: read again at once, not at the next five minutes
     if (payoutAddress != null) {
       const t = String(payoutAddress).trim();
       if (!isValidPayoutAddress(t)) return res.status(400).json({ error: `Invalid ${COIN.ticker} address` });
@@ -1291,6 +1299,7 @@ app.post('/api/config', async (req, res) => {
     }
     if (typeof privateMode === 'boolean') {
       const changed = !!cfg.privateMode !== privateMode;
+      if (changed) pricesNow = true;
       cfg.privateMode = privateMode;
       state.privateMode = privateMode;
       // v3.4.0: apply immediately — tear down (or resume) Pulse relay
@@ -1307,6 +1316,7 @@ app.post('/api/config', async (req, res) => {
     if (privacy && typeof privacy === 'object') {
       const PRIVACY_KEYS = ['pulse', 'registry', 'fees', 'blocks', 'price', 'webhooks', 'mapData'];
       const prevPulseOn = !(cfg.privacy && cfg.privacy.pulse === false);
+      if ('price' in privacy) pricesNow = true;
       cfg.privacy = cfg.privacy || {};
       for (const k of PRIVACY_KEYS) if (k in privacy) cfg.privacy[k] = !!privacy[k];
       state.privacy = { ...cfg.privacy };
@@ -1345,7 +1355,13 @@ app.post('/api/config', async (req, res) => {
       state.kwhPrice = kwhPrice;
     }
     if (lang) { cfg.lang = lang; state.lang = lang; }
+    if (currency && !state.currencies.includes(currency)) {
+      cfg.currencies = addCurrency(cfg.currencies, currency);
+      state.currencies = [...MAIN_CURRENCIES, ...cfg.currencies];
+      pricesNow = true;
+    }
     await saveConfig();
+    if (pricesNow) pollPrices().catch(() => {});
     if (addressChanged) await writeCkpoolConf();
     if (cfg.payoutAddress && (state.status === 'no_address' || state.status === 'starting')) state.status = 'running';
     res.json({ ok: true, ...cfgPublic() });
@@ -2192,6 +2208,8 @@ async function main() {
   state.minerModels = cfg.minerModels || {};
   state.kwhPrice = cfg.kwhPrice || null;
   state.lang = langOf(cfg.lang);
+  cfg.currencies = cleanCurrencies(cfg.currencies);
+  state.currencies = [...MAIN_CURRENCIES, ...cfg.currencies];
   state.payoutAddress = cfg.payoutAddress || null;
 
   // v1.11.58: sync ckpool.conf to the saved payout address on every boot.
@@ -2226,15 +2244,15 @@ async function main() {
     } catch (_) { /* proxy absent - silent no-op */ }
   }
   setInterval(pollBitcoind, 15000);
+  setInterval(pollPrices,   300000);   // both apps since 3.9.47 (prices.js)
   if (!isCash) {
     // LoneStrike only: the SRI translator's telemetry, mempool.space (fees,
-    // recent blocks, prices) and UTXOracle are all Bitcoin-only. LoneStrike
+    // recent blocks) and UTXOracle are all Bitcoin-only. LoneStrike
     // Cash reads its recent blocks from its own node (cash/net-blocks.js).
     pollSv2Bridge();
     setInterval(pollSv2Bridge, 30000);
     setInterval(pollMempool,  60000);
     setInterval(pollBlocks,   120000);
-    setInterval(pollPrices,   300000);
     // v3.1.0: oracle cadence -- first attempt 3min after boot (node RPC warm),
     // then every 30min (cheap no-op via header check until the UTC day rolls).
     setTimeout(maybeRunOracle, 3 * 60 * 1000);
@@ -2265,8 +2283,8 @@ async function main() {
   if (!isCash) {
     pollMempool().catch(() => {});
     pollBlocks().catch(() => {});
-    pollPrices().catch(() => {});
   }
+  pollPrices().catch(() => {});
 
   if (!cfg.payoutAddress) {
     state.status = 'no_address';

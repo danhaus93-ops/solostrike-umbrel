@@ -1,7 +1,7 @@
 // Fleet Efficiency (3.9.37): what the crew draws, what that costs a day at your own price,
 // and every miner's joules a terahash, the most efficient first.
 import React, { useEffect, useState } from 'react';
-import { fmtFiat, fmtNum, ltr } from './num.js';
+import { fiatOf, fmtFiat, fmtNum, ltr } from './num.js';
 import MinerArt from '../MinerArt.jsx';
 import { isSteam } from '../steam/calm.js';
 import { Meter } from '../steam/Pieces.jsx';
@@ -14,7 +14,7 @@ export default function FleetCard({ workers, price, currency = 'USD', onPrice, o
   const F = fleetPower(workers, price), [edit, setEdit] = useState(false), [text, setText] = useState(''), [busy, setBusy] = useState(false), top = Math.max(1, ...F.list.map((r) => r.j || 0));
   useEffect(() => { if (edit) setText(price > 0 ? String(price) : ''); }, [edit]);
   const save = async (e) => { e.preventDefault(); setBusy(true); const ok = onPrice ? await onPrice(text.trim() === '' ? null : text.trim()) : false; setBusy(false); if (ok) setEdit(false); };
-  const unit = tt('{p} a kWh').replace('{p}', fmtFiat(price || 0, currency).replace(/[\d.,]+/, () => (price >= 1 ? price.toFixed(2) : String(price || 0))));
+  const unit = tt('{p} a kWh').replace('{p}', () => fiatOf(price, currency));
   if (!F.list.length) {
     return <Card id="fleet" title={tt('Fleet Efficiency')}><div className="lc-empty"><span style={{ fontSize: '2rem', lineHeight: 1 }} aria-hidden="true">🔌</span><span style={{ maxWidth: 270 }}>{tt("No power data yet. Efficiency (J/TH) needs each rig's local API to report watts (ESP-Miner, LuxOS, Avalon, etc.).")}</span></div></Card>;
   }
@@ -33,7 +33,7 @@ export default function FleetCard({ workers, price, currency = 'USD', onPrice, o
           <div className="lc-row" style={{ justifyContent: 'space-between' }}>
             {isSteam() && <Meter watts={F.watts} size="clamp(44px,11.6cqh,62px)"/>}
             <div className="lc-w"><span className="lc-lab">{tt('Electricity')}</span><div style={{ whiteSpace: 'nowrap' }}><b className="lc-g" data-cost="" style={{ fontSize: 'clamp(1.15rem,4.2cqh,1.55rem)', lineHeight: 1.15 }}>{fmtFiat(F.cost, currency)}</b> <span style={{ fontSize: '.62rem', color: 'var(--text-2)' }}>{tt('a day')}</span></div></div>
-            <div style={{ textAlign: 'end', minWidth: 0 }}><div style={{ fontSize: '.72rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{tt('{p} a month').replace('{p}', fmtFiat(F.cost * 30.44, currency).replace(/[.,]\d\d(?=\u2069?$)/, ''))}</div>
+            <div style={{ textAlign: 'end', minWidth: 0 }}><div style={{ fontSize: '.72rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{tt('{p} a month').replace('{p}', () => fmtFiat(F.cost * 30.44, currency, { whole: true }))}</div>
               <button type="button" className="lc-link lc-note" onClick={() => setEdit(true)} style={{ color: 'var(--cyan)', fontFamily: 'var(--fm)', fontSize: '.66rem', padding: '7px 0 5px 12px', margin: '-3px 0 -5px', whiteSpace: 'nowrap' }}>{unit} ✎</button></div>
           </div>
         )}

@@ -128,7 +128,8 @@ export function refused(shares) {
   return { pct: all > 0 ? (no / all) * 100 : null, list: R.map(([name, n]) => ({ name, n, pct: (n / t) * 100 })) };
 }
 // as many digits as it takes to not read as nothing
-export const smallPct = (p) => (p == null ? '—' : p === 0 ? '0' : p >= 10 ? p.toFixed(1) : p >= 0.1 ? p.toFixed(2) : p >= 0.001 ? p.toFixed(3) : p.toFixed(Math.min(9, 1 - Math.floor(Math.log10(p))))) + (p == null ? '' : '%');
+// (never 1.5e-8%, and no row of zeros nobody counts: under a millionth of a percent it says so)
+export const smallPct = (p) => (p == null ? '—' : !(p > 0) ? '0' : p < 1e-6 ? '<0.000001' : p >= 10 ? p.toFixed(1) : p >= 0.1 ? p.toFixed(2) : p >= 0.001 ? p.toFixed(3) : p.toFixed(Math.min(6, 1 - Math.floor(Math.log10(p))))) + (p == null ? '' : '%');
 
 // ── each miner's day ─────────────────────────────────────────────────────────────────
 // slots: 96 quarter hours, the last one now: true on, false off, null not known yet.

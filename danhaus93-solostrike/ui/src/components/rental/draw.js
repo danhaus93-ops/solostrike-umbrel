@@ -24,7 +24,7 @@ export function shortDiff(d) {
   for (const [m, u] of [[1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'K']]) {
     if (d >= m * 0.9995) { const v = d / m; return (v >= 100 ? v.toFixed(0) : v >= 10 ? String(Math.round(v)) : v.toFixed(1)) + ' ' + u; }
   }
-  return d >= 1 ? String(Math.round(d)) : d > 0 ? d.toPrecision(2) : '0';
+  return d >= 1 ? String(Math.round(d)) : d >= 0.01 ? d.toFixed(2) : d > 0 ? '<0.01' : '0';
 }
 
 // The B of the Cash mark (cash-mark.svg), centered on 0,0 in a box 1 high

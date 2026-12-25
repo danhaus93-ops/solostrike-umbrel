@@ -925,6 +925,11 @@ try:
           not [k for k in API_FIELDS['user'] if k not in uf], sorted(uf.keys()))
     check('and so does its worker entry', not [k for k in API_FIELDS['worker'] if k not in ws[0]]
           and ws[0].get('workername') == USER, ws[0])
+    # 3.9.47 (engine r10): five digits, so the dashboard's two after the point are real at any size
+    rates = [str(x.get(k)) for x in (uf, ws[0]) for k in API_FIELDS['rates'] if k in x]
+    check('its hashrates have up to five digits, not three (100.11T, not 100T)',
+          any(len(re.sub(r'\D', '', r).strip('0')) > 3 for r in rates)
+          and all(re.fullmatch(r'\d{1,4}(\.\d{1,4})?[KMGTPE]?', r) for r in rates), rates)
 
     if apis:
         def api_state():

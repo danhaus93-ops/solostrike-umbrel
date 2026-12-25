@@ -140,15 +140,6 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
     }
   }
 
-  function updateAvgHashrate(current) {
-    const now = Date.now();
-    if (!state._avgState) state._avgState = { lastTs: now, totalHashTime: 0 };
-    const a = state._avgState;
-    const dt = (now - a.lastTs) / 1000;
-    if (dt > 0 && dt < 3600) a.totalHashTime += current * dt;
-    a.lastTs = now;
-  }
-
   function refreshAverages() {
     const shortHist = state.hashrate.history || [];
     const longHist  = state.hashrate.week    || [];
@@ -191,7 +182,6 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             const ex      = extra();
             const hr      = parseHashrate(rates.hashrate1m) + (ex.hr1m || 0);
             state.hashrate.current = hr;
-            updateAvgHashrate(hr);
 
             const now = Date.now();
 

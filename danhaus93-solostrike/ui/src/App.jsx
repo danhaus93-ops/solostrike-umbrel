@@ -12,7 +12,7 @@ import { Icon, emo } from './components/steam/Icon.jsx';
 import NodeEngine from './components/steam/NodeEngine.jsx';
 import Gauge from './components/steam/Gauge.jsx';
 import { word, said, when, localeOf, clockTime, clockDate } from './words.js';
-import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtFiat, CURRENCIES, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
+import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
 import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metrics.js';
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
 import BestDiffTab from './components/BestDiffTab';
@@ -91,6 +91,7 @@ import { pulseStatus, torLine } from './pulseStatus.js';
 import { platformName, platformSplit } from './platformBadge.js';
 import { themeBadge, themeSplit, tellTheme } from './themeBadge.js';
 import { tellLang } from './poolLang.js';
+import { CURRENCIES, currencyName, fmtFiat, homeCurrency, moneySign, priceIn, startCurrency, tellCurrency } from './money.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -2806,7 +2807,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   // number in the app. Smooth tween on change creates a "system is alive"
   // feel. Uses the same useAnimatedNumber hook as the Pulse modal.
   const animatedCurrent = useAnimatedNumber(current || 0);
-  const { text: p0, unit: p1 } = figure(animatedCurrent);      // two numbers after the point in every theme (3.9.44)
+  const { text: p0, unit: p1 } = figure(animatedCurrent, current || 0);      // two numbers after the point in every theme (3.9.44), but not two zeros (3.9.47)
 
   // 3.9.40: on short phones the pictures step back and the averages stand in two columns, so that the
   // words need not shrink to nothing. 0 with room for all of it, 1 in a browser with bars above and below
@@ -4168,7 +4169,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
   const subsidyBtc = reward.base ?? reward.subsidyBtc ?? 0;
   const feesBtc    = reward.fees ?? reward.feesBtc ?? 0;
   const totalBtc   = reward.totalBtc ?? (subsidyBtc + feesBtc);
-  const fiatPrice  = (prices && prices[currency]) || (prices && prices.USD) || 0;
+  const [fiatPrice, money] = priceIn(prices, currency);
   const totalFiat  = totalBtc * fiatPrice;
 
   // Fee tier strip
@@ -4263,7 +4264,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
             </div>
             {fiatPrice > 0 && totalBtc > 0 && (
               <span style={{fontFamily:'var(--fd)', fontSize:'0.78rem', color:'var(--text-1)', fontWeight:600, whiteSpace:'nowrap'}}>
-                {fmtFiat(totalFiat, currency)}
+                {fmtFiat(totalFiat, money)}
               </span>
             )}
           </div>
@@ -5422,11 +5423,11 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss, tt = (x
   // Block details
   const height = block?.height ?? null;
   const reward = block?.reward ?? 0;
-  const fiatPrice = (prices && prices[currency]) || (prices && prices.USD) || 0;
+  const [fiatPrice, money] = priceIn(prices, currency);
   const fiat = reward * fiatPrice;
   const heightStr = height != null ? '#' + Number(height).toLocaleString() : '#—';
   const btcStr = reward > 0 ? Number(reward).toFixed(8).replace(/0+$/, '').replace(/\.$/, '') : '—';
-  const fiatStr = fiat > 0 ? new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', maximumFractionDigits: 0 }).format(fiat) : '';
+  const fiatStr = fiat > 0 ? fmtFiat(fiat, money, { whole: fiat >= 1000 }) : '';
   const totalSec = Math.floor(BFM_DURATION + BFM_HOLD_MS / 1000);
   const remaining = Math.max(0, totalSec - secondsAgo);
 
@@ -7822,6 +7823,22 @@ function BackupSection({ tt = (x) => x }) {
   );
 }
 
+// Every currency there is a price in, by its name in the dashboard's language: this place's and the big ones first
+function CurrencyPicker({ value, onChange }) {
+  const lang = (typeof document !== 'undefined' && document.documentElement.lang) || 'en';
+  const [near, rest] = useMemo(() => {
+    const first = [...new Set([homeCurrency(), ...CURRENCIES.slice(0, 7)])];
+    return [first, CURRENCIES.filter((c) => !first.includes(c)).sort()];
+  }, []);
+  const row = (c) => <option key={c} value={c}>{c} · {currencyName(c, lang)}</option>;
+  return (
+    <select id="ls-currency" value={value} onChange={(e) => onChange(e.target.value)}
+      style={{width:'100%',padding:'0.55rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.78rem',outline:'none',boxSizing:'border-box'}}>
+      {near.map(row)}<option disabled>────────</option>{rest.map(row)}
+    </select>
+  );
+}
+
 function MainTab({tt=(x)=>x,addr,setAddr,currency,onCurrencyChange,onResetLayout,submit,saved,loading}) {
   return (
     <>
@@ -7831,13 +7848,11 @@ function MainTab({tt=(x)=>x,addr,setAddr,currency,onCurrencyChange,onResetLayout
           style={{width:'100%',padding:'0.55rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.78rem',outline:'none',boxSizing:'border-box'}}/>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-3)', marginTop:5}}>{tt('Where block rewards go. Use a fresh, dedicated address from your own wallet.')}</div>
       </div>
-      {!IS_CASH && <div style={{marginBottom:14}}>
-        <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Currency')}</label>
-        <select value={currency} onChange={e=>onCurrencyChange(e.target.value)}
-          style={{width:'100%',padding:'0.55rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.78rem',outline:'none',boxSizing:'border-box'}}>
-          {CURRENCIES.map(c=><option key={c} value={c}>{c}</option>)}
-        </select>
-      </div>}
+      <div style={{marginBottom:14}}>
+        <label htmlFor="ls-currency" style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Currency')}</label>
+        <CurrencyPicker value={currency} onChange={onCurrencyChange}/>
+        <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-3)', marginTop:5}}>{tt("It starts with the currency of this device's time zone.")}</div>
+      </div>
       <div style={{display:'flex',gap:8, marginTop:18}}>
         <button onClick={submit} disabled={loading}
           style={{flex:1, padding:'0.7rem', background:saved?'var(--green)':'var(--amber)', color:'var(--on-hot, #000)', border:'none', fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.1em', fontSize:'0.7rem', cursor:loading?'wait':'pointer', textTransform:'uppercase', opacity:loading?0.6:1}}>
@@ -8997,13 +9012,13 @@ function PrivacyTab({tt=(x)=>x,privateMode,setPrivateMode,privacy={},setPrivacy=
     { k:'registry', name:tt('Alias registry'),           dest:tt('alias registry Worker (https) · resolves striker names'),               off:tt('off — everyone shows as striker-XXXX') },
     { k:'fees',     name:tt('Network fee rates'),        dest:tt('mempool.space · sat/vB recommendations'),                               off:tt('off — uses your local mempool app if installed, else hidden') },
     { k:'blocks',   name:tt('Network blocks — The Ledger'), dest:tt("mempool.space · who's winning blocks out there"),                    off:tt('off — uses your local mempool app if installed, else the card says so') },
-    { k:'price',    name:tt('Fiat price'),               dest:tt('mempool.space · BTC/USD for the prize ticker'),                         off:tt('off — UTXOracle estimates the price from your own chain data') },
+    { k:'price',    name:tt('Fiat price'),               dest:`${IS_CASH ? 'Coinbase' : 'mempool.space, Coinbase'} · ${tt('what a BTC is worth in your currency')}`, off:IS_CASH ? tt('off — no amounts in your currency') : tt('off — UTXOracle estimates the price from your own chain data') },
     { k:'webhooks', name:tt('Webhooks'),                 dest:tt('your configured endpoints · block/miner alerts'),                       off:tt('off — no alert deliveries, even to LAN endpoints') },
     { k:'mapData',  name:tt('World map data'),           dest:tt('cdn.jsdelivr.net · coastline geometry, only if the bundled copy is missing'), off:tt('off — globe and map cards render without landmass outlines') },
   ];
-  // LoneStrike Cash reads its fee and the network's blocks from its own node,
-  // and shows no fiat price, so those three never reach mempool.space
-  if (IS_CASH) for (let i = services.length - 1; i >= 0; i--) if (['fees', 'blocks', 'price'].includes(services[i].k)) services.splice(i, 1);
+  // LoneStrike Cash reads its fee and the network's blocks from its own node, so
+  // those two never leave it; its price comes from Coinbase (api/src/prices.js)
+  if (IS_CASH) for (let i = services.length - 1; i >= 0; i--) if (['fees', 'blocks'].includes(services[i].k)) services.splice(i, 1);
   const isOn = (k) => !(privacy && privacy[k] === false);
   const flip = (k) => setPrivacy({ ...(privacy || {}), [k]: !isOn(k) });
   return (
@@ -14383,8 +14398,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
   const difficulty = poolState?.network?.difficulty || 0;
 // blockReward is an object { subsidyBtc, feesBtc, totalBtc, totalSats } — use totalBtc
   const blockReward = poolState?.blockReward?.totalBtc || 3.125; // BTC
-  const prices = poolState?.prices || {};
-  const fiatPrice = prices[currency] || prices.USD || 0;
+  const [fiatPrice, money] = priceIn(poolState?.prices, currency);
 
   // Slider state — multiplier on baseHash. 1.0 = current. Range 0.1x to 10x.
   // Default to current (1.0).
@@ -14585,7 +14599,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                   </div>
                   {fiatPrice > 0 && (
                     <div style={{ fontFamily:'var(--fd)', fontSize:'1.15rem', fontWeight:700, color:'var(--text-1)', marginTop:5 }}>
-                      ≈ {fmtFiat(rewardFiat, currency)}
+                      ≈ {fmtFiat(rewardFiat, money)}
                     </div>
                   )}
                   <div style={{ fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)', marginTop:6, lineHeight:1.5 }}>
@@ -14757,7 +14771,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                     </div>
                     <div>
                       <div style={{fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.12em', color:'var(--text-2)', textTransform:'uppercase', marginBottom:4}}>
-                        {tt('ELECTRICITY ($/kWh)')}
+                        {tt('ELECTRICITY ($/kWh)').replace('$', () => moneySign(money))}
                       </div>
                       <input
                         type="number"
@@ -14783,7 +14797,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)',
                       lineHeight:1.5, marginTop:6,
                     }}>
-                      {tt("Enter your rig's total wattage and your $/kWh rate to see the real cost of mining and your break-even electricity price.")}
+                      {tt("Enter your rig's total wattage and your $/kWh rate to see the real cost of mining and your break-even electricity price.").replace('$', () => moneySign(money))}
                     </div>
                   )}
 
@@ -14797,19 +14811,19 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                         <div style={{textAlign:'center', padding:'0.5rem 0.4rem', background:'var(--bg-deep)', border:'1px solid var(--border)'}}>
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('PER DAY')}</div>
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', fontWeight:700, color:'var(--text-1)', marginTop:3}}>
-                            {fmtFiat(costPerDay, currency)}
+                            {fmtFiat(costPerDay, money)}
                           </div>
                         </div>
                         <div style={{textAlign:'center', padding:'0.5rem 0.4rem', background:'var(--bg-deep)', border:'1px solid var(--border)'}}>
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('PER MONTH')}</div>
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', fontWeight:700, color:'var(--text-1)', marginTop:3}}>
-                            {fmtFiat(costPerMonth, currency)}
+                            {fmtFiat(costPerMonth, money)}
                           </div>
                         </div>
                         <div style={{textAlign:'center', padding:'0.5rem 0.4rem', background:'var(--bg-deep)', border:'1px solid var(--border)'}}>
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.1em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('PER YEAR')}</div>
                           <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', fontWeight:700, color:'var(--text-1)', marginTop:3}}>
-                            {fmtFiat(costPerYear, currency)}
+                            {fmtFiat(costPerYear, money)}
                           </div>
                         </div>
                       </div>
@@ -14829,14 +14843,14 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                             <div style={{textAlign:'center'}}>
                               <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.1em', textTransform:'uppercase'}}>{tt('STRIKE PAYS')}</div>
                               <div style={{fontFamily:'var(--fd)', fontSize:'0.95rem', fontWeight:700, color:'var(--amber)', marginTop:3}}>
-                                {fmtFiat(rewardFiat, currency)}
+                                {fmtFiat(rewardFiat, money)}
                               </div>
                             </div>
                             <div style={{textAlign:'center', fontFamily:'var(--fd)', fontSize:'1.2rem', color:'var(--text-2)'}}>−</div>
                             <div style={{textAlign:'center'}}>
                               <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.1em', textTransform:'uppercase'}}>{tt('POWER COST')}</div>
                               <div style={{fontFamily:'var(--fd)', fontSize:'0.95rem', fontWeight:700, color:'var(--text-1)', marginTop:3}}>
-                                {fmtFiat(costToP50, currency)}
+                                {fmtFiat(costToP50, money)}
                               </div>
                             </div>
                           </div>
@@ -14853,7 +14867,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                               textShadow: netP50 >= 0 ? '0 0 10px rgba(57,255,106,0.4)' : '0 0 10px rgba(255,71,87,0.4)',
                               lineHeight:1.1,
                             }}>
-                              {netP50 >= 0 ? '+' : ''}{fmtFiat(netP50, currency)}
+                              {netP50 >= 0 ? '+' : ''}{fmtFiat(netP50, money)}
                             </div>
                           </div>
                         </div>
@@ -14868,7 +14882,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                           {fillWords(rateNum < breakEvenRate
                             ? tt("Your break-even rate is {rate}. You're under it, so every strike pays for itself with profit left over.")
                             : tt("Your break-even rate is {rate}. You're above it: at this price, even a strike at the 50% horizon won't cover your power bill. Consider cheaper power, lower-wattage miners, or treating mining as a long-shot lottery."),
-                          { rate: `${fmtFiat(breakEvenRate, currency)}/kWh` }, rateNum < breakEvenRate ? 'var(--green)' : 'var(--red)')}
+                          { rate: `${fmtFiat(breakEvenRate, money)}/kWh` }, rateNum < breakEvenRate ? 'var(--green)' : 'var(--red)')}
                         </div>
                       )}
                     </>
@@ -16346,7 +16360,7 @@ function loadOrder() {
   try { return orderFrom(JSON.parse(localStorage.getItem(LS_CARD_ORDER) || 'null')); } catch { return DEFAULT_ORDER; }
 }
 function saveOrder(order) { try { localStorage.setItem(LS_CARD_ORDER, JSON.stringify(order)); } catch {} }
-function loadCurrency() { try { return localStorage.getItem(LS_CURRENCY) || 'USD'; } catch { return 'USD'; } }
+function loadCurrency() { try { return startCurrency(localStorage, LS_CURRENCY); } catch { return homeCurrency(); } }   // 3.9.47: money.js
 function saveCurrency(c) { try { localStorage.setItem(LS_CURRENCY, c); } catch {} }
 
 // ── App root ──────────────────────────────────────────────────────────────────
@@ -16748,6 +16762,14 @@ export default function App() {
     langTold.current = lang;
     saveConfig({ lang }).then(() => { try { localStorage.setItem(LS_LANG_TOLD, lang); } catch {} }).catch(() => {});
   }, [poolState?._loaded, authBlocked, poolLang, lang, saveConfig]);
+
+  // 3.9.47: a price in this dashboard's currency, if the pool doesn't read one yet (money.js, api/src/prices.js)
+  const currencyTold = useRef(null), poolMoney = poolState?.currencies;
+  useEffect(() => {
+    if (!poolState?._loaded || authBlocked || currencyTold.current === currency || !tellCurrency({ currency, have: poolMoney })) return;
+    currencyTold.current = currency;
+    saveConfig({ currency }).catch(() => {});
+  }, [poolState?._loaded, authBlocked, poolMoney, currency, saveConfig]);
 
   // 3.9.7: Holidays changes its look on the 1st of the month. A dashboard left
   // open across the change reloads into the new look, the same way picking a
@@ -17466,9 +17488,9 @@ export default function App() {
     // mining: DesktopPages then gives its place back to Strike Velocity.
     rental: !rentalCard ? null : (() => {
       const Card = rentalPreview ? (IS_CASH ? VaultPreview : MinePreview) : IS_CASH ? VaultCard : MineCard;
-      const prices = poolState?.prices || {};
+      const [fiatPrice, money] = priceIn(poolState?.prices, currency);
       return <Card key={rentalPreview ? 'preview' : 'card'} {...(rentalPreview ? { t0: rentalPreview, onEnd: endRentalPreview } : { rentals })}
-        network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={prices[currency] || prices.USD} currency={prices[currency] ? currency : 'USD'}
+        network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={fiatPrice} currency={money}
         aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}
         {...(IS_CASH ? null : { xmas: holidayDecor?.decor === 'christmas' ? decorLevel : false })}/>;
     })(),

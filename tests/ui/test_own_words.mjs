@@ -167,7 +167,7 @@ test('no text of the page bypasses the translator', () => {
 const NOT_WORDS = [
   /[{};#]|=>|rgba?\(|\dpx|\bpx\b|var\(--|\bserif\b|precision |void main|prefers-reduced-motion|^\d00 \d+px/, /^ls-|^ss-|^[a-z-]+ [a-z-]+$/,      // code: styles, shaders, class names
   /^(?:Abril Fatface|Old Standard TT|Josefin Sans|Chakra Petch)$|^'.*',(?:serif$|ui-monospace)/,                                                                                        // fonts
-  /^(?:Bitcoin(?: Cash)?(?: Node| Core)?|LoneStrike Cash|The Hunt)$/, /^(?:Bitaxe|Lucky Miner|Avalon|FutureBit|Braiins|Antminer)/,                                     // names
+  /^(?:Bitcoin(?: Cash)?(?: Node| Core)?|LoneStrike Cash|The Hunt|mempool\.space, Coinbase)$/, /^(?:Bitaxe|Lucky Miner|Avalon|FutureBit|Braiins|Antminer)/,                                     // names
   /HASH(?:ES)? PER SECOND$/,                                                                      // the unit on Greenback's note, for readers of English; the others get TH/s
   /^(?:SHARES THIS DEEP|GOLD STRIKE!|VAULT OPEN|NEW COMBINATION)$/,                                  // defaults the rental cards put their own words over
   /^(?:The Times|Chancellor on brink|second bailout|Electronic Cash System|Satoshi Nakamoto)/,       // the genesis block's headline and the white paper's title, as they were printed
@@ -177,6 +177,7 @@ const NOT_WORDS = [
 test('every other sentence in the code has its translations, too', () => {
   const left = [], built = [];
   for (const [rel, ast] of trees) {
+    if (rel === 'moneyZones.js') continue;             // a table of time zones and countries
     const skip = (p) => {                              // in a log line, a comparison, a look-up of an element, or a description nobody shows
       for (let q = p.parentPath; q; q = q.parentPath) {
         if (q.isImportDeclaration() || q.isJSXAttribute() || (q.isObjectProperty() && q.node.key.name === 'description')) return true;

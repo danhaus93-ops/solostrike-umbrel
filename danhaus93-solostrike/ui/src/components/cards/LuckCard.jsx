@@ -8,6 +8,8 @@ import { smallPct } from './stats.js';
 
 const N = 7;
 const tone = (p) => (p < 100 ? 'var(--green)' : p <= 200 ? 'var(--amber)' : 'var(--red)');
+// how many blocks this much work finds on average: "<0.01" long before the first one, never 1.5e-10 (3.9.47)
+export const hope = (n) => (n >= 0.01 ? n.toFixed(2) : n > 0 ? '<0.01' : '0');
 const chance = (p) => (p > 0.1 ? `${(p * 100).toFixed(0)}%` : fmtOddsInverse(p));
 
 export default function LuckCard({ luck, odds, effort, sharesThisRound = 0, netDiff = 0, tt = (x) => x }) {
@@ -21,7 +23,7 @@ export default function LuckCard({ luck, odds, effort, sharesThisRound = 0, netD
   return (
     <Card id="luck" title={tt('Hot Streak')}>
       <AnyGauge v={pct / 100} marks={[[0, '0'], [0.25, '25'], [0.5, '50'], [0.75, '75'], [1, '100']]} warm={[0.85, 1]} big={big} small={tt('{p} to next').replace('{p}', '').trim()} label={tt('{p} to next').replace('{p}', big)} size={done.length ? 'min(37cqh, 66cqw, 216px)' : 'min(41cqh, 74cqw, 250px)'}/>
-      <Stats className="lc-mid" of={[[tt('Expected'), (L.blocksExpected || 0) >= 0.01 || !L.blocksExpected ? (L.blocksExpected || 0).toFixed(2) : L.blocksExpected.toPrecision(2)], [tt('Found'), L.blocksFound || 0, '', 'c'],
+      <Stats className="lc-mid" of={[[tt('Expected'), hope(L.blocksExpected)], [tt('Found'), L.blocksFound || 0, '', 'c'],
         [tt('Streak'), lp != null ? `${lp.toFixed(0)}%` : '—', '', lp == null ? null : lp >= 100 ? 'g' : lp >= 50 ? 'a' : 'r']]}/>
       <Part title={tt('Work each block took')} right={tt('under 100% is lucky')} grow fill>
         <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', direction: 'ltr' }}>

@@ -23,7 +23,7 @@ export function pctOfBlock(best, diff) {
   if (!(best > 0) || !(diff > 0)) return null;
   const p = (best / diff) * 100;
   if (p < 0.0001) return '<0.0001%';
-  return (p >= 1 ? p.toFixed(1) : p >= 0.01 ? p.toFixed(3) : p.toPrecision(2)) + '%';
+  return (p >= 1 ? p.toFixed(1) : p >= 0.01 ? p.toFixed(3) : p.toFixed(1 - Math.floor(Math.log10(p)))) + '%';
 }
 
 // the stats, in the order they read; wide ones take a whole row on a phone

@@ -1,7 +1,8 @@
 // metrics.js — Customizable Top Strip metric registry
 // Each metric defines how to read it from state + how to render it
 import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtPct, fmtBtc, fmtFiat, fmtUptime, timeAgo, fmtAgoShort, fmtDurationMs } from './utils.js';
-import { IS_CASH } from './coin.js';
+import { IS_CASH, TICKER } from './coin.js';
+import { priceIn } from './money.js';
 import { word, localeOf } from './words.js';
 
 // Helpers used by some metrics
@@ -172,20 +173,20 @@ const ALL_METRICS = [
   { id: 'next_block_prize', label: 'Next Block Prize', category: 'Network', color: 'var(--amber)',
     render: (s, aliases, currency) => {
       const br = s.blockReward;
-      const price = s.prices?.[currency || 'USD'];
+      const [price, money] = priceIn(s.prices, currency);
       if (!br) return { prefix: '🏆 PRIZE', value: '—' };
-      const fiat = price ? ` · ${fmtFiat(br.totalBtc * price, currency || 'USD')}` : '';
+      const fiat = price ? ` · ${fmtFiat(br.totalBtc * price, money)}` : '';
       return { prefix: '🏆 PRIZE', value: `${fmtBtc(br.totalBtc, 3)}${fiat}` };
     } },
   { id: 'btc_price', label: 'BTC Price', category: 'Network', color: 'var(--cyan)',
     render: (s, aliases, currency) => {
-      const price = s.prices?.[currency || 'USD'];
+      const [price, money] = priceIn(s.prices, currency);
       if (s.privateMode) {
         // v3.1.0: UTXOracle -- locally derived prev-UTC-day price, safe to show
-        if (s.prices?._oracle && price) return { prefix: 'BTC \u26d3', value: fmtFiat(price, currency || 'USD'), valClass: 'cyan' };
-        return { prefix: 'BTC', value: `\ud83d\udd12 ${word('hidden')}`, valClass: 'cyan' };
+        if (s.prices?._oracle && price) return { prefix: `${TICKER} \u26d3`, value: fmtFiat(price, money), valClass: 'cyan' };
+        return { prefix: TICKER, value: `\ud83d\udd12 ${word('hidden')}`, valClass: 'cyan' };
       }
-      return { prefix: 'BTC', value: price ? fmtFiat(price, currency || 'USD') : '—', valClass: 'cyan' };
+      return { prefix: TICKER, value: price ? fmtFiat(price, money) : '—', valClass: 'cyan' };
     } },
   { id: 'mempool_txs', label: 'Mempool TXs', category: 'Network', color: 'var(--text-1)',
     render: (s) => ({ prefix: 'MEMPOOL', value: word('{n} TX', { n: fmtNum(s.nodeInfo?.mempoolCount || 0) }) }) },
@@ -278,9 +279,9 @@ const ALL_METRICS = [
 ];
 
 // ── LoneStrike Cash ──
-// BCH has no fee market, no 2016-block retarget and no price feed here, so
-// those four stay out of Cash's ticker; these three tell its network story.
-export const BTC_ONLY_METRICS = new Set(['btc_price', 'priority_fee', 'congestion', 'retarget_pct']);
+// BCH has no fee market and no 2016-block retarget, so those three stay out
+// of Cash's ticker; these three tell its network story.
+export const BTC_ONLY_METRICS = new Set(['priority_fee', 'congestion', 'retarget_pct']);
 const fmtBytes = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(b >= 1e7 ? 0 : 1)} MB` : `${Math.max(0, Math.round(b / 1e3))} KB`);
 export const CASH_METRICS = [
   // ASERT moves difficulty every block: how far it went over the last 144
