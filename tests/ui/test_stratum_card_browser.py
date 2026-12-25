@@ -520,6 +520,40 @@ def main():
         print('Pulse OS badges')
         run(platform_badges)
 
+        def theme_badges():
+            # 3.9.46: beside the OS, the theme each pool's dashboard wears: none for a version before,
+            # and none for a theme this version doesn't know. Settings → Pulse counts them.
+            def peer(pk, hashrate, theme, own=False):
+                return {'pubkey': pk * 64, 'hashrate': hashrate, 'workers': 2, 'blocks': 0, 'version': '3.9.46' if theme else '3.9.45', 'loc': None, 'rf': None,
+                        'os': 'umbrel', 'theme': theme, 'lastSeenAgoSec': 30, 'filtered': False, 'isOwn': own, 'firstSeen': 1765000000, 'lastStrike': None}
+            ns = {'enabled': True, 'pools': 5, 'hashrate': 21e12, 'workers': 10, 'blocks': 0, 'versions': {'3.9.46': 4, '3.9.45': 1}, 'platforms': {'umbrel': 5, 'startos': 0, 'unknown': 0},
+                  'themes': {'steampunk': 2, 'holidays': 1, 'a-theme-of-tomorrow': 1, 'unknown': 1}, 'ownTheme': 'steampunk',
+                  'peers': [peer('a', 9e12, 'holidays'), peer('b', 5e12, 'steampunk', own=True), peer('c', 3e12, None), peer('d', 2e12, 'steampunk'), peer('e', 2e12, 'a-theme-of-tomorrow')],
+                  'relayStatus': {f'wss://relay{i}.example': 'connected' for i in range(8)},
+                  'health': {'status': 'live', 'relaysConfigured': 8, 'relaysConnected': 8, 'clockSkewSec': 0, 'tor': None}}
+            API['/api/state'] = {'status': 'running', 'networkStats': ns}
+            API['/api/network-stats'] = ns
+            try:
+                page.goto(f'http://{HOST}:{port}/')
+                page.locator('[title="Tap to see Strikers"]').first.click()
+                page.locator('.ls-theme-badge').first.wait_for()
+                rows = page.evaluate("[...document.querySelectorAll('.ls-theme-badge')].map(b => [b.textContent.trim(), /YOU/.test(b.parentElement.textContent)])")
+                check('Strikers: each pool with its theme beside the OS; none for an older version or a theme from the future',
+                      sorted(r[0] for r in rows) == ['Holidays', 'Steampunk', 'Steampunk'] and [r[0] for r in rows if r[1]] == ['Steampunk'], rows)
+                page.goto(f'http://{HOST}:{port}/')
+                page.locator('.ls-pulse-badge').first.wait_for()
+                page.locator('button', has_text='⚙').first.click()
+                page.locator('button', has_text=re.compile(r'^\s*pulse\s*$', re.I)).first.click()
+                page.locator('.ls-theme-split').wait_for()
+                split = re.sub(r'\s+', ' ', page.locator('.ls-theme-split').inner_text()).lower()
+                check('Settings → Pulse: how many wear which theme', all(x in split for x in ('steampunk ×2', 'holidays ×1', 'other themes ×1', 'older versions ×1')), split)
+                check('  and what is shared names the theme', 'theme' in page.locator('.ls-pulse-shares').inner_text().lower())
+            finally:
+                API['/api/state'] = {'status': 'running'}
+                API.pop('/api/network-stats', None)
+        print('Pulse theme badges')
+        run(theme_badges)
+
         def themes():
             # 3.9.7: Emerald is back next to Sapphire (3.9.6). A saved theme
             # opens as it was saved, and Settings → Themes lists both, with

@@ -13778,7 +13778,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             })()}
             {/* 3.9.46: and the theme it wears, in that theme's two colors; versions before 3.9.46 don't say */}
             {(() => {
-              const th = themeBadge(p, loadTheme());
+              const th = themeBadge(p, ns.ownTheme || loadTheme());      // yours: what the others see, not what this browser wears
               return th && (
                 <span className="ls-theme-badge" data-theme-id={th.id} title={tt('Theme')} style={{
                   display:'inline-flex', alignItems:'center', gap:4,
