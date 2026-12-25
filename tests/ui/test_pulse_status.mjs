@@ -25,7 +25,7 @@ test('an API from before 3.9.1 (no health) still says LIVE', () => {
 test('each state has its own badge and a note that says what to do', () => {
   const cases = [
     [H({ status: 'connecting', relaysConnected: 0 }), 'CONNECTING', /Connecting to the Pulse relays…/],
-    [H({ status: 'no-relays', relaysConnected: 0 }), 'NO RELAYS', /Can't reach any Pulse relay \(0 of 8\)/],
+    [H({ status: 'no-relays', relaysConnected: 0 }), 'NO RELAYS', /Can’t reach any Pulse relay \(0 of 8\)/],
     [H({ status: 'clock', clockSkewSec: 1200 }), 'CLOCK OFF', /clock is 20 min fast/],
     [H({ status: 'clock', clockSkewSec: -480 }), 'CLOCK OFF', /clock is 8 min slow/],
     [H({ status: 'blocked', reason: 'privacy', relaysConnected: 0 }), 'OFF', /Pulse network is off in Settings → Privacy/],
@@ -47,7 +47,7 @@ test('connecting through Tor says so', () => {
 test('Tor that got nowhere: LIVE (direct), with a note saying Tor is not getting through', () => {
   const s = pulseStatus(ns(H({ tor: { state: 'fallback', error: 'no relay connected through Tor' } })));
   assert.equal(s.badge, 'LIVE');
-  assert.match(s.note, /Tor isn't getting through, so Pulse is connected directly \(5 of 8 relays\)/);
+  assert.match(s.note, /Tor isn’t getting through, so Pulse is connected directly \(5 of 8 relays\)/);
 });
 
 test('the Tor line: "Routing all relays through Tor" only with a relay connected through it', () => {

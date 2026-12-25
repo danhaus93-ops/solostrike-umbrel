@@ -1,4 +1,5 @@
 import { IS_CASH, TICKER } from './coin.js';
+import { setWords, word } from './words.js';
 export function fmtHr(hps) {
   if(!hps)return'0 H/s';
   const u=['H/s','KH/s','MH/s','GH/s','TH/s','PH/s','EH/s'];
@@ -22,11 +23,9 @@ export function fmtUptime(ts){
   const s=Math.floor((Date.now()-ts)/1000),d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);
   return d>0?`${d}d ${h}h ${m}m`:h>0?`${h}h ${m}m`:`${m}m`;
 }
-// The words in a time, in the reader's language (3.9.35): the dashboard hands them
-// over with the language. English until it has
-let say=(s)=>s;
-export const setTimeWords=(tt)=>{ say=typeof tt==='function'?tt:(s)=>s; };
-const put=(text,n)=>say(text).replace('{n}',n);
+// The words in a time, in the reader's language (3.9.35; words.js since 3.9.46)
+export const setTimeWords=setWords;
+const put=(text,n)=>word(text,{n});
 export const oneIn=(n)=>put('1 in {n}',n);
 export function fmtOdds(days){
   if(!days)return'—';

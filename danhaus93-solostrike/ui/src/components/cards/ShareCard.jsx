@@ -1,6 +1,7 @@
 // Share Stats (3.9.37): the pool's shares, how many a minute, and what was refused, each
 // reason in plain words. Reject Reasons and Shares / Second had a card of their own until
 // then, three quarters of it empty.
+import { when } from '../../words.js';
 import React, { useMemo } from 'react';
 import { fmtDiff, fmtNum } from './num.js';
 import { Card, Csv, Part, Stats } from './kit.jsx';
@@ -23,7 +24,7 @@ export default function ShareCard({ shares, pool, hashrate = 0, bestshare = 0, b
   const hist = s.spsHistory, last = hist && hist.length ? Math.floor(hist[hist.length - 1].ts / 60e3) : 0;
   const bars = useMemo(() => shareBars(hist, 72), [last, hist && hist.length]), top = Math.max(...bars.map((b) => b || 0), 1e-9);
   const good = R.pct == null ? null : R.pct < 1 ? 'g' : R.pct < 3 ? 'a' : 'r';
-  const day = since > 0 ? new Date(since).toLocaleDateString(lang) : '';
+  const day = since > 0 ? when(since, { dateStyle: 'short' }, lang) : '';
   return (
     <Card id="shares" title={tt('Share Stats')} onClick={onOpen}
       right={<Csv of="workers" style={{ flex: 'none', fontSize: '.6rem', letterSpacing: '.1em', padding: '4px 0 4px 8px', margin: '-4px 0' }}>{tt('⬇ CSV')}</Csv>}>

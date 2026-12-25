@@ -1,5 +1,6 @@
 // Top Miners (3.9.37): the three best shares on a podium, each miner standing on its step
 // as it looks, and the rest of the crew below.
+import { when } from '../../words.js';
 import React from 'react';
 import { fmtDiff, fmtHr } from './num.js';
 import MinerArt from '../MinerArt.jsx';
@@ -66,7 +67,7 @@ export default function TopMiners({ workers, poolBest = 0, lifetime = 0, since =
   if (!all.length) return <Card id="best" title={tt('Top Miners')}><div className="lc-empty">{tt('No shares submitted yet')}<span style={{ color: 'var(--amber)', fontSize: '.65rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>{tt('Keep mining')} <img src="/pickaxe-icon.png" alt="" draggable={false} style={{ width: '.85rem', height: '.85rem', objectFit: 'contain' }}/></span></div></Card>;
   return (
     <Card id="best" title={tt('Top Miners')} right={reset}>
-      <div className="lc-mid lc-lab t2">{since > 0 ? tt('best shares since {d}').replace('{d}', new Date(since).toLocaleDateString(lang, { month: 'long', day: 'numeric' })) : tt('best shares')}</div>
+      <div className="lc-mid lc-lab t2">{since > 0 ? tt('best shares since {d}').replace('{d}', when(since, { month: 'long', day: 'numeric' }, lang)) : tt('best shares')}</div>
       <div className="lc-grow" style={{ minHeight: 150, flexGrow: 3 }}>{isSteam() ? <PaintedSteps top={all.slice(0, 3)} nameOf={nameOf} onReset={onReset} onWorkerClick={onWorkerClick} tt={tt}/> : <Steps top={all.slice(0, 3)} nameOf={nameOf} onReset={onReset} onWorkerClick={onWorkerClick} tt={tt}/>}</div>
       {rest.length > 0 && (
         <List style={{ flex: '0 1 auto', maxHeight: '34cqh', minHeight: 34 }}>

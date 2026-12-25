@@ -3,6 +3,8 @@
 // LIVE whenever the pool had joined, even with every relay out of reach, so a
 // pool whose Tor got nowhere showed LIVE and 0 pools with nothing to say why.
 
+import { word } from './words.js';
+
 const GREEN = 'var(--green)';
 const AMBER = 'var(--amber)';
 const RED = 'var(--red)';
@@ -17,28 +19,28 @@ export function pulseStatus(ns) {
   if (!h || typeof h.status !== 'string') {
     return { status: 'live', badge: 'LIVE', color: GREEN, note: null, noteColor: null };   // an API before 3.9.1
   }
-  const relays = `${h.relaysConnected || 0} of ${h.relaysConfigured || 8}`;
+  const relays = { n: h.relaysConnected || 0, m: h.relaysConfigured || 8 };
   const tor = h.tor || null;
   switch (h.status) {
     case 'live':
       return { status: 'live', badge: 'LIVE', color: GREEN, noteColor: AMBER,
         note: tor && tor.state === 'fallback'
-          ? `Tor isn't getting through, so Pulse is connected directly (${relays} relays). It tries Tor again every 5 minutes.`
+          ? word('Tor isn’t getting through, so Pulse is connected directly ({n} of {m} relays). It tries Tor again every 5 minutes.', relays)
           : null };
     case 'connecting':
       return { status: 'connecting', badge: 'CONNECTING', color: AMBER, noteColor: 'var(--text-2)',
-        note: tor && tor.state === 'ready' ? 'Connecting to the Pulse relays through Tor…' : 'Connecting to the Pulse relays…' };
+        note: tor && tor.state === 'ready' ? word('Connecting to the Pulse relays through Tor…') : word('Connecting to the Pulse relays…') };
     case 'no-relays':
       return { status: 'no-relays', badge: 'NO RELAYS', color: RED, noteColor: RED,
-        note: `Can't reach any Pulse relay (${relays}). Check that your Umbrel is online, and for a firewall or DNS blocker that stops it reaching Nostr relays.` };
+        note: word('Can’t reach any Pulse relay ({n} of {m}). Check that your node is online, and for a firewall or DNS blocker that keeps it from Nostr relays.', relays) };
     case 'clock':
       return { status: 'clock', badge: 'CLOCK OFF', color: RED, noteColor: RED,
-        note: `Your Umbrel's clock is ${minutes(h.clockSkewSec)} min ${h.clockSkewSec > 0 ? 'fast' : 'slow'}, so Pulse throws away other pools' broadcasts. Set your Umbrel's time right and Pulse fills in.` };
+        note: word(h.clockSkewSec > 0 ? 'Your node’s clock is {n} min fast, so Pulse throws away what other pools send. Set its time right and Pulse fills in.' : 'Your node’s clock is {n} min slow, so Pulse throws away what other pools send. Set its time right and Pulse fills in.', { n: minutes(h.clockSkewSec) }) };
     case 'blocked':
       return { status: 'blocked', badge: 'OFF', color: GREY, noteColor: 'var(--text-2)',
         note: h.reason === 'lockdown'
-          ? 'Complete Privacy is on: nothing leaves your node, Pulse included.'
-          : 'Pulse network is off in Settings → Privacy.' };
+          ? word('Complete Privacy is on: nothing leaves your node, Pulse included.')
+          : word('Pulse network is off in Settings → Privacy.') };
     default:
       return { status: 'live', badge: 'LIVE', color: GREEN, note: null, noteColor: null };
   }

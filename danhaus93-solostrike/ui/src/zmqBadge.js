@@ -6,20 +6,21 @@
 //   missed   the node has a newer block that ZMQ never reported
 //   error    the ZMQ connection failed and is retrying
 //   off      ZMQ isn't set up
+import { word } from './words.js';
+
 export function zmqBadge(z, now = Date.now()) {
   const status = z.status || (z.error ? 'error' : !z.enabled ? 'off' : z.lastBlockHeardAt ? 'live' : 'waiting');
   const at = z.endpoint ? `\n${z.endpoint}` : '';
-  const ago = z.lastBlockHeardAt ? `, ${Math.max(0, Math.floor((now - z.lastBlockHeardAt) / 60000))}m ago` : '';
   switch (status) {
     case 'live':
-      return { color: 'var(--green)', text: 'ZMQ', title: `ZMQ live: Bitcoin Core reported its latest block over ZMQ${ago}.${at}` };
+      return { color: 'var(--green)', text: 'ZMQ', title: (z.lastBlockHeardAt ? word('ZMQ works: Bitcoin Core reported its latest block over it, {t} ago.', { t: `${Math.max(0, Math.floor((now - z.lastBlockHeardAt) / 60000))}m` }) : word('ZMQ works: Bitcoin Core reported its latest block over it.')) + at };
     case 'waiting':
-      return { color: 'var(--amber)', text: 'ZMQ WAITING', title: `ZMQ connected. Waiting for the first new block since the app started; normal after a restart or update.${at}` };
+      return { color: 'var(--amber)', text: word('ZMQ WAITING'), title: word('ZMQ is connected and waits for the first new block since the app started. That is normal after a restart or an update.') + at };
     case 'missed':
-      return { color: 'var(--red)', text: 'ZMQ MISSED', title: `Bitcoin Core has block ${z.missedHeight ?? ''} but ZMQ never reported it. The pool still learns of blocks by polling. Check that the node publishes hashblock${z.endpoint ? ' on ' + z.endpoint : ''}.` };
+      return { color: 'var(--red)', text: word('ZMQ MISSED'), title: word('Bitcoin Core has block {n}, but ZMQ never reported it. The pool still finds new blocks by asking. Check that your node sends hashblock over ZMQ.', { n: z.missedHeight ?? '' }) + at };
     case 'error':
-      return { color: 'var(--red)', text: 'ZMQ ERROR', title: `Can't use Bitcoin Core's ZMQ${z.error ? ': ' + z.error : ''}. Retrying every 10 s; the pool polls for blocks meanwhile.${at}` };
+      return { color: 'var(--red)', text: word('ZMQ ERROR'), title: word('Bitcoin Core’s ZMQ does not work. LoneStrike tries again every 10 s and asks for new blocks meanwhile.') + (z.error ? ` (${z.error})` : '') + at };
     default:
-      return { color: 'var(--text-3)', text: 'ZMQ OFF', title: 'ZMQ isn\'t set up, so the pool learns of new blocks by polling Bitcoin Core (a little slower).' };
+      return { color: 'var(--text-3)', text: word('ZMQ OFF'), title: word('ZMQ isn’t set up, so the pool asks Bitcoin Core for new blocks every moment (a little slower).') };
   }
 }

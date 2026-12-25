@@ -168,7 +168,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
 
   const s = mineStats({ rental: showing ? { ...rental, vault: showing.vault, blocks: counted ? rental.blocks : showing.blocks } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });
   const layers = paying ? LAYER_COUNT : s.layers;
-  const worker = (aliases && aliases[rental.name]) || workerOf(rental.name);
+  const worker = (aliases && aliases[rental.name]) || (rental.kind === 'preview' ? tt('Preview') : workerOf(rental.name));
   const cell = (label, value, order, { unit, cls, title, first } = {}) => (
     <div className={'mc-cell' + (first ? ' mc-first' : '')} style={{ '--o': order }} title={title}>
       <div className="mc-lab">{tt(label)}</div>

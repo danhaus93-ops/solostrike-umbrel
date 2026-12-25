@@ -8,6 +8,8 @@
 // answering. These helpers decide what the red alert at the top and the Solo
 // Strikes list show.
 
+import { word } from './words.js';
+
 // A block's time: `timestamp` from the API (`ts` since 3.9.0 too).
 export const blockTime = (b) => (b && (b.ts || b.timestamp)) || 0;
 
@@ -19,15 +21,15 @@ export function blockAlertFor(state, now = Date.now()) {
     const secs = Math.max(0, Math.round((now - (Number(live.since) || now)) / 1000));
     return {
       tone: 'retrying', id: null,
-      title: 'Submitting a block: your node isn’t answering',
-      message: `ckpool found a block and has been trying to submit it for ${secs} s. It keeps trying for 5 minutes: check that your Bitcoin node is running.`,
+      title: word('Submitting a block: your node isn’t answering'),
+      message: word('ckpool found a block and has been trying to submit it for {n} s. It keeps trying for 5 minutes: check that your Bitcoin node is running.', { n: secs }),
       finder: null, ts: Number(live.since) || 0, more: 0,
     };
   }
   const open = (Array.isArray(state && state.blockIssues) ? state.blockIssues : []).filter(i => i && !i.ack);
   if (!open.length) return null;
   const i = open[0];
-  return { tone: 'lost', id: i.id || null, title: i.title || 'Block lost', message: i.message || '',
+  return { tone: 'lost', id: i.id || null, title: i.title || word('Block lost'), message: i.message || '',
            finder: i.finder || null, ts: Number(i.ts) || 0, more: open.length - 1 };
 }
 

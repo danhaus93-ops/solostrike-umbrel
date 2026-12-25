@@ -47,9 +47,8 @@ test('every text of the pages has its 18 translations, with the same fields to f
 
 test('nothing the app shows is left in English for everybody', () => {
   // names, units, protocols and examples: the same in every language
-  const same = new Set(['API', 'ASIC °C', 'VR °C', 'DIFF', 'J/TH', 'LoneStrike', 'Pulse', 'SOLO', 'STRIKES', 'Strikes', 'Strikers', 'striker', 'SV2', 'Strike Gold', 'TLS', 'TLS :4333', 'The Reckoning',
-    'WebGL', 'Webhooks', 'ZMQ', 'bc1q...', 'ckpool', 'https://…', 'nostr', '⬇ CSV', 'Relay Fee', 'Solostrike Pulse',
-    'The Hunt', 'Hashrate', 'STRIKERS', 'THE RECKONING']);      // Gavin's list, below, and a name
+  const same = new Set(['API', 'ASIC °C', 'VR °C', 'J/TH', 'LoneStrike', 'Pulse', 'STRIKES', 'Strikes', 'Strikers', 'striker', 'SV2', 'TLS', 'TLS :4333',
+    'WebGL', 'Webhooks', 'ZMQ', 'bc1q...', 'ckpool', 'https://…', 'nostr', '⬇ CSV', 'The Hunt', 'Hashrate', 'STRIKERS']);      // Gavin's list, below, and units
   const T = others.map((l) => makeTT(l)), left = new Set();
   for (const f of FILES) for (const m of bare(read(f)).matchAll(/\b_?tt\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")\s*[),]/g)) {
     const t = (m[1] ?? m[2]).replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
@@ -112,8 +111,14 @@ test("the words that stay English in every language, by Gavin's list", async () 
     if (typeof v !== 'string') continue;
     for (const [word, re] of Object.entries(list)) if (re.test(en)) { n++; if (!has(word, v)) bad.push(`${name} ${l}: "${en.slice(0, 50)}" says ${word}: ${v.slice(0, 50)}`); }
   }
-  // The Reckoning is called by its name on the way there, too: its own pop-up always was
-  for (const l of others) for (const en of ['Tap for the Reckoning', 'THE RECKONING', 'The Reckoning is a forecast, not a promise.']) assert.match(makeTT(l)(en), /the reckoning/i, `${l}: ${en}`);
+  // and nothing else does: Strike Gold and The Reckoning have a name of their own in each language, used wherever they are named
+  for (const l of others) {
+    const tt = makeTT(l), low = (t) => tt(t).toLocaleLowerCase(l);
+    assert.notEqual(tt('Strike Gold'), 'Strike Gold', l); assert.notEqual(tt('The Reckoning'), 'The Reckoning', l);
+    assert.equal(low('THE RECKONING'), low('The Reckoning'), l);
+    assert.ok(tt('Use the same ports as your own miners and name the worker braiins, nicehash or rental. The pool gives it a difficulty made for big hashrate, and the Strike Gold card opens while it mines.').includes(tt('Strike Gold')), `${l}: Strike Gold by its name`);
+    for (const en of ['Best share', 'Workers', 'Difficulty', 'Share Stats', 'Best Diff']) assert.notEqual(tt(en), en, `${l}: ${en}`);
+  }
   assert.ok(n > 3000, `${n} places`);
   assert.deepEqual(bad, []);
   // and the Language tab says so, with examples that are English indeed

@@ -8,6 +8,8 @@
 // 12pt, parked off-screen at the current scroll position. execCommand reports
 // a failed copy by returning false, not by throwing, so callers get that
 // result instead of assuming success.
+import { word } from './words.js';
+
 export function lsCopyText(text) {
   const value = String(text ?? '');
   try {
@@ -38,7 +40,7 @@ export function lsCopyText(text) {
 // Copy, or when the browser refuses, show the text in a box to copy by hand.
 // Returns true only when the text really reached the clipboard, so a button
 // says COPIED only then.
-export function lsCopyOrShow(text, label = 'Copy this') {
+export function lsCopyOrShow(text, label = word('Copy this')) {
   if (lsCopyText(text)) return true;
   try { window.prompt(label, String(text ?? '')); } catch (e) { /* no dialogs here */ }
   return false;

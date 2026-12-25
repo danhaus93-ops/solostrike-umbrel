@@ -1,4 +1,5 @@
 import React from 'react';
+import { word } from '../words.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ErrorBoundary — catches rendering errors in children, shows fallback UI.
@@ -60,7 +61,7 @@ export default class ErrorBoundary extends React.Component {
 
     const fullscreen = !!this.props.fullscreen;
     const label = this.props.label || '';
-    const _t = this.props.tt || ((x) => x);
+    const _t = this.props.tt || word;
 
     const fallback = (
       <div style={{

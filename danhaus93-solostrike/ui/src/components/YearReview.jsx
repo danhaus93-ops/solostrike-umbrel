@@ -5,12 +5,13 @@
 // the best share and how close it came to a block, the blocks found and the
 // crew. Share makes a picture of it (1080×1350) to send or save: the phone's
 // share sheet where the browser offers one, otherwise a download.
+import { when } from '../words.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { yearStats } from '../year-review.js';
 
 function rangeText(r, lang) {
   if (!r.from) return '';
-  const f = (s) => new Date(s + 'T12:00:00Z').toLocaleDateString(lang || undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const f = (s) => when(s + 'T12:00:00Z', { month: 'short', day: 'numeric', timeZone: 'UTC' }, lang);
   return `${f(r.from)} – ${f(r.to)}`;
 }
 

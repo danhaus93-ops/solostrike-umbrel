@@ -1,13 +1,14 @@
 // "Hashrate, 7 days" (3.9.37): the pool's week hour by hour, when it dipped and which miner
 // was off then, and its averages. Until then two cards had this, each mostly empty: Hashrate
 // Windows (the averages, which Firepower shows too) and Hashrate Stability (a day's line).
+import { when } from '../../words.js';
 import React, { useMemo } from 'react';
 import { fmtHr, fmtDurationMs, ltr, parts } from './num.js';
 import { Card, Part, Stats, redTheme } from './kit.jsx';
 import { barScale, hashDips, heat, steadiness, usualHr, weekMap, windowsOf } from './stats.js';
 
 const WINDOWS = [['1M', 'hr1m'], ['5M', 'hr5m'], ['15M', 'hr15m'], ['1H', 'hr1h'], ['6H', 'hr6h'], ['1D', 'hr1d'], ['7D', 'hr7d']];
-const say = (d, lang, how) => { try { return d.toLocaleString(lang, how); } catch (_) { return d.toLocaleString('en', how); } };
+const say = (d, lang, how) => when(d, how, lang);
 
 export default function HashWeek({ hashrate, pool, outages, crew = 0, nameOf = (x) => x, lang = 'en', tt = (x) => x }) {
   const week = hashrate && hashrate.week, history = hashrate && hashrate.history, last = week && week.length ? Math.floor(week[week.length - 1].ts / 60e3) : 0;

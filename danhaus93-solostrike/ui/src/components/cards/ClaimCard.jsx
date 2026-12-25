@@ -5,12 +5,13 @@ import React from 'react';
 import { fmtNum, timeAgo } from './num.js';
 import { explorerBlockUrl } from '../../coin.js';
 import { blockFeedRows, linkableHash } from '../../blockIssues.js';
+import { said, when } from '../../words.js';
 import { Case, Ghost, Trophy } from './art.jsx';
 import { Card, Csv, List, Part, fiveTones } from './kit.jsx';
 
 export default function ClaimCard({ topFinders, soloSeen, blocks, issues, blockAlert, nameOf = (x) => x, lang = 'en', tt = (x) => x }) {
   const F = (topFinders || []).slice(0, 5), TONE = fiveTones(), all = F.reduce((a, f) => a + f.count, 0) || 1, solo = (soloSeen || []).slice(0, 3), rows = blockFeedRows(blocks, issues), found = rows.filter((r) => r.kind === 'found'), newest = found[0], n = (blocks || []).length;
-  const day = (t) => { try { return new Date(t).toLocaleDateString(lang, { month: 'short', day: 'numeric', year: 'numeric' }); } catch (_) { return ''; } };
+  const day = (t) => when(t, { month: 'short', day: 'numeric', year: 'numeric' }, lang);
   return (
     <Card id="jumpers" title={tt('Claim Jumpers')} right={F.length ? <span className="lc-hr" style={{ color: 'var(--text-2)' }}>{tt('the last {n} blocks').replace('{n}', all)}</span> : null}>
       {F.length > 0 && (
@@ -27,13 +28,13 @@ export default function ClaimCard({ topFinders, soloSeen, blocks, issues, blockA
         </Part>
       )}
       <Part grow title={tt('Solo Strikes — {n} total').replace('{n}', n)} right={n > 0 ? <Csv of="blocks" style={{ padding: '4px 0 4px 10px' }}>{tt('⬇ CSV')}</Csv> : null}>
-        <Case lit={!!newest} n={found.length} plate={newest ? [`#${fmtNum(newest.block.height)}${found.length > 3 ? ` +${found.length - 1}` : ''}`, [newest.block.finder ? nameOf(newest.block.finder) : '', newest.ts ? day(newest.ts) : ''].filter(Boolean).join(' · ')] : [tt('Reserved for your first block'), 'No. ________']}>
+        <Case lit={!!newest} n={found.length} plate={newest ? [`#${fmtNum(newest.block.height)}${found.length > 3 ? ` +${found.length - 1}` : ''}`, [newest.block.finder ? nameOf(newest.block.finder) : '', newest.ts ? day(newest.ts) : ''].filter(Boolean).join(' · ')] : [tt('Reserved for your first block'), tt('No. {n}').replace('{n}', '________')]}>
           {newest ? found.slice(0, 3).map((r, i) => <Trophy key={r.key} r={r} i={i} main={i === 0} hot={!!blockAlert && i === 0}/>) : <Ghost/>}
         </Case>
         {rows.length > 0 && (
           <List style={{ flex: '0 1 auto', maxHeight: '22cqh', marginTop: 'clamp(3px,1cqh,8px)' }}>
             {rows.map((r) => (r.kind === 'lost' ? (
-              <div key={r.key} className="lc-row lc-line ls-block-lost" style={{ padding: '4px 0' }}><span className="lc-r" style={{ fontSize: 13 }}>✕</span><div className="lc-w"><div className="lc-r lc-cut" style={{ fontSize: '.66rem', fontWeight: 600 }}>{r.issue.title}</div><div className="lc-note lc-cut">{r.issue.finder ? `${nameOf(r.issue.finder)} · ` : ''}{r.issue.reason || (r.issue.kind === 'unsubmitted' ? tt('node did not answer') : tt('lost'))}</div></div><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{r.ts ? timeAgo(r.ts) : ''}</span></div>
+              <div key={r.key} className="lc-row lc-line ls-block-lost" style={{ padding: '4px 0' }}><span className="lc-r" style={{ fontSize: 13 }}>✕</span><div className="lc-w"><div className="lc-r lc-cut" style={{ fontSize: '.66rem', fontWeight: 600 }}>{said(r.issue.title)}</div><div className="lc-note lc-cut">{r.issue.finder ? `${nameOf(r.issue.finder)} · ` : ''}{r.issue.reason || (r.issue.kind === 'unsubmitted' ? tt('node did not answer') : tt('lost'))}</div></div><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{r.ts ? timeAgo(r.ts) : ''}</span></div>
             ) : (
               <div key={r.key} className="lc-row lc-line ls-block-found" style={{ padding: '4px 0' }}><b className="lc-g lc-mono" style={{ fontSize: '.68rem' }}>#{fmtNum(r.block.height)}</b><span className="lc-w lc-note lc-cut">{r.block.finder ? nameOf(r.block.finder) : linkableHash(r.block.hash) ? '' : tt('hash unknown')}</span><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{r.ts ? timeAgo(r.ts) : ''}</span>{linkableHash(r.block.hash) && <a href={explorerBlockUrl(r.block.hash)} target="_blank" rel="noopener noreferrer" aria-label={`#${r.block.height}`} style={{ color: 'var(--text-2)', fontSize: 12, padding: '2px 4px' }}>↗</a>}</div>
             )))}

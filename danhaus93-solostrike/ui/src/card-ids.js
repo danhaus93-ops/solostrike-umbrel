@@ -1,7 +1,7 @@
 // The cards there are, the order they come in, and what a saved choice of them means
 // today. The ids are what a browser has saved (Settings, Display; and the order they were
 // dragged into), so one never changes its meaning: a card that goes hands its place on.
-import { IS_CASH, cashWords } from './coin.js';
+import { IS_CASH } from './coin.js';
 
 const ALL_CARDS_ALL = [
   { id:'hashrate',      label:'Firepower' },
@@ -25,10 +25,10 @@ const ALL_CARDS_ALL = [
   { id:'fleeteff',      label:'Fleet Efficiency' },
 ];
 // LoneStrike Cash: no Difficulty Retarget (BCH retargets every block; its
-// 24-hour move is in the ticker), and the shared names in Cash's words
+// 24-hour move is in the ticker). The names stay as they are written here: the
+// translator knows them so, and puts them in Cash's words itself (3.9.46)
 export const ALL_CARDS = ALL_CARDS_ALL
-  .filter((c) => !(IS_CASH && c.id === 'retarget'))
-  .map((c) => (IS_CASH ? { ...c, label: cashWords(c.label) } : c));
+  .filter((c) => !(IS_CASH && c.id === 'retarget'));
 export const ALL_CARD_IDS = ALL_CARDS.map((c) => c.id);
 export const MINIMAL_PRESET = ['hashrate', 'pulse', 'workers', 'jumpers'];
 export const DEFAULT_PRESET = ['hashrate', 'strikevel', 'pulse', 'workers', 'stratum', 'hunt', 'network', 'shares', 'best', 'closestcalls', 'jumpers', 'health'];

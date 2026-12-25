@@ -1,11 +1,12 @@
 // Difficulty Retarget (3.9.37, LoneStrike only: BCH adjusts at every block): how much the
 // next change will be, when it comes, and the last twelve, from the node's own headers.
+import { when as whenIs } from '../../words.js';
 import React from 'react';
 import { fmtDurationMs, fmtNum } from './num.js';
 import { AnyGauge, Card, Part } from './kit.jsx';
 import { epochChanges } from './stats.js';
 
-const say = (d, lang, how) => { try { return d.toLocaleString(lang, how); } catch (_) { return d.toLocaleString('en', how); } };
+const say = (d, lang, how) => whenIs(d, how, lang);
 const signed = (v, n = 2) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(n)}`;
 
 export default function RetargetCard({ retarget, lang = 'en', tt = (x) => x }) {

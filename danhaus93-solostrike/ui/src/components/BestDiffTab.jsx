@@ -15,6 +15,7 @@
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { when } from '../words.js';
 import React, { useMemo, useState } from 'react';
 
 // K/M/G/T/P suffix formatting — matches the Best Difficulty card's display.
@@ -35,7 +36,7 @@ function fmtAgo(tsSec, tt) {
   if (s < 86400) return ago(Math.floor(s / 3600) + 'h');
   if (s < 86400 * 30) return ago(Math.floor(s / 86400) + 'd');
   const d = new Date(tsSec * 1000);
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return when(d, { month: 'short', day: 'numeric' });
 }
 
 function fmtThs(hps) {

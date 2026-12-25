@@ -2,9 +2,9 @@
 // opens over the dashboard and closes only with GOT IT, not with a tap beside
 // it, so it is read rather than brushed away. The app's own colours: orange
 // on LoneStrike, green on LoneStrike Cash (--amber is each theme's accent).
-// The news is shown as written: each item is written for one app already, and
-// the dashboard's Cash wording (LoneStrike → LoneStrike Cash) would rename the
-// stores it names.
+// The news is shown as written, or in the reader's language (3.9.46, i18n-news.js):
+// each item is written for one app already, and the dashboard's Cash wording
+// (LoneStrike → LoneStrike Cash) would rename the stores it names.
 //
 // 3.9.40: one story, the newest; older ones the device hasn't read are titles
 // under it, to open or not (news.js, newsFor).
@@ -13,6 +13,8 @@
 // button that turns on Pulse broadcasting, as Settings → Pulse does. `pulse`
 // says where this pool stands: { on, canJoin, blocked }.
 import React, { useState } from 'react';
+import { storyWords } from '../i18n-news.js';
+import { langNow } from '../words.js';
 import { emo } from './steam/Icon.jsx';
 
 function JoinPulse({ pulse, onAction, label, tt }) {
@@ -61,8 +63,9 @@ function JoinPulse({ pulse, onAction, label, tt }) {
   );
 }
 
+const its = (t) => storyWords(langNow())(t);
 const Picture = ({ picture }) => (
-  <img src={picture.src} alt={picture.alt} draggable={false}
+  <img src={picture.src} alt={its(picture.alt)} draggable={false}
     style={{display:'block', width:'100%', aspectRatio:'2 / 1', objectFit:'cover', borderRadius:6, border:'1px solid var(--border)', margin:'0 0 0.85rem', background:'var(--bg-deep)'}}/>
 );
 
@@ -70,14 +73,14 @@ const Picture = ({ picture }) => (
 const Story = ({ n, pulse, onAction, tt }) => (
   <>
     {(n.lines || []).map((l, j) => (
-      <p key={j} style={{fontFamily:'var(--fm)', fontSize:'0.76rem', lineHeight:1.6, color:'var(--text-2)', margin:'0 0 0.6rem'}}>{l}</p>
+      <p key={j} style={{fontFamily:'var(--fm)', fontSize:'0.76rem', lineHeight:1.6, color:'var(--text-2)', margin:'0 0 0.6rem'}}>{its(l)}</p>
     ))}
     {n.action && n.action.kind === 'join-pulse' && (
       <JoinPulse pulse={pulse} onAction={onAction} label={n.action.label} tt={tt}/>
     )}
     {n.link && n.link.href && (
       <a href={n.link.href} target="_blank" rel="noopener noreferrer"
-        style={{fontFamily:'var(--fm)', fontSize:'0.74rem', color:'var(--amber)'}}>{n.link.label || n.link.href} ↗</a>
+        style={{fontFamily:'var(--fm)', fontSize:'0.74rem', color:'var(--amber)'}}>{its(n.link.label) || n.link.href} ↗</a>
     )}
   </>
 );
@@ -95,7 +98,7 @@ function Also({ more, pulse, onAction, tt }) {
             <button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : n.id)}
               style={{display:'flex', alignItems:'center', gap:'0.6rem', width:'100%', minHeight:44, padding:'0.35rem 0', background:'none', border:'none', cursor:'pointer',
                 textAlign:'start', fontFamily:'var(--fd)', fontSize:'0.82rem', fontWeight:600, lineHeight:1.3, color: on ? 'var(--amber)' : 'var(--text-1)'}}>
-              <span style={{flex:1, minWidth:0}}>{n.title}</span>
+              <span style={{flex:1, minWidth:0}}>{its(n.title)}</span>
               <span aria-hidden="true" style={{color:'var(--amber)', fontSize:'0.7rem', transform: on ? 'rotate(90deg)' : 'none'}}>▸</span>
             </button>
             {on && <div style={{padding:'0.1rem 0 0.4rem'}}>{n.picture && <Picture picture={n.picture}/>}<Story n={n} pulse={pulse} onAction={onAction} tt={tt}/></div>}
@@ -128,7 +131,7 @@ export default function NewsPopup({ items, more = [], onClose, tt = (x) => x, pu
             <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.22em', textTransform:'uppercase',
               color:'var(--amber)', marginBottom:'0.55rem'}}>{emo('📣')} {tt(n.tag || 'News')}</div>
             <h2 id={i === 0 ? 'ls-news-title' : undefined} style={{fontFamily:'var(--fd)', fontSize:'1.08rem', fontWeight:700,
-              letterSpacing:'0.03em', color:'var(--text-1)', margin:'0 0 0.65rem', lineHeight:1.3}}>{n.title}</h2>
+              letterSpacing:'0.03em', color:'var(--text-1)', margin:'0 0 0.65rem', lineHeight:1.3}}>{its(n.title)}</h2>
             <Story n={n} pulse={pulse} onAction={onAction} tt={tt}/>
           </section>
         ))}

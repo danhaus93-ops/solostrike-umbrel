@@ -135,7 +135,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
 
   const s = vaultStats({ rental: showing ? { ...rental, ...showing } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });
   const locks = showing && !hold ? 5 : s.locks;
-  const worker = (aliases && aliases[rental.name]) || workerOf(rental.name);
+  const worker = (aliases && aliases[rental.name]) || (rental.kind === 'preview' ? tt('Preview') : workerOf(rental.name));
   const cell = (label, value, order, { unit, cls, title, first } = {}) => (
     <div className={'vc-cell' + (first ? ' vc-first' : '')} style={{ '--o': order }} title={title}>
       <div className="vc-lab">{tt(label)}</div>

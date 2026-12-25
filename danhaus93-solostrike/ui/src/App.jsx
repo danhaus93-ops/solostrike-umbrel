@@ -11,6 +11,7 @@ import { LookPiece } from './components/looks/Found.jsx';
 import { Icon, emo } from './components/steam/Icon.jsx';
 import NodeEngine from './components/steam/NodeEngine.jsx';
 import Gauge from './components/steam/Gauge.jsx';
+import { word, said, when, localeOf, clockTime, clockDate } from './words.js';
 import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, fmtFiat, CURRENCIES, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
 import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metrics.js';
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
@@ -462,7 +463,7 @@ export function Sv2Tag({ w, style, corner }) {
        border:'1px solid rgba(124,196,255,0.7)', borderRadius:'0 0 4px 0', background:'rgba(124,196,255,0.14)'}
     : {border:'1px solid currentColor', borderRadius:3, padding:'0 3px', flexShrink:0, alignSelf:'center', opacity:0.9};
   return (
-    <span title="Connected over Stratum V2 (encrypted)"
+    <span title={word('Connected over Stratum V2 (encrypted)')}
           style={{fontFamily:'var(--fm)', fontSize:'0.5rem', fontWeight:700, letterSpacing:'0.05em', color:'#7cc4ff',
                   whiteSpace:'nowrap', lineHeight:1.4, ...look, ...style}}>SV2</span>
   );
@@ -1166,7 +1167,7 @@ function DraggableCard({ id, onDragStart, onDragOver, onDrop, onDragEnd, dragged
         style={{color:'var(--amber)'}}
         onDragStart={e=>{ e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain', id);}catch{} onDragStart(id); }}
         onDragEnd={()=>{ onDragEnd && onDragEnd(); }}
-        title="Drag to reorder">≡</span>
+        title={word('Drag to reorder')}>≡</span>
       {children}
     </div>
   );
@@ -1181,19 +1182,6 @@ function useNow(refreshMs = 30000) {
   }, [refreshMs]);
   return now;
 }
-function fmtClockTime(d) {
-  let h = d.getHours();
-  const m = d.getMinutes();
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  h = h % 12; if (h === 0) h = 12;
-  return `${h}:${String(m).padStart(2,'0')} ${ampm}`;
-}
-function fmtClockDate(d) {
-  const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-  const days   = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
-  return `${days[d.getDay()]} ${months[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`;
-}
-
 // ── ZMQ badge ─────────────────────────────────────────────────────────────────
 function ZmqBadge({ zmq }) {
   if (!zmq) return null;
@@ -1213,19 +1201,19 @@ function PortLight({ health, port }) {
   if (status === 'healthy') {
     color = 'var(--green)';
     glow  = color;
-    title = `Port ${port} — healthy${portData.latencyMs ? ` (${portData.latencyMs}ms)` : ''}`;
+    title = word('Port {n}: answers', { n: port }) + (portData.latencyMs ? ` (${portData.latencyMs}ms)` : '');
   } else if (status === 'degraded') {
     color = 'var(--amber)';
     glow  = color;
-    title = `Port ${port} — degraded${portData.error ? ` (${portData.error})` : ''}`;
+    title = word('Port {n}: answers slowly', { n: port }) + (portData.error ? ` (${portData.error})` : '');
   } else if (status === 'down') {
     color = 'var(--red)';
     glow  = color;
-    title = `Port ${port} — down${portData.error ? ` (${portData.error})` : ''}`;
+    title = word('Port {n}: no answer', { n: port }) + (portData.error ? ` (${portData.error})` : '');
   } else {
     color = 'var(--cyan)';
     glow  = null;
-    title = `Port ${port} — checking...`;
+    title = word('Port {n}: checking…', { n: port });
   }
   return (
     <span title={title} style={{ color, textShadow: glow ? `0 0 6px ${glow}` : 'none', transition:'color 0.3s, text-shadow 0.3s' }}>
@@ -1258,7 +1246,7 @@ function CopyablePort({ health, port, ssl, tt = (x) => x }) {
       onClick={onCopy}
       role="button"
       tabIndex={0}
-      title={`Tap to copy ${ssl?'stratum+ssl':'stratum+tcp'}://...:${port}`}
+      title={word('Tap to copy {url}', { url: `${ssl?'stratum+ssl':'stratum+tcp'}://...:${port}` })}
       style={{
         position:'relative', cursor:'pointer', padding:'0 2px',
         WebkitTapHighlightColor:'transparent',
@@ -1310,7 +1298,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
     bg     = 'linear-gradient(90deg, rgba(255,59,59,0.25), rgba(255,122,0,0.18))';
     border = 'rgba(255,59,59,0.55)';
     fg     = '#FFE6E1';
-    label  = `CRITICAL UPDATE V${version}`;
+    label  = word('Critical update v{v}', { v: version });
     glyph  = (
       <span style={{ fontSize:'1.1rem', filter:'drop-shadow(0 0 4px rgba(255,59,59,0.8))', animation:'pulse 1.4s ease-in-out infinite', willChange:'opacity' }}>🚨</span>
     );
@@ -1318,7 +1306,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
     bg     = 'linear-gradient(90deg, rgba(0,255,209,0.14), rgba(0,255,209,0.04))';
     border = 'rgba(0,255,209,0.45)';
     fg     = 'var(--cyan)';
-    label  = `V${version} — INFRASTRUCTURE UPDATE`;
+    label  = word('v{v}: an update for Umbrel to install', { v: version });
     glyph  = (
       // Custom wrench SVG in cyan
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0, color:'var(--cyan)', filter:'drop-shadow(0 0 4px rgba(0,255,209,0.4))' }}>
@@ -1329,7 +1317,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
     bg     = 'linear-gradient(90deg, rgba(var(--amber-rgb),0.18), rgba(var(--amber-rgb),0.05))';
     border = 'rgba(var(--amber-rgb),0.55)';
     fg     = 'var(--amber)';
-    label  = `V${version} — TAP TO UPDATE`;
+    label  = word('v{v}: tap to update', { v: version });
     glyph  = (
       // Custom lightning-bolt SVG in amber
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink:0, color:'var(--amber)', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.55))', animation:'pulse 2.2s ease-in-out infinite', willChange:'opacity' }}>
@@ -1393,7 +1381,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
               flexShrink: 0,
               opacity: 0.85,
             }}
-            aria-label={expanded ? 'Collapse' : 'Expand'}
+            aria-label={expanded ? word('Collapse') : word('Expand')}
           >▾</button>
         )}
         {/* Dismiss button — hidden for critical */}
@@ -1411,8 +1399,8 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
               flexShrink: 0,
               opacity: 0.6,
             }}
-            aria-label="Dismiss"
-            title="Dismiss until next version"
+            aria-label={word('Dismiss')}
+            title={word('Dismiss until the next version')}
           >×</button>
         )}
       </div>
@@ -1434,12 +1422,12 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
               fontFamily: 'var(--fm)',
             }}>
               <div style={{ color: fg, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.3rem' }}>
-                Update via Umbrel app store:
+                {word('Update it in Umbrel:')}
               </div>
-              <div style={{ marginBottom: '0.2rem' }}>1. Open Umbrel on any device</div>
-              <div style={{ marginBottom: '0.2rem' }}>2. Go to App Store → Community Store</div>
-              <div style={{ marginBottom: '0.2rem' }}>3. Find {APP_NAME} → tap <span style={{ color:'var(--amber)' }}>Update</span></div>
-              <div>4. Mining keeps hashing through the update</div>
+              <div style={{ marginBottom: '0.2rem' }}>1. {word('Open Umbrel on any device')}</div>
+              <div style={{ marginBottom: '0.2rem' }}>2. {word('Open the App Store')}</div>
+              <div style={{ marginBottom: '0.2rem' }}>3. {word('Find {app} and tap Update', { app: APP_NAME })}</div>
+              <div>4. {word('Your miners reconnect by themselves when it is done')}</div>
             </div>
           )}
           {notes && (
@@ -1457,7 +1445,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
               paddingTop: isHard ? '0.55rem' : '0.55rem',
             }}>
               <div style={{ color: fg, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.3rem' }}>
-                What's new in v{version}:
+                {word('What’s new in v{v}:', { v: version })}
               </div>
               {notes.length > 800 ? notes.slice(0, 800).trim() + '…' : notes}
             </div>
@@ -1482,7 +1470,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
                 cursor: 'pointer',
                 boxShadow: '0 0 12px rgba(var(--amber-rgb),0.35)',
               }}
-            >Update Now & Reload</button>
+            >{word('Update now')}</button>
           )}
         </div>
       )}
@@ -1493,7 +1481,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
 // ── Header ────────────────────────────────────────────────────────────────────
 function Header({ connected, status, onSettings, privateMode, minimalMode, performanceMode, zmq, blocksFound }) {
   const now = useNow(30000);
-  const statusMap = { running:{c:'var(--green)',t:'MINING'}, mining:{c:'var(--green)',t:'MINING'}, no_address:{c:'var(--amber)',t:'SETUP'}, setup:{c:'var(--amber)',t:'SETUP'}, starting:{c:'var(--amber)',t:'STARTING'}, error:{c:'var(--red)',t:'ERROR'}, loading:{c:'var(--text-2)',t:'...'} };
+  const statusMap = { running:{c:'var(--green)',t:'Mining'}, mining:{c:'var(--green)',t:'Mining'}, no_address:{c:'var(--amber)',t:'Setup'}, setup:{c:'var(--amber)',t:'Setup'}, starting:{c:'var(--amber)',t:'Starting'}, error:{c:'var(--red)',t:'Error'}, loading:{c:'var(--text-2)',t:'...'} };
   const st = statusMap[status] || statusMap.loading;
   // Retarget direction colors
   // v1.11.9: Retarget color semantics fixed to match RetargetPanel card.
@@ -1527,15 +1515,15 @@ function Header({ connected, status, onSettings, privateMode, minimalMode, perfo
         {!minimalMode && (
           <>
             <div style={{ width:1, height:16, background:'var(--border)', flexShrink:0 }}/>
-            <span style={{ fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em', textTransform:'uppercase', color:st.c, textShadow:`0 0 6px ${st.c}`, animation:'pulse 2s ease-in-out infinite', willChange:'opacity', flexShrink:0 }}>{st.t}</span>
+            <span style={{ fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em', textTransform:'uppercase', color:st.c, textShadow:`0 0 6px ${st.c}`, animation:'pulse 2s ease-in-out infinite', willChange:'opacity', flexShrink:0 }}>{word(st.t)}</span>
             <ZmqBadge zmq={zmq}/>
             {privateMode && (
-              <span title="Private Mode" style={{ display:'inline-flex', alignItems:'center', gap:3, color:'var(--cyan)', fontFamily:'var(--fd)', fontSize:'0.54rem', letterSpacing:'0.12em', textTransform:'uppercase', textShadow:'0 0 6px rgba(0,255,209,0.4)', animation:'pulse 3s ease-in-out infinite', willChange:'opacity', flexShrink:0, marginLeft:4 }}>{emo('🔒')}</span>
+              <span title={word('Private Mode')} style={{ display:'inline-flex', alignItems:'center', gap:3, color:'var(--cyan)', fontFamily:'var(--fd)', fontSize:'0.54rem', letterSpacing:'0.12em', textTransform:'uppercase', textShadow:'0 0 6px rgba(0,255,209,0.4)', animation:'pulse 3s ease-in-out infinite', willChange:'opacity', flexShrink:0, marginLeft:4 }}>{emo('🔒')}</span>
             )}
             {/* Strikes counter — total blocks found by this install */}
             {blocksFound != null && (
-              <span key={strikesPulseKey} className={strikesPulseKey > 0 ? 'ss-strikes-celebrate' : ''} title="Total blocks struck" style={{ display:'inline-flex', alignItems:'center', gap:3, fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color: blocksFound > 0 ? 'var(--amber)' : 'var(--text-2)', textShadow: blocksFound > 0 ? '0 0 6px rgba(var(--amber-rgb),0.5)' : 'none', flexShrink:0, marginLeft:4 }}>
-                STRIKES <span style={{fontWeight:700}}>{blocksFound}</span>{blocksFound > 0 && <span>{emo('⚡')}</span>}
+              <span key={strikesPulseKey} className={strikesPulseKey > 0 ? 'ss-strikes-celebrate' : ''} title={word('Blocks found by this pool')} style={{ display:'inline-flex', alignItems:'center', gap:3, fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color: blocksFound > 0 ? 'var(--amber)' : 'var(--text-2)', textShadow: blocksFound > 0 ? '0 0 6px rgba(var(--amber-rgb),0.5)' : 'none', flexShrink:0, marginLeft:4 }}>
+                {word('STRIKES')} <span style={{fontWeight:700}}>{blocksFound}</span>{blocksFound > 0 && <span>{emo('⚡')}</span>}
               </span>
             )}
             {/* RETARGET moved to ticker in v1.11.46 (id: 'retarget_pct') */}
@@ -1545,13 +1533,13 @@ function Header({ connected, status, onSettings, privateMode, minimalMode, perfo
       <div style={{ display:'flex', alignItems:'center', gap:'0.4rem', flexShrink:0 }}>
         <div style={{ display:'flex', flexDirection:'column', alignItems:'flex-end', gap:2, fontFamily:'var(--fd)' }}>
          <span style={{ fontSize:'0.58rem', letterSpacing:'0.12em', color: connected?'var(--cyan)':'var(--text-2)', textShadow: connected?'0 0 6px var(--cyan)':'none', fontFamily:'var(--fd)', textTransform:'uppercase' }}>
-            {connected?'LIVE':'RECONN'}
+            {connected ? word('LIVE') : word('RECONNECTING')}
           </span>
           <span style={{ fontSize:'0.52rem', letterSpacing:'0.04em', color:'var(--amber)', fontFamily:'var(--fm)', whiteSpace:'nowrap' }}>
-            {fmtClockTime(now)}
+            {clockTime(now)}
           </span>
           <span style={{ fontSize:'0.48rem', letterSpacing:'0.08em', color:'var(--amber)', fontFamily:'var(--fm)', whiteSpace:'nowrap' }}>
-            {fmtClockDate(now)}
+            {clockDate(now)}
           </span>
         </div>
         <button onClick={onSettings} style={{ background:'none', border:'none', color:'var(--text-2)', cursor:'pointer', fontSize:18, padding:'4px 6px', flexShrink:0 }}>⚙</button>
@@ -1749,143 +1737,6 @@ const Ticker = React.memo(function Ticker({ pillsSource, enabled, speedSec, lang
   return <div className="ss-marquee" ref={marqueeRef} />;
 });
 
-// ── Latest Block strip ────────────────────────────────────────────────────────
-function LatestBlockStrip({ netBlocks, blockReward }) {
-  const latest = netBlocks?.[0];
-  if (!latest) return null;
-  const rewardBtc = latest.reward != null ? (latest.reward / 1e8) : blockReward?.totalBtc;
-  return (
-    <div className="ss-hide-scrollbar" style={{
-      ...STRIP_FULL_WIDTH,
-      background:'linear-gradient(90deg, rgba(var(--amber-rgb),0.06) 0%, rgba(6,7,8,0.95) 60%)',
-      borderBottom:'1px solid var(--border)',
-      padding:'0.55rem 1rem',
-      display:'flex', alignItems:'center', gap:'0.75rem',
-      fontFamily:'var(--fd)', fontSize:'0.65rem', letterSpacing:'0.08em',
-      textTransform:'uppercase',
-      overflowX:'auto', whiteSpace:'nowrap',
-    }}>
-      <span style={{display:'inline-flex', alignItems:'center', gap:6, flexShrink:0}}>
-        <span style={{
-          display:'inline-flex', alignItems:'center', justifyContent:'center',
-          width:20, height:20, borderRadius:'50%',
-          background:'#000',
-          border:'1px solid var(--btc-orange)',
-          boxShadow:'0 0 8px var(--btc-orange-glow)',
-          flexShrink:0,
-        }}>
-          <img src={COIN_GLYPH_SRC} alt="₿" width={12} height={12} style={{display:'block', objectFit:'contain'}}/>
-        </span>
-        <span style={{color:'var(--amber)', fontWeight:700}}>LATEST BLOCK</span>
-      </span>
-      <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-      <span style={{color:'var(--cyan)', fontFamily:'var(--fm)', fontWeight:700, flexShrink:0}}>#{fmtNum(latest.height)}</span>
-      <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-      <span style={{color: latest.isSolo?'var(--amber)':'var(--text-1)', fontWeight:600, flexShrink:0}}>
-        {latest.pool}{latest.isSolo && <span style={{marginLeft:6, fontSize:'0.52rem', border:'1px solid var(--amber)', padding:'1px 4px'}}>SOLO</span>}
-      </span>
-      <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-      <span style={{color:'var(--text-1)', fontFamily:'var(--fm)', flexShrink:0}}>{blockTimeAgo(latest.timestamp)}</span>
-      {rewardBtc && (<>
-        <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-        <span style={{color:'var(--green)', fontFamily:'var(--fm)', flexShrink:0}}>{rewardBtc.toFixed(3)} {TICKER}</span>
-      </>)}
-      <a href={explorerBlockUrl(latest.id)} target="_blank" rel="noopener noreferrer" style={{marginLeft:'auto', color:'var(--text-2)', fontSize:13, fontFamily:'var(--fm)', flexShrink:0}}>↗</a>
-    </div>
-  );
-}
-
-// ── Customizable Top Strip ────────────────────────────────────────────────────
-function CustomizableTopStrip({ state, aliases, currency, uptime, enabled, metricIds, chunkSize, fadeMs }) {
-  const [idx, setIdx] = useState(0);
-  const [visible, setVisible] = useState(true);
-
-  const validMetrics = useMemo(
-    () => (metricIds || []).map(id => METRIC_MAP[id]).filter(Boolean),
-    [metricIds]
-  );
-
-  const groups = useMemo(() => {
-    if (!validMetrics.length) return [];
-    const cs = Math.max(1, Math.min(chunkSize || 1, validMetrics.length));
-    if (cs >= validMetrics.length) return [validMetrics];
-    const out = [];
-    for (let i = 0; i < validMetrics.length; i += cs) out.push(validMetrics.slice(i, i + cs));
-    return out;
-  }, [validMetrics, chunkSize]);
-
-  useEffect(() => {
-    if (groups.length <= 1) return;
-    const fadeDuration = 400;
-    const holdDuration = Math.max(1000, (fadeMs || 5000) - fadeDuration * 2);
-    const id = setInterval(() => {
-      setVisible(false);
-      setTimeout(() => {
-        setIdx(i => (i + 1) % groups.length);
-        setVisible(true);
-      }, fadeDuration);
-    }, holdDuration + fadeDuration);
-    return () => clearInterval(id);
-  }, [groups.length, fadeMs]);
-
-  if (!enabled || !groups.length) return null;
-  const currentGroup = groups[Math.min(idx, groups.length - 1)] || groups[0];
-
-  return (
-    <div className="ss-hide-scrollbar" style={{
-      ...STRIP_FULL_WIDTH,
-      /* v1.11.48: was hardcoded rgba(0,255,209,...) teal — now uses
-         theme accent via getComputedStyle on --cyan. */
-      background:'linear-gradient(90deg, rgba(var(--amber-rgb),0.04) 0%, rgba(6,7,8,0.95) 60%)',
-      borderBottom:'1px solid var(--border)',
-      padding:'0.5rem 1rem',
-      display:'flex', alignItems:'center', gap:'0.75rem',
-      fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.08em',
-      textTransform:'uppercase',
-      minHeight:32,
-      overflow:'hidden', whiteSpace:'nowrap',
-    }}>
-      <div style={{
-        display:'flex', alignItems:'center', gap:'0.9rem',
-        opacity: visible ? 1 : 0,
-        transform: visible ? 'translateY(0)' : 'translateY(-3px)',
-        transition: 'opacity 0.4s ease, transform 0.4s ease',
-        minWidth:0,
-        flex:1,
-        overflowX:'auto',
-      }} className="ss-hide-scrollbar">
-        {currentGroup.map((m, i) => {
-          const out = m.render(state, aliases, currency, uptime) || {};
-          const value = out.value != null ? out.value : '—';
-          const prefix = out.prefix != null ? out.prefix : m.label.toUpperCase();
-          return (
-            <React.Fragment key={m.id}>
-              {i > 0 && <span style={{color:'var(--text-3)'}}>·</span>}
-              <span style={{display:'inline-flex', gap:6, alignItems:'baseline', flexShrink:0}}>
-                <span style={{color:'var(--text-2)'}}>{prefix}</span>
-                <span style={{color:m.color || 'var(--text-1)', fontFamily:'var(--fm)', textTransform:'none', letterSpacing:0, fontWeight:600}}>
-                  {value}
-                </span>
-              </span>
-            </React.Fragment>
-          );
-        })}
-      </div>
-      {groups.length > 1 && (
-        <div style={{display:'flex', gap:3, flexShrink:0}}>
-          {groups.map((_, i) => (
-            <span key={i} style={{
-              width:4, height:4, borderRadius:'50%',
-              background: i === idx ? 'var(--amber)' : 'var(--text-3)',
-              transition:'background 0.3s',
-            }}/>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── Sync warning banner ───────────────────────────────────────────────────────
 function SyncWarningBanner({ sync, tt = (x) => x }) {
   if (!sync?.warn) return null;
@@ -2076,10 +1927,10 @@ function BlockIssueBanner({ tt = (x) => x, poolState, aliases }) {
           <span style={{fontSize:18, lineHeight:1.2, flexShrink:0}}>{retrying ? '⏳' : '🚨'}</span>
           <div style={{flex:1, minWidth:0}}>
             <div className="ls-block-alert-title" style={{fontFamily:'var(--fd)', fontSize:'0.66rem', letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--red)', fontWeight:700, animation: retrying ? 'pulse 1.6s ease-in-out infinite' : 'none', willChange: retrying ? 'opacity' : 'auto'}}>
-              {note.title}
+              {said(note.title)}
             </div>
             <div className="ls-block-alert-message" style={{fontFamily:'var(--fm)', fontSize:'0.68rem', color:'var(--text-1)', marginTop:4, lineHeight:1.5}}>
-              {note.message}
+              {said(note.message)}
             </div>
             {(note.finder || (!retrying && note.ts) || note.more > 0) && (
               <div className="ls-block-alert-meta" style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-2)', marginTop:4}}>
@@ -2227,7 +2078,7 @@ function OfflineToasts({ workers, aliases, tt = (x) => x }) {
               background:'transparent', border:'none', color:'var(--amber)',
               padding:'0.15rem 0.35rem', cursor:'pointer', fontSize:'0.85rem',
               lineHeight:1, flexShrink:0, opacity:0.6,
-            }} aria-label="Dismiss all" title="Dismiss all">×</button>
+            }} aria-label={tt('Dismiss all')} title={tt('Dismiss all')}>×</button>
           </div>
           {offlineCount > 1 && !collapsed && (
             <div style={{
@@ -2249,7 +2100,7 @@ function OfflineToasts({ workers, aliases, tt = (x) => x }) {
                     background:'transparent', border:'none', color:'var(--text-2)',
                     padding:'0.1rem 0.3rem', cursor:'pointer', fontSize:'0.75rem',
                     lineHeight:1, opacity:0.6,
-                  }} aria-label="Dismiss this">×</button>
+                  }} aria-label={tt('Dismiss')}>×</button>
                 </div>
               ))}
             </div>
@@ -2602,7 +2453,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
                 key={i}
                 className={capped ? 'ss-sv-bar ss-sv-capped' : 'ss-sv-bar'}
                 data-kind={svKind(v, median)}
-                title={`${new Date(b.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} · ${v >= 1 ? v.toFixed(2) + '/s' : (v * 60).toFixed(1) + '/m'}${capped ? ' · ' + tt('above the scale') : ''}`}
+                title={`${when(b.ts, {hour:'2-digit', minute:'2-digit'})} · ${v >= 1 ? v.toFixed(2) + '/s' : (v * 60).toFixed(1) + '/m'}${capped ? ' · ' + tt('above the scale') : ''}`}
                 style={{
                   flex:'1 1 0', minWidth:0, maxWidth:10,
                   height: `${barH}%`,
@@ -2759,7 +2610,7 @@ const splitAt = (s, key) => { const i = s.indexOf(key); return i < 0 ? [s + ' ',
 const strikeWhen = (at, lang) => {
   if (!(at > 0)) return '';
   const d = new Date(at), today = d.toDateString() === new Date().toDateString();
-  try { return today ? d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString(lang, { month: 'short', day: 'numeric' }); }
+  try { return today ? when(d, { hour: 'numeric', minute: '2-digit' }, lang) : when(d, { month: 'short', day: 'numeric' }, lang); }
   catch (_) { return ''; }
 };
 function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x, bare = false, size = 158 }) {
@@ -3069,7 +2920,7 @@ function UptimeSparkline({ history }) {
   const recent = samples.slice(-SLOTS);
   const placeholders = SLOTS - recent.length;
   return (
-    <div title={`Uptime over last 24h · ${recent.length}/${SLOTS} samples`} style={{
+    <div title={word('Last 24 hours: green was online, red offline')} style={{
       display:'flex', height:5, gap:1, flexShrink:0,
       width:'100%', minWidth:0,
     }}>
@@ -3129,7 +2980,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
   // 3.9.37: one, two or three miners have the whole card, each shown large
   if (sorted.length > 0 && sorted.length <= 3) {
     return <CrewHero workers={display} outages={outages} nameOf={(n) => displayName(n, aliases)} labelOf={minerLabel} tempFor={tempFor} onWorkerClick={onWorkerClick} tt={tt}
-      tag={(w) => { const pa = w.poolAlignment, m = pa && pa.status ? poolAlignMeta(pa.status) : null; return <><Sv2Tag w={w}/>{m && <span title={tt((minerReadProblem(pa) || m).label)} style={{fontFamily:'var(--fd)',fontSize:'0.52rem',letterSpacing:'0.05em',color:m.color,border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>{m.glyph} {m.shortLabel}</span>}</>; }}/>;
+      tag={(w) => { const pa = w.poolAlignment, m = pa && pa.status ? poolAlignMeta(pa.status) : null; return <><Sv2Tag w={w}/>{m && <span title={tt((minerReadProblem(pa) || m).label)} style={{fontFamily:'var(--fd)',fontSize:'0.52rem',letterSpacing:'0.05em',color:m.color,border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>{m.glyph} {tt(m.shortLabel)}</span>}</>; }}/>;
   }
 
   return (
@@ -3142,7 +2993,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
         <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)',lineHeight:2}}>
           {tt('No miners connected yet.')}<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/>{/* v3.9.15: Cash's pool only takes a miner whose username starts with
              the BCH payout address (it pays that address); LoneStrike takes any */}
-          <span style={{color:'var(--text-3)',fontSize:'0.65rem',wordBreak:'break-all'}}>user: {IS_CASH ? `${payoutAddress || 'bitcoincash:q…'}.worker_name` : 'worker_name'} · pass: x</span>
+          <span style={{color:'var(--text-3)',fontSize:'0.65rem',wordBreak:'break-all'}}>{tt('user')}: {IS_CASH ? `${payoutAddress || 'bitcoincash:q…'}.worker_name` : 'worker_name'} · {tt('Password')}: x</span>
         </div>
       ) : (
         <div ref={more} className="ls-list" style={{display:'flex',flexDirection:'column',gap:'0.4rem',flex:1,minHeight:0,overflowY:'auto'}}>
@@ -3164,14 +3015,14 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
                     red/offline → static (true "dead" indicator). Renamed from
                     .ss-dot to avoid collision with the carousel page-indicator
                     dots which also use .ss-dot. */}
-                {/* v3.1.3: drag grip — only the handle initiates a drag so the row still scrolls/clicks normally on touch. Mirrors the card-corner handle. */}<span draggable onDragStart={e=>{_dragCrewName=w.name; try{e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', w.name);}catch(_){}}} onClick={e=>e.stopPropagation()} title="Drag to reorder" style={{cursor:'grab',color:'var(--text-3)',fontSize:13,lineHeight:1,flexShrink:0,padding:'2px 4px',userSelect:'none',WebkitUserSelect:'none',touchAction:'none'}}>≡</span><span title={w.health||'unknown'}
+                {/* v3.1.3: drag grip — only the handle initiates a drag so the row still scrolls/clicks normally on touch. Mirrors the card-corner handle. */}<span draggable onDragStart={e=>{_dragCrewName=w.name; try{e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', w.name);}catch(_){}}} onClick={e=>e.stopPropagation()} title={tt('Drag to reorder')} style={{cursor:'grab',color:'var(--text-3)',fontSize:13,lineHeight:1,flexShrink:0,padding:'2px 4px',userSelect:'none',WebkitUserSelect:'none',touchAction:'none'}}>≡</span><span title={tt({ green: 'GREEN · fresh shares', amber: 'AMBER · stale or rejects', red: 'RED · offline or failing' }[w.health] || 'Unknown')}
                       className={
                         !on ? 'ss-status-dot ss-status-dot-red'
                         : healthC === 'var(--amber)' ? 'ss-status-dot ss-status-dot-amber'
                         : healthC === 'var(--red)'   ? 'ss-status-dot ss-status-dot-red'
                         : 'ss-status-dot ss-status-dot-green'
                       }/>
-                <MinerArt w={w} size={display.length > 7 ? 38 : display.length > 5 ? 44 : 54} title={minerLabel(w)||'Unknown'} style={{margin:'-3px 1px -3px -2px'}}/>
+                <MinerArt w={w} size={display.length > 7 ? 38 : display.length > 5 ? 44 : 54} title={minerLabel(w)||tt('Unknown')} style={{margin:'-3px 1px -3px -2px'}}/>
                 {/* Middle: name + miner type stacked, with thin progress bar below */}
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{display:'flex',alignItems:'baseline',gap:6,minWidth:0}}>
@@ -3191,7 +3042,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
                               style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.06em',color:m.color,
                                       border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',
                                       whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>
-                          {m.glyph} {m.shortLabel}
+                          {m.glyph} {tt(m.shortLabel)}
                         </span>
                       );
                     })()}
@@ -4335,7 +4186,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
       role={onOpen ? 'button' : undefined}
       tabIndex={onOpen ? 0 : undefined}
       onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } } : undefined}
-      title={onOpen ? 'Tap to open The Reckoning' : undefined}
+      title={onOpen ? tt('Tap for the Reckoning') : undefined}
     >
       <div style={{...cardTitle, color:'var(--amber)', display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0}}>
         <span style={{whiteSpace:'nowrap'}}>▸ {tt('The Hunt')}</span>
@@ -4432,7 +4283,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
             <span style={{fontFamily:'var(--fd)', fontSize:'0.8rem', color:'var(--text-1)', fontWeight:700}}>{feeFast != null ? feeFast : 1}<span style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginLeft:3}}>{FEE_UNIT}</span></span>
             <span style={{color:'var(--text-3)'}}>·</span>
             <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--text-2)'}}>{tt('Mempool')}</span>
-            <span style={{fontFamily:'var(--fd)', fontSize:'0.8rem', color:'var(--text-1)', fontWeight:700}}>{mempool?.count != null ? Number(mempool.count).toLocaleString() : '—'}<span style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginLeft:3}}>tx</span></span>
+            <span style={{fontFamily:'var(--fd)', fontSize:'0.8rem', color:'var(--text-1)', fontWeight:700}}>{mempool?.count != null ? Number(mempool.count).toLocaleString() : '—'}<span style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginLeft:3}}>{tt('tx')}</span></span>
             <span style={{fontFamily:'var(--fd)', fontSize:'0.8rem', color:'var(--text-1)', fontWeight:700}}>{mempool?.bytes != null ? Math.round(mempool.bytes / 1e3).toLocaleString() : '—'}<span style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-2)', marginLeft:3}}>KB</span></span>
           </div>
         )}
@@ -4696,7 +4547,7 @@ function drawBFMLightning(ctx, W, H, t, state) {
     drawBtcCelebrate(ctx, cx, cy, iconSize * iconScale, iconBrightness);
     ctx.restore();
   }
-  drawBFMText(ctx, W, H, t, 'THE STRIKE', cy, iconSize);
+  drawBFMText(ctx, W, H, t, 'The Strike', cy, iconSize);
 }
 
 // rev54: Overlay-only version of the BFM lightning. Used when the WebGL
@@ -4777,7 +4628,7 @@ function drawBFMLightningOverlay(ctx, W, H, t, state) {
     ctx.restore();
   }
 
-  drawBFMText(ctx, W, H, t, 'THE STRIKE', cy, iconSize);
+  drawBFMText(ctx, W, H, t, 'The Strike', cy, iconSize);
 }
 
 // ─── Nonce Field celebration ───
@@ -5375,7 +5226,10 @@ function drawBFMText(ctx, W, H, t, text, cy, iconSize) {
   ctx.shadowBlur = 16;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text.split('').join(' '), W / 2, cy + iconSize * 0.6);
+  // the letters stand apart, but not where they join up (Arabic, Hindi, Thai); a long word gets smaller ones
+  const said = word(text).toLocaleUpperCase(localeOf()), wide = /[\u0600-\u0e7f]/.test(said) ? said : said.split('').join(' '), room = W * 0.9, w = ctx.measureText(wide).width;
+  if (w > room) ctx.font = `bold ${(fontSize * room) / w}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.fillText(wide, W / 2, cy + iconSize * 0.6);
   ctx.shadowBlur = 0;
   ctx.restore();
 }
@@ -5909,7 +5763,7 @@ function CarouselDots({ count, activeIndex, onJump }) {
 
   if (count <= 1) return null;
   return (
-    <div className={'ss-dots' + (visible ? '' : ' ss-dots-hidden')} role="tablist" aria-label="Cards">
+    <div className={'ss-dots' + (visible ? '' : ' ss-dots-hidden')} role="tablist" aria-label={word('Cards')}>
       {Array.from({ length: count }).map((_, i) => (
         <button
           key={i}
@@ -5917,7 +5771,7 @@ function CarouselDots({ count, activeIndex, onJump }) {
           onClick={() => { onJump(i); ping(); }}
           role="tab"
           aria-selected={i === activeIndex}
-          aria-label={`Card ${i + 1} of ${count}`}
+          aria-label={word('Card {n} of {m}', { n: i + 1, m: count })}
         />
       ))}
     </div>
@@ -6541,7 +6395,7 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
             borderRadius: 3,
             lineHeight: 1,
           }}
-          aria-label="Close debug overlay"
+          aria-label={word('Close')}
         >×</button>
       </div>
 
@@ -7004,7 +6858,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
           {IS_CASH
             ? (<>{LS_PORTS.main} {tt('Stratum V1, any miner')}{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>({tt('SV2 firmware')})</span></span>)}</>)
             : (<>
-          {LS_PORTS.main} ASIC · {LS_PORTS.hobby} Hobby · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>({tt('SV2 firmware')})</span></span>)}
+          {LS_PORTS.main} ASIC · {LS_PORTS.hobby} {tt('Hobby')} · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>({tt('SV2 firmware')})</span></span>)}
             </>)}
         </div>
         {LS_PORTS.sv2Pubkey && (
@@ -7121,48 +6975,11 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         </div>
       </div>
 
-      {/* v1.8.3-rev23: removed <PoolUptimeStrip> (was originally removed in
-          rev20 but the change got lost in the rev21/rev22 build chain).
-          Pool uptime/start data is shown in the Share Diagnostics modal. */}
       <LookPiece k="stratum"/>
     </div>
   );
 });
 StratumPanel.displayName = "StratumPanel";
-
-// iter26: Renders pool uptime + started timestamp at the bottom of the
-// Stratum card. Pulls from the global `state.shareStatsStartedAt` timestamp
-// which is the closest thing we have to "when did this pool start tracking."
-function PoolUptimeStrip({ startedAt }) {
-  // Read shareStatsStartedAt from window state if available — pulled in by
-  // a parent prop in main render. Falls back to startedAt prop or null.
-  const ts = startedAt || (typeof window !== 'undefined' && window.__solostrikeStartedAt) || null;
-  if (!ts) return null;
-  const sinceMs = Date.now() - ts;
-  const days = Math.floor(sinceMs / 86400000);
-  const hrs  = Math.floor((sinceMs % 86400000) / 3600000);
-  const uptimeStr = days > 0 ? `${days}d ${hrs}h` : `${hrs}h`;
-  const startedStr = new Date(ts).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
-  return (
-    <div style={{
-      marginTop:'0.7rem',
-      paddingTop:'0.55rem',
-      borderTop:'1px dashed rgba(var(--amber-rgb),0.18)',
-      display:'grid',
-      gridTemplateColumns:'1fr 1fr',
-      gap:'0.5rem',
-    }}>
-      <div style={{background:'transparent', border:'1px solid transparent', padding:'0.5rem 0.4rem', textAlign:'center', minWidth:0, overflow:'hidden'}}>
-        <div style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.13em', color:'var(--text-2)', textTransform:'uppercase', marginBottom:3}}>Uptime</div>
-        <div style={{fontFamily:'var(--fd)', fontSize:'0.95rem', fontWeight:700, color:'var(--green)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{uptimeStr}</div>
-      </div>
-      <div style={{background:'transparent', border:'1px solid transparent', padding:'0.5rem 0.4rem', textAlign:'center', minWidth:0, overflow:'hidden'}}>
-        <div style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.13em', color:'var(--text-2)', textTransform:'uppercase', marginBottom:3}}>Started</div>
-        <div style={{fontFamily:'var(--fd)', fontSize:'0.85rem', fontWeight:700, color:'var(--cyan)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>{startedStr}</div>
-      </div>
-    </div>
-  );
-}
 
 // ── Share stats modal ─────────────────────────────────────────────────────────
 function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onWorkerSelect, trackingSince }) {
@@ -7247,7 +7064,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
               const sessMs = sessStart ? Date.now() - sessStart : 0;
               const sessHrs = sessMs / 3600000;
               const sessLabel = sessStart
-                ? `${new Date(sessStart).toLocaleDateString(undefined,{month:'short',day:'numeric'})} ${new Date(sessStart).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · ${tt('{n} ago').replace('{n}', fmtDurationMs(sessMs))}`
+                ? `${when(sessStart,{month:'short',day:'numeric'})} ${when(sessStart,{hour:'2-digit',minute:'2-digit'})} · ${tt('{n} ago').replace('{n}', fmtDurationMs(sessMs))}`
                 : '—';
 
               // Average accepted-share difficulty
@@ -7310,15 +7127,15 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
               );
             })()}
             <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)',marginTop:'0.4rem',lineHeight:1.4}}>
-              {trackingSince ? <>{tt('Tracking since')} <span style={{color:'var(--amber)'}}>{new Date(trackingSince).toLocaleDateString(undefined,{month:'short',day:'numeric'})} {new Date(trackingSince).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>{tt('. Persists across restarts.')}</> : <>{tt('Session totals since share-watcher started. Persists across restarts.')}</>}
+              {trackingSince ? (([a, b]) => <>{a}<span style={{color:'var(--amber)'}}>{when(trackingSince,{month:'short',day:'numeric'})} {when(trackingSince,{hour:'2-digit',minute:'2-digit'})}</span>{b}</>)(tt('Counted since {d}. Restarts don’t reset it.').split('{d}')) : <>{tt('Session totals since share-watcher started. Persists across restarts.')}</>}
             </div>
             <div style={{display:'flex',justifyContent:'flex-end',marginTop:'0.6rem'}}>
               <button onClick={()=>{
-                if(!window.confirm('Reset all share statistics?\n\nThis zeros accepted/rejected/stale counts for every worker.\nHistorical sharelogs on disk are unaffected.\n\nAfter reset, only new shares from this moment forward are tracked.')) return;
+                if(!window.confirm(tt('Reset all share statistics?\n\nEvery worker’s accepted, rejected and stale counts start over from zero, and only new shares count from now on. The pool’s logs on disk stay as they are.'))) return;
                 fetch('/api/reset-share-stats',{method:'POST'})
                   .then(r=>r.json())
                   .then(d=>{ if(d.error) throw new Error(d.error); onClose && onClose(); })
-                  .catch(e=>window.alert('Reset failed: '+e.message));
+                  .catch(e=>window.alert(`${tt('Could not reset')}: ${said(e.message)}`));
               }} style={{background:'none',border:'1px solid var(--red)',color:'var(--red)',fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.1em',padding:'6px 12px',cursor:'pointer',textTransform:'uppercase'}}>{tt('⟲ Reset Session Stats')}</button>
             </div>
           </div>
@@ -7389,13 +7206,13 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
 // ckpool lifetime and the miner's own device value are untouched. Live state
 // push refreshes the cards within a second or two.
 function resetBestDiff(worker) {
-  const who = worker ? `"${worker}"` : 'ALL miners';
-  const scope = worker ? 'for this miner' : 'for every miner';
-  if (!window.confirm(`Reset best difficulty for ${who}?\n\nThis clears the best-share records shown on the dashboard ${scope} — Top Miners and Near Strikes.\n\nThe miner's own device-reported value and ckpool's lifetime best are NOT affected. Historical sharelogs on disk are untouched.`)) return;
+  if (!window.confirm(worker
+    ? word('Reset the best difficulty of {name}?\n\nIts best shares in Top Miners and Near Strikes start over. The miner’s own record, ckpool’s lifetime best and the logs on disk stay as they are.', { name: worker })
+    : word('Reset the best difficulty of every miner?\n\nThe best shares in Top Miners and Near Strikes start over. The miners’ own records, ckpool’s lifetime best and the logs on disk stay as they are.'))) return;
   fetch('/api/reset-best-diff', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(worker ? { worker } : {}) })
     .then(r=>r.json())
     .then(d=>{ if(d.error) throw new Error(d.error); })
-    .catch(e=>window.alert('Reset failed: '+e.message));
+    .catch(e=>window.alert(`${word('Could not reset')}: ${said(e.message)}`));
 }
 
 // ── Recent network blocks ─────────────────────────────────────────────────────
@@ -7432,7 +7249,7 @@ function RecentBlocksPanel({ tt = (x) => x, netBlocks, privateMode }) {
                 {b.isSolo && <span style={{fontFamily:'var(--fd)',fontSize:'0.52rem',color:'var(--amber)',border:'1px solid var(--amber)',padding:'1px 5px',letterSpacing:'0.12em'}}>{tt('SOLO')}</span>}
               </div>
               <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:2}}>
-                {fmtNum(b.tx_count||0)} tx · {blockTimeAgo(b.timestamp)}
+                {tt('{n} transactions').replace('{n}', fmtNum(b.tx_count||0))} · {blockTimeAgo(b.timestamp)}
                 {b.reward!=null && <> · <span style={{color:'var(--cyan)'}}>{fmtSats(b.reward)}</span></>}
               </div>
             </div>
@@ -7451,9 +7268,9 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
   const [err, setErr] = useState('');
   const submit = async () => {
     setErr('');
-    if (!isValidBtcAddress(a)) { setErr(`Invalid ${TICKER} address`); return; }
+    if (!isValidBtcAddress(a)) { setErr(said(`Invalid ${TICKER} address`)); return; }
     setLoading(true);
-    try { await saveConfig({ payoutAddress: a.trim() }); } catch (e) { setErr(e.message || 'Failed'); }
+    try { await saveConfig({ payoutAddress: a.trim() }); } catch (e) { setErr(said(e.message) || tt('Did not work. Try again.')); }
     finally { setLoading(false); }
   };
   return (
@@ -7672,7 +7489,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
           {checkRows.map(row => {
             const check = checks[row.key];
             const status = check?.status || 'red';
-            const value = check?.value || '—';
+            const value = said(check?.value) || '—';
             return (
               <div key={row.key} style={{
                 display:'flex', alignItems:'center', justifyContent:'space-between',
@@ -7915,7 +7732,7 @@ function BackupSection({ tt = (x) => x }) {
       exportedAt: blob.exportedAt || '?',
       appVersion: blob.appVersion || '?',
       hasIdentity: !!p.nostrPrivkey,
-      firstSeen: p.pulseFirstSeen ? new Date(p.pulseFirstSeen).toLocaleDateString() : null,
+      firstSeen: p.pulseFirstSeen ? when(p.pulseFirstSeen, { dateStyle: 'medium' }) : null,
       addr: c.payoutAddress ? (c.payoutAddress.slice(0, 8) + '\u2026' + c.payoutAddress.slice(-4)) : null,
       nearMisses: ((p.snapshots && p.snapshots.closestCalls) || p.closestCalls || []).length,
       blocks: Array.isArray(p.blocks) ? p.blocks.length : 0,
@@ -8086,7 +7903,7 @@ function CashPoolTab({ tt = (x) => x }) {
         body: JSON.stringify({ min: diff.min, start: diff.start, max: diff.max === '' ? 0 : diff.max }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || tt('Could not save'));
+      if (!r.ok) throw new Error(said(j.error) || tt('Could not save'));
       setDiff({ min: String(j.min), start: String(j.start), max: String(j.max) });
       setDiffMsg({ ok: true, text: tt('Saved. The pool restarts with it (about 5 seconds); miners reconnect on their own.') });
     } catch (e) { setDiffMsg({ ok: false, text: e.message }); }
@@ -8103,7 +7920,7 @@ function CashPoolTab({ tt = (x) => x }) {
         body: JSON.stringify({ address, sharesPerMinute: form.spm, extranonce2Bytes: form.xn, workerTtlMin: form.ttl }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || j.ok === false) throw new Error(j.error === 'engine-unreachable' ? tt("Cash's engine is not answering. Try again in a minute.") : (j.error || tt('Could not save')));
+      if (!r.ok || j.ok === false) throw new Error(j.error === 'engine-unreachable' ? tt("Cash's engine is not answering. Try again in a minute.") : (said(j.error) || tt('Could not save')));
       touched.current = {};
       setSv2Msg({ ok: true, text: j.enabled
         ? tt('SV2 is on. Its port answers in about 10 seconds.')
@@ -9049,7 +8866,7 @@ function DeviceApiSection({ tt = (x) => x }) {
     try {
       const r = await fetch('/api/keys/device', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ op }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      if (!r.ok) throw new Error(said(j.error) || `HTTP ${r.status}`);
       setInfo(j);
     } catch (e) { setErr(e.message); }
     finally { setBusy(false); }
@@ -9283,7 +9100,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
     setErr('');
     try {
       const r = await fetch('/api/network-stats/' + (next ? 'enable' : 'disable'), { method: 'POST' });
-      if (!r.ok) throw new Error('Failed to ' + (next ? 'enable' : 'disable'));
+      if (!r.ok) throw new Error(tt('Could not save'));
       onRefresh && onRefresh();
     } catch (e) {
       setErr(e.message);
@@ -9292,12 +9109,12 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
   };
 
   const regenerate = async () => {
-    if (!window.confirm('Generate a new identity?\n\nYour Pulse identity is anonymous and persistent. Regenerating only useful if you want to reset history. Requires API restart.')) return;
+    if (!window.confirm(tt('Make a new Pulse identity?\n\nYours is anonymous and stays the same. A new one is only useful to start your history over, and the app has to restart for it.'))) return;
     setErr('');
     try {
       const r = await fetch('/api/network-stats/regenerate', { method: 'POST' });
-      if (!r.ok) throw new Error('Failed');
-      alert(isStartOS() ? `Identity regenerated. Restart ${APP_NAME} in StartOS to apply.` : 'Identity regenerated. Restart the API container (Umbrel app menu → restart) to apply.');
+      if (!r.ok) throw new Error(tt('Could not save'));
+      alert(isStartOS() ? tt('Your new identity is made. Restart {app} in StartOS to use it.').replace('{app}', APP_NAME) : tt('Your new identity is made. Restart {app} from its menu in Umbrel to use it.').replace('{app}', APP_NAME));
     } catch (e) { setErr(e.message); }
   };
 
@@ -9335,13 +9152,13 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
                   try {
                     const r = await fetch('/api/network-stats/tor', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ enabled: next }) });
                     const j = await r.json().catch(()=>({}));
-                    if (!r.ok && r.status >= 500) throw new Error(j.error || ('server returned ' + r.status));
+                    if (!r.ok && r.status >= 500) throw new Error(j.error || 'HTTP ' + r.status);
                     // Backend returns ok=false WITH the reason if Tor unreachable.
                     // Revert optimistic toggle and surface the error.
                     if (next && j.ok === false) {
                       setTorOn(false);
                       setTorMode('unreachable');
-                      setTorError(j.error || 'Tor unreachable');
+                      setTorError(j.error || tt('Tor does not answer'));
                     } else if (next && j.ok) {
                       setTorMode(j.mode || 'tor');
                     } else if (!next && j.ok) {
@@ -9498,7 +9315,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
                   cursor: 'pointer', whiteSpace: 'nowrap', borderRadius: 2,
                   transition: 'all 0.15s ease',
                 }}
-              >{opt.label}</button>
+              >{tt(opt.label)}</button>
             ))}
           </div>
           <div style={{
@@ -10542,7 +10359,7 @@ function PulseBadge({ st, size = 6 }) {
   return (
     <span className="ls-pulse-badge" data-status={st.status} style={{display:'inline-flex', alignItems:'center', gap:5, fontFamily:'var(--fd)', fontSize: size > 5 ? '0.55rem' : '0.5rem', letterSpacing:'0.15em', color:st.color, textShadow: live ? `0 0 6px ${st.color}` : 'none', marginRight:14, whiteSpace:'nowrap'}}>
       <span style={{width:size, height:size, borderRadius:'50%', background:st.color, boxShadow:`0 0 6px ${st.color}`, animation: live || st.status === 'connecting' ? 'pulse 2s ease-in-out infinite' : 'none', willChange: live ? 'opacity' : 'auto'}}/>
-      {st.badge}
+      {word(st.badge)}
     </span>
   );
 }
@@ -12083,7 +11900,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           ctx.fillText(text, cx, y);
         };
         ctx.fillStyle = `rgba(${_ar},0.95)`;
-        line(say('Tap anywhere on the globe').toLocaleUpperCase(tongue), 600, 11, cy - 8);
+        line(say('Tap anywhere on the globe').toLocaleUpperCase(localeOf(tongue)), 600, 11, cy - 8);
         ctx.fillStyle = `rgba(${_ar},0.75)`;
         line(say('Snapped to ~500km region'), 500, 9, cy + 8);
       }
@@ -12513,7 +12330,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       willChange:'opacity',
     }}>
       <div>100%</div>
-      <div>SOLO</div>
+      <div>{word('SOLO')}</div>
     </div>
   );
 
@@ -12549,7 +12366,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           tabIndex={onOpenStrikers ? 0 : undefined}
           onKeyDown={onOpenStrikers ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenStrikers(); } } : undefined}
           style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', marginBottom:'0.4rem', cursor: onOpenStrikers ? 'pointer' : 'default'}}
-          title={onOpenStrikers ? 'Tap to view all Strikers' : undefined}
+          title={onOpenStrikers ? tt('Tap to see Strikers') : undefined}
         >
           <span>▸ {tt('Pulse')}</span>
           <PulseBadge st={pst} size={5}/>
@@ -12665,8 +12482,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 zIndex:5,
                 textShadow: placingPin ? '0 0 6px rgba(225,80,80,0.7)' : '0 0 6px rgba(var(--amber-rgb),0.6)',
               }}
-              aria-label={placingPin ? 'Cancel pin placement' : (poolPin ? 'Move pin' : 'Pin my pool')}
-              title={placingPin ? 'Cancel' : (poolPin ? 'Move pin' : 'Pin my pool')}
+              aria-label={placingPin ? tt('Cancel') : (poolPin ? tt('Move my pin') : tt('Pin my pool'))}
+              title={placingPin ? tt('Cancel') : (poolPin ? tt('Move my pin') : tt('Pin my pool'))}
             >
               {placingPin ? '✕' : (poolPin ? '↻' : '📍')}
             </button>
@@ -12687,7 +12504,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                   textShadow: '0 0 8px rgba(var(--amber-rgb),0.5)',
                 }}
                 role="button"
-                aria-label="Open block constellation simulator"
+                aria-label={tt('Simulate Mesh')}
               >◈ {tt('Simulate Mesh')}</div>
               {/* v1.11.x: Find Me only shown when peer count > 2. With 2 peers
                   the cube is in Bar stage taking up most of the canvas — the
@@ -12707,7 +12524,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                   textShadow: '0 0 8px rgba(var(--amber-rgb),0.5)',
                 }}
                 role="button"
-                aria-label="Find my pool"
+                aria-label={tt('Find Me')}
               >◎ {tt('Find Me')}</div>
               )}
               <div
@@ -12724,7 +12541,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                   textShadow: '0 0 6px rgba(0,0,0,0.9)',
                 }}
                 role="button"
-                aria-label="Reset view"
+                aria-label={tt('Reset')}
               >⟲ {tt('Reset')}</div>
               {/* v1.11.x: Simulator overlay was added here as a duplicate
                   during patch development. The pre-existing one above
@@ -12762,7 +12579,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           role={onOpenStrikers ? 'button' : undefined}
           tabIndex={onOpenStrikers ? 0 : undefined}
           onKeyDown={onOpenStrikers ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenStrikers(); } } : undefined}
-          title={onOpenStrikers ? 'Tap to view all Strikers' : undefined}
+          title={onOpenStrikers ? tt('Tap to see Strikers') : undefined}
           style={{
           borderTop:'1px dashed rgba(var(--amber-rgb),0.18)',
           paddingTop:'0.4rem',
@@ -12802,7 +12619,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         tabIndex={onOpenStrikers ? 0 : undefined}
         onKeyDown={onOpenStrikers ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenStrikers(); } } : undefined}
         style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', flexShrink:0, cursor: onOpenStrikers ? 'pointer' : 'default'}}
-        title={onOpenStrikers ? 'Tap to view all Strikers' : undefined}
+        title={onOpenStrikers ? tt('Tap to see Strikers') : undefined}
       >
         <span>▸ {tt('Pulse')}</span>
         <PulseBadge st={pst} size={6}/>
@@ -12934,8 +12751,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
               zIndex:5,
               textShadow: placingPin ? '0 0 8px rgba(225,80,80,0.7)' : '0 0 8px rgba(var(--amber-rgb),0.6)',
             }}
-            aria-label={placingPin ? 'Cancel pin placement' : (poolPin ? 'Move pin' : 'Pin my pool')}
-            title={placingPin ? 'Cancel' : (poolPin ? 'Move pin' : 'Pin my pool')}
+            aria-label={placingPin ? tt('Cancel') : (poolPin ? tt('Move my pin') : tt('Pin my pool'))}
+            title={placingPin ? tt('Cancel') : (poolPin ? tt('Move my pin') : tt('Pin my pool'))}
           >
             {placingPin ? '✕' : (poolPin ? '↻' : '📍')}
           </button>
@@ -12960,7 +12777,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 textShadow: '0 0 8px rgba(var(--amber-rgb),0.5)',
               }}
               role="button"
-              aria-label="Open block constellation simulator"
+              aria-label={tt('Simulate Mesh')}
             >◈ {tt('Simulate Mesh')}</div>
             {/* v1.11.x: Find Me only shown when peer count > 2. See compact
                 branch comment for rationale. */}
@@ -12979,7 +12796,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 textShadow: '0 0 8px rgba(var(--amber-rgb),0.5)',
               }}
               role="button"
-              aria-label="Find my pool"
+              aria-label={tt('Find Me')}
             >◎ {tt('Find Me')}</div>
             )}
             <div
@@ -12996,7 +12813,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
                 textShadow: '0 0 6px rgba(0,0,0,0.9)',
               }}
               role="button"
-              aria-label="Reset view"
+              aria-label={tt('Reset')}
             >⟲ {tt('Reset')}</div>
             {/* v1.11.x: Simulator overlay was added here as a duplicate
                 during patch development. The pre-existing one above
@@ -13052,10 +12869,10 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           </div>
           <div className="lp-links">
             {onOpenStrikers && (ns.peers && ns.peers.length > 0) ? (
-              <span className="lp-open" role="button" tabIndex={0} onClick={onOpenStrikers} title="Tap to view all Strikers"
+              <span className="lp-open" role="button" tabIndex={0} onClick={onOpenStrikers} title={tt('Tap to see Strikers')}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenStrikers(); } }}>▸ {tt('Tap to see Strikers')}</span>
             ) : <span/>}
-            <span className="lp-again" role="button" tabIndex={0} aria-label="Rebuild pulse visualization" title="Rebuild the globe / mesh"
+            <span className="lp-again" role="button" tabIndex={0} aria-label={tt('⟲ rebuild pulse')} title={tt('Draw the globe and the mesh again')}
               onClick={(e) => { e.stopPropagation(); rebuildPulse(); }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rebuildPulse(); } }}>{tt('⟲ rebuild pulse')}</span>
           </div>
@@ -13067,7 +12884,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         role={onOpenStrikers ? 'button' : undefined}
         tabIndex={onOpenStrikers ? 0 : undefined}
         onKeyDown={onOpenStrikers ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenStrikers(); } } : undefined}
-        title={onOpenStrikers ? 'Tap to view all Strikers' : undefined}
+        title={onOpenStrikers ? tt('Tap to see Strikers') : undefined}
         style={{
         borderTop:'1px dashed rgba(var(--amber-rgb),0.18)',
         paddingTop:'0.5rem',
@@ -13102,8 +12919,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
             letterSpacing:'0.18em', color:'var(--text-2)', cursor:'pointer',
             userSelect:'none', display:'inline-flex', alignItems:'center', gap:4,
           }}
-          aria-label="Rebuild pulse visualization"
-          title="Rebuild the globe / mesh"
+          aria-label={tt('⟲ rebuild pulse')}
+          title={tt('Draw the globe and the mesh again')}
         >{tt('⟲ rebuild pulse')}</span>
       </div>
       </>
@@ -13165,7 +12982,7 @@ function strikerLabel(row, tt, ownStatus) {
 }
 
 function benchClaimError(j, tt) {
-  if (j && j.message) return j.message;
+  if (j && j.message && said(j.message) !== j.message) return said(j.message);
   switch ((j && j.error) || '') {
     case 'invalid_name': return tt('1\u201324 chars: letters, digits, space . _ - \' only.');
     case 'registry_not_configured': return tt('Name registry isn\u2019t configured.');
@@ -13398,17 +13215,17 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
       {showDisc && (
         <div style={{ position:'fixed', inset:0, background:'rgba(3,4,5,0.86)', backdropFilter:'blur(3px)', display:'flex', alignItems:'center', justifyContent:'center', padding:18, zIndex:300 }} onClick={e => e.target === e.currentTarget && setShowDisc(false)}>
           <div className="ls-pop" style={{ background:'var(--bg-raised)', border:'1px solid var(--border-hot)', borderRadius:14, padding:'17px 16px', width:'min(420px, 100%)', boxSizing:'border-box', boxShadow:'0 20px 50px rgba(0,0,0,0.8)' }}>
-            <div style={{ fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.82rem', color:'var(--amber)', marginBottom:11 }}>{'Tuning settings — use at your own risk'}</div>
+            <div style={{ fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.82rem', color:'var(--amber)', marginBottom:11 }}>{tt('Tuning settings — use at your own risk')}</div>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('These settings are crowdsourced from other miners\u2019 hardware and shown for informational purposes only. Every chip, board, power supply, and cooling setup is different — settings that are stable on someone else\u2019s device may overheat, damage, destabilize, or shorten the life of yours.')}</p>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('Overclocking and voltage changes carry inherent risk, including hardware failure, fire, property damage, or data loss. You are solely responsible for any changes you make to your equipment and for operating it safely.')}</p>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('LoneStrike and its developer provide this feature \u201Cas is,\u201D with no warranty of any kind, and accept no liability for any damage, loss, injury, or other harm arising from the use of these settings or this software.')}</p>
             <div onClick={() => setDiscChecked(v => !v)} style={{ display:'flex', gap:9, alignItems:'flex-start', margin:'13px 0', cursor:'pointer' }}>
               <div style={{ width:18, height:18, borderRadius:4, border:'1.5px solid ' + (discChecked ? 'var(--green)' : 'var(--border-hot)'), flexShrink:0, display:'grid', placeItems:'center', color:'var(--green)', fontSize:'0.7rem', background:'var(--bg-deep)' }}>{discChecked ? '✓' : ''}</div>
-              <span style={{ fontFamily:'var(--fd)', fontSize:'0.62rem', color:'var(--text-1)' }}>{'I understand and accept these risks.'}</span>
+              <span style={{ fontFamily:'var(--fd)', fontSize:'0.62rem', color:'var(--text-1)' }}>{tt('I understand and accept these risks.')}</span>
             </div>
             <div style={{ display:'flex', gap:8 }}>
-              <button onClick={() => setShowDisc(false)} style={{ flex:1, padding:9, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.58rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor:'pointer', border:'1px solid var(--border)', background:'transparent', color:'var(--text-2)' }}>{'Cancel'}</button>
-              <button onClick={acceptDisclaimer} disabled={!discChecked} style={{ flex:1, padding:9, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.58rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor: discChecked ? 'pointer' : 'default', border:'none', background: discChecked ? 'var(--amber)' : 'var(--text-3)', color:'var(--on-hot, #000)', opacity: discChecked ? 1 : 0.5 }}>{'Accept & Copy'}</button>
+              <button onClick={() => setShowDisc(false)} style={{ flex:1, padding:9, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.58rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor:'pointer', border:'1px solid var(--border)', background:'transparent', color:'var(--text-2)' }}>{tt('Cancel')}</button>
+              <button onClick={acceptDisclaimer} disabled={!discChecked} style={{ flex:1, padding:9, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.58rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor: discChecked ? 'pointer' : 'default', border:'none', background: discChecked ? 'var(--amber)' : 'var(--text-3)', color:'var(--on-hot, #000)', opacity: discChecked ? 1 : 0.5 }}>{tt('Accept & Copy')}</button>
             </div>
           </div>
         </div>
@@ -13645,7 +13462,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
   // Coverage is approximate but good enough for "wow, global network" feel.
   // Returns null if loc is missing or invalid.
   const flagFromLoc = (loc) => {
-    const UNK = { flag: '🌐', label: 'unknown' };
+    const UNK = { flag: '🌐', label: word('Unknown') };
     if (!Array.isArray(loc) || loc.length !== 2) return UNK;
     const [lat, lon] = loc;
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return UNK;
@@ -13945,8 +13762,8 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                 key={b}
                 data-badge={b}
                 src={BADGE_META[b].art}
-                width={22} height={22} alt={BADGE_META[b].label} draggable={false}
-                title={`${BADGE_META[b].label} — ${tt(BADGE_META[b].desc)}`}
+                width={22} height={22} alt={tt(BADGE_META[b].label)} draggable={false}
+                title={`${tt(BADGE_META[b].label)} — ${tt(BADGE_META[b].desc)}`}
                 className={isOwn && newlyEarnedBadges.has(b) ? 'ss-badge-unlock' : ''}
                 style={{ width:22, height:22, margin:'-3px 0', display:'block', flexShrink:0, filter:'drop-shadow(0 1px 2px rgba(0,0,0,.5))' }}
               />
@@ -14030,16 +13847,16 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                  to leave); there is intentionally no Cancel / backdrop-dismiss. */
               <div style={{ padding:'8px 2px 4px' }}>
                 <div style={{ background:'var(--bg-raised)', border:'1px solid var(--border-hot)', borderRadius:14, padding:'17px 16px', boxShadow:'0 10px 30px rgba(0,0,0,0.5)' }}>
-                  <div style={{ fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.82rem', color:'var(--amber)', marginBottom:11 }}>{'Tuning settings — use at your own risk'}</div>
+                  <div style={{ fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.82rem', color:'var(--amber)', marginBottom:11 }}>{tt('Tuning settings — use at your own risk')}</div>
                   <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('These settings are crowdsourced from other miners\u2019 hardware and shown for informational purposes only. Every chip, board, power supply, and cooling setup is different — settings that are stable on someone else\u2019s device may overheat, damage, destabilize, or shorten the life of yours.')}</p>
                   <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('Overclocking and voltage changes carry inherent risk, including hardware failure, fire, property damage, or data loss. You are solely responsible for any changes you make to your equipment and for operating it safely.')}</p>
                   <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.65, color:'var(--text-2)', marginBottom:9 }}>{tt('LoneStrike and its developer provide this feature \u201Cas is,\u201D with no warranty of any kind, and accept no liability for any damage, loss, injury, or other harm arising from the use of these settings or this software.')}</p>
                   <div onClick={() => setBenchChecked(v => !v)} style={{ display:'flex', gap:9, alignItems:'flex-start', margin:'13px 0', cursor:'pointer' }}>
                     <div style={{ width:18, height:18, borderRadius:4, border:'1.5px solid ' + (benchChecked ? 'var(--green)' : 'var(--border-hot)'), flexShrink:0, display:'grid', placeItems:'center', color:'var(--green)', fontSize:'0.7rem', background:'var(--bg-deep)' }}>{benchChecked ? '✓' : ''}</div>
-                    <span style={{ fontFamily:'var(--fd)', fontSize:'0.62rem', color:'var(--text-1)' }}>{'I understand and accept these risks.'}</span>
+                    <span style={{ fontFamily:'var(--fd)', fontSize:'0.62rem', color:'var(--text-1)' }}>{tt('I understand and accept these risks.')}</span>
                   </div>
-                  <button onClick={acceptBenchGate} disabled={!benchChecked} style={{ width:'100%', padding:10, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.6rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor: benchChecked ? 'pointer' : 'default', border:'none', background: benchChecked ? 'var(--amber)' : 'var(--text-3)', color:'var(--on-hot, #000)', opacity: benchChecked ? 1 : 0.5 }}>{`Accept & View Benchmarks · ${Math.min(benchCount + 1, BENCH_ACCEPTS_REQUIRED)} of ${BENCH_ACCEPTS_REQUIRED}`}</button>
-                  <div style={{ marginTop:8, textAlign:'right', fontFamily:'var(--fm)', fontSize:'0.5rem', letterSpacing:'0.04em', lineHeight:1.4, color:'var(--text-3)' }}>{benchCount >= BENCH_ACCEPTS_REQUIRED - 1 ? 'Last time message appears' : 'Appears 3 separate times, then not again'}</div>
+                  <button onClick={acceptBenchGate} disabled={!benchChecked} style={{ width:'100%', padding:10, borderRadius:7, fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.6rem', letterSpacing:'0.08em', textTransform:'uppercase', cursor: benchChecked ? 'pointer' : 'default', border:'none', background: benchChecked ? 'var(--amber)' : 'var(--text-3)', color:'var(--on-hot, #000)', opacity: benchChecked ? 1 : 0.5 }}>{tt('Accept & View Benchmarks · {n} of {m}').replace('{n}', Math.min(benchCount + 1, BENCH_ACCEPTS_REQUIRED)).replace('{m}', BENCH_ACCEPTS_REQUIRED)}</button>
+                  <div style={{ marginTop:8, textAlign:'right', fontFamily:'var(--fm)', fontSize:'0.5rem', letterSpacing:'0.04em', lineHeight:1.4, color:'var(--text-3)' }}>{benchCount >= BENCH_ACCEPTS_REQUIRED - 1 ? tt('This message won’t come again') : tt('This message comes 3 times, then not again')}</div>
                 </div>
               </div>
             ))}
@@ -14478,7 +14295,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                       }}>
                         <img src={m.art} width={44} height={44} alt="" draggable={false} style={{width:44,height:44,flexShrink:0,filter:'drop-shadow(0 2px 4px rgba(0,0,0,.5))'}}/>
                         <div style={{flex:1, minWidth:0}}>
-                          <div style={{fontFamily:'var(--fd)', fontSize:'0.7rem', fontWeight:600, color:'var(--text-1)', letterSpacing:'0.05em'}}>{m.label}</div>
+                          <div style={{fontFamily:'var(--fd)', fontSize:'0.7rem', fontWeight:600, color:'var(--text-1)', letterSpacing:'0.05em'}}>{tt(m.label)}</div>
                           <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)'}}>{tt(m.desc)}</div>
                         </div>
                       </div>
@@ -14598,7 +14415,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
     if (d == null || !isFinite(d)) return '—';
     const ms = Date.now() + d * 86400 * 1000;
     const dt = new Date(ms);
-    return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    return when(dt, { year: 'numeric', month: 'short', day: 'numeric' });
   };
   const fmtPctSafe = (v, digits = 2) => {
     if (!isFinite(v) || v <= 0) return '—';
@@ -15101,7 +14918,7 @@ function WebhooksTab({tt=(x)=>x}) {
 
   const add = async () => {
     setErr('');
-    if (!url.trim()) { setErr('URL required'); return; }
+    if (!url.trim()) { setErr(tt('Enter the URL first')); return; }
     const evList = Object.entries(events).filter(([,v])=>v).map(([k])=>k);
     if (!evList.length) { setErr(tt('Select at least one event')); return; }
     setLoading(true);
@@ -15111,7 +14928,7 @@ function WebhooksTab({tt=(x)=>x}) {
         body: JSON.stringify({op:'add', name: name||'Webhook', url, events: evList, allowInternal}),
       });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error || 'Failed');
+      if (!r.ok) throw new Error(said(j.error) || tt('Could not save'));
       setName(''); setUrl(''); setAllowInternal(false); load();
     } catch (e) { setErr(e.message); }
     finally { setLoading(false); }
@@ -15126,7 +14943,7 @@ function WebhooksTab({tt=(x)=>x}) {
       const j = await r.json().catch(() => ({}));
       setTests(t => ({...t, [id]: j.ok
         ? {ok:true, text:`✓ ${tt('Test sent')} (HTTP ${j.status})`}
-        : {ok:false, text:`⚠ ${j.error || 'Failed'}`}}));
+        : {ok:false, text:`⚠ ${said(j.error) || tt('Test failed')}`}}));
     } catch (e) { setTests(t => ({...t, [id]: {ok:false, text:`⚠ ${e.message}`}})); }
   };
   const remove = async (id) => {
@@ -15136,7 +14953,7 @@ function WebhooksTab({tt=(x)=>x}) {
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({op:'remove', id}),
       });
-      if (!r.ok) throw new Error('Failed');
+      if (!r.ok) throw new Error(tt('Could not save'));
       load();
     } catch (e) { alert(e.message); }
   };
@@ -15287,11 +15104,11 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
         '',
         JSON.stringify(snap, null, 2),
       ].join('\n');
-      if (lsCopyOrShow(lines, 'Copy the debug snapshot')) {
+      if (lsCopyOrShow(lines, tt('Copy the snapshot'))) {
         setCopied(true); setTimeout(() => setCopied(false), 1800);
       }
     } catch (e) {
-      alert('Copy failed: ' + e.message);
+      alert(tt('Could not copy') + ': ' + e.message);
     }
   };
 
@@ -15349,7 +15166,7 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
       // Revoke after a tick so Safari has time to actually start the download.
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
-      alert('Download failed: ' + e.message);
+      alert(tt('Could not save the file') + ': ' + e.message);
     }
   };
 
@@ -15360,33 +15177,33 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
       </div>
 
       <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em', color:'var(--text-3)', textTransform:'uppercase', marginBottom:4}}>{tt('Master')}</div>
-      <Toggle k="enabled" label={tt("Show debug overlay")} helper="Top-right green panel that updates live."/>
+      <Toggle k="enabled" label={tt("Show debug overlay")} helper={tt('A green panel at the top right that updates live.')}/>
 
       <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em', color:'var(--text-3)', textTransform:'uppercase', marginTop:'1.2rem', marginBottom:4}}>{tt('Page')}</div>
-      <Toggle k="layout"  label={tt("Layout")}   helper="Viewport, header/footer, carousel/slot/card metrics. WASTED >20px = under-fill bug."/>
-      <Toggle k="state"   label={tt("State")}    helper="Display mode (PWA/browser/iframe), breakpoint, body classes, useCarousel."/>
-      <Toggle k="network" label={tt("Network")}  helper="Pool loaded, last update, connection status, stratum port health."/>
-      <Toggle k="build"   label={tt("Build")}    helper="Compose version, active SW cache name, SW state, current path."/>
+      <Toggle k="layout"  label={tt("Layout")}   helper={tt('The sizes of the screen, header, footer and cards. WASTED over 20 px means a card is not filled.')}/>
+      <Toggle k="state"   label={tt("State")}    helper={tt('How the page is shown: as an app, in the browser or in a frame, how wide, and in which layout.')}/>
+      <Toggle k="network" label={tt("Network")}  helper={tt('Whether the pool’s data has loaded, its last update, the connection and the stratum ports.')}/>
+      <Toggle k="build"   label={tt("Build")}    helper={tt('The version, the copy kept for offline use and its state, and the current page.')}/>
 
       <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em', color:'var(--text-3)', textTransform:'uppercase', marginTop:'1.2rem', marginBottom:4}}>{tt('Diagnostic streams')}</div>
-      <Toggle k="performance" label={tt("Performance")} helper="FPS (current + 30s avg), JS memory (Chrome only), long-task count, DOM nodes, page-load timing."/>
-      <Toggle k="errors"      label={tt("Errors")}      helper="window.error count + last few, plus unhandled promise rejections."/>
-      <Toggle k="consoleLog"  label={tt("Console capture")} helper="Last 15 console.log/warn/error messages with timestamps. Critical when iOS DevTools isn't an option."/>
-      <Toggle k="api"         label={tt("API trace")}   helper="Every fetch() call: method, path, status, latency. Status ≥400 or >1s flagged."/>
-      <Toggle k="transport"   label={tt("Transport (WS/SSE)")} helper="Every WebSocket and EventSource: URL, ready state, message count, time since last frame, close code/reason. Catches stale-data bugs from silently closed sockets."/>
-      <Toggle k="resources"   label={tt("Resource timing")} helper="Last 10 slow (>500ms) or large (>100KB) resource loads. Diagnoses CDN issues and oversized assets."/>
+      <Toggle k="performance" label={tt("Performance")} helper={tt('Frames per second now and over 30 s, memory (Chrome only), long tasks, the size of the page and how long it took to load.')}/>
+      <Toggle k="errors"      label={tt("Errors")}      helper={tt('How many errors the page had, and the last ones.')}/>
+      <Toggle k="consoleLog"  label={tt("Console capture")} helper={tt('The last 15 console messages with their times, for phones without developer tools.')}/>
+      <Toggle k="api"         label={tt("API trace")}   helper={tt('Every request the page makes: method, path, status and time. Status 400 and up, or over 1 s, is marked.')}/>
+      <Toggle k="transport"   label={tt("Transport (WS/SSE)")} helper={tt('Every live connection (WebSocket, EventSource): address, state, messages, how long since the last one, and why it closed.')}/>
+      <Toggle k="resources"   label={tt("Resource timing")} helper={tt('The last 10 files that were slow to load (over 500 ms) or are large (over 100 KB).')}/>
 
       <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em', color:'var(--text-3)', textTransform:'uppercase', marginTop:'1.2rem', marginBottom:4}}>{tt('Environment')}</div>
-      <Toggle k="device"       label={tt("Device")}      helper="UA, DPR, online, connection type/downlink, touch points, orientation, prefers-* settings, safe-area insets, visualViewport."/>
-      <Toggle k="visibility"   label={tt("Visibility")}  helper="Page visible/hidden state, transition count, time since last change. Catches iOS PWA suspend/resume."/>
-      <Toggle k="battery"      label={tt("Battery")}     helper="Level, charging state, time-to-full or time-remaining. Not exposed by iOS Safari."/>
-      <Toggle k="webgl"        label={tt("WebGL")}       helper="Every <canvas> with intrinsic + rendered size, GPU renderer string, context-loss event count."/>
-      <Toggle k="caches"       label={tt("Cache storage")} helper="Every Cache Storage cache + entry count, plus origin storage usage/quota/persisted-flag from StorageManager."/>
-      <Toggle k="capabilities" label={tt("Capabilities")} helper="Feature support matrix: WebGL2, Wasm, ServiceWorker, Cache, IDB, WakeLock, Push, Clipboard, isSecureContext, etc."/>
-      <Toggle k="theme"        label={tt("Theme vars")}  helper="Every --ss-* CSS custom property declared at :root, with computed values. Useful for skin/theme debugging."/>
-      <Toggle k="pool"         label={tt("Pool detail")} helper="Worker count breakdown (online/stale/offline), hashrate, last share age, recent block count."/>
-      <Toggle k="interaction"  label={tt("Interaction")} helper="Last tap coords + idle time. Useful for swipe/touch debugging."/>
-      <Toggle k="storage"      label={tt("LocalStorage")} helper="Every ss_* localStorage key + value + total size. Verbose."/>
+      <Toggle k="device"       label={tt("Device")}      helper={tt('Browser, screen, touch, connection, orientation, display preferences and safe areas.')}/>
+      <Toggle k="visibility"   label={tt("Visibility")}  helper={tt('Whether the page is on the screen, and when it was hidden or came back.')}/>
+      <Toggle k="battery"      label={tt("Battery")}     helper={tt('Level, charging, and the time to full or empty. Safari on an iPhone does not tell.')}/>
+      <Toggle k="webgl"        label={tt("WebGL")}       helper={tt('Every canvas with its size, the graphics chip, and how often a canvas was lost.')}/>
+      <Toggle k="caches"       label={tt("Cache storage")} helper={tt('Every cache with its number of entries, and how much storage is used and allowed.')}/>
+      <Toggle k="capabilities" label={tt("Capabilities")} helper={tt('What this browser can do: WebGL2, WebAssembly, offline use, clipboard, keeping the screen on and more.')}/>
+      <Toggle k="theme"        label={tt("Theme vars")}  helper={tt('Every color and size the theme sets, with its value.')}/>
+      <Toggle k="pool"         label={tt("Pool detail")} helper={tt('Workers online, quiet and offline, hashrate, the age of the last share, and recent blocks.')}/>
+      <Toggle k="interaction"  label={tt("Interaction")} helper={tt('Where you last tapped, and how long ago.')}/>
+      <Toggle k="storage"      label={tt("LocalStorage")} helper={tt('Everything this app keeps in this browser, with its size.')}/>
 
       <div style={{display:'flex', gap:8, marginTop:'1.2rem', flexWrap:'wrap'}}>
         <button onClick={copySnapshot} style={{
@@ -15396,7 +15213,7 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
           fontFamily:'var(--fd)', fontSize:'0.65rem', letterSpacing:'0.1em',
           textTransform:'uppercase', cursor:'pointer',
         }}>
-          {copied ? '✓ Copied' : 'Copy snapshot'}
+          {copied ? `✓ ${tt('COPIED')}` : tt('Copy the snapshot')}
         </button>
         <button onClick={downloadLogs} style={{
           flex:'1 1 130px', padding:'0.55rem', background:'var(--bg-raised)',
@@ -15465,12 +15282,12 @@ function PoolAlignmentBlock({ worker, tt = (x) => x }) {
     try {
       const r = await fetch(`/api/miners/poll/${encodeURIComponent(worker.name)}`, { method:'POST' });
       const data = await r.json();
-      if (!r.ok || !data.ok) throw new Error(data.error || 'Recheck failed');
+      if (!r.ok || !data.ok) throw new Error(said(data.error) || tt('The check did not work'));
       // v1.9.0 sent {alignment}; v1.9.1+ sends {record} — tolerate both.
       const next = data.record ? (data.record.alignment || null) : (data.alignment || null);
       if (next) setOverride({ ...next, lastCheckedAt: Date.now() });
     } catch (e) {
-      setError(e.message || 'Recheck failed');
+      setError(e.message || tt('The check did not work'));
     } finally {
       setBusy(false);
     }
@@ -15550,9 +15367,9 @@ function PoolAlignmentBlock({ worker, tt = (x) => x }) {
                                 color:p.active?'var(--green)':'var(--text-3)',
                                 border:`1px solid ${p.active?'var(--green)':'var(--text-3)'}`,
                                 padding:'1px 5px',borderRadius:2}}>
-                    {p.active ? tt('ACTIVE') : `PRIO ${p.priority ?? '?'}`}
+                    {p.active ? tt('ACTIVE') : tt('No. {n}').replace('{n}', p.priority ?? '?')}
                   </span>
-                  <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)'}}>{p.status || ''}</span>
+                  <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)'}}>{tt(p.status || '')/* 'Alive' or 'Dead', as cgminer says it */}</span>
                 </div>
                 <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-1)',wordBreak:'break-all'}}>{p.url || '\u2014'}</div>
                 {p.user && <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',wordBreak:'break-all',marginTop:1}}>{tt('user')}: {p.user}</div>}
@@ -15799,7 +15616,7 @@ function LiveStatsBlock({ tt = (x) => x, worker }) {
           {showAdvanced && Object.entries(live.advanced).map(([k, v]) => (
             <div key={k} style={kvRow}>
               <span style={{...kvLabel, textTransform:'none', letterSpacing:'0.02em', color:'var(--text-3)'}}>{tt(ADV_LABELS[k] || k)}</span>
-              <span style={{...kvVal, fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-2)', wordBreak:'break-all', textAlign:'right', maxWidth:'60%'}}>{String(v)}</span>
+              <span style={{...kvVal, fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-2)', wordBreak:'break-all', textAlign:'right', maxWidth:'60%'}}>{said(String(v))}</span>
             </div>
           ))}
         </>
@@ -15924,9 +15741,9 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       });
       const j = await r.json();
-      if (j && j.ok) setMsg({ ok: true, text: (okText || '✓ Sent') + (j.note ? ' — ' + j.note : (j.restart ? ' — miner restarting' : '')) });
-      else setMsg({ ok: false, text: (j && (j.message || j.error)) || 'request failed' });
-    } catch { setMsg({ ok: false, text: 'request failed — miner unreachable?' }); }
+      if (j && j.ok) setMsg({ ok: true, text: (okText || tt('✓ Sent')) + (j.note ? ': ' + said(j.note) : (j.restart ? ' · ' + tt('the miner restarts') : '')) });
+      else setMsg({ ok: false, text: said(j && (j.message || j.error)) || tt('Did not work. Try again.') });
+    } catch { setMsg({ ok: false, text: tt('Can’t reach the miner.') }); }
     finally { setBusy(false); }
   }
 
@@ -15934,17 +15751,17 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
     if (!allChecked || busy) return;
     const payload = { action: 'tuning', frequency: freq, coreVoltage: volt, autofanspeed: auto };
     if (!auto) payload.fanspeed = fan;
-    post(payload, '✓ Applied');
+    post(payload, tt('✓ Applied'));
   }
   function applyAvalon() {
     if (!allChecked || busy) return;
     const payload = { action: 'avalon', level };
     if (auto) payload.fanAuto = true; else payload.fanspeed = fan;
-    post(payload, '✓ Applied');
+    post(payload, tt('✓ Applied'));
   }
   function doApplyPool() {
     setConfirmPool(false);
-    post({ action: 'pool', url: pool.url, port: parseInt(pool.port, 10), user: pool.user, password: pool.pass, restart: true }, '✓ Pool written');
+    post({ action: 'pool', url: pool.url, port: parseInt(pool.port, 10), user: pool.user, password: pool.pass, restart: true }, tt('✓ Pool written'));
   }
 
   // ── styling (matches app tokens) ───────────────────────────────────────────
@@ -16329,7 +16146,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
         <div style={{padding:'1rem 1.25rem'}}>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'0.5rem',marginBottom:'1rem'}}>
             <div style={heroBox}><div style={heroLbl}>{tt('Hashrate')}</div><div style={heroVal}>{on ? fmtHr(w.hashrate) : tt('offline')}</div></div>
-            <div style={{...heroBox, position:'relative'}}><div style={{...heroLbl, margin:'0 14px 4px'}}>{tt('Best Diff')}</div><div style={heroVal}>{fmtDiff(w.bestshare||0)}</div>{(w.bestever||0) > (w.bestshare||0) && <div style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:2}}>{tt('lifetime')}: {fmtDiff(w.bestever)}</div>}<button onClick={()=>resetBestDiff(w.name)} title="Reset best difficulty" style={{position:'absolute',top:5,right:5,background:'none',border:'1px solid var(--border-hot)',color:'var(--text-3)',fontSize:'0.62rem',lineHeight:1,padding:'2px 5px',borderRadius:3,cursor:'pointer'}}>⟲</button></div>
+            <div style={{...heroBox, position:'relative'}}><div style={{...heroLbl, margin:'0 14px 4px'}}>{tt('Best Diff')}</div><div style={heroVal}>{fmtDiff(w.bestshare||0)}</div>{(w.bestever||0) > (w.bestshare||0) && <div style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:2}}>{tt('lifetime')}: {fmtDiff(w.bestever)}</div>}<button onClick={()=>resetBestDiff(w.name)} title={tt('Reset best difficulty')} style={{position:'absolute',top:5,right:5,background:'none',border:'1px solid var(--border-hot)',color:'var(--text-3)',fontSize:'0.62rem',lineHeight:1,padding:'2px 5px',borderRadius:3,cursor:'pointer'}}>⟲</button></div>
             <div style={heroBox}><div style={heroLbl}>{tt('Work Done')}</div><div style={{...heroVal,color:'var(--green)'}}>{fmtDiff(work)}</div></div>
             <div style={heroBox}><div style={heroLbl}>{tt('Last Share')}</div><div style={{...heroVal,color:on?'var(--green)':'var(--text-2)'}}>{w.lastSeen?fmtAgoShort(w.lastSeen):'—'}</div></div>
           </div>
@@ -16833,7 +16650,7 @@ export default function App() {
   // browser with English fallback. tt(en) returns the translation or English.
   const [lang, setLang] = useState(() => loadLang());
   const tt = useMemo(() => makeTT(lang), [lang]);
-  setTimeWords(tt);   // "3m ago", "82 yrs" (utils.js)
+  setTimeWords(tt, lang);   // "3m ago", "82 yrs", dates and tooltips (utils.js, words.js)
   const onLangChange = useCallback((code) => {
     if (!SUPPORTED.includes(code)) return;
     setLang(code); saveLang(code);
@@ -16886,20 +16703,20 @@ export default function App() {
       const h = on ? halvingAt(tickerPoolRef.current?.network?.height) : null;
       if (h && (h.left <= HALVING_SOON || h.since <= HALVING_AFTER)) {
         holidayPillRef.current = h.since <= HALVING_AFTER
-          ? { label: '½ HALVING', value: ttl('TODAY'), event: true }
-          : { label: '½ HALVING', value: `${h.left.toLocaleString()} ${ttl('BLOCKS')}`, event: h.left <= 144 };
+          ? { label: `½ ${ttl('HALVING')}`, value: ttl('TODAY'), event: true }
+          : { label: `½ ${ttl('HALVING')}`, value: `${h.left.toLocaleString()} ${ttl('BLOCKS')}`, event: h.left <= 144 };
         return;
       }
       // Bitcoin's own days: the genesis block, the white paper
       const b = on ? bitcoinDay(new Date()) : null;
       if (b) {
-        holidayPillRef.current = { label: b.id === 'genesis' ? '⛓ GENESIS BLOCK' : '📜 WHITEPAPER', value: `${b.years} ${ttl('YEARS')}`, event: true };
+        holidayPillRef.current = { label: b.id === 'genesis' ? `⛓ ${ttl('GENESIS BLOCK')}` : `📜 ${ttl('WHITE PAPER')}`, value: `${b.years} ${ttl('YEARS')}`, event: true };
         return;
       }
       const c = on ? holidayCountdown(new Date()) : null;
       const look = c && HOLIDAY_THEMES[c.id];
       holidayPillRef.current = look ? {
-        label: `${look.holiday?.emoji || '✦'} ${String(ttl(look.label) || look.label).toUpperCase()}`,
+        label: `${look.holiday?.emoji || '✦'} ${String(ttl(look.label) || look.label).toLocaleUpperCase(localeOf(lang))}`,
         value: c.days === 0 ? ttl('TODAY') : `${c.days}d`,
         event: c.days === 0,
       } : null;
@@ -17807,18 +17624,18 @@ export default function App() {
         <span className="ls-footer-left" style={{display:'flex',alignItems:'baseline',gap:'0.45em',minWidth:0,flexShrink:1}}>
           <span className="ls-footer-version" style={{flexShrink:0}}>v{SHOWN_VERSION}</span>
           {(() => {
-            const rest = [!isMobile && 'ckpool-solo', poolState?.privateMode && '🔒 PRIVATE', minimalMode && 'MIN'].filter(Boolean);
+            const rest = [!isMobile && 'ckpool-solo', poolState?.privateMode && `🔒 ${tt('PRIVATE')}`, minimalMode && tt('MIN')].filter(Boolean);
             return rest.length > 0 && (
               <span className="ls-footer-rest" style={{overflow:'hidden',textOverflow:'ellipsis',minWidth:0}}>{'· ' + rest.join(' · ')}</span>
             );
           })()}
         </span>
-        <a href="https://github.com/danhaus93-ops/solostrike-umbrel" target="_blank" rel="noopener noreferrer" title="View source on GitHub" style={{display:'inline-flex', alignItems:'center', justifyContent:'center', color:'var(--text-2)', textDecoration:'none', padding:'2px 6px', lineHeight:1, flexShrink:0}}>
+        <a href="https://github.com/danhaus93-ops/solostrike-umbrel" target="_blank" rel="noopener noreferrer" title={tt('The code on GitHub')} style={{display:'inline-flex', alignItems:'center', justifyContent:'center', color:'var(--text-2)', textDecoration:'none', padding:'2px 6px', lineHeight:1, flexShrink:0}}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
           </svg>
         </a>
-        {IS_CASH ? (<span style={{flexShrink:0}}>{tt('Ports')} <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/>{LS_PORTS.sv2 && (<span> · <span title="Stratum V2" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(52,211,153,0.45)', background:'rgba(52,211,153,0.06)', verticalAlign:'1px', marginRight:4}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>) : (<span style={{flexShrink:0}}>{tt('Ports')} <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/> · <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.hobby}/> · <span title="TLS encryption via stunnel" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.tls} ssl/>{LS_PORTS.sv2Pubkey && (<span> · <span title="Stratum V2 (encrypted): for miners with SV2 firmware" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(245,166,35,0.45)', background:'rgba(245,166,35,0.05)', verticalAlign:'1px'}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>)}
+        {IS_CASH ? (<span style={{flexShrink:0}}>{tt('Ports')} <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/>{LS_PORTS.sv2 && (<span> · <span title="Stratum V2" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(52,211,153,0.45)', background:'rgba(52,211,153,0.06)', verticalAlign:'1px', marginRight:4}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>) : (<span style={{flexShrink:0}}>{tt('Ports')} <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/> · <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.hobby}/> · <span title={tt('Encrypted with TLS, through stunnel')} style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.tls} ssl/>{LS_PORTS.sv2Pubkey && (<span> · <span title={tt('Connected over Stratum V2 (encrypted)')} style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(245,166,35,0.45)', background:'rgba(245,166,35,0.05)', verticalAlign:'1px'}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>)}
       </footer>
       )}
 

@@ -6,21 +6,30 @@ import { fmtNum } from '../cards/num.js';
 import { useBox } from '../cards/box.js';
 import { calm } from '../steam/calm.js';
 import { look } from './look.js';
+import { word, when, localeOf } from '../../words.js';
 import { JACKPOT, Jackpot } from './Roll.jsx';
 const INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
 
 const lastPart = (s) => { const t = String(s || '').replace(/ \(SV2\)$/, ''); return t.slice(t.lastIndexOf('.') + 1); };
+// a line of the note's small print: in a language that needs more room its letters get
+// smaller, and where letters join up (Arabic, Hindi, Thai) they are not spaced apart
+let ruler = null;
+const wide = (s, font) => { try { ruler = ruler || document.createElement('canvas').getContext('2d'); ruler.font = font; return ruler.measureText(s).width; } catch (_) { return s.length * parseFloat(font) * 0.6; } };
+function Print({ s, size, gap = 0, max, weight = 400, face = 'Old Standard TT', ...rest }) {
+  const joined = /[\u0600-\u0e7f]/.test(s), g = joined ? 0 : gap, w = wide(s, `${weight} ${size * 4}px "${face}", serif`) / 4 + g * s.length, k = Math.min(1, max / Math.max(w, 1));
+  return <text {...rest} fontFamily={`${face}, serif`} fontWeight={weight} fontSize={size * k} letterSpacing={g * k}>{s}</text>;
+}
 export function NoteBill({ block, at, style, blank = false }) {
-  const h = block && block.height != null ? Number(block.height) : 0, sum = block && (Number(block.reward) > 1e5 ? Number(block.reward) / 1e8 : Number(block.reward)) || 3.125, who = lastPart(block && (block.finder || block.worker)) || 'solo';
+  const h = block && block.height != null ? Number(block.height) : 0, sum = block && (Number(block.reward) > 1e5 ? Number(block.reward) / 1e8 : Number(block.reward)) || 3.125, who = lastPart(block && (block.finder || block.worker)) || word('solo');
   const d = new Date(at || (block && (block.ts || (block.foundAt || block.time || 0) * 1000)) || Date.now()), serial = blank ? 'LS 000 000 A' : `LS ${String(h).padStart(6, '0').replace(/(\d{3})(\d+)/, '$1 $2')} A`;
-  const pay = sum.toFixed(3), T = { textAnchor: 'middle', fill: INK };
+  const pay = sum.toFixed(3), T = { textAnchor: 'middle', fill: INK }, up = (s, v, loud = true) => (loud ? word(s, v).toLocaleUpperCase(localeOf()) : word(s, v));
   return (
-    <div className={`nb-bill${blank ? ' blank' : ''}`} style={style} role="img" aria-label={blank ? 'A blank note' : `Block ${fmtNum(h)}, ${pay} BCH, ${who}`}>
+    <div className={`nb-bill${blank ? ' blank' : ''}`} style={style} role="img" aria-label={blank ? word('Reserved for your first block') : `${up('Block {n}', { n: fmtNum(h) }, false)}, ${pay} BCH, ${who}`}>
       <svg viewBox="0 -7 640 276" width="100%" style={{ display: 'block', direction: 'ltr' }}>
         <image href="/note/wash.svg?v=ba25e9db" x="175" y="-14" width="290" height="290" opacity=".9"/>
         <image href="/note/wash.svg?v=ba25e9db" x="-90" y="-10" width="290" height="290" opacity=".55"/><image href="/note/wash.svg?v=ba25e9db" x="440" y="-10" width="290" height="290" opacity=".55"/>
         <text {...T} x="321" y="25" fontFamily="Old Standard TT" fontWeight="700" fontSize="24" letterSpacing="5.6">LONESTRIKE CASH</text>
-        <text {...T} x="320" y="40" fontFamily="Old Standard TT" fontSize="9.6" letterSpacing="2.6">MINED SOLO, ON MY OWN NODE</text>
+        <Print {...T} x="320" y="40" size={9.6} gap={2.6} max={318} s={up('Mined solo, on my own node')}/>
         <text x="38" y="47" fontFamily="Courier Prime" fontWeight="700" fontSize="17.5" fill={RED}>{serial}</text><text x="600" y="247" textAnchor="end" fontFamily="Courier Prime" fontWeight="700" fontSize="17.5" fill={RED}>{serial}</text>
         <image href="/note/medal.svg?v=8623683f" x="-2" y="60" width="226" height="113"/>
         <text x="113.5" y="135" textAnchor="middle" fontFamily="Abril Fatface" fontSize="50" fill="#071d14" stroke="#071d14" strokeWidth="6" strokeLinejoin="round">{pay}</text>
@@ -35,11 +44,11 @@ export function NoteBill({ block, at, style, blank = false }) {
         <image href="/note/seal.svg?v=fbd64878" x="444" y="44" width="146" height="146" style={{ filter: 'sepia(1) saturate(6) hue-rotate(-32deg) brightness(.86)' }}/>
         {Array.from({ length: 40 }, (_, i) => { const t = i / 40 * 6.2832; return <circle key={i} cx={517 + 46.5 * Math.cos(t)} cy={117 + 46.5 * Math.sin(t)} r="3.5" fill={RED}/>; })}<circle cx="517" cy="117" r="46.5" fill={RED}/>
         <circle cx="517" cy="117" r="42" fill="#e6eedd" stroke={RED} strokeWidth="1.6"/><image href="/note/picks.webp?v=42a29a22" x="477" y="82" width="80" height="70.3"/>
-        <text {...T} x="320" y="247" fontFamily="Abril Fatface" fontSize="25" letterSpacing="1.4">{blank ? 'BLOCK ______' : `BLOCK ${fmtNum(h)}`}</text>
+        <Print {...T} x="320" y="247" face="Abril Fatface" size={25} gap={1.4} max={250} s={up('Block {n}', { n: blank ? '______' : fmtNum(h) })}/>
         <path d="M40 226H186M440 211H604" stroke={INK} strokeWidth="1"/>
-        <text x="113" y="220.5" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="19" fill={INK}>{blank ? '' : who.slice(0, 14)}</text><text {...T} x="113" y="237" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">FOUND BY</text>
-        <text x="522" y="206" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="17" fill={INK}>{blank ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase()}</text><text {...T} x="522" y="222" fontFamily="Old Standard TT" fontSize="9.5" letterSpacing="2">SERIES OF {d.getFullYear()}</text>
-        {blank && <text x="320" y="152" textAnchor="middle" fontFamily="Abril Fatface" fontSize="74" letterSpacing="11" fill="none" stroke={RED} strokeWidth="2.4" transform="rotate(-9 320 131)">SPECIMEN</text>}
+        <text x="113" y="220.5" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="19" fill={INK}>{blank ? '' : who.slice(0, 14)}</text><Print {...T} x="113" y="237" size={9.5} gap={2} max={150} s={up('Found by')}/>
+        <text x="522" y="206" textAnchor="middle" fontFamily="Courier Prime" fontWeight="700" fontSize="17" fill={INK}>{blank ? '' : when(d, { month: 'short', day: 'numeric', year: 'numeric' }).toLocaleUpperCase(localeOf())}</text><Print {...T} x="522" y="222" size={9.5} gap={2} max={162} s={up('Series of {n}', { n: d.getFullYear() })}/>
+        {blank && <Print s={up('Specimen')} face="Abril Fatface" size={74} gap={11} max={560} x="320" y="152" textAnchor="middle" fill="none" stroke={RED} strokeWidth="2.4" transform="rotate(-9 320 131)"/>}
       </svg>
     </div>
   );

@@ -1,6 +1,7 @@
 // Connections (3.9.37): who is mining, and the last 24 hours of every miner, a quarter of
 // an hour a square, with how long it was off and when it came back. Connection States and
 // Reliability, two cards with the same counts, until then.
+import { when } from '../../words.js';
 import React, { useMemo } from 'react';
 import { fmtDurationMs } from './num.js';
 import { IS_CASH } from '../../coin.js';
@@ -9,7 +10,7 @@ import { Card, List, Part, useTick } from './kit.jsx';
 import { crewOnline, minerDay } from './stats.js';
 
 const IDLE = IS_CASH ? 'var(--gold)' : 'var(--amber)';       // Cash's amber is its green, the same as Active's
-const clock = (t, lang) => { try { return new Date(t).toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }); } catch (_) { return new Date(t).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }); } };
+const clock = (t, lang) => when(t, { hour: 'numeric', minute: '2-digit' }, lang);
 
 export default function Connections({ workers, outages, pool, nameOf = (x) => x, onWorkerClick, lang = 'en', tt = (x) => x }) {
   const now = useTick(30000), all = Array.isArray(workers) ? workers : Object.values(workers || {});

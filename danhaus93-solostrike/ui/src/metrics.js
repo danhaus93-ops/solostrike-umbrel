@@ -2,6 +2,7 @@
 // Each metric defines how to read it from state + how to render it
 import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtPct, fmtBtc, fmtFiat, fmtUptime, timeAgo, fmtAgoShort, fmtDurationMs } from './utils.js';
 import { IS_CASH } from './coin.js';
+import { word, localeOf } from './words.js';
 
 // Helpers used by some metrics
 // 3.9.30: the pool's own share rate (ckpool's sps1m), as the Shares card and
@@ -182,12 +183,12 @@ const ALL_METRICS = [
       if (s.privateMode) {
         // v3.1.0: UTXOracle -- locally derived prev-UTC-day price, safe to show
         if (s.prices?._oracle && price) return { prefix: 'BTC \u26d3', value: fmtFiat(price, currency || 'USD'), valClass: 'cyan' };
-        return { prefix: 'BTC', value: '\ud83d\udd12 hidden', valClass: 'cyan' };
+        return { prefix: 'BTC', value: `\ud83d\udd12 ${word('hidden')}`, valClass: 'cyan' };
       }
       return { prefix: 'BTC', value: price ? fmtFiat(price, currency || 'USD') : '—', valClass: 'cyan' };
     } },
   { id: 'mempool_txs', label: 'Mempool TXs', category: 'Network', color: 'var(--text-1)',
-    render: (s) => ({ prefix: 'MEMPOOL', value: `${fmtNum(s.nodeInfo?.mempoolCount || 0)} TX` }) },
+    render: (s) => ({ prefix: 'MEMPOOL', value: word('{n} TX', { n: fmtNum(s.nodeInfo?.mempoolCount || 0) }) }) },
   { id: 'priority_fee', label: 'Priority Fee', category: 'Network', color: 'var(--amber)',
     render: (s) => {
       const f = s.mempool?.feeRate;
@@ -197,7 +198,7 @@ const ALL_METRICS = [
     render: (s) => {
       const c = mempoolCongestion(s.mempool?.feeRate);
       const color = c === 'HIGH' ? '🔴' : c === 'MEDIUM' ? '🟡' : c === 'LOW' ? '🟢' : '—';
-      return { prefix: 'CONGESTION', value: c ? `${color} ${c}` : '—' };
+      return { prefix: 'CONGESTION', value: c ? `${color} ${word(c)}` : '—' };
     } },
   { id: 'halving', label: 'Days to Halving', category: 'Network', color: 'var(--amber)',
     render: (s) => {
@@ -219,9 +220,9 @@ const ALL_METRICS = [
       return { prefix: 'PEERS', value: `${n.peers||0} (${n.peersOut||0}↑ ${n.peersIn||0}↓)`, valClass: 'cyan' };
     } },
   { id: 'node_connected', label: 'Node Status', category: 'Infrastructure', color: 'var(--green)',
-    render: (s) => ({ prefix: 'NODE', value: s.nodeInfo?.connected ? '🟢 LIVE' : '🔴 DOWN', valClass: 'green' }) },
+    render: (s) => ({ prefix: 'NODE', value: s.nodeInfo?.connected ? `🟢 ${word('LIVE')}` : `🔴 ${word('DOWN')}`, valClass: 'green' }) },
   { id: 'private_mode', label: 'Private Mode', category: 'Infrastructure', color: 'var(--cyan)',
-    render: (s) => ({ prefix: 'PRIVATE', value: s.privateMode ? '🔒 ON' : 'OFF', valClass: 'cyan' }) },
+    render: (s) => ({ prefix: 'PRIVATE', value: s.privateMode ? `🔒 ${word('ON')}` : word('OFF'), valClass: 'cyan' }) },
 
   // ── SESSION ──
   { id: 'pool_uptime', label: 'Pool Uptime', category: 'Session', color: 'var(--text-1)',
@@ -245,7 +246,7 @@ const ALL_METRICS = [
       else hrText = (hr/1e6).toFixed(0) + ' MH/s';
       return {
         prefix: '📡 PULSE',
-        value: `${ns.pools} POOL${ns.pools===1?'':'S'} · ${hrText} · ${ns.workers || 0} MINERS`,
+        value: word(ns.pools === 1 ? '{n} POOL · {hr} · {m} MINERS' : '{n} POOLS · {hr} · {m} MINERS', { n: ns.pools, hr: hrText, m: ns.workers || 0 }),
       };
     } },
 
@@ -269,7 +270,7 @@ const ALL_METRICS = [
       if (!latest) return { prefix: 'LATEST', value: '—', glyph: true, valClass: 'cyan' };
       const height = `#${fmtNum(latest.height)}`;
       const miner = latest.pool || '—';
-      const age = latest.timestamp ? timeAgo(latest.timestamp * 1000).toUpperCase() : '—';
+      const age = latest.timestamp ? timeAgo(latest.timestamp * 1000).toLocaleUpperCase(localeOf()) : '—';
       return { prefix: 'LATEST',
         value: `${height} · ${miner} · ${age}`,
         glyph: true, valClass: 'cyan' };
@@ -296,7 +297,7 @@ export const CASH_METRICS = [
       const nb = s?.nextBlock;
       if (!nb || !(nb.txs >= 0)) return { prefix: 'NEXT BLOCK', value: '—' };
       const pct = nb.limit > 0 ? ` · ${((nb.bytes / nb.limit) * 100).toFixed(nb.bytes / nb.limit < 0.001 ? 3 : 2)}%` : '';
-      return { prefix: 'NEXT BLOCK', value: `${fmtNum(nb.txs)} TX · ${fmtBytes(nb.bytes || 0)}${pct}` };
+      return { prefix: 'NEXT BLOCK', value: `${word('{n} TX', { n: fmtNum(nb.txs) })} · ${fmtBytes(nb.bytes || 0)}${pct}` };
     } },
   { id: 'mempool_size', label: 'Mempool Size', category: 'Network', color: 'var(--text-1)',
     render: (s) => ({ prefix: 'MEMPOOL', value: s?.nodeInfo?.mempoolBytes != null ? fmtBytes(s.nodeInfo.mempoolBytes) : '—' }) },
