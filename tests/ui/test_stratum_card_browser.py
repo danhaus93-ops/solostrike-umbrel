@@ -430,10 +430,10 @@ def main():
                         'relayStatus': {f'wss://relay{i}.example': 'disconnected' for i in range(8)}, 'health': health}
             base = {'relaysConfigured': 8, 'relaysConnected': 0, 'clockSkewSec': None, 'tor': None}
             for health, badge, note in [
-                ({**base, 'status': 'no-relays'}, 'NO RELAYS', "Can't reach any Pulse relay (0 of 8)"),
+                ({**base, 'status': 'no-relays'}, 'NO RELAYS', "Can’t reach any Pulse relay (0 of 8)"),
                 ({**base, 'status': 'clock', 'relaysConnected': 5, 'clockSkewSec': 1200}, 'CLOCK OFF', 'clock is 20 min fast'),
                 ({**base, 'status': 'live', 'relaysConnected': 8,
-                  'tor': {'state': 'fallback', 'error': 'no relay connected through Tor'}}, 'LIVE', "Tor isn't getting through"),
+                  'tor': {'state': 'fallback', 'error': 'no relay connected through Tor'}}, 'LIVE', "Tor isn’t getting through"),
                 ({**base, 'status': 'live', 'relaysConnected': 8}, 'LIVE', None),
             ]:
                 API['/api/state'] = {'status': 'running', 'networkStats': ns(health)}
@@ -490,7 +490,7 @@ def main():
             API['/api/network-stats'] = ns
             try:
                 page.goto(f'http://{HOST}:{port}/')
-                page.locator('[title="Tap to view all Strikers"]').first.click()
+                page.locator('[title="Tap to see Strikers"]').first.click()
                 page.locator('.ls-os-badge').first.wait_for()
                 rows = page.evaluate("[...document.querySelectorAll('.ls-os-badge')]"
                                      ".map(b => [b.textContent.trim(), /YOU/.test(b.parentElement.textContent)])")

@@ -38,6 +38,9 @@ export function clockTime(d, l = lang) {
 export function clockDate(d, l = lang) {
   const p = (how) => when(d, how, l);
   if (l === 'en') return `${p({ weekday: 'short' })} ${p({ month: 'short' })} ${d.getDate()} ${d.getFullYear()}`.toUpperCase();
+  // three that need a second line in words: T6 25/12/2026, 2026.12.25 (금), الجمعة 25/12/2026
+  if (l === 'ko') return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} (${p({ weekday: 'short' })})`;
+  if (l === 'vi' || l === 'ar') return `${p({ weekday: l === 'vi' ? 'narrow' : 'long' })} ${p({ day: 'numeric', month: 'numeric', year: 'numeric' })}`;
   const t = p({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).toLocaleUpperCase(localeOf(l));
   // the small words and dots go where they only make it longer: SEX 25 DEZ 2026
   return /^(?:ja|zh|ko|th|hi|vi)$/.test(l) ? t : t.replace(/[.,،]/g, '').replace(/ DE /g, ' ').replace(/ [ГР]$/, '');

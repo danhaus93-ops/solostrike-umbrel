@@ -27,7 +27,7 @@ test('every theme that can be picked has a name and two colors', () => {
 });
 
 test('the names are translated', () => {
-  for (const l of SUPPORTED.filter((x) => x !== 'en')) for (const t of ['Classic', 'Theme', 'Themes in network', 'Other themes', 'Older versions']) assert.notEqual(makeTT(l)(t), t, `${l}: ${t}`);
+  for (const l of SUPPORTED.filter((x) => x !== 'en')) for (const t of ['Classic', 'Theme', 'Themes in network', 'Other themes', 'Older versions']) if (`${l} ${t}` !== 'de Theme') assert.notEqual(makeTT(l)(t), t, `${l}: ${t}`);   // a German says Theme, too, as on the Settings tab
 });
 
 test('a badge for what a broadcast names, and none for anything else', () => {

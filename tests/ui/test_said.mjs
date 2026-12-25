@@ -35,7 +35,7 @@ function messages() {
   }
   return out;
 }
-// files whose texts go elsewhere: to Discord and the like (a pool has no language), to a gadget, to the log;
+// files whose texts go elsewhere: to Discord and the like (say.js: tests/api/test_pool_language.js), to a gadget (say.js, too), to the log;
 // and the lost blocks, whole, in a test of their own below
 const ELSEWHERE = new Set(['webhooks.js', 'device-api.js', 'status-poller.js', 'share-watcher.js', 'block-watcher.js']);
 // what the app never shows as it is
@@ -116,4 +116,26 @@ test('dates and the clock in the reader’s language, with the digits the rest o
     assert.ok(localeOf(l).toLowerCase().startsWith(l), localeOf(l));
   }
   assert.equal(inLang('es', () => word('{n}% free', { n: 41 })), makeTT('es')('{n}% free').replace('{n}', '41'));
+});
+
+// ── What the pool writes itself (api/src/say.js) ──────────────────────────────
+test('the pool and the dashboard say the same thing in the same words', () => {
+  const { LANGS, SHARED } = createRequire(import.meta.url)(path.join(API, 'say-words.js'));
+  assert.deepEqual([...LANGS].sort(), [...others].sort());
+  const differ = [];
+  for (const [en, row] of Object.entries(SHARED)) LANGS.forEach((l, i) => { const t = makeTT(l)(en); if (t !== row[i]) differ.push(`${l} ${en}: the pool says ${row[i]}, the dashboard ${t}`); });
+  assert.deepEqual(differ, []);
+});
+
+test('a dashboard tells the pool its language: when it is picked, or while the pool has none', async () => {
+  const { tellLang } = await load('poolLang.js');
+  const t = (o) => tellLang({ lang: 'de', picked: false, told: null, poolHas: null, ...o });
+  assert.equal(t({}), true, 'taken from the browser, and nobody told the pool yet');
+  assert.equal(t({ lang: 'en' }), false, 'English is what it has anyway');
+  assert.equal(t({ poolHas: 'es' }), false, 'opening the dashboard on another phone changes nothing');
+  assert.equal(t({ picked: true, poolHas: 'es' }), true, 'picking a language does');
+  assert.equal(t({ picked: true, told: 'de', poolHas: 'es' }), false, 'once: another screen has picked since');
+  assert.equal(t({ picked: true, told: 'de', poolHas: null }), true, 'a new pool, or one set up again');
+  assert.equal(t({ lang: 'en', picked: true, told: 'de', poolHas: 'de' }), true, 'back to English');
+  assert.equal(t({ picked: true, poolHas: undefined }), false, 'an API before 3.9.46 has no such setting');
 });

@@ -90,6 +90,7 @@ import { blockAlertFor, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
 import { platformName, platformSplit } from './platformBadge.js';
 import { themeBadge, themeSplit, tellTheme } from './themeBadge.js';
+import { tellLang } from './poolLang.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
 // renderers that init outside the React tree.
@@ -597,6 +598,7 @@ const LS_MINIMAL_MODE    = 'ss_minimal_mode_v1';
 const LS_PERFORMANCE_MODE = 'ss_performance_mode_v1'; // v1.11.41: Performance Mode toggle
 const LS_DESKTOP_CARD_MODE = 'ss_desktop_card_mode_v1'; // v1.12.x: render old cards on desktop
 const LS_LANG = 'ss_lang_v1'; // v1.12.x: UI language
+const LS_LANG_TOLD = 'ss_lang_told_v1'; // 3.9.46: the one this browser told the pool last (poolLang.js)
 const LS_VISIBLE_CARDS   = 'ss_visible_cards_v1';
 const LS_DEBUG_SETTINGS  = 'ss_debug_settings_v1';
 
@@ -1508,10 +1510,10 @@ function Header({ connected, status, onSettings, privateMode, minimalMode, perfo
       <div style={{ display:'flex', alignItems:'center', gap:'0.4rem', minWidth:0, flex:1, flexWrap:'wrap' }}>
         {IS_CASH ? (<>
         <img src="/cash-logo.svg" alt="" draggable={false} style={{ width:26, height:26, objectFit:'contain', flexShrink:0, filter: (minimalMode||performanceMode)?'none':'drop-shadow(0 0 6px rgba(52,211,153,0.45))' }}/>
-        <span style={{ fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:800, letterSpacing:'0.06em', textTransform:'uppercase', flexShrink:0, background:'linear-gradient(180deg, #ECFDF5 0%, #6EE7B7 45%, #10B981 100%)', WebkitBackgroundClip:'text', backgroundClip:'text', WebkitTextFillColor:'transparent', filter:'drop-shadow(0 0 8px rgba(52,211,153,0.35))' }}>LoneStrike Cash</span>
+        <span lang="en" style={{ fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:800, letterSpacing:'0.06em', textTransform:'uppercase', flexShrink:0, background:'linear-gradient(180deg, #ECFDF5 0%, #6EE7B7 45%, #10B981 100%)', WebkitBackgroundClip:'text', backgroundClip:'text', WebkitTextFillColor:'transparent', filter:'drop-shadow(0 0 8px rgba(52,211,153,0.35))' }}>LoneStrike Cash</span>
         </>) : (<>
         <img src="/pickaxe-icon.png" alt="⛏" draggable={false} style={{ width:18, height:18, objectFit:'contain', filter: (minimalMode||performanceMode)?'none':'drop-shadow(0 0 8px rgba(var(--amber-rgb),0.7))', animation: (minimalMode||performanceMode)?'none':'pulse 3s ease-in-out infinite', willChange: (minimalMode||performanceMode)?'auto':'opacity', flexShrink:0 }}/>
-        <span style={{ fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:700, letterSpacing:'0.06em', color:'var(--amber)', textTransform:'uppercase', flexShrink:0 }}>LoneStrike</span>
+        <span lang="en" style={{ fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:700, letterSpacing:'0.06em', color:'var(--amber)', textTransform:'uppercase', flexShrink:0 }}>LoneStrike</span>
         </>)}
         {!minimalMode && (
           <>
@@ -7405,7 +7407,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
   const Dot = ({ color }) => (
     <span style={{
       display:'inline-block', width:10, height:10, borderRadius:'50%',
-      background:color, marginRight:10, boxShadow:`0 0 8px ${color}`,
+      background:color, marginInlineEnd:10, boxShadow:`0 0 8px ${color}`,
       flexShrink:0,
     }}/>
   );
@@ -14619,7 +14621,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       height: 6,
                     }}
                   />
-                  <div style={{display:'flex', justifyContent:'space-between', fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:4}}>
+                  <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:4}}>
                     <span>0.1× ({fmtHr(baseHash * 0.1)})</span>
                     <button
                       onClick={() => setHashMult(1.0)}
@@ -14633,7 +14635,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       }}>
                       {tt('RESET')}
                     </button>
-                    <span>10× ({fmtHr(baseHash * 10)})</span>
+                    <span style={{textAlign:'end'}}>10× ({fmtHr(baseHash * 10)})</span>
                   </div>
                   {hashMult !== 1.0 && (
                     <div style={{
@@ -16735,6 +16737,17 @@ export default function App() {
       .then((r) => { if (r.ok) try { localStorage.setItem(LS_THEME_TOLD, themeId); } catch {} })
       .catch(() => {});
   }, [poolState?._loaded, authBlocked, poolTheme, themeId]);
+
+  // 3.9.46: what the pool writes itself (Discord messages, Umbrel's tiles) speaks this language, too
+  const langTold = useRef(null);
+  const poolLang = poolState?.lang;
+  useEffect(() => {
+    if (langTold.current === lang || !poolState?._loaded || authBlocked) return;
+    const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+    if (!tellLang({ lang, picked: read(LS_LANG) === lang, told: read(LS_LANG_TOLD), poolHas: poolLang })) return;
+    langTold.current = lang;
+    saveConfig({ lang }).then(() => { try { localStorage.setItem(LS_LANG_TOLD, lang); } catch {} }).catch(() => {});
+  }, [poolState?._loaded, authBlocked, poolLang, lang, saveConfig]);
 
   // 3.9.7: Holidays changes its look on the 1st of the month. A dashboard left
   // open across the change reloads into the new look, the same way picking a

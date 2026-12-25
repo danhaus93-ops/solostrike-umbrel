@@ -13,11 +13,17 @@
 //
 // Miners are named by their worker name without the payout address
 // (bc1q….rig1 → rig1).
+//
+// The sentence is in the language the dashboard is set to (say.js, 3.9.46).
+// A gadget whose voice speaks another one asks for it: &lang=en
 
 'use strict';
 
 const fs = require('fs');
 const crypto = require('crypto');
+const { COIN } = require('./coin');
+const { say: tell, inARow, numIn } = require('./say');
+const { issueText } = require('./block-watcher');
 
 const MAX_WORKERS = 64;
 const RECENT_BLOCK_MS = 24 * 60 * 60 * 1000;   // "found block N!" for a day
@@ -39,28 +45,34 @@ function hashText(h) {
   return `${Math.round(n)} H/s`;
 }
 
+// a number as it is spoken: 7.4, and 7,4 in Spanish; from 100 on without a fraction
+const spoken = (x, lang) => numIn(lang, { maximumFractionDigits: x < 100 ? 1 : 0, useGrouping: false })(x);
+
 // For speaking: "7.4 terahash", "270 gigahash"
-function hashSpoken(h) {
+function hashSpoken(h, lang = 'en') {
   const n = Number(h) || 0;
-  for (const [v, , w] of UNITS) if (n >= v) { const x = n / v; return `${x < 100 ? +x.toFixed(1) : Math.round(x)} ${w}`; }
+  for (const [v, , w] of UNITS) if (n >= v) return `${spoken(n / v, lang)} ${w}`;
   return `${Math.round(n)} hash`;
 }
 
-// For speaking: "1.2 billion", "345 million", "12 thousand"
-function countSpoken(d) {
+// For speaking: "1.2 billion", "345 million", "12 thousand". Other languages count their own way
+// ("1,2 Milliarden", "12億"), and Intl knows how
+function countSpoken(d, lang = 'en') {
   const n = Number(d) || 0;
-  for (const [v, w] of [[1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']]) {
-    if (n >= v) { const x = n / v; return `${x < 100 ? +x.toFixed(1) : Math.round(x)} ${w}`; }
-  }
+  if (lang !== 'en') return numIn(lang, { notation: 'compact', compactDisplay: 'long', maximumFractionDigits: n < 1000 ? 0 : 1 })(n);
+  for (const [v, w] of [[1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']]) if (n >= v) return `${spoken(n / v, lang)} ${w}`;
   return String(Math.round(n));
 }
 
-const listSpoken = (names) => (names.length <= 1 ? names.join('')
-  : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+function listSpoken(names, lang = 'en') {
+  if (names.length > 1 && lang !== 'en') try { return new Intl.ListFormat(lang, { type: 'conjunction' }).format(names); } catch (_) { /* as in English, then */ }
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 // The JSON. getLive(name) gives a miner's own telemetry (temperature), if read.
-function buildDeviceSummary(state, { now = Date.now(), getLive = () => null } = {}) {
+function buildDeviceSummary(state, { now = Date.now(), getLive = () => null, lang = 'en' } = {}) {
   const s = state || {};
+  const t = (text, vars) => tell(lang, text, vars), num = numIn(lang), app = COIN.app;
   const all = Object.values(s.workers || {}).filter(Boolean);
   const workers = all.map((w) => {
     let live = null;
@@ -96,30 +108,30 @@ function buildDeviceSummary(state, { now = Date.now(), getLive = () => null } = 
 
   // The sentence: what needs attention first, then how mining is going
   const say = [];
-  if (submitting) say.push('Warning: LoneStrike found a block and your Bitcoin node isn\'t answering.');
-  if (issues.length) say.push(`Warning: ${String(issues[0].title || 'a block was lost').replace(/\.?$/, '.')}`);
-  if (last && Number.isFinite(last.height) && now - lastTs < RECENT_BLOCK_MS) {
-    say.push(`LoneStrike found block ${Number(last.height).toLocaleString('en-US')}!`);
-  }
-  if (nodeConnected === false) say.push('Your Bitcoin node isn\'t answering.');
-  else if (syncing) say.push(`Your Bitcoin node is syncing, ${Math.floor((Number(sync.progress) || 0) * 100)} percent.`);
+  const lost = issues.length ? (issues[0].kind ? issueText(issues[0], t, num).title : issues[0].title) || t('Block rejected') : null;
+  if (submitting) say.push(t("Warning: {app} found a block and your Bitcoin node isn't answering.", { app }));
+  if (lost) say.push(t('Warning: {what}.', { what: lost.replace(/\.$/, '') }));
+  if (last && Number.isFinite(last.height) && now - lastTs < RECENT_BLOCK_MS) say.push(t('{app} found block {n}!', { app, n: num(last.height) }));
+  if (nodeConnected === false) say.push(t("Your Bitcoin node isn't answering."));
+  else if (syncing) say.push(t('Your Bitcoin node is syncing, {n} percent.', { n: Math.floor((Number(sync.progress) || 0) * 100) }));
   if (!online.length) {
-    say.push(workers.length ? `No miners are mining; ${workers.length === 1 ? 'your miner is' : `all ${workers.length} are`} offline.`
-                            : 'No miners are connected.');
+    say.push(!workers.length ? t('No miners are connected.') : workers.length === 1 ? t('No miners are mining; your miner is offline.')
+      : t('No miners are mining; all {n} are offline.', { n: workers.length }));
   } else {
-    say.push(`Mining at ${hashSpoken(hashrate)}, ${online.length} of ${workers.length} miner${workers.length === 1 ? '' : 's'} online.`);
-    if (offline.length === 1) say.push(`${offline[0].name} is offline.`);
-    else if (offline.length > 1 && offline.length <= 3) say.push(`${listSpoken(offline.map((w) => w.name))} are offline.`);
-    else if (offline.length > 3) say.push(`${offline.length} miners are offline.`);
+    const rate = hashSpoken(hashrate, lang);
+    say.push(workers.length === 1 ? t('Mining at {rate}, 1 of 1 miner online.', { rate }) : t('Mining at {rate}, {a} of {b} miners online.', { rate, a: online.length, b: workers.length }));
+    if (offline.length === 1) say.push(t('{who} is offline.', { who: offline[0].name }));
+    else if (offline.length > 1 && offline.length <= 3) say.push(t('{list} are offline.', { list: listSpoken(offline.map((w) => w.name), lang) }));
+    else if (offline.length > 3) say.push(t('{n} miners are offline.', { n: offline.length }));
   }
-  if (best > 0) say.push(`Best share ${countSpoken(best)}.`);
+  if (best > 0) say.push(t('Best share {n}.', { n: countSpoken(best, lang) }));
 
   return {
     v: 1,
     ts: now,
-    app: 'LoneStrike',
+    app,
     version: s.version || null,
-    say: say.join(' '),
+    say: inARow(...say),
     pool: {
       hashrate,
       hashrateText: hashText(hashrate),
@@ -144,7 +156,7 @@ function buildDeviceSummary(state, { now = Date.now(), getLive = () => null } = 
     alerts: {
       blockSubmitting: submitting,
       lostBlocks: issues.length,
-      lostBlock: issues[0] ? { title: issues[0].title || null, height: issues[0].height ?? null } : null,
+      lostBlock: issues[0] ? { title: lost, height: issues[0].height ?? null } : null,
     },
     workers,
   };

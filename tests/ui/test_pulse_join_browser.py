@@ -135,7 +135,7 @@ def main():
             return ctx, page, errors, push
 
         join_btn = lambda page: page.locator('[data-ls-pulse-join]')
-        footer = lambda page: page.locator('[title="Tap to view all Strikers"]')
+        footer = lambda page: page.locator('[title="Tap to see Strikers"]')
         onboard = lambda page: page.get_by_text('WHAT IS PULSE?', exact=True)
         pulse_switch = lambda page: page.locator('#pulse-on')
 
@@ -162,7 +162,7 @@ def main():
         print('the Pulse card, on Pulse')
         ctx, page, errors, push = open_app('btc', pulse(True))
         try:
-            page.wait_for_selector('[title="Tap to view all Strikers"]', state='attached', timeout=10000)
+            page.wait_for_selector('[title="Tap to see Strikers"]', state='attached', timeout=10000)
             check('on Pulse: no JOIN PULSE', join_btn(page).count() == 0)
         finally:
             ctx.close()

@@ -28,6 +28,7 @@ process.on('uncaughtException', (err) => {
 
 const { startStatusPoller }             = require('./status-poller');
 const webhooks                          = require('./webhooks');
+const { say, langOf }                   = require('./say');
 const { startUaTailer, getAllMeta }     = require('./ua-tailer');
 const { upsertMetaForWorker }           = require('./ua-tailer');
 const { pollSv2Telemetry }              = require('./sv2-telemetry');
@@ -100,6 +101,7 @@ const state = {
   privateMode: false,
   tempOverrides: {}, // v3.1.1: per-miner temp alert thresholds { name: { amber, red } }
   minerModels: {},   // 3.9.34: the model picked for a miner { name: id } (miner-models.js)
+  lang: null,        // 3.9.46: the language a dashboard was set to, for what the pool writes itself (say.js)
   hashrate: { current: 0, history: [], week: [] },
   workers: {},
   network: { height: 0, difficulty: 0, hashrate: 0 },   // hashrate, and what it is over: odds.js
@@ -409,7 +411,7 @@ async function fireHooks(eventName, payload) {
   if (hooksBlocked()) return;
   const hooks = (state.webhooks || []).filter(h => webhooks.wants(h, eventName));
   for (const h of hooks) {
-    const r = await webhooks.deliver(h, eventName, { pool: cfg.poolName || 'SoloStrike', ...payload }, { version: state.version });
+    const r = await webhooks.deliver(h, eventName, { pool: cfg.poolName || 'SoloStrike', ...payload }, { version: state.version, lang: cfg.lang || 'en' });
     if (r.ok) console.log(`[webhook ${h.name}] ${eventName} -> ${r.status}`);
     else console.warn(`[webhook ${h.name}] ${eventName} failed: ${r.error}`);
   }
@@ -1277,6 +1279,8 @@ app.post('/api/config', async (req, res) => {
       kwhPrice = cleanPrice(req.body.kwhPrice);
       if (kwhPrice === undefined) return res.status(400).json({ error: 'The price must be a number' });
     }
+    // 3.9.46: the language the dashboard was set to; what the pool writes itself goes by it (say.js)
+    const lang = langOf(req.body && req.body.lang);
     let addressChanged = false;
     if (payoutAddress != null) {
       const t = String(payoutAddress).trim();
@@ -1340,6 +1344,7 @@ app.post('/api/config', async (req, res) => {
       if (kwhPrice === null) delete cfg.kwhPrice; else cfg.kwhPrice = kwhPrice;
       state.kwhPrice = kwhPrice;
     }
+    if (lang) { cfg.lang = lang; state.lang = lang; }
     await saveConfig();
     if (addressChanged) await writeCkpoolConf();
     if (cfg.payoutAddress && (state.status === 'no_address' || state.status === 'starting')) state.status = 'running';
@@ -1395,14 +1400,14 @@ app.get('/api/export/workers.csv', (req, res) => {
 app.get('/api/device', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!deviceKeys.get()) {
-    return res.status(403).json({ error: 'device-api-off', hint: 'Turn it on in LoneStrike: Settings → Privacy → Device API.' });
+    return res.status(403).json({ error: 'device-api-off', hint: say('en', 'Turn it on in LoneStrike: Settings → Privacy → Device API.') });
   }
   const k = (req.query && typeof req.query.key === 'string' ? req.query.key : null) || req.get('x-device-key');
   if (!deviceKeys.matches(k)) {
     return res.status(401).json({ error: 'unauthorized', hint: 'Add ?key=<device key> (Settings → Privacy → Device API).' });
   }
   try {
-    res.json(buildDeviceSummary(state, { getLive: getLiveForWorker }));
+    res.json(buildDeviceSummary(state, { getLive: getLiveForWorker, lang: langOf(req.query && req.query.lang) || cfg.lang || 'en' }));
   } catch (e) {
     console.error('[api error]', req.method, req.path, e && (e.stack || e.message));
     res.status(500).json({ error: 'Internal server error' });
@@ -1605,6 +1610,7 @@ app.get('/api/stratum-health', (req, res) => {
 // v1.7.9 — restored to the v1.5.3 reference shape (uses transformState,
 // includes 'refresh' field, omits 'link' at top level).
 app.get('/api/widget/four-stats', (req, res) => {
+  const t = (text) => say(cfg.lang, text);
   const formatHashrate = (hps) => {
     if (!hps || hps < 0 || !Number.isFinite(hps)) return { text: '0', subtext: 'H/s' };
     const units = ['H/s', 'KH/s', 'MH/s', 'GH/s', 'TH/s', 'PH/s', 'EH/s'];
@@ -1632,10 +1638,10 @@ app.get('/api/widget/four-stats', (req, res) => {
       type: 'four-stats',
       refresh: '10s',
       items: [
-        { title: 'Pool Hashrate', text: hr.text, subtext: hr.subtext },
-        { title: 'Workers',       text: (s.totalWorkers || 0).toString() },
-        { title: 'Blocks Found',  text: ((s.blocks || []).length).toString() },
-        { title: 'Best Diff',     text: formatCompact(s.bestshare || 0) },
+        { title: t('Pool Hashrate'), text: hr.text, subtext: hr.subtext },
+        { title: t('Workers'),       text: (s.totalWorkers || 0).toString() },
+        { title: t('Blocks Found'),  text: ((s.blocks || []).length).toString() },
+        { title: t('Best Diff'),     text: formatCompact(s.bestshare || 0) },
       ],
     });
   } catch (err) {
@@ -1643,10 +1649,10 @@ app.get('/api/widget/four-stats', (req, res) => {
       type: 'four-stats',
       refresh: '10s',
       items: [
-        { title: 'Pool Hashrate', text: '—', subtext: 'H/s' },
-        { title: 'Workers',       text: '—' },
-        { title: 'Blocks Found',  text: '—' },
-        { title: 'Best Diff',     text: '—' },
+        { title: t('Pool Hashrate'), text: '—', subtext: 'H/s' },
+        { title: t('Workers'),       text: '—' },
+        { title: t('Blocks Found'),  text: '—' },
+        { title: t('Best Diff'),     text: '—' },
       ],
     });
   }
@@ -1699,7 +1705,7 @@ app.post('/api/webhooks', async (req, res) => {
       const last = hookTestAt.get(h.id) || 0;
       if (Date.now() - last < 3000) return res.status(429).json({ ok: false, error: 'Wait a moment before testing again.' });
       hookTestAt.set(h.id, Date.now());
-      const r = await webhooks.deliver(h, 'test', { pool: cfg.poolName || 'SoloStrike' }, { version: state.version });
+      const r = await webhooks.deliver(h, 'test', { pool: cfg.poolName || 'SoloStrike' }, { version: state.version, lang: cfg.lang || 'en' });
       if (!r.ok) console.warn(`[webhook ${h.name}] test failed: ${r.error}`);
       return res.json({ ok: r.ok, status: r.status, error: r.ok ? undefined : r.error });
     }
@@ -2185,6 +2191,7 @@ async function main() {
   state.tempOverrides = cfg.tempOverrides || {};
   state.minerModels = cfg.minerModels || {};
   state.kwhPrice = cfg.kwhPrice || null;
+  state.lang = langOf(cfg.lang);
   state.payoutAddress = cfg.payoutAddress || null;
 
   // v1.11.58: sync ckpool.conf to the saved payout address on every boot.

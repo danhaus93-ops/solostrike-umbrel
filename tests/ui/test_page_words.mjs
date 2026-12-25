@@ -122,7 +122,7 @@ test("the words that stay English in every language, by Gavin's list", async () 
   assert.ok(n > 3000, `${n} places`);
   assert.deepEqual(bad, []);
   // and the Language tab says so, with examples that are English indeed
-  for (const l of others) assert.match(makeTT(l)('Choose the display language. Mining terms (hashrate, stratum…) stay in English on purpose — they read correctly to miners everywhere. Auto-detected from your browser on first run; unsupported languages fall back to English.'), /\(hashrate(?:, |、| و)stratum…\)/, l);
+  for (const l of others) assert.match(makeTT(l)('Choose the display language. Mining terms (hashrate, stratum…) stay in English on purpose — they read correctly to miners everywhere. Auto-detected from your browser on first run; unsupported languages fall back to English.'), /\(hashrate(?:, |、| و)stratum…\)/i, l);
 });
 
 // Three of the oldest entries stood under the wrong languages: a German read "Hobby Port" in

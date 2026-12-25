@@ -10,6 +10,9 @@
 //      `message` and `title` (what Mattermost, Rocket.Chat and Gotify read).
 //   2. deliver(hook, event, payload) — sends it; returns { ok, status, error }
 //      so the Test button can show what the endpoint said.
+//      A message is written in the language the dashboard is set to (say.js),
+//      and in LoneStrike Cash it names that app and BCH (3.9.46: it said
+//      LoneStrike and BTC there, too).
 //   3. createWorkerAlerts(...) — fed the workers after every status poll.
 //      Fires worker_online (a new worker, or one back after an offline
 //      alert), worker_offline and best_share. Before 3.7.10 the settings
@@ -19,7 +22,11 @@
 
 'use strict';
 
-const APP = 'LoneStrike';
+const { COIN } = require('./coin');
+const { say, inARow, numIn } = require('./say');
+const { issueText } = require('./block-watcher');
+
+const APP = COIN.app;
 const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share'];
 
 // v3.9.0: a lost block (block_rejected) also goes to every hook set up for
@@ -59,87 +66,93 @@ function fmtHashrate(h) {
   return `${Math.round(n)} H/s`;
 }
 
-function fmtAgo(ms) {
+function fmtAgo(ms, lang) {
   const m = Math.max(0, Math.round((Number(ms) || 0) / 60000));
-  if (m < 60) return `${m} min`;
+  if (m < 60) return say(lang, '{n} min', { n: m });
   const h = Math.floor(m / 60);
-  return h < 48 ? `${h} h ${m % 60} min` : `${Math.floor(h / 24)} days`;
+  return h < 48 ? say(lang, '{h} h {m} min', { h, m: m % 60 }) : say(lang, '{n} days', { n: Math.floor(h / 24) });
 }
 
-function listNames(workers) {
-  const names = workers.slice(0, MAX_LISTED).map(w => w.name);
-  const more = workers.length - names.length;
-  return names.join(', ') + (more > 0 ? ` and ${more} more` : '');
+function listNames(workers, lang) {
+  const list = workers.slice(0, MAX_LISTED).map(w => w.name).join(', ');
+  const more = workers.length - MAX_LISTED;
+  return more > 0 ? say(lang, '{list} and {n} more', { list, n: more }) : list;
 }
 
 // What a message says, independent of where it goes. The texts use {{name}}
 // slots for worker names so each destination can escape them its own way.
-function describe(event, payload) {
+function describe(event, payload, lang = 'en') {
   const p = payload || {};
+  const t = (text, vars) => say(lang, text, vars);
+  const num = numIn(lang);
   const ws = Array.isArray(p.workers) ? p.workers : [];
+  const foundBy = t('Found by {who}.', { who: '{{0}}' });
   switch (event) {
     case 'block_found': {
       const b = p.block || {};
-      const height = Number(b.height) ? ` ${Number(b.height).toLocaleString('en-US')}` : '';
       // v3.9.0: who found it, and the reward its coinbase actually pays
       const finder = b.finder ? [{ name: shortWorker(b.finder) }] : [];
-      const reward = b.rewardSource === 'coinbase' && Number.isFinite(+b.reward) ? ` Reward ${+(+b.reward).toFixed(8)} BTC.` : '';
-      return { title: 'Block found', tags: ['tada'], priority: 5, names: finder,
-               text: `🎉 BLOCK FOUND! ${APP} solved block${height}.${finder.length ? ' Found by {{0}}.' : ''}${reward}` };
+      const paid = b.rewardSource === 'coinbase' && Number.isFinite(+b.reward);
+      return { title: t('Block found'), tags: ['tada'], priority: 5, names: finder,
+               text: inARow(Number(b.height) ? t('🎉 BLOCK FOUND! {app} solved block {n}.', { app: APP, n: num(b.height) })
+                                             : t('🎉 BLOCK FOUND! {app} solved a block.', { app: APP }),
+                            finder.length && foundBy,
+                            paid && t('Reward {n} {coin}.', { n: +(+b.reward).toFixed(8), coin: COIN.ticker })) };
     }
     case 'block_rejected': {
       // v3.9.0: a block found and lost (rejected, never submitted, or a
-      // winning share ckpool would not submit). Title and message come from
-      // the block watcher; reasons and file names are filled in escaped.
+      // winning share ckpool would not submit). Title and message are the
+      // block watcher's; reasons and file names are filled in escaped.
       const i = p.issue || {};
       const finder = i.finder ? [{ name: shortWorker(i.finder) }] : [];
-      return { title: clean(i.title || 'Block rejected', 120), tags: ['rotating_light'], priority: 5, names: finder,
-               vals: { title: clean(i.title || 'Block rejected', 120), message: clean(i.message || '', 600) },
-               text: `🚨 {{v:title}}. {{v:message}}${finder.length ? ' Found by {{0}}.' : ''}` };
+      const said = i.kind ? issueText(i, t, num) : { title: i.title, message: i.message };
+      const title = clean(said.title || t('Block rejected'), 120);
+      return { title, tags: ['rotating_light'], priority: 5, names: finder,
+               vals: { title, message: clean(said.message || '', 600) },
+               text: [`🚨 {{v:title}}${{ zh: '。', ja: '。', hi: '।', th: ':' }[lang] || '.'}`, said.message && '{{v:message}}', finder.length && foundBy]
+                 .filter(Boolean).join(/^(?:zh|ja)$/.test(lang) ? '' : ' ') };
     }
     case 'worker_offline': {
       const one = ws.length === 1 ? ws[0] : null;
-      return { title: 'Worker offline', tags: ['warning'], priority: 4, names: ws,
-               text: one ? `⚠️ {{0}} went offline: no shares for ${fmtAgo(one.sinceMs)}.`
-                         : `⚠️ ${ws.length} workers went offline: {{list}}.` };
+      return { title: t('Worker offline'), tags: ['warning'], priority: 4, names: ws,
+               text: one ? t('⚠️ {who} went offline: no shares for {t}.', { who: '{{0}}', t: fmtAgo(one.sinceMs, lang) })
+                         : t('⚠️ {n} workers went offline: {list}.', { n: ws.length, list: '{{list}}' }) };
     }
     case 'worker_online': {
       const fresh = ws.filter(w => w.isNew), back = ws.filter(w => !w.isNew);
-      const parts = [];
-      if (fresh.length === 1) parts.push(`🆕 New worker {{new0}} started mining.`);
-      else if (fresh.length) parts.push(`🆕 ${fresh.length} new workers started mining: {{newlist}}.`);
-      if (back.length === 1) parts.push(`✅ {{back0}} is back online.`);
-      else if (back.length) parts.push(`✅ ${back.length} workers are back online: {{backlist}}.`);
-      return { title: 'Worker online', tags: ['white_check_mark'], priority: 3, names: ws, fresh, back,
-               text: parts.join(' ') };
+      return { title: t('Worker online'), tags: ['white_check_mark'], priority: 3, names: ws, fresh, back,
+               text: inARow(fresh.length === 1 ? t('🆕 New worker {who} started mining.', { who: '{{new0}}' })
+                              : fresh.length && t('🆕 {n} new workers started mining: {list}.', { n: fresh.length, list: '{{newlist}}' }),
+                            back.length === 1 ? t('✅ {who} is back online.', { who: '{{back0}}' })
+                              : back.length && t('✅ {n} workers are back online: {list}.', { n: back.length, list: '{{backlist}}' })) };
     }
     case 'best_share': {
       const lines = ws.slice(0, MAX_LISTED).map((w, i) =>
-        `🏆 {{${i}}} set a new best share: ${fmtDiff(w.best)} (was ${fmtDiff(w.previous)}).`);
-      if (ws.length > MAX_LISTED) lines.push(`…and ${ws.length - MAX_LISTED} more.`);
-      return { title: 'New best share', tags: ['trophy'], priority: 3, names: ws, text: lines.join('\n') };
+        t('🏆 {who} set a new best share: {a} (was {b}).', { who: `{{${i}}}`, a: fmtDiff(w.best), b: fmtDiff(w.previous) }));
+      if (ws.length > MAX_LISTED) lines.push(t('…and {n} more.', { n: ws.length - MAX_LISTED }));
+      return { title: t('New best share'), tags: ['trophy'], priority: 3, names: ws, text: lines.join('\n') };
     }
     case 'test':
-      return { title: 'Test', tags: ['white_check_mark'], priority: 3,
-               text: `✅ Test from ${APP}: this webhook works.` };
+      return { title: t('Test'), tags: ['white_check_mark'], priority: 3,
+               text: t('✅ Test from {app}: this webhook works.', { app: APP }) };
     default:
       return { title: event, tags: [], priority: 3, text: `${APP}: ${event}` };
   }
 }
 
 // Fill the {{…}} slots with names escaped by `esc`.
-function render(d, esc) {
+function render(d, esc, lang) {
   const ws = d.names || [];
   const fresh = d.fresh || [], back = d.back || [];
   const vals = d.vals || {};
   return d.text
     .replace(/\{\{v:(\w+)\}\}/g, (_, k) => esc(vals[k] == null ? '' : String(vals[k])))
     .replace(/\{\{(\d+)\}\}/g, (_, i) => esc(ws[+i] ? ws[+i].name : ''))
-    .replace(/\{\{list\}\}/g, () => esc(listNames(ws)))
+    .replace(/\{\{list\}\}/g, () => esc(listNames(ws, lang)))
     .replace(/\{\{new0\}\}/g, () => esc(fresh[0] ? fresh[0].name : ''))
-    .replace(/\{\{newlist\}\}/g, () => esc(listNames(fresh)))
+    .replace(/\{\{newlist\}\}/g, () => esc(listNames(fresh, lang)))
     .replace(/\{\{back0\}\}/g, () => esc(back[0] ? back[0].name : ''))
-    .replace(/\{\{backlist\}\}/g, () => esc(listNames(back)));
+    .replace(/\{\{backlist\}\}/g, () => esc(listNames(back, lang)));
 }
 
 // Discord markdown: a worker called "**@everyone**" must print as written.
@@ -164,36 +177,38 @@ function kindOf(urlStr) {
 }
 
 // The POST for one delivery: { kind, headers, body }.
-function buildRequest(urlStr, event, payload, { version = '' } = {}) {
+function buildRequest(urlStr, event, payload, { version = '', lang = 'en' } = {}) {
   const kind = kindOf(urlStr);
-  const d = describe(event, payload);
+  const d = describe(event, payload, lang);
   const ua = `${APP}/${version || 'dev'} (+https://github.com/danhaus93-ops/solostrike-umbrel)`;
   if (kind === 'discord') {
     return { kind, headers: { 'Content-Type': 'application/json', 'User-Agent': ua },
-             body: JSON.stringify({ username: APP, content: render(d, escDiscord).slice(0, 2000),
+             body: JSON.stringify({ username: APP, content: render(d, escDiscord, lang).slice(0, 2000),
                                     allowed_mentions: { parse: [] } }) };
   }
   if (kind === 'slack') {
     return { kind, headers: { 'Content-Type': 'application/json', 'User-Agent': ua },
-             body: JSON.stringify({ text: render(d, escSlack).slice(0, 3000) }) };
+             body: JSON.stringify({ text: render(d, escSlack, lang).slice(0, 3000) }) };
   }
   if (kind === 'ntfy') {
-    // Header values must be Latin-1: plain ASCII title, emoji via ntfy tags.
+    // Header values are ASCII: emoji go by ntfy's tags, and a title in other
+    // letters the way mail does it (RFC 2047), which ntfy reads.
+    const title = `${APP}: ${d.title}`;
     return { kind, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'User-Agent': ua,
-                              'Title': `${APP}: ${d.title}`.replace(/[^\x20-\x7e]/g, ''),
+                              'Title': /^[\x20-\x7e]*$/.test(title) ? title : `=?UTF-8?B?${Buffer.from(title, 'utf8').toString('base64')}?=`,
                               'Tags': d.tags.join(','), 'Priority': String(d.priority) },
-             body: render(d, plain) };
+             body: render(d, plain, lang) };
   }
-  const text = render(d, plain);
+  const text = render(d, plain, lang);
   return { kind, headers: { 'Content-Type': 'application/json', 'User-Agent': ua },
            body: JSON.stringify({ event, ts: Date.now(), pool: (payload && payload.pool) || APP,
                                   title: `${APP}: ${d.title}`, text, message: text, ...(payload || {}) }) };
 }
 
 // Send one event to one hook. Never throws.
-async function deliver(hook, event, payload, { version = '', timeoutMs = 6000 } = {}) {
+async function deliver(hook, event, payload, { version = '', lang = 'en', timeoutMs = 6000 } = {}) {
   let req;
-  try { req = buildRequest(hook.url, event, payload, { version }); }
+  try { req = buildRequest(hook.url, event, payload, { version, lang }); }
   catch (e) { return { ok: false, status: 0, error: e.message }; }
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), timeoutMs);
