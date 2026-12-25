@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.46"
+version: "3.9.47"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.47 — Prices in your own money
+
+
+  💶 Every amount is in your own currency now, not only in seven of them. It starts with the time zone your phone or computer is set to: euros in Berlin, reais in São Paulo. Settings → Main has 147 to pick from. LoneStrike still reads mempool.space, and Coinbase's public list only for a currency mempool.space doesn't have. Settings → Privacy switches both off.
+
+
+  🔢 The big hashrate is exact at any size. From 100 up it was rounded to a whole number, so 100.11 TH/s read 100. And when there is nothing after the point, the .00 is gone.
+
+
+  🎯 Hot Streak counts your real work. Its gauge started over at every update and said things like 1.5e-10. Numbers like that are gone from every card.
+
+
+  🪙 Strikers on Pulse show the theme they use, each as a coin of its own. Pulse sends the theme along with the version and the system.
+
+
   v3.9.46 — The whole app in your language
 
 

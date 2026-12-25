@@ -532,7 +532,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.46'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.47'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -13592,7 +13592,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
   const fmtJoined = (firstSeenSec) => {
     if (!Number.isFinite(firstSeenSec) || firstSeenSec <= 0) return null;
     const ageDays = (Date.now() / 1000 - firstSeenSec) / 86400;
-    if (ageDays < 1) return 'new';
+    if (ageDays < 1) return tt('New').toLowerCase();
     return `${Math.min(999, Math.floor(ageDays))}d`;
   };
 
@@ -13740,11 +13740,12 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
     const stripeColor = showStripe ? lavaColor(rank) : null;
     const badges = deriveBadges(p, ranked);
     const th = themeBadge(p, ns.ownTheme || loadTheme());      // yours: what the others see, not what this browser wears
+    const crewText = `${tt(p.workers === 1 ? '{n} worker' : '{n} workers').replace('{n}', p.workers)} · v${p.version || '?'}${joined ? ' · ' : ''}`;
     return (
       <div
         onClick={() => setDrillPeer({ ...p, no: idx + 1 })}
         style={{
-        display:'flex', alignItems:'center', justifyContent:'space-between',
+        display:'flex', alignItems:'center', justifyContent:'space-between', gap:9,
         padding: isOwn ? '0.7rem 0.8rem' : '0.6rem 0.8rem',
         background: isOwn ? 'rgba(var(--amber-rgb),0.08)' : 'var(--bg-raised)',
         border: isOwn ? '1px solid var(--amber)' : '1px solid var(--border)',
@@ -13769,7 +13770,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
           }}/>
         )}
         {/* 3.9.47: the coin of the theme it wears, a blank one if its version doesn't say */}
-        <span className="ls-theme-coin" data-theme-id={th ? th.id : ''} style={{ flexShrink:0, marginInline: `${stripeColor ? 4 : 0}px 9px` }}>
+        <span className="ls-theme-coin" data-theme-id={th ? th.id : ''} style={{ flexShrink:0, marginInlineStart: stripeColor ? 4 : 0 }}>
           <ThemeCoin art={th ? th.coin : undefined} size={38} name={th ? `${tt('Theme')}: ${tt(th.name)}` : ''}/>
         </span>
         <div style={{display:'flex', flexDirection:'column', gap:3, minWidth:0, flex:'1 1 auto'}}>
@@ -13827,9 +13828,11 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
               <span style={{fontFamily:'var(--fd)', fontSize:'0.55rem', color:'var(--text-2)', letterSpacing:'0.12em', background:'rgba(255,255,255,0.05)', border:'1px solid var(--border)', padding:'1px 6px'}}>{tt('FILTERED')}</span>
             )}
           </div>
-          <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)'}}>
-            {tt(p.workers === 1 ? '{n} worker' : '{n} workers').replace('{n}', p.workers)} · v{p.version || '?'}
-            {joined && (<> · <span title={tt("Joined")}>{joined}</span></>)}
+          {/* one line, in smaller letters if it has to be */}
+          <div style={{containerType:'inline-size'}}>
+            <div style={{fontFamily:'var(--fm)', fontSize:`clamp(0.56rem, calc(100cqw / ${((crewText + (joined || '')).length * .607).toFixed(2)}), 0.7rem)`, color:'var(--text-2)'}}>
+              {crewText}{joined && <span title={tt("Joined")}>{joined}</span>}
+            </div>
           </div>
         </div>
         <div style={{textAlign:'right', flexShrink:0}}>
