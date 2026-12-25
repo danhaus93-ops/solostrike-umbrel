@@ -499,7 +499,7 @@ let { amber: TEMP_AMBER_C, red: TEMP_RED_C } = loadTempThresholds();
 // worker name) so every device agrees. Global above stays the fallback.
 // TEMP_OVERRIDES is refreshed from poolState in the root component render.
 let TEMP_OVERRIDES = {};
-function tempFor(name) {
+export function tempFor(name) {
   const o = name != null ? TEMP_OVERRIDES[name] : null;
   return {
     amber: (o && Number.isFinite(o.amber)) ? o.amber : TEMP_AMBER_C,
@@ -15406,7 +15406,7 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `solostrike-debug-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+      a.download = `lonestrike-debug-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -16358,7 +16358,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `solostrike-worker-${stripAddr(w.name).replace(/[^A-Za-z0-9]/g,'_')}-${Date.now()}.csv`;
+    a.href = url; a.download = `lonestrike-worker-${stripAddr(w.name).replace(/[^A-Za-z0-9]/g,'_')}-${Date.now()}.csv`;
     document.body.appendChild(a); a.click();
     setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
   };
@@ -17844,7 +17844,7 @@ export default function App() {
             crewTree={hasPiece(holidayDecor?.decor) ? <HolidayPiece decor={holidayDecor.decor} max={300} down={8}/> : null}
             status={status === 'connected' ? 'Mining Live' : (status || 'Mining Live')}
             zmq={poolState?.zmq}
-            strikes={poolState?.snapshots?.totalStrikes ?? 0}
+            strikes={Array.isArray(poolState?.blocks) ? poolState.blocks.length : 0}
             poolState={poolState}
             lang={lang}
             workers={workers}
@@ -17855,8 +17855,8 @@ export default function App() {
             openModal={(name)=>{
               switch(name){
                 case 'Share Stats': setShowShareStats(true); break;
-                case 'Solostrike Pulse': setShowStrikers(true); break;
-                case 'The Hunt': setShowReckoning(true); break;
+                case 'pulse': setShowStrikers(true); break;
+                case 'hunt': setShowReckoning(true); break;
                 case 'System Health': fetch('/api/health/detailed',{cache:'no-store'}).then(r=>r.json()).then(d=>setHealthDetailSnapshot(d)).catch(()=>setHealthDetailSnapshot({})); break;
                 case 'Stratum Connection': setShowSettings(true); break;
                 case 'Claim Jumpers + Solo Strikes': setShowStrikers(true); break;

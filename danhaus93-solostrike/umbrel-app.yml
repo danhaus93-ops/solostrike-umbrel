@@ -112,6 +112,12 @@ releaseNotes: >-
   ⬇ CSV on Share Stats and on Claim Jumpers saves your miners and your blocks again, instead of an error.
 
 
+  🖥 The computer version got the same check. Strikes counts your own blocks, Closest says how near your best share came to one, 24H on Firepower is the day's average, and Block Effort shows what your last blocks took. The lights of ckpool and TLS turn red when their port is down, and the fleet's efficiency counts only miners that say what they draw. In every language a tap on The Hunt opens The Reckoning.
+
+
+  📐 On a phone on its side, an iPad or a small laptop, the pages no longer squeeze their rows into each other. Scroll down for what doesn't fit.
+
+
   🔥 Offline miners, a miner that runs hot and a block in trouble each have their own place at the top of the screen now. They used to cover each other. A hot miner you dismissed warns you again once it has cooled down and heats up.
 
 

@@ -6,7 +6,7 @@ import { IS_CASH, cashWords } from './coin.js';
 const ALL_CARDS_ALL = [
   { id:'hashrate',      label:'Firepower' },
   { id:'strikevel',     label:'Strike Velocity' },
-  { id:'pulse',         label:'Solostrike Pulse' },
+  { id:'pulse',         label:'Pulse' },
   { id:'workers',       label:'The Crew' },
   { id:'stratum',       label:'Stratum Connection' },
   { id:'hunt',          label:'The Hunt' },

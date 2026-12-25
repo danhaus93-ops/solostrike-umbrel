@@ -547,6 +547,10 @@ jobs:
       - name: The banners at the top
         if: ${{ !cancelled() }}
         run: python3 -u tests/ui/test_banners_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+      # and the pages a computer shows, a tablet, and a phone on its side
+      - name: The computer version
+        if: ${{ !cancelled() }}
+        run: python3 -u tests/ui/test_computer_pages_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
 
   hunt-found:
     # A block you found, on the Hunt card for a day (3.9.41): in every theme and with every
