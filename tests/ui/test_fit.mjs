@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crewFit } from '../../danhaus93-solostrike/ui/src/components/crew-fit.js';
-import { FLAT_MAP, flatMapAt } from '../../danhaus93-solostrike/ui/src/flat-map.js';
+import { flatMapAt } from '../../danhaus93-solostrike/ui/src/flat-map.js';
 
 const TILE_H = 51;                                                   // a tile as it is, 168 px wide
 
@@ -35,29 +35,30 @@ test('nothing to measure, nothing changed', () => {
 });
 
 const PLACES = [[38.95, -92.33], [51.5, 0], [-33.9, 151.2], [90, 180], [-90, -180], [0, 0]];
-const pan0 = { x: 0, y: 0 };
-// where the map draws a place (StaticPulseStrikes in .ls-flatmap, in its zoomed and moved view)
-const drawn = ([lat, lon], W, H, zoom, pan) => {
-  const w = Math.min(W, H * FLAT_MAP), h = w / FLAT_MAP;
-  const x = (W - w) / 2 + ((lon + 180) / 360) * w, y = (H - h) / 2 + ((90 - lat) / 180) * h;
-  return [(x - W / 2) * zoom + W / 2 + pan.x, (y - H / 2) * zoom + H / 2 + pan.y];
+// the map on the screen, in its view of W by H, with the reader's zoom and pan
+const boxIn = (W, H, zoom, pan) => {
+  const w = Math.min(W, H * Math.SQRT2) * zoom, h = w / Math.SQRT2;
+  return { left: 100 + W / 2 + pan.x - w / 2, top: 60 + H / 2 + pan.y - h / 2, width: w, height: h };
 };
 
 test('a tap on the flat map finds the place that is drawn there', () => {
   for (const [W, H] of [[674, 620], [356, 251], [900, 300], [320, 320]]) {
-    for (const [zoom, pan] of [[1, pan0], [2.4, { x: 40, y: -25 }], [4, { x: -300, y: 120 }]]) {
-      for (const p of PLACES) {
-        const [x, y] = drawn(p, W, H, zoom, pan), at = flatMapAt(x, y, W, H, zoom, pan);
-        // (the map's very corner can fall a hair outside)
-        if (!at) { assert.ok(Math.abs(p[0]) === 90, `${p} in ${W}x${H}`); continue; }
-        assert.ok(Math.abs(at.lat - p[0]) < 1e-6 && Math.abs(at.lon - p[1]) < 1e-6, `${p} in ${W}x${H} at ${zoom}: ${at.lat}, ${at.lon}`);
+    for (const [zoom, pan] of [[1, { x: 0, y: 0 }], [2.4, { x: 40, y: -25 }], [4, { x: -300, y: 120 }]]) {
+      const box = boxIn(W, H, zoom, pan);
+      for (const [lat, lon] of PLACES) {
+        // as StaticPulseStrikes lays a pin
+        const at = flatMapAt(box.left + ((lon + 180) / 360) * box.width, box.top + ((90 - lat) / 180) * box.height, box);
+        if (!at) { assert.equal(Math.abs(lat), 90, `${lat}, ${lon} in ${W}x${H}`); continue; }      // (the map's very corner can fall a hair outside)
+        assert.ok(Math.abs(at.lat - lat) < 1e-6 && Math.abs(at.lon - lon) < 1e-6, `${lat}, ${lon} in ${W}x${H} at ${zoom}: ${at.lat}, ${at.lon}`);
       }
     }
   }
 });
 
-test('beside the map there is no place', () => {
-  assert.equal(flatMapAt(337, 20, 674, 620), null);                  // the room over it
-  assert.equal(flatMapAt(5, 150, 900, 300), null);                   // and beside it
-  assert.ok(flatMapAt(337, 310, 674, 620));
+test('beside the map there is no place, and without a map none either', () => {
+  const box = boxIn(674, 620, 1, { x: 0, y: 0 });
+  assert.ok(flatMapAt(box.left + 5, box.top + 5, box));
+  for (const [x, y] of [[box.left + 5, box.top - 2], [box.left - 2, box.top + 5], [box.left + box.width + 2, box.top + 5]]) assert.equal(flatMapAt(x, y, box), null);
+  assert.equal(flatMapAt(5, 5, null), null);
+  assert.equal(flatMapAt(5, 5, { left: 0, top: 0, width: 0, height: 0 }), null);
 });

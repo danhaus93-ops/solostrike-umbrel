@@ -143,7 +143,7 @@ def main():
 
         def open_settings(page, tab=None):
             page.locator('button', has_text='⚙').first.click()
-            page.get_by_text('Settings').first.wait_for()
+            page.wait_for_selector('.ls-pop')      # (its heading is in the reader's language)
             if tab:
                 page.locator('button', has_text=re.compile(rf'^\s*{tab}\s*$', re.I)).first.click()
                 page.wait_for_timeout(300)

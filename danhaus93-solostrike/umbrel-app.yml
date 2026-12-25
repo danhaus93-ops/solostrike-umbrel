@@ -97,7 +97,7 @@ releaseNotes: >-
   v3.9.46 — The whole app in your language
 
 
-  🌍 Settings, the pop-ups and the banners speak every language the app has now. About 250 texts there were still in English for everybody, and three labels came up in the wrong language: a German read "Hobby Port" in Arabic. Names such as Strikers, and the disclaimer about tuning, stay in English on purpose.
+  🌍 Settings, the pop-ups and the banners speak every language the app has now. About 250 texts there were still in English for everybody, and three labels came up in the wrong language: a German read "Hobby Port" in Arabic. Mining terms like hashrate and stratum, and names like Strike and Pulse, stay in English everywhere, and so does the disclaimer about tuning.
 
 
   🤖 A miner named MrRobot is your own miner again. LoneStrike read the start of that name as .mrr, the tag for MiningRigRentals, and gave it the high difficulty of a rental.

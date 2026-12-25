@@ -48,7 +48,8 @@ test('every text of the pages has its 18 translations, with the same fields to f
 test('nothing the app shows is left in English for everybody', () => {
   // names, units, protocols and examples: the same in every language
   const same = new Set(['API', 'ASIC °C', 'VR °C', 'DIFF', 'J/TH', 'LoneStrike', 'Pulse', 'SOLO', 'STRIKES', 'Strikes', 'Strikers', 'striker', 'SV2', 'Strike Gold', 'TLS', 'TLS :4333', 'The Reckoning',
-    'WebGL', 'Webhooks', 'ZMQ', 'bc1q...', 'ckpool', 'https://…', 'nostr', '⬇ CSV', 'Relay Fee', 'Solostrike Pulse']);
+    'WebGL', 'Webhooks', 'ZMQ', 'bc1q...', 'ckpool', 'https://…', 'nostr', '⬇ CSV', 'Relay Fee', 'Solostrike Pulse',
+    'The Hunt', 'Hashrate', 'STRIKERS', 'THE RECKONING']);      // Gavin's list, below, and a name
   const T = others.map((l) => makeTT(l)), left = new Set();
   for (const f of FILES) for (const m of bare(read(f)).matchAll(/\b_?tt\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")\s*[),]/g)) {
     const t = (m[1] ?? m[2]).replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
@@ -87,13 +88,42 @@ test('the pop-ups and banners hold no words of their own: they go through the tr
   }
 });
 
-// Three of the oldest entries stood under the wrong languages: a German read "Hobby Port" in
-// Arabic, somebody in Poland "Best Share" in Russian.
-test("each language has its own letters, not another one's", async () => {
+// every table of words there is: { name: { language: { English: translation } } }
+async function allTables() {
   const line = read('i18n.js').split('\n').find((l) => l.startsWith('const DICT = '));
   const tables = { DICT: JSON.parse(line.slice('const DICT = '.length).replace(/;\s*$/, '')) };
   for (const f of ['i18n-mine.js', 'i18n-cash.js', 'i18n-cards.js', 'i18n-pages.js']) for (const [k, v] of Object.entries(await load(f))) if (v && v.uk && typeof v.uk === 'object') tables[k] = v;
   assert.ok(Object.keys(tables).length >= 5, Object.keys(tables).join(' '));
+  return tables;
+}
+
+// Gavin's list, June 9, 2026: these stay English in every language, miners everywhere say them so.
+// (Share, difficulty and worker are translated.) Until 3.9.46 some never did: The Hunt was La Caza,
+// Strikers were "the hitters" in Arabic, and hashrate had a word of its own in eight languages.
+test("the words that stay English in every language, by Gavin's list", async () => {
+  const list = {
+    Bitcoin: /\bbitcoin\b/i, BTC: /\bBTC\b/, LoneStrike: /LoneStrike/, Pulse: /\b(?:Pulse|PULSE)\b/, Hunt: /\b(?:Hunt|HUNT)\b/, Strike: /\bstrikes?\b/i, Striker: /\bstrikers?\b/i,
+    hashrate: /\bhashrate\b/i, stratum: /\bstratum\b/i, nonce: /\bnonces?\b/i, nostr: /\bnostr\b/i, ckpool: /\bckpool\b/i, ZMQ: /\bZMQ\b/i, TLS: /\bTLS\b/i, RPC: /\bRPC\b/i, ASIC: /\bASICs?\b/i, 'J/TH': /J\/TH/i, sats: /\bsats?\b/i,
+  };
+  const has = (word, v) => new RegExp(word === 'sats' ? 'sats?' : word.replace('/', '\\/'), 'i').test(v);
+  const bad = [];
+  let n = 0;
+  for (const [name, t] of Object.entries(await allTables())) for (const l of others) for (const [en, v] of Object.entries(t[l] || {})) {
+    if (typeof v !== 'string') continue;
+    for (const [word, re] of Object.entries(list)) if (re.test(en)) { n++; if (!has(word, v)) bad.push(`${name} ${l}: "${en.slice(0, 50)}" says ${word}: ${v.slice(0, 50)}`); }
+  }
+  // The Reckoning is called by its name on the way there, too: its own pop-up always was
+  for (const l of others) for (const en of ['Tap for the Reckoning', 'THE RECKONING', 'The Reckoning is a forecast, not a promise.']) assert.match(makeTT(l)(en), /the reckoning/i, `${l}: ${en}`);
+  assert.ok(n > 3000, `${n} places`);
+  assert.deepEqual(bad, []);
+  // and the Language tab says so, with examples that are English indeed
+  for (const l of others) assert.match(makeTT(l)('Choose the display language. Mining terms (hashrate, stratum…) stay in English on purpose — they read correctly to miners everywhere. Auto-detected from your browser on first run; unsupported languages fall back to English.'), /\(hashrate(?:, |、| و)stratum…\)/, l);
+});
+
+// Three of the oldest entries stood under the wrong languages: a German read "Hobby Port" in
+// Arabic, somebody in Poland "Best Share" in Russian.
+test("each language has its own letters, not another one's", async () => {
+  const tables = await allTables();
   const script = { cyrillic: /[\u0400-\u04ff]/, arabic: /[\u0600-\u06ff]/, devanagari: /[\u0900-\u097f]/, thai: /[\u0e00-\u0e7f]/, kana: /[\u3040-\u30ff]/, hangul: /[\uac00-\ud7af]/, han: /[\u4e00-\u9fff]/ };
   const has = { ru: ['cyrillic'], uk: ['cyrillic'], ar: ['arabic'], hi: ['devanagari'], th: ['thai'], ja: ['kana', 'han'], ko: ['hangul', 'han'], zh: ['han'] };
   // and the accents of those that write Latin

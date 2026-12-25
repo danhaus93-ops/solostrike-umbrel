@@ -10908,7 +10908,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         didPinchRef.current = false;
         return;
       }
-      const at = flatMapAt(clickX, clickY, rect.width, rect.height, staticZoom, staticPan);
+      const map = containerRef.current && containerRef.current.querySelector('.ls-flatmap');
+      const at = map && flatMapAt(e.clientX, e.clientY, map.getBoundingClientRect());
       if (!at) return;
       const pinned = snapPinTo5Deg(at.lat, at.lon);
       onPoolPinChange(pinned);
@@ -11059,8 +11060,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     };
 
     // v1.11.41: Click → place pin in Performance Mode (when pulseAnim is
-    // globe). Uses container rect (NOT wrapper rect, which is transformed)
-    // for accurate inverse projection.
+    // globe), by the map's own box on the screen, zoomed and moved as it is.
     const onClick = (e) => {
       if (didPinchRef.current) {
         didPinchRef.current = false;
@@ -11068,10 +11068,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       }
       // 3.9.46: only after the pin button, as on the globe. Any tap on the map moved your pin, and told Pulse
       if (pulseAnim !== 'globe' || !onPoolPinChange || !placingPinRef.current) return;
-      const container = containerRef.current;
-      if (!container) return;
-      const rect = container.getBoundingClientRect();  // NOT el (wrapper) — it's scaled
-      const at = flatMapAt(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, staticZoom, staticPan);
+      const map = el.querySelector('.ls-flatmap');
+      const at = map && flatMapAt(e.clientX, e.clientY, map.getBoundingClientRect());
       if (!at) return;
       onPoolPinChange(snapPinTo5Deg(at.lat, at.lon));
       setPlacingPin(false);
