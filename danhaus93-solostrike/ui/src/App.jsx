@@ -3922,7 +3922,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
     // BFM modal (drawBFMTicker) — the in-card surface stays as the
     // running hash rain only.
     const HEX_CHARS = '0123456789abcdef';
-    const drawTicker = (dt, W, H) => {
+    const drawTicker = (dt, W, H, quiet = false) => {      // quiet: a step on, with nothing drawn
       // v1.11.x: BTC symbols are hardcoded ON (no toggle). Winner drops
       // and gold-idx positions render as Bitcoin (₿) glyph; other positions
       // render as hex characters. Decided to drop the toggle entirely —
@@ -3997,6 +3997,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           if (d.y > H + CHAR_H * d.chars.length) col.drops.splice(i, 1);
         }
       }
+      if (quiet) return;
 
       // v1.11.47: themed ticker bg + colors. Read from document attribute
       // each frame — accommodates theme switches without component remount.
@@ -4085,7 +4086,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       if (a === 'lightning' && ownStrike) { ctx.clearRect(0, 0, W, H); (strikesRef.current || (strikesRef.current = createStrikes())).pose(ctx, W, H, dimsRef.current.dpr || 1); return; }      // its paintings come in late, too
       if (still.more !== STILL_AGAIN) return;
       ctx.clearRect(0, 0, W, H);
-      if (a === 'ticker') { for (let i = 0; i < 70; i++) { ctx.clearRect(0, 0, W, H); drawTicker(0.1, W, H); } return; }
+      if (a === 'ticker') { for (let i = 0; i < 70; i++) drawTicker(0.1, W, H, i < 69); return; }      // the last step alone is drawn: Safari stood still for seconds over all seventy
       const cv = document.createElement('canvas'); cv.style.cssText = `position:absolute;left:-9999px;top:0;width:${W}px;height:${H}px`; container.appendChild(cv);
       try {
         const r = a === 'lightning' ? createLightningWebGL(cv, { scale: 'hunt', theme: _ssCurrentTheme() }) : createNonceFieldWebGL(cv, { mode: 'hunt', theme: _ssCurrentTheme() });
@@ -16987,6 +16988,8 @@ export default function App() {
   const reducedMotion = useMemo(() => {
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
   }, []);
+  // what the styles alone move behind the cards (Greenback's rosettes) rests in Performance Mode, too
+  useEffect(() => { document.documentElement.toggleAttribute('data-rest', !!performanceMode || reducedMotion); }, [performanceMode, reducedMotion]);
   // 3.9.23: Settings → Themes → Holidays → Decorations (Off: the colours alone)
   const [decorLevel] = useState(() => loadDecorLevel());
   const holidayDecor = useMemo(() => {

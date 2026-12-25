@@ -121,6 +121,9 @@ releaseNotes: >-
   🔥 Offline miners, a miner that runs hot and a block in trouble each have their own place at the top of the screen now. They used to cover each other. A hot miner you dismissed warns you again once it has cooled down and heats up.
 
 
+  🍏 With Performance Mode on, Safari could freeze for seconds after the dashboard opened: The Hunt drew its still picture seventy times over. Now it draws it once.
+
+
   🎯 Right after a difficulty change, the forecast for the next one stays within what the network allows, instead of showing numbers like +2900%.
 
 

@@ -19,6 +19,7 @@ stood empty on the others was put to use. What it checks:
   - the case on Claim Jumpers: empty, then with the block you found; a lost one in red
   - a dashboard that has nothing yet: every card says so and none breaks
   - on a computer each card fills its row
+  - in Performance Mode the Hunt draws its one picture once, whichever it is
 """
 import argparse
 import functools
@@ -150,7 +151,7 @@ def main():
         browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
-        def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card'):
+        def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None):
             """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast."""
             # no service worker: in Safari's engine what the page asks through one passes by the answers below
             ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block')
@@ -159,6 +160,8 @@ def main():
             ctx.add_init_script('for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);' % json.dumps(keep))
             if holiday:
                 ctx.add_init_script(f"sessionStorage.setItem('ss_holiday_preview_v1', '{holiday}');")
+            if init:
+                ctx.add_init_script(init)
             ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
             ctx.route('https://**', lambda r: r.abort())
             page = ctx.new_page()
@@ -344,6 +347,7 @@ def main():
         fire['hashrate'] = {**fire['hashrate'], 'averages': {k: fire['hashrate']['current'] * f for k, f in (('hr1m', 1.004), ('hr5m', 1.002), ('hr15m', 1), ('hr1h', .998), ('hr6h', .994), ('hr24h', .986), ('hr1d', .986), ('hr7d', .979))}}
         for size, least in (((375, 699), 150), ((430, 932), 240)):
             pg = visit('btc', fire, size)
+            pg.wait_for_selector('[data-fire-chart] .recharts-area-curve', state='attached', timeout=8000)      # drawn a moment after the card, once it is measured
             got = pg.evaluate(FIRE)
             check(f'{size[0]}x{size[1]}: the chart and the averages go down to its foot', got['line'] and got['chart'] >= least and got['under'] <= 34 and not got['piece'], got)
             pg.context.close()
@@ -411,6 +415,23 @@ def main():
                             break
                     check(f'{app} {theme} {view}, {lang}, {size[0]}x{size[1]}: {got["part"]}% of the card, nothing cut or over anything', fits, got)
                 pg.context.close()
+
+        # the hash rain was drawn seventy times over to have one picture of it (1.4 million strokes in
+        # a large window), and Safari stood still for as long as that took
+        print('[13] Performance Mode is light: the Hunt draws its one picture once')
+        COUNT = "window.__drawn = 0; for (const k of ['fillText', 'fillRect', 'drawImage', 'stroke', 'fill']) { const f = CanvasRenderingContext2D.prototype[k]; CanvasRenderingContext2D.prototype[k] = function (...a) { window.__drawn++; return f.apply(this, a); }; }"
+        for coin, size in (('btc', (375, 699)), ('bch', (375, 699)), ('btc', (1920, 1080))):
+            for anim in ('ticker', 'noncefield', 'lightning', 'pickaxe'):
+                pg = visit(coin, state(coin), size, store={'ss_hunt_anim_v1': anim}, init=COUNT, wait='.ss-card' if size[0] < 600 else '.ssdesk .viewport')
+                pg.wait_for_timeout(900)
+                n = pg.evaluate('window.__drawn')
+                check(f'{coin} at {size[0]}x{size[1]}, {anim}: {n} strokes', 0 < n < size[0] * size[1] / 35, n)
+                pg.context.close()
+        for look, turns in (('true', 0), ('false', 2)):
+            pg = visit('bch', state('bch'), theme='greenback', store={'ss_performance_mode_v1': look})
+            n = pg.evaluate("() => document.getAnimations().filter((a) => a.animationName === 'lsTurn' && a.effect.target === document.body && a.playState === 'running').length")
+            check(f"Greenback's rosettes {'rest in Performance Mode' if not turns else 'turn otherwise'}", n == turns, n)
+            pg.context.close()
         browser.close()
 
     print(f'\n{len(failures)} failed' if failures else '\nall passed')
