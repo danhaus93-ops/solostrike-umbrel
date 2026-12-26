@@ -7,7 +7,7 @@ stand-in API, as LoneStrike and as LoneStrike Cash.
 
 In 3.9.37 six cards joined the ones that had the same numbers, and the room that
 stood empty on the others was put to use. What it checks:
-  - the 19 cards (18 in Cash), and what a browser saved before: a card that joined
+  - the 21 cards (20 in Cash), and what a browser saved before: a card that joined
     another one shows the card that has it now, in its place
   - nothing runs over: on every phone from 320x568 to 430x932, in every language,
     each part of a card stays inside it and clear of the next, no label is cut
@@ -57,6 +57,31 @@ RIGS = [('s19xp', 135e12, 'Antminer S19 XP', 3010, 68, 21.9), ('avalon-q', 88.4e
 # the network's hashrate over the last week of blocks, and over the last day of them (3.9.45)
 NET = {'btc': {'hashrate': 1.06e21, 'hashrateOver': 'week', 'hashrateWeek': 1.06e21, 'hashrateDay': .974e21},
        'bch': {'hashrate': 4.21e18, 'hashrateOver': 'week', 'hashrateWeek': 4.21e18, 'hashrateDay': 3.87e18}}
+
+
+def reached(addr, now=None, new=()):
+    """What a pool of 130 days has in its trophy room (3.9.51); new: those it reached since the last look."""
+    now = now or int(time.time() * 1000)
+    got = {'pick': {'at': now - 130 * DAY}, 'bronze': {'at': now - 110 * DAY, 'by': True, 'who': f'{addr}.bitaxe'}, 'silver': {'at': now - 52 * DAY, 'by': True}, 'bolt': {'at': None},
+           'medal': {'at': now - 30 * DAY}, 'target': {'at': now - 7 * DAY}, 'gold': {'at': now - HOUR, 'who': f'{addr}.s19xp'}}
+    return {'opened': now - 3 * DAY, 'got': {k: {**g, **({} if k in new else {'early': True})} for k, g in got.items()}, 'now': {'best': 121e9, 'work': 1.4e21, 'first': now - 130 * DAY, 'crew': 3}}
+
+
+def week_luck(now=None, luck=1.3, hr=146e12):
+    """Its own luck of the week."""
+    now = now or int(time.time() * 1000)
+    return {'w': 2972, 'ends': now + 1.55 * DAY, 'luck': luck, 'best': luck * hr * 5.4 * 86400 / 2 ** 32, 'h': 120, 'in': True}
+
+
+def pulse(now=None, last=True):
+    """Pulse with seven pools, this week's race and last week's winner."""
+    now = now or int(time.time() * 1000)
+    pools = [('a1b2c3', None, None, 'DE', 'classic', 1.6e12, 5.8), ('b7e2', 'Rocky Hash', 'verified', 'US-TX', 'galaxy', 61e12, 3.1), ('c90d', 'Rocky Hash', 'impostor', 'GB', 'steampunk', 9.4e12, 2.4), ('own1', None, None, 'US-MO', None, 146e12, 1.3),
+             ('d1e2', 'BigRig', 'verified', 'CA', 'paper', 412e12, .9), ('e3f4', 'Somebody', 'unverified', 'BR', 'matrix', .39e12, .7), ('f5a6', None, None, 'AU', 'holidays', 7.9e12, .4)]
+    return {'enabled': True, 'pools': len(pools), 'hashrate': 6.4e14, 'workers': 21, 'blocks': 0, 'versions': {}, 'health': {'status': 'live'}, 'ownTheme': None,
+            'race': {'w': 2972, 'ends': now + 1.55 * DAY, 'last': {'w': 2971, 'racers': 6, 'top': [{'id': 'b7e2', 'alias': 'Rocky Hash', 'rf': 'US-TX', 'luck': 7.9, 'best': 3e11}]} if last else None},
+            'peers': [{'pubkey': k, 'alias': al, 'aliasState': st, 'rf': rf, 'theme': th, 'hashrate': hr, 'workers': 2, 'version': '3.9.51', 'isOwn': k == 'own1', 'lastSeenAgoSec': 60, 'firstSeen': now // 1000 - 90 * 86400, 'blocks': 0,
+                       'week': {'luck': luck, 'best': luck * hr * 5.4 * 86400 / 2 ** 32, 'h': 120, 'in': True}} for k, al, st, rf, th, hr, luck in pools]}
 
 
 def state(coin, crew=6, found=False, price=None):
@@ -116,7 +141,7 @@ def state(coin, crew=6, found=False, price=None):
             'snapshots': {'closestCalls': [{'workerName': w['name'], 'diff': w['bestshare'], 'ts': now - (3 + 9 * k) * HOUR, 'minerType': w['minerType']} for k, w in enumerate(workers)],
                           'bestTrend': trend, 'blockEffort': [{'height': height - 2210, 'effortPct': 61.3, 'ts': now - 15 * DAY}] if found else []},
             'topFinders': [{'name': n, 'count': c} for n, c in (('Foundry USA', 41), ('AntPool', 28), ('ViaBTC', 19), ('F2Pool', 15), ('SpiderPool', 11))],
-            'zmq': {'status': 'live'}, **({'kwhPrice': price} if price else {})}
+            'trophies': reached(addr, now), 'weekLuck': week_luck(now), 'zmq': {'status': 'live'}, **({'kwhPrice': price} if price else {})}
 
 
 EMPTY = {'status': 'running', 'payoutAddress': 'bc1qexampleexampleexampleexampleexample0', 'prices': {}, 'netBlocks': [], 'blocks': [], 'workers': [], 'network': {}, 'hashrate': {'current': 0}}
@@ -136,14 +161,8 @@ LOOK = """() => { const out = [], name = (e) => (e.textContent || '').trim().sli
   } return out; }"""
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--dist', default='/tmp/ls-ui-dist')
-    ap.add_argument('--chrome', default='/usr/bin/google-chrome')
-    ap.add_argument('--webkit', action='store_true', help="Safari's engine, as Playwright installs it")
-    ap.add_argument('--quick', action='store_true', help='three languages instead of all')
-    args = ap.parse_args()
-
+def dashboard(p, args):
+    """→ browser, visit(): the built dashboard with a stand-in API. args: dist, chrome, webkit"""
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
             pass
@@ -154,59 +173,71 @@ def main():
 
     base = f'http://{"127.0.0.1" if args.webkit else HOST}:{port}/'
 
+    browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
+        f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+
+    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None):
+        """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast."""
+        # no service worker: in Safari's engine what the page asks through one passes by the answers below
+        ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block')
+        keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': 'en',
+                'ss_theme_v1': theme or ('cash' if coin == 'bch' else 'classic'), 'ss_performance_mode_v1': 'true', **(store or {})}
+        ctx.add_init_script('for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);' % json.dumps(keep))
+        if holiday:
+            ctx.add_init_script(f"sessionStorage.setItem('ss_holiday_preview_v1', '{holiday}');")
+        if init:
+            ctx.add_init_script(init)
+        ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
+        ctx.route('https://**', lambda r: r.abort())
+        page = ctx.new_page()
+        page.posts, page.errs, socks = [], [], []
+        answers = {'/api/state': st, '/api/config': {'payoutAddress': st['payoutAddress'], 'ok': True}, '/api/health/detailed': HEALTH,
+                   '/api/ports': {'main': '3335' if coin == 'bch' else '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336', 'sv2Pubkey': 'x', 'platform': 'umbrel', 'coin': coin},
+                   '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}}
+
+        def api(route):
+            q = route.request
+            path = q.url.split(f':{port}', 1)[-1].split('?')[0]
+            if q.method == 'POST':
+                page.posts.append((path, json.loads(q.post_data or '{}')))
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(answers.get(path, {'ok': True})))
+        ctx.route('**/api/**', api)
+        page.on('pageerror', lambda e: page.errs.append(str(e)[:200]))
+        page.on('dialog', lambda d: d.accept())
+        page.route_web_socket(re.compile(r'.*/api/ws.*|.*/ws$'), lambda s: socks.append(s))
+        page.live = lambda d: [s.send(json.dumps({'type': 'STATE_UPDATE', 'data': d})) for s in socks]
+        page.goto(base)
+        page.wait_for_selector(wait, timeout=20000)
+        page.wait_for_timeout(1200)
+        return page
+    return browser, visit
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dist', default='/tmp/ls-ui-dist')
+    ap.add_argument('--chrome', default='/usr/bin/google-chrome')
+    ap.add_argument('--webkit', action='store_true', help="Safari's engine, as Playwright installs it")
+    ap.add_argument('--quick', action='store_true', help='three languages instead of all')
+    args = ap.parse_args()
+
     with sync_playwright() as p:
-        browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
-            f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-
-        def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None):
-            """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast."""
-            # no service worker: in Safari's engine what the page asks through one passes by the answers below
-            ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block')
-            keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': 'en',
-                    'ss_theme_v1': theme or ('cash' if coin == 'bch' else 'classic'), 'ss_performance_mode_v1': 'true', **(store or {})}
-            ctx.add_init_script('for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);' % json.dumps(keep))
-            if holiday:
-                ctx.add_init_script(f"sessionStorage.setItem('ss_holiday_preview_v1', '{holiday}');")
-            if init:
-                ctx.add_init_script(init)
-            ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
-            ctx.route('https://**', lambda r: r.abort())
-            page = ctx.new_page()
-            page.posts, page.errs, socks = [], [], []
-            answers = {'/api/state': st, '/api/config': {'payoutAddress': st['payoutAddress'], 'ok': True}, '/api/health/detailed': HEALTH,
-                       '/api/ports': {'main': '3335' if coin == 'bch' else '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336', 'sv2Pubkey': 'x', 'platform': 'umbrel', 'coin': coin},
-                       '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}}
-
-            def api(route):
-                q = route.request
-                path = q.url.split(f':{port}', 1)[-1].split('?')[0]
-                if q.method == 'POST':
-                    page.posts.append((path, json.loads(q.post_data or '{}')))
-                route.fulfill(status=200, content_type='application/json', body=json.dumps(answers.get(path, {'ok': True})))
-            ctx.route('**/api/**', api)
-            page.on('pageerror', lambda e: page.errs.append(str(e)[:200]))
-            page.on('dialog', lambda d: d.accept())
-            page.route_web_socket(re.compile(r'.*/api/ws.*|.*/ws$'), lambda s: socks.append(s))
-            page.live = lambda d: [s.send(json.dumps({'type': 'STATE_UPDATE', 'data': d})) for s in socks]
-            page.goto(base)
-            page.wait_for_selector(wait, timeout=20000)
-            page.wait_for_timeout(1200)
-            return page
+        browser, visit = dashboard(p, args)
 
         ids = "() => [...document.querySelector('.ss-carousel').children].map((c) => { const k = c.querySelector('[data-lc]'); return k ? k.dataset.lc : (c.querySelector('.ss-card-chrome, .fade-in') || c).innerText.split('\\n').find((x) => x.length > 2) || ''; })"
         at = "(k) => { const c = document.querySelector('.ss-carousel'), e = c.querySelector(`[data-lc=\"${k}\"]`); const i = [...c.children].findIndex((x) => x.contains(e)); c.scrollTo({ left: (getComputedStyle(c).direction === 'rtl' ? -1 : 1) * i * c.clientWidth, behavior: 'instant' }); return i; }"
-        NEW = ['network', 'hashweek', 'connections', 'luck', 'retarget', 'fleet', 'shares', 'best', 'near', 'jumpers', 'health']
+        NEW = ['network', 'hashweek', 'connections', 'luck', 'retarget', 'fleet', 'shares', 'best', 'near', 'trophies', 'luckrace', 'jumpers', 'health']
 
         print('[1] The cards there are')
         pg = visit('btc', state('btc'))
         have = pg.evaluate(ids)
-        check('LoneStrike has 19 cards', len(have) == 19, have)
-        check('the eleven new ones are all there', all(k in have for k in NEW), have)
+        check('LoneStrike has 21 cards', len(have) == 21, have)
+        check('the eleven of 3.9.37 and the two of 3.9.51 are all there', all(k in have for k in NEW), have)
         check('no page errors', not pg.errs, pg.errs)
         pg.context.close()
         pg = visit('bch', state('bch', found=True))
         have = pg.evaluate(ids)
-        check('LoneStrike Cash has 18: no Difficulty Retarget', len(have) == 18 and 'retarget' not in have, have)
+        check('LoneStrike Cash has 20: no Difficulty Retarget', len(have) == 20 and 'retarget' not in have, have)
         net = pg.locator('[data-lc="network"]').inner_text()
         check("Cash: fees by the byte, and what waits against BCH's 32 MB", 'sat/B' in net and '32 MB' in net and 'sat/vB' not in net, net[-160:])
         check('Cash: no page errors', not pg.errs, pg.errs)
@@ -220,13 +251,13 @@ def main():
         print('[2] Nothing runs over')
         for size in ((320, 568), (360, 640), (375, 699), (390, 780), (430, 932)):
             for coin, theme in (('btc', 'classic'), ('btc', 'steampunk'), ('bch', 'cash')):
-                pg = visit(coin, state(coin, found=coin == 'bch', price=.12 if theme != 'steampunk' else None), size, theme=theme)
+                pg = visit(coin, {**state(coin, found=coin == 'bch', price=.12 if theme != 'steampunk' else None), 'networkStats': pulse()}, size, theme=theme)
                 bad = pg.evaluate(LOOK)
                 check(f'{size[0]}x{size[1]}, {theme}', not bad and not pg.errs, (bad + pg.errs)[:6])
                 pg.context.close()
         for lang in (['de', 'ru', 'ar'] if args.quick else LANGS[1:]):
             for size in (((360, 640), (375, 699)) if lang in ('de', 'ru', 'ar') else ((360, 640),)):
-                pg = visit('btc', state('btc', price=.12), size, store={'ss_lang_v1': lang})
+                pg = visit('btc', {**state('btc', price=.12), 'networkStats': pulse()}, size, store={'ss_lang_v1': lang})
                 bad = pg.evaluate(LOOK)
                 check(f'in {lang}, {size[0]}x{size[1]}', not bad and not pg.errs, (bad + pg.errs)[:8])
                 pg.context.close()

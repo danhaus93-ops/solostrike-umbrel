@@ -248,6 +248,25 @@ test('saved history, Near Strikes, block effort, best-share trend and the Pulse 
   }
 });
 
+// 3.9.51: the trophy room (api/src/trophies.js) and the luck of the week (week-luck.js)
+test('the trophies and the week\'s luck: what was there says nothing, a new one is told once, and a restart keeps them', async () => {
+  const now = Date.now(), { persist } = savedHistory(now), it = await install({ persist }), env = { TROPHIES_WAIT_MS: '1500' }, said = () => it.output.join('').split('\n').filter((l) => l.includes('[trophies] new:'));
+  try {
+    await it.start(env);
+    const t0 = (await until('the first look', async () => { const s = await it.state(); return s.trophies && s; })).trophies;
+    assert.deepEqual(Object.keys(t0.got).sort(), ['block', 'bronze', 'pick']); assert.ok(Object.values(t0.got).every((g) => g.early)); assert.deepEqual(said(), []);
+    assert.equal(t0.got.pick.at, now - 30 * 86400e3); assert.equal(t0.got.block.n, 1); assert.equal(t0.now.best, 2.5e9);
+    it.shares(3, 12e9);
+    const s1 = await until('a new trophy', async () => { const s = await it.state(); return s.trophies.got.silver && s.weekLuck && s.weekLuck.best > 0 && s; }, 40000);
+    assert.equal(s1.trophies.got.silver.early, undefined); assert.equal(s1.trophies.got.silver.who, RIG); assert.equal(said().length, 1); assert.match(said()[0], /new: silver$/);
+    assert.equal(s1.weekLuck.best, 12e9); assert.equal(s1.weekLuck.luck, 4e5); assert.ok(s1.weekLuck.h >= 1);
+    await it.stop(); await it.start(env);
+    const s2 = await until('they are back', async () => { const s = await it.state(); return s.trophies && s.weekLuck && s; });
+    assert.deepEqual(s2.trophies.got, s1.trophies.got); assert.equal(s2.weekLuck.best, 12e9); assert.equal(s2.weekLuck.luck, 4e5, 'nothing counted twice');
+    await sleep(4000); assert.deepEqual(said(), [], 'nothing is told again'); assert.deepEqual((await it.state()).trophies.got, s1.trophies.got);
+  } finally { await it.close(); }
+});
+
 test('a block ckpool found while the API was stopped shows when it starts, once; so does a lost one', async () => {
   const box = await install();
   try {

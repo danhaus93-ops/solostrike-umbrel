@@ -22,12 +22,12 @@
 
 'use strict';
 
-const { COIN } = require('./coin');
+const { COIN, isCash } = require('./coin');
 const { say, inARow, numIn } = require('./say');
 const { issueText } = require('./block-watcher');
 
 const APP = COIN.app;
-const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share', 'miner_restart', 'miner_hot', 'miner_half', 'miner_fan'];
+const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share', 'miner_restart', 'miner_hot', 'miner_half', 'miner_fan', 'trophy'];
 
 // v3.9.0: a lost block (block_rejected) also goes to every hook set up for
 // found blocks, so hooks made before 3.9.0 get it without being edited.
@@ -76,6 +76,13 @@ function fmtAgo(ms, lang) {
 
 // how long something took: seconds up to two minutes
 const fmtTook = (ms, lang) => (ms < 120e3 ? say(lang, '{n} seconds', { n: Math.max(1, Math.round(ms / 1000)) }) : fmtAgo(ms, lang));
+
+// 3.9.51: what a trophy is for (trophies.js), in the dashboard's own words (ui/src/trophies.js)
+const TROPHY = {
+  pick: (t) => t('First share'), bronze: (t) => t('{d} share', { d: '1 G' }), silver: (t) => t('{d} share', { d: '10 G' }), gold: (t) => t('{d} share', { d: '100 G' }),
+  grand: (t) => t('{d} share', { d: isCash ? '500 G' : '1 T' }), bolt: (t) => t('{h} of work', { h: '1 ZH' }), medal: (t) => t('100 days'), lantern: (t) => t('A full year'),
+  shield: (t) => t('Crew of five'), crown: (t) => t('Luckiest Striker'), target: (t) => t('First rental'), block: (t) => t('Your block'),
+};
 
 function listNames(workers, lang) {
   const list = workers.slice(0, MAX_LISTED).map(w => w.name).join(', ');
@@ -161,6 +168,11 @@ function describe(event, payload, lang = 'en') {
     case 'miner_fan':
       return { title: t('Fan stopped'), tags: ['warning'], priority: 5, names: ws,
                text: ws.slice(0, MAX_LISTED).map((w, i) => t('🌀 The fan of {who} has stopped. Please have a look before it gets too hot.', { who: `{{${i}}}` })).join('\n') };
+    case 'trophy': {
+      const list = (Array.isArray(p.trophies) ? p.trophies : []).filter((x) => x && TROPHY[x.id]).map((x) => TROPHY[x.id](t)).join(', '), many = (p.trophies || []).length > 1;
+      return { title: t('New trophy'), tags: ['medal'], priority: 3, names: ws,
+               text: inARow(many ? t('🏅 New trophies: {list}.', { list }) : t('🏅 New trophy: {list}.', { list }), ws.length === 1 && t('Thanks to {who}.', { who: '{{0}}' })) };
+    }
     case 'test':
       return { title: t('Test'), tags: ['white_check_mark'], priority: 3,
                text: t('✅ Test from {app}: this webhook works.', { app: APP }) };

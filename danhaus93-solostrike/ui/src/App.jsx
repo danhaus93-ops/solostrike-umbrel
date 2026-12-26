@@ -77,6 +77,10 @@ import ClaimCard from './components/cards/ClaimCard.jsx';
 import HealthCard from './components/cards/HealthCard.jsx';
 import NodePeers from './components/cards/NodePeers.jsx';
 import { CrewHero, CrewTotals } from './components/cards/Crew.jsx';
+import TrophyCard from './components/cards/TrophyCard.jsx';
+import RaceCard, { Crown } from './components/cards/RaceCard.jsx';
+import { calendarWeek, fmtLuck, wonLast } from './race.js';
+import NewTrophy, { useNewTrophies } from './components/NewTrophy.jsx';
 import MinerCareSection, { CareCount, CareLines, OffWord } from './components/MinerCare.jsx';
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
@@ -13690,6 +13694,9 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
   // v1.11.2: earned badges, tappable for drill-down.
   // 3.9.47: called as a function, not used as a tag. It is made anew with every update, and as a tag of its own each
   // update threw every row away and built it again: coins blinked, and a tap got lost when it fell in between.
+  // 3.9.51: the name a pool reserved, if it is really its own; last week's winner of the race wears the crown
+  const strikerName = (p, no) => (p.aliasState === 'verified' && p.alias ? <>{p.alias}<span style={{color:'var(--green)'}}> ✓</span></> : `STRIKER ${String(no).padStart(2, '0')}`);
+  const luckiest = ns.race && ns.race.last ? tt('Luckiest of week {n}').replace('{n}', calendarWeek(ns.race.last.w)) : '';
   const Row = ({ p, idx }) => {
     const isOwn = !!p.isOwn;
     const rank = rankByPubkey.get(p.pubkey) ?? idx;
@@ -13742,8 +13749,9 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
               color: isOwn ? 'var(--amber)' : 'var(--text-1)',
               letterSpacing:'0.08em',
             }}>
-              {isOwn ? tt('YOU') : `STRIKER ${String(idx + 1).padStart(2, '0')}`}
+              {isOwn ? tt('YOU') : strikerName(p, idx + 1)}
             </span>
+            {wonLast(ns, p) && <span data-last-winner="" title={luckiest} style={{display:'inline-flex', margin:'-4px 0'}}><Crown size={24}/></span>}
             {(() => {
               const rf = p.rf ? normalizeRosterCode(p.rf) : null;
               if (rf && rf !== 'auto') return <FlagNode code={rf} size={14} />;
@@ -14104,7 +14112,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             }}>
               {tt('Pulse is a census, not a pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
               <div style={{marginTop:8, fontSize:'0.68rem', color:'var(--text-2)', lineHeight:1.5}}>
-                {tt('Strikers are anonymous LoneStrike operators broadcasting hashrate via nostr. No names, no IPs, no pool affiliation. Identities rotate periodically.')}
+                {tt('Strikers are anonymous LoneStrike operators. Their hashrate and their best shares go out over nostr: no addresses, no IPs, and a name or a place only if they choose one.')}
               </div>
             </div>
             {/* v1.12.0-fix2: SOLO stamp pinned to the BOTTOM-RIGHT of the footer
@@ -14166,7 +14174,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
               {tt('WHAT IS PULSE?')}
             </div>
             <p style={{color:'var(--text-1)', fontFamily:'var(--fm)', fontSize:'0.75rem', lineHeight:1.6, margin:'0 0 0.75rem 0'}}>
-              {tt('Pulse is an')} <strong style={{color:'var(--amber)'}}>{tt('anonymous census')}</strong> {tt('of solo Bitcoin miners running LoneStrike. Hashrate is broadcast over')} <strong style={{color:'var(--amber)'}}>{tt('nostr')}</strong> {tt('— no names, no IPs, no pool affiliation.')}
+              {tt('Pulse is an')} <strong style={{color:'var(--amber)'}}>{tt('anonymous census')}</strong> {tt('of solo Bitcoin miners running LoneStrike. Hashrate is broadcast over')} <strong style={{color:'var(--amber)'}}>{tt('nostr')}</strong> {tt('— no addresses, no IPs, and a name only if you pick one.')}
             </p>
             <p style={{color:'var(--text-2)', fontFamily:'var(--fm)', fontSize:'0.7rem', lineHeight:1.6, margin:'0 0 1rem 0'}}>
               {tt('You see who else is broadcasting, roughly where they are, and how the network grows.')} <strong style={{color:'var(--text-1)'}}>{tt('Your blocks always stay 100% yours.')}</strong> {tt('Tap any Striker for details.')}
@@ -14241,7 +14249,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                     fontFamily:'var(--fd)', fontSize:'1rem',
                     fontWeight:700, letterSpacing:'0.08em',
                   }}>
-                    {isOwn ? tt('YOU') : `STRIKER ${String(p.no).padStart(2, '0')}`}
+                    {isOwn ? tt('YOU') : strikerName(p, p.no)}
                   </span>
                   {(() => {
                     const rf = p.rf ? normalizeRosterCode(p.rf) : null;
@@ -14299,7 +14307,24 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                   <div style={{fontFamily:'var(--fd)', fontSize:'0.5rem', color:'var(--text-2)', letterSpacing:'0.15em', marginBottom:3}}>{tt('LAST SEEN')}</div>
                   <div style={{fontFamily:'var(--fd)', fontSize:'0.9rem', fontWeight:700, color:'var(--amber)'}}>{fmtAgo(p.lastSeenAgoSec)}</div>
                 </div>
+                {/* 3.9.51: its week in the Luckiest Striker race */}
+                {p.week && [['LUCK THIS WEEK', fmtLuck(p.week.luck)], ['BEST SHARE THIS WEEK', fmtDiff(p.week.best)]].map(([k, v]) => (
+                  <div key={k} data-week={k} style={{padding:'0.5rem 0.65rem', background:'var(--bg-raised)', border:'1px solid var(--border)'}}>
+                    <div style={{fontFamily:'var(--fd)', fontSize:'0.5rem', color:'var(--text-2)', letterSpacing:'0.15em', marginBottom:3}}>{tt(k)}</div>
+                    <div style={{fontFamily:'var(--fd)', fontSize:'0.9rem', fontWeight:700, color:'var(--amber)'}}>{v}</div>
+                  </div>
+                ))}
               </div>
+
+              {wonLast(ns, p) && (
+                <div data-last-winner="" style={{display:'flex', alignItems:'center', gap:12, padding:'0.6rem 0.65rem', background:'rgba(var(--amber-rgb),0.08)', border:'1px solid rgba(var(--amber-rgb),0.4)', marginBottom:'1rem'}}>
+                  <Crown size={48}/>
+                  <div style={{minWidth:0}}>
+                    <div style={{fontFamily:'var(--fd)', fontSize:'0.78rem', fontWeight:700, color:'var(--text-1)', letterSpacing:'0.04em'}}>{luckiest}</div>
+                    <div style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--text-2)', marginTop:2}}>{tt('Luck')} {fmtLuck(ns.race.last.top[0].luck)}</div>
+                  </div>
+                </div>
+              )}
 
               {/* badges expanded */}
               {badges.length > 0 && (
@@ -14328,7 +14353,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                 </div>
               )}
 
-              {badges.length === 0 && (
+              {badges.length === 0 && !wonLast(ns, p) && (
                 <div style={{
                   textAlign:'center', padding:'0.75rem',
                   background:'var(--bg-raised)', border:'1px dashed var(--border)',
@@ -14910,7 +14935,7 @@ function AliasesTab({tt=(x)=>x, workers, aliases, onAliasesChange}) {
 // ── Webhooks tab ──────────────────────────────────────────────────────────────
 // what a webhook can be told of, in the order it is offered
 const HOOK_EVENTS = [['block_found', 'Block found (strike)'], ['block_rejected', 'Block lost (rejected or not submitted)'], ['worker_offline', 'Worker offline'], ['worker_online', 'Worker online'], ['best_share', 'New best share'],
-  ['miner_restart', 'Miner restarted'], ['miner_hot', 'Miner too hot'], ['miner_half', 'Hashrate dropped by half'], ['miner_fan', 'Fan stopped']];      // the last four: 3.9.51
+  ['miner_restart', 'Miner restarted'], ['miner_hot', 'Miner too hot'], ['miner_half', 'Hashrate dropped by half'], ['miner_fan', 'Fan stopped'], ['trophy', 'New trophy']];      // the last five: 3.9.51
 function HookEvents({ on, set, tt }) {
   return HOOK_EVENTS.map(([k, v]) => (
     <label key={k} style={{display:'flex',alignItems:'center',gap:8,padding:'4px 0',cursor:'pointer'}}>
@@ -14923,7 +14948,7 @@ function WebhooksTab({tt=(x)=>x}) {
   const [hooks, setHooks] = useState([]);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
-  const [events, setEvents] = useState({block_found:true, block_rejected:true, worker_offline:true, worker_online:false, best_share:false, miner_restart:true, miner_hot:true, miner_half:true, miner_fan:true});
+  const [events, setEvents] = useState({block_found:true, block_rejected:true, worker_offline:true, worker_online:false, best_share:false, miner_restart:true, miner_hot:true, miner_half:true, miner_fan:true, trophy:true});
   const [open, setOpen] = useState(null);      // 3.9.51: the one whose events are being changed: { id, on }
   // v3.7.10: Test button results, per webhook id: { busy } or { ok, text }.
   const [tests, setTests] = useState({});
@@ -16427,6 +16452,7 @@ export default function App() {
   const [performanceMode, setPerformanceMode] = useState(loadPerformanceMode()); // v1.11.41
   const [desktopCardMode, setDesktopCardMode] = useState(loadDesktopCardMode()); // v1.12.x
   const [visibleCards, setVisibleCards] = useState(loadVisibleCards());
+  const [newTrophy, trophyDone] = useNewTrophies(poolState?._loaded ? poolState.trophies : null, !minimalMode && visibleCards.includes('trophies'));      // 3.9.51
   // v1.12.0: persisted desktop 3-page order (array of 3 id-arrays) or null.
   const [desktopPages, setDesktopPages] = useState(() => loadDesktopPages());
   const onDesktopPagesChange = useCallback((next) => { setDesktopPages(next); saveDesktopPages(next); }, []);
@@ -17530,7 +17556,9 @@ export default function App() {
     shares: <ShareCard tt={tt} lang={lang} shares={poolState?.shares} pool={poolState?.pool} hashrate={poolState?.hashrate?.current} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,
     best: <TopMiners tt={tt} lang={lang} workers={workers} poolBest={poolState?.bestshare} lifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onReset={resetBestDiff} onWorkerClick={setSelectedWorker} nameOf={nameOf} labelOf={minerLabel}/>,
     closestcalls: <NearStrikes tt={tt} closestCalls={poolState?.snapshots?.closestCalls} netDiff={Number(poolState?.network?.difficulty) || 0} workers={workers} trend={poolState?.snapshots?.bestTrend} history={poolState?.shares?.bestHistory} nameOf={nameOf}/>,
-    jumpers: <ClaimCard tt={tt} lang={lang} topFinders={poolState?.topFinders} soloSeen={poolState?.soloSeen} blocks={poolState?.blocks} issues={poolState?.blockIssues} blockAlert={blockAlert} nameOf={nameOf}/>,
+    trophies: <TrophyCard tt={tt} state={poolState?.trophies} nameOf={nameOf}/>,
+    luckrace: <RaceCard tt={tt} networkStats={poolState?.networkStats} mine={poolState?.weekLuck} ownTheme={ns.ownTheme || themeId} onJoinPulse={poolState?.privateMode ? null : joinPulse}/>,
+    jumpers: <ClaimCard tt={tt} lang={lang} topFinders={poolState?.topFinders} soloSeen={poolState?.soloSeen} blocks={poolState?.blocks} issues={poolState?.blockIssues} blockAlert={blockAlert} workers={workers} nameOf={nameOf}/>,
     recent: <RecentBlocksPanel tt={tt} netBlocks={poolState?.netBlocks} privateMode={!!poolState?.privateMode}/>,
     health: <HealthStatusCard tt={tt} onOpen={(snap) => setHealthDetailSnapshot(snap)} lastShareAt={poolState?.shares?.lastShareAt} lastBlockAt={poolState?.netBlocks?.[0]?.timestamp ? poolState.netBlocks[0].timestamp * 1000 : null}/>,
     hashwindows: <HashWeek tt={tt} lang={lang} hashrate={poolState?.hashrate} pool={poolState?.pool} outages={poolState?.outages} crew={(workers || []).length} nameOf={nameOf}/>,
@@ -17772,6 +17800,8 @@ export default function App() {
       )}
       {news && news.items.length > 0 && <NewsPopup items={news.items} more={news.more} tt={tt} onClose={closeNews}
         pulse={pulseJoinState(poolState?.networkStats)} onAction={(kind) => (kind === 'join-pulse' ? joinPulse() : Promise.reject(new Error(kind)))}/>}
+      {newTrophy && !blockFoundCelebration && !(news && news.items.length > 0) && !showSettings && !showStrikers && !showReckoning && !selectedWorker &&
+        <NewTrophy id={newTrophy} state={poolState.trophies} nameOf={nameOf} onClose={trophyDone} tt={tt}/>}
       {blockFoundCelebration && IS_CASH && (
         <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
       )}

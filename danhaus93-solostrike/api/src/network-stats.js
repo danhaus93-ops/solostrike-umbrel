@@ -58,6 +58,7 @@ try {
 const aliasReg = require('./alias-registry');
 const { lsPlatform, platformFromBroadcast } = require('./platform');
 const { themeId } = require('./pulse-theme');
+const weekLuck = require('./week-luck');                          // 3.9.51: the Luckiest Striker race
 
 // ── Optional Tor support via socks-proxy-agent ──────────────────────────────
 // We require it inside a try so installs without socks-proxy-agent in their
@@ -591,12 +592,15 @@ function validateAndExtractEvent(ev, ourPubkey) {
       os: platformFromBroadcast(data.os),
       // 3.9.47: the theme its dashboard wears; null from older versions
       theme: themeId(data.theme),
+      // 3.9.51: its week so far and the one before, for the Luckiest Striker race; null from older versions
+      wl: weekLuck.readWeek(data.wl, ev.created_at * 1000),
       alias: (typeof data.alias === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9 ._'\-]{0,22}[A-Za-z0-9])?$/.test(data.alias.trim().replace(/\s+/g,' ')) ? data.alias.trim().replace(/\s+/g,' ') : null) },
   };
 }
 
 // ── Main controller factory ─────────────────────────────────────────────────
-function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_RELAYS, timings = {} }) {
+// week: this pool's own week (week-luck.js, createWeek); champions: who won the last one (createChampions)
+function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_RELAYS, timings = {}, week = null, champions = null }) {
   const T = { grace: CONNECT_GRACE_MS, torWatchdog: TOR_WATCHDOG_MS, torRelayProbe: TOR_RELAY_PROBE_MS,
               torRecovery: 5 * 60 * 1000, reconnect: RECONNECT_DELAY_MS, health: 5000, handshake: 30 * 1000,
               reconnectMax: RECONNECT_MAX_MS, steady: RELAY_STEADY_MS,
@@ -1063,7 +1067,11 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       benchmarks: result.payload.benchmarks || (existing && existing.benchmarks) || null,
       // v3.7.0: best-diff record only ever rises (replay/reset defense).
       bd: mergePeerBd(existing && existing.bd, result.payload.bd),
+      // 3.9.51: its reserved name was read and then dropped here, so everybody was a "striker-1a2b" to everybody else
+      alias: result.payload.alias || null,
+      wl: result.payload.wl || null,
     });
+    if (champions && result.pubkey !== pubkey && result.payload.wl) champions.hear(result.pubkey, { ...publicName(result.payload.alias, result.pubkey), rf: result.payload.rf }, result.payload.wl);
     state.networkStats.security.eventsAccepted++;
     recomputeAggregates();
   }
@@ -1075,6 +1083,19 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
   // a ranked leaderboard. Sample count is returned raw so the UI confidence
   // slider can label/threshold client-side. Our own rigs are injected from fresh
   // local telemetry so we always appear even before a peer echoes us back.
+  // resolve a pool's broadcast alias against the signed registry
+  const aliasInfo = (r) => {
+    const a = r && r.alias ? r.alias : null;
+    if (!a) return { alias: null, aliasState: null };
+    const owner = aliasReg.resolve(a);
+    if (owner && owner.pubkey === r.pk) return { alias: owner.display || a, aliasState: 'verified' };
+    if (owner) return { alias: a, aliasState: 'impostor' };
+    return { alias: a, aliasState: 'unverified' };
+  };
+  // a name for a list of names: the reserved one if it is really that pool's
+  const publicName = (alias, pk) => { const i = aliasInfo({ alias, pk }); return { alias: i.aliasState === 'verified' ? i.alias : null }; };
+  // its week as the race shows it; `in`: it has mined enough of the week to be in it
+  const weekOfPool = (x) => { const now = Date.now(); return x && x.w === weekLuck.weekOf(now) && x.k > 0 ? { luck: +weekLuck.luckOf(x).toFixed(2), best: x.b, h: x.h, in: weekLuck.enough(x, now) } : null; };
   const BENCH_JTH_FLOOR = 10;
   function aggregateBenchmarks(entries, ownPk) {
     const buckets = new Map();
@@ -1103,15 +1124,6 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
         buckets.get(key).rows.push({ ...b, pk, isOwn: false, alias: (e && typeof e.alias === 'string') ? e.alias : null });
       }
     }
-    // v2.x: resolve a row's broadcast alias against the signed registry.
-    const aliasInfo = (r) => {
-      const a = r && r.alias ? r.alias : null;
-      if (!a) return { alias: null, aliasState: null };
-      const owner = aliasReg.resolve(a);
-      if (owner && owner.pubkey === r.pk) return { alias: owner.display || a, aliasState: 'verified' };
-      if (owner) return { alias: a, aliasState: 'impostor' };
-      return { alias: a, aliasState: 'unverified' };
-    };
     const out = [];
     for (const bk of buckets.values()) {
       let rows = bk.rows;
@@ -1146,6 +1158,12 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       });
     }
     return out.sort((a, b) => b.sampleCount - a.sampleCount);
+  }
+
+  // 3.9.51: the race this week: when it ends, and who won the last one
+  function raceView() {
+    const now = Date.now(), w = weekLuck.weekOf(now);
+    return { w, ends: weekLuck.weekStart(w + 1), last: champions ? champions.last() : null };
   }
 
   function recomputeAggregates() {
@@ -1210,6 +1228,8 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       rf: e.rf || null,    // self-declared region code ("US"/"US-TX"), or null
       os: e.os || null,    // v3.9.5: 'umbrel' / 'startos', or null (older version)
       theme: e.theme || null,   // 3.9.47: the id of its theme, or null (older version)
+      ...aliasInfo({ alias: e.alias, pk }),      // 3.9.51: { alias, aliasState }
+      week: weekOfPool(pk === pubkey && week ? week.get().cur : e.wl && e.wl.cur),      // 3.9.51
       lastSeenAgoSec: Math.max(0, Math.floor(Date.now() / 1000 - e.receivedAt)),
       filtered: !filteredPubkeys.has(pk),
       isOwn: pk === pubkey,
@@ -1227,6 +1247,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     state.networkStats.themes = themes;
     state.networkStats.ownTheme = themeId(cfg.pulseTheme);
     state.networkStats.peers = peers;
+    state.networkStats.race = raceView();
     // v2.x: benchmark aggregation is a display feature — it must NEVER be able
     // to crash the api (which feeds the whole pool dashboard). Isolate it: on
     // any error, log once and keep the last good value rather than throwing.
@@ -1369,6 +1390,8 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
             return (Array.isArray(b) && b.length) ? { benchmarks: b } : {}; }
           catch { return {}; } })()
         : {}),
+      // 3.9.51: the luck of the week (week-luck.js)
+      ...((() => { const wl = week && week.forBroadcast(); return wl ? { wl } : {}; })()),
       ...(cfg.pulseAlias ? { alias: cfg.pulseAlias } : {}),
     });
     if (content === null) {

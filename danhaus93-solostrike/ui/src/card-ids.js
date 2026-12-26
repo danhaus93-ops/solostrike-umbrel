@@ -17,6 +17,8 @@ const ALL_CARDS_ALL = [
   { id:'shares',        label:'Share Stats' },
   { id:'best',          label:'Top Miners' },
   { id:'closestcalls',  label:'Near Strikes' },
+  { id:'trophies',      label:'Trophy room' },
+  { id:'luckrace',      label:'Luckiest Striker' },
   { id:'jumpers',       label:'Claim Jumpers + Solo Strikes' },
   { id:'recent',        label:'The Ledger' },
   { id:'health',        label:'System Health' },
@@ -31,9 +33,9 @@ export const ALL_CARDS = ALL_CARDS_ALL
   .filter((c) => !(IS_CASH && c.id === 'retarget'));
 export const ALL_CARD_IDS = ALL_CARDS.map((c) => c.id);
 export const MINIMAL_PRESET = ['hashrate', 'pulse', 'workers', 'jumpers'];
-export const DEFAULT_PRESET = ['hashrate', 'strikevel', 'pulse', 'workers', 'stratum', 'hunt', 'network', 'shares', 'best', 'closestcalls', 'jumpers', 'health'];
+export const DEFAULT_PRESET = ['hashrate', 'strikevel', 'pulse', 'workers', 'stratum', 'hunt', 'network', 'shares', 'best', 'closestcalls', 'trophies', 'luckrace', 'jumpers', 'health'];
 export const EVERYTHING_PRESET = [...ALL_CARD_IDS];
-export const DEFAULT_ORDER = ['hashrate','strikevel','pulse','workers','stratum','hunt','network','node','hashwindows','connstates','luck','retarget','fleeteff','shares','best','closestcalls','jumpers','recent','health'];
+export const DEFAULT_ORDER = ['hashrate','strikevel','pulse','workers','stratum','hunt','network','node','hashwindows','connstates','luck','retarget','fleeteff','shares','best','closestcalls','trophies','luckrace','jumpers','recent','health'];
 
 // What became of a card that is no longer one of its own:
 //   'odds', 'vein'          the Hunt's names before v1.11

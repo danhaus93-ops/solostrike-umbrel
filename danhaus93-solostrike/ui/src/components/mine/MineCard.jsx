@@ -9,6 +9,8 @@
 // A share goes to the scene as it comes in; a block blows the gold out of the rig
 // once the full-screen celebration over it is gone, and the numbers stay the
 // finished shaft's until the ground has moved on (rental/useRentalScene.js).
+import ShareButton, { ShareIcon } from '../ShareButton.jsx';
+import { drawRental } from '../../share-picture.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createMine, LAYER_COUNT, STRIKE } from './scene.js';
 import { createMole, isMole, mineTitle } from './mole.js';
@@ -191,6 +193,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
           <div className="mc-title" data-fit>▸ {tt(title)}</div>
           <div className="mc-chip" data-fit><i /><span>{(list.length > 1 && SHORT[rental.kind]) || tt(KINDS[rental.kind] || KINDS.rental)} · {rental.proto === 'sv2' ? 'SV2' : 'SV1'}</span>
             {list.length > 1 && <button type="button" aria-label={tt('Next rental')} onClick={() => setPick(list[(at + 1) % list.length].name)}>{at + 1}/{list.length} ›</button>}
+            {rental.kind !== 'preview' && <ShareButton className="" kind="rental" tt={tt} draw={() => drawRental({ hr: Math.max(rental.hashrate || 0, rental.average || 0), where: `${SHORT[rental.kind] || tt(KINDS.rental)} · ${s.time}`, best: (rental.vault.top || [])[0] || 0, need: net, found: (rental.blocks || []).length, at: rental.last }, tt)}><ShareIcon/></ShareButton>}
           </div>
         </div>
         <div className="mc-scene" ref={slot} />

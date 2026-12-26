@@ -17,6 +17,8 @@
 //            default this repository's
 //   hashrate the pool's hashrate in H/s (default 1.2e12; 3.9.28)
 //   theme    what its dashboard says it wears before Pulse is joined (3.9.46)
+//   alias    the name it reserved, and wl, the week of it [best, work, hours], for the Luckiest
+//            Striker race (3.9.51); registry: the signed list of names it has
 'use strict';
 
 const path = require('path');
@@ -33,8 +35,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     blocks: [], network: {}, shares: {},
   };
   const cfg = { networkStatsEnabled: false, privateMode: false, pulseTorEnabled: false, privacy: { registry: false } };
+  if (sc.alias) cfg.pulseAlias = sc.alias;
+  if (sc.registry) require(path.join(API, 'src', 'alias-registry.js')).seedFromEvent(sc.registry);
+  let week = null, champions = null;
+  if (sc.wl) {
+    const L = require(path.join(API, 'src', 'week-luck.js')), w = L.weekOf(Date.now()), [b, k, h] = sc.wl;
+    week = L.createWeek({ saved: { cur: { w, b, k, h }, before: { w: w - 1, b: 5 * k, k, h: 168 } } }); champions = L.createChampions();
+    champions.hear('you', { alias: sc.alias || null, rf: null }, week.get());
+  }
   const ctl = startNetworkStats({
-    state, cfg, savePersist: () => {}, getLive: () => ({}),
+    state, cfg, savePersist: () => {}, getLive: () => ({}), week, champions,
     relays: [sc.relay],
     timings: { grace: 400, reconnect: 500, health: 100, handshake: 1500 },
   });
@@ -53,7 +63,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     themes: state.networkStats.themes, ownTheme: state.networkStats.ownTheme, themeTaken, kept: cfg.pulseTheme,
     hashrate: state.networkStats.hashrate,
     peers: (state.networkStats.peers || []).map((p) => ({ isOwn: p.isOwn, os: p.os, workers: p.workers, version: p.version,
-      hashrate: p.hashrate, theme: p.theme })),
+      hashrate: p.hashrate, theme: p.theme, alias: p.alias, aliasState: p.aliasState, week: p.week })),
+    race: state.networkStats.race,
   }));
   process.exit(0);
 })().catch((e) => { console.log(JSON.stringify({ error: e.stack || String(e) })); process.exit(1); });

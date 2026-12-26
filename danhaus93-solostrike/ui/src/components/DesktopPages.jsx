@@ -165,7 +165,7 @@ const CSS = `
 .ssdesk{--hair:rgba(var(--amber-rgb),0.14);position:fixed;inset:0;z-index:1;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(1100px 600px at 72% -5%,rgba(var(--amber-rgb),0.08),transparent 60%),radial-gradient(800px 520px at -5% 105%,rgba(0,255,209,0.04),transparent 55%)}
 .ssdesk .scaler{width:100%;flex:1;min-height:0;overflow:hidden}
 .ssdesk .pages{display:flex;width:100%;height:100%;transition:transform .42s cubic-bezier(.6,.02,.2,1)}
-.ssdesk .pages.p2{transform:translateX(-100%)}.ssdesk .pages.p3{transform:translateX(-200%)}.ssdesk .pages.p4{transform:translateX(-300%)}.ssdesk .pages.p5{transform:translateX(-400%)}
+.ssdesk .pages.p2{transform:translateX(-100%)}.ssdesk .pages.p3{transform:translateX(-200%)}.ssdesk .pages.p4{transform:translateX(-300%)}.ssdesk .pages.p5{transform:translateX(-400%)}.ssdesk .pages.p6{transform:translateX(-500%)}
 /* 3.9.43: a page's rows are never lower than what is in them. Where that is more than the window (a phone on its
    side, a small laptop, an iPad with its bars) the page scrolls; they were cut off, or lay over each other */
 .ssdesk .viewport.vitals{grid-template-rows:auto minmax(min-content,1.25fr) minmax(min-content,1fr);row-gap:16px}
@@ -190,6 +190,8 @@ const CSS = `
 .ssdesk .viewport.field{grid-template-rows:auto minmax(410px,1fr)}
 .ssdesk .viewport.p3{grid-template-rows:auto minmax(min-content,1fr) minmax(170px,1fr) max-content}
 .ssdesk .viewport.p4{grid-template-rows:auto minmax(min-content,1fr) minmax(min-content,1fr) max-content}
+.ssdesk .viewport.p5w{grid-template-rows:auto minmax(330px,1fr)}
+.ssdesk .viewport.p5w .band{align-items:stretch}.ssdesk .viewport.p5w .lc{height:100%;min-height:0}
 .ssdesk .viewport::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.24;background-image:linear-gradient(rgba(var(--amber-rgb),0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--amber-rgb),0.05) 1px,transparent 1px);background-size:44px 44px}
 .ssdesk .viewport>*{position:relative;z-index:1}
 
@@ -448,8 +450,8 @@ const CSS = `
 
 /* ---------- AppHead (real ticker in marquee slot) ---------- */
 function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
-  const statusTxt = page===1?_tt('The Field'):page===2?_tt('Intel'):page===3?_tt('Pool Internals'):page===4?_tt('Luck & Analytics'):_tt(status);
-  const zmqTxt = page===1?_tt('census'):page===2?_tt('node'):page===3?(IS_CASH?'asicseer':'ckpool'):page===4?_tt('stats'):`ZMQ ${zmqOk?'●':'○'}`;
+  const statusTxt = page===1?_tt('The Field'):page===2?_tt('Intel'):page===3?_tt('Pool Internals'):page===4?_tt('Luck & Analytics'):page===5?_tt('Trophy room'):_tt(status);
+  const zmqTxt = page===1?_tt('census'):page===2?_tt('node'):page===3?(IS_CASH?'asicseer':'ckpool'):page===4?_tt('stats'):page===5?'Pulse':`ZMQ ${zmqOk?'●':'○'}`;
   return (
     <div className="apphead">
       <div className="ah-left">
@@ -457,7 +459,7 @@ function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
         <span className="ah-wordmark" lang="en">{_tt('LoneStrike')}</span><span className="ah-div"/>
         <span className="ah-status">{statusTxt}</span>
         <span className="ah-zmq">{zmqTxt}</span>
-        <span className="ah-strikes">{page===0?<>{_tt('STRIKES')} <b>{strikes}</b></>:<>{_tt('PAGE')} <b>{page+1} / 5</b></>}</span>
+        <span className="ah-strikes">{page===0?<>{_tt('STRIKES')} <b>{strikes}</b></>:<>{_tt('PAGE')} <b>{page+1} / 6</b></>}</span>
       </div>
       <div className="ah-mq">{ticker}</div>
       <div className="ah-right">
@@ -625,7 +627,7 @@ export default function DesktopPages({
   const [fsCard,setFsCard]=useState(null); // 'pulse' | 'hunt' | null — fullscreen overlay
   const [svRange,setSvRange]=useState('1H'); // strike-velocity window
   const [fpTrend,setFpTrend]=useState('live'); // firepower trend window
-  const NP=5;
+  const NP=6;
   const startX=useRef(null);
   const fitRef=useRef(null);
   const scalerRef=useRef(null);
@@ -764,7 +766,7 @@ export default function DesktopPages({
       onTouchStart={e=>{startX.current=[e.touches[0].clientX,e.touches[0].clientY];pokeDots();}}
       onTouchEnd={e=>{if(startX.current==null)return;const t=e.changedTouches[0],dx=t.clientX-startX.current[0],dy=t.clientY-startX.current[1];if(Math.abs(dx)>60&&Math.abs(dx)>1.4*Math.abs(dy))go(dx<0?page+1:page-1);startX.current=null;}}>
       <div className="scaler" ref={scalerRef}>
-        <div className={`pages${page===1?' p2':page===2?' p3':page===3?' p4':page===4?' p5':''}`}>
+        <div className={`pages${page===1?' p2':page===2?' p3':page===3?' p4':page===4?' p5':page===5?' p6':''}`}>
 
           {/* ============ PAGE 1 — LIVE ============ */}
           <div className="viewport">
@@ -967,6 +969,15 @@ export default function DesktopPages({
             </div>
           </div>
 
+          {/* ============ PAGE 6 — THE TROPHY ROOM (3.9.51) ============ */}
+          <div className="viewport p5w">
+            <AppHead page={5} zmqOk={zmqOk} ticker={page===5?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
+            <div className="band" style={{gridTemplateColumns:'minmax(0,1.62fr) minmax(0,1fr)',minHeight:0}}>
+              {cardComponents['trophies']||null}
+              {cardComponents['luckrace']||null}
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -985,7 +996,7 @@ export default function DesktopPages({
 
       <button className={`nav l${page===0?' hidden':''}`} onClick={()=>go(page-1)}>❮</button>
       <button className={`nav r${page===NP-1?' hidden':''}`} onClick={()=>go(page+1)}>❯</button>
-      <div className={`pagedots${dotsVisible?'':' hide'}`} onMouseEnter={pokeDots}>{[0,1,2,3,4].map(i=><i key={i} className={i===page?'on':''} onClick={()=>go(i)}/>)}</div>
+      <div className={`pagedots${dotsVisible?'':' hide'}`} onMouseEnter={pokeDots}>{Array.from({length:NP},(_,i)=><i key={i} className={i===page?'on':''} onClick={()=>go(i)}/>)}</div>
 
       {fsCard && (
         <div className="fs-overlay" onClick={e=>{if(e.target===e.currentTarget)setFsCard(null);}}>

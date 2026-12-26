@@ -187,7 +187,7 @@ test('power: the watts of all over the hashrate of all, not the mean of the mine
 });
 
 test('the cards: each has a place, and one that joined another hands its place on', () => {
-  assert.equal(I.ALL_CARD_IDS.length, 19);
+  assert.equal(I.ALL_CARD_IDS.length, 21);
   assert.deepEqual([...I.ALL_CARD_IDS].sort(), [...I.DEFAULT_ORDER].sort());
   assert.ok([...I.DEFAULT_PRESET, ...I.MINIMAL_PRESET].every((id) => I.ALL_CARD_IDS.includes(id)));
   assert.deepEqual(I.migrateCardIds(['stability', 'hashwindows', 'spswindows', 'rejects', 'shares', 'effort', 'besttrend', 'reliability', 'connstates']), ['hashwindows', 'shares', 'luck', 'closestcalls', 'connstates']);
@@ -201,7 +201,7 @@ test('the cards: each has a place, and one that joined another hands its place o
 test("the cards' order: a saved one keeps its places, a card new to it goes after the one it follows", () => {
   const old = ['hashrate', 'strikevel', 'pulse', 'workers', 'stratum', 'hunt', 'network', 'node', 'hashwindows', 'spswindows', 'connstates', 'reliability', 'stability', 'luck', 'effort', 'retarget', 'fleeteff', 'rejects', 'shares', 'best', 'besttrend', 'closestcalls', 'jumpers', 'recent', 'health'];
   const now = I.orderFrom(old);
-  assert.equal(now.length, 19); assert.equal(new Set(now).size, 19);
+  assert.equal(now.length, 21); assert.equal(new Set(now).size, 21);
   assert.deepEqual(I.orderFrom(null), I.DEFAULT_ORDER);
   assert.deepEqual(I.orderFrom(['health', 'hashrate']).slice(0, 3), ['health', 'hashrate', 'strikevel']);
   assert.deepEqual(I.orderFrom(['gone', 'hashrate']).filter((x) => x === 'gone'), []);

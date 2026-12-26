@@ -1,0 +1,37 @@
+/* Luckiest Striker (components/cards/RaceCard.jsx) */
+.rc-list { position:relative; }
+.rc { position:absolute; left:0; right:0; top:0; height:44px; box-sizing:border-box; display:grid; grid-template-columns:16px 36px minmax(0,1fr) auto; gap:0 8px; align-items:center; padding:0 7px; border-radius:8px; transition:transform .7s cubic-bezier(.3,1.2,.4,1), height .5s, background .5s; will-change:transform; }
+.rc-no { font-size:.72rem; font-weight:600; color:var(--dim); text-align:center; }
+.rc-coin { position:relative; display:grid; place-items:center; }
+.rc-crown { display:block; flex:none; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,.6)); pointer-events:none; }
+.rc-coin .rc-crown { position:absolute; left:50%; top:-21px; transform:translateX(-50%); animation:rcCrown .8s cubic-bezier(.3,1.2,.4,1); }
+@keyframes rcCrown { 0% { transform:translate(-50%,-40px) rotate(-22deg); opacity:0; } 65% { transform:translate(-50%,3px) rotate(5deg); opacity:1; } 100% { transform:translateX(-50%); } }
+.rc-who { min-width:0; container-type:inline-size; }
+.rc-nm { display:flex; align-items:center; gap:6px; min-width:0; }
+.rc-nm b { min-width:0; font-size:.78rem; line-height:1.25; font-weight:600; letter-spacing:.04em; color:var(--text-1); }
+.rc small { display:block; font-family:var(--fm); font-size:.56rem; line-height:1.35; color:var(--text-2); }
+.rc-x { font-size:.95rem; font-weight:700; color:var(--text-1); font-variant-numeric:tabular-nums; direction:ltr; }
+.rc-bar { position:absolute; left:0; bottom:0; height:2px; border-radius:2px; background:var(--amber); opacity:.55; transition:width .7s; }
+[dir=rtl] .rc-bar { left:auto; right:0; }
+.rc.me .rc-nm b { color:var(--amber); }
+.rc.me:not(.one) { background:rgba(var(--amber-rgb),.08); }
+.rc.one { height:76px; grid-template-columns:16px 52px minmax(0,1fr) auto; background:linear-gradient(90deg, rgba(255,207,92,.2), rgba(255,207,92,.03)); box-shadow:inset 0 0 0 1px rgba(255,207,92,.35); }
+.rc.one .rc-coin { margin-top:12px; }
+.rc.one .rc-no { color:var(--rc-gold, #ffcf5c); }
+.rc.one .rc-nm b { font-size:.98rem; }
+.rc.one .rc-x { font-size:1.5rem; color:var(--rc-gold, #ffcf5c); }
+:root[data-theme="paper"] .rc { --rc-gold:#9a6a00; }
+.rc em { position:absolute; right:74px; top:50%; font-style:normal; font-size:.78rem; font-weight:700; color:var(--green); pointer-events:none; animation:rcHit 2.4s both; }
+@keyframes rcHit { 0% { opacity:0; transform:translateY(4px); } 18% { opacity:1; } 72% { opacity:1; transform:translateY(-14px); } 100% { opacity:0; transform:translateY(-22px); } }
+.rc.go { background:rgba(var(--amber-rgb),.18); }
+.rc-last { display:flex; align-items:center; gap:8px; min-width:0; padding:5px 10px 5px 8px; border:1px solid rgba(255,207,92,.32); border-radius:8px; font-size:.66rem; color:var(--text-2); }
+.rc-last > span { flex:none; } .rc-last b { min-width:0; font-size:.76rem; font-weight:600; color:var(--text-1); } .rc-last i { margin-inline-start:auto; flex:none; font-style:normal; font-size:.86rem; font-weight:700; color:var(--amber); direction:ltr; }
+.rc-few { text-align:center; }
+.rc-alone { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; font-size:.76rem; color:var(--text-2); }
+.rc-alone p { margin:4px 0; max-width:270px; font-size:.76rem; line-height:1.5; color:var(--text-1); }
+.rc-mine { font-size:2.6rem; line-height:1; font-weight:700; color:var(--amber); direction:ltr; }
+.lc-still .rc, .lc-still .rc-crown, .lc-still .rc-bar { transition:none; animation:none; }
+@container lc (max-width:300px) {
+  .rc.one { grid-template-columns:12px 44px minmax(0,1fr) auto; gap:0 7px; } .rc.one .rc-coin { transform:scale(.86); }
+  .rc.one .rc-nm b { font-size:.8rem; } .rc.one .rc-x { font-size:1.12rem; } .rc-nm { gap:4px; }
+}

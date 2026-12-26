@@ -252,6 +252,8 @@ function transformState(state, opts) {
     tempLimits:           state.tempLimits || null,  // 3.9.51: everybody's; null = the dashboard's own
     careSettings:         state.careSettings || null, // 3.9.51: whether a miner that hangs is started again
     care:                 state.care || null,        // 3.9.51: which are being looked after, and what was done
+    trophies:             state.trophies || null,    // 3.9.51: the milestones reached (trophies.js)
+    weekLuck:             state.weekLuck || null,    // 3.9.51: this pool's luck of the week (week-luck.js)
     minerModels:          state.minerModels || {},   // 3.9.34: the model picked for a miner
     lang:                 state.lang || null,        // 3.9.46: what the pool itself writes in; null = never told
     currencies:           state.currencies || [],    // 3.9.47: the ones it reads a price in (prices.js)
@@ -274,6 +276,9 @@ function transformState(state, opts) {
       // Cost: ~10 bytes × 20 active peers = 200 bytes vs 75KB for full peers.
       networkStats: stateNetworkStats
         ? (() => {
+            // 3.9.51: the whole list now and then, when it has changed (status-poller.js). A page left open
+            // showed the pools of the moment it was opened: new ones never came, and none of the numbers moved
+            if (opts.peers) return stateNetworkStats;
             const { peers, ...rest_ns } = stateNetworkStats;
             const peerHeartbeats = Array.isArray(peers)
               ? peers

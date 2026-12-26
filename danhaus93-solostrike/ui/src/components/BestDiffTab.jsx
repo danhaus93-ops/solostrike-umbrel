@@ -67,7 +67,7 @@ export default function BestDiffTab({ tt, networkStats, netDifficulty = null }) 
       .map(e => ({
         d: e.bd.d,
         ts: e.bd.ts,
-        alias: (typeof e.alias === 'string' && e.alias) ? e.alias : null,
+        alias: e.aliasState === 'verified' && e.alias ? e.alias : null,      // a name that is really its own (3.9.51)
         pub: typeof e.pubkey === 'string' ? e.pubkey : '',
         ths: fmtThs(e.hashrate),
         workers: Number.isFinite(e.workers) ? e.workers : null,

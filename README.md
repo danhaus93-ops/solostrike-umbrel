@@ -52,7 +52,7 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 
 - **Private Mode** — airgapped operation, all outbound APIs blocked when enabled
 - **Tor routing for Pulse** — broadcasts and subscriptions optionally route through Umbrel’s `tor_proxy`
-- **Anonymous Pulse identity** — ephemeral nostr signing keys, no BTC address or hostname leaked
+- **Anonymous Pulse identity** — a random nostr key, no BTC address or hostname leaked
 - **ZMQ status indicator** — see at a glance whether Bitcoin Core’s block broadcasts are reaching the pool
 - **Coinbase branding** — every block your pool finds is tagged `/LoneStrike on Umbrel/` on-chain forever
 
@@ -329,8 +329,8 @@ The dashboard continues to run fully on local data from your own Bitcoin Core. M
 
 Pulse is **opt-in only.** When enabled:
 
-- Each install generates an ephemeral nostr signing keypair. The private key is stored locally and never transmitted.
-- Broadcasts contain ONLY: aggregate pool hashrate, worker count, blocks-found counter, app version, the system it runs on (Umbrel or StartOS) and the dashboard's theme, plus a rough location, flag, name, best difficulty or tuning if you add them yourself. **No BTC address, no IP, no hostname, no per-worker data, no share details.**
+- Each install generates a nostr signing keypair of its own, which says nothing about you. The private key is stored locally and never transmitted.
+- Broadcasts contain ONLY: aggregate pool hashrate, worker count, the blocks found and the last one's height, app version, the system it runs on (Umbrel or StartOS), the dashboard's theme, the best share so far, the best share, work and hours of this week and the last (for the Luckiest Striker race), and average tuning values per miner model. A rough location, a flag and a name only if you add them yourself. **No BTC address, no IP, no hostname, no names of your miners.**
 - Optionally routes through Umbrel’s `tor_proxy` for circuit-level anonymity.
 - Toggle off at any time; previously broadcast events live for 5 minutes on relays then expire.
 

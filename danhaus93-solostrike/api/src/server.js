@@ -42,6 +42,8 @@ const { transformState, computeBlockReward } = require('./state-transform');
 const { createNetworkHashrate } = require('./odds');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
+const { createTrophies, facts: trophyFacts } = require('./trophies');      // 3.9.51
+const weekLuck = require('./week-luck');
 const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { mergeMinerModels }              = require('./miner-models');
 const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice } = require('./card-records');
@@ -60,7 +62,7 @@ const { startStratumHealthPoller, getStratumHealth } = require('./stratum-health
 const { startBlockWatcher, makeLookupBlock } = require('./block-watcher');
 const { startShareWatcher, findShareByDiff } = require('./share-watcher');
 const { noteNodeTip, zmqStatus } = require('./zmq-status');
-const { startNetworkStats } = require('./network-stats');
+const { startNetworkStats, ownCensusCounts } = require('./network-stats');
 const { lsPlatform } = require('./platform');
 const { COIN, isCash } = require('./coin');
 
@@ -2059,11 +2061,38 @@ function startSnapshotScheduler() {
 // accounting and its block record; the bridge reads it every 5 seconds. New
 // local blocks are announced the way LoneStrike's are.
 let cashBridge = null;
+// 3.9.51: this pool's luck of the week (week-luck.js), three times a minute
+let countedAt = 0, trophiesAt = 0, trophiesSaved = 0;
+const onPulse = () => !!cfg.networkStatsEnabled && !cfg.privateMode && !(cfg.privacy && cfg.privacy.pulse === false);
+function countTheWeek(st) {
+  const t = Date.now(); if (!myWeek || t - countedAt < 20e3) return; countedAt = t;
+  if (isCash) myWeek.engine(st.cashEngine && st.cashEngine.sv2 && st.cashEngine.sv2.weeks);
+  if (ownCensusCounts(st)) myWeek.on();
+  const w = myWeek.get(), x = w.cur;
+  if (onPulse()) champions.hear('you', { alias: cfg.pulseAlias || null, rf: cfg.rosterFlag || null }, w);
+  st.weekLuck = { w: x.w, ends: weekLuck.weekStart(x.w + 1), luck: +weekLuck.luckOf(x).toFixed(2), best: x.b, h: x.h, in: weekLuck.enough(x, t) };
+}
+// 3.9.51: what was reached (trophies.js). Not before the engine's files, and in LoneStrike Cash its own engine, have
+// been read: what was there all along would look new
+const TROPHIES_WAIT_MS = Number(process.env.TROPHIES_WAIT_MS) || 45e3;      // (a test's is shorter)
+function lookAtTrophies(st) {
+  const t = Date.now(); if (!trophies || t - trophiesAt < Math.min(20e3, TROPHIES_WAIT_MS) || t - state.startedAt < TROPHIES_WAIT_MS || (cashBridge && !cashBridge.health().ok)) return; trophiesAt = t;
+  trophies.check(trophyFacts(st, { sv2: cashBridge ? cashBridge.sv2Hashrate().hr1m : 0, crowns: champions.won() }));
+  st.trophies = trophies.view();
+  if (trophies.changed !== trophiesSaved) { trophiesSaved = trophies.changed; savePersist({ trophies: trophies.save() }); }
+}
+function toldOfTrophies(list) {
+  console.log('[trophies] new:', list.map((x) => x.id).join(', '));
+  const tell = list.filter((x) => x.id !== 'block'), who = tell.length === 1 && tell[0].who;      // a block has its own message
+  if (tell.length) fireHooks('trophy', { trophies: tell, workers: who ? [{ name: webhooks.shortWorker(who), worker: String(who).slice(0, 200) }] : [] }).catch(() => {});
+}
+
 // The hashrate rentals mining now (state.rentals), for the dashboard's rental
 // card: 3.9.31 LoneStrike Cash's "Crack the Vault", 3.9.32 LoneStrike's "Strike
 // Gold". Kept in a file so an update doesn't start their count over.
 let rentals = null;
 let minerCare = null, careHistory = [];   // 3.9.51 (miner-care.js)
+let trophies = null, myWeek = null, champions = null;   // 3.9.51 (trophies.js, week-luck.js)
 let outageLog = createOutageLog([]);      // 3.9.37: when each miner was off (card-records.js)
 function startRentals() {
   rentals = require('./rentals').createRentals({ file: path.join(CONFIG_DIR, 'rentals.json'), highPort: isCash ? 0 : 4000 });
@@ -2180,6 +2209,10 @@ async function main() {
     state.shares.spsHistory = persist.spsHistory.filter(p => p && p.ts > cutoff);
   }
   careHistory = Array.isArray(persist.careLog) ? persist.careLog : [];
+  trophies = createTrophies({ cash: isCash, saved: persist.trophies, onNew: toldOfTrophies });
+  if (persist.trophies) state.trophies = trophies.view();
+  myWeek = weekLuck.createWeek({ saved: persist.weekLuck });
+  champions = weekLuck.createChampions({ saved: persist.champions });
   outageLog = createOutageLog(persist.outages);
   state.outages = outageLog.list;
   state.soloSeen = Array.isArray(persist.soloSeen) ? persist.soloSeen.filter((b) => b && b.h > 0 && b.t > 0).slice(0, 12) : [];
@@ -2365,6 +2398,7 @@ async function main() {
       st.care = minerCare.view(st.workers);
     } catch (e) { console.warn('[care]', e.message); }
     try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
+    try { countTheWeek(st); lookAtTrophies(st); } catch (e) { console.warn('[trophies]', e.message); }
     // 3.9.37: when each miner was off, and the solo blocks that came by (card-records.js)
     try {
       if (outageLog.poll(st.workers)) st._outagesAt = Date.now();
@@ -2378,13 +2412,16 @@ async function main() {
     lookupBlock: makeLookupBlock(rpc, process.env.POOL_SIGNATURE || 'LoneStrike on Umbrel/'),
     findFinder: (diff) => findShareByDiff(diff) });
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast,
-    onShare: (worker, line) => rentals.share(worker, line) });
+    onShare: (worker, line) => {
+      rentals.share(worker, line);
+      if (line.result === true) { const sec = parseInt(line.createdate, 10); myWeek.share(Number(line.diff) || 0, Number(line.sdiff) || 0, sec > 1e9 ? Math.min(sec * 1000, Date.now()) : Date.now()); }
+    } });
   // 3.9.24: made here, with savePersist, once the share watcher has loaded the
   // workers' counts it may start from (it reads shares only from its first
   // tick on). It used to be made by the first accepted share, without
   // savePersist, so the Pulse Best Diff record was never saved.
   initBestDiffTracker({ state, savePersist });
-  networkStatsController = startNetworkStats({ state, cfg, savePersist, getLive: getAllLive });
+  networkStatsController = startNetworkStats({ state, cfg, savePersist, getLive: getAllLive, week: myWeek, champions });
 
   // iter28-fix: persist Strike Velocity ring buffer + per-worker uptime
   // sparklines to disk every 60 seconds so they survive restarts.
@@ -2407,6 +2444,8 @@ async function main() {
         sv2StatusHistory,
         outages: outageLog.list,
         careLog: minerCare ? minerCare.history() : [],
+        ...(trophies ? { trophies: trophies.save() } : {}),
+        ...(myWeek ? { weekLuck: myWeek.save(), champions: champions.save() } : {}),
         soloSeen: Array.isArray(state.soloSeen) ? state.soloSeen : [],
         // 3.9.24: the Pulse Best Diff record (best-diff.js only ever called
         // savePersist() with nothing to save) and how far the block watcher

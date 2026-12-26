@@ -20,6 +20,7 @@ const { say, langOf, LANGS } = require(path.join(SRC, 'say.js'));
 const { TEXTS, SHARED } = require(path.join(SRC, 'say-words.js'));
 const hooks = require(path.join(SRC, 'webhooks.js'));
 const device = require(path.join(SRC, 'device-api.js'));
+const { IDS: TROPHIES } = require(path.join(SRC, 'trophies.js'));
 const ALL = ['en', ...LANGS];
 const free = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 
@@ -57,6 +58,9 @@ const MESSAGES = {
   'half its hashrate': ['miner_half', { workers: [w('rig1', { hashrate: 5e11, usual: 1.2e12 })] }],
   'fan stopped': ['miner_fan', { workers: [w('rig1', { tempC: 70 })] }],
   'fan stopped, no temperature': ['miner_fan', { workers: [w('rig1', { tempC: null })] }],
+  'a new trophy': ['trophy', { trophies: [{ id: 'gold', at: 1, who: `${ADDR}.rig1` }], workers: [w('rig1')] }],
+  'a new trophy, nobody to thank': ['trophy', { trophies: [{ id: 'medal', at: 1 }], workers: [] }],
+  'all the trophies at once': ['trophy', { trophies: TROPHIES.filter((id) => id !== 'block').map((id) => ({ id, at: 1 })), workers: [] }],
   'best share': ['best_share', { workers: [w('rig1')] }],
   'best shares, many': ['best_share', { workers: many(12) }],
   test: ['test', {}],
@@ -88,6 +92,9 @@ test('every message is said in every language, whole, with its names and numbers
   assert.equal(content('en', MESSAGES.found), '🎉 BLOCK FOUND! LoneStrike solved block 912,345. Found by rig1. Reward 3.16821 BTC.');
   assert.equal(content('de', MESSAGES.found), '🎉 BLOCK GEFUNDEN! LoneStrike hat Block 912.345 gelöst. Gefunden von rig1. Belohnung: 3.16821 BTC.');
   assert.equal(content('ja', MESSAGES.found), '🎉 ブロック発見！LoneStrike がブロック 912,345 を解きました。発見者：rig1。報酬 3.16821 BTC。');
+  assert.equal(content('en', MESSAGES['a new trophy']), '🏅 New trophy: 100 G share. Thanks to rig1.');
+  assert.equal(content('de', MESSAGES['a new trophy']), '🏅 Neue Trophäe: Anteil mit 100 G. Dank rig1.');
+  assert.match(content('en', MESSAGES['all the trophies at once']), /^🏅 New trophies: First share, 1 G share, .*, Luckiest Striker, First rental\.$/);
   assert.match(content('es', MESSAGES.rejected), /^🚨 Bloque 912\.345 rechazado|^🚨 El bloque 912\.345 /);
   assert.ok(content('es', MESSAGES.rejected).includes('lo rechazó \\(high\\-hash\\). '), "the node's own reason, before the full stop");
   assert.match(content('fr', MESSAGES['offline, hours']), /2 h 5 min/);

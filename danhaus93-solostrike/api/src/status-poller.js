@@ -114,7 +114,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
   // polling faster than ckpool refreshes is cheap — file-cache reads only.
   const POLL_INTERVAL_MS          = 2000;
   const BROADCAST_MIN_INTERVAL_MS = 3000;
-  let lastBroadcastAt = 0;
+  let lastBroadcastAt = 0, sentPeers = null, sentPeersAt = 0;
 
   // 3.9.24: the engine (ckpool, or asicseer-pool on Cash) rewrites
   // pool.status and the users/ files every minute. Older than this, it isn't
@@ -437,7 +437,10 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
       const now = Date.now();
       if (now - lastBroadcastAt >= BROADCAST_MIN_INTERVAL_MS) {
         lastBroadcastAt = now;
-        broadcast({ type: 'STATE_UPDATE', data: transformState(state, { compact: true }) });
+        // 3.9.51: with Pulse's list of pools when that has changed, every half minute at most, and less often a long one
+        const list = state.networkStats && state.networkStats.peers, peers = Array.isArray(list) && list !== sentPeers && now - sentPeersAt >= Math.max(30000, list.length * 600);
+        if (peers) { sentPeers = list; sentPeersAt = now; }
+        broadcast({ type: 'STATE_UPDATE', data: transformState(state, { compact: true, peers }) });
       }
     } catch (e) {
       console.error('[StatusPoller]', e.message);

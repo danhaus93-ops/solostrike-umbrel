@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The five pages a computer shows, and a tablet and a phone on its side (3.9.43), in a browser, on the
+"""The six pages a computer shows, and a tablet and a phone on its side (3.9.43; the sixth, the trophy
+room's, 3.9.51), in a browser, on the
 built UI, in both apps.
 
 Every test there was looked at the phone's cards. Here "Closest" to a block looked for a number the API
@@ -250,12 +251,12 @@ def main():
             for coin, theme in (('btc', 'classic'), ('btc', 'steampunk'), ('bch', 'cash'), ('bch', 'vault')):
                 for size in sizes:
                     app, bad = App(coin, theme, size), []
-                    for k in range(5):
+                    for k in range(6):
                         app.to(k)
                         q = app.page.evaluate(ROOM, k)
                         if q['cut'] or q['over'] or not q['end'] or q['wide'] > 0 or q['words'] < 8:
                             bad.append((k + 1, q))
-                    check(f'{coin} {theme} at {size[0]}x{size[1]}: every word on all five pages', not bad and not app.errors, (bad[:2], app.errors[:1]))
+                    check(f'{coin} {theme} at {size[0]}x{size[1]}: every word on all six pages', not bad and not app.errors, (bad[:2], app.errors[:1]))
                     app.close()
 
         if 'fit' in parts:

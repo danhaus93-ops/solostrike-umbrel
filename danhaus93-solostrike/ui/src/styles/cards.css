@@ -195,3 +195,5 @@
   :root .lp[data-deck][data-view="globe"]:not([data-flat]) .lp-stats > :not(:nth-child(2)) span { letter-spacing:.06em; margin-inline:-6px; }
   :root .lp[data-deck][data-view="globe"]:not([data-flat]) .lp-stats > :nth-child(3) { inset-inline-start:auto; inset-inline-end:calc(-1 * var(--reach)); }
 }
+.lc-share { display:inline-flex; align-items:center; gap:5px; padding:6px 0 6px 12px; margin:-6px 0; }
+.lc-share:disabled { opacity:.5; }
