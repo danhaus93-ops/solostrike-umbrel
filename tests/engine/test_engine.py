@@ -689,6 +689,10 @@ try:
     # 3.9.32 (r7, r8): a rental's difficulty on any port, and always before its first job
     check('and the rentals\' difficulty on any port, sent before the first job',
           '  rental-difficulty.patch' in src and '  one-sender.patch' in src, src)
+    # 3.9.48 (r11): an SV2 worker name that is not valid UTF-8 crashed the pool at the next stats write
+    # and emptied that address's stats file. The image build runs the cases (names over SV2, stats files);
+    # from ckpool 1.9.1 on the fix is upstream's, and sv2-names.patch keeps accents working.
+    check('and a broken worker name cannot take it down', '  bad-names.patch' in src or '  sv2-names.patch' in src, src)
     # 3.9.0: the dashboard tells a found block from a lost one by these messages
     # (api/src/block-watcher.js); they must be in the engine it ships with.
     eng = engine_bytes(NEW_ENGINE)

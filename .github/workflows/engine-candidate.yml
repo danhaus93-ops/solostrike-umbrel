@@ -135,7 +135,7 @@ jobs:
           mkdir -p tried/ckpool
           { if [ "${{ needs.fit.outputs.ok }}" = true ]; then echo "All of our changes go onto it."; else echo "Not all of our changes go onto it yet:"; fi
             echo; jq -r '.rows[] | "- \(.[0]): \(.[1])"' parts/engine-fit/fit.json
-            echo; if [ "${{ needs.fit.outputs.ok }}" = true ]; then echo "The engine test on it:"; echo; sed 's/^/- /' parts/engine-result-*/*.txt; else echo "So it was not built or tested."; fi
+            echo; if [ "${{ needs.fit.outputs.ok }}" = true ]; then echo "The engine test on it:"; echo; sed 's/^/- /' parts/engine-result-*/*.txt; else echo "So it was not built yet. Only a build and the engine test show whether the ones that go on also work."; fi
           } > text.md
           jq -n --rawfile text text.md --argjson ok "$([ "${{ needs.fit.outputs.ok }}" = true ] && [ "${{ needs.engine.result }}" = success ] && echo true || echo false)" \
             --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" '{$ok, $text, $url}' > tried/ckpool/result.json

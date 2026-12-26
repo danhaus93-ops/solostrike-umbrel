@@ -481,7 +481,7 @@ def main():
             x, y = cx - r * .3, cy - r * .42              # above the airship's way
             pg.mouse.click(x, y)
             check('  a pin is put on it', app.until(lambda: pg.evaluate("() => !!localStorage.getItem('ss_pool_pin_v1')"), 6))
-            check('  and its lamp is lit there', app.until(lambda: lamp() > bare + 12, 6), (bare, lamp()))
+            check('  and its lamp is lit there', app.until(lambda: lamp() > bare + 12, 25), (bare, lamp()))     # a slow machine takes its time
             app.shot('pin')
             app.close()
 

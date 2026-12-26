@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.47"
+version: "3.9.48"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.48 — A sturdier pool
+
+
+  🛡 A miner with a broken name can't stop the pool anymore. Over Stratum V2, a name with damaged characters in it made the pool crash when it saved its statistics, and what was saved for that address was lost. The pool turns such a miner away now. Names with accents or in other alphabets work as before. The fix comes from ckpool, the engine LoneStrike runs on.
+
+
+  🔧 Behind the scenes, LoneStrike's helpers run on the current Alpine Linux, 3.25.1.
+
+
   v3.9.47 — Prices in your own money
 
 

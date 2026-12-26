@@ -87,10 +87,10 @@ class Fit(Base):
         def patch(name, old, new):
             f = os.path.join(src, 'src/a.c'); s = open(f).read(); open(f, 'w').write(s.replace(old, new)); p = os.path.join(self.base, name + '.patch'); open(p, 'w').write(sh(src, 'diff') + '\n'); sh(src, 'checkout', '-q', '.'); patches.append(p)
         patch('top', 'one\n', 'ONE\n'); patch('same-line', 'four\n', 'vier\n'); patch('theirs-too', 'four\n', 'FOUR\n'); patch('bottom', 'seven\n', 'seven\neight\n')
-        self.assertEqual(check.fit(src, patches[:1] + patches[3:]), ([('top', 'fits'), ('bottom', 'fits')], True))
+        self.assertEqual(check.fit(src, patches[:1] + patches[3:]), ([('top', 'goes on as it is'), ('bottom', 'goes on as it is')], True))
         sh(src, 'checkout', '-q', '-f', self.p.c['Fix a crash <img src=x> @someone'])
         rows, ok = check.fit(src, patches); rows = dict(rows)
-        self.assertFalse(ok); self.assertIn('needs rework in src/a.c', rows['same-line']); self.assertIn('in it already', rows['theirs-too']); self.assertIn('fits', rows['bottom'])
+        self.assertFalse(ok); self.assertIn('needs rework in src/a.c', rows['same-line']); self.assertIn('in it already', rows['theirs-too']); self.assertIn('goes on', rows['bottom'])
         self.assertEqual(sh(src, 'status', '--short'), '', 'nothing half done is left behind')
 
 

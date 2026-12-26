@@ -126,7 +126,7 @@ def look(watch, root=ROOT, say=print):
                 is_commit = bool(re.fullmatch(r'[0-9a-f]{7,40}', have))
                 if not is_commit and number(newest) <= number(have):
                     say(f"  {e['name']}: {have} is the newest"); continue
-                old = have if is_commit else all_.get(have, (None, None))[1]
+                old = have if is_commit else (all_.get(have) or all_.get(have + '.0') or (None, None))[1]
             else:
                 line = git('ls-remote', e['git'], f"refs/heads/{e['branch']}")
                 if not line:
@@ -172,7 +172,7 @@ def fit(source, patches):
     for p in patches:
         name = os.path.basename(p)[:-len('.patch')]; p = os.path.abspath(p)
         if run('apply', '--index', p).returncode == 0:
-            out.append((name, 'fits'))
+            out.append((name, 'goes on as it is'))
         elif run('apply', '-R', '--check', p).returncode == 0:
             out.append((name, 'is in it already, so ours can go'))
         else:
@@ -180,7 +180,7 @@ def fit(source, patches):
             if r.returncode == 0 and not clash and run('diff', '--cached', '--quiet').returncode == 0:
                 out.append((name, 'is in it already, so ours can go'))
             elif r.returncode == 0 and not clash:
-                out.append((name, 'fits again once its place is updated')); ok = False
+                out.append((name, 'goes on once its place is updated')); ok = False
             else:
                 where = sorted(set(re.findall(r'patch failed: (\S+?):\d+', r.stderr)) | set(clash))
                 out.append((name, 'needs rework' + (f" in {', '.join(where[:3])}" if where else ''))); ok = False
@@ -249,7 +249,7 @@ def title(r):
 
 def body(r, tried=None):
     old = r['have'][:7] if re.fullmatch(r'[0-9a-f]{12,40}', r['have']) else r['have']
-    lines = [f"**{r['name']} {r['version']}** is out. {r['used_by']} uses {old}" + (f", {r['count']} changes behind." if r.get('count') else '.'), '']
+    lines = [f"**{r['name']} {r['version']}** is out. In use now: {old}" + (f", {r['count']} changes behind" if r.get('count') else '') + f". It is part of: {r['used_by']}.", '']
     if tried:
         lines += ['### Tried with our own changes on top', '', tried['text'].strip(), '']
         if tried.get('url'):

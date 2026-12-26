@@ -203,8 +203,11 @@ services:
   # 4334 still does it for everyone on it, and other miners are unaffected.
   # 3.9.47: r10 writes the hashrates in its status files with five digits
   # instead of three: 100.11 TH/s read 100.
+  # 3.9.48: r11 takes ckpool 1.9.1's fix for worker names that are not valid
+  # text: one share from such a miner over SV2 crashed the pool, and emptied
+  # the stats file of its address. Names in any alphabet still work.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r10@sha256:faf5c01d83bbf8748c7c29ceffa8958c0aa728413601f720f4acd0de68857a88
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r11@sha256:8ceee6dfe139d009da01edb6f67f6a79754340539c16d51c950214e128da9327
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog
