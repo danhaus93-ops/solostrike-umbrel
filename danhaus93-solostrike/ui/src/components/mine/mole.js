@@ -10,8 +10,8 @@
 //
 // All of it is painted (public/mine/mole-*.webp, tools/mole_art.py); without the paintings it is
 // drawn in plain shapes. In Static Mode, and once the shares stop, nothing moves.
-import { TAU, clamp, mix, EASE, rng, rgba, MARK_D, rr, glow, tween, at, go, moving, shortDiff, FD, FM } from '../rental/draw.js';
-import { LAYER_COUNT, STRIKE, depthOf, layerAt, layersDown, surfaceOf, throughLayers, timesToGo } from './scene.js';
+import { TAU, clamp, mix, EASE, rng, rgba, MARK_D, rr, glow, tween, at, go, moving, shortDiff, oneDecimal, FD, FM } from '../rental/draw.js';
+import { LAYER_COUNT, STRIKE, depthOf, goalPlate, layerAt, layersDown, surfaceOf, throughLayers, timesToGo } from './scene.js';
 
 const SPARK = [150, 205, 255], GOLD = [255, 209, 92], LAMP = [255, 186, 84], EMBER = [255, 138, 40];
 const W = 369, SX = W / 2, TW = 43;                      // one stretch of ground, the shaft's middle, and half its width
@@ -33,7 +33,7 @@ let bitcoin = null;                                      // the Bitcoin sign, ce
 const sign = () => { if (!bitcoin) { bitcoin = new Path2D(); bitcoin.addPath(new Path2D(MARK_D), new DOMMatrix().scale(1 / 1879, -1 / 1879).translate(-856, -699)); } return bitcoin; };
 
 export function createMole(options = {}) {
-  const text = { deep: 'SHARES THIS DEEP', togo: '{n}× to go', strike: 'GOLD STRIKE!', ...(options.text || {}) };
+  const text = { deep: 'SHARES THIS DEEP', togo: '{n}× to go', block: 'BLOCK', strike: 'GOLD STRIKE!', ...(options.text || {}) };
   let calm = !!options.calm, active = true, view = null, art = null, parts = null;
   let net = 0, best = 0, found = 0, waiting = 0, turned = false;
   const depth = tween(ABOVE), bars = tween(0), runs = [], queue = [], bits = [];
@@ -44,7 +44,7 @@ export function createMole(options = {}) {
   // box, in CSS pixels, as scene.js has it: ground (how wide one stretch is), sy (where the first
   // layer begins), cy (the cave's roof), dim (where the numbers lie on it), labels, words
   function resize({ w, h, dpr = 1, box }) {
-    const s = box.ground / W, u = (v) => v / s, v = { w, h, dpr, s, W0: u(w), H: u(h), SY: u(box.sy), CY: u(box.cy), IN: Math.max(14, u(box.inset || 0)), labels: box.labels !== false, dim: box.dim || null, px: 1 / s, words: { x: u(box.words.x), y: u(box.words.y), k: box.words.k / s } };
+    const s = box.ground / W, u = (v) => v / s, v = { w, h, dpr, s, W0: u(w), H: u(h), SY: u(box.sy), CY: u(box.cy), IN: Math.max(14, u(box.inset || 0)), labels: box.labels !== false, dim: box.dim || null, under: u(box.under || 0), px: 1 / s, words: { x: u(box.words.x), y: u(box.words.y), k: box.words.k / s } };
     // the engine is as large as the layers leave it: about three of them, its screw one and a half
     v.z = clamp((v.CY - v.SY) / 300, 0.42, 1.12);
     const old = view; if (old && parts && ['w', 'h', 'dpr', 'labels'].every((k) => old[k] === v[k]) && ['s', 'SY', 'CY', 'IN'].every((k) => Math.abs(old[k] - v[k]) < 0.01) && JSON.stringify([old.dim, old.words]) === JSON.stringify([v.dim, v.words])) return;
@@ -178,6 +178,12 @@ export function createMole(options = {}) {
     x.shadowBlur = 0; x.font = `700 25px ${FD}`; x.strokeText(small, 0, 31); x.fillStyle = '#FFC94D'; x.fillText(small, 0, 31); x.restore();
   }
 
+  // a small brass plate, held by four rivets
+  function brass(x, { x: l, y: t, w, h }) {
+    rr(x, l, t, w, h, 3); x.fillStyle = 'rgba(18,11,5,.92)'; x.fill(); const g = x.createLinearGradient(0, t, 0, t + h); g.addColorStop(0, '#f3d08a'); g.addColorStop(0.5, '#a8712c'); g.addColorStop(1, '#e0b060'); x.strokeStyle = g; x.lineWidth = 1.7; x.stroke();
+    x.fillStyle = '#e8c078'; for (const [a, b] of [[4, 4], [w - 4, 4], [4, h - 4], [w - 4, h - 4]]) { x.beginPath(); x.arc(l + a, t + b, 0.95, 0, TAU); x.fill(); }
+  }
+
   // ---- one frame -----------------------------------------------------------------
   function frame(x, t) {
     if (!view || !parts) return false; while (steps.length && steps[0][0] <= t) steps.shift()[1](); while (runs.length && t - runs[0].t0 > 2.6) runs.shift(); if (stale || !parts.base) compose();
@@ -257,11 +263,13 @@ export function createMole(options = {}) {
 
     if (view.labels && net > 0) {
       const a = 1 - Math.min(Math.sin(Math.min(slide, 1) * Math.PI) * 1.4, 1), down = strike && !moved ? (again ? 0 : LAYER_COUNT) : Math.floor(Math.max(at(depth, t), 0) * span() + 0.0001); if (a > 0.01) { x.save(); x.globalAlpha = a; put(x, labels(Math.min(down, LAYER_COUNT))); x.restore(); }
+      // a brass plate at the roof of the cave: what a block takes, as far as it has to dig
+      const goal = goalPlate(x, view, text.block, net); if (!strike || moved || (blk < 0.3 && !still)) { x.save(); x.globalAlpha = Math.max(a, 0); goal.draw((r) => { brass(x, r); }); x.restore(); }
       // the brass plate at its point: the best share
       if (best > 0 && (!strike || (blk < 0.3 && !still))) {
-        const f1 = Math.max(12.5, 10.4 * view.px), f2 = Math.max(9.6, 8.3 * view.px), y = clamp(by, SY + 20, H), says = text.togo.replace('{n}', timesToGo(Math.max(net / best, 1))), side = by < edge(0) + 8 ? -1 : 1, hh = (f1 + f2) * 1.36;
+        const f1 = Math.max(12.5, 10.4 * view.px), f2 = Math.max(9.6, 8.3 * view.px), y = Math.min(Math.max(by, SY + 20), goal.top - 2 - (f1 + f2) * 0.68), says = text.togo.replace('{n}', timesToGo(Math.max(net / best, 1))), side = by < edge(0) + 8 ? -1 : 1, hh = (f1 + f2) * 1.36;
         x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `500 ${f2}px ${FM}`; const ww = Math.min(Math.max(x.measureText(says).width + 16, 60), SX - 40), fx = side > 0 ? SX + 32 : SX - 32 - ww; x.strokeStyle = '#d9a550'; x.lineWidth = 1.3; x.beginPath(); x.moveTo(SX + side * 7, by); x.lineTo(SX + side * 32, y); x.stroke();
-        rr(x, fx, y - hh / 2, ww, hh, 3); x.fillStyle = 'rgba(18,11,5,.92)'; x.fill(); const g = x.createLinearGradient(0, y - hh / 2, 0, y + hh / 2); g.addColorStop(0, '#f3d08a'); g.addColorStop(0.5, '#a8712c'); g.addColorStop(1, '#e0b060'); x.strokeStyle = g; x.lineWidth = 1.7; x.stroke(); x.fillStyle = '#e8c078'; for (const [a1, b1] of [[4, 4], [ww - 4, 4], [4, hh - 4], [ww - 4, hh - 4]]) { x.beginPath(); x.arc(fx + a1, y - hh / 2 + b1, 0.95, 0, TAU); x.fill(); }
+        brass(x, { x: fx, y: y - hh / 2, w: ww, h: hh });
         x.fillStyle = '#F3E3CC'; x.fillText(says, fx + 8, y + hh * 0.24, ww - 14); x.font = `700 ${f1}px ${FM}`; x.fillStyle = '#FFC94D'; x.fillText(oneDecimal(best), fx + 8, y - hh * 0.18, ww - 14);
       }
     }
@@ -280,9 +288,4 @@ export function createMole(options = {}) {
     resize, setNet, load, share, block, frame, busy, setDeep, setArt: (a) => { art = a; paint(); }, setLook: () => { dirty = true; }, setActive: (v) => { if (active !== !!v) { active = !!v; dirty = true; } }, setCalm: (v) => { calm = !!v; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); labelled = ''; dirty = true; },
     state: (t) => ({ best, cracked: found, celebrating: !!strike, paying: !!strike && !strike.fresh, down: layersDown(best, net), counts: counts.slice(), depth: at(depth, t), have: at(bars, t), mirror: turned }),
   };
-}
-
-function oneDecimal(d) {
-  for (const [m, u] of [[1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'K']]) if (d >= m * 0.9995) { const v = d / m; return (v >= 99.95 ? v.toFixed(0) : v.toFixed(1)) + ' ' + u; }
-  return shortDiff(d);
 }

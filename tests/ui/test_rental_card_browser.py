@@ -56,7 +56,7 @@ CARDS = {
              'low': (8.8e8, 1.1e8), 'low_at': 1, 'far': 1.92e12, 'far_at': 5, 'far_says': '1.92T', 'modes': {'phone': 'tall', 'tablet': 'side'}, 'preview': (3, 5)},
 }
 # LoneStrike Cash's looks have a scene and a name of their own in the vault's place (components/looks/rental/)
-OWN = {'steampunk': 'Eye of the Storm', 'greenback': 'Tip the Scales', 'vault': 'Crack the Vault', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
+OWN = {'steampunk': 'Make It Rain', 'greenback': 'Tip the Scales', 'vault': 'Crack the Vault', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
 C = ADDR = NET = None                       # the one this run is about: main() picks it
 LANGS = ['en', 'es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk']
 failures = []
@@ -129,6 +129,25 @@ DRAWN = """() => { const cv = document.querySelector('.XX canvas'); if (!cv || c
   for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) { const d = x.getImageData(Math.round(cv.width * i / 20), Math.round(cv.height * j / 20), 1, 1).data; if (d[0] + d[1] + d[2] > 260) n++; }
   return n >= LEAST; }"""
 
+# How hard a block is: written in the picture, where that has labels, or among the numbers. SAID notes
+# every word a scene writes on the card's own canvas, and where; NEEDS says what of it is the block's.
+SAID = """(() => { const P = CanvasRenderingContext2D.prototype, F = P.fillText, said = window.__said = new Map();
+  P.fillText = function (w, x, y, ...m) { const cv = this.canvas; if (cv.isConnected && cv.closest('.mc,.vc')) { const q = this.getTransform(); said.set(String(w), {x: q.a * x + q.c * y + q.e, y: q.b * x + q.d * y + q.f, k: Math.hypot(q.a, q.b), font: this.font, h: parseFloat(this.font.match(/([0-9.]+)px/)[1])}); } return F.call(this, w, x, y, ...m); }; })()"""
+NEEDS = """() => {
+  const card = document.querySelector('.XX'), cv = card.querySelector('canvas'), r = cv.getBoundingClientRect(), s = r.width / cv.width, C = card.getBoundingClientRect(), said = window.__said;
+  const pen = document.createElement('canvas').getContext('2d'), wide = (w, o) => { pen.font = o.font; return pen.measureText(w).width * o.k * s; };
+  const cell = card.querySelector('.XX-need'), shown = !!cell && !!cell.offsetParent, out = {said: [...said.keys()], cell: shown ? cell.querySelector('.XX-lab').textContent + ' ' + cell.querySelector('.XX-val').textContent : null, over: []};
+  // Strike Gold's and the Iron Mole's plate: the word and the number beside each other, over none of the card's words, and inside the card
+  const num = [...said.keys()].find((w) => /^134[.]7 T$/.test(w)), word = [...said.keys()].find((w) => w === 'WORD');
+  if (num && word) {
+    const a = said.get(word), b = said.get(num), half = b.h * 0.78 * b.k * s, q = {l: r.left + a.x * s - 9 * a.k * s, r: r.left + b.x * s + wide(num, b) + 9 * b.k * s, t: r.top + b.y * s - half, b: r.top + b.y * s + half}; out.plate = [q.l, q.t, q.r, q.b].map(Math.round);
+    if (Math.abs(a.y - b.y) > 1) out.over.push('not on one line'); if (a.x * s + wide(word, a) > b.x * s) out.over.push('the word runs into the number'); if (q.l < C.left || q.r > C.right || q.t < C.top || q.b > C.bottom) out.over.push('outside the card');
+    for (const e of card.querySelectorAll('.XX-lab,.XX-val,.XX-big,.XX-sub,.XX-title,.XX-chip')) { if (!e.offsetParent || !e.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(e); const w = g.getBoundingClientRect(), k = (w.bottom - w.top) * 0.18; if (w.left < q.r && w.right > q.l && w.top + k < q.b && w.bottom - k > q.t) out.over.push(e.textContent.slice(0, 24)); }
+    const sign = [...said.keys()].find((w) => /to go$/.test(w)); if (sign) { const o = said.get(sign), low = r.top + o.y * s + o.h * 0.62 * o.k * s; out.sign = Math.round(low); if (low > q.t + 0.5 && r.left + o.x * s < q.r) out.over.push('the sign at the drill'); }
+  }
+  return out;
+}"""
+
 NUMBERS = """() => {
   const card = document.querySelector('.XX'), big = [...card.querySelectorAll('.XX-big')].map((e) => e.textContent);
   const cells = Object.fromEntries([...card.querySelectorAll('.XX-cell')].map((c) => [c.querySelector('.XX-lab').textContent, c.querySelector('.XX-val').textContent]));
@@ -148,14 +167,14 @@ def main():
     ap.add_argument('--card', choices=sorted(CARDS), required=True)
     ap.add_argument('--look', default='', help="one of LoneStrike Cash's looks (greenback, vault, roll, jade, steampunk): its own scene, in its frame; for LoneStrike's card, steampunk")
     args = ap.parse_args()
-    global C, ADDR, NET, MEASURE, DRAWN, NUMBERS, PICTURE
+    global C, ADDR, NET, MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS
     C = dict(CARDS[args.card])
     if args.look:
         C['title'] = OWN[args.look] if args.card == 'vault' else 'The Iron Mole'
     ADDR, NET, X, mine = C['addr'], C['net'], C['x'], args.card == 'mine'
     alive = args.look in ('steampunk', 'greenback') and not mine      # its storm turns all the time; the scales sway, and what is too weak to be a share clinks off
     least = 5 if args.look else 12           # points of light that make a picture; in a look's frame there is less room for one, and more bare ground beside it
-    MEASURE, DRAWN, NUMBERS, PICTURE = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)) for q in (MEASURE, DRAWN, NUMBERS, PICTURE))
+    MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)) for q in (MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS))
     of = lambda n: f"{n} of {C['steps']}"
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -196,6 +215,7 @@ def main():
                 "localStorage.setItem('ss_wizard_completed_v1','true');localStorage.setItem('ss_api_key_v1','k');"
                 "localStorage.setItem('ls_news_seen_v1','all');localStorage.setItem('ss_pulse_onboard_seen_v1','1');"
                 f"localStorage.setItem('ss_lang_v1','{lang}');{settings}")
+            ctx.add_init_script(SAID)
             ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
             ctx.route('**/api/**', api)
             ctx.route('https://**', lambda r: r.abort())
@@ -323,6 +343,20 @@ def main():
             check(f'{name}: nothing cut off', not cut, cut)
             check(f'{name}: the picture is drawn', m and m['lit'] >= least and m['canvas'][1] > 80, m and (m['lit'], m['canvas']))
 
+        def takes(name, page, mode, word='BLOCK'):
+            # what a block takes: in the picture, or, where that has no labels, among the numbers
+            b = page.evaluate(NEEDS.replace('WORD', word))
+            there = ' '.join(b['said'])
+            inside = word in there and ('134.7 T' if mine else '559 G') in there
+            cells = mode == 'strip' or (mode == 'short' and bool(args.look))
+            if mine or args.look:
+                check(f"{name}: how hard a block is, {'among the numbers' if cells else 'in the picture'}, once",
+                      (b['cell'] == ('Block 134.7T' if mine else 'Block 559.1G')) == cells and inside != cells, (b['cell'], inside))
+            else:
+                check(f'{name}: how hard a block is, over the vault', inside and not b['cell'], (b['cell'], inside))
+            if mine and not cells:
+                check(f'{name}: its plate is over nothing else', bool(b.get('plate')) and not b['over'], (b.get('plate'), b['over']))
+
         if part('sizes'):
             times = []
             low, desk = ('side' if mine else 'short'), C['modes']['tablet']
@@ -334,12 +368,23 @@ def main():
                 m = page.evaluate(MEASURE)
                 fits(f'{w}x{h}', m)
                 check(f'{w}x{h}: laid out {mode}', m['mode'] == mode, m['mode'])
+                takes(f'{w}x{h}', page, mode)
                 check(f'{w}x{h}: the picture is there soon after its card', page.drawn is not None and page.drawn < (9 if args.webkit else 3), page.drawn)
                 times.append((f'{w}x{h}', page.drawn and round(page.drawn, 2)))
                 shot(page, f'{w}x{h}')
                 check(f'{w}x{h}: no page errors', not page.errors, page.errors[:2])
                 ctx.close()
             print(f'  seconds from the card to the picture in it, {engine}: {times}')
+            if mine:                                         # a best share close to the block: its sign stays clear of the plate
+                for (w, h) in ((390, 844), (375, 600), (320, 568), (1440, 900)):
+                    ctx, page = open_app(w, h, state([rental(since, top=(120.4e12, 2.1e12, 4e11))]))
+                    page.wait_for_timeout(500)
+                    b = page.evaluate(NEEDS.replace('WORD', 'BLOCK'))
+                    check(f'{w}x{h}: a share just short of a block: its sign and the block\'s plate stand apart', '1.1× to go' in b['said'] and b.get('sign') and not b['over'], (b.get('sign'), b.get('plate'), b['over']))
+                    ctx.close()
+            ctx, page = open_app(390, 844, state([rental(since)]), lang='es')
+            takes('in Spanish', page, 'tall', 'BLOQUE')
+            ctx.close()
 
         if part('languages'):
             # the longest numbers a rental can have: a long run on a fast one, with blocks

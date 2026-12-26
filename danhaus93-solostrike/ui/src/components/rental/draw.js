@@ -27,6 +27,12 @@ export function shortDiff(d) {
   return d >= 1 ? String(Math.round(d)) : d >= 0.01 ? d.toFixed(2) : d > 0 ? '<0.01' : '0';
 }
 
+// "48.7 G", "135 T": with a digit more than shortDiff; fine: "134.7 T" too
+export function oneDecimal(d, fine = false) {
+  for (const [m, u] of [[1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'K']]) if (d >= m * 0.9995) { const v = d / m; return (v >= 99.95 && !fine ? v.toFixed(0) : v.toFixed(1)) + ' ' + u; }
+  return shortDiff(d);
+}
+
 // The B of the Cash mark (cash-mark.svg), centered on 0,0 in a box 1 high
 export const MARK_D = 'M945 1409H972Q1230 1409 1362.5 1319.5Q1495 1230 1495 1055Q1495 935 1428.5 852.5Q1362 770 1226 741Q1397 721 1486.5 633.5Q1576 546 1576 402Q1576 210 1432.0 105.0Q1288 0 1032 0H948V-240H750V0H626V-240H419V0H137V207H327V1216H137V1409H416V1639H619V1409H743V1639H945ZM1198 1015Q1198 1110 1137.5 1150.0Q1077 1190 958 1190H622V841H960Q1085 841 1141.5 884.5Q1198 928 1198 1015ZM1280 425Q1280 623 996 623H622V219H1007Q1149 219 1214.5 270.5Q1280 322 1280 425Z';
 let markPath = null;

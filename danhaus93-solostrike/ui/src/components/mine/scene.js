@@ -12,7 +12,7 @@
 // The rig and the gold are paintings of Gavin's, the rock is painted too
 // (public/mine/). At Christmas the rig wears lights and a star, the drill is a
 // candy cane and it snows.
-import { TAU, clamp, mix, EASE, rng, rgba, MARK_D, rr, glow, tween, at, go, moving, shortDiff, FD, FM } from '../rental/draw.js';
+import { TAU, clamp, mix, EASE, rng, rgba, MARK_D, rr, glow, tween, at, go, moving, shortDiff, oneDecimal, FD, FM } from '../rental/draw.js';
 
 export const LAYER_COUNT = 7;
 
@@ -48,6 +48,19 @@ export function timesToGo(n) {
   return n >= 9.95 ? Math.round(n).toLocaleString('en-US') : n.toFixed(1);
 }
 
+// "BLOCK 134.7 T" in the mouth of the cave, under the shaft: how hard a share must be to be the
+// block (3.9.49; Gavin: "The rental card doesn't show the difficulty needed to hit/solve a block!").
+// Where it goes in the room the numbers leave under the roof; draw(frame) draws it, in the scene's own frame.
+export function goalPlate(x, view, word, net) {
+  const { CY, under, px } = view, f1 = Math.max(12, 10.2 * px), f2 = Math.max(9.4, 8.2 * px), says = oneDecimal(net, true), h = f1 * 1.5, pad = 9, gap = f2 * 0.62;
+  x.save(); x.font = `600 ${f2}px ${FD}`; const w2 = x.measureText(word).width; x.font = `700 ${f1}px ${FM}`; const w1 = x.measureText(says).width; x.restore();
+  const w = w1 + w2 + gap + pad * 2, top = CY + Math.min((under - h) / 2, 12, under - h - 4), l = SX - w / 2;
+  return { top, draw(frame) {
+    x.save(); frame({ x: l, y: top, w, h }); x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = `600 ${f2}px ${FD}`; x.fillStyle = '#F3E3CC'; x.fillText(word, l + pad, top + h * 0.53);
+    x.font = `700 ${f1}px ${FM}`; x.fillStyle = '#FFC94D'; x.fillText(says, l + pad + w2 + gap, top + h * 0.53); x.restore();
+  } };
+}
+
 // How a block plays out, in seconds after its share landed
 export const STRIKE = { drive: 0.1, hit: 0.78, gush: 1.08, title: 2.2, fade: 7.3, move: 8.3, moved: 9.8, end: 10.2 };
 
@@ -60,7 +73,7 @@ let bitcoin = null;                                      // the Bitcoin sign, ce
 const sign = () => { if (!bitcoin) { bitcoin = new Path2D(); bitcoin.addPath(new Path2D(MARK_D), new DOMMatrix().scale(1 / 1879, -1 / 1879).translate(-856, -699)); } return bitcoin; };
 
 export function createMine(options = {}) {
-  const text = { deep: 'SHARES THIS DEEP', togo: '{n}× to go', strike: 'GOLD STRIKE!', ...(options.text || {}) };
+  const text = { deep: 'SHARES THIS DEEP', togo: '{n}× to go', block: 'BLOCK', strike: 'GOLD STRIKE!', ...(options.text || {}) };
   let calm = !!options.calm;                             // reduced motion: nothing turns, falls or slides
   let look = { xmas: false, snow: 1 }, active = true;    // active: shares keep coming
   let view = null, art = null, parts = null;
@@ -78,7 +91,7 @@ export function createMine(options = {}) {
   // labels: false leaves out the layers' own, words: { x, y, k } where a strike says so
   function resize({ w, h, dpr = 1, box }) {
     const s = box.ground / W, u = (v) => v / s;
-    const v = { w, h, dpr, s, W0: u(w), H: u(h), SY: u(box.sy), CY: u(box.cy), labels: box.labels !== false, dim: box.dim || null, px: 1 / s };
+    const v = { w, h, dpr, s, W0: u(w), H: u(h), SY: u(box.sy), CY: u(box.cy), labels: box.labels !== false, dim: box.dim || null, under: u(box.under || 0), px: 1 / s };
     v.RW = Math.min((v.SY + 3 - u(box.top)) / 1.134, box.rig ? u(box.rig) : 1e9); v.TOP = v.SY + 3 - v.RW * 1.134;
     v.words = { x: u(box.words.x), y: u(box.words.y), k: box.words.k / s };
     const old = view;
@@ -505,9 +518,16 @@ export function createMine(options = {}) {
       const a = 1 - Math.min(Math.sin(Math.min(slide, 1) * Math.PI) * 1.4, 1);
       const down = strike && !moved ? (again ? 0 : LAYER_COUNT) : Math.floor(Math.max(at(depth, t), 0) * span() + 0.0001);
       if (a > 0.01) { x.save(); x.globalAlpha = a; put(x, labels(Math.min(down, LAYER_COUNT))); x.restore(); }
+      // and one on the gold: what a block takes
+      const goal = goalPlate(x, view, text.block, net);
+      if (!strike || moved || (blk < 0.3 && !still)) {
+        x.save(); x.globalAlpha = Math.max(a, 0);
+        goal.draw((r) => { rr(x, r.x, r.y, r.w, r.h, 5); x.fillStyle = 'rgba(14,9,5,.9)'; x.fill(); x.strokeStyle = 'rgba(255,201,77,.95)'; x.lineWidth = 1; x.stroke(); });
+        x.restore();
+      }
       // the flag on the best share
       if (best > 0 && (!strike || (blk < 0.3 && !still))) {
-        const f1 = Math.max(12.5, 10.4 * view.px), f2 = Math.max(9.6, 8.3 * view.px), y = clamp(by, SY + 22, H), go2 = text.togo.replace('{n}', timesToGo(Math.max(net / best, 1)));
+        const f1 = Math.max(12.5, 10.4 * view.px), f2 = Math.max(9.6, 8.3 * view.px), y = Math.min(Math.max(by, SY + 22), goal.top - 2 - (f1 + f2) * 0.68), go2 = text.togo.replace('{n}', timesToGo(Math.max(net / best, 1)));
         const side = by < edge(0) + 8 ? -1 : 1, hh = (f1 + f2) * 1.36;     // near the top the right side has the counts' heading
         x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `500 ${f2}px ${FM}`;
         const ww = Math.min(Math.max(x.measureText(go2).width + 16, 60), SX - 40), fx = side > 0 ? SX + 26 : SX - 26 - ww;
@@ -584,10 +604,4 @@ export function createMine(options = {}) {
     // paying: from a block until the new ground is there
     state: (t) => ({ best, cracked: found, celebrating: !!strike, paying: !!strike && !strike.fresh, down: layersDown(best, net), counts: counts.slice(), depth: at(depth, t), have: at(bars, t), mirror: turned }),
   };
-}
-
-// "48.7 G": the best share on its flag, with a digit more than the layers have
-function oneDecimal(d) {
-  for (const [m, u] of [[1e15, 'P'], [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'K']]) if (d >= m * 0.9995) { const v = d / m; return (v >= 99.95 ? v.toFixed(0) : v.toFixed(1)) + ' ' + u; }
-  return shortDiff(d);
 }

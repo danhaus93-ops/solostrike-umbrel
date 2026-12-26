@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.48"
+version: "3.9.49"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.49 — What a block takes
+
+
+  ⛏ The rental card shows how hard a block is. The number sits on the gold, right where the drill is headed, so you can see how far your best share still has to go. On a phone held sideways it stands with the other numbers.
+
+
   v3.9.48 — A sturdier pool
 
 

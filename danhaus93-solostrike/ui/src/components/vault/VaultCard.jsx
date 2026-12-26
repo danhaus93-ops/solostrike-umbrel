@@ -14,6 +14,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createVault } from './scene.js';
 import { vaultStats, money, workerOf } from './stats.js';
+import { oneDecimal } from '../rental/draw.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
 import { useFitWords } from '../rental/fitWords.js';
@@ -48,6 +49,7 @@ const CSS = `
 .vc-title,.vc-chip span,.vc-lab,.vc-big,.vc-sub,.vc-val,.vc-foot span{unicode-bidi:plaintext}   /* Arabic reads its own way in a card laid out left to right */
 .vc-cells{grid-area:cells;display:grid;grid-template-columns:1.16fr 1fr 1.02fr;gap:var(--gap) 10px;margin-top:clamp(5px,1.76cqh,14px)}
 .vc-cell{display:flex;flex-direction:column;gap:clamp(0px,.4cqh,4px);min-width:0}
+.vc-need{display:none}   /* what a block takes is in the picture, where that has labels; the vault's always has this one */
 .vc-val{font-family:var(--fm);font-size:var(--val);font-weight:700;line-height:1.2;white-space:nowrap}
 .vc-val small{font-size:var(--unit);font-weight:500;color:var(--mut);margin-left:.45em}
 .vc-val small.pre{margin:0 .5em 0 0}
@@ -61,6 +63,7 @@ const CSS = `
 @container vault (max-height:559px) and (max-width:699px){
   .vc-in{grid-template-columns:54% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head head" "scene nums" "cells cells" "foot foot"}
   .vc-scene{--vc-mode:short}
+  .own .vc-need{display:flex}.own .vc-third{display:none}
   .vc-nums{flex-direction:column;justify-content:center;align-items:flex-end;gap:clamp(5px,2.2cqh,14px);padding-left:10px}
   .vc-num,.vc-num:nth-child(2){align-items:flex-end}
   .vc-in{--big:clamp(17px,4.9cqh,26px);--val:clamp(12.4px,2.95cqh,16px);--lab:clamp(8px,1.85cqh,10px);--unit:clamp(8.2px,1.95cqh,10.6px);--sub:clamp(8.4px,2.05cqh,11px);--ttl:clamp(9.4px,2.2cqh,11.4px);--gap:clamp(3.5px,1.25cqh,8px)}
@@ -94,6 +97,7 @@ const CSS = `
   .vc-nums{flex-direction:row;justify-content:space-between;align-items:flex-start;align-self:center;padding:0;gap:8px}
   .vc-num:nth-child(1){align-items:flex-start}.vc-num:nth-child(2){align-items:center}
   .vc-num .vc-sub,.vc-foot,.vc-cell:not(.vc-first){display:none}
+  .own .vc-cell.vc-need{display:flex}.own .vc-cell.vc-now{display:none}   /* the hashrate is on the card over this one */
   .vc-cells{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:clamp(1px,2.4cqh,8px) 8px;margin-top:0}
   .vc-lab{letter-spacing:.05em}
   .vc-cell{order:var(--o)}
@@ -139,17 +143,17 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   const s = vaultStats({ rental: showing ? { ...rental, ...showing } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });
   const locks = showing && !hold ? 5 : s.locks;
   const worker = (aliases && aliases[rental.name]) || (rental.kind === 'preview' ? tt('Preview') : workerOf(rental.name));
-  const cell = (label, value, order, { unit, cls, title, first } = {}) => (
-    <div className={'vc-cell' + (first ? ' vc-first' : '')} style={{ '--o': order }} title={title}>
+  const cell = (label, value, order, { unit, cls, title, first, also } = {}) => (
+    <div className={'vc-cell' + (first ? ' vc-first' : '') + (also ? ' ' + also : '')} style={{ '--o': order }} title={title}>
       <div className="vc-lab">{tt(label)}</div>
       <div className={'vc-val' + (cls ? ' ' + cls : '')}>{value}{unit ? <small>{unit}</small> : null}</div>
     </div>
   );
-  const [everyN, everyU] = s.every;
+  const [everyN, everyU] = s.every, need = net > 0 ? oneDecimal(net, true).split(' ') : ['–'];
   return (
     <div className={own ? 'vc own' : 'vc'} data-rental={rental.kind}>
       <style>{CSS}</style>
-      <canvas ref={canvas} className="vc-cv" role="img" aria-label={`${tt(say.title)}: ${tt('{n} of 5').replace('{n}', locks)} ${tt(say.steps)}`} />
+      <canvas ref={canvas} className="vc-cv" role="img" aria-label={`${tt(say.title)}: ${tt('{n} of 5').replace('{n}', locks)} ${tt(say.steps)}, ${tt('Block')} ${need.join(' ')}`} />
       <div className="vc-in">
         <div className="vc-head">
           <div className="vc-title">▸ {tt(say.title)}</div>
@@ -169,8 +173,9 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
           {cell('Next 24 hours', <Odds c={s.chances[2]} tt={tt}/>, 2, { first: true })}
           {cell('Best try', s.top[0][0], 5, { first: true, unit: s.top[0][1], cls: 'gold', title: s.ofBlock ? tt('{p} of a block').replace('{p}', s.ofBlock) : undefined })}
           {cell('2nd best', s.top[1][0], 6, { unit: s.top[1][1] })}
-          {cell('3rd best', s.top[2][0], 7, { unit: s.top[2][1] })}
-          {cell('Speed now', s.speed[0], 10, { first: true, unit: s.speed[1] })}
+          {cell('3rd best', s.top[2][0], 7, { unit: s.top[2][1], also: 'vc-third' })}
+          {cell('Block', need[0], 7, { also: 'vc-need', unit: need[1], cls: 'gold' })}
+          {cell('Speed now', s.speed[0], 10, { first: true, unit: s.speed[1], also: 'vc-now' })}
           {cell('Average', s.average[0], 11, { unit: s.average[1], title: tt('What it has delivered since it started') })}
           {cell('Rejected', s.rejected, 12, { first: true, cls: s.rejected === '–' ? '' : s.rejectLevel })}
           {cell('Tries', s.tries, 8)}

@@ -1,6 +1,6 @@
 // The rental card's own scene in each of LoneStrike Cash's looks (3.9.40): Tip
 // the Scales, The Vault's own Crack the Vault, Royal Flush, Break the Seals, and Steampunk's
-// Eye of the Storm. They stand in for the green vault, so what a share and a block do there has to be the same here. The
+// Make It Rain. They stand in for the green vault, so what a share and a block do there has to be the same here. The
 // card itself, in a browser, is test_rental_card_browser.py's (--look).
 //
 //   node --test tests/ui/test_look_rentals.mjs
@@ -30,8 +30,8 @@ const SRC = '../../danhaus93-solostrike/ui/src/', L = `${SRC}components/looks/re
 const { createScales, aim } = await import(`${L}scales.js`), { createRoundVault } = await import(`${L}roundvault.js`), { createFlush } = await import(`${L}flush.js`), { createSeals } = await import(`${L}seals.js`), { createStorm } = await import(`${L}storm.js`);
 const { CRACK } = await import(`${SRC}components/vault/scene.js`);
 const { CASH_DICT } = await import(`${SRC}i18n-cash.js`);
-const NET = 559.11e9, SCENES = { 'Tip the Scales': createScales, 'The Vault\'s Crack the Vault': createRoundVault, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Eye of the Storm': createStorm };
-const ALIVE = ['Eye of the Storm', 'Tip the Scales'];      // the storm turns all the time, and the scales hang in the air; the others rest when nothing happens
+const NET = 559.11e9, SCENES = { 'Tip the Scales': createScales, 'The Vault\'s Crack the Vault': createRoundVault, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Make It Rain': createStorm };
+const ALIVE = ['Make It Rain', 'Tip the Scales'];      // the storm turns all the time, and the scales hang in the air; the others rest when nothing happens
 
 const scene = (create, o = {}) => {
   const V = create({ text: { open: 'OPEN', block: 'BLOCK', vault: 'ROUND', fresh: 'NEW', sum: '3.13' }, ...o }); let t = 50; bad.length = 0;
@@ -96,7 +96,7 @@ test('each look has its own card, and the vault stays the green look\'s', async 
   const looks = fs.readFileSync(new URL(`${SRC}components/looks/look.js`, import.meta.url), 'utf8');
   assert.match(looks, /data-theme/);
   const titles = {};
-  for (const [theme, title] of [['cash-note', 'Tip the Scales'], ['cash-vault', 'Crack the Vault'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Eye of the Storm'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
+  for (const [theme, title] of [['cash-note', 'Tip the Scales'], ['cash-vault', 'Crack the Vault'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Make It Rain'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
     root.theme = root.dataset.theme = theme; titles[theme] = title;
     assert.equal(rentalTitle(), title, theme);
     const own = rentalLook(); assert.equal(own ? own.words.title : VAULT_WORDS.title, title, theme);

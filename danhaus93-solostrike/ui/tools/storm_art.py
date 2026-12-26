@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The pictures of Steampunk's rental card on LoneStrike Cash, Eye of the Storm, from Gavin's of Dec 24, 07:50 and 07:52
+"""The pictures of Steampunk's rental card on LoneStrike Cash, Make It Rain (it was Eye of the Storm), from Gavin's of Dec 24, 07:50 and 07:52
 (the pieces cut out by scan/pieces/storm/cut.py, after making them four times as sharp): Tesla's tower, its laboratory, one of
 the five lamps, the valley and the storm from above.  storm_art.py [tower lab lamp valley storm]"""
 import os, sys

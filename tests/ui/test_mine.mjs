@@ -17,7 +17,8 @@ globalThis.Path2D = class { addPath() {} };
 globalThis.DOMMatrix = class { scale() { return this; } translate() { return this; } };
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 
-const { createMine, STRIKE, LAYER_COUNT, surfaceOf, depthOf, layerAt, layersDown, throughLayers, timesToGo } = await import('../../danhaus93-solostrike/ui/src/components/mine/scene.js');
+const { createMine, STRIKE, LAYER_COUNT, surfaceOf, depthOf, goalPlate, layerAt, layersDown, throughLayers, timesToGo } = await import('../../danhaus93-solostrike/ui/src/components/mine/scene.js');
+const { oneDecimal } = await import('../../danhaus93-solostrike/ui/src/components/rental/draw.js');
 const { createMole, mineTitle, isMole, ART } = await import('../../danhaus93-solostrike/ui/src/components/mine/mole.js');
 const { mineStats, short1in } = await import('../../danhaus93-solostrike/ui/src/components/mine/stats.js');
 
@@ -46,6 +47,16 @@ test('how many shares got through each layer, from the API\'s count for every te
 test('numbers as they are written', () => {
   assert.deepEqual([2765.5, 9999.4, 9999.6, 396118, 1.7e6, 13.4e6, 9.94, 1].map(timesToGo), ['2,766', '9,999', '10K', '396K', '1.7M', '13M', '9.9', '1.0']);
   assert.deepEqual([1 / 657, 1 / 2541, 1 / 15800, 1 / 123456, 1 / 1.7e6, 1 / 135e6, 0.05, 0.2, 0].map(short1in), ['657', '2,541', '15.8K', '123K', '1.7M', '135M', '20', null, null]);
+});
+
+test('what a block takes, on its plate: a digit after the point, and clear of the numbers under it', () => {
+  assert.deepEqual([NET, 97.6e9, 99.96e12, 1.0042e15, 559.11e9, 8.5e6].map((d) => oneDecimal(d, true)), ['134.7 T', '97.6 G', '100.0 T', '1.0 P', '559.1 G', '8.5 M']);
+  assert.deepEqual([NET, 97.6e9, 1.92e12].map((d) => oneDecimal(d)), ['135 T', '97.6 G', '1.9 T']);      // the best share's sign, as before
+  for (const under of [60, 36, 27, 21, 18, 12]) for (const px of [1, 1.8]) {
+    let box = null; const said = [], P = goalPlate(ctx, { CY: 300, under, px }, 'BLOCK', NET), was = ctx.fillText; ctx.fillText = (w) => said.push(w); P.draw((r) => { box = r; }); ctx.fillText = was;
+    assert.deepEqual(said, ['BLOCK', '134.7 T']); assert.equal(box.y, P.top); assert.ok(box.y + box.h <= 300 + under - 4 + 1e-9, `${under}: ${box.y + box.h}`); assert.ok(box.y <= 312, `${box.y}`);
+    assert.ok(Math.abs(box.x + box.w / 2 - 369 / 2) < 1e-9);       // under the shaft
+  }
 });
 
 const rental = (o = {}) => {

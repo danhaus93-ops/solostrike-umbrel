@@ -1,4 +1,5 @@
-// Steampunk's rental card on LoneStrike Cash: Eye of the Storm. Tesla's tower for power
+// Steampunk's rental card on LoneStrike Cash: Make It Rain (until 3.9.48: Eye of the Storm;
+// Gavin: "lets rename the BCH rental card from eye of the storm to 'make it rain'?"). Tesla's tower for power
 // without wires, as he designed it, under a storm that turns round its eye. Five large lamps
 // stand in the field, with no wire to any of them: they are the five steps. Every share sends
 // lightning from the top of the tower through the air to the lamps it is good for; the best one
@@ -149,7 +150,8 @@ const storm = {
       if (a > 0.03) { x.save(); x.globalCompositeOperation = 'lighter'; x.translate(0, LAND - 1); x.scale(1, 0.22); spot(x, A.mint, 0, 0, 34, 0.50 * a); x.restore(); }
       put(x, A.off); if (a > 0.02) { x.globalAlpha = C(a * 1.05, 0, 1); put(x, A.on); x.globalAlpha = 1; x.globalCompositeOperation = 'lighter'; spot(x, A.mint, -0.8, BULB, 42, 0.60 * a); spot(x, A.white, -0.8, BULB - 1, 10, 0.60 * a); }
       x.restore();
-      if (S.view.labels && S.net > 0) { const on = S.step(j) > 0.5, last = j === LOCK_COUNT - 1; tag(x, S.diff(j), at, LAND + 12.5, { font: FONT, size: Math.max(10, 9.4 * S.px), pad: 4, least: 34, r: 2, fill: '#06130f', line: on ? 'rgba(110,245,195,.9)' : last ? 'rgba(240,190,96,.95)' : 'rgba(160,214,190,.42)', ink: on ? '#c4ffe6' : last ? '#ffd989' : '#a9cdbd' }); }
+      if (S.view.labels && S.net > 0) { const on = S.step(j) > 0.5, last = j === LOCK_COUNT - 1; tag(x, S.diff(j), at, LAND + 12.5, { font: FONT, size: Math.max(10, 9.4 * S.px), pad: 4, least: 34, r: 2, fill: '#06130f', line: on ? 'rgba(110,245,195,.9)' : last ? 'rgba(240,190,96,.95)' : 'rgba(160,214,190,.42)', ink: on ? '#c4ffe6' : last ? '#ffd989' : '#a9cdbd' });
+        if (last) { x.save(); x.font = `700 ${Math.max(8.8, 8.4 * S.px)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.shadowColor = 'rgba(0,10,8,.95)'; x.shadowBlur = 4 * S.view.dpr * S.view.s; x.fillStyle = '#ffd989'; x.fillText(S.text.block, at, LAND - LAMP - 4, 62); x.restore(); } }
     }
     // where it strikes the glass
     x.save(); x.globalCompositeOperation = 'lighter'; for (const [b, k] of touch) { spot(x, A.mint, b.x, b.y, 15, 0.8 * k); spot(x, A.white, b.x, b.y, 5.5, k); } x.restore();

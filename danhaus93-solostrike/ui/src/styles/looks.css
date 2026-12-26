@@ -195,7 +195,7 @@
 :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"]) .rent-slot > .vc { --f:7px; --fw:22px; }
 /* Steampunk: The Hunt's picture takes all the room there is, as in the four looks */
 :root[data-theme*="steam"] .ss-carousel [data-hunt-view] { max-height:none !important; }
-/* Steampunk's, Eye of the Storm: in the riveted frame its other cards have */
+/* Steampunk's, Make It Rain: in the riveted frame its other cards have */
 :root[data-theme="cash-steam"] .vc { --f:9px; --fw:30px; border-radius:6px; } :root[data-theme="cash-steam"] .rent-slot > .vc { --f:7px; --fw:24px; } :root[data-theme="cash-steam"] .vc-title { letter-spacing:.075em; } :root[data-theme="cash-steam"] .vc::after { border:var(--f) solid transparent; border-image:var(--steam-frame) 90 / var(--fw) / 0 round; border-radius:6px; }
 :root:is([data-theme="cash-roll"], [data-theme="cash-jade"]) .vc { --fw:48px; } :root:is([data-theme="cash-roll"], [data-theme="cash-jade"]) .rent-slot > .vc { --fw:26px; }
 :root:is([data-theme="cash-note"], [data-theme="cash-vault"], [data-theme="cash-roll"], [data-theme="cash-jade"], [data-theme="cash-steam"]) .vc-in { padding:calc(var(--f) + clamp(1px, 1.7cqh - 2px, 11px)) calc(var(--f) + 11px) calc(var(--f) + clamp(1px, 1.4cqh - 2px, 8px)); }

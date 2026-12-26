@@ -13,6 +13,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createMine, LAYER_COUNT, STRIKE } from './scene.js';
 import { createMole, isMole, mineTitle } from './mole.js';
 import { mineStats, money, workerOf } from './stats.js';
+import { oneDecimal } from '../rental/draw.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
 import { useFitWords } from '../rental/fitWords.js';
@@ -49,6 +50,7 @@ const CSS = `
 .mc-title,.mc-chip span,.mc-lab,.mc-big,.mc-sub,.mc-val,.mc-foot span{unicode-bidi:plaintext}   /* Arabic reads its own way in a card laid out left to right */
 .mc-cells{grid-area:cells;display:grid;grid-template-columns:1.1fr 1.06fr .98fr;gap:var(--gap) 8px;margin-top:clamp(4px,1.32cqh,11px)}
 .mc-cell{display:flex;flex-direction:column;gap:clamp(0px,.38cqh,3px);min-width:0}
+.mc-need{display:none}   /* what a block takes is in the picture (goalPlate), where that has labels */
 .mc-val{font-family:var(--fm);font-size:var(--val);font-weight:700;line-height:1.2;white-space:nowrap}
 .mc-val small{font-size:var(--unit);font-weight:500;color:var(--mut);margin-left:.45em}
 .mc-val small.pre{margin:0 .5em 0 0}
@@ -92,6 +94,7 @@ const CSS = `
   .mc-nums{flex-direction:row;justify-content:space-between;align-items:flex-start;align-self:center;padding:0;gap:8px}
   .mc-num:nth-child(1){align-items:flex-start}.mc-num:nth-child(2){align-items:center}
   .mc-num .mc-sub,.mc-foot,.mc-cell:not(.mc-first){display:none}
+  .mc-cell.mc-need{display:flex}.mc-cell.mc-now{display:none}   /* the hashrate is on the card over this one */
   .mc-cells{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:clamp(1px,2.4cqh,8px) 8px;margin-top:0}
   .mc-lab{letter-spacing:.05em}
   .mc-cell{order:var(--o)}
@@ -112,19 +115,19 @@ function place({ mode, W, H, top, bottom, right, root, at }) {
   if (mode === 'wide' || mode === 'strip') {
     const g = Math.round(right + (mode === 'wide' ? 2 : 4)), s = g / 369, tall = mode === 'wide';
     const sy = H * 0.413, cy = H - Math.min(45 * s, H * 0.14);
-    return { w: W, h: H, box: { ground: g, sy, cy, top: H * 0.04, rig: g * 0.4, labels: tall, dim: { right: g - (tall ? 52 * s : 26) }, words: { x: g / 2, y: sy + (cy - sy) * 0.52, k: Math.max(s, 0.42) } } };
+    return { w: W, h: H, box: { ground: g, sy, cy, under: H - cy - 8, top: H * 0.04, rig: g * 0.4, labels: tall, dim: { right: g - (tall ? 52 * s : 26) }, words: { x: g / 2, y: sy + (cy - sy) * 0.52, k: Math.max(s, 0.42) } } };
   }
   const h = bottom - top;
   if (mode === 'side') {
     const g = Math.round(right + 6), sy = top + h * 0.36, cy = bottom - Math.min(18, h * 0.09);
-    return { w: W, h: H, box: { ground: g, sy, cy, top: top + 2, rig: g * 0.6, dim: { down: bottom - 14, right: at(root.querySelector('.mc-nums')).r - Math.min(W * 0.36, 190), much: 0.82 }, words: { x: W / 2, y: sy + (cy - sy) * 0.45, k: Math.min(W / 369, 1.2) * 0.86 } } };
+    return { w: W, h: H, box: { ground: g, sy, cy, under: bottom - cy, top: top + 2, rig: g * 0.6, dim: { down: bottom - 14, right: at(root.querySelector('.mc-nums')).r - Math.min(W * 0.36, 190), much: 0.82 }, words: { x: W / 2, y: sy + (cy - sy) * 0.45, k: Math.min(W / 369, 1.2) * 0.86 } } };
   }
   // The rig may stand up between the title and the chip, if they leave it the room
   const s = W / 369, head = root.querySelector('.mc-head'), title = root.querySelector('.mc-title'), chip = root.querySelector('.mc-chip');
   const sy = top + h * 0.426, cy = bottom - Math.min(36 * s, h * 0.107);
   let up = top + 3;
   if (head && title && chip) { const c = W / 2, half = 15 * s; if (at(title).r < c - half - 3 && at(chip).l > c + half + 3) up = at(head).t + Math.min(14, h * 0.04); }
-  return { w: W, h: H, box: { ground: W, sy, cy, top: up, rig: W * 0.44, dim: { down: bottom - Math.min(28 * s, h * 0.083) }, words: { x: W / 2, y: sy + (cy - sy) * 0.52, k: Math.min(s, 1.5, Math.max((cy - sy) / 105, 0.62)) } } };
+  return { w: W, h: H, box: { ground: W, sy, cy, under: bottom - cy, top: up, rig: W * 0.44, dim: { down: bottom - Math.min(28 * s, h * 0.083) }, words: { x: W / 2, y: sy + (cy - sy) * 0.52, k: Math.min(s, 1.5, Math.max((cy - sy) / 105, 0.62)) } } };
 }
 
 // In Steampunk it is the Iron Mole (mole.js, 3.9.40): the same ground, dug from the top of the card down
@@ -150,7 +153,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
   const reward = Number(blockReward && blockReward.totalBtc) || 3.125;
   const canvas = useRef(null), slot = useRef(null);
   const still = useReducedMotion(), [iron] = useState(isMole), title = mineTitle();      // the page loads again when the theme is changed
-  const text = useMemo(() => { const up = (s) => tt(s).toLocaleUpperCase(); return { deep: up('Shares this deep'), togo: tt('{n}× to go'), strike: up('Gold strike!') }; }, [tt]);
+  const text = useMemo(() => { const up = (s) => tt(s).toLocaleUpperCase(); return { deep: up('Shares this deep'), togo: tt('{n}× to go'), block: up('Block'), strike: up('Gold strike!') }; }, [tt]);
   const { showing, scene, wake } = useRentalScene({ create: iron ? createMole : createMine, place: iron ? placeMole : place, mode: '--mc-mode', canvas, slot, rental, net, reward, unit: 'BTC', hold, calm: calm || still, text,
     setup: withPaintings(iron ? loadMole : loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
@@ -172,17 +175,17 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
   const s = mineStats({ rental: showing ? { ...rental, vault: showing.vault, blocks: counted ? rental.blocks : showing.blocks } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });
   const layers = paying ? LAYER_COUNT : s.layers;
   const worker = (aliases && aliases[rental.name]) || (rental.kind === 'preview' ? tt('Preview') : workerOf(rental.name));
-  const cell = (label, value, order, { unit, cls, title, first } = {}) => (
-    <div className={'mc-cell' + (first ? ' mc-first' : '')} style={{ '--o': order }} title={title}>
+  const cell = (label, value, order, { unit, cls, title, first, also } = {}) => (
+    <div className={'mc-cell' + (first ? ' mc-first' : '') + (also ? ' ' + also : '')} style={{ '--o': order }} title={title}>
       <div className="mc-lab">{tt(label)}</div>
       <div className={'mc-val' + (cls ? ' ' + cls : '')}>{value}{unit ? <small>{unit}</small> : null}</div>
     </div>
   );
-  const [everyN, everyU] = s.every;
+  const [everyN, everyU] = s.every, need = net > 0 ? oneDecimal(net, true).split(' ') : ['–'];
   return (
     <div className="mc" data-rental={rental.kind}>
       <style>{CSS}</style>
-      <canvas ref={canvas} className="mc-cv" role="img" aria-label={`${tt(title)}: ${tt('Layers down')} ${layers}/${LAYER_COUNT}`} />
+      <canvas ref={canvas} className="mc-cv" role="img" aria-label={`${tt(title)}: ${tt('Layers down')} ${layers}/${LAYER_COUNT}, ${tt('Block')} ${need.join(' ')}`} />
       <div className="mc-in">
         <div className="mc-head">
           <div className="mc-title" data-fit>▸ {tt(title)}</div>
@@ -203,7 +206,8 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
           {cell('Best share', s.top[0][0], 5, { first: true, unit: s.top[0][1], cls: 'amb', title: s.ofBlock ? tt('{p} of a block').replace('{p}', s.ofBlock) : undefined })}
           {cell('2nd best', s.top[1][0], 6, { unit: s.top[1][1] })}
           {cell('3rd best', s.top[2][0], 7, { unit: s.top[2][1] })}
-          {cell('Speed now', s.speed[0], 10, { first: true, unit: s.speed[1] })}
+          {cell('Block', need[0], 7, { also: 'mc-need', unit: need[1], cls: 'gold' })}
+          {cell('Speed now', s.speed[0], 10, { first: true, unit: s.speed[1], also: 'mc-now' })}
           {cell('Average', s.average[0], 11, { unit: s.average[1], title: tt('What it has delivered since it started') })}
           {cell('Rejected', s.rejected, 12, { first: true, cls: s.rejected === '–' ? '' : s.rejectLevel })}
           {cell('Shares', s.tries, 8)}

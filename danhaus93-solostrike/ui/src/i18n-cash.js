@@ -25,8 +25,8 @@ export const CASH_DICT = {
   "Behind the door": "Tras la puerta",
   "Door": "Puerta",
   "New seals": "Nuevos sellos",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Ojo de la tormenta",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Haz que llueva",
   "Lamps lit": "Lámparas",
   "Storms caught": "Tormentas",
   "In the storm": "En la tormenta",
@@ -155,8 +155,8 @@ export const CASH_DICT = {
   "Behind the door": "门后",
   "Door": "石门",
   "New seals": "新封印",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "风暴之眼",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "呼风唤雨",
   "Lamps lit": "点亮的灯",
   "Storms caught": "捕获的风暴",
   "In the storm": "风暴之中",
@@ -285,8 +285,8 @@ export const CASH_DICT = {
   "Behind the door": "दरवाज़े के पीछे",
   "Door": "दरवाज़ा",
   "New seals": "नई मुहरें",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "तूफ़ान की आँख",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "बारिश करा दो",
   "Lamps lit": "जले लैंप",
   "Storms caught": "पकड़े तूफ़ान",
   "In the storm": "तूफ़ान में",
@@ -415,8 +415,8 @@ export const CASH_DICT = {
   "Behind the door": "خلف الباب",
   "Door": "باب",
   "New seals": "أختام جديدة",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "عين العاصفة",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "اجعلها تمطر",
   "Lamps lit": "مصابيح مضاءة",
   "Storms caught": "عواصف",
   "In the storm": "في العاصفة",
@@ -545,8 +545,8 @@ export const CASH_DICT = {
   "Behind the door": "Atrás da porta",
   "Door": "Porta",
   "New seals": "Novos selos",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Olho da tempestade",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Faça chover",
   "Lamps lit": "Lâmpadas",
   "Storms caught": "Tempestades",
   "In the storm": "Na tempestade",
@@ -675,8 +675,8 @@ export const CASH_DICT = {
   "Behind the door": "Derrière la porte",
   "Door": "Porte",
   "New seals": "Nouveaux sceaux",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "L’œil du cyclone",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Faites pleuvoir",
   "Lamps lit": "Lampes",
   "Storms caught": "Tempêtes",
   "In the storm": "Dans la tempête",
@@ -805,8 +805,8 @@ export const CASH_DICT = {
   "Behind the door": "Hinter der Tür",
   "Door": "Tür",
   "New seals": "Neue Siegel",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Auge des Sturms",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Lass es regnen",
   "Lamps lit": "Lampen an",
   "Storms caught": "Stürme",
   "In the storm": "Im Sturm",
@@ -935,8 +935,8 @@ export const CASH_DICT = {
   "Behind the door": "扉の奥",
   "Door": "扉",
   "New seals": "新しい封印",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "嵐の目",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "雨を降らせろ",
   "Lamps lit": "灯ったランプ",
   "Storms caught": "捕らえた嵐",
   "In the storm": "嵐の中",
@@ -1065,8 +1065,8 @@ export const CASH_DICT = {
   "Behind the door": "За дверью",
   "Door": "Дверь",
   "New seals": "Новые печати",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Глаз бури",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Вызови дождь",
   "Lamps lit": "Лампы",
   "Storms caught": "Бури",
   "In the storm": "В буре",
@@ -1195,8 +1195,8 @@ export const CASH_DICT = {
   "Behind the door": "Dietro la porta",
   "Door": "Porta",
   "New seals": "Nuovi sigilli",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Occhio del ciclone",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Fai piovere",
   "Lamps lit": "Lampade",
   "Storms caught": "Tempeste",
   "In the storm": "Nella tempesta",
@@ -1325,8 +1325,8 @@ export const CASH_DICT = {
   "Behind the door": "문 뒤",
   "Door": "문",
   "New seals": "새 봉인",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "폭풍의 눈",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "비를 내려라",
   "Lamps lit": "켜진 램프",
   "Storms caught": "잡은 폭풍",
   "In the storm": "폭풍 속",
@@ -1455,8 +1455,8 @@ export const CASH_DICT = {
   "Behind the door": "Di balik pintu",
   "Door": "Pintu",
   "New seals": "Segel baru",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Mata badai",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Turunkan hujan",
   "Lamps lit": "Lampu nyala",
   "Storms caught": "Badai",
   "In the storm": "Di dalam badai",
@@ -1585,8 +1585,8 @@ export const CASH_DICT = {
   "Behind the door": "Sau cánh cửa",
   "Door": "Cửa",
   "New seals": "Phong ấn mới",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Mắt bão",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Hô mưa gọi gió",
   "Lamps lit": "Đèn sáng",
   "Storms caught": "Bão đã bắt",
   "In the storm": "Trong bão",
@@ -1715,8 +1715,8 @@ export const CASH_DICT = {
   "Behind the door": "Kapının ardı",
   "Door": "Kapı",
   "New seals": "Yeni mühürler",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Fırtınanın gözü",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Yağmur yağdır",
   "Lamps lit": "Lambalar",
   "Storms caught": "Fırtınalar",
   "In the storm": "Fırtınada",
@@ -1845,8 +1845,8 @@ export const CASH_DICT = {
   "Behind the door": "หลังประตู",
   "Door": "ประตู",
   "New seals": "ผนึกใหม่",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "ตาพายุ",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "เรียกฝน",
   "Lamps lit": "โคมที่ติด",
   "Storms caught": "พายุที่จับได้",
   "In the storm": "ในพายุ",
@@ -1975,8 +1975,8 @@ export const CASH_DICT = {
   "Behind the door": "Za drzwiami",
   "Door": "Drzwi",
   "New seals": "Nowe pieczęcie",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Oko burzy",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Wywołaj deszcz",
   "Lamps lit": "Lampy",
   "Storms caught": "Burze",
   "In the storm": "W burzy",
@@ -2105,8 +2105,8 @@ export const CASH_DICT = {
   "Behind the door": "Achter de deur",
   "Door": "Deur",
   "New seals": "Nieuwe zegels",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Oog van de storm",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Laat het regenen",
   "Lamps lit": "Lampen aan",
   "Storms caught": "Stormen",
   "In the storm": "In de storm",
@@ -2235,8 +2235,8 @@ export const CASH_DICT = {
   "Behind the door": "За дверима",
   "Door": "Двері",
   "New seals": "Нові печаті",
-  // and in Steampunk, 3.9.40: Eye of the Storm
-  "Eye of the Storm": "Око бурі",
+  // and in Steampunk: Make It Rain (3.9.40; Eye of the Storm until 3.9.48)
+  "Make It Rain": "Виклич дощ",
   "Lamps lit": "Лампи",
   "Storms caught": "Бурі",
   "In the storm": "У бурі",

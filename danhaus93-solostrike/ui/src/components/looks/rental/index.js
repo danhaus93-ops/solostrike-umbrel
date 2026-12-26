@@ -18,7 +18,7 @@ const SCENES = {
   vault: { create: createRoundVault, pictures: roundVaultPictures, fonts: ["500 20px 'Oswald'", "700 20px 'Josefin Sans'"], words: { title: 'Crack the Vault', steps: 'Rings in line', won: 'Cracked', prize: 'In the vault', open: 'Vault open', name: 'Vault', fresh: 'New combination', tip: VAULT_WORDS.tip } },
   roll: { create: createFlush, pictures: flushPictures, fonts: ["400 20px 'Limelight'", "700 20px 'Josefin Sans'"], words: { title: 'Royal Flush', steps: 'Cards turned', won: 'Hands won', prize: 'In the pot', open: 'Royal flush', name: 'Hand', fresh: 'New deal', tip: TIP } },
   jade: { create: createSeals, pictures: sealPictures, fonts: ["700 20px 'Cinzel'", "700 20px 'Philosopher'"], words: { title: 'Break the Seals', steps: 'Seals broken', won: 'Doors opened', prize: 'Behind the door', open: 'Seals broken', name: 'Door', fresh: 'New seals', tip: TIP } },
-  steam: { create: createStorm, pictures: stormPictures, fonts: ["700 20px 'Chakra Petch'"], words: { title: 'Eye of the Storm', steps: 'Lamps lit', won: 'Storms caught', prize: 'In the storm', open: 'Lightning caught', name: 'Storm no.', fresh: 'A new storm', tip: TIP } },
+  steam: { create: createStorm, pictures: stormPictures, fonts: ["700 20px 'Chakra Petch'"], words: { title: 'Make It Rain', steps: 'Lamps lit', won: 'Storms caught', prize: 'In the storm', open: 'Lightning caught', name: 'Storm no.', fresh: 'A new storm', tip: TIP } },
 };
 const which = () => look() || (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'cash-steam' ? 'steam' : '');
 const ready = {};
