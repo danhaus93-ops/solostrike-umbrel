@@ -71,7 +71,7 @@ services:
   # Container exits in ~1 second and shows as "Exited (0)" in docker ps -a.
   # Runs on every app boot — idempotent, safe to re-execute.
   init-permissions:
-    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     user: "0:0"
     restart: on-failure
     environment:
@@ -289,7 +289,7 @@ services:
   # folder once, when the block starts, so removing the current one would
   # stop share logging until the next block.
   janitor:
-    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     user: "1000:1000"
     restart: on-failure
     security_opt:
