@@ -15,6 +15,7 @@ import { CRACK, LOCK_COUNT, lockAt, locksOpened, nearBlock } from '../../vault/s
 
 export { CRACK, LOCK_COUNT };
 const LAST = LOCK_COUNT - 1;
+const STILL = 4.2;      // paid out where nothing may move: the picture of this moment (3.9.52: the lights went on fading with the time)
 
 // parts drawn once: rect x0,y0..x1,y1 in the scene's units, as sharp as it is shown (k: sharper)
 export const toolsFor = (v) => {
@@ -92,7 +93,7 @@ export const stepScene = (look) => function createSteps(options = {}) {
 
   function frame(x, t) {
     if (!view || !art) return false; while (steps.length && steps[0][0] <= t) steps.shift()[1](); while (runs.length && t - runs[0].t0 > 1.8) runs.shift(); shakes = shakes.filter((s) => t - s < 0.5);
-    const blk = crack ? t - crack.t0 : -1, still = calm && crack, f = at(fill, t);
+    const still = calm && crack, blk = still ? STILL : crack ? t - crack.t0 : -1, f = at(fill, t);
     const open = still ? 1 : blk > CRACK.shut ? 1 - EASE.io((blk - CRACK.shut) / (CRACK.closed - CRACK.shut)) : blk > CRACK.open ? EASE.io((blk - CRACK.open) / 1.5) : 0;
     let shake = 0; for (const s of shakes) { const d = t - s; if (d > 0) shake += Math.sin(d * 70) * 2.4 * Math.exp(-d * 9); }
     const k = view.dpr * view.s; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, Math.ceil(view.w * view.dpr), Math.ceil(view.h * view.dpr)); x.setTransform(k, 0, 0, k, view.cx * view.dpr, view.cy * view.dpr); x.imageSmoothingQuality = 'high';

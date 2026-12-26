@@ -486,14 +486,17 @@ def main():
                 shut = page.evaluate(PICTURE)
                 page.mouse.click(195, 760)
                 page.wait_for_selector(C['party'], state='detached', timeout=5000)
-                pics = []
+                pics, t0 = [], time.time()
                 for _ in range(32):                                  # open, which is another picture, and then the same one for a second
                     page.wait_for_timeout(200)
                     pics.append(page.evaluate(PICTURE))
                     if len(pics) > 5 and pics[-1] != shut and len(set(pics[-6:])) == 1:
                         break
+                while time.time() - t0 < 6.5:                        # and until shortly before it is over (3.9.52: the lights faded)
+                    page.wait_for_timeout(400)
+                    pics.append(page.evaluate(PICTURE))
                 n = page.evaluate(NUMBERS)
-                check(f'{name}: it pays out, and nothing moves', pics[-1] != shut and len(set(pics[-6:])) == 1 and n['steps'] == of(C['steps']), (n['steps'], len(pics), len(set(pics))))
+                check(f'{name}: it pays out, and nothing moves', pics[-1] != shut and len(set(pics[-10:])) == 1 and n['steps'] == of(C['steps']), (n['steps'], len(pics), len(set(pics)), len(set(pics[-10:]))))
                 page.wait_for_function(over, timeout=12000)
                 check(f'{name}: then the next round', page.evaluate(NUMBERS)['steps'] == of(1), page.evaluate(NUMBERS)['steps'])
                 page.wait_for_timeout(900)
