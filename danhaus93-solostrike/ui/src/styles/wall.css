@@ -1,10 +1,12 @@
 /* Wall mode (components/WallMode.jsx). --u: a hundredth of the screen's width, or what its height allows. It lies over
    the look's own background (the blocks, the painted halls), a little darkened */
-.wall { --u:min(1vw, 1.62vh); --foot:max(calc(var(--u) * 5), min(66px, 8vh)); position:fixed; inset:0; z-index:30; overflow:hidden; outline:none; user-select:none; -webkit-user-select:none; cursor:pointer; font-family:var(--fd); color:var(--text-1); -webkit-tap-highlight-color:transparent;
+.wall { --vh:1vh; --u:min(1vw, calc(var(--vh) * 1.62)); --foot:max(calc(var(--u) * 5), min(66px, calc(var(--vh) * 8))); position:fixed; inset:0; z-index:30; overflow:hidden; outline:none; user-select:none; -webkit-user-select:none; cursor:pointer; font-family:var(--fd); color:var(--text-1); -webkit-tap-highlight-color:transparent;
+  background:var(--bg-void);      /* an old tablet's browser that has no color-mix: the look's own ground, without what moves behind it */
   background:radial-gradient(ellipse 90% 70% at 50% 0, rgba(var(--amber-rgb),.15), transparent 70%), color-mix(in srgb, var(--bg-void) 74%, transparent); }
-@media (orientation:portrait) { .wall { --u:min(1.72vw, 1.04vh); } }
+@supports (height:1dvh) { .wall { --vh:1dvh; } }      /* what an iPhone's own bars leave of it */
+@media (orientation:portrait) { .wall { --u:min(1.72vw, calc(var(--vh) * 1.04)); } }
 /* the garland and its lights hang above the line at the top */
-.wall.decor { --u:min(1vw, 1.5vh); } .wall.decor .wl-in { padding-top:calc(var(--u) * 2 + min(38px, 8vh)); } @media (orientation:portrait) { .wall.decor { --u:min(1.72vw, 1vh); } }
+.wall.decor { --u:min(1vw, calc(var(--vh) * 1.5)); } .wall.decor .wl-in { padding-top:calc(var(--u) * 2 + min(38px, calc(var(--vh) * 8))); } @media (orientation:portrait) { .wall.decor { --u:min(1.72vw, var(--vh)); } }
 /* the film that keeps the screen on, all black: as large as the screen, since a browser passes over a tiny one */
 .wall .wl-awake { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; opacity:.01; pointer-events:none; }
 .wall .wl-in { position:absolute; inset:0; padding:max(calc(var(--u) * 2.6), env(safe-area-inset-top)) calc(var(--u) * 4.4) var(--foot); box-sizing:border-box; display:flex; flex-direction:column; transition:transform 1.5s; }
@@ -21,7 +23,7 @@
 .wall p { margin:0; font-size:calc(var(--u) * 2.8); line-height:1.4; color:var(--text-2); } .wall p b { display:block; color:var(--text-1); font-weight:600; } .wall p span { display:block; }
 .wl-facts { display:flex; flex-wrap:wrap; justify-content:center; gap:calc(var(--u) * 2) calc(var(--u) * 7); margin-top:calc(var(--u) * 2.4); max-width:100%; }
 .wl-facts span { display:flex; flex-direction:column; gap:calc(var(--u) * .5); max-width:100%; } .wl-facts b { font-size:calc(var(--u) * 4.4); font-weight:700; line-height:1.2; } .wl-facts small { font-size:calc(var(--u) * 2.1); color:var(--text-2); }
-.wl-scene.power { padding-bottom:calc(var(--u) * 11); } .wl-line { position:absolute; left:calc(var(--u) * -4.4); right:calc(var(--u) * -4.4); bottom:calc(var(--foot) * -1); width:calc(100% + var(--u) * 8.8); height:calc(var(--u) * 17); opacity:.6; max-width:none !important; } .wl-line ~ * { position:relative; }
+.wl-scene.power { padding-bottom:calc(var(--u) * 11); } .wl-line { position:absolute; left:calc(var(--u) * -4.4 - 8px); bottom:calc(var(--foot) * -1 - 8px); width:calc(100% + var(--u) * 8.8 + 16px); height:calc(var(--u) * 17); opacity:.6; max-width:none !important; } .wl-line ~ * { position:relative; }
 @media (orientation:portrait) { .wl-scene.power { padding-bottom:calc(var(--u) * 24); } .wl-line { height:calc(var(--u) * 30); } }
 .wl-rule { width:86%; height:calc(var(--u) * 1.7); margin-top:calc(var(--u) * 3); border-radius:9em; background:rgba(var(--amber-rgb),.2); } .wl-rule i { position:relative; display:block; height:100%; border-radius:9em; background:linear-gradient(90deg, rgba(var(--amber-rgb),.35), var(--amber)); transition:width 2.4s cubic-bezier(.2,.8,.2,1); }
 .wl-rule em { position:absolute; right:calc(var(--u) * -3.6); top:50%; width:calc(var(--u) * 7.2); height:calc(var(--u) * 7.2); margin-top:calc(var(--u) * -3.6); } .wl-rule img { width:100%; height:100%; display:block; filter:drop-shadow(0 .3em .5em rgba(0,0,0,.6)); }
@@ -49,6 +51,6 @@
 .wl-dots { position:absolute; left:0; right:0; bottom:max(calc(var(--u) * 2.2), 14px); display:flex; transition:opacity .3s; justify-content:center; gap:calc(var(--u) * .9); } .wl-dots i { width:calc(var(--u) * .8); height:calc(var(--u) * .8); border-radius:9em; background:rgba(var(--amber-rgb),.28); transition:width .5s, background .5s; } .wl-dots .on { width:calc(var(--u) * 2.8); background:var(--amber); }
 .wl-dark { position:absolute; inset:0; background:#000; opacity:.72; pointer-events:none; }
 .wall.bar .wl-dots { opacity:0; }
-.wall nav { position:absolute; left:50%; bottom:max(6px, env(safe-area-inset-bottom)); display:flex; gap:8px; padding:4px; border-radius:12px; background:color-mix(in srgb, var(--bg-deep) 88%, transparent); border:1px solid var(--border-hot); transform:translate(-50%, 24px); opacity:0; pointer-events:none; transition:opacity .3s, transform .3s; } .wall.bar nav { opacity:1; pointer-events:auto; transform:translate(-50%, 0); }
+.wall nav { position:absolute; left:50%; bottom:max(6px, env(safe-area-inset-bottom)); display:flex; gap:8px; padding:4px; border-radius:12px; background:var(--bg-deep); background:color-mix(in srgb, var(--bg-deep) 88%, transparent); border:1px solid var(--border-hot); transform:translate(-50%, 24px); opacity:0; pointer-events:none; transition:opacity .3s, transform .3s; } .wall.bar nav { opacity:1; pointer-events:auto; transform:translate(-50%, 0); }
 .wall nav button { all:unset; box-sizing:border-box; min-width:46px; height:44px; padding:0 14px; border-radius:9px; display:grid; place-items:center; font:600 19px/1 var(--fd); color:var(--text-1); cursor:pointer; } .wall nav button:hover, .wall nav button:focus-visible { background:rgba(var(--amber-rgb),.18); } .wall nav .x { font-size:15px; color:var(--amber); }
 .wall:not(.bar) { cursor:none; }
