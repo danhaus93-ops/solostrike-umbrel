@@ -250,7 +250,7 @@ test('saved history, Near Strikes, block effort, best-share trend and the Pulse 
 
 // 3.9.51: the trophy room (api/src/trophies.js) and the luck of the week (week-luck.js)
 test('the trophies and the week\'s luck: what was there says nothing, a new one is told once, and a restart keeps them', async () => {
-  const now = Date.now(), { persist } = savedHistory(now), it = await install({ persist }), env = { TROPHIES_WAIT_MS: '1500' }, said = () => it.output.join('').split('\n').filter((l) => l.includes('[trophies] new:'));
+  const now = Date.now(), { persist } = savedHistory(now), it = await install({ persist }), env = { SETTLE_MS: '1500' }, said = () => it.output.join('').split('\n').filter((l) => l.includes('[trophies] new:'));
   try {
     await it.start(env);
     const t0 = (await until('the first look', async () => { const s = await it.state(); return s.trophies && s; })).trophies;

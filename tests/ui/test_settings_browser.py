@@ -163,7 +163,7 @@ def main():
         def events(st, answers, body):
             if body.get('op') == 'events':
                 hooks[0]['events'] = body['events']
-        ctx, page = visit('btc', more={'/api/webhooks': events}, get={'/api/webhooks': {'hooks': hooks}})
+        ctx, page = visit('btc', more={'/api/webhooks': events}, get={'/api/webhooks': {'hooks': hooks, 'ok': True}})
         settings(page, 'Webhooks')
         page.locator('.ls-pop button', has_text=re.compile('^Edit$', re.I)).tap()
         one = page.locator('[data-hook-open]')
@@ -176,6 +176,14 @@ def main():
         page.wait_for_function("() => !document.querySelector('[data-hook-open]')")
         page.wait_for_timeout(300)
         check('Save tells the pool, and the list has it', page.posts[-1] == ('/api/webhooks', {'op': 'events', 'id': 'wh_1', 'events': ['block_found', 'miner_hot']}) and 'miner too hot' in page.locator('.ls-pop').inner_text().lower().split('configured')[-1], page.posts[-1])
+        # the weekly report: only there for who gets it, and there to be seen before Sunday
+        check('no report for one that does not get it', page.locator('[data-hook-week]').count() == 0)
+        page.locator('.ls-pop button', has_text=re.compile('^Edit$', re.I)).tap()
+        one.locator('label', has_text='Weekly report, Sundays at 6 pm').tap()
+        one.locator('button', has_text=re.compile('^Save$', re.I)).tap()
+        page.locator('[data-hook-week]').tap()
+        page.wait_for_timeout(400)
+        check('Send the week so far', page.posts[-1] == ('/api/webhooks', {'op': 'week', 'id': 'wh_1'}) and '✓ Sent' in page.locator('.ls-pop').inner_text(), page.posts[-1])
         check('no errors on the page', not page.errs, page.errs[:2])
         ctx.close()
         browser.close()

@@ -44,6 +44,7 @@ const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
 const { createTrophies, facts: trophyFacts } = require('./trophies');      // 3.9.51
 const weekLuck = require('./week-luck');
+const weekReport = require('./week-report');
 const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { mergeMinerModels }              = require('./miner-models');
 const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice } = require('./card-records');
@@ -1293,6 +1294,7 @@ app.post('/api/config', async (req, res) => {
     const lang = langOf(req.body && req.body.lang);
     // 3.9.47: the currency a dashboard shows amounts in; the pool reads its price from now on
     const currency = currencyOf(req.body && req.body.currency);
+    const at = req.body && req.body.home, home = at && weekReport.zoneOf(at.zone) ? { zone: weekReport.zoneOf(at.zone), currency: currencyOf(at.currency) || 'USD' } : null;
     let addressChanged = false;
     let pricesNow = false;   // 3.9.47: read again at once, not at the next five minutes
     if (payoutAddress != null) {
@@ -1367,6 +1369,8 @@ app.post('/api/config', async (req, res) => {
       state.kwhPrice = kwhPrice;
     }
     if (lang) { cfg.lang = lang; state.lang = lang; }
+    // 3.9.51: where its owner lives, for the weekly report: the time zone and the money of a dashboard
+    if (home) { cfg.home = home; state.home = home; }
     if (currency && !state.currencies.includes(currency)) {
       cfg.currencies = addCurrency(cfg.currencies, currency);
       state.currencies = [...MAIN_CURRENCIES, ...cfg.currencies];
@@ -1746,6 +1750,18 @@ app.post('/api/webhooks', async (req, res) => {
       if (!r.ok) console.warn(`[webhook ${h.name}] test failed: ${r.error}`);
       return res.json({ ok: r.ok, status: r.status, error: r.ok ? undefined : r.error });
     }
+    // 3.9.51: the weekly report of the week so far, to one webhook
+    if (op === 'week') {
+      const h = (state.webhooks || []).find((x) => x.id === body.id);
+      if (!h) return res.status(404).json({ ok: false, error: 'Webhook not found' });
+      if (hooksBlocked()) return res.json({ ok: false, error: 'Webhooks are switched off in Settings → Privacy.' });
+      if (Date.now() - (hookTestAt.get(h.id) || 0) < 3000) return res.status(429).json({ ok: false, error: 'Wait a moment before testing again.' });
+      hookTestAt.set(h.id, Date.now());
+      const report = reportOfTheWeek(state); if (!report) return res.json({ ok: false, error: 'Nothing was mined this week yet.' });
+      const r = await webhooks.deliver(h, 'weekly', { pool: cfg.poolName || 'SoloStrike', report }, { version: state.version, lang: cfg.lang || 'en', timeoutMs: 15000 });
+      if (!r.ok) console.warn(`[webhook ${h.name}] weekly failed: ${r.error}`);
+      return res.json({ ok: r.ok, status: r.status, error: r.ok ? undefined : r.error });
+    }
     return res.status(400).json({ error: 'Unknown op' });
   } catch (e) {
     console.error("[api error]", req.method, req.path, e && (e.stack || e.message));
@@ -2074,9 +2090,9 @@ function countTheWeek(st) {
 }
 // 3.9.51: what was reached (trophies.js). Not before the engine's files, and in LoneStrike Cash its own engine, have
 // been read: what was there all along would look new
-const TROPHIES_WAIT_MS = Number(process.env.TROPHIES_WAIT_MS) || 45e3;      // (a test's is shorter)
+const SETTLE_MS = Number(process.env.SETTLE_MS) || 45e3;      // after a start, before anything is said (a test's is shorter)
 function lookAtTrophies(st) {
-  const t = Date.now(); if (!trophies || t - trophiesAt < Math.min(20e3, TROPHIES_WAIT_MS) || t - state.startedAt < TROPHIES_WAIT_MS || (cashBridge && !cashBridge.health().ok)) return; trophiesAt = t;
+  const t = Date.now(); if (!trophies || t - trophiesAt < Math.min(20e3, SETTLE_MS) || t - state.startedAt < SETTLE_MS || (cashBridge && !cashBridge.health().ok)) return; trophiesAt = t;
   trophies.check(trophyFacts(st, { sv2: cashBridge ? cashBridge.sv2Hashrate().hr1m : 0, crowns: champions.won() }));
   st.trophies = trophies.view();
   if (trophies.changed !== trophiesSaved) { trophiesSaved = trophies.changed; savePersist({ trophies: trophies.save() }); }
@@ -2085,6 +2101,22 @@ function toldOfTrophies(list) {
   console.log('[trophies] new:', list.map((x) => x.id).join(', '));
   const tell = list.filter((x) => x.id !== 'block'), who = tell.length === 1 && tell[0].who;      // a block has its own message
   if (tell.length) fireHooks('trophy', { trophies: tell, workers: who ? [{ name: webhooks.shortWorker(who), worker: String(who).slice(0, 200) }] : [] }).catch(() => {});
+}
+
+// 3.9.51: the week in one message (week-report.js), on Sundays at 6 pm where its owner lives
+let reports = null, reportsAt = 0;
+function reportOfTheWeek(st, until = Date.now()) {
+  const zone = (state.home && state.home.zone) || 'UTC', w = myWeek.get(), from = weekReport.monday(until - 1, zone), turned = weekLuck.weekStart(w.cur.w);
+  const x = w.before && turned - from > until - Math.max(from, turned) ? w.before : w.cur;      // the race's week that most of this one lies in
+  return weekReport.makeReport(st, { until, zone, luck: x, place: onPulse() ? champions.place(x.w) : null, powerOf: (m) => { const l = getLiveForWorker(m.name); return (l && l.powerW) || 0; },
+    trophies: (st.trophies && st.trophies.got) || {}, care: minerCare ? minerCare.history() : [], price: cfg.kwhPrice, currency: state.home && state.home.currency });
+}
+function reportIfDue(st) {
+  const t = Date.now(); if (!reports || t - reportsAt < Math.min(30e3, SETTLE_MS) || t - state.startedAt < SETTLE_MS) return; reportsAt = t;
+  const due = reports.due(t, (state.home && state.home.zone) || 'UTC'); if (!due) return;
+  savePersist({ weekReport: due.day });
+  if (hooksBlocked() || !(state.webhooks || []).some((h) => webhooks.wants(h, 'weekly'))) return;
+  const report = reportOfTheWeek(st, due.until); if (report) fireHooks('weekly', { report }).catch(() => {});
 }
 
 // The hashrate rentals mining now (state.rentals), for the dashboard's rental
@@ -2213,6 +2245,7 @@ async function main() {
   if (persist.trophies) state.trophies = trophies.view();
   myWeek = weekLuck.createWeek({ saved: persist.weekLuck });
   champions = weekLuck.createChampions({ saved: persist.champions });
+  reports = weekReport.createSchedule({ last: typeof persist.weekReport === 'string' ? persist.weekReport : null });
   outageLog = createOutageLog(persist.outages);
   state.outages = outageLog.list;
   state.soloSeen = Array.isArray(persist.soloSeen) ? persist.soloSeen.filter((b) => b && b.h > 0 && b.t > 0).slice(0, 12) : [];
@@ -2265,6 +2298,7 @@ async function main() {
   state.minerModels = cfg.minerModels || {};
   state.kwhPrice = cfg.kwhPrice || null;
   state.lang = langOf(cfg.lang);
+  state.home = cfg.home && weekReport.zoneOf(cfg.home.zone) ? cfg.home : null;
   cfg.currencies = cleanCurrencies(cfg.currencies);
   state.currencies = [...MAIN_CURRENCIES, ...cfg.currencies];
   state.payoutAddress = cfg.payoutAddress || null;
@@ -2399,6 +2433,7 @@ async function main() {
     } catch (e) { console.warn('[care]', e.message); }
     try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
     try { countTheWeek(st); lookAtTrophies(st); } catch (e) { console.warn('[trophies]', e.message); }
+    try { reportIfDue(st); } catch (e) { console.warn('[week]', e.message); }
     // 3.9.37: when each miner was off, and the solo blocks that came by (card-records.js)
     try {
       if (outageLog.poll(st.workers)) st._outagesAt = Date.now();
@@ -2414,7 +2449,7 @@ async function main() {
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast,
     onShare: (worker, line) => {
       rentals.share(worker, line);
-      if (line.result === true) { const sec = parseInt(line.createdate, 10); myWeek.share(Number(line.diff) || 0, Number(line.sdiff) || 0, sec > 1e9 ? Math.min(sec * 1000, Date.now()) : Date.now()); }
+      if (line.result === true) { const sec = parseInt(line.createdate, 10); myWeek.share(Number(line.diff) || 0, Number(line.sdiff) || 0, sec > 1e9 ? Math.min(sec * 1000, Date.now()) : Date.now(), worker); }
     } });
   // 3.9.24: made here, with savePersist, once the share watcher has loaded the
   // workers' counts it may start from (it reads shares only from its first
@@ -2446,6 +2481,7 @@ async function main() {
         careLog: minerCare ? minerCare.history() : [],
         ...(trophies ? { trophies: trophies.save() } : {}),
         ...(myWeek ? { weekLuck: myWeek.save(), champions: champions.save() } : {}),
+        ...(reports && reports.last ? { weekReport: reports.last } : {}),
         soloSeen: Array.isArray(state.soloSeen) ? state.soloSeen : [],
         // 3.9.24: the Pulse Best Diff record (best-diff.js only ever called
         // savePersist() with nothing to save) and how far the block watcher

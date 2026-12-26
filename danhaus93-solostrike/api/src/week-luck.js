@@ -23,20 +23,21 @@ const luckOf = (x) => (x && x.k > 0 ? x.b / x.k : 0);
 const enough = (x, at) => !!x && x.k > 0 && x.b > 0 && x.h * 2 >= Math.min(168, Math.max(1, Math.floor((at - weekStart(x.w)) / HOUR)));
 const round = (v) => (v >= 1e6 ? Math.round(v) : +v.toFixed(3));
 
-// This pool's own week. share(): every accepted one (its difficulty, how hard it was, when)
+// This pool's own week: { w, b: best share, k: work, h: hours, last: the last of them, at, who: the best one's }.
+// share(): every accepted one (its difficulty, how hard it was, when, whose)
 function createWeek({ saved = null, now = Date.now } = {}) {
   const fresh = (w) => ({ w, b: 0, k: 0, h: 0, last: -1 });
-  const read = (s, w) => (s && s.w === w ? { w, b: num(s.b), k: num(s.k), h: Math.min(168, Math.round(num(s.h))), last: Number.isFinite(s.last) ? s.last : -1 } : null);
+  const read = (s, w) => (s && s.w === w ? { w, b: num(s.b), k: num(s.k), h: Math.min(168, Math.round(num(s.h))), last: Number.isFinite(s.last) ? s.last : -1, ...(num(s.at) ? { at: num(s.at) } : null), ...(typeof s.who === 'string' && s.who ? { who: s.who.slice(0, 200) } : null) } : null);
   const w0 = weekOf(now());
   let cur = read(saved && saved.cur, w0) || fresh(w0), before = read(saved && saved.before, w0 - 1) || (saved && read(saved.cur, w0 - 1)) || null, sv2 = null;
   const turn = () => { const w = weekOf(now()); if (w > cur.w) { before = w === cur.w + 1 ? cur : null; cur = fresh(w); } };
   const mined = (x, at) => { const h = Math.floor((at - weekStart(x.w)) / HOUR); if (h > x.last && h >= 0 && h < 168) { x.h++; x.last = h; } };
   // LoneStrike Cash: its SV2 pool's part of a week, which its engine counts { w, b, k }
-  const whole = (x) => { if (!x) return null; const y = sv2 && [sv2.cur, sv2.before].find((z) => z && z.w === x.w); return y ? { ...x, b: Math.max(x.b, num(y.b)), k: x.k + num(y.k) } : x; };
+  const whole = (x) => { if (!x) return null; const y = sv2 && [sv2.cur, sv2.before].find((z) => z && z.w === x.w); if (!y) return x; const more = num(y.b) > x.b; return { ...x, k: x.k + num(y.k), ...(more ? { b: num(y.b), at: num(y.at) || undefined, who: typeof y.who === 'string' ? y.who : undefined } : null) }; };
   return {
-    share(diff, best, at = now()) {
+    share(diff, best, at = now(), who = null) {
       turn(); const x = weekOf(at) === cur.w ? cur : before && weekOf(at) === before.w ? before : null; if (!x || !(diff > 0)) return;
-      x.k += diff; if (best > x.b && best <= MAX_BEST) x.b = best; mined(x, at);
+      x.k += diff; if (best > x.b && best <= MAX_BEST) { x.b = best; x.at = at; if (who) x.who = who; else delete x.who; } mined(x, at);
     },
     // once a minute while miners are on: a miner so small that no share comes in an hour mined it all the same
     on() { turn(); mined(cur, now()); },
@@ -78,6 +79,11 @@ function createChampions({ saved = null, now = Date.now } = {}) {
       if (all.length < RACERS || t - end < SETTLE_MS) return null;
       if (all[0].id === 'you' && !won.some((x) => x.w === w)) { won = [...won, { w, at: end, luck: +luckOf(all[0]).toFixed(2) }]; changed++; }
       return { w, racers: all.length, top: all.slice(0, 3).map((x) => ({ id: x.id, alias: x.alias || null, rf: x.rf || null, luck: +luckOf(x).toFixed(2), best: x.b })) };
+    },
+    // where this pool stood in a week, or stands: { no, of }, or null if it is not in that race
+    place(w) {
+      const t = now(), at = Math.min(t, weekStart(w + 1)), all = [...list.values()].filter((x) => x.w === w && enough(x, at)).sort((a, b) => luckOf(b) - luckOf(a)), i = all.findIndex((x) => x.id === 'you');
+      return i >= 0 && all.length >= RACERS ? { no: i + 1, of: all.length } : null;
     },
     won: () => won,
     save: () => ({ won, list: [...list.values()].sort((a, b) => luckOf(b) - luckOf(a)).slice(0, 40) }),

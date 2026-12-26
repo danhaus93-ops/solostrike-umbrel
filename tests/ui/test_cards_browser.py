@@ -389,7 +389,7 @@ def main():
         print('[10] On a computer')
         pg = visit('btc', state('btc'), (1440, 900), store={'ss_desktop_card_mode_v1': 'true'})
         cells = pg.eval_on_selector_all('.ss-desktop-card-grid > .ss-card', "(l) => l.filter((e) => e.querySelector('.lc')).map((e) => [e.querySelector('.lc').dataset.lc, Math.round(e.getBoundingClientRect().height - e.querySelector('.lc').getBoundingClientRect().height), Math.round(e.querySelector('.lc').getBoundingClientRect().height)])")
-        check('each card fills its row', len(cells) == 11 and all(abs(d) <= 2 and h >= 540 for _, d, h in cells), cells)
+        check('each card fills its row', len(cells) == 13 and all(abs(d) <= 2 and h >= 540 for _, d, h in cells), cells)
         bad = pg.evaluate(LOOK)
         check('nothing runs over', not bad and not pg.errs, (bad + pg.errs)[:5])
         pg.context.close()

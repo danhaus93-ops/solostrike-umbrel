@@ -22,7 +22,7 @@ test('a week: its work, its best share, and the hours that were mined', () => {
   const now = clock(MONDAY + 10 * 60e3), w = L.createWeek({ now });
   assert.equal(w.forBroadcast(), null, 'nothing to say yet');
   w.share(100, 250); w.share(100, 90); now.t += HOUR; w.share(100, 700); now.t += 5 * HOUR; w.share(100, 120);
-  assert.deepEqual(w.get().cur, { w: W, b: 700, k: 400, h: 3, last: 6 });
+  const { w: week, b, k, h } = w.get().cur; assert.deepEqual({ week, b, k, h }, { week: W, b: 700, k: 400, h: 3 });
   assert.equal(L.luckOf(w.get().cur), 1.75);
   // an hour with miners on and no share counts as mined, once
   now.t += HOUR; w.on(); w.on(); assert.equal(w.get().cur.h, 4);
@@ -47,6 +47,12 @@ test('kept over a restart, on the same day and across a Monday', () => {
   now.t = MONDAY + 8 * DAY; const c = L.createWeek({ saved, now }); assert.equal(c.get().cur.k, 0); assert.deepEqual([c.get().before.k, c.get().before.b], [100, 80]);
   now.t = MONDAY + 30 * DAY; assert.equal(L.createWeek({ saved, now }).get().before, null);
   for (const bad of [null, 7, 'x', { cur: 5 }, { cur: { w: W, b: 'x', k: null } }]) assert.equal(L.createWeek({ saved: bad, now: clock(MONDAY + DAY) }).get().cur.k, 0);
+});
+
+test('the best one is kept with its miner and its time, for the weekly report', () => {
+  const now = clock(MONDAY + DAY), w = L.createWeek({ now }); w.share(10, 50, now.t - 5000, 'x.axe'); w.share(10, 40, now.t, 'x.s19'); assert.deepEqual([w.get().cur.at, w.get().cur.who], [now.t - 5000, 'x.axe']);
+  const again = L.createWeek({ saved: JSON.parse(JSON.stringify(w.save())), now }); assert.equal(again.get().cur.who, 'x.axe'); again.share(10, 90, now.t); assert.equal(again.get().cur.who, undefined, 'one nobody can name');
+  again.engine({ cur: { w: W, b: 300, k: 5, at: now.t - 9, who: 'x.sv2' } }); assert.deepEqual([again.get().cur.b, again.get().cur.at, again.get().cur.who], [300, now.t - 9, 'x.sv2']);
 });
 
 test('LoneStrike Cash: the shares of its SV2 pool, which its engine counts, belong to the week', () => {
@@ -87,6 +93,11 @@ test("last week's winner: three have to race, and the last word of the old week 
   // one who mined a lucky hour only is not among them
   c.hear('dd', {}, sent(W - 1, 5000, 2)); assert.equal(c.last().top[0].id, 'bb'); assert.equal(c.last().racers, 3);
   assert.deepEqual(c.won(), []);
+});
+
+test('where you stand in a week', () => {
+  const now = clock(MONDAY + 2 * HOUR), c = L.createChampions({ now }); for (const [id, l] of [['aa', 1], ['bb', 9], ['you', 6.5]]) c.hear(id, {}, sent(W - 1, l));
+  assert.deepEqual(c.place(W - 1), { no: 2, of: 3 }); assert.equal(c.place(W), null, 'nobody has mined this one yet'); assert.equal(L.createChampions({ now }).place(W - 1), null);
 });
 
 test('a win of your own is kept, and counted once', () => {

@@ -100,6 +100,7 @@ import { pulseStatus, torLine } from './pulseStatus.js';
 import { platformName, platformSplit } from './platformBadge.js';
 import { themeBadge, themeSplit, tellTheme } from './themeBadge.js';
 import { tellLang } from './poolLang.js';
+import { homeHere, homeKey, tellHome } from './poolHome.js';
 import { CURRENCIES, currencyName, fmtFiat, homeCurrency, moneySign, priceIn, startCurrency, tellCurrency } from './money.js';
 export { lsCopyText, lsCopyOrShow };
 // v1.11.47: read current theme from document attribute. Used by WebGL
@@ -621,6 +622,7 @@ const LS_PERFORMANCE_MODE = 'ss_performance_mode_v1'; // v1.11.41: Performance M
 const LS_DESKTOP_CARD_MODE = 'ss_desktop_card_mode_v1'; // v1.12.x: render old cards on desktop
 const LS_LANG = 'ss_lang_v1'; // v1.12.x: UI language
 const LS_LANG_TOLD = 'ss_lang_told_v1'; // 3.9.46: the one this browser told the pool last (poolLang.js)
+const LS_HOME_TOLD = 'ls_home_told_v1'; // 3.9.51: its time zone and money, likewise (poolHome.js)
 const LS_VISIBLE_CARDS   = 'ss_visible_cards_v1';
 const LS_DEBUG_SETTINGS  = 'ss_debug_settings_v1';
 
@@ -14935,7 +14937,7 @@ function AliasesTab({tt=(x)=>x, workers, aliases, onAliasesChange}) {
 // ── Webhooks tab ──────────────────────────────────────────────────────────────
 // what a webhook can be told of, in the order it is offered
 const HOOK_EVENTS = [['block_found', 'Block found (strike)'], ['block_rejected', 'Block lost (rejected or not submitted)'], ['worker_offline', 'Worker offline'], ['worker_online', 'Worker online'], ['best_share', 'New best share'],
-  ['miner_restart', 'Miner restarted'], ['miner_hot', 'Miner too hot'], ['miner_half', 'Hashrate dropped by half'], ['miner_fan', 'Fan stopped'], ['trophy', 'New trophy']];      // the last five: 3.9.51
+  ['miner_restart', 'Miner restarted'], ['miner_hot', 'Miner too hot'], ['miner_half', 'Hashrate dropped by half'], ['miner_fan', 'Fan stopped'], ['trophy', 'New trophy'], ['weekly', 'Weekly report, Sundays at 6 pm']];      // the last six: 3.9.51
 function HookEvents({ on, set, tt }) {
   return HOOK_EVENTS.map(([k, v]) => (
     <label key={k} style={{display:'flex',alignItems:'center',gap:8,padding:'4px 0',cursor:'pointer'}}>
@@ -14948,7 +14950,7 @@ function WebhooksTab({tt=(x)=>x}) {
   const [hooks, setHooks] = useState([]);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
-  const [events, setEvents] = useState({block_found:true, block_rejected:true, worker_offline:true, worker_online:false, best_share:false, miner_restart:true, miner_hot:true, miner_half:true, miner_fan:true, trophy:true});
+  const [events, setEvents] = useState({block_found:true, block_rejected:true, worker_offline:true, worker_online:false, best_share:false, miner_restart:true, miner_hot:true, miner_half:true, miner_fan:true, trophy:true, weekly:true});
   const [open, setOpen] = useState(null);      // 3.9.51: the one whose events are being changed: { id, on }
   // v3.7.10: Test button results, per webhook id: { busy } or { ok, text }.
   const [tests, setTests] = useState({});
@@ -14997,6 +14999,14 @@ function WebhooksTab({tt=(x)=>x}) {
       setTests(t => ({...t, [id]: j.ok
         ? {ok:true, text:`✓ ${tt('Test sent')} (HTTP ${j.status})`}
         : {ok:false, text:`⚠ ${said(j.error) || tt('Test failed')}`}}));
+    } catch (e) { setTests(t => ({...t, [id]: {ok:false, text:`⚠ ${e.message}`}})); }
+  };
+  // 3.9.51: the weekly report of the week so far, to see what it looks like
+  const sendWeek = async (id) => {
+    setTests(t => ({...t, [id]: {busy:true}}));
+    try {
+      const j = await (await fetch('/api/webhooks', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({op:'week', id}) })).json().catch(() => ({}));
+      setTests(t => ({...t, [id]: j.ok ? {ok:true, text:`✓ ${tt('Sent')}`} : {ok:false, text:`⚠ ${said(j.error) || tt('Test failed')}`}}));
     } catch (e) { setTests(t => ({...t, [id]: {ok:false, text:`⚠ ${e.message}`}})); }
   };
   // 3.9.51: what it is told of can be changed; until then it had to be removed and added again
@@ -15078,6 +15088,9 @@ function WebhooksTab({tt=(x)=>x}) {
                   <div style={{fontFamily:'var(--fm)',fontSize:'0.78rem',color:'var(--text-1)',fontWeight:600}}>{h.name}</div>
                   <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',marginTop:2,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{h.urlPreview || h.url}</div>
                   <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:3,letterSpacing:'0.05em',textTransform:'uppercase'}}>{HOOK_EVENTS.filter(([k]) => (h.events||[]).includes(k)).map(([, v]) => tt(v)).join(' · ')}</div>
+                  {(h.events||[]).includes('weekly') && !(open && open.id === h.id) && (
+                    <button data-hook-week="" onClick={() => sendWeek(h.id)} disabled={!!(tests[h.id]&&tests[h.id].busy)} style={{display:'block',marginTop:6,background:'transparent',border:'none',color:'var(--amber)',fontFamily:'var(--fm)',fontSize:'0.66rem',padding:'2px 0',cursor:'pointer',textAlign:'start',textDecoration:'underline',textUnderlineOffset:3}}>{tt('Send the week so far')}</button>
+                  )}
                   {open && open.id === h.id && (
                     <div data-hook-open="" style={{marginTop:8, paddingTop:6, borderTop:'1px solid var(--border)'}}>
                       <HookEvents on={open.on} set={(on) => setOpen({ id: h.id, on })} tt={tt}/>
@@ -16776,6 +16789,16 @@ export default function App() {
     currencyTold.current = currency;
     saveConfig({ currency }).catch(() => {});
   }, [poolState?._loaded, authBlocked, poolMoney, currency, saveConfig]);
+
+  // 3.9.51: where this is, for the weekly report (poolHome.js)
+  const homeTold = useRef(''), poolIsAt = poolState?.home;
+  useEffect(() => {
+    if (!poolState?._loaded || authBlocked) return;
+    const here = homeHere(currency), key = homeKey(here); let told = null; try { told = localStorage.getItem(LS_HOME_TOLD); } catch {}
+    if (homeTold.current === key || !tellHome({ here, told, poolHas: poolIsAt })) return;
+    homeTold.current = key;
+    saveConfig({ home: here }).then(() => { try { localStorage.setItem(LS_HOME_TOLD, key); } catch {} }).catch(() => {});
+  }, [poolState?._loaded, authBlocked, poolIsAt, currency, saveConfig]);
 
   // 3.9.7: Holidays changes its look on the 1st of the month. A dashboard left
   // open across the change reloads into the new look, the same way picking a

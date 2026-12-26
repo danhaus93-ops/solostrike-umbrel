@@ -191,7 +191,9 @@ const CSS = `
 .ssdesk .viewport.p3{grid-template-rows:auto minmax(min-content,1fr) minmax(170px,1fr) max-content}
 .ssdesk .viewport.p4{grid-template-rows:auto minmax(min-content,1fr) minmax(min-content,1fr) max-content}
 .ssdesk .viewport.p5w{grid-template-rows:auto minmax(330px,1fr)}
-.ssdesk .viewport.p5w .band{align-items:stretch}.ssdesk .viewport.p5w .lc{height:100%;min-height:0}
+.ssdesk .viewport.p5w .band{align-items:stretch;min-height:0;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr)}
+@media (max-width:1000px){.ssdesk .viewport.p5w .band{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.ssdesk .viewport.p5w .lc{height:100%;min-height:0}
 .ssdesk .viewport::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.24;background-image:linear-gradient(rgba(var(--amber-rgb),0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--amber-rgb),0.05) 1px,transparent 1px);background-size:44px 44px}
 .ssdesk .viewport>*{position:relative;z-index:1}
 
@@ -972,7 +974,7 @@ export default function DesktopPages({
           {/* ============ PAGE 6 — THE TROPHY ROOM (3.9.51) ============ */}
           <div className="viewport p5w">
             <AppHead page={5} zmqOk={zmqOk} ticker={page===5?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
-            <div className="band" style={{gridTemplateColumns:'minmax(0,1.62fr) minmax(0,1fr)',minHeight:0}}>
+            <div className="band">
               {cardComponents['trophies']||null}
               {cardComponents['luckrace']||null}
             </div>

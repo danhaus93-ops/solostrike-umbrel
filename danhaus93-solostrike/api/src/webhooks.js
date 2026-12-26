@@ -25,9 +25,10 @@
 const { COIN, isCash } = require('./coin');
 const { say, inARow, numIn } = require('./say');
 const { issueText } = require('./block-watcher');
+const { weekChart } = require('./week-chart');
 
 const APP = COIN.app;
-const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share', 'miner_restart', 'miner_hot', 'miner_half', 'miner_fan', 'trophy'];
+const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share', 'miner_restart', 'miner_hot', 'miner_half', 'miner_fan', 'trophy', 'weekly'];
 
 // v3.9.0: a lost block (block_rejected) also goes to every hook set up for
 // found blocks, so hooks made before 3.9.0 get it without being edited.
@@ -82,6 +83,39 @@ const TROPHY = {
   pick: (t) => t('First share'), bronze: (t) => t('{d} share', { d: '1 G' }), silver: (t) => t('{d} share', { d: '10 G' }), gold: (t) => t('{d} share', { d: '100 G' }),
   grand: (t) => t('{d} share', { d: isCash ? '500 G' : '1 T' }), bolt: (t) => t('{h} of work', { h: '1 ZH' }), medal: (t) => t('100 days'), lantern: (t) => t('A full year'),
   shield: (t) => t('Crew of five'), crown: (t) => t('Luckiest Striker'), target: (t) => t('First rental'), block: (t) => t('Your block'),
+};
+
+// ── the weekly report (3.9.51; its numbers are week-report.js's) ─────────────
+const UNITS = [[1e21, 'ZH'], [1e18, 'EH'], [1e15, 'PH'], [1e12, 'TH'], [1e9, 'GH']];
+const unitOf = (v) => UNITS.find(([u]) => v >= u) || UNITS.at(-1);
+const three = (v) => { const r = +v.toPrecision(3); return r >= 100 ? String(Math.round(r)) : r >= 10 ? r.toFixed(1) : r.toFixed(2); };
+const share = (d) => fmtDiff(d).replace(/([A-Z])$/, ' $1');
+const rate = (h) => { const [u, n] = UNITS.find(([v]) => h >= v) || UNITS.at(-1); return `${three(h / u)} ${n}/s`; };
+const at = (lang) => (lang === 'en' ? 'en-US' : `${lang}-u-nu-latn`);
+const dayOf = (iso) => new Date(`${iso}T12:00:00Z`);
+
+// → [[what, how much], …]; esc: for the names of miners in it
+function weekLines(r, lang, esc) {
+  const t = (text, vars) => say(lang, text, vars), num = numIn(lang), u = unitOf(r.work), dot = ' · ', name = (n) => esc(shortWorker(n));
+  const weekday = (ms) => new Intl.DateTimeFormat(at(lang), { weekday: 'long', timeZone: r.zone }).format(new Date(ms)), pct = numIn(lang, { maximumFractionDigits: 1 }), out = [];
+  if (r.blocks.length) out.push([t('Blocks found'), r.blocks.map((b) => (b.height ? `#${num(b.height)}` : '1')).join(', ')]);
+  out.push([t('Work done'), t('{h}, {r} on average', { h: `${three(r.work / u[0])} ${u[1]}`, r: rate(r.average) })]);
+  if (r.best) out.push([t('Best share'), [share(r.best.d), r.best.at && weekday(r.best.at), r.best.who && name(r.best.who)].filter(Boolean).join(dot)]);
+  if (r.best && r.difficulty && r.best.d < r.difficulty) { const x = r.difficulty / r.best.d; out.push([t('Closest to a block'), t('1 in {n}', { n: x < 10 ? x.toFixed(1) : num(+x.toPrecision(3)) })]); }
+  if (r.luck) out.push([t('Luck'), [`${r.luck.x >= 10 ? num(Math.round(r.luck.x)) : r.luck.x.toFixed(1)}×`, r.luck.no && t('place {n} of {m} on Pulse', { n: r.luck.no, m: r.luck.of })].filter(Boolean).join(dot)]);
+  if (r.uptime.length) {
+    const low = r.uptime.filter((w) => w.pct < 99.5).slice(0, 5), rest = r.uptime.slice(low.length), mean = rest.length ? rest.reduce((n, w) => n + w.pct, 0) / rest.length : 0, p = pct(Math.round(mean * 10) / 10);
+    out.push([t('Uptime'), [...low.map((w) => `${name(w.name)} ${pct(w.pct)}%`), rest.length && (low.length ? t('the others {p}%', { p }) : t('all of them {p}%', { p }))].filter(Boolean).join(dot)]);
+  }
+  if (r.power) out.push([t('Electricity'), [t('about {n} kWh', { n: num(Math.round(r.power.kwh) || r.power.kwh) }), r.power.cost && new Intl.NumberFormat(at(lang), { style: 'currency', currency: r.power.currency }).format(r.power.cost)].filter(Boolean).join(dot)]);
+  if (r.fixed.length) out.push([t('Fixed by itself'), r.fixed.slice(0, 5).map((x) => `${name(x.name)} ×${x.n}`).join(dot)]);
+  if (r.trophies.length) out.push([t('New trophies'), r.trophies.filter((id) => TROPHY[id]).map((id) => TROPHY[id](t)).join(dot)]);
+  return out;
+}
+const weekSpan = (r, lang) => new Intl.DateTimeFormat(at(lang), { month: 'long', day: 'numeric', timeZone: 'UTC' }).formatRange(dayOf(r.from), dayOf(r.to));
+const weekPicture = (r) => {
+  const u = unitOf(Math.max(...r.days.map((d) => d.work))), top = r.best && r.days.find((d) => d.best);
+  return weekChart({ days: r.days.map((d) => ({ day: d.day, value: d.work / u[0], best: d === top ? share(d.best) : null })), unit: u[1], accent: isCash ? [52, 211, 153] : [245, 166, 35] });
 };
 
 function listNames(workers, lang) {
@@ -173,6 +207,11 @@ function describe(event, payload, lang = 'en') {
       return { title: t('New trophy'), tags: ['medal'], priority: 3, names: ws,
                text: inARow(many ? t('🏅 New trophies: {list}.', { list }) : t('🏅 New trophy: {list}.', { list }), ws.length === 1 && t('Thanks to {who}.', { who: '{{0}}' })) };
     }
+    case 'weekly': {
+      const r = p.report || { blocks: [] }, span = p.report ? weekSpan(r, lang) : '';
+      return { title: t('Your week'), tags: ['calendar'], priority: r.blocks.length ? 4 : 3, names: [], report: p.report,
+               text: inARow(t('🗓️ Here is your week: {span}.', { span }), r.blocks.length > 0 && t('🎉 You found a block this week!')) };
+    }
     case 'test':
       return { title: t('Test'), tags: ['white_check_mark'], priority: 3,
                text: t('✅ Test from {app}: this webhook works.', { app: APP }) };
@@ -222,6 +261,15 @@ function buildRequest(urlStr, event, payload, { version = '', lang = 'en' } = {}
   const kind = kindOf(urlStr);
   const d = describe(event, payload, lang);
   const ua = `${APP}/${version || 'dev'} (+https://github.com/danhaus93-ops/solostrike-umbrel)`;
+  // 3.9.51: the weekly report: on Discord a table with a chart, elsewhere a line for each
+  if (d.report && kind === 'discord') {
+    const form = new FormData(), field = ([name, value]) => ({ name: name.slice(0, 250), value: String(value).slice(0, 1000), inline: true });
+    form.append('payload_json', JSON.stringify({ username: APP, content: d.text, allowed_mentions: { parse: [] },
+      embeds: [{ color: isCash ? 0x34D399 : 0xF5A623, fields: weekLines(d.report, lang, escDiscord).map(field), image: { url: 'attachment://week.png' } }] }));
+    form.append('files[0]', new Blob([weekPicture(d.report)], { type: 'image/png' }), 'week.png');
+    return { kind, headers: { 'User-Agent': ua }, body: form };
+  }
+  if (d.report) d.text += '\n' + weekLines(d.report, lang, kind === 'slack' ? escSlack : plain).map(([a, b]) => (kind === 'slack' ? `*${a}*  ${b}` : `${a}: ${b}`)).join('\n');
   if (kind === 'discord') {
     return { kind, headers: { 'Content-Type': 'application/json', 'User-Agent': ua },
              body: JSON.stringify({ username: APP, content: render(d, escDiscord, lang).slice(0, 2000),

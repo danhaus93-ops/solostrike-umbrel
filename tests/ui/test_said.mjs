@@ -139,3 +139,13 @@ test('a dashboard tells the pool its language: when it is picked, or while the p
   assert.equal(t({ lang: 'en', picked: true, told: 'de', poolHas: 'de' }), true, 'back to English');
   assert.equal(t({ picked: true, poolHas: undefined }), false, 'an API before 3.9.46 has no such setting');
 });
+
+// 3.9.51: the weekly report comes at 6 pm where the pool's owner lives, and says what the power cost in
+// the owner's money: a dashboard tells the pool both
+test('which dashboard tells the pool where it is', async () => {
+  const { tellHome, homeHere, homeKey } = await load('poolHome.js'), here = { zone: 'America/Chicago', currency: 'USD' }, t = (o) => tellHome({ here, told: null, poolHas: null, ...o });
+  assert.equal(t({}), true, 'the first one'); assert.equal(t({ poolHas: undefined }), false, 'an API before 3.9.51 does not know it');
+  assert.equal(t({ poolHas: { zone: 'Europe/Berlin', currency: 'EUR' } }), false, 'a second one, somewhere else, leaves it as it is');
+  assert.equal(t({ poolHas: here, told: homeKey(here) }), false); assert.equal(t({ poolHas: here, told: 'America/New_York USD' }), true, 'the one that told it has moved'); assert.equal(t({ poolHas: here, told: 'America/Chicago EUR' }), true);
+  assert.equal(t({ here: null }), false); const now = homeHere('EUR'); assert.ok(now.zone && now.currency === 'EUR');
+});

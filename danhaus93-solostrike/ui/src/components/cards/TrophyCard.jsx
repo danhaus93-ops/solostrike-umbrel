@@ -16,6 +16,8 @@ import '../../styles/trophies.css';
 const [W, H] = CELL, LOW = { shield: 30, crown: 30, target: 30, block: 30 }, WIDE = { pick: 68, shield: 68, crown: 76, target: 70, block: 70 };
 // how wide a word is on the plate, in ems of the size it is set in
 const ems = (s) => [...String(s).replace(/[\u2066\u2069]/g, '')].reduce((n, c) => n + (/[\u1100-\uffdc]/.test(c) ? 1.02 : /[\u0400-\u04ff]/.test(c) ? 0.74 : /[\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f]/.test(c) ? 0.56 : c === ' ' ? 0.3 : 0.68), 0);
+// and of a line in the even letters under it
+const even = (s) => [...String(s).replace(/[\u2066\u2069]/g, '')].reduce((n, c) => n + (/[\u1100-\uffdc]/.test(c) ? 1 : 0.607), 0);
 
 // One trophy on its base, all to the same scale. off: not reached yet
 export function Cup({ id, plate = '', off = false, label, ...rest }) {
@@ -94,7 +96,7 @@ export default function TrophyCard({ state, nameOf = (x) => x, tt = (x) => x }) 
                   <button key={t.id} type="button" className={`tr${t.got ? '' : ' no'}`} data-trophy={t.id} data-got={t.got || undefined} style={{ '--i': r * L.cols + i }} onClick={(e) => setOpen({ id: t.id, card: e.currentTarget.closest('.lc') })}>
                     <Cup id={t.id} plate={t.plate} off={!t.got} label={t.name}/>
                     {L.text && <b className={L.two ? 'two' : undefined}>{t.name}{t.n > 1 ? ` ×${t.n}` : ''}</b>}
-                    {L.text && (t.got ? <small>{t.at ? day(t.at) : '✓'}</small> : <small>{t.text}{t.p > 0 && <i className="tr-pg"><i style={{ width: `${(t.p * 100).toFixed(1)}%` }}/></i>}</small>)}
+                    {L.text && (t.got ? <small>{t.at ? day(t.at) : '✓'}</small> : <small style={{ fontSize: `min(.52rem, ${((w / L.cols - 6) / even(t.text)).toFixed(1)}px)` }}>{t.text}{t.p > 0 && <i className="tr-pg"><i style={{ width: `${(t.p * 100).toFixed(1)}%` }}/></i>}</small>)}
                   </button>
                 ))}
               </div>

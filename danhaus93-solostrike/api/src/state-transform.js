@@ -257,6 +257,7 @@ function transformState(state, opts) {
     minerModels:          state.minerModels || {},   // 3.9.34: the model picked for a miner
     lang:                 state.lang || null,        // 3.9.46: what the pool itself writes in; null = never told
     currencies:           state.currencies || [],    // 3.9.47: the ones it reads a price in (prices.js)
+    home:                 state.home || null,        // 3.9.51: { zone, currency }, for the weekly report; null = never told
     localMempoolReachable: state.localMempoolReachable || false,
     topFinders:           computeTopFinders(state),
     blockReward:          computeBlockReward(state),
