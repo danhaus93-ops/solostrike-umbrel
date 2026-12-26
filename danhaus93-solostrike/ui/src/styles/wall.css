@@ -5,7 +5,8 @@
 @media (orientation:portrait) { .wall { --u:min(1.72vw, 1.04vh); } }
 /* the garland and its lights hang above the line at the top */
 .wall.decor { --u:min(1vw, 1.5vh); } .wall.decor .wl-in { padding-top:calc(var(--u) * 2 + min(38px, 8vh)); } @media (orientation:portrait) { .wall.decor { --u:min(1.72vw, 1vh); } }
-.wall .wl-awake { position:absolute; width:1px; height:1px; opacity:.01; pointer-events:none; }
+/* the film that keeps the screen on, all black: as large as the screen, since a browser passes over a tiny one */
+.wall .wl-awake { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; opacity:.01; pointer-events:none; }
 .wall .wl-in { position:absolute; inset:0; padding:max(calc(var(--u) * 2.6), env(safe-area-inset-top)) calc(var(--u) * 4.4) var(--foot); box-sizing:border-box; display:flex; flex-direction:column; transition:transform 1.5s; }
 .wall .wl-cut { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .wl-top { flex:none; display:flex; justify-content:space-between; align-items:center; gap:calc(var(--u) * 2); font-size:calc(var(--u) * 2.5); font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--amber); }

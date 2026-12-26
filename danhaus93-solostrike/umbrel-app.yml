@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.50"
+version: "3.9.51"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,13 +94,37 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
-  v3.9.50 — All of 2026
+  v3.9.51 — Trophies, a race, and a screen for your wall
 
 
-  🎆 The Year in Review tells all of 2026 now, from the day your first miner connected: every hash made, your best share, the average hashrate, and how much of a block's work it was. It used to begin around December 19. Until v3.9.24, every restart emptied the app's daily history, so the card only knew the days since. The pool engine kept its own totals all along, and the card goes by those.
+  🏆 A trophy room. Twelve trophies wait for you, from your first share to your own block. The ones you have already earned are on the shelf, and a new one comes down over the page. Tap one to see when you got it, or how far it is.
 
 
-  📅 Days mined and the longest streak can't be worked out for the time before, so they're left out this year, and the peak says since when it is known. The days have been kept since v3.9.24, so the card for 2027 will have all of them.
+  🍀 The Luckiest Striker. Every Monday a race starts on Pulse. Luck is your best share compared to your work, so a Bitaxe has the same chance as a farm. The winner wears the crown on the Strikers list for a week.
+
+
+  🖼 Wall mode. An old tablet becomes your pool's own screen: your hashrate, your closest strike, the crew, Pulse on the map, the race, your trophies and the network, one big picture after the other, dark at night. Settings → Display starts it.
+
+
+  🔔 Sounds. Hear a new best share, a miner that drops out or comes back, a Striker's block and your own. Each theme has its own set: rock and thunder, or brass and steam. Off until you switch them on in Settings → Display.
+
+
+  🩺 Your miners are looked after. The pool tells you when one runs hot, and if you want, it restarts one that hangs. Settings → My miners has both.
+
+
+  📤 Pictures to share. A best share, a found block, a rental or a trophy turns into a picture you can save and post.
+
+
+  🗓 Your week, every Sunday at 6 pm. A webhook can bring you a report: the work you did, your best share, your luck and who was the closest, with a chart in Discord. If you have a webhook already, tap Edit on it and tick what is new.
+
+
+  ⚡ Lighter. The Hash Ticker looks as it did and asks a phone for about a fifth of the work.
+
+
+  🎆 The Year in Review tells all of 2026, from the day your first miner connected: every hash made, your best share, the average hashrate, and how much of a block's work it was. Until v3.9.24, every restart emptied the app's daily history, so the card only knew the days since. Days mined and the longest streak can't be worked out for the time before, so they're left out this year.
+
+
+  🔧 Fixed on the way: the name you reserved for Pulse now shows to the others, a dashboard that stays open learns of new pools, and what the app says it sends over nostr is exactly what it sends.
 
 
   v3.9.49 — What a block takes
