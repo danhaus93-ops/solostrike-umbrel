@@ -248,6 +248,13 @@ def main():
             return run
 
         since = int(time.time() * 1000) - 22320000
+        if args.webkit:
+            # The first page of all on a fresh machine: Safari's engine loads its graphics and
+            # fonts there, which holds the page up for 5 to 9 s without a graphics card, before
+            # its card is seen or after it (3.9.48's tests: 9.05 s "after its card", twice; 0.15 s
+            # for the same dashboard in the runs before). It says nothing about the card: not measured.
+            ctx, page = open_app(390, 844, state([rental(since)]))
+            ctx.close()
 
         if part('comes and goes'):
             ctx, page = open_app(390, 844, state([]), wait='.ss-carousel > *')
