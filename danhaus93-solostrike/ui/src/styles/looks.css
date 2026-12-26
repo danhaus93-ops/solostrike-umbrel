@@ -219,6 +219,7 @@
 :root[data-theme="cash-note"] .vc-title { font-size:calc(var(--ttl) * .96); letter-spacing:0; padding-top:.14em; } :root[data-theme="cash-note"] .vc-lab { font-size:calc(var(--lab) * .93); letter-spacing:0; } :root[data-theme="cash-note"] .vc-sub { font-size:calc(var(--sub) * .95); letter-spacing:-.03em; }   /* its letters are wide */
 :root[data-theme="cash-note"] .vc-head { background:#123a2b; padding:clamp(1px, 1.1cqh - 1px, 5px) 6px clamp(1px, 1.1cqh - 1px, 5px) 9px; margin:0 -4px clamp(0px, .4cqh, 2px); border-radius:1px; box-shadow:0 0 0 2px #e6eedd, 0 0 0 2.8px #123a2b; }
 @container vault (min-width:700px) or (max-height:199px) or ((max-height:269px) and (max-width:699px)) { :root[data-theme="cash-note"] .vc-head { margin:clamp(3px, 1cqh, 5px) 0 clamp(0px, .4cqh, 2px); } }   /* and clear of the frame */
+@container vault (max-width:699px) { :root[data-theme="cash-note"] .vc > .vc-in > .vc-foot { padding-inline:7px; gap:8px; } }   /* clear of the rosettes in the corners */
 :root[data-theme="cash-note"] .vc-chip { border-color:rgba(238,245,230,.45); }
 :root[data-theme="cash-note"] .vc .good { color:#1f6b46; } :root[data-theme="cash-note"] .vc .gold, :root[data-theme="cash-note"] .vc .fair { color:#8c5a12; } :root[data-theme="cash-note"] .vc .bad { color:#a5341f; }
 :root[data-theme="cash-note"] .vc-foot b { color:#0f3022; } :root[data-theme="cash-note"] .vc-foot { border-top-color:rgba(18,58,43,.5); }
