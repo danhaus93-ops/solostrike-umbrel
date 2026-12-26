@@ -176,8 +176,9 @@ def dashboard(p, args):
     browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
         f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
-    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None):
-        """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast."""
+    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None, clock=None, at=''):
+        """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast, .tell(type, dict):
+        another message, .hang_up(): its connections closed. clock: a time to stand at (page.clock moves it on); at: the end of the address"""
         # no service worker: in Safari's engine what the page asks through one passes by the answers below
         ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block')
         keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': 'en',
@@ -191,6 +192,8 @@ def dashboard(p, args):
         ctx.route('https://**', lambda r: r.abort())
         page = ctx.new_page()
         page.posts, page.errs, socks = [], [], []
+        if clock:
+            page.clock.install(time=clock)
         answers = {'/api/state': st, '/api/config': {'payoutAddress': st['payoutAddress'], 'ok': True}, '/api/health/detailed': HEALTH,
                    '/api/ports': {'main': '3335' if coin == 'bch' else '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336', 'sv2Pubkey': 'x', 'platform': 'umbrel', 'coin': coin},
                    '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}}
@@ -205,8 +208,10 @@ def dashboard(p, args):
         page.on('pageerror', lambda e: page.errs.append(str(e)[:200]))
         page.on('dialog', lambda d: d.accept())
         page.route_web_socket(re.compile(r'.*/api/ws.*|.*/ws$'), lambda s: socks.append(s))
-        page.live = lambda d: [s.send(json.dumps({'type': 'STATE_UPDATE', 'data': d})) for s in socks]
-        page.goto(base)
+        page.tell = lambda t, d: [s.send(json.dumps({'type': t, 'data': d})) for s in socks]
+        page.live = lambda d: page.tell('STATE_UPDATE', d)
+        page.hang_up = lambda: ([s.close() for s in socks], socks.clear())
+        page.goto(base + at)
         page.wait_for_selector(wait, timeout=20000)
         page.wait_for_timeout(1200)
         return page

@@ -115,7 +115,7 @@ server {
     }
 
     # --- Static assets: aggressive cache, hashed filenames are immutable ----
-    location ~* \.(?:js|mjs|css|woff2?|ttf|eot|svg|png|jpe?g|gif|webp|ico)$ {
+    location ~* \.(?:js|mjs|css|woff2?|ttf|eot|svg|png|jpe?g|gif|webp|ico|mp4)$ {
         expires 30d;
         add_header Cache-Control "public, max-age=2592000, immutable" always;
         add_header X-Content-Type-Options "nosniff" always;

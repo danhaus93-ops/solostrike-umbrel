@@ -1164,6 +1164,7 @@ body.ss-in-iframe .ss-app-header {
 
 :root[data-theme="paper"] {
   /* v1.11.47 contrast fix: cyan #0E7490 → #055569 (4.25 → 6.63 AA) */
+  --on-hot:#fff;   /* what is written on its blue buttons */
   --bg-void:#E8EFF5;--bg-deep:#DDE6EF;--bg-surface:#FFFFFF;--bg-raised:#F4F7FB;--bg-elevated:#FFFFFF;
   --amber:#1E5C9E;--amber-hot:#0D3D7A;--amber-dim:#9CB4CC;
   /* v1.11.47: critical for Paper Light — without this, 120 inline rgba()

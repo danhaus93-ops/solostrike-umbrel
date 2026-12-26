@@ -56,7 +56,7 @@ export async function drawBest({ best, need, who, hr, at }, tt) {
   text(g, best >= need ? tt('enough for a block') : tt('{p} of a block').replace('{p}', smallPct((100 * best) / need)), W / 2, 1022, `400 42px ${o.fm}`, C.t);
   const x0 = 130, x1 = W - 130, y = 1070, k = Math.max(0.03, Math.min(1, (Math.log10(best) - 6) / (Math.log10(need) - 6))), bar = (w, f) => { g.fillStyle = f; g.beginPath(); if (g.roundRect) g.roundRect(x0, y, w, 24, 12); else g.rect(x0, y, w, 24); g.fill(); };
   bar(x1 - x0, `rgba(${C.rgb},.24)`); bar((x1 - x0) * k, C.a); const coin = await pic((IS_CASH ? COINS.bch.cash : COINS.btc.classic)[1]); if (coin) g.drawImage(coin, x0 + (x1 - x0) * k - 40, y - 28, 80, 80);
-  g.textAlign = 'left'; text(g, tt('first share'), x0, y + 68, `400 28px ${o.fm}`, C.s, 380); g.textAlign = 'right'; text(g, `${tt('a block')}, ${fmtDiff(need)}`, x1, y + 68, `400 28px ${o.fm}`, C.s, 400); g.textAlign = 'center';
+  g.textAlign = 'left'; text(g, tt('first share'), x0, y + 68, `400 28px ${o.fm}`, C.s, 380); g.textAlign = 'right'; text(g, `${tt('one block')}, ${fmtDiff(need)}`, x1, y + 68, `400 28px ${o.fm}`, C.s, 400); g.textAlign = 'center';
   text(g, line([who, hr > 0 && fmtHr(hr)].filter(Boolean).join(', '), day(at)), W / 2, 1196, `400 32px ${o.fm}`, C.t); return sign(o, tt);
 }
 

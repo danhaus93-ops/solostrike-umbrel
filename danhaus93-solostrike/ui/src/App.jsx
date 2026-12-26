@@ -79,6 +79,9 @@ import NodePeers from './components/cards/NodePeers.jsx';
 import { CrewHero, CrewTotals } from './components/cards/Crew.jsx';
 import TrophyCard from './components/cards/TrophyCard.jsx';
 import RaceCard, { Crown } from './components/cards/RaceCard.jsx';
+import WallMode from './components/WallMode.jsx';
+import WallSection from './components/WallSection.jsx';
+import { saveWall, startsOnWall } from './wall.js';
 import { calendarWeek, fmtLuck, wonLast } from './race.js';
 import NewTrophy, { useNewTrophies } from './components/NewTrophy.jsx';
 import MinerCareSection, { CareCount, CareLines, OffWord } from './components/MinerCare.jsx';
@@ -7559,7 +7562,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
 }
 
 // ── Settings Modal ────────────────────────────────────────────────────────────
-function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewRental = null, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
+function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewRental = null, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
   const [tab, setTab] = useState(() => (typeof initialTab === 'string' ? initialTab : 'main'));
   const tt = useMemo(() => makeTT(lang), [lang]);
   const [addr, setAddr] = useState(currentConfig?.payoutAddress || '');
@@ -7621,7 +7624,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
             submit={submit} saved={saved} loading={loading}/>
         )}
         {tab==='display' && (
-          <DisplayTab tt={tt} stripSettings={stripSettings} onStripSettingsChange={onStripSettingsChange}
+          <DisplayTab tt={tt} onStartWall={onStartWall} stripSettings={stripSettings} onStripSettingsChange={onStripSettingsChange}
             tickerSettings={tickerSettings} onTickerSettingsChange={onTickerSettingsChange}
             minimalMode={minimalMode} onMinimalModeChange={onMinimalModeChange}
             performanceMode={performanceMode} onPerformanceModeChange={onPerformanceModeChange}
@@ -8097,7 +8100,7 @@ function TempThresholdSection({ tt = (x) => x }) {
   );
 }
 
-function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, visibleCards, onVisibleCardsChange, carouselEnabled, onCarouselChange }) {
+function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, visibleCards, onVisibleCardsChange, carouselEnabled, onCarouselChange }) {
   // v1.11.66: Card Frost slider state. 0 = solid/opaque cards, 40 = default
   // frosted look. Persists to localStorage and drives applyCardFrost().
   const [frost, setFrost] = useState(() => {
@@ -8162,6 +8165,7 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
 
   return (
     <>
+      {onStartWall && <WallSection onStart={onStartWall} tt={tt}/>}
       <div style={firstSectionTitle}>▸ {tt('Card Frost')}</div>
       <div style={{padding:'0.75rem 0.8rem', background:'var(--bg-raised)', border:'1px solid var(--border)', marginBottom:'0.9rem'}}>
         <div style={{opacity: solidCards ? 0.4 : 1, pointerEvents: solidCards ? 'none' : 'auto', transition:'opacity 0.15s'}}>
@@ -16943,6 +16947,18 @@ export default function App() {
     setBlockFoundCelebration(null);
     if (was && was.preview) { const ts = Date.now(); setFoundPreview({ ...was.block, height: was.block.height, ts, until: ts + 60000 }); }
   }, []);
+  // 3.9.51: wall mode. It is closed by loading the page again: what the cards set up when they first came would not be there
+  const [wall, setWall] = useState(startsOnWall);
+  const startWall = useCallback(() => {
+    saveWall({ on: true }); setWall(true); const e = document.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen; try { const p = f && f.call(e); if (p && p.catch) p.catch(() => {}); } catch (_) { /* a phone that has no such thing */ }
+  }, []);
+  const closeWall = useCallback(() => {
+    saveWall({ on: false }); try { if (/^#wall\b/i.test(window.location.hash)) window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) { /* it stays in the address */ }
+    window.location.reload();
+  }, []);
+  useEffect(() => {                                   // nobody is there to tap the party away
+    if (!wall || !blockFoundCelebration) return undefined; const t = setTimeout(dismissBlockFound, 60000); return () => clearTimeout(t);
+  }, [wall, blockFoundCelebration, dismissBlockFound]);
   useEffect(() => {
     if (!foundPreview) return undefined;
     const over = setTimeout(() => setFoundPreview(null), Math.max(0, foundPreview.until - Date.now()));
@@ -17604,6 +17620,18 @@ export default function App() {
   if (_yrActive) renderableOrder = ['yearreview', ...renderableOrder];
   if (_testBombActive) renderableOrder = ['testbomb', ...renderableOrder];
 
+  const party = blockFoundCelebration && (IS_CASH
+    ? <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
+    : <BlockFoundModal tt={tt} animType={blockFoundCelebration.animType} block={blockFoundCelebration.block} prices={poolState?.prices} currency={currency} onDismiss={dismissBlockFound}/>);
+  // 3.9.51: wall mode (components/WallMode.jsx) stands in place of everything else. The decorations keep their canvas
+  if (wall) return (
+    <>
+     {holidayDecor && <canvas id="ss-holiday-decor" ref={decorCanvasRef} aria-hidden="true"/>}
+     <WallMode state={poolState} workers={workers} nameOf={nameOf} tempFor={tempFor} currency={currency} ownTheme={poolState?.networkStats?.ownTheme || themeId} rentalCard={rentalCard ? cardComponents.rental : null}
+       loadMap={fetchWorldAtlasOnce} connected={connected} decor={!!holidayDecor} party={!!blockFoundCelebration} tt={tt} onClose={closeWall}/>
+     {party}
+    </>
+  );
   return (
     <>
      {holidayDecor && <canvas id="ss-holiday-decor" ref={decorCanvasRef} aria-hidden="true"/>}
@@ -17795,7 +17823,7 @@ export default function App() {
 
       {showSettings && (
         <SettingsModal
-          initialTab={settingsTab}
+          initialTab={settingsTab} onStartWall={startWall}
           onClose={()=>{ setShowSettings(false); setSettingsTab(null); }}
           saveConfig={saveConfig}
           currentConfig={poolState}
@@ -17825,18 +17853,7 @@ export default function App() {
         pulse={pulseJoinState(poolState?.networkStats)} onAction={(kind) => (kind === 'join-pulse' ? joinPulse() : Promise.reject(new Error(kind)))}/>}
       {newTrophy && !blockFoundCelebration && !(news && news.items.length > 0) && !showSettings && !showStrikers && !showReckoning && !selectedWorker &&
         <NewTrophy id={newTrophy} state={poolState.trophies} nameOf={nameOf} onClose={trophyDone} tt={tt}/>}
-      {blockFoundCelebration && IS_CASH && (
-        <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
-      )}
-      {blockFoundCelebration && !IS_CASH && (
-        <BlockFoundModal tt={tt}
-          animType={blockFoundCelebration.animType}
-          block={blockFoundCelebration.block}
-          prices={poolState?.prices}
-          currency={currency}
-          onDismiss={dismissBlockFound}
-        />
-      )}
+      {party}
       <DebugOverlay
         settings={debugSettings}
         onSettingsChange={onDebugSettingsChange}

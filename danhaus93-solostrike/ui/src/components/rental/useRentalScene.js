@@ -64,7 +64,7 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
       if (!(W > 0) || !(H > 0) || bottom - top < 40) return;
       const at = (e) => { const r = e.getBoundingClientRect(); return { l: (r.left - R.left) / k, r: (r.right - R.left) / k, t: (r.top - R.top) / k, b: (r.bottom - R.top) / k }; };
       const { w, h, box } = latest.current.place({ mode: getComputedStyle(el).getPropertyValue(mode).trim(), W, H, top, bottom, right: (S.right - R.left) / k, root, at });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      const dpr = Math.min((window.devicePixelRatio || 1) * Math.max(1, k), 2), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
       V.resize({ w, h, dpr, box });                      // draws its parts, which takes a moment: the old picture stays up
       if (cv.width !== pw || cv.height !== ph) {
         cv.width = pw; cv.height = ph;                   // which blanks it: a new picture at once, not at the next frame
