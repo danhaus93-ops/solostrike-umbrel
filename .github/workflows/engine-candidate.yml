@@ -1,0 +1,144 @@
+name: Try an engine
+
+# LoneStrike's engine (danhaus93-ops/lonestrike-ckpool) built from any version
+# of ckpool with our changes on top, and the whole engine test run on it, on
+# both processors. Nothing is published and nothing is released.
+#
+#   by hand   gh workflow run engine-candidate.yml -f ckpool=v1.9.2 -f engine=my-branch
+#   nightly   upstream-check.yml calls it when ckpool has a new version
+#
+# fit     do our changes still go onto that ckpool? (check.py fit)
+# engine  the build itself, which also runs ckpool's own tests of the parts we
+#         change, then tests/engine/test_engine.py: real blocks over V1 and V2,
+#         the update from the engine before, the files the dashboard reads
+on:
+  workflow_dispatch:
+    inputs:
+      ckpool:
+        description: "ckpool tag or commit (empty: the one LoneStrike uses)"
+        default: ''
+      engine:
+        description: "Branch or commit of danhaus93-ops/lonestrike-ckpool with our changes"
+        default: main
+  workflow_call:
+    inputs:
+      ckpool: { type: string, default: '' }
+      engine: { type: string, default: main }
+
+permissions:
+  contents: read
+
+jobs:
+  fit:
+    name: Do our changes fit?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      ok: ${{ steps.fit.outputs.ok }}
+      commit: ${{ steps.which.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: danhaus93-ops/lonestrike-ckpool
+          ref: ${{ inputs.engine }}
+          path: engine
+      - name: The ckpool to try
+        id: which
+        env:
+          CKPOOL: ${{ inputs.ckpool }}
+        run: |
+          set -euo pipefail
+          [ -n "$CKPOOL" ] || CKPOOL=$(grep -oP 'lonestrike-ckpool:v[\d.]+(-\d+)?-\K[0-9a-f]{7,40}' danhaus93-solostrike/docker-compose.yml | head -1)
+          git clone -q https://github.com/ckolivas/ckpool.git ckpool
+          git -C ckpool checkout -q "$CKPOOL" --
+          git -C ckpool log -1 --format='%h %cs %s'
+          echo "commit=$(git -C ckpool rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Our changes, one after the other
+        id: fit
+        run: |
+          set -euo pipefail
+          cd engine
+          python3 ../.github/upstream/check.py fit ../ckpool $(grep -oP '^COPY \K\S+\.patch' Dockerfile) --out ../fit.json
+          echo "ok=$(jq .ok ../fit.json)" >> "$GITHUB_OUTPUT"
+          jq -r '"### Our changes on this ckpool", "", (.rows[] | "- \(.[0]): \(.[1])")' ../fit.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: engine-fit, path: fit.json }
+
+  engine:
+    name: Engine (${{ matrix.arch }})
+    needs: fit
+    if: needs.fit.outputs.ok == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, engine_args: "--cpu Skylake-Client" }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, engine_args: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: danhaus93-ops/lonestrike-ckpool
+          ref: ${{ inputs.engine }}
+          path: engine
+      - name: Build the engine
+        run: docker build -t lonestrike-ckpool:candidate --build-arg CKPOOL_COMMIT=${{ needs.fit.outputs.commit }} engine
+      - name: QEMU user mode (for the emulated CPU)
+        if: matrix.arch == 'x86_64'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends qemu-user-static
+      - name: Bitcoin Core 32.1 (official release, checked against its SHA256SUMS)
+        run: |
+          set -euo pipefail
+          V=32.1
+          F=bitcoin-$V-${{ matrix.arch }}-linux-gnu.tar.gz
+          cd /tmp
+          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/SHA256SUMS"
+          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/$F"
+          grep " $F\$" SHA256SUMS | sha256sum -c -
+          tar xzf "$F"
+          echo "CORE_BIN=/tmp/bitcoin-$V/bin" >> "$GITHUB_ENV"
+      - name: Miner build dependencies
+        run: |
+          if [ ! -f /usr/include/openssl/sha.h ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libssl-dev
+          fi
+      - name: Engine test, with the dashboard's API as it is released
+        run: |
+          set -o pipefail
+          API_IMAGE=$(grep -oE 'ghcr\.io/danhaus93-ops/solostrike-api:[^[:space:]]+' danhaus93-solostrike/docker-compose.yml)
+          python3 tests/engine/test_engine.py --core-bin "$CORE_BIN" --api-image "$API_IMAGE" \
+            --new-engine lonestrike-ckpool:candidate --ckpool ${{ needs.fit.outputs.commit }} ${{ matrix.engine_args }} | tee engine.log
+      - name: The result in one line
+        if: always()
+        run: |
+          mkdir -p r
+          echo "${{ matrix.arch }}: $(grep -oE '^[0-9]+/[0-9]+ checks passed' engine.log 2>/dev/null | tail -1 || true)" | sed 's/: $/: did not finish/' | tee r/${{ matrix.arch }}.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "engine-result-${{ matrix.arch }}", path: r }
+
+  result:
+    name: Result
+    needs: [fit, engine]
+    if: always() && needs.fit.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: engine-*, path: parts }
+      # the text of the issue upstream-check.yml writes
+      - name: Put together
+        run: |
+          set -euo pipefail
+          mkdir -p tried/ckpool
+          { if [ "${{ needs.fit.outputs.ok }}" = true ]; then echo "All of our changes go onto it."; else echo "Not all of our changes go onto it yet:"; fi
+            echo; jq -r '.rows[] | "- \(.[0]): \(.[1])"' parts/engine-fit/fit.json
+            echo; if [ "${{ needs.fit.outputs.ok }}" = true ]; then echo "The engine test on it:"; echo; sed 's/^/- /' parts/engine-result-*/*.txt; else echo "So it was not built or tested."; fi
+          } > text.md
+          jq -n --rawfile text text.md --argjson ok "$([ "${{ needs.fit.outputs.ok }}" = true ] && [ "${{ needs.engine.result }}" = success ] && echo true || echo false)" \
+            --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" '{$ok, $text, $url}' > tried/ckpool/result.json
+          cat text.md
+      - uses: actions/upload-artifact@v4
+        with: { name: tried-ckpool, path: tried }

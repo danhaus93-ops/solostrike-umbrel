@@ -1,0 +1,111 @@
+name: Nightly update check
+
+# Every night: is there a newer version of anything LoneStrike is built from?
+# .github/upstream/watch.json lists what is watched, check.py looks. A new
+# version is built with our own changes on top and tested, then one issue says
+# what is new, whether our changes still fit and how the tests went. It is
+# assigned to the owner, so it shows up on his phone. Nothing is released here.
+#
+#   by hand   gh workflow run upstream-check.yml [-f only=nginx]
+on:
+  schedule:
+    - cron: '23 8 * * *'          # 2:23 am in Missouri (3:23 in summer)
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these entries of watch.json (comma-separated ids; empty: all)"
+        default: ''
+  pull_request:
+    paths: ['.github/upstream/**', '.github/workflows/upstream-check.yml']
+  push:
+    branches: ['release-*', 'fix-*', 'nightly-check']
+    paths: ['.github/upstream/**', '.github/workflows/upstream-check.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-check-${{ github.ref }}
+
+jobs:
+  look:
+    name: Look for new versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      ckpool: ${{ steps.new.outputs.ckpool }}
+      parts: ${{ steps.new.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check's own tests
+        run: python3 -W ignore .github/upstream/test_check.py
+      - name: Look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONLY: ${{ inputs.only }}
+        run: python3 .github/upstream/check.py look --out found.json --only "$ONLY"
+      - name: What is new since last night
+        id: new
+        run: |
+          set -euo pipefail
+          # the commit, not the tag: a tag's name is somebody else's text
+          echo "ckpool=$(jq -r '[.[] | select(.id == "ckpool" and (.known | not) and .commit) | .commit][0] // ""' found.json | grep -xE '[0-9a-f]{40}' || true)" >> "$GITHUB_OUTPUT"
+          echo "parts=$(jq -c '[.[] | select(.id != "ckpool" and (.known | not) and (.error | not) and ((.tests // []) | length > 0)) | .id]' found.json)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: { name: found, path: found.json }
+
+  engine:
+    name: ckpool
+    needs: look
+    if: needs.look.outputs.ckpool != '' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    uses: ./.github/workflows/engine-candidate.yml
+    with:
+      ckpool: ${{ needs.look.outputs.ckpool }}
+
+  parts:
+    name: Try ${{ matrix.id }}
+    needs: look
+    if: needs.look.outputs.parts != '[]' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write              # its own branch, upstream/<id>-<version>
+      actions: write               # starts our tests on it
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(needs.look.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: found }
+      - name: Put it in, and test it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/upstream/check.py try '${{ matrix.id }}' --found found.json --out tried
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "tried-${{ matrix.id }}", path: tried, if-no-files-found: ignore }
+
+  report:
+    name: Tell the owner
+    needs: [look, engine, parts]
+    if: always() && needs.look.result == 'success' && inputs.only == '' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: found }
+      - uses: actions/download-artifact@v4
+        with: { pattern: tried-*, path: tried, merge-multiple: true }
+      - name: One issue per new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/upstream/check.py report found.json --tried tried

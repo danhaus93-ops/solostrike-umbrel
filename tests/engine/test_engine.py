@@ -58,6 +58,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--core-bin', required=True, help='directory holding bitcoind')
 ap.add_argument('--api-image', help='dashboard API image built from this branch')
 ap.add_argument('--new-engine', help='engine image to test (default: the one the compose file pins)')
+ap.add_argument('--ckpool', help='the ckpool commit --new-engine is built from (default: the one in the pinned tag)')
 ap.add_argument('--cpu', help='run the engines on this emulated x86-64 CPU model (qemu user mode), '
                               'e.g. Skylake-Client: no SHA-NI, like an i5-8500T')
 ap.add_argument('--broken-engine', help='an engine image known to need newer CPU features: with --cpu, '
@@ -98,12 +99,15 @@ def dsha(b):
 
 # ---- the app, as the compose file describes it ------------------------------------
 COMPOSE_TXT = open(COMPOSE).read()
-NEW_ENGINE = args.new_engine or re.search(r'^  ckpool:\s*\n\s+image:\s*(\S+)', COMPOSE_TXT, re.M).group(1)
+PINNED = re.search(r'^  ckpool:\s*\n\s+image:\s*(\S+)', COMPOSE_TXT, re.M).group(1)
+NEW_ENGINE = args.new_engine or PINNED
+# the ckpool commit it is built from: in the image's tag, or given for one that isn't released
+CKPOOL = (args.ckpool or re.search(r'-([0-9a-f]{7,40})-r\d+@', PINNED).group(1))[:7]
 ENGINE_CMD = json.loads(re.search(r'^  ckpool:.*?^\s+command:\s*(\[.*?\])\s*$', COMPOSE_TXT, re.M | re.S).group(1))
 HEALTH = json.loads(re.search(r'^  ckpool:.*?^\s+test:\s*(\[.*?\])\s*$', COMPOSE_TXT, re.M | re.S).group(1))
 TEMPLATE = re.search(r"printf '(\{.*?\}\\n)' > \"\$\$TPL\"", COMPOSE_TXT).group(1).replace('\\n', '\n')
 print(f'old engine: {OLD_ENGINE}\nnew engine: {NEW_ENGINE}\ncommand:    {ENGINE_CMD}\nhealth:     {HEALTH}', flush=True)
-check('the compose file pins the new engine by digest', '@sha256:' in NEW_ENGINE, NEW_ENGINE)
+check('the compose file pins the engine by digest', '@sha256:' in PINNED, PINNED)
 check('the engine runs with the app\'s flags', ENGINE_CMD[:2] == ['--btcsolo', '--log-shares'], ENGINE_CMD)
 
 # ---- bech32 (to check what the block pays) -----------------------------------------
@@ -665,7 +669,7 @@ try:
     src = docker('run', '--rm', '--entrypoint', 'cat', NEW_ENGINE, '/usr/share/doc/ckpool/SOURCE', check=False).stdout
     lic = docker('run', '--rm', '--entrypoint', 'sh', NEW_ENGINE, '-c',
                  'head -2 /usr/share/doc/ckpool/COPYING', check=False).stdout
-    check('new engine image names its exact ckpool source and ships the GPL', 'commit c6650dd' in src
+    check('new engine image names its exact ckpool source and ships the GPL', f'commit {CKPOOL}' in src
           and 'GNU GENERAL PUBLIC LICENSE' in lic, (src, lic))
     # 3.8.4: and the LoneStrike patches it was built with. sv2-target-grace lets an
     # SV2 share meet the lower of its job's target and the channel's current one, as
