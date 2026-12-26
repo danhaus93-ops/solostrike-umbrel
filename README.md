@@ -64,6 +64,11 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 - **The Hunt** — bitcoin-native nonce field visualization. A 32×6 grid of dim points represents the 2³² nonce space. Cells flicker amber as your fleet hashes, a vertical scan line sweeps L→R, strike flashes mark “winner” cells
 - **Lonestrike Pulse** — opt-in network census with 5 ambient animation styles (Sluice Box, Cave Glimmers, Hash Ticker, Conveyor of Ore, Forge Embers) and optional Bitcoin Symbols (₿) mode
 - **The Crew** — every worker individually monitored, online/offline status, hashrate per device, persistent offline banners with auto-recovery flash
+- **Trophy room** — twelve milestones, from the first share to your own block, with the day you reached them
+- **Luckiest Striker** — a race on Pulse that starts over every Monday. Luck is the best share compared to the work, so a Bitaxe has the same chance as a farm
+- **Wall mode** — an old tablet as the pool's own screen: one big picture after the other, dark at night. Settings → Display, or `#wall` at the end of the address
+- **Sounds** — a new best share, a miner that drops out or comes back, a block on Pulse and your own, with a set for each theme. Off until you switch them on
+- **Miner care** — says when a miner runs hot, and can restart one that hangs (off until you switch it on)
 - **Bitcoin Node panel** — Core version + subversion string, peer count, relay fee, mempool size
 - **Bitcoin Network** — block reward (subsidy + fees), block weight, tx count, BTC price in your own currency, fee tiers
 - **Sticky header cluster** — pool status, scrolling metric ticker, latest block, sync warnings, ZMQ indicator
@@ -104,7 +109,7 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 ### 🔌 Integrations
 
 - **Prometheus `/metrics`** — scrape into Grafana, Home Assistant, or any TSDB
-- **Webhooks** — block found, worker offline / back online / new worker, new best share. Discord, Slack and ntfy.sh get readable messages; Home Assistant and custom endpoints get JSON (with a `text` field). Test button per webhook
+- **Webhooks** — block found, worker offline / back online / new worker, a miner running hot, new best share, new trophy, and a report of your week on Sundays at 6 pm. Discord, Slack and ntfy.sh get readable messages; Home Assistant and custom endpoints get JSON (with a `text` field). Test button per webhook
 - **Public read-only API** — expose pool stats externally (optional)
 - **CSV export** — workers and found blocks (RFC-4180 compliant)
 - **Stratum ports** — 3333 (ASIC) and 3334 (hobby) work the same (difficulty starts at 10,000 and adjusts to each miner), 4334 (high-diff: 500,000 minimum, for rented hashrate; a rental gets that on the other ports too if its worker is named `braiins`, `nicehash` or `rental`), 4333 (TLS via stunnel)
