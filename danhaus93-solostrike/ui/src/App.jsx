@@ -81,6 +81,8 @@ import TrophyCard from './components/cards/TrophyCard.jsx';
 import RaceCard, { Crown } from './components/cards/RaceCard.jsx';
 import WallMode from './components/WallMode.jsx';
 import WallSection from './components/WallSection.jsx';
+import Sounds from './components/Sounds.jsx';
+import SoundsSection from './components/SoundsSection.jsx';
 import { saveWall, startsOnWall } from './wall.js';
 import { calendarWeek, fmtLuck, wonLast } from './race.js';
 import NewTrophy, { useNewTrophies } from './components/NewTrophy.jsx';
@@ -8166,6 +8168,7 @@ function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSetti
   return (
     <>
       {onStartWall && <WallSection onStart={onStartWall} tt={tt}/>}
+      <SoundsSection tt={tt}/>
       <div style={firstSectionTitle}>▸ {tt('Card Frost')}</div>
       <div style={{padding:'0.75rem 0.8rem', background:'var(--bg-raised)', border:'1px solid var(--border)', marginBottom:'0.9rem'}}>
         <div style={{opacity: solidCards ? 0.4 : 1, pointerEvents: solidCards ? 'none' : 'auto', transition:'opacity 0.15s'}}>
@@ -17623,13 +17626,14 @@ export default function App() {
   const party = blockFoundCelebration && (IS_CASH
     ? <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
     : <BlockFoundModal tt={tt} animType={blockFoundCelebration.animType} block={blockFoundCelebration.block} prices={poolState?.prices} currency={currency} onDismiss={dismissBlockFound}/>);
+  const sounds = <Sounds key="sounds" state={poolState} connected={connected} party={blockFoundCelebration}/>;
   // 3.9.51: wall mode (components/WallMode.jsx) stands in place of everything else. The decorations keep their canvas
   if (wall) return (
     <>
      {holidayDecor && <canvas id="ss-holiday-decor" ref={decorCanvasRef} aria-hidden="true"/>}
      <WallMode state={poolState} workers={workers} nameOf={nameOf} tempFor={tempFor} currency={currency} ownTheme={poolState?.networkStats?.ownTheme || themeId} rentalCard={rentalCard ? cardComponents.rental : null}
        loadMap={fetchWorldAtlasOnce} connected={connected} decor={!!holidayDecor} party={!!blockFoundCelebration} tt={tt} onClose={closeWall}/>
-     {party}
+     {party}{sounds}
     </>
   );
   return (
@@ -17853,7 +17857,7 @@ export default function App() {
         pulse={pulseJoinState(poolState?.networkStats)} onAction={(kind) => (kind === 'join-pulse' ? joinPulse() : Promise.reject(new Error(kind)))}/>}
       {newTrophy && !blockFoundCelebration && !(news && news.items.length > 0) && !showSettings && !showStrikers && !showReckoning && !selectedWorker &&
         <NewTrophy id={newTrophy} state={poolState.trophies} nameOf={nameOf} onClose={trophyDone} tt={tt}/>}
-      {party}
+      {party}{sounds}
       <DebugOverlay
         settings={debugSettings}
         onSettingsChange={onDebugSettingsChange}

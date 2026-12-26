@@ -2032,14 +2032,13 @@ const strikesChanged = createStrikeWatch();   // 3.9.37: a new near strike shows
 setInterval(() => {
   const strikes = strikesChanged(state.snapshots);
   if (wss.clients.size === 0) return;
-    // v1.11.46: diagnostic — log broadcast size every 60 seconds so we can
-  // verify the compact mode actually reduces payload. Remove after confirming.
-  const _payload = JSON.stringify({ type: 'STATE_UPDATE', data: transformState(state, { compact: true, strikes }) });
-  if (!global.__ssLastSizeLog || Date.now() - global.__ssLastSizeLog > 60000) {
-    console.log('[broadcast] STATE_UPDATE size:', _payload.length, 'bytes');
+  // 3.9.51: put together once. It was made twice every five seconds, the first time only to see how large it is
+  const data = transformState(state, { compact: true, strikes });
+  if (!global.__ssLastSizeLog || Date.now() - global.__ssLastSizeLog > 60000) {      // v1.11.46: how large, once a minute
+    console.log('[broadcast] STATE_UPDATE size:', JSON.stringify(data).length, 'bytes');
     global.__ssLastSizeLog = Date.now();
   }
-  broadcast({ type: 'STATE_UPDATE', data: transformState(state, { compact: true, strikes }) });
+  broadcast({ type: 'STATE_UPDATE', data });
 }, 5000);
 
 // ── Snapshots scheduler ────────────────────────────────────────────────────
