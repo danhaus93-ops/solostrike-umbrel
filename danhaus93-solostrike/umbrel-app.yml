@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.49"
+version: "3.9.50"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.50 — All of 2026
+
+
+  🎆 The Year in Review tells all of 2026 now, from the day your first miner connected: every hash made, your best share, the average hashrate, and how much of a block's work it was. It used to begin around December 19. Until v3.9.24, every restart emptied the app's daily history, so the card only knew the days since. The pool engine kept its own totals all along, and the card goes by those.
+
+
+  📅 Days mined and the longest streak can't be worked out for the time before, so they're left out this year, and the peak says since when it is known. The days have been kept since v3.9.24, so the card for 2027 will have all of them.
+
+
   v3.9.49 — What a block takes
 
 

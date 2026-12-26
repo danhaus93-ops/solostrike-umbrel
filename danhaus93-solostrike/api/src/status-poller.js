@@ -85,6 +85,25 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
   const WORKERS_INTERVAL_MS = 60 * 1000;
   let lastWorkersPush = 0;
 
+  // 3.9.50: what the engine has added up itself since its first miner, over every
+  // restart and found block: an address's work (its accepted difficulty), its best
+  // share ever and when it first logged in, from its file in users/. A file that is
+  // being written keeps what it said last. The Year in Review is told by the sum
+  // (snapshots.js, yearSummary) where the daily snapshots begin too late.
+  const kept = new Map();
+  function keep(file, u) {
+    const t = Number(u.authorised) * 1000, before = kept.get(file) || { work: 0, best: 0, since: 0 };
+    kept.set(file, {
+      work: Math.max(before.work, Number(u.shares) || 0),
+      best: Math.max(before.best, workerBestEver(u), Number(u.bestshare) || 0),
+      since: t > Date.UTC(2020, 0, 1) && t <= Date.now() ? t : before.since,
+    });
+  }
+  function addUp() {
+    const all = [...kept.values()], times = all.map((k) => k.since).filter(Boolean);
+    return { work: all.reduce((n, k) => n + k.work, 0), best: all.reduce((m, k) => Math.max(m, k.best), 0), since: times.length ? Math.min(...times) : 0 };
+  }
+
   // v1.11.8: decouple poll cadence from broadcast cadence.
   // Poll ckpool's status files every 2s for fresh internal state, but
   // throttle WebSocket broadcasts to a minimum 3s interval so we don't
@@ -328,6 +347,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             if (!stat.isFile()) continue;
             const data = await fs.readFile(fullPath, 'utf8');
             const userData = JSON.parse(data);
+            keep(userFile, userData);
             if (!Array.isArray(userData.worker)) continue;
             for (const w of userData.worker) {
               const key = w.workername;
@@ -403,6 +423,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             }
           } catch (e) {}
         }
+        state.pool.sinceStart = addUp();
       }
 
       cleanupStaleWorkers();

@@ -1,18 +1,17 @@
 // Year in Review (3.9.23): with Holidays on, from December 26th to January
 // 15th, the first card is the year in mining, from the API's yearReview (the
-// daily snapshots, kept a year now, and the blocks found): the hashes made,
-// the days mined and the longest run of them, the average and peak hashrate,
-// the best share and how close it came to a block, the blocks found and the
-// crew. Share makes a picture of it (1080×1350) to send or save: the phone's
+// daily snapshots, kept a year now, and the blocks found; for 2026 the engine's own
+// totals): the hashes made, the days mined and the longest run of them, the average
+// and peak hashrate, the best share and how close it came to a block, the blocks
+// found and the crew. Share makes a picture of it (1080×1350) to send or save: the phone's
 // share sheet where the browser offers one, otherwise a download.
 import { when } from '../words.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { yearStats } from '../year-review.js';
 
+const dayText = (s, lang) => when(s + 'T12:00:00Z', { month: 'short', day: 'numeric', timeZone: 'UTC' }, lang);
 function rangeText(r, lang) {
-  if (!r.from) return '';
-  const f = (s) => when(s + 'T12:00:00Z', { month: 'short', day: 'numeric', timeZone: 'UTC' }, lang);
-  return `${f(r.from)} – ${f(r.to)}`;
+  return r.from ? `${dayText(r.from, lang)} – ${dayText(r.to, lang)}` : '';
 }
 
 // 3.9.33: the year lies on Gavin's paintings of the mine under the fireworks
@@ -57,7 +56,7 @@ function drawPicture(r, netDiff, tt, lang, art) {
   g.fillText(rangeText(r, lang), W / 2, 328);
   // the rows: a wide stat alone, the others in pairs
   const rows = [];
-  for (const s of yearStats(r, netDiff, tt)) {
+  for (const s of yearStats(r, netDiff, tt, (d) => dayText(d, lang))) {
     const last = rows[rows.length - 1];
     if (!s.wide && last && last.length === 1 && !last[0].wide) last.push(s);
     else rows.push([s]);
@@ -126,7 +125,7 @@ const CSS = `
 
 export default function YearReviewCard({ review, netDiff, tt = (x) => x, lang = 'en', cardStyle }) {
   const [msg, setMsg] = useState('');
-  const list = useMemo(() => (review ? yearStats(review, netDiff, tt) : []), [review, netDiff, tt]);
+  const list = useMemo(() => (review ? yearStats(review, netDiff, tt, (d) => dayText(d, lang)) : []), [review, netDiff, tt, lang]);
   // the painting for the picture to share, there before Share is tapped: a phone's
   // share sheet opens only straight from the tap
   const painting = useRef(null);

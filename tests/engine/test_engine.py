@@ -402,7 +402,7 @@ API_FIELDS = {
     'rates': ['hashrate1m', 'hashrate5m', 'hashrate15m', 'hashrate1hr', 'hashrate1d', 'hashrate7d'],
     'shares': ['accepted', 'rejected', 'bestshare', 'SPS1m', 'SPS5m', 'SPS15m', 'SPS1h'],
     'user': ['hashrate1m', 'hashrate5m', 'hashrate1hr', 'hashrate1d', 'hashrate7d', 'lastshare', 'shares',
-             'bestshare', 'bestever', 'worker'],
+             'bestshare', 'bestever', 'authorised', 'worker'],
     'worker': ['workername', 'hashrate1m', 'hashrate5m', 'hashrate1hr', 'hashrate1d', 'hashrate7d',
                'lastshare', 'shares', 'bestshare', 'bestever'],
     'share': ['workername', 'result', 'diff', 'sdiff', 'createinet'],
@@ -491,7 +491,7 @@ def solve(s, job, budget=2400, fresh=False):
 # so that stat would start over after the update.
 STATS_TYPES = {
     'user': {'hashrate1m': 'str', 'hashrate5m': 'str', 'hashrate1hr': 'str', 'hashrate1d': 'str',
-             'hashrate7d': 'str', 'lastshare': 'int', 'shares': 'int', 'bestshare': 'num', 'bestever': 'int'},
+             'hashrate7d': 'str', 'lastshare': 'int', 'shares': 'int', 'bestshare': 'num', 'bestever': 'int', 'authorised': 'int'},
     'worker': {'workername': 'str', 'hashrate1m': 'str', 'hashrate5m': 'str', 'hashrate1hr': 'str',
                'hashrate1d': 'str', 'hashrate7d': 'str', 'lastshare': 'int', 'shares': 'int',
                'bestshare': 'num', 'bestever': 'int'},
@@ -968,6 +968,10 @@ try:
               and isinstance(b0.get('effortPct'), (int, float)), b0)
         sh_ = st.get('shares') or {}
         check('API: counts the accepted share', (sh_.get('acceptedCount') or sh_.get('accepted') or 0) >= 1, sh_)
+        # 3.9.50: what the Year in Review goes by where the daily records begin too late
+        life = (st.get('pool') or {}).get('sinceStart') or {}
+        check("API: and has the engine's own totals: the work, the best share, and when the first miner came",
+              life.get('work', 0) > 0 and life.get('best', 0) > 0 and 0 <= time.time() - life.get('since', 0) / 1000 < 7200, life)
         alog = docker('logs', 'api-pass', check=False)
         alog = alog.stdout + alog.stderr
         check('API: listens to the node over ZMQ', '[ZMQ] connected' in alog, alog[-1200:])
@@ -1236,6 +1240,8 @@ try:
           {k: (old_uf.get(k), new_uf.get(k)) for k in ('bestshare', 'bestever', 'shares')})
     check('update path: and the worker\'s', keep(nw, ow, ('bestever', 'shares')),
           {k: (ow.get(k), nw.get(k)) for k in ('bestshare', 'bestever', 'shares')})
+    check('update path: and when it first came', new_uf.get('authorised') == old_uf.get('authorised') and (old_uf.get('authorised') or 0) > 1e9,
+          (old_uf.get('authorised'), new_uf.get('authorised')))
     size = lambda r: float(r.rstrip('KMGTPE')) * 1000 ** (' KMGTPE'.index(r[-1]) if r[-1] in 'KMGTPE' else 0)
     rates = [{k: str(x.get(k) or '0') for k in saved} for x in (new_uf, nw)]
     check('update path: it goes on from the saved hashrates, the user\'s and the worker\'s',

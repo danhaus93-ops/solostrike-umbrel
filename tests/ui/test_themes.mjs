@@ -1303,6 +1303,14 @@ test('Year in Review: Dec 26 to Jan 15, and its numbers', () => {
   assert.deepEqual(s.filter((x) => x.wide).map((x) => x.k), ['hashes', 'best']);
   assert.equal(s.find((x) => x.k === 'best').l, 'best share · 0.028% of a block');
   assert.equal(s.find((x) => x.k === 'avg').v, '138 TH/s');
+  // 3.9.50: 2026 as the engine's own totals tell it: as many numbers, none of them for a few days only
+  const w = YR.yearStats({ ...r, whole: true, days: 250, peakFrom: '2026-12-19' }, 1.4509e14, undefined, (d) => `<${d}>`);
+  assert.deepEqual(w.map((x) => x.k), ['hashes', 'days', 'avg', 'best', 'peak', 'work', 'blocks', 'miners']);
+  assert.deepEqual([w[1].v, w[1].l], ['250', 'days since the start']);
+  assert.equal(w[4].l, 'peak since <2026-12-19>');
+  assert.deepEqual([w[5].v, w[5].l], ['0.653%', 'of the work a block takes']);
+  assert.equal(YR.yearStats({ ...r, whole: true, days: 250, peakFrom: null }, 0)[4].l, 'peak hashrate');
+  assert.equal(YR.yearStats({ ...r, whole: true, days: 250 }, 0)[5].v, '—', 'no difficulty yet');
 });
 
 test('the new words are in every language', () => {

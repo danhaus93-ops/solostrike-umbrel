@@ -340,7 +340,7 @@ function transformState(state, opts) {
       snapshots: stateSnapshots ? { ...stateSnapshots, daily: undefined } : { closestCalls: [], lastRollupDate: null },
       yearReview: (() => {
         const y = reviewYear();
-        return y ? yearSummary(stateSnapshots, stateBlocks, y, state.bestshare) : null;
+        return y ? yearSummary(stateSnapshots, stateBlocks, y, state.bestshare, Date.now(), statePool && statePool.sinceStart) : null;
       })(),
       // sharelogCursors still omitted from /api/state — UI never reads it
     }),

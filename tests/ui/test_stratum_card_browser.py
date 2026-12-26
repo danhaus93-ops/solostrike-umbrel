@@ -781,6 +781,14 @@ def main():
                 text = card.inner_text()
                 check('  the year, the hashes made and the best share against a block',
                       '2026' in text and '4.07 ZH' in text and '0.028%' in text and '96' in text, text[:200])
+                # 3.9.50: a year whose daily records begin in late December is told by the engine's own totals
+                API['/api/state']['yearReview'] = {**review, 'whole': True, 'from': '2026-04-21', 'days': 252, 'daysMined': 10, 'peakFrom': '2026-12-19', 'streak': 10}
+                pg.reload()
+                pg.locator('[data-year-review]').first.wait_for(timeout=10000)
+                text = pg.locator('[data-year-review]').first.inner_text()
+                check('  2026 as a whole, from the first miner on',
+                      all(w in text for w in ('Apr 21 – Dec 28', '252', 'days since the start', 'peak since Dec 19', '0.653%', 'of the work a block takes'))
+                      and 'streak' not in text and 'days mining' not in text, text[:400])
                 with pg.expect_download(timeout=10000) as dl:
                     card.locator('[data-yr-share]').click()
                 d = dl.value

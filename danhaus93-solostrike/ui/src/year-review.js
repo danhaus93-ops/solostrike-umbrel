@@ -26,16 +26,20 @@ export function pctOfBlock(best, diff) {
   return (p >= 1 ? p.toFixed(1) : p >= 0.01 ? p.toFixed(3) : p.toFixed(1 - Math.floor(Math.log10(p)))) + '%';
 }
 
-// the stats, in the order they read; wide ones take a whole row on a phone
-export function yearStats(r, netDiff, tt = (x) => x) {
+// the stats, in the order they read; wide ones take a whole row on a phone.
+// 3.9.50: a year the engine's own totals tell (r.whole: 2026, whose daily records
+// begin in late December) has the days since the start instead of those mined, the
+// peak with the day it is known from (`day` writes that date), and how much of a
+// block's work it was in place of the longest streak.
+export function yearStats(r, netDiff, tt = (x) => x, day = (d) => d) {
   const pct = pctOfBlock(r.bestShare, netDiff);
   return [
     { k: 'hashes', wide: true, v: fmtHashes(r.hashes), l: tt('hashes made') },
-    { k: 'days', v: fmtNum(r.daysMined), l: tt('days mining') },
+    r.whole ? { k: 'days', v: fmtNum(r.days), l: tt('days since the start') } : { k: 'days', v: fmtNum(r.daysMined), l: tt('days mining') },
     { k: 'avg', v: fmtHr(r.avgHashrate), l: tt('average hashrate') },
     { k: 'best', wide: true, v: fmtDiff(r.bestShare), l: tt('best share') + (pct ? ` · ${pct} ${tt('of a block')}` : '') },
-    { k: 'peak', v: fmtHr(r.peakHashrate), l: tt('peak hashrate') },
-    { k: 'streak', v: fmtNum(r.streak), l: tt('longest streak (days)') },
+    { k: 'peak', v: fmtHr(r.peakHashrate), l: r.whole && r.peakFrom ? tt('peak since {date}').replace('{date}', day(r.peakFrom)) : tt('peak hashrate') },
+    r.whole ? { k: 'work', v: pctOfBlock(r.hashes / 2 ** 32, netDiff) || '—', l: tt('of the work a block takes') } : { k: 'streak', v: fmtNum(r.streak), l: tt('longest streak (days)') },
     { k: 'blocks', v: fmtNum(r.blocks), l: tt('blocks found') },
     { k: 'miners', v: fmtNum(r.miners), l: tt('miners in the crew') },
   ];

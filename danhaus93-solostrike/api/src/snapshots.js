@@ -80,6 +80,9 @@ function captureDailySnapshot(state, { now = Date.now(), since } = {}) {
     blocksFound:   (state.blocks || []).length,
     workersTotal:  workers.length,
     workersOnline,
+    // 3.9.50: what the engine has added up by now since its first miner (status-poller.js)
+    workSinceStart: state.pool?.sinceStart?.work || 0,
+    bestEver:       state.pool?.sinceStart?.best || 0,
   };
 }
 
@@ -106,7 +109,7 @@ function applyDailySnapshot(snapshots, snap) {
 function refreshDailySnapshot(snapshots, snap) {
   const prev = Array.isArray(snapshots.daily) ? snapshots.daily.find(s => s && s.date === snap.date) : null;
   if (prev) {
-    for (const k of ['peakHashrate', 'bestShare', 'blocksFound', 'workersTotal']) {
+    for (const k of ['peakHashrate', 'bestShare', 'blocksFound', 'workersTotal', 'workSinceStart', 'bestEver']) {
       snap[k] = Math.max(Number(snap[k]) || 0, Number(prev[k]) || 0);
     }
   }
@@ -292,7 +295,15 @@ function startSnapshotScheduler({ state, snapshots, configDir, intervalMs = 60 *
 // nothing for it. hashes: every mined day at its average hashrate; shares:
 // the accepted counter's rises (a pool restart starts it over); best: the
 // best share any day of it held, and `bestNow` if the year is this one.
-function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now()) {
+//
+// 3.9.50: up to 3.9.23 every restart emptied the daily snapshots, so for 2026 they
+// begin in late December, whenever the app came. `engine` is what the engine has
+// added up itself since its first miner ({ work, best, since }): if that was in
+// this year, before the first snapshot, the year is told by it: `whole`, the work
+// done from that day on, and the average over that time. What only the snapshots
+// know (the peak) is from `peakFrom` on; the days mined and their longest run stay
+// what they counted, and the card leaves them out.
+function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now(), engine = null) {
   const all = snapshots && Array.isArray(snapshots.daily) ? snapshots.daily : [];
   const days = all.filter((s) => s && typeof s.date === 'string' && s.date.startsWith(year + '-'));
   const mined = days.filter((s) => (s.avgHashrate || 0) > 0);
@@ -300,7 +311,9 @@ function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now()) {
     const t = b && (b.ts || b.timestamp);
     return t && !b.external && new Date(t).getUTCFullYear() === year;
   });
-  if (!mined.length && !found.length) return null;
+  const thisYear = new Date(now).getUTCFullYear() === year;
+  const whole = wholeYear(all, days, year, thisYear, now, engine);
+  if (!mined.length && !found.length && !whole) return null;
   const sum = mined.reduce((a, s) => a + (s.avgHashrate || 0), 0);
   // the longest run of days in a row with hashrate
   let streak = 0, run = 0, prev = null;
@@ -310,7 +323,6 @@ function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now()) {
     streak = Math.max(streak, run);
     prev = t;
   }
-  const thisYear = new Date(now).getUTCFullYear() === year;
   return {
     year,
     from: days.length ? days[0].date : null,
@@ -323,6 +335,40 @@ function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now()) {
     streak,
     blocks: found.length,
     miners: days.reduce((m, s) => Math.max(m, s.workersTotal || 0), 0),
+    ...whole,
+  };
+}
+
+const DAY_MS = 86400000;
+const HASHES = 2 ** 32;                               // in one share of difficulty 1
+function wholeYear(all, days, year, thisYear, now, engine) {
+  if (!engine || !(engine.work > 0) || !(engine.since > 0)) return null;
+  const start = todayUtcKey(new Date(engine.since));
+  if (!start.startsWith(year + '-') || (days.length && start >= days[0].date)) return null;
+  const last = days[days.length - 1], end = thisYear ? now : Date.UTC(year + 1, 0, 1);
+  // in January, last year's is what it was on its last day; if that didn't note it
+  // (3.9.50 came later), what it is now without what the days since have made
+  let work = engine.work, best = engine.best;
+  if (!thisYear) {
+    if (last && last.workSinceStart > 0) { work = last.workSinceStart; best = last.bestEver; }
+    else {
+      for (const s of all) {
+        const t = Date.parse(s && s.date);
+        if (t >= end) work -= ((s.avgHashrate || 0) * Math.max(0, Math.min(DAY_MS, now - t))) / 1000 / HASHES;
+      }
+      best = days.reduce((m, s) => Math.max(m, s.bestEver || 0, s.bestShare || 0), 0) || engine.best;
+    }
+  }
+  if (!(work > 0)) return null;
+  return {
+    whole: true,
+    from: start,
+    to: todayUtcKey(new Date(end - 1)),
+    days: Math.round((Date.parse(todayUtcKey(new Date(end - 1))) - Date.parse(start)) / DAY_MS) + 1,
+    hashes: work * HASHES,
+    avgHashrate: (work * HASHES) / Math.max(3600, (end - engine.since) / 1000),
+    bestShare: best,
+    peakFrom: days.length ? days[0].date : null,
   };
 }
 // The year a review is about: this one from December 15th, last year's until
