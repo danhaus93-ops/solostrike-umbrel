@@ -252,7 +252,11 @@ def main():
         now = int(time.time())
         pg.live({'netBlocks': [{'height': top + 1, 'hash': 'f' * 64, 'timestamp': now, 'ts': now * 1000, 'pool': 'Solo CK', 'txCount': 10}] + st['netBlocks'][:29]})
         pg.wait_for_function('(h) => document.querySelector("[data-train]").dataset.train === h', arg=str(top + 1), timeout=5000)
-        check('the next one rolls in from the side', pg.locator('.lc-roll').count() >= 1 and pg.locator('.lc-car.in').count() >= 1)
+        try:                                                 # it starts a moment after the new number is there (an effect sets it off), and takes 1.9 s
+            pg.wait_for_function("() => document.querySelector('.lc-roll') && document.querySelector('.lc-car.in')", timeout=1800, polling=20); rolls = True
+        except Exception:                                    # noqa: BLE001 -- said by the check
+            rolls = False
+        check('the next one rolls in from the side', rolls)
         pg.wait_for_timeout(2300)
         check('and stands still after that', pg.locator('.lc-roll').count() == 0)
         check('the clock starts again', since > 100 and int(pg.locator('[data-since]').get_attribute('data-since')) < 30, since)
