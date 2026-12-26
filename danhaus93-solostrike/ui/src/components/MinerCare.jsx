@@ -1,7 +1,7 @@
 // Settings → My miners: a miner that hangs is started again (3.9.51; api/src/miner-care.js does it),
 // and the few words the Crew card has for that. Gavin saw it as a preview on Dec 26: "A miner hangs
 // at 3 am. The app restarts it and you read about it at breakfast."
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { when, word } from '../words.js';
 import { emo } from './steam/Icon.jsx';
 
@@ -12,8 +12,19 @@ export const careWeek = (care, name, now = Date.now()) => ((care && care.past) |
 export const careWord = (care, name) => { const d = care && care.doing && care.doing[name]; return !d ? null : d.phase === 'stuck' ? 'needs you' : d.phase === 'back' ? null : 'restarting…'; };
 // none: the word when there is nothing special
 export function OffWord({ care, name, tt = word, none = 'offline' }) {
-  const k = careWord(care, name);
-  return <span data-care={k || none} data-sign={k ? (k === 'needs you' ? '⚠' : '↻') : undefined} title={k ? tt(k) : undefined} style={k ? { color: k === 'needs you' ? 'var(--red)' : 'var(--amber)' } : undefined}>{tt(k || none)}</span>;
+  const k = careWord(care, name), ref = useRef(null), text = tt(k || none);
+  // It stands where there is room for a hashrate. In some languages it is longer than one, and some phones' letters
+  // are wide: then it is written smaller, on one line
+  useLayoutEffect(() => {
+    if (!k) return undefined;
+    const fit = () => {
+      const e = ref.current, box = e && e.parentElement; if (!box) return; e.style.fontSize = '';
+      const c = getComputedStyle(box), room = box.clientWidth - (parseFloat(c.paddingLeft) || 0) - (parseFloat(c.paddingRight) || 0), wide = e.offsetWidth;
+      if (room > 30 && wide > room) e.style.fontSize = `${Math.max(0.55, (room / wide) * 0.98).toFixed(3)}em`;
+    };
+    fit(); window.addEventListener('resize', fit); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); return () => window.removeEventListener('resize', fit);
+  }, [k, text]);
+  return <span ref={ref} data-care={k || none} data-sign={k ? (k === 'needs you' ? '⚠' : '↻') : undefined} title={k ? tt(k) : undefined} style={k ? { color: k === 'needs you' ? 'var(--red)' : 'var(--amber)', display: 'inline-block', whiteSpace: 'nowrap' } : undefined}>{text}</span>;
 }
 export const tookWords = (ms, tt = word) => (!(ms > 0) ? '' : ms < 120e3 ? tt('{n} seconds').replace('{n}', Math.max(1, Math.round(ms / 1000))) : tt('{n} minutes').replace('{n}', Math.round(ms / 60e3)));
 

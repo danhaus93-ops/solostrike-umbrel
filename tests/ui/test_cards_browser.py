@@ -634,6 +634,12 @@ def main():
                 pg = visit('btc', cared(crew, phases), (360, 640), store={'ss_lang_v1': lang})
                 got, bad = pg.evaluate(SAID), [x for x in pg.evaluate(LOOK) if x.startswith('crew')]
                 check(f'in {lang}, {crew} of them on a small phone: the words fit', len(got) == len(phases) and all(g['fits'] for g in got) and (lang == 'en' or not {g['t'] for g in got} & {'restarting…', 'needs you'}) and not bad and not pg.errs, (got, bad, pg.errs))
+                # a phone whose letters are wider: GitHub's were, and three languages had two lines there
+                pg.add_style_tag(content="[data-care] { font-family:'DejaVu Sans Mono', monospace !important; letter-spacing:.09em; }")
+                pg.evaluate("() => window.dispatchEvent(new Event('resize'))")
+                pg.wait_for_timeout(80)
+                wide = pg.evaluate(SAID)
+                check('  in wide letters, too', all(g['fits'] for g in wide), wide)
                 pg.context.close()
         browser.close()
 
