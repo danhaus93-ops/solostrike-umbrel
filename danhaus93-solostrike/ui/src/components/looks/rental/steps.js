@@ -15,7 +15,7 @@ import { CRACK, LOCK_COUNT, lockAt, locksOpened, nearBlock } from '../../vault/s
 
 export { CRACK, LOCK_COUNT };
 const LAST = LOCK_COUNT - 1;
-const STILL = 4.2;      // paid out where nothing may move: the picture of this moment (3.9.52: the lights went on fading with the time)
+const STILL = 4.2;      // paid out where nothing may move: the picture of this moment (3.9.51: the lights went on fading with the time)
 
 // parts drawn once: rect x0,y0..x1,y1 in the scene's units, as sharp as it is shown (k: sharper)
 export const toolsFor = (v) => {

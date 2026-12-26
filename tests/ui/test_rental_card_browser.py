@@ -492,7 +492,7 @@ def main():
                     pics.append(page.evaluate(PICTURE))
                     if len(pics) > 5 and pics[-1] != shut and len(set(pics[-6:])) == 1:
                         break
-                while time.time() - t0 < 6.5:                        # and until shortly before it is over (3.9.52: the lights faded)
+                while time.time() - t0 < 6.5:                        # and until shortly before it is over (3.9.51: the lights faded)
                     page.wait_for_timeout(400)
                     pics.append(page.evaluate(PICTURE))
                 n = page.evaluate(NUMBERS)
