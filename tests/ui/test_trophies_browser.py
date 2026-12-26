@@ -237,10 +237,10 @@ def main():
                 pg.keyboard.press('ArrowRight')
                 pg.wait_for_timeout(450)
             try:                        # a slow machine is still turning the page
-                pg.wait_for_function("() => { const e = document.querySelector('[data-lc=trophies]'), r = e && e.getBoundingClientRect(); return r && r.left >= -1 && r.right <= innerWidth + 1; }", timeout=10000)
+                pg.wait_for_function("() => ['trophies', 'luckrace'].every((k) => { const e = document.querySelector(`[data-lc=\"${k}\"]`), r = e && e.getBoundingClientRect(); return r && r.left >= -1 && r.right <= innerWidth + 1; })", timeout=20000)
             except Exception:
                 pass                    # it says below what it saw
-            pg.wait_for_timeout(500)
+            pg.wait_for_timeout(300)
             seen = pg.evaluate("""() => ['trophies', 'luckrace'].map((k) => { const e = document.querySelector(`[data-lc="${k}"]`); if (!e) return null; if (innerHeight < 500) e.scrollIntoView({ block: 'end', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.left >= -1, r.right <= innerWidth + 1, innerHeight < 500 || r.top >= 0, r.bottom <= innerHeight + 1, r.width > 200]; })""")
             check(f'{size[0]}x{size[1]}: the sixth page has both, whole' + (' (a phone on its side scrolls)' if size[1] < 500 else ''), all(x and all(x) for x in seen), seen)
             bad = pg.evaluate(T.LOOK)
