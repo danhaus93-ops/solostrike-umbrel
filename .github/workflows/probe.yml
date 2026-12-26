@@ -1,0 +1,25 @@
+name: Probe
+on:
+  push:
+    branches: ['probe-*']
+permissions:
+  contents: read
+jobs:
+  first-page:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow numpy
+      - run: timeout 600 python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1 || (tail -20 "$RUNNER_TEMP/webkit-install.log"; exit 1)
+      - run: |
+          for i in 1 2 3 4; do echo "== browser $i"; timeout 170 python3 -u tests/ui/_probe.py --dist "$RUNNER_TEMP/ui-dist" --webkit --shots "$RUNNER_TEMP/shots" || true; done
