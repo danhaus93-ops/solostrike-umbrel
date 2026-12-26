@@ -562,6 +562,43 @@ def main():
         for dpr, got in pg.evaluate(SAME).items():
             check(f'on a {dpr}x screen: {got["card"]} apart by the graphics card, {got["sheet"]} from the sheet (an empty card: {got["nothing"]})', got['ok'] and max(got['card'], got['sheet']) < got['nothing'] * 0.3, got)
         pg.context.close()
+
+        print('[15] A miner that is being looked after')      # 3.9.51: restarted, or its owner has to look
+        def cared(crew, phases):
+            st, at_ = state('btc', crew=crew), int(time.time() * 1000)
+            names = [w['name'] for w in st['workers']]
+            for k in phases:
+                st['workers'][k].update(status='offline', hashrate=0, lastSeen=at_ - 12 * MIN)
+            st['care'] = {'doing': {names[k]: {'phase': ph, 'tries': 1} for k, ph in phases.items() if ph}, 'past': [
+                {'name': names[0], 'at': at_ - 9 * DAY, 'ok': True, 'tookMs': 40000}, {'name': names[0], 'at': at_ - 3 * DAY, 'ok': True, 'tookMs': 48000},
+                {'name': names[0], 'at': at_ - 2 * DAY, 'ok': False, 'tookMs': None}, {'name': names[-1], 'at': at_ - DAY, 'ok': True, 'tookMs': 190000}]}
+            return st
+        SAID = """() => [...document.querySelectorAll('[data-care]')].map((e) => { const r = e.getBoundingClientRect(), b = e.closest('.ss-card').getBoundingClientRect(), c = getComputedStyle(e);
+          return { k: e.dataset.care, t: e.textContent, color: c.color, fits: r.left >= b.left && r.right <= b.right - 4 && e.parentElement.scrollWidth <= e.parentElement.clientWidth + 1 && r.height < 1.7 * parseFloat(c.fontSize) }; })"""
+        pg = visit('btc', cared(3, {0: None, 1: 'waiting', 2: 'stuck'}))
+        got = pg.evaluate(SAID)
+        check('offline, restarting, needs you: each in its colour', [g['k'] for g in got] == ['offline', 'restarting…', 'needs you'] and len({g['color'] for g in got}) == 3, got)
+        check("how often it helped this week, beside how many are online", pg.locator('[data-care-count]').get_attribute('data-care-count') == '2' and '0/3' in pg.locator('[data-lc="crew"]').inner_text(), pg.locator('[data-care-count]').count())
+        pg.locator('[data-hero]').first.click()
+        pg.wait_for_selector('[data-care-lines]', timeout=4000)
+        lines = pg.locator('[data-care-lines]').inner_text()
+        check('its own page has the times of this week, the last one first', lines.count('back after 48 seconds') == 1 and lines.index('did not help') < lines.index('back after') and '40 seconds' not in lines and '3 minutes' not in lines, lines)
+        pg.context.close()
+        pg = visit('btc', {**state('btc', crew=3), 'care': {'doing': {}, 'past': []}})
+        check('nothing was done: nothing is said', pg.locator('[data-care-count], [data-care]').count() == 0 and not pg.errs, pg.errs)
+        pg.context.close()
+        pg = visit('btc', cared(6, {1: 'waiting', 2: 'stuck', 3: None}), (1280, 800), wait='.ssdesk .crew')
+        got = pg.evaluate("() => [...document.querySelectorAll('.ssdesk .crew [data-care]')].map((e) => [e.dataset.care, e.scrollWidth <= e.parentElement.clientWidth + 1, e.closest('.top').querySelector('.nm').getBoundingClientRect().width > 30])")
+        check('the same on a computer', got == [['restarting…', True, True], ['needs you', True, True], ['off', True, True]] and pg.locator('.ssdesk [data-care-count]').count() == 1 and not pg.errs, (got, pg.errs))
+        pg.context.close()
+        for lang in (['en', 'de', 'ru'] if args.quick else LANGS):
+            for crew, phases in ((1, {0: 'waiting'}), (2, {0: 'waiting', 1: 'stuck'}), (3, {0: 'waiting', 1: 'stuck'}), (6, {1: 'waiting', 2: 'stuck'})):
+                if crew < 3 and lang not in ('en', 'de', 'ru'):
+                    continue
+                pg = visit('btc', cared(crew, phases), (360, 640), store={'ss_lang_v1': lang})
+                got, bad = pg.evaluate(SAID), [x for x in pg.evaluate(LOOK) if x.startswith('crew')]
+                check(f'in {lang}, {crew} of them on a small phone: the words fit', len(got) == len(phases) and all(g['fits'] for g in got) and (lang == 'en' or not {g['t'] for g in got} & {'restarting…', 'needs you'}) and not bad and not pg.errs, (got, bad, pg.errs))
+                pg.context.close()
         browser.close()
 
     print(f'\n{len(failures)} failed' if failures else '\nall passed')

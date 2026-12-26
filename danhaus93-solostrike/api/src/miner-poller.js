@@ -900,6 +900,9 @@ function extractCgminerLive(summary, stats, devs, fwDesc, power = [], version = 
         if (bin !== null) live.advanced.siliconBin = String(bin);
         const wm = parseAvalonMmField(v, 'WORKMODE');
         const wl = parseAvalonMmField(v, 'WORKLEVEL');
+        // 3.9.51: "SYSTEMSTATU[Work: In Work, Hash Board: 1]", or "In Idle" when it was sent to sleep: then it is not hanging
+        const work = /\bSYSTEMSTATU\w*\[\s*Work:\s*([^,\]]+)/i.exec(v);
+        if (work) live.standby = !/in\s*work/i.test(work[1]);
         if (wm !== null) live.advanced.workMode = wl !== null ? `mode ${wm} · level ${wl}` : `mode ${wm}`;
 
         if (mmPower !== null && mmPower > 0 && mmPower < 20000) {
@@ -909,7 +912,7 @@ function extractCgminerLive(summary, stats, devs, fwDesc, power = [], version = 
           if (maxTemp === null || mmTemp > maxTemp) maxTemp = mmTemp;
           live.tempDetails.push({ id: String(key), tempC: mmTemp });
         }
-        if (mmFan !== null && mmFan > 0 && mmFan < 20000) {
+        if (mmFan !== null && mmFan >= 0 && mmFan < 20000) {      // 3.9.51: 0 as well, a fan that has stopped
           if (maxFanRpm === null || mmFan > maxFanRpm) maxFanRpm = mmFan;
         }
         if (mmFanR !== null && mmFanR >= 0 && mmFanR <= 100) {
@@ -1277,6 +1280,8 @@ function extractEspMinerLive(d) {
   else if (typeof d.pidTargetTemp === 'number' && d.pidTargetTemp > 0) live.tempTargetC = d.pidTargetTemp;
   if (typeof d.overclockEnabled !== 'undefined') live.overclockEnabled = !!d.overclockEnabled;
   if (typeof d.overheat_mode !== 'undefined') live.overheatMode = !!d.overheat_mode;
+  // 3.9.51: it went over to its second pool, so it isn't hanging when no shares come here
+  if (d.isUsingFallbackStratum !== undefined && d.isUsingFallbackStratum !== null) live.onFallback = !!Number(d.isUsingFallbackStratum);
   if (typeof d.boardVersion === 'string' && d.boardVersion.trim()) live.boardVersion = d.boardVersion.trim();
   else if (typeof d.boardVersion === 'number') live.boardVersion = String(d.boardVersion);
   // Rolling hashrate windows (NerdQAxe exposes these directly; H/s).

@@ -37,6 +37,7 @@ import { makeTT } from '../i18n.js';
 import { when, word } from '../words.js';
 import { lsCopyOrShow } from '../clipboard.js';
 import MinerArt from './MinerArt.jsx';
+import { CareCount, OffWord } from './MinerCare.jsx';
 import Tier from './cards/Tier.jsx';
 import { ltr } from './cards/num.js';
 import { barScale, fleetPower, refused, smallPct, steadiness, usualHr, windowsOf } from './cards/stats.js';
@@ -338,6 +339,7 @@ const CSS = `
 .ssdesk .miner .mi{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 7px}
 .ssdesk .miner .art{grid-row:1/3}.ssdesk .miner .uptime{grid-column:1/-1;margin-top:0}
 @container miner (max-width:159px){.ssdesk .miner .mi{column-gap:6px}.ssdesk .miner .art{width:28px!important;height:28px!important}}
+@container miner (max-width:215px){.ssdesk .miner .hash [data-sign]{font-size:0}.ssdesk .miner .hash [data-sign]::after{content:attr(data-sign);font-size:.66rem}}
 .ssdesk .miner:hover{background:rgba(var(--amber-rgb),0.06);box-shadow:inset 0 0 0 1px rgba(var(--amber-rgb),0.18)}
 .ssdesk .miner .top{display:flex;align-items:center;gap:6px}
 .ssdesk .miner .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex:none}.ssdesk .miner.off .dot{background:var(--red);box-shadow:0 0 6px var(--red)}
@@ -467,7 +469,7 @@ function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
 }
 
 /* ---------- Crew tile grid (real workers) ---------- */
-function Crew({ workers, aliases, displayName, onWorkerClick }){
+function Crew({ workers, care, aliases, displayName, onWorkerClick }){
   const list=(workers||[]).slice(0,60), n=list.length;
   const box=useRef(null);
   useLayoutEffect(()=>{
@@ -492,7 +494,7 @@ function Crew({ workers, aliases, displayName, onWorkerClick }){
         return (
           <div key={w.name||i} className={`miner${on?'':' off'}`} onClick={()=>onWorkerClick&&onWorkerClick(w)} title={w.minerType||''}><div className="mi">
             <MinerArt w={on?w:{...w,status:'offline'}} size={34} className="art"/>
-            <div className="top"><span className="dot"/><Sv2Tag w={w}/><span className="nm">{name}</span><span className="hash">{on?hrShort(w.hashrate):_tt('off')}</span></div>
+            <div className="top"><span className="dot"/><Sv2Tag w={w}/><span className="nm">{name}</span><span className="hash">{on?hrShort(w.hashrate):<OffWord care={care} name={w.name} tt={_tt} none="off"/>}</span></div>
             <div className="tele"><div className={tcls}><b>{tC!=null?tC+'°':'—'}</b>{_tt('temp')}</div><div><b>{fan}</b>{_tt('fan')}</div><div><b>{fw}</b>{_tt('fw')}</div><div><b>{acc}</b>{_tt('acc')}</div></div>
             <div className="uptime" title={_tt('Last 24 hours: green was online, red offline')}>{Array.from({length:SLOTS}).map((_,j)=>{const isPh=j<ph;const s=isPh?null:samples[j-ph];const cls=isPh?'':(s&&s.status==='online'?'on':'dn');return <i key={j} className={cls}/>;})}</div>
           </div></div>
@@ -801,8 +803,8 @@ export default function DesktopPages({
                 )}
               </div>
               <div className={crewTree ? 'panel has-tree' : 'panel'}>
-                <div className="zlabel">{tt('The Crew · live telemetry')} · {liveW}/{totW}</div>
-                <Crew workers={workers} aliases={aliases} displayName={displayName} onWorkerClick={onWorkerClick}/>
+                <div className="zlabel">{tt('The Crew · live telemetry')} · {liveW}/{totW} <CareCount care={poolState?.care} tt={tt}/></div>
+                <Crew workers={workers} care={poolState?.care} aliases={aliases} displayName={displayName} onWorkerClick={onWorkerClick}/>
                 {crewTree}
               </div>
             </div>

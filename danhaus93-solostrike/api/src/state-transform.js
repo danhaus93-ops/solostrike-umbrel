@@ -249,6 +249,9 @@ function transformState(state, opts) {
     sync:                 state.sync      || null,
     privateMode:          state.privateMode || false,
     tempOverrides:        state.tempOverrides || {}, // v3.1.1: per-miner thresholds
+    tempLimits:           state.tempLimits || null,  // 3.9.51: everybody's; null = the dashboard's own
+    careSettings:         state.careSettings || null, // 3.9.51: whether a miner that hangs is started again
+    care:                 state.care || null,        // 3.9.51: which are being looked after, and what was done
     minerModels:          state.minerModels || {},   // 3.9.34: the model picked for a miner
     lang:                 state.lang || null,        // 3.9.46: what the pool itself writes in; null = never told
     currencies:           state.currencies || [],    // 3.9.47: the ones it reads a price in (prices.js)

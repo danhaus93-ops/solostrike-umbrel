@@ -8,6 +8,8 @@ names. Every test had put them on by writing the browser's storage. So here noth
   - themes: a tap on every tile puts that look on, and the tile has the tick the next time
   - choices: every other choice in Settings that shows which one is on: a tap on each of them
     turns it on, and it is still on after the page is opened again
+  - my miners (3.9.51): what is set there reaches the pool, and what the pool says shows there
+  - webhooks (3.9.51): what one is told of can be changed
 
     python3 tests/ui/test_settings_browser.py --dist DIR --chrome PATH
     python3 tests/ui/test_settings_browser.py --dist DIR --webkit      (Safari's engine: an iPhone's)
@@ -62,25 +64,31 @@ def main():
         browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
-        def visit(coin, size=(390, 844)):
+        def visit(coin, size=(390, 844), has=None, more={}, get={}):
             """A dashboard on a phone that was set up before, and nothing else chosen."""
             ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block', has_touch=True)
             keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_performance_mode_v1': 'true'}
             ctx.add_init_script('for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);' % json.dumps(keep))
             ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
             ctx.route('https://**', lambda r: r.abort())
-            page, st = ctx.new_page(), T.state(coin)
-            page.errs = []
+            page, st = ctx.new_page(), {**T.state(coin), **(has or {})}
+            page.errs, page.posts, socks = [], [], []
             answers = {'/api/state': st, '/api/config': {'payoutAddress': st['payoutAddress'], 'ok': True}, '/api/health/detailed': T.HEALTH,
                        '/api/ports': {'main': '3335' if coin == 'bch' else '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336', 'sv2Pubkey': 'x', 'platform': 'umbrel', 'coin': coin},
-                       '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}}
+                       '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}, **get}
 
             def api(route):
                 path = re.sub(r'^https?://[^/]+', '', route.request.url).split('?')[0]
+                if route.request.method == 'POST':
+                    page.posts.append((path, json.loads(route.request.post_data or '{}')))
+                    if path in more:                   # the pool does what it is told, and tells every open dashboard
+                        more[path](st, answers, page.posts[-1][1])
+                        for s in socks:
+                            s.send(json.dumps({'type': 'STATE_UPDATE', 'data': st}))
                 route.fulfill(status=200, content_type='application/json', body=json.dumps(answers.get(path, {'ok': True})))
             ctx.route('**/api/**', api)
             page.on('pageerror', lambda e: page.errs.append(str(e)[:200]))
-            page.route_web_socket(re.compile(r'.*/api/ws.*'), lambda s: s.send(json.dumps({'type': 'STATE_UPDATE', 'data': st})))
+            page.route_web_socket(re.compile(r'.*/api/ws.*'), lambda s: (socks.append(s), s.send(json.dumps({'type': 'STATE_UPDATE', 'data': st}))))
             page.goto(base)
             page.wait_for_selector('.ss-card', timeout=60000)
             return ctx, page
@@ -119,6 +127,57 @@ def main():
                 check('  beside its name, not on it', page.evaluate(CLEAR), page.evaluate(CLEAR))
             check('no errors on the page', not page.errs, page.errs[:2])
             ctx.close()
+        print('--- My miners', flush=True)
+
+        def config(st, answers, body):
+            if 'care' in body:
+                st['careSettings'] = {**st['careSettings'], **body['care']}
+            if 'tempLimits' in body:
+                st['tempLimits'] = body['tempLimits']
+        ctx, page = visit('btc', has={'careSettings': {'restart': False, 'afterMin': 10}, 'tempLimits': {'amber': 70, 'red': 78}, 'care': {'doing': {}, 'past': []}}, more={'/api/config': config})
+        settings(page, 'My miners')
+        sent = lambda: [b for q, b in page.posts if q == '/api/config']   # noqa: E731
+        switch, box = page.locator('[data-care-switch]'), page.locator('[data-miner-care]')
+        check('restarting is off until it is switched on, and then asks nothing more', switch.get_attribute('aria-checked') == 'false' and page.locator('[data-care-min]').count() == 0)
+        check("the limits are the pool's", page.locator('.ls-pop input[type=number]').evaluate_all('(l) => l.map((e) => e.value)') == ['70', '78'], page.locator('.ls-pop input').evaluate_all('(l) => l.map((e) => e.type + e.value)'))
+        switch.tap()
+        page.wait_for_selector('[data-care-min]')
+        check('a tap switches it on, at the pool', switch.get_attribute('aria-checked') == 'true' and sent() == [{'care': {'restart': True}}], sent())
+        page.locator('[data-care-min="30"]').tap()
+        page.wait_for_function("() => document.querySelector('[data-care-min=\"30\"]').getAttribute('aria-pressed') === 'true'")
+        check('and the minutes', sent()[-1] == {'care': {'afterMin': 30}} and page.locator('[data-care-min][aria-pressed=true]').count() == 1, sent())
+        page.locator('.ls-pop input[type=number]').nth(1).fill('72')
+        page.locator('.ls-pop input[type=number]').nth(1).blur()
+        page.wait_for_timeout(1500)
+        check('a new limit reaches the pool too, for the message is sent from there', sent()[-1] == {'tempLimits': {'amber': 70, 'red': 72}}, sent())
+        switch.tap()
+        page.wait_for_function("() => !document.querySelector('[data-care-min]')")
+        check('and off again', sent()[-1] == {'care': {'restart': False}} and 'Bitaxe' in box.inner_text(), sent()[-1])
+        check('the names of the miners are on the same page', page.locator('.ls-pop').inner_text().upper().count('ALIASES') >= 1, '')
+        check('no errors on the page', not page.errs, page.errs[:2])
+        ctx.close()
+
+        print('--- Webhooks: what one is told of', flush=True)
+        hooks = [{'id': 'wh_1', 'name': 'My Discord', 'urlPreview': 'https://discord.com/…', 'events': ['block_found', 'worker_offline']}]
+
+        def events(st, answers, body):
+            if body.get('op') == 'events':
+                hooks[0]['events'] = body['events']
+        ctx, page = visit('btc', more={'/api/webhooks': events}, get={'/api/webhooks': {'hooks': hooks}})
+        settings(page, 'Webhooks')
+        page.locator('.ls-pop button', has_text=re.compile('^Edit$', re.I)).tap()
+        one = page.locator('[data-hook-open]')
+        one.wait_for()
+        ticked = lambda: one.locator('label').evaluate_all('(l) => l.filter((e) => e.querySelector("input").checked).map((e) => e.textContent.trim())')   # noqa: E731
+        check('Edit shows what it is told of now', ticked() == ['Block found (strike)', 'Worker offline'], ticked())
+        one.locator('label', has_text='Miner too hot').tap()
+        one.locator('label', has_text='Worker offline').tap()
+        one.locator('button', has_text=re.compile('^Save$', re.I)).tap()
+        page.wait_for_function("() => !document.querySelector('[data-hook-open]')")
+        page.wait_for_timeout(300)
+        check('Save tells the pool, and the list has it', page.posts[-1] == ('/api/webhooks', {'op': 'events', 'id': 'wh_1', 'events': ['block_found', 'miner_hot']}) and 'miner too hot' in page.locator('.ls-pop').inner_text().lower().split('configured')[-1], page.posts[-1])
+        check('no errors on the page', not page.errs, page.errs[:2])
+        ctx.close()
         browser.close()
     srv.shutdown()
     print('\nall passed' if not failures else f'\n{len(failures)} FAILED: ' + '; '.join(failures))

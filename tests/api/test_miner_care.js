@@ -1,0 +1,219 @@
+// The part that looks after the miners (api/src/miner-care.js, 3.9.51): one that hangs is started
+// again, and only when that is the thing to do; one that is too hot, slow or without its fan is told
+// of. With a clock of its own, so a night passes in a moment.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+const SRC = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api', 'src');
+const { createMinerCare, cleanCare, mines, isLan, limitsOf } = require(path.join(SRC, 'miner-care'));
+const webhooks = require(path.join(SRC, 'webhooks'));
+
+const MIN = 60e3, HOUR = 60 * MIN, ADDR = 'bc1qexampleexampleexampleexampleexample00';
+const flush = () => new Promise((r) => setImmediate(r));
+
+// A pool with its miners. Each sends a share every `each` ms until it hangs; `run(ms)` lets time pass.
+function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 10 }, runtimeSec = 86400, limits, history, settle = true } = {}) {
+  const w = { t: 1e12, sent: [], restarts: [], workers: {}, records: {}, cures: true, bootMs: 48e3, reach: true, pool: { stale: false, synced: true, runtimeSec }, care: cleanCare(care), cfg: limits || {} };
+  names.forEach((n, i) => {
+    const name = `${ADDR}.${n}`;
+    w.workers[name] = { name, ip: `192.168.1.${50 + i}`, lastSeen: w.t, diff: 1000, hashrate1h: 1.2e12, hashrate5m: 1.2e12, hangs: false, wakesAt: 0 };
+    w.records[name] = { adapter: 'esp-miner', lastCheckedAt: 0, alignment: { status: 'esp-no-pools' }, live: { tempC: 60, fanRpm: 4000, fanPct: 50, hashrateReported: 1.2e12, frequencyMhz: 600, uptimeSec: 9e5, advanced: { stratumUser: name } } };
+  });
+  w.is = (n) => w.workers[`${ADDR}.${n}`]; w.says = (n) => w.records[`${ADDR}.${n}`].live; w.rec = (n) => w.records[`${ADDR}.${n}`];
+  const now = () => w.t;
+  w.miner = createMinerCare({ now, history,
+    fire: (event, p) => w.sent.push({ event, ...p.workers[0], all: p.workers.length, at: w.t }),
+    restart: async (name) => { w.restarts.push({ name: name.split('.')[1], at: w.t }); if (w.cures) w.workers[name].wakesAt = w.t + w.bootMs; return { ok: true }; },
+    read: async (name) => (w.reach ? { ...w.records[name], lastCheckedAt: w.t } : { error: 'timeout', live: null, adapter: 'esp-miner' }) });
+  w.alerts = webhooks.createWorkerAlerts({ now, quiet: w.miner.quiet, fire: (event, p) => w.sent.push({ event, name: p.workers[0].name, all: p.workers.length, at: w.t }) });
+  w.run = async (ms, step = 10e3) => {
+    for (const end = w.t + ms; w.t < end;) {
+      w.t += step;
+      for (const m of Object.values(w.workers)) { if (m.wakesAt && w.t >= m.wakesAt) { m.hangs = false; m.lastSeen = m.wakesAt; m.wakesAt = 0; } if (!m.hangs) m.lastSeen = w.t; }
+      if (w.t % MIN < step) for (const r of Object.values(w.records)) if (!r.error) r.lastCheckedAt = w.t;
+      w.miner.check({ workers: w.workers, records: w.records, pool: w.pool, care: w.care, address: ADDR, limits: limitsOf(w.cfg) }); w.alerts(w.workers); await flush(); await flush();
+    }
+    return w;
+  };
+  w.told = (e) => w.sent.filter((x) => !e || x.event === e);
+  return settle ? w.run(20 * MIN) : Promise.resolve(w);
+}
+
+test('a miner that hangs is started again after ten minutes, and that is one message, not three', async () => {
+  const w = await world(); w.is('bitaxe').hangs = true; const from = w.t;
+  await w.run(9 * MIN); assert.equal(w.restarts.length, 0, 'not before its time');
+  await w.run(6 * MIN); assert.deepEqual(w.restarts.map((r) => r.name), ['bitaxe']);
+  assert.ok(w.restarts[0].at - from >= 10 * MIN - 10e3 && w.restarts[0].at - from <= 10 * MIN + 20e3, 'ten minutes');
+  assert.equal(w.sent.length, 1); const [m] = w.sent; assert.equal(m.event, 'miner_restart'); assert.ok(!m.stuck); assert.ok(m.tookMs >= 48e3 && m.tookMs <= 50e3, m.tookMs); assert.equal(m.hashrate, 1.2e12); assert.equal(Math.round(m.sinceMs / MIN), 10);
+  await w.run(2 * HOUR); assert.equal(w.sent.length, 1, 'and nothing after it'); assert.equal(w.restarts.length, 1);
+  const seen = w.miner.view(); assert.deepEqual(seen.doing, {}); assert.equal(seen.past.length, 1); assert.equal(seen.past[0].ok, true); assert.equal(seen.past[0].tookMs, m.tookMs);
+});
+
+test('three tries, then it says that somebody has to look, once; back by itself is told as ever', async () => {
+  const w = await world(); w.cures = false; w.is('bitaxe').hangs = true; await w.run(5 * HOUR);
+  assert.equal(w.restarts.length, 3); assert.ok(w.restarts[1].at - w.restarts[0].at >= 10 * MIN && w.restarts[2].at - w.restarts[1].at >= 10 * MIN);
+  assert.deepEqual(w.told().map((x) => [x.event, !!x.stuck, x.tries]), [['miner_restart', true, 3]]);
+  assert.equal(w.miner.view().doing[`${ADDR}.bitaxe`].phase, 'stuck');
+  w.is('bitaxe').hangs = false; await w.run(5 * MIN); assert.deepEqual(w.told().map((x) => x.event), ['miner_restart', 'worker_online']); assert.deepEqual(w.miner.view().doing, {});
+});
+
+test('it helps at the second try, and says so', async () => {
+  const w = await world(); w.cures = false; w.is('bitaxe').hangs = true; await w.run(15 * MIN); w.cures = true; await w.run(20 * MIN);
+  assert.equal(w.restarts.length, 2); assert.deepEqual(w.told().map((x) => [x.event, !!x.stuck, x.tries]), [['miner_restart', false, 2]]); assert.deepEqual(w.miner.view().past.map((h) => h.ok), [false, true]);
+});
+
+test('switched off, nothing is restarted: the alert of before', async () => {
+  const w = await world({ care: { restart: false } }); w.is('bitaxe').hangs = true; await w.run(HOUR);
+  assert.equal(w.restarts.length, 0); assert.deepEqual(w.told().map((x) => x.event), ['worker_offline']);
+});
+
+const LEFT = {
+  'it mines for another pool': (w) => { w.says('bitaxe').advanced.stratumUser = 'someoneelse.rig'; },
+  'it was given a new name': (w) => { w.says('bitaxe').advanced.stratumUser = `${ADDR}.kitchen`; },
+  'it went over to its second pool': (w) => { w.says('bitaxe').onFallback = true; },
+  'another worker at its address still sends shares': (w) => { w.is('nerd').ip = w.is('bitaxe').ip; },
+  'it stands by': (w) => { w.says('bitaxe').standby = true; },
+  'it can not be reached': (w) => { w.reach = false; },
+  'it does not say for whom it is hashing': (w) => { delete w.says('bitaxe').advanced.stratumUser; w.rec('bitaxe').alignment = { status: 'unverifiable' }; },
+  'its pool list has ours second': (w) => { delete w.says('bitaxe').advanced.stratumUser; w.rec('bitaxe').adapter = 'cgminer'; w.says('bitaxe').model = 'Avalon Q'; w.rec('bitaxe').alignment = { status: 'backup' }; },
+};
+for (const [why, set] of Object.entries(LEFT)) test(`left alone, and told as offline: ${why}`, async () => {
+  const w = await world(); set(w); w.is('bitaxe').hangs = true; await w.run(HOUR);
+  assert.equal(w.restarts.length, 0); assert.deepEqual(w.told().map((x) => [x.event, x.name]), [['worker_offline', 'bitaxe']]);
+});
+
+test('one that switched itself off because it was too hot is not started again: that is told in place of offline', async () => {
+  const w = await world(); w.says('bitaxe').overheatMode = true; w.is('bitaxe').hangs = true; await w.run(HOUR);
+  assert.equal(w.restarts.length, 0); assert.deepEqual(w.told().map((x) => [x.event, !!x.overheated]), [['miner_hot', true]]);
+});
+
+test('not an address outside the home, not a kind it can not restart', async () => {
+  for (const set of [(w) => { w.is('bitaxe').ip = '88.12.4.9'; }, (w) => { w.rec('bitaxe').adapter = 'cgminer'; w.says('bitaxe').model = 'Antminer S19 XP'; }, (w) => { w.rec('bitaxe').adapter = null; }]) {
+    const w = await world(); set(w); w.is('bitaxe').hangs = true; await w.run(HOUR); assert.equal(w.restarts.length, 0); assert.deepEqual(w.told().map((x) => x.event), ['worker_offline']);
+  }
+  const w = await world(); w.rec('bitaxe').adapter = 'cgminer'; Object.assign(w.says('bitaxe'), { model: 'Avalon Nano 3S', hashrateReported: 0, standby: false }); w.rec('bitaxe').alignment = { status: 'unverifiable' }; delete w.says('bitaxe').advanced.stratumUser;
+  w.is('bitaxe').hangs = true; await w.run(15 * MIN); assert.equal(w.restarts.length, 1, 'an Avalon that does nothing at all is');
+  for (const [ip, home] of [['192.168.50.41', 1], ['10.0.0.4', 1], ['172.20.1.1', 1], ['::ffff:192.168.1.5', 1], ['172.32.0.1', 0], ['8.8.8.8', 0], ['100.72.1.1', 1], ['100.128.1.1', 0], ['', 0], [null, 0]]) assert.equal(isLan(ip), !!home, String(ip));
+});
+
+test('all of them at once is the pool or the network, never the miners', async () => {
+  const w = await world({ names: ['a', 'b', 'c'] }); for (const n of ['a', 'b', 'c']) w.is(n).hangs = true; await w.run(HOUR); assert.equal(w.restarts.length, 0);
+  const one = await world({ names: ['a'] }); one.is('a').hangs = true; await one.run(15 * MIN); assert.equal(one.restarts.length, 1, 'a miner that is the only one is still looked after');
+});
+
+test('nothing while the pool or the node is not well, or has only just started', async () => {
+  for (const pool of [{ stale: true, synced: true, runtimeSec: 1e5 }, { stale: false, synced: false, runtimeSec: 1e5 }, { stale: false, synced: true, runtimeSec: 300 }]) {
+    const w = await world(); w.pool = pool; w.is('bitaxe').hangs = true; await w.run(HOUR); assert.equal(w.restarts.length, 0, JSON.stringify(pool));
+  }
+  const w = await world({ settle: false }); w.is('bitaxe').hangs = true; await w.run(14 * MIN); assert.equal(w.restarts.length, 0, 'this app has just started'); await w.run(5 * MIN); assert.equal(w.restarts.length, 1);
+});
+
+test('hands off for a while when its owner is at it', async () => {
+  const w = await world(); w.is('bitaxe').hangs = true; await w.run(8 * MIN); w.miner.hands(`${ADDR}.bitaxe`); await w.run(10 * MIN); assert.equal(w.restarts.length, 0); await w.run(8 * MIN); assert.equal(w.restarts.length, 1);
+});
+
+test('a slow miner is given the time it needs, and one long gone is left', async () => {
+  const w = await world(); Object.assign(w.is('bitaxe'), { hashrate1h: 1e9, diff: 50 }); w.is('bitaxe').hangs = true;      // a share every 215 s: five of them are 18 minutes
+  await w.run(17 * MIN); assert.equal(w.restarts.length, 0); await w.run(4 * MIN); assert.equal(w.restarts.length, 1);
+  const g = await world({ care: { restart: false } }); g.is('bitaxe').hangs = true; await g.run(7 * HOUR, MIN); g.care = cleanCare({ restart: true }); await g.run(HOUR); assert.equal(g.restarts.length, 0, 'seven hours silent when it was switched on');
+});
+
+test('at most six a day for one miner, then it asks for help', async () => {
+  const w = await world(); for (let i = 0; i < 9; i++) { w.is('bitaxe').hangs = true; await w.run(40 * MIN); }
+  assert.equal(w.restarts.length, 6); assert.equal(w.told('miner_restart').filter((x) => x.stuck).length, 1);
+});
+
+test('what was done is kept over a restart of the app', async () => {
+  const w = await world(); w.is('bitaxe').hangs = true; await w.run(20 * MIN); const kept = JSON.parse(JSON.stringify(w.miner.history()));
+  const n = await world({ history: kept }); assert.equal(n.miner.view().past.length, 1); assert.deepEqual((await world({ history: 'nonsense' })).miner.view().past, []);
+});
+
+test('too hot: told after two readings, once, with its limit; and once more when it has cooled down', async () => {
+  const w = await world(); w.says('nerd').tempC = 84; await w.run(60e3 + 5e3); assert.equal(w.sent.length, 0, 'one reading may be wrong'); await w.run(HOUR);
+  assert.deepEqual(w.told().map((x) => [x.event, x.tempC, x.limitC, x.fanPct, x.hashrate]), [['miner_hot', 84, 80, 50, 1.2e12]]);
+  w.says('nerd').tempC = 77; await w.run(10 * MIN); assert.equal(w.sent.length, 1, 'not yet cool'); w.says('nerd').tempC = 70; await w.run(5 * MIN); assert.deepEqual(w.told().map((x) => [x.event, !!x.cooled, x.tempC]).at(-1), ['miner_hot', true, 70]); assert.equal(w.sent.length, 2);
+  for (let i = 0; i < 6; i++) { w.says('nerd').tempC = i % 2 ? 70 : 84; await w.run(4 * MIN); } assert.ok(w.told('miner_hot').filter((x) => !x.cooled).length <= 2, 'going up and down all the time is not told all the time');
+});
+
+test('each miner has its own limit, else everybody\'s, else 80', async () => {
+  const L = limitsOf({ tempLimits: { amber: 60, red: 68 }, tempOverrides: { q: { amber: 85, red: 95 } } }); assert.deepEqual([L.of('q'), L.of('x'), limitsOf({}).of('x')], [95, 68, 80]);
+  const w = await world({ limits: { tempLimits: { red: 58 }, tempOverrides: { [`${ADDR}.nerd`]: { red: 90 } } } }); await w.run(5 * MIN); assert.deepEqual([...new Set(w.told('miner_hot').map((x) => x.name.split('.')[1]))], ['bitaxe']);
+});
+
+test('several at once are one message', async () => {
+  const w = await world({ names: ['a', 'b', 'c'] }); for (const n of ['a', 'b', 'c']) w.says(n).tempC = 90; await w.run(5 * MIN); assert.equal(w.sent.length, 1); assert.equal(w.sent[0].all, 3);
+});
+
+test('half of what it usually does: told once, after it has learnt what that is, and learnt again at another speed', async () => {
+  const w = await world(); await w.run(2 * HOUR); w.says('nerd').hashrateReported = 0.5e12; await w.run(30 * MIN);
+  const [m] = w.told(); assert.equal(m.event, 'miner_half'); assert.ok(Math.abs(m.usual - 1.2e12) < 1e10); assert.ok(m.hashrate < 0.61e12); assert.equal(w.sent.length, 1);
+  await w.run(5 * HOUR); assert.equal(w.sent.length, 1); w.says('nerd').hashrateReported = 1.2e12; await w.run(HOUR); w.says('nerd').hashrateReported = 0.5e12; await w.run(HOUR); assert.equal(w.sent.length, 2, 'it had recovered in between');
+  await w.run(26 * HOUR, 20e3); w.says('nerd').hashrateReported = 0.2e12; await w.run(2 * HOUR); assert.equal(w.sent.length, 3, 'a day of it is what is usual now, and half of that is news again'); assert.ok(Math.abs(w.sent[2].usual - 0.5e12) < 1e10);
+  const s = await world(); await s.run(2 * HOUR); Object.assign(s.says('nerd'), { hashrateReported: 0.5e12, frequencyMhz: 300 }); await s.run(5 * HOUR); assert.equal(s.sent.length, 0, 'its owner turned it down');
+  const n = await world(); n.says('nerd').hashrateReported = 0.4e12; await n.run(20 * MIN); assert.equal(n.sent.length, 0, 'nothing is known of it yet');
+});
+
+test('a fan that stops is told of; one that was never there, or a miner that rests, is not', async () => {
+  const w = await world(); w.says('nerd').fanRpm = 0; await w.run(HOUR); assert.deepEqual(w.told().map((x) => [x.event, x.tempC]), [['miner_fan', 60]]);
+  const n = await world({ settle: false }); n.says('nerd').fanRpm = 0; n.says('bitaxe').fanRpm = null; await n.run(HOUR); assert.equal(n.sent.length, 0);
+  const r = await world(); Object.assign(r.says('nerd'), { fanRpm: 0, hashrateReported: 0 }); await r.run(HOUR); assert.equal(r.sent.length, 0);
+  const c = await world(); Object.assign(c.says('nerd'), { fanRpm: 0, fanPct: 0 }); await c.run(HOUR); assert.equal(c.sent.length, 0, 'told to rest while the miner is cool');
+});
+
+test('readings of before the app started, and of a miner that has only just started, say nothing', async () => {
+  const w = await world(); w.says('nerd').tempC = 95; w.says('nerd').uptimeSec = 60; await w.run(10 * MIN); assert.equal(w.sent.length, 0);
+  const o = await world(); o.says('nerd').tempC = 95; const old = o.rec('nerd'); const run = o.run; Object.defineProperty(old, 'lastCheckedAt', { get: () => 5, set() {} }); await run(10 * MIN); assert.equal(o.sent.length, 0);
+});
+
+test('whose shares it makes, as its page says', () => {
+  const r = (user, al = {}, more = {}) => ({ live: { advanced: { stratumUser: user }, ...more }, alignment: al });
+  assert.equal(mines(r(`${ADDR.toUpperCase()}.rig`), `${ADDR}.rig`, ADDR), 'ours'); assert.equal(mines(r(ADDR), ADDR, ADDR), 'ours'); assert.equal(mines(r(`${ADDR}.b`), `${ADDR}.rig`, ADDR), 'elsewhere');
+  assert.equal(mines(r(null, { status: 'aligned', activePoolUser: `${ADDR}.rig` }), `${ADDR}.rig`, ADDR), 'ours'); assert.equal(mines(r(null, { status: 'aligned' }), `${ADDR}.rig`, ADDR), 'ours'); assert.equal(mines(r(null, { status: 'misaligned' }), `${ADDR}.rig`, ADDR), 'elsewhere');
+  assert.equal(mines(r(null, { status: 'unverifiable' }), `${ADDR}.rig`, ADDR), 'unknown'); assert.equal(mines(r(`${ADDR}.rig`, {}, { onFallback: true }), `${ADDR}.rig`, ADDR), 'elsewhere');
+});
+
+test('what the dashboard may set', () => {
+  assert.deepEqual(cleanCare(null), { restart: false, afterMin: 10 }); assert.deepEqual(cleanCare({ restart: true }), { restart: true, afterMin: 10 }); assert.deepEqual(cleanCare({ afterMin: 1 }, { restart: true }), { restart: true, afterMin: 5 });
+  assert.deepEqual(cleanCare({ restart: 'yes', afterMin: 9999 }, {}), { restart: false, afterMin: 240 }); assert.deepEqual(cleanCare({ afterMin: null }, { restart: true, afterMin: 30 }), { restart: true, afterMin: 30 });
+});
+
+test('that a miner was started again also goes to the webhooks set up for workers going offline', () => {
+  assert.ok(webhooks.wants({ events: ['worker_offline'] }, 'miner_restart')); assert.ok(!webhooks.wants({ events: ['block_found'] }, 'miner_restart')); assert.ok(!webhooks.wants({ events: ['worker_offline'] }, 'miner_hot')); for (const e of ['miner_restart', 'miner_hot', 'miner_half', 'miner_fan']) assert.ok(webhooks.EVENTS.includes(e));
+  const said = (e, p, lang = 'en') => JSON.parse(webhooks.buildRequest('https://discord.com/api/webhooks/1/x', e, p, { lang }).body).content;
+  assert.equal(said('miner_restart', { workers: [{ name: 'bitaxe', sinceMs: 10 * MIN, tookMs: 48e3, hashrate: 1.2e12 }] }), '🔧 bitaxe sent no shares for 10 min. LoneStrike restarted it, and it was back after 48 seconds. Hashrate: 1.2 TH/s.');
+  assert.equal(said('miner_restart', { workers: [{ name: 'bitaxe', sinceMs: 10 * MIN, tookMs: 200e3, hashrate: 0 }] }), '🔧 bitaxe sent no shares for 10 min. LoneStrike restarted it, and it was back after 3 min.');
+  assert.equal(said('miner_hot', { workers: [{ name: 'a_b', tempC: 81, limitC: 80, fanPct: 100, hashrate: 4.6e12 }] }), '🔥 a\\_b is at 81 °C, your limit is 80 °C. Fan: 100%. Hashrate: 4.6 TH/s.');
+  assert.equal(said('miner_hot', { workers: [{ name: 'a', tempC: 81, limitC: 80 }, { name: 'b', tempC: 90, limitC: 85, fanPct: 3 }] }).split('\n').length, 2);
+});
+
+test('the server keeps what is set in Settings over a restart, and a webhook can be told what to send', async () => {
+  const cfg = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-care-')), put = (o) => fs.writeFileSync(path.join(cfg, 'config.json'), JSON.stringify(o));
+  put({ privacy: { pulse: false, registry: false, fees: false, blocks: false, price: false, mapData: false }, minerPolling: false });
+  const port = await new Promise((r) => { const t = net.createServer().listen(0, '127.0.0.1', () => { const n = t.address().port; t.close(() => r(n)); }); });
+  const start = () => spawn(process.execPath, [path.join(SRC, 'server.js')], { stdio: 'ignore', env: { ...process.env, PORT: String(port), CONFIG_DIR: cfg, CKPOOL_LOG_DIR: cfg, CKPOOL_CONFIG_DIR: cfg, BITCOIN_RPC_HOST: '127.0.0.1', BITCOIN_RPC_PORT: '1', NODE_ENV: 'production', APP_PASSWORD: 'app-password-1' } });
+  let key = ''; const get = async (u) => (await fetch(`http://127.0.0.1:${port}${u}`, { headers: { 'x-api-key': key } })).json();
+  const post = async (u, b) => { const r = await fetch(`http://127.0.0.1:${port}${u}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key }, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json()) }; };
+  const up = async () => { for (let i = 0; i < 150; i++) { await new Promise((r) => setTimeout(r, 100)); try { await get('/api/health'); key = (await post('/api/auth/login', { password: 'app-password-1' })).key; return; } catch { /* not yet */ } } throw new Error('the API does not answer'); };
+  const set = async () => { const s = await get('/api/state'); return [s.careSettings, s.tempLimits]; };
+  let proc = start();
+  try {
+    await up();
+    assert.deepEqual(await set(), [{ restart: false, afterMin: 10 }, null], 'off until it is switched on, and no limits were told yet');
+    const r = await post('/api/config', { care: { restart: true } }); assert.deepEqual([r.ok, r.careSettings], [true, { restart: true, afterMin: 10 }]);
+    await post('/api/config', { care: { afterMin: 30 } }); await post('/api/config', { tempLimits: { amber: 65, red: 72 } }); await post('/api/config', { currency: 'EUR' });
+    const want = [{ restart: true, afterMin: 30 }, { amber: 65, red: 72 }]; assert.deepEqual(await set(), want, 'one does not undo the other');
+    await post('/api/config', { care: { restart: 'on', afterMin: 'soon' }, tempLimits: { amber: 'x', red: 60 } }); assert.deepEqual(await set(), want, 'nonsense changes nothing');
+    await post('/api/config', { tempLimits: { amber: 200, red: 10 } }); assert.deepEqual((await set())[1], { amber: 115, red: 116 }); await post('/api/config', { tempLimits: want[1] });
+    const { id } = await post('/api/webhooks', { op: 'add', name: 'mine', url: 'https://discord.com/api/webhooks/1/x', events: ['block_found'] }), hook = async () => (await get('/api/webhooks')).hooks[0];
+    assert.equal((await post('/api/webhooks', { op: 'events', id, events: ['miner_hot', 'nonsense', 'block_found'] })).ok, true);
+    assert.deepEqual([(await hook()).events, (await hook()).name, (await hook()).url], [['block_found', 'miner_hot'], 'mine', 'https://discord.com/api/webhooks/1/x']);
+    assert.equal((await post('/api/webhooks', { op: 'events', id, events: ['nonsense'] })).status, 400); assert.equal((await post('/api/webhooks', { op: 'events', id: 'wh_none', events: ['miner_hot'] })).status, 404); assert.equal((await hook()).events.length, 2);
+    proc.kill('SIGTERM'); await new Promise((d) => proc.once('exit', d)); proc = start(); await up();
+    assert.deepEqual(await set(), want, 'after a restart'); assert.deepEqual((await hook()).events, ['block_found', 'miner_hot']);
+  } finally { proc.kill('SIGKILL'); fs.rmSync(cfg, { recursive: true, force: true }); }
+});

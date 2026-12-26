@@ -42,6 +42,7 @@ const { transformState, computeBlockReward } = require('./state-transform');
 const { createNetworkHashrate } = require('./odds');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
+const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { mergeMinerModels }              = require('./miner-models');
 const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice } = require('./card-records');
 const {
@@ -330,6 +331,8 @@ function cfgPublic() {
     privateMode: !!cfg.privateMode,
     privacy: { ...(cfg.privacy || {}) },
     tempOverrides: cfg.tempOverrides || {},
+    tempLimits: cfg.tempLimits || null,
+    careSettings: cleanCare(null, cfg.care),        // state.care is what is being done about a miner
     minerModels: cfg.minerModels || {},
     hasAddress: !!cfg.payoutAddress,
   };
@@ -1346,6 +1349,13 @@ app.post('/api/config', async (req, res) => {
       }
       state.tempOverrides = cfg.tempOverrides;
     }
+    // 3.9.51: the limits for all miners (each browser had its own until then, and the alerts need
+    // one), and whether a miner that hangs is started again (miner-care.js)
+    if (req.body && req.body.tempLimits && typeof req.body.tempLimits === 'object') {
+      const amber = Math.round(Number(req.body.tempLimits.amber)), red = Math.round(Number(req.body.tempLimits.red));
+      if (Number.isFinite(amber) && Number.isFinite(red)) { const a = Math.min(115, Math.max(40, amber)); cfg.tempLimits = { amber: a, red: Math.min(120, Math.max(a + 1, red)) }; state.tempLimits = cfg.tempLimits; }
+    }
+    if (req.body && req.body.care && typeof req.body.care === 'object') { cfg.care = cleanCare(req.body.care, cfg.care); state.careSettings = cfg.care; }
     if (req.body && req.body.minerModels) {
       cfg.minerModels = mergeMinerModels(cfg.minerModels, req.body.minerModels);
       state.minerModels = cfg.minerModels;
@@ -1707,6 +1717,15 @@ app.post('/api/webhooks', async (req, res) => {
       await saveHooks();
       return res.json({ ok: true, id });
     }
+    // 3.9.51: what one is told of, changed; anything else about it stays
+    if (op === 'events') {
+      const h = (state.webhooks || []).find((x) => x.id === body.id), list = Array.isArray(body.events) ? webhooks.EVENTS.filter((e) => body.events.includes(e)) : [];
+      if (!h) return res.status(404).json({ error: 'Webhook not found' });
+      if (!list.length) return res.status(400).json({ error: 'No events selected' });
+      state.webhooks = state.webhooks.map((x) => (x.id === h.id ? { ...x, events: list } : x));
+      await saveHooks();
+      return res.json({ ok: true });
+    }
     if (op === 'remove') {
       const { id } = body;
       state.webhooks = (state.webhooks || []).filter(h => h.id !== id);
@@ -1802,6 +1821,7 @@ app.post('/api/miners/control/:workerName', async (req, res) => {
     }
     const result = await minerControl.dispatch(ip, adapter, action, body, ctx);
     if (!result.ok) return res.status(502).json(result);
+    if (minerCare) minerCare.hands(name);      // 3.9.51: its owner is at it
     res.json(result);
   } catch (e) {
     console.error("[api error]", req.method, req.path, e && (e.stack || e.message));
@@ -2043,6 +2063,7 @@ let cashBridge = null;
 // card: 3.9.31 LoneStrike Cash's "Crack the Vault", 3.9.32 LoneStrike's "Strike
 // Gold". Kept in a file so an update doesn't start their count over.
 let rentals = null;
+let minerCare = null, careHistory = [];   // 3.9.51 (miner-care.js)
 let outageLog = createOutageLog([]);      // 3.9.37: when each miner was off (card-records.js)
 function startRentals() {
   rentals = require('./rentals').createRentals({ file: path.join(CONFIG_DIR, 'rentals.json'), highPort: isCash ? 0 : 4000 });
@@ -2158,6 +2179,7 @@ async function main() {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     state.shares.spsHistory = persist.spsHistory.filter(p => p && p.ts > cutoff);
   }
+  careHistory = Array.isArray(persist.careLog) ? persist.careLog : [];
   outageLog = createOutageLog(persist.outages);
   state.outages = outageLog.list;
   state.soloSeen = Array.isArray(persist.soloSeen) ? persist.soloSeen.filter((b) => b && b.h > 0 && b.t > 0).slice(0, 12) : [];
@@ -2205,6 +2227,8 @@ async function main() {
   state.privateMode = !!cfg.privateMode;
   state.privacy = { ...(cfg.privacy || {}) };
   state.tempOverrides = cfg.tempOverrides || {};
+  state.tempLimits = cfg.tempLimits || null;
+  state.careSettings = cleanCare(null, cfg.care);
   state.minerModels = cfg.minerModels || {};
   state.kwhPrice = cfg.kwhPrice || null;
   state.lang = langOf(cfg.lang);
@@ -2313,7 +2337,16 @@ async function main() {
   });
   // v3.7.10: worker online/offline and new-best-share webhooks, from the
   // poller's view of the workers. Until now nothing sent the worker events.
-  const workerAlerts = webhooks.createWorkerAlerts({ fire: fireHooks });
+  // 3.9.51: a miner that hangs is started again if its owner wants that, and what it says of
+  // itself is watched. Told with the workers' names as people know them, like the other alerts.
+  minerCare = createMinerCare({
+    fire: (event, p) => fireHooks(event, { ...p, workers: p.workers.map((w) => ({ ...w, name: webhooks.shortWorker(w.name), worker: String(w.name).slice(0, 200) })) }),
+    restart: (name, rec) => minerControl.dispatch(state.workers[name] && state.workers[name].ip, rec.adapter, 'restart', {}, {}),
+    read: (name) => pollOneMiner(name),
+    log: (name, line) => console.log(`[care] ${webhooks.shortWorker(name)}: ${line}`),
+    history: careHistory,
+  });
+  const workerAlerts = webhooks.createWorkerAlerts({ fire: fireHooks, quiet: minerCare.quiet });
   startRentals();
   if (isCash) startCashEngineBridge();
   startStatusPoller(state, broadcast, CKPOOL_LOG_DIR, (st) => {
@@ -2326,6 +2359,11 @@ async function main() {
       if (!isCash) rentals.blocks((st.blocks || []).slice(0, 20));      // Cash's come from its engine, above
       st.rentals = rentals.list(st);
     } catch (e) { console.warn('[rentals]', e.message); }
+    try {
+      minerCare.check({ workers: st.workers, records: getAllRecords(), address: cfg.payoutAddress, care: cleanCare(null, cfg.care), limits: limitsOf(cfg),
+                        pool: { stale: !!(st.pool && st.pool.stale), runtimeSec: st.pool ? st.pool.runtimeSec : null, synced: !!st.sync && !st.sync.warn } });
+      st.care = minerCare.view(st.workers);
+    } catch (e) { console.warn('[care]', e.message); }
     try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
     // 3.9.37: when each miner was off, and the solo blocks that came by (card-records.js)
     try {
@@ -2368,6 +2406,7 @@ async function main() {
         workersStatusHistory,
         sv2StatusHistory,
         outages: outageLog.list,
+        careLog: minerCare ? minerCare.history() : [],
         soloSeen: Array.isArray(state.soloSeen) ? state.soloSeen : [],
         // 3.9.24: the Pulse Best Diff record (best-diff.js only ever called
         // savePersist() with nothing to save) and how far the block watcher

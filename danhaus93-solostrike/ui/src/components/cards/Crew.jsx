@@ -5,6 +5,7 @@ import { fmtAgoShort, fmtDiff, fmtHr, fmtNum, ltr, parts } from './num.js';
 import MinerArt from '../MinerArt.jsx';
 import { Card, Stats, useTick } from './kit.jsx';
 import { crewTotals, minerDay } from './stats.js';
+import { CareCount, OffWord } from '../MinerCare.jsx';
 
 const nice = (w) => [25, 50, 100, 250, 500, 1000, 2000, 4000, 8000].find((x) => w <= x * 0.92) || w * 1.2;
 export function Ring({ v = 0, big, unit, label, color, size }) {
@@ -30,11 +31,11 @@ function rings(w, th, tt) {
 }
 const Day = ({ w, outages, now }) => { const d = minerDay(w, outages, now); return <div className="lc-day" aria-hidden="true">{d.slots.map((s, i) => <i key={i} className={s == null ? 'no' : s ? undefined : 'off'}/>)}</div>; };
 
-// tempFor(name): the temperatures it is told off at; tag(w): the SV2 mark and the like
-export function CrewHero({ workers, outages, nameOf = (x) => x, labelOf = () => '', tempFor = () => ({ amber: 75, red: 80 }), tag = () => null, onWorkerClick, tt = (x) => x }) {
+// care: what is being done for a miner that hangs (3.9.51). tempFor(name): the temperatures it is told off at; tag(w): the SV2 mark and the like
+export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, labelOf = () => '', tempFor = () => ({ amber: 75, red: 80 }), tag = () => null, onWorkerClick, tt = (x) => x }) {
   const now = useTick(10000), on = workers.filter((w) => w.status !== 'offline').length, one = workers.length === 1;
   return (
-    <Card id="crew" title={tt('The Crew')} right={<span className="lc-hr" style={{ color: 'var(--amber)' }}>{on}/{workers.length} {tt('online')}</span>}>
+    <Card id="crew" title={tt('The Crew')} right={<span className="lc-hr" style={{ color: 'var(--amber)' }}><CareCount care={care} tt={tt}/>{on}/{workers.length} {tt('online')}</span>}>
       {workers.map((w) => {
         const off = w.status === 'offline', R = rings(w, tempFor(w.name), tt), last = w.lastSeen ? fmtAgoShort(w.lastSeen) : '—', hr = parts(fmtHr(w.hashrate));
         const speeds = [['5M', w.hashrate5m], ['1H', w.hashrate1h], ['24H', w.hashrate24h || w.hashrate1d]].map(([l, v]) => [l, ...(v > 0 ? parts(fmtHr(v)) : ['—'])]);
@@ -48,7 +49,7 @@ export function CrewHero({ workers, outages, nameOf = (x) => x, labelOf = () => 
             <div className="lc-mid" style={{ flex: 'none' }}>
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 7 }}><b className="lc-mono lc-cut" style={{ fontSize: '.95rem', lineHeight: 1.25 }}>{nameOf(w.name)}</b>{tag(w)}</div>
               <div className="lc-lab" style={{ marginTop: 1 }}>{[labelOf(w), w.live && w.live.firmwareVersion].filter(Boolean).join(' · ')}</div>
-              <div style={{ marginTop: 'clamp(1px,.7cqh,5px)', fontSize: 'clamp(1.5rem,6.6cqh,2.25rem)', fontWeight: 700, lineHeight: 1.1, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? tt('offline') : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.42em' }}>{hr[1]}</span></bdi>}</div>
+              <div style={{ marginTop: 'clamp(1px,.7cqh,5px)', fontSize: 'clamp(1.5rem,6.6cqh,2.25rem)', fontWeight: 700, lineHeight: 1.1, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? <OffWord care={care} name={w.name} tt={tt}/> : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.42em' }}>{hr[1]}</span></bdi>}</div>
             </div>
             {R.length > 0 ? <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: `repeat(${R.length}, 1fr)` }}>{R.map((r) => <Ring key={r.label} {...r} size="clamp(50px,14.5cqh,84px)"/>)}</div> : <Stats className="lc-mid" of={speeds}/>}
             <div style={{ flex: 'none' }} className="t3"><div className="lc-s"><span>{tt('The last 24 hours')}</span></div><Day w={w} outages={outages} now={now}/></div>
@@ -62,7 +63,7 @@ export function CrewHero({ workers, outages, nameOf = (x) => x, labelOf = () => 
               <div className="lc-w">
                 <div className="lc-row" style={{ gap: 6 }}><b className="lc-mono lc-cut" style={{ fontSize: '.82rem' }}>{nameOf(w.name)}</b>{tag(w)}</div>
                 <div className="lc-lab">{labelOf(w)}</div>
-                <div style={{ fontSize: 'clamp(1.05rem,4.2cqh,1.5rem)', fontWeight: 700, lineHeight: 1.2, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? tt('offline') : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.52em' }}>{hr[1]}</span></bdi>}</div>
+                <div style={{ fontSize: 'clamp(1.05rem,4.2cqh,1.5rem)', fontWeight: 700, lineHeight: 1.2, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? <OffWord care={care} name={w.name} tt={tt}/> : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.52em' }}>{hr[1]}</span></bdi>}</div>
                 <div className="lc-note lc-cut">{[...(workers.length === 2 && R.length ? [] : [w.live && w.live.tempC > 0 ? `${Math.round(w.live.tempC)}°C` : '', w.live && w.live.powerW > 0 ? ltr(`${w.live.powerW >= 100 ? fmtNum(w.live.powerW) : w.live.powerW.toFixed(1)} W`) : '']), `★ ${fmtDiff(w.bestshare || 0)}`, last].filter(Boolean).join(' · ')}</div>
               </div>
             </div>

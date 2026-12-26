@@ -77,6 +77,7 @@ import ClaimCard from './components/cards/ClaimCard.jsx';
 import HealthCard from './components/cards/HealthCard.jsx';
 import NodePeers from './components/cards/NodePeers.jsx';
 import { CrewHero, CrewTotals } from './components/cards/Crew.jsx';
+import MinerCareSection, { CareCount, CareLines, OffWord } from './components/MinerCare.jsx';
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
@@ -477,7 +478,8 @@ export function Sv2Tag({ w, style, corner }) {
 }
 
 // ── Temperature thresholds (v1.9.0, configurable v3.1.0) ─────────────────────
-// v3.1.0: someone asked (Bitaxe Discord) — now user-set via Settings → Display.
+// v3.1.0: someone asked (Bitaxe Discord) — now user-set, in Settings → My miners since 3.9.51,
+// and the pool keeps them: its alerts go by them, and every device shows the same.
 // Kept as module-level bindings so the ~8 existing read sites need no changes;
 // App re-renders every poll so edits take effect within a broadcast cycle.
 // ALERTING ONLY: these drive badges + the hot-miner banner. The app never
@@ -502,6 +504,17 @@ function saveTempThresholds(t) {
   TEMP_RED_C   = clean.red;
   try { localStorage.setItem(LS_TEMP_THRESHOLDS, JSON.stringify(clean)); } catch (e) { /* ignore */ }
   return clean;
+}
+const tempEdit = { at: 0, timer: 0 };
+function tellTempThresholds(t, ms = 700) {
+  tempEdit.at = Date.now(); clearTimeout(tempEdit.timer);
+  tempEdit.timer = setTimeout(() => { fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tempLimits: t }) }).catch(() => {}); }, ms);
+}
+// has: the pool's (null: it was never told any; undefined: an API before 3.9.51)
+function syncTempThresholds(has) {
+  if (has === undefined || Date.now() - tempEdit.at < 8000) return;
+  if (has && Number.isFinite(has.red)) { if (has.amber !== TEMP_AMBER_C || has.red !== TEMP_RED_C) saveTempThresholds(has); }
+  else if (TEMP_AMBER_C !== TEMP_DEFAULTS.amber || TEMP_RED_C !== TEMP_DEFAULTS.red) tellTempThresholds({ amber: TEMP_AMBER_C, red: TEMP_RED_C }, 0);      // this browser's own, from before
 }
 let { amber: TEMP_AMBER_C, red: TEMP_RED_C } = loadTempThresholds();
 // v3.1.1: per-miner overrides -- server-synced (cfg.tempOverrides, keyed by
@@ -2946,7 +2959,7 @@ function UptimeSparkline({ history }) {
 }
 
 // ── Worker grid ───────────────────────────────────────────────────────────────
-function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, tt = (x) => x }) {
+function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, care = null, tt = (x) => x }) {
   const more = useMore();
   // v3.1.3: drag-to-reorder crew. Order persists per-device (localStorage, same
   // pattern as dashboard card order). Saved workers pin to their slot; the rest
@@ -2987,7 +3000,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
 
   // 3.9.37: one, two or three miners have the whole card, each shown large
   if (sorted.length > 0 && sorted.length <= 3) {
-    return <CrewHero workers={display} outages={outages} nameOf={(n) => displayName(n, aliases)} labelOf={minerLabel} tempFor={tempFor} onWorkerClick={onWorkerClick} tt={tt}
+    return <CrewHero workers={display} care={care} outages={outages} nameOf={(n) => displayName(n, aliases)} labelOf={minerLabel} tempFor={tempFor} onWorkerClick={onWorkerClick} tt={tt}
       tag={(w) => { const pa = w.poolAlignment, m = pa && pa.status ? poolAlignMeta(pa.status) : null; return <><Sv2Tag w={w}/>{m && <span title={tt((minerReadProblem(pa) || m).label)} style={{fontFamily:'var(--fd)',fontSize:'0.52rem',letterSpacing:'0.05em',color:m.color,border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>{m.glyph} {tt(m.shortLabel)}</span>}</>; }}/>;
   }
 
@@ -2995,7 +3008,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
     <div style={{...card, minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
       <div style={{...cardTitle, display:'flex', justifyContent:'space-between', alignItems:'center', color:'var(--amber)', flexShrink:0}}>
         <span>▸ {tt('The Crew')}</span>
-        <span key={workersPulseKey} className={workersPulseKey > 0 ? 'ss-pop-pop' : ''} style={{color:'var(--amber)', marginRight:'14px', whiteSpace:'nowrap', display:'inline-block'}}>{online}/{sorted.length} {tt('online')}</span>
+        <span key={workersPulseKey} className={workersPulseKey > 0 ? 'ss-pop-pop' : ''} style={{color:'var(--amber)', marginRight:'14px', whiteSpace:'nowrap', display:'inline-block'}}><CareCount care={care} tt={tt}/>{online}/{sorted.length} {tt('online')}</span>
       </div>
       {sorted.length === 0 ? (
         <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)',lineHeight:2}}>
@@ -3075,7 +3088,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, t
                 {/* Right: hashrate (top) + best-share (middle) + temp (bottom) */}
                 <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:0,flexShrink:0,minWidth:48}}>
                   <span style={{fontFamily:'var(--fd)',fontSize:'0.72rem',fontWeight:700,color:on?'var(--amber)':'var(--text-2)',whiteSpace:'nowrap',lineHeight:1.1}}>
-                    {on?<bdi dir="ltr">{fmtHr(w.hashrate)}</bdi>:tt('offline')}
+                    {on?<bdi dir="ltr">{fmtHr(w.hashrate)}</bdi>:<OffWord care={care} name={w.name} tt={tt}/>}
                   </span>
                   {w.bestshare>0 && (
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--amber)',whiteSpace:'nowrap',opacity:0.8,lineHeight:1.2}}>
@@ -7582,7 +7595,7 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
             ['pulse','Pulse'],
             ['hunt','Hunt'],
             ['themes','Themes'],
-            ['aliases','Aliases'],
+            ['aliases','My miners'],      // 3.9.51: their care and their limits, too; its name in the links stays
             ['webhooks','Webhooks'],
             ['debug','Debug'],
           ].map(([id,label])=>(
@@ -7634,7 +7647,9 @@ function SettingsModal({ initialTab = null, onClose, saveConfig, currentConfig, 
           <ThemesTab tt={tt} themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}/>
         )}
         {tab==='aliases' && (
-          <AliasesTab tt={tt} workers={workers} aliases={aliases} onAliasesChange={onAliasesChange}/>
+          <><MinerCareSection settings={currentConfig?.careSettings} care={currentConfig?.care} save={saveConfig} nameOf={(n) => displayName(n, aliases)} tt={tt}/>
+          <TempThresholdSection tt={tt}/>
+          <AliasesTab tt={tt} workers={workers} aliases={aliases} onAliasesChange={onAliasesChange}/></>
         )}
         {tab==='webhooks' && (
           <WebhooksTab tt={tt}/>
@@ -8039,10 +8054,10 @@ function LanguageTab({ tt=(x)=>x, lang = 'en', onLangChange }) {
   );
 }
 
-// v3.1.0: user-configurable temp alert thresholds (Settings → Display).
+// v3.1.0: user-configurable temp alert thresholds (Settings → My miners; until 3.9.51 → Display).
 function TempThresholdSection({ tt = (x) => x }) {
   const [t, setT] = useState(() => loadTempThresholds());
-  const commit = (next) => setT(saveTempThresholds(next));
+  const commit = (next) => { const clean = saveTempThresholds(next); setT(clean); tellTempThresholds(clean); };
   const numStyle = { width: 72, padding: '6px 8px', background: 'var(--bg-raised)', border: '1px solid var(--border)', color: 'var(--text-1)', fontFamily: 'var(--fd)', fontSize: '0.85rem', textAlign: 'center' };
   const lbl = { fontFamily: 'var(--fd)', fontSize: '0.62rem', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-2)' };
   return (
@@ -8064,6 +8079,7 @@ function TempThresholdSection({ tt = (x) => x }) {
         </div>
         <div style={{ fontFamily: 'var(--fm)', fontSize: '0.66rem', color: 'var(--text-2)', lineHeight: 1.5, marginTop: 8 }}>
           {tt('Global defaults. Sets where worker temp badges turn amber/red and when the hot-miner banner fires. Alerting only — LoneStrike never throttles your hardware; thermal protection stays with the miner firmware.')}
+          {' '}{tt('The message on Discord comes at the second one.')}
           {Object.keys(TEMP_OVERRIDES).length > 0 && (
             <div style={{ marginTop: 6, color: 'var(--cyan)' }}>
               {Object.keys(TEMP_OVERRIDES).length} {tt('miner(s) have their own thresholds — set or clear these in each miner\u2019s detail card')}: {Object.keys(TEMP_OVERRIDES).join(', ')}
@@ -8140,7 +8156,6 @@ function DisplayTab({ tt=(x)=>x, stripSettings, onStripSettingsChange, tickerSet
 
   return (
     <>
-      <TempThresholdSection tt={tt}/>
       <div style={firstSectionTitle}>▸ {tt('Card Frost')}</div>
       <div style={{padding:'0.75rem 0.8rem', background:'var(--bg-raised)', border:'1px solid var(--border)', marginBottom:'0.9rem'}}>
         <div style={{opacity: solidCards ? 0.4 : 1, pointerEvents: solidCards ? 'none' : 'auto', transition:'opacity 0.15s'}}>
@@ -14855,6 +14870,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
 }
 
 // ── Aliases tab ───────────────────────────────────────────────────────────────
+// their names (3.9.51: under Miner Care and the limits, in Settings → My miners)
 function AliasesTab({tt=(x)=>x, workers, aliases, onAliasesChange}) {
   const updateAlias = (workerName, alias) => {
     const next = { ...aliases };
@@ -14865,6 +14881,7 @@ function AliasesTab({tt=(x)=>x, workers, aliases, onAliasesChange}) {
   const sorted = [...(workers||[])].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   return (
     <>
+      <div style={{ fontFamily: 'var(--fd)', fontSize: '0.62rem', letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--amber)', marginBottom: '0.5rem' }}>▸ {tt('Aliases')}</div>
       <div style={{padding:'0.65rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginBottom:14,fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',lineHeight:1.5}}>
         {tt('Give your workers friendly names. Aliases are stored locally in your browser and only visible to you.')}
       </div>
@@ -14891,11 +14908,23 @@ function AliasesTab({tt=(x)=>x, workers, aliases, onAliasesChange}) {
 }
 
 // ── Webhooks tab ──────────────────────────────────────────────────────────────
+// what a webhook can be told of, in the order it is offered
+const HOOK_EVENTS = [['block_found', 'Block found (strike)'], ['block_rejected', 'Block lost (rejected or not submitted)'], ['worker_offline', 'Worker offline'], ['worker_online', 'Worker online'], ['best_share', 'New best share'],
+  ['miner_restart', 'Miner restarted'], ['miner_hot', 'Miner too hot'], ['miner_half', 'Hashrate dropped by half'], ['miner_fan', 'Fan stopped']];      // the last four: 3.9.51
+function HookEvents({ on, set, tt }) {
+  return HOOK_EVENTS.map(([k, v]) => (
+    <label key={k} style={{display:'flex',alignItems:'center',gap:8,padding:'4px 0',cursor:'pointer'}}>
+      <input type="checkbox" data-hook-event={k} checked={!!on[k]} onChange={e=>set({...on, [k]:e.target.checked})} style={{accentColor:'var(--amber)'}}/>
+      <span style={{fontFamily:'var(--fm)',fontSize:'0.75rem',color:'var(--text-1)'}}>{tt(v)}</span>
+    </label>
+  ));
+}
 function WebhooksTab({tt=(x)=>x}) {
   const [hooks, setHooks] = useState([]);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
-  const [events, setEvents] = useState({block_found:true, block_rejected:true, worker_offline:true, worker_online:false, best_share:false});
+  const [events, setEvents] = useState({block_found:true, block_rejected:true, worker_offline:true, worker_online:false, best_share:false, miner_restart:true, miner_hot:true, miner_half:true, miner_fan:true});
+  const [open, setOpen] = useState(null);      // 3.9.51: the one whose events are being changed: { id, on }
   // v3.7.10: Test button results, per webhook id: { busy } or { ok, text }.
   const [tests, setTests] = useState({});
   // v1.10.1 SECURITY: opt-in toggle for sending webhooks to private/LAN URLs.
@@ -14945,6 +14974,17 @@ function WebhooksTab({tt=(x)=>x}) {
         : {ok:false, text:`⚠ ${said(j.error) || tt('Test failed')}`}}));
     } catch (e) { setTests(t => ({...t, [id]: {ok:false, text:`⚠ ${e.message}`}})); }
   };
+  // 3.9.51: what it is told of can be changed; until then it had to be removed and added again
+  const saveEvents = async (id) => {
+    try {
+      const r = await fetch('/api/webhooks', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({op:'events', id, events: Object.keys(open.on).filter((k) => open.on[k])}),
+      });
+      if (!r.ok) throw new Error(tt('Could not save'));
+      setOpen(null); load();
+    } catch (e) { setTests(t => ({...t, [id]: {ok:false, text:`⚠ ${e.message}`}})); }
+  };
   const remove = async (id) => {
     if (!window.confirm(tt('Remove this webhook?'))) return;
     try {
@@ -14962,6 +15002,7 @@ function WebhooksTab({tt=(x)=>x}) {
       <div style={{padding:'0.65rem',background:'var(--bg-raised)',border:'1px solid var(--border)',marginBottom:14,fontFamily:'var(--fm)',fontSize:'0.66rem',color:'var(--text-2)',lineHeight:1.5}}>
         {tt('Get a message when a block is found or lost, a worker goes offline or comes back, or a miner sets a new best share. Discord, Slack and ntfy.sh links get a readable message; any other URL gets JSON.')}
         {' '}{tt('Webhooks set up for found blocks also get lost blocks.')}
+        {' '}{tt('Also when a miner was restarted, runs too hot, has lost half its hashrate, or its fan has stopped.')}
       </div>
       <div style={{marginBottom:14}}>
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Name')}</label>
@@ -14975,18 +15016,7 @@ function WebhooksTab({tt=(x)=>x}) {
       </div>
       <div style={{marginBottom:14}}>
         <label style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Events')}</label>
-        {[
-          ['block_found',tt('Block found (strike)')],
-          ['block_rejected',tt('Block lost (rejected or not submitted)')],
-          ['worker_offline',tt('Worker offline')],
-          ['worker_online',tt('Worker online')],
-          ['best_share',tt('New best share')],
-        ].map(([k,v])=>(
-          <label key={k} style={{display:'flex',alignItems:'center',gap:8,padding:'4px 0',cursor:'pointer'}}>
-            <input type="checkbox" checked={!!events[k]} onChange={e=>setEvents({...events, [k]:e.target.checked})} style={{accentColor:'var(--amber)'}}/>
-            <span style={{fontFamily:'var(--fm)',fontSize:'0.75rem',color:'var(--text-1)'}}>{v}</span>
-          </label>
-        ))}
+        <HookEvents on={events} set={setEvents} tt={tt}/>
       </div>
       {err && <div style={{padding:'0.5rem', background:'rgba(255,59,59,0.1)', border:'1px solid var(--red)', fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--red)', marginBottom:10}}>⚠ {err}</div>}
       {/* v1.10.1 SECURITY: opt-in toggle for sending to private/LAN URLs.
@@ -15022,13 +15052,20 @@ function WebhooksTab({tt=(x)=>x}) {
                 <div style={{flex:1, minWidth:0}}>
                   <div style={{fontFamily:'var(--fm)',fontSize:'0.78rem',color:'var(--text-1)',fontWeight:600}}>{h.name}</div>
                   <div style={{fontFamily:'var(--fm)',fontSize:'0.62rem',color:'var(--text-2)',marginTop:2,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{h.urlPreview || h.url}</div>
-                  <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:3,letterSpacing:'0.05em',textTransform:'uppercase'}}>{(h.events||[]).join(' · ')}</div>
+                  <div style={{fontFamily:'var(--fd)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:3,letterSpacing:'0.05em',textTransform:'uppercase'}}>{HOOK_EVENTS.filter(([k]) => (h.events||[]).includes(k)).map(([, v]) => tt(v)).join(' · ')}</div>
+                  {open && open.id === h.id && (
+                    <div data-hook-open="" style={{marginTop:8, paddingTop:6, borderTop:'1px solid var(--border)'}}>
+                      <HookEvents on={open.on} set={(on) => setOpen({ id: h.id, on })} tt={tt}/>
+                      <button onClick={() => saveEvents(h.id)} disabled={!Object.values(open.on).some(Boolean)} style={{marginTop:6,background:'transparent',border:'1px solid var(--amber)',color:'var(--amber)',fontFamily:'var(--fd)',fontSize:'0.62rem',padding:'7px 14px',cursor:'pointer',letterSpacing:'0.1em',textTransform:'uppercase'}}>{tt('Save')}</button>
+                    </div>
+                  )}
                   {tests[h.id] && !tests[h.id].busy && (
                     <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',marginTop:4,lineHeight:1.4,wordBreak:'break-word',color:tests[h.id].ok?'var(--green)':'var(--red)'}}>{tests[h.id].text}</div>
                   )}
                 </div>
                 <div style={{display:'flex',flexDirection:'column',gap:6,flexShrink:0}}>
                   <button onClick={()=>test(h.id)} disabled={!!(tests[h.id]&&tests[h.id].busy)} style={{background:'transparent',border:'1px solid var(--cyan)',color:'var(--cyan)',fontFamily:'var(--fd)',fontSize:'0.55rem',padding:'4px 8px',cursor:'pointer',letterSpacing:'0.1em'}}>{tests[h.id]&&tests[h.id].busy ? '…' : tt('TEST')}</button>
+                  <button onClick={() => setOpen(open && open.id === h.id ? null : { id: h.id, on: Object.fromEntries((h.events || []).map((k) => [k, true])) })} aria-expanded={!!(open && open.id === h.id)} style={{background:'transparent',border:'1px solid var(--amber)',color:'var(--amber)',fontFamily:'var(--fd)',fontSize:'0.55rem',padding:'4px 8px',cursor:'pointer',letterSpacing:'0.1em',textTransform:'uppercase'}}>{tt('Edit')}</button>
                   <button onClick={()=>remove(h.id)} style={{background:'transparent',border:'1px solid var(--red)',color:'var(--red)',fontFamily:'var(--fd)',fontSize:'0.55rem',padding:'4px 8px',cursor:'pointer',letterSpacing:'0.1em'}}>{tt('REMOVE')}</button>
                 </div>
               </div>
@@ -16010,7 +16047,7 @@ function WorkerTempAlerts({ tt = (x) => x, worker }) {
   );
 }
 
-function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesChange, notes, onNotesChange, payoutAddress }) {
+function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliases, onAliasesChange, notes, onNotesChange, payoutAddress }) {
   const [copied, setCopied] = useState('');
   const [aliasVal, setAliasVal] = useState(aliases[worker.name] || '');
   const [noteVal, setNoteVal] = useState(notes[worker.name] || '');
@@ -16144,7 +16181,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
 
         <div style={{padding:'1rem 1.25rem'}}>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'0.5rem',marginBottom:'1rem'}}>
-            <div style={heroBox}><div style={heroLbl}>{tt('Hashrate')}</div><div style={heroVal}>{on ? fmtHr(w.hashrate) : tt('offline')}</div></div>
+            <div style={heroBox}><div style={heroLbl}>{tt('Hashrate')}</div><div style={heroVal}>{on ? fmtHr(w.hashrate) : <OffWord care={care} name={w.name} tt={tt}/>}</div></div>
             <div style={{...heroBox, position:'relative'}}><div style={{...heroLbl, margin:'0 14px 4px'}}>{tt('Best Diff')}</div><div style={heroVal}>{fmtDiff(w.bestshare||0)}</div>{(w.bestever||0) > (w.bestshare||0) && <div style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:2}}>{tt('lifetime')}: {fmtDiff(w.bestever)}</div>}<button onClick={()=>resetBestDiff(w.name)} title={tt('Reset best difficulty')} style={{position:'absolute',top:5,right:5,background:'none',border:'1px solid var(--border-hot)',color:'var(--text-3)',fontSize:'0.62rem',lineHeight:1,padding:'2px 5px',borderRadius:3,cursor:'pointer'}}>⟲</button></div>
             <div style={heroBox}><div style={heroLbl}>{tt('Work Done')}</div><div style={{...heroVal,color:'var(--green)'}}>{fmtDiff(work)}</div></div>
             <div style={heroBox}><div style={heroLbl}>{tt('Last Share')}</div><div style={{...heroVal,color:on?'var(--green)':'var(--text-2)'}}>{w.lastSeen?fmtAgoShort(w.lastSeen):'—'}</div></div>
@@ -16173,6 +16210,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, onClose, aliases, onAliasesC
             <PoolAlignmentBlock worker={w} tt={tt}/>
             {/* v1.9.0: Live telemetry — temps, fans, hardware errors from the miner's local API */}
             <LiveStatsBlock tt={tt} worker={w}/>
+            <CareLines care={care} name={w.name} title={secTitle} tt={tt}/>
             <WorkerTempAlerts tt={tt} worker={w}/>
             <TuningControls tt={tt} worker={w} payoutAddress={payoutAddress}/>
           </>)}
@@ -16337,6 +16375,7 @@ export default function App() {
     return () => { gone = true; clearTimeout(timer); };
   }, [poolState?._loaded, poolState?.payoutAddress, authBlocked]);
   TEMP_OVERRIDES = poolState?.tempOverrides || TEMP_OVERRIDES; // v3.1.1 per-miner thresholds sync
+  if (poolState?._loaded) syncTempThresholds(poolState.tempLimits);
   if (poolState?.minerModels) setMinerModels(poolState.minerModels);   // 3.9.34: the miners picked by hand
   const refreshConfig = () => { fetch('/api/state').then(r=>r.json()).catch(()=>{}); };
   const [showSettings, setShowSettings] = useState(false);
@@ -17481,7 +17520,7 @@ export default function App() {
       lang={lang}
       showStamp={false}
     />,
-    workers: <WorkerGrid tt={tt} workers={workers} aliases={aliases} outages={poolState?.outages} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
+    workers: <WorkerGrid tt={tt} workers={workers} aliases={aliases} outages={poolState?.outages} care={poolState?.care} onWorkerClick={setSelectedWorker} payoutAddress={poolState?.payoutAddress}/>,
     network: <NetworkCard tt={tt} network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} nodeInfo={poolState?.nodeInfo} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock} netBlocks={poolState?.netBlocks}/>,
     node: <BitcoinNodePanel tt={tt} nodeInfo={poolState?.nodeInfo} sync={poolState?.sync} zmq={poolState?.zmq}/>,
     stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt} sv2Key={LS_PORTS.sv2Pubkey}/>,
@@ -17675,7 +17714,7 @@ export default function App() {
       <HotMinerBanner workers={workers} aliases={aliases} tt={tt}/>
       <BlockIssueBanner tt={tt} poolState={poolState} aliases={aliases}/>
       {selectedWorker && (
-        <WorkerDetailModal tt={tt} worker={selectedWorker} onClose={()=>setSelectedWorker(null)}
+        <WorkerDetailModal tt={tt} worker={selectedWorker} care={poolState?.care} onClose={()=>setSelectedWorker(null)}
           aliases={aliases} onAliasesChange={onAliasesChange} payoutAddress={poolState?.payoutAddress}
           notes={notes} onNotesChange={onNotesChange}/>
       )}

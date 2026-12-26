@@ -1,0 +1,184 @@
+// miner-care.js (3.9.51): looks after the miners.
+//
+//   1. A miner that hangs is started again. Off until it is switched on (Settings, Miners). It counts
+//      as hanging when no share came from it for the time chosen there (ten minutes unless changed),
+//      or five times as long as its next share should take, if that is longer. Three tries, ten
+//      minutes apart, then it says that somebody has to look.
+//   2. It says when a miner is too hot (and once more when it has cooled down), when it does only
+//      half of what it usually does, and when its fan has stopped.
+//
+// What went wrong is told through the webhooks (webhooks.js); nothing here speaks to anyone itself.
+//
+// NEVER RESTARTED, because then it is not the miner's fault, or none of our business:
+//   • one whose own page says it mines for another pool, or for another worker's name (the same miner
+//     was given a new name), or that stands by, or that switched itself off because it got too hot;
+//   • one at an address where another worker is still sending shares (it is that worker's miner);
+//   • any, when all of them fell silent together: that is the pool, the node or the network;
+//   • any, in the first quarter of an hour after the pool or this app started, or after its owner
+//     changed something on it from here.
+// Only at an address in the home network, that this app has read miner data from before, and only
+// Bitaxe, NerdQAxe and their relatives (AxeOS) and Avalon: those restart the way miner-control.js does it.
+'use strict';
+
+const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const TRIES = 3, TRY_MS = 10 * MIN, GRACE_MS = 15 * MIN, TELL_AFTER_MS = 2 * MIN, PER_DAY = 6;
+const HOT_C = 80, COOLER_BY = 5, READS = 2, FAN_READS = 3, AGAIN_MS = 30 * MIN;         // the dashboard's own limit unless changed
+const LEARN = 30, LOW = 0.5, WELL = 0.8, SAME = 0.9, MEAN = 10;          // readings, one a minute
+const KEEP = 60;                                                         // restarts remembered
+
+const AFTER_MIN = 5, AFTER_MAX = 240;
+// What the dashboard may set: { restart, afterMin }
+function cleanCare(v, was = {}) {
+  const out = { restart: !!was.restart, afterMin: was.afterMin || 10 };
+  if (v && typeof v === 'object') {
+    if (typeof v.restart === 'boolean') out.restart = v.restart;
+    const n = Math.round(Number(v.afterMin)); if (Number.isFinite(n) && v.afterMin !== null && v.afterMin !== '') out.afterMin = Math.min(AFTER_MAX, Math.max(AFTER_MIN, n));
+  }
+  return out;
+}
+
+const isLan = (ip) => /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i.test(String(ip || '').replace(/^::ffff:/i, ''));
+const canRestart = (rec) => !!rec && (rec.adapter === 'esp-miner' || (rec.adapter === 'cgminer' && /avalon/i.test((rec.live && rec.live.model) || '')));
+
+// Whose shares it makes, as its own page has it: 'ours', 'elsewhere', or 'unknown' where it does not say
+function mines(rec, worker, address) {
+  const live = rec.live || {}, al = rec.alignment || {}, same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  if (live.onFallback) return 'elsewhere';
+  const user = (live.advanced && live.advanced.stratumUser) || (al.status === 'aligned' ? al.activePoolUser : null);
+  if (user) return same(user, worker) || (address && same(user, address) && same(worker, address)) ? 'ours' : 'elsewhere';
+  if (al.status === 'misaligned' || al.status === 'backup') return 'elsewhere';
+  return al.status === 'aligned' ? 'ours' : 'unknown';
+}
+
+// fire(event, payload): tells it. restart(name, record) -> { ok }. read(name) -> its record, read now.
+function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }), read = async () => null, now = Date.now, log = () => {}, history = [] } = {}) {
+  const started = now(), at = new Map();
+  let past = (Array.isArray(history) ? history : []).filter((h) => h && h.name && Number.isFinite(h.at)).slice(-KEEP), changed = 0;
+  const of = (name) => { let s = at.get(name); if (!s) at.set(name, (s = { hands: 0, hot: 0, cool: 0, isHot: false, hotSaid: 0, fanSeen: false, fanOff: 0, fanSaid: false, base: null, seen: 0, freq: null, last: [], low: false, readAt: 0, job: null })); return s; };
+  const say = (event, payload) => { Promise.resolve().then(() => fire(event, payload)).catch(() => {}); };
+  const note = (e) => { past = [...past, e].slice(-KEEP); changed++; };
+
+  // ── one that hangs ─────────────────────────────────────────────────────────
+  const silence = (w, afterMin) => {
+    const hr = Number(w.hashrate1h) || Number(w.hashrate5m) || 0, each = hr > 0 ? Math.max(1, Number(w.diff) || 1) * 4294967296 / hr * 1000 : 0;
+    return Math.min(DAY, Math.max(afterMin * MIN, 5 * each));
+  };
+  const leave = (job, why) => { job.phase = 'left'; job.why = why; log(job.name, `no shares, left alone (${why})`); };
+
+  // Asks the miner itself, then starts it again if that is the thing to do
+  async function tryIt(name, w, job, ctx) {
+    job.busy = true;
+    try {
+      const rec = await read(name), t = now(), live = (rec && rec.live) || {};
+      if (!rec || !rec.live || rec.error) return leave(job, 'not to be reached');
+      if (!canRestart(rec)) return leave(job, 'a kind that can not be restarted from here');
+      if (live.overheatMode) { say('miner_hot', { workers: [{ name, tempC: live.tempC, overheated: true }] }); job.told = true; return leave(job, 'switched itself off, too hot'); }
+      if (live.standby) return leave(job, 'standing by');
+      const whose = mines(rec, name, ctx.address);
+      if (whose === 'elsewhere') return leave(job, 'mines for another pool or name');
+      if (whose === 'unknown' && Number(live.hashrateReported) > 0) return leave(job, 'hashing, and it does not say for whom');
+      if (past.filter((h) => h.name === name && t - h.at < DAY).length >= PER_DAY) { job.tries = job.tries || PER_DAY; return stuck(name, w, job); }
+      const r = await restart(name, rec);
+      if (!r || !r.ok) return job.tries ? stuck(name, w, job) : leave(job, (r && (r.message || r.error)) || 'it did not take the command');
+      Object.assign(job, { phase: 'waiting', tries: job.tries + 1, askedAt: now() });
+      note({ name, at: job.askedAt, silentMs: job.askedAt - job.since, ok: null });
+      log(name, `no shares for ${Math.round((job.askedAt - job.since) / MIN)} min, restarted (try ${job.tries})`);
+    } catch (e) { leave(job, e.message); } finally { job.busy = false; }
+  }
+  function stuck(name, w, job) {
+    job.phase = 'stuck'; job.told = true;
+    say('miner_restart', { workers: [{ name, stuck: true, tries: job.tries, sinceMs: now() - job.since }] });
+    log(name, `still silent after ${job.tries} restarts`);
+  }
+
+  function hangs({ workers, records, pool, care, address }) {
+    const t = now(), all = Object.values(workers || {}).filter((w) => w && w.name), heard = (w) => Number(w.lastSeen) || 0;
+    const own = all.filter((w) => w.ip && isLan(w.ip) && canRestart(records[w.name]));
+    // those being looked after
+    for (const [name, s] of at) {
+      const job = s.job, w = workers && workers[name]; if (!job) continue;
+      if (!w || (job.phase !== 'back' && !care.restart)) { s.job = null; continue; }
+      if (job.busy) continue;
+      if (job.phase === 'waiting' && heard(w) > job.askedAt) {
+        job.phase = 'back'; job.backAt = heard(w); past = past.map((h) => (h.name === name && h.at === job.askedAt ? { ...h, ok: true, tookMs: job.backAt - job.askedAt } : h)); changed++;
+      } else if (job.phase === 'waiting' && t - job.askedAt >= TRY_MS) {
+        past = past.map((h) => (h.name === name && h.at === job.askedAt ? { ...h, ok: false } : h)); changed++;
+        if (job.tries >= TRIES) stuck(name, w, job); else tryIt(name, w, job, { address });
+      } else if (job.phase === 'back' && t - job.backAt >= TELL_AFTER_MS) {
+        s.job = null;      // told a little later, when it says how fast it runs again
+        const shares = { name, sinceMs: job.askedAt - job.since, tookMs: job.backAt - job.askedAt, tries: job.tries };
+        Promise.resolve(read(name)).catch(() => null).then((rec) => say('miner_restart', { workers: [{ ...shares, hashrate: Number(rec && rec.live && rec.live.hashrateReported) || 0 }] }));
+      } else if ((job.phase === 'left' || job.phase === 'stuck') && heard(w) > job.since) s.job = null;      // it came back by itself, or somebody saw to it
+    }
+    if (!care.restart || t - started < GRACE_MS) return;
+    if (!pool || pool.stale || !pool.synced || (pool.runtimeSec > 0 && pool.runtimeSec * 1000 < GRACE_MS)) return;
+    const quiet = own.filter((w) => heard(w) > 0 && t - heard(w) >= silence(w, care.afterMin)), talks = all.filter((w) => t - heard(w) < 5 * MIN);
+    if (quiet.length > 1 && !talks.length) return;      // all of them at once
+    for (const w of quiet) {
+      const s = of(w.name);
+      if (s.job || t - s.hands < GRACE_MS || t - heard(w) > 6 * HOUR) continue;      // six hours: long gone, a miner put away
+      s.job = { name: w.name, phase: 'asking', since: heard(w), tries: 0, askedAt: 0 };
+      const twin = talks.find((o) => o.name !== w.name && o.ip === w.ip);
+      if (twin) leave(s.job, 'its miner sends shares under another name'); else tryIt(w.name, w, s.job, { address });
+    }
+  }
+
+  // ── what a miner says of itself, once a minute ─────────────────────────────
+  function readings({ workers, records, limits }) {
+    const hot = [], cool = [], weak = [], fans = [], t = now();
+    for (const [name, rec] of Object.entries(records || {})) {
+      const live = rec && rec.live, w = workers && workers[name], when = Number(rec && rec.lastCheckedAt) || 0;
+      if (!live || !w || rec.error || when < started) continue;
+      const s = of(name); if (when <= s.readAt) continue;
+      s.readAt = when;
+      if (live.uptimeSec != null && live.uptimeSec < 300) { s.last = []; continue; }      // still warming up
+      const temp = Number(live.tempC), hr = Number(live.hashrateReported) || 0, limit = limits.of(name);
+      if (temp > 0) {
+        s.hot = temp >= limit ? s.hot + 1 : 0; s.cool = temp <= limit - COOLER_BY ? s.cool + 1 : 0;
+        if (!s.isHot && s.hot >= READS && t - s.hotSaid >= AGAIN_MS) { s.isHot = true; s.hotSaid = t; hot.push({ name, tempC: Math.round(temp), limitC: limit, fanPct: live.fanPct == null ? null : Math.round(live.fanPct), hashrate: hr }); }
+        if (s.isHot && s.cool >= READS) { s.isHot = false; cool.push({ name, tempC: Math.round(temp), cooled: true }); }
+      }
+      if (Number(live.fanRpm) > 0) { s.fanSeen = true; s.fanOff = 0; s.fanSaid = false; } else if (live.fanRpm !== 0 || live.fanPct === 0) s.fanOff = 0;      // no word of it, or told to rest (a cool miner may do that)
+      else if (s.fanSeen && hr > 0) { s.fanOff++; if (s.fanOff >= FAN_READS && !s.fanSaid) { s.fanSaid = true; fans.push({ name, tempC: temp > 0 ? Math.round(temp) : null }); } }
+      if (live.frequencyMhz && s.freq && Math.abs(live.frequencyMhz / s.freq - 1) > 0.04) { s.base = null; s.seen = 0; s.last = []; s.low = false; }      // set to another speed: learnt again
+      if (live.frequencyMhz) s.freq = live.frequencyMhz;
+      if (!(hr > 0)) continue;
+      s.last = [...s.last, hr].slice(-MEAN); if (s.last.length < MEAN) continue;
+      const mean = s.last.reduce((a, b) => a + b, 0) / MEAN;
+      if (s.base && s.seen >= LEARN && !s.low && mean < s.base * LOW) { s.low = true; weak.push({ name, hashrate: mean, usual: s.base }); }
+      if (s.low && mean > s.base * WELL) s.low = false;
+      if (s.base && mean < s.base * SAME) {      // less than usual is not learnt, or "usually" would sink along with it; but a day of it is what is usual now
+        s.offAt = s.offAt || t; if (t - s.offAt > DAY) { s.low = false; s.base = null; s.seen = 0; s.offAt = 0; } continue;
+      }
+      s.offAt = 0;
+      s.base = s.base ? s.base + (mean - s.base) / Math.min(++s.seen, 360) : mean; if (s.seen === 0) s.seen = 1;
+    }
+    if (hot.length) say('miner_hot', { workers: hot });
+    if (cool.length) say('miner_hot', { workers: cool });
+    if (weak.length) say('miner_half', { workers: weak });
+    if (fans.length) say('miner_fan', { workers: fans });
+  }
+
+  return {
+    check(ctx) {
+      for (const name of [...at.keys()]) if (!ctx.workers || !ctx.workers[name]) at.delete(name);
+      readings(ctx); hangs(ctx);
+    },
+    // Its owner did something to it from here: hands off for a while, and what it usually does is learnt again
+    hands(name) { const s = of(name); s.hands = now(); s.job = null; s.base = null; s.seen = 0; s.last = []; s.low = false; },
+    // For the worker alerts (webhooks.js): 'hold' while it is being looked after, 'told' once it was said here
+    quiet(name) { const j = at.get(name) && at.get(name).job; return !j ? null : j.told ? 'told' : j.phase === 'left' || j.phase === 'stuck' ? null : 'hold'; },
+    // For the dashboard: what is going on, and what was done
+    view(names) {
+      const doing = {}; for (const [name, s] of at) if (s.job && s.job.phase !== 'left' && (!names || names[name])) doing[name] = { phase: s.job.phase, tries: s.job.tries };
+      return { doing, past: past.map((h) => ({ name: h.name, at: h.at, ok: h.ok, tookMs: h.tookMs ?? null })) };
+    },
+    history: () => past,
+    get changed() { return changed; },
+  };
+}
+
+// The limit above which a miner is too hot: its own, else everybody's (Settings, Miners)
+const limitsOf = (cfg) => ({ of: (name) => { const o = cfg.tempOverrides && cfg.tempOverrides[name], all = cfg.tempLimits; return Number(o && o.red) || Number(all && all.red) || HOT_C; } });
+
+module.exports = { createMinerCare, cleanCare, mines, canRestart, isLan, limitsOf, HOT_C };

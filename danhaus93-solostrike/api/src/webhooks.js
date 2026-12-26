@@ -27,13 +27,14 @@ const { say, inARow, numIn } = require('./say');
 const { issueText } = require('./block-watcher');
 
 const APP = COIN.app;
-const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share'];
+const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share', 'miner_restart', 'miner_hot', 'miner_half', 'miner_fan'];
 
 // v3.9.0: a lost block (block_rejected) also goes to every hook set up for
 // found blocks, so hooks made before 3.9.0 get it without being edited.
 function wants(hook, event) {
   const ev = hook && Array.isArray(hook.events) ? hook.events : [];
-  return ev.includes(event) || (event === 'block_rejected' && ev.includes('block_found'));
+  // 3.9.51: that a miner was started again (miner-care.js) is told in place of its going offline
+  return ev.includes(event) || (event === 'block_rejected' && ev.includes('block_found')) || (event === 'miner_restart' && ev.includes('worker_offline'));
 }
 const MAX_LISTED = 10;            // workers named in one message; the rest are counted
 
@@ -72,6 +73,9 @@ function fmtAgo(ms, lang) {
   const h = Math.floor(m / 60);
   return h < 48 ? say(lang, '{h} h {m} min', { h, m: m % 60 }) : say(lang, '{n} days', { n: Math.floor(h / 24) });
 }
+
+// how long something took: seconds up to two minutes
+const fmtTook = (ms, lang) => (ms < 120e3 ? say(lang, '{n} seconds', { n: Math.max(1, Math.round(ms / 1000)) }) : fmtAgo(ms, lang));
 
 function listNames(workers, lang) {
   const list = workers.slice(0, MAX_LISTED).map(w => w.name).join(', ');
@@ -132,6 +136,31 @@ function describe(event, payload, lang = 'en') {
       if (ws.length > MAX_LISTED) lines.push(t('…and {n} more.', { n: ws.length - MAX_LISTED }));
       return { title: t('New best share'), tags: ['trophy'], priority: 3, names: ws, text: lines.join('\n') };
     }
+    // 3.9.51: what miner-care.js has to say
+    case 'miner_restart': {
+      const w = ws[0] || {}, since = fmtAgo(w.sinceMs, lang);
+      return w.stuck
+        ? { title: t('A miner needs you'), tags: ['hammer_and_wrench'], priority: 4, names: ws,
+            text: t('🛠️ {who} has sent no shares for {t}. {app} restarted it {n} times, and it is still silent. Please have a look at it.', { who: '{{0}}', t: since, app: APP, n: w.tries }) }
+        : { title: t('Miner restarted'), tags: ['wrench'], priority: 3, names: ws,
+            text: inARow(t('🔧 {who} sent no shares for {t}. {app} restarted it, and it was back after {d}.', { who: '{{0}}', t: since, app: APP, d: fmtTook(Number(w.tookMs) || 0, lang) }),
+                         w.hashrate > 0 && t('Hashrate: {h}.', { h: fmtHashrate(w.hashrate) })) };
+    }
+    case 'miner_hot': {
+      const one = ws.length === 1 ? ws[0] : null, c = (n) => Math.round(Number(n));
+      if (ws.length && ws.every((w) => w.cooled)) return { title: t('Miner cooled down'), tags: ['snowflake'], priority: 2, names: ws,
+        text: ws.slice(0, MAX_LISTED).map((w, i) => t('❄️ {who} has cooled down to {a} °C.', { who: `{{${i}}}`, a: c(w.tempC) })).join('\n') };
+      if (one && one.overheated) return { title: t('Miner too hot'), tags: ['fire'], priority: 5, names: ws, text: t('🔥 {who} got too hot and has switched itself off. Please have a look at its fan.', { who: '{{0}}' }) };
+      return { title: t('Miner too hot'), tags: ['fire'], priority: 5, names: ws,
+               text: ws.slice(0, MAX_LISTED).map((w, i) => inARow(t('🔥 {who} is at {a} °C, your limit is {b} °C.', { who: `{{${i}}}`, a: c(w.tempC), b: c(w.limitC) }),
+                                                                   one && w.fanPct != null && t('Fan: {n}%.', { n: c(w.fanPct) }), one && w.hashrate > 0 && t('Hashrate: {h}.', { h: fmtHashrate(w.hashrate) }))).join('\n') };
+    }
+    case 'miner_half':
+      return { title: t('Hashrate dropped'), tags: ['chart_with_downwards_trend'], priority: 4, names: ws,
+               text: ws.slice(0, MAX_LISTED).map((w, i) => t('📉 {who} makes only {a}, usually {b}.', { who: `{{${i}}}`, a: fmtHashrate(w.hashrate), b: fmtHashrate(w.usual) })).join('\n') };
+    case 'miner_fan':
+      return { title: t('Fan stopped'), tags: ['warning'], priority: 5, names: ws,
+               text: ws.slice(0, MAX_LISTED).map((w, i) => t('🌀 The fan of {who} has stopped. Please have a look before it gets too hot.', { who: `{{${i}}}` })).join('\n') };
     case 'test':
       return { title: t('Test'), tags: ['white_check_mark'], priority: 3,
                text: t('✅ Test from {app}: this webhook works.', { app: APP }) };
@@ -237,7 +266,8 @@ const sec = (v, d) => (Number.isFinite(+v) && +v >= 0 ? +v * 1000 : d);
 
 // fire(event, payload) is called at most once per event per check, with every
 // worker it concerns, so a power cut that drops ten miners is one message.
-function createWorkerAlerts({ fire, now = Date.now, env = process.env } = {}) {
+// quiet(name): 'hold' while miner-care.js looks after that worker, 'told' once it has said so itself.
+function createWorkerAlerts({ fire, now = Date.now, env = process.env, quiet = () => null } = {}) {
   // After the API starts, learn the workers quietly: an update restarts the
   // engine and the API together, and the miners reconnecting is not news.
   const GRACE_MS        = sec(env.WEBHOOK_GRACE_SEC, 180e3);
@@ -282,12 +312,18 @@ function createWorkerAlerts({ fire, now = Date.now, env = process.env } = {}) {
         if (warm && !isOff) online.push({ ...summary(w, t), isNew: true });
         continue;
       }
+      const q = quiet(w.name);
       if (!s.offline && age >= offlineAfter(w)) {
         s.offline = true;
-        if (warm) offline.push(summary(w, t));
+        s.held = q === 'hold';                  // it is being started again: that is the news, if it helps
+        if (warm && !q) offline.push(summary(w, t));
       } else if (s.offline && lastSeen > s.lastSeen && age < offlineAfter(w)) {
         s.offline = false;                      // a share since it went quiet
-        if (warm) online.push({ ...summary(w, t), isNew: false });
+        if (warm && !s.held && q !== 'hold') online.push({ ...summary(w, t), isNew: false });
+        s.held = false;
+      } else if (s.offline && s.held && q !== 'hold') {
+        s.held = false;                         // it could not be helped
+        if (warm && q !== 'told') offline.push(summary(w, t));
       }
       s.lastSeen = Math.max(s.lastSeen, lastSeen);
       if (bestever > s.best) {
