@@ -143,10 +143,12 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
   const night = set.night && isNight(new Date(now)), fresh = !!(block && list[0].id === 'block' && now - (block.ts || block.timestamp) < PARTY), hold = paused || party;
   const R = race(s.networkStats, s.weekLuck, ownTheme), at = useRef({}); at.current = { list, key: cur && cur.key };
 
-  // the next picture; a block of your own stays for ten minutes, and at night they change slowly
+  // the next picture; at night they change slowly. A block of your own comes at once and stays for ten minutes, or
+  // until somebody taps on
   const turn = (by = 1) => { turned.current++; go(step(at.current.list, at.current.key, by)); };
+  useEffect(() => { if (fresh) go('block'); }, [fresh, block && block.height]);
   useEffect(() => {
-    if (hold || !cur) return undefined; if (fresh) { if (cur.id !== 'block') go('block'); return undefined; }
+    if (hold || !cur || (fresh && cur.id === 'block')) return undefined;
     const t = setTimeout(() => turn(), set.every * 1000 * (cur.long || 1) * (night ? 4 : 1)); return () => clearTimeout(t);
   }, [cur && cur.key, hold, fresh, night, turned.current]);
   // Nobody is there to see that the numbers stand still: after half a minute without the pool it says so. And when the
@@ -162,9 +164,13 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
     const keys = (e) => { if (e.key === ' ' && e.target.closest && e.target.closest('button')) return; if (e.key === 'Escape') onClose(); else if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === ' ') setPaused((p) => !p); else return; setBar(true); };
     window.addEventListener('keydown', keys); saveWall({ on: true }); if (root.current) root.current.focus({ preventScroll: true });
     // The screen stays on where the browser lets a page ask for it: over https with a wake lock, otherwise as long as a (black, silent) film plays
-    let lock = null; const ask = () => { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {}); const v = awake.current; if (v && v.paused) { v.muted = false; const p = v.play(); if (p && p.catch) p.catch(() => { v.muted = true; const q = v.play(); if (q && q.catch) q.catch(() => {}); }); } };
-    ask(); document.addEventListener('visibilitychange', ask); window.addEventListener('pointerdown', ask);
-    return () => { window.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', ask); window.removeEventListener('pointerdown', ask); if (lock) lock.release().catch(() => {}); };
+    let lock = null; const film = (tapped) => {                             // with its (silent) sound on, which a page may only do once it was tapped
+      const v = awake.current; if (!v || (!v.paused && !(tapped && v.muted))) return; v.muted = false;
+      const p = v.play(); if (p && p.catch) p.catch(() => { v.muted = true; const q = v.play(); if (q && q.catch) q.catch(() => {}); });
+    };
+    const ask = (e) => { if (navigator.wakeLock && document.visibilityState === 'visible' && (!lock || lock.released)) navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {}); film(!!e && e.type === 'click'); };
+    ask(); document.addEventListener('visibilitychange', ask); window.addEventListener('click', ask);
+    return () => { window.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', ask); window.removeEventListener('click', ask); if (lock) lock.release().catch(() => {}); };
   }, []);
   const tap = (e) => { if (e.target.closest('button')) return; const box = root.current.getBoundingClientRect(), x = (e.clientX - box.left) / box.width; setBar(true); if (bar || x < 0.15 || x > 0.85) turn((document.documentElement.dir === 'rtl' ? -1 : 1) * (x < 0.3 ? -1 : 1)); };
 

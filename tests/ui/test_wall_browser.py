@@ -158,6 +158,12 @@ def main():
             pg.clock.fast_forward(120000)
             pg.wait_for_timeout(200)
             stays = pg.evaluate(NOW)
+            pg.keyboard.press('ArrowRight')
+            pg.wait_for_timeout(300)
+            gone = pg.evaluate(NOW)
+            pg.keyboard.press('ArrowLeft')
+            pg.wait_for_timeout(300)
+            check('  a tap goes on from there, and back', gone != 'block' and pg.evaluate(NOW) == 'block', gone)
             for _ in range(5):
                 pg.clock.fast_forward(125000)
                 pg.wait_for_timeout(200)
