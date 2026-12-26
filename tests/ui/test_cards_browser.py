@@ -25,6 +25,7 @@ import argparse
 import functools
 import http.server
 import json
+import os
 import math
 import random
 import re
@@ -36,6 +37,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 HOST = 'cards.lonestrike.test'
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LANGS = ['en', 'es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk']
 MIN, HOUR, DAY = 60000, 3600000, 86400000
 failures = []
@@ -519,6 +521,47 @@ def main():
             n = pg.evaluate("() => document.getAnimations().filter((a) => a.animationName === 'lsTurn' && a.effect.target === document.body && a.playState === 'running').length")
             check(f"Greenback's rosettes {'rest in Performance Mode' if not turns else 'turn otherwise'}", n == turns, n)
             pg.context.close()
+        # 60% of a processor core for the Hash Ticker alone, three times any other card (3.9.51): several
+        # hundred letters were set as text sixty times a second. Now they are drawn once, on a sheet
+        print('[14] The Hash Ticker: the graphics card draws it, and it looks as it did')
+        pg = visit('btc', state('btc'), theme='classic', init=COUNT, store={'ss_hunt_anim_v1': 'ticker', 'ss_performance_mode_v1': 'false'})
+        pg.evaluate("() => document.querySelector('[data-hunt-view]').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' })")
+        SEEN = "() => { const g = document.querySelector('[data-hunt-rain]'), s = getComputedStyle(g); return { drawn: window.__drawn, card: s.display !== 'none' && s.visibility !== 'hidden' && g.width > 200 }; }"
+        pg.wait_for_timeout(2500)
+        a = pg.evaluate(SEEN)
+        pg.wait_for_timeout(2000)
+        b = pg.evaluate(SEEN)
+        check(f'it falls, and next to nothing is drawn on a plain canvas: {(b["drawn"] - a["drawn"]) / 2:.0f} strokes a second (they were tens of thousands)', b['card'] and (b['drawn'] - a['drawn']) / 2 < 900, [a, b])
+        pg.evaluate("() => document.querySelector('[data-hunt-rain]').getContext('webgl').getExtension('WEBGL_lose_context').loseContext()")
+        pg.wait_for_timeout(900)
+        c = pg.evaluate(SEEN)
+        pg.wait_for_timeout(1000)
+        d = pg.evaluate(SEEN)
+        check('and where the graphics card is taken away, the plain canvas goes on with it', not d['card'] and d['drawn'] - c['drawn'] > 1500, [c, d])
+        check('without an error', not pg.errs, pg.errs)
+        pg.context.close()
+        # the same drops, as text the way it was, from the sheet, and by the graphics card
+        SAME = r"""async () => { const R = window.__rain, W = 340, H = 240, pal = R.RAIN_PLAIN, out = {}; await document.fonts.load(R.RAIN.font); await document.fonts.ready;
+          let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, coin = (g, x, y, s) => { g.save(); g.fillStyle = '#F7931A'; g.fillRect(x - s / 2, y, s, s); g.restore(); };
+          for (const dpr of [1, 2, 3, 1.5]) {
+            const columns = Array.from({ length: 34 }, (_, c) => ({ x: Math.round((5 + c * 10) * dpr) / dpr, drops: [0, 1].map((k) => { const n = 6 + Math.floor(rnd() * 13); return { y: Math.round((rnd() * 150 - 60 + k * 120) * dpr) / dpr, chars: Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(rnd() * 16)]), goldIdx: rnd() < .3 ? Math.floor(rnd() * n) : -1, ...(rnd() < .12 ? { isWinner: true, winnerLife: rnd() } : {}) }; }) }));
+            const pic = () => { const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, g]; };
+            const [, was] = pic(); was.fillStyle = pal.bg; was.fillRect(0, 0, W, H); was.font = R.RAIN.font; was.textBaseline = 'top'; was.textAlign = 'center';
+            for (const col of columns) for (const d of col.drops) for (let i = 0, n = d.chars.length; i < n; i++) { const y = d.y + i * 11; if (y < -11 || y > H + 11) continue; const from = (n - 1 - i) / n, one = !d.isWinner && d.goldIdx === i && d.y > 0, gold = d.isWinner || one, c = gold ? pal.gold : i === n - 1 ? pal.head : pal.trail, a = gold ? (i === n - 1 ? 1 : .7 - from * .6) * (d.isWinner ? Math.max(.6, 1 - d.winnerLife / 1.2) : 1) : i === n - 1 ? .9 : (1 - from * .85) * .6;
+              was.shadowBlur = gold ? 6 : 0; if (gold) was.shadowColor = `rgba(${c},0.8)`; was.fillStyle = `rgba(${c},${Math.max(0, Math.min(1, a))})`; if ((d.isWinner && i === n - 1) || one) coin(was, col.x, y, 11); else was.fillText(d.chars[i], col.x, y); }
+            const sheet = R.rainSheet(dpr, pal, coin), [, now] = pic(); R.paintRain(now, columns, W, H, sheet, pal.bg);
+            const g = document.createElement('canvas'), gl = R.rainGL(g), [, cp] = pic(); gl.paint(columns, Math.round(W * dpr), Math.round(H * dpr), H, sheet, pal.bg); cp.setTransform(1, 0, 0, 1, 0, 0); cp.drawImage(g, 0, 0);
+            const px = (x) => x.getImageData(0, 0, Math.round(W * dpr), Math.round(H * dpr)).data, A = px(was), far = (B) => { let s = 0; for (let i = 0; i < A.length; i++) s += Math.abs(A[i] - B[i]); return Math.round(s / A.length * 100) / 100; }, [, none] = pic(); none.fillStyle = pal.bg; none.fillRect(0, 0, W, H);
+            out[dpr] = { ok: gl.ok, sheet: far(px(now)), card: far(px(cp)), nothing: far(px(none)) };
+          } return out; }"""
+        pg = visit('btc', state('btc'))
+        with open(os.path.join(ROOT, 'danhaus93-solostrike/ui/src/hash-rain.js'), encoding='utf-8') as fh:
+            source = fh.read()
+        pg.add_script_tag(type='module', content=source + '\nwindow.__rain = { RAIN, RAIN_PLAIN, rainSheet, paintRain, rainGL };')
+        pg.wait_for_function('window.__rain')
+        for dpr, got in pg.evaluate(SAME).items():
+            check(f'on a {dpr}x screen: {got["card"]} apart by the graphics card, {got["sheet"]} from the sheet (an empty card: {got["nothing"]})', got['ok'] and max(got['card'], got['sheet']) < got['nothing'] * 0.3, got)
+        pg.context.close()
         browser.close()
 
     print(f'\n{len(failures)} failed' if failures else '\nall passed')

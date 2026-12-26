@@ -1013,22 +1013,14 @@ body.ss-in-iframe .ss-app-header {
 
 /* v1.11.41 — Static Pulse Mesh cube pulse. Only the OWN cube pulses so
    the scene stays calm as peer count grows. Peer cubes are static. */
-.ss-mesh-own-cube {
-  animation: ssMeshOwnPulse 2.4s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform, filter;
-}
-@keyframes ssMeshOwnPulse {
-  0%, 100% {
-    transform: scale(1);
-    filter: drop-shadow(0 0 2px rgba(255, 224, 122, 0.4));
-  }
-  50% {
-    transform: scale(1.08);
-    filter: drop-shadow(0 0 6px rgba(255, 224, 122, 0.9));
-  }
-}
+/* 3.9.51: it grows, and a second one under it with a wide glow comes and goes. Neither has
+   anything drawn again (a glow that changes had: one tenth of a processor core, on every card). */
+.ss-mesh-own-cube, .ss-mesh-own-glow { animation: ssMeshOwnPulse 2.4s ease-in-out infinite; will-change: transform; }
+.ss-mesh-own-cube g { filter: drop-shadow(0 0 2px rgba(255, 224, 122, 0.4)); }      /* on the cube, so in the picture's own measure */
+.ss-mesh-own-glow g { filter: drop-shadow(0 0 6px rgba(255, 224, 122, 0.9)); }
+.ss-mesh-own-glow { animation-name: ssMeshOwnPulse, ssMeshOwnGlow; opacity: 0; will-change: transform, opacity; }
+@keyframes ssMeshOwnPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes ssMeshOwnGlow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
 /* v1.11.41 — Static Pulse Strikes (DOM divs). Markers are HTML divs that
    stay circular in CSS pixels regardless of how the underlying map is

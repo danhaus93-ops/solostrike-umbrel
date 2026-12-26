@@ -26,6 +26,7 @@ import { createLightningWebGL } from './lightning-webgl.js';
 import { bill as billChip, createStrikes, ownStrikes } from './components/looks/strikes.js';
 import HuntFound from './components/HuntFound.jsx';
 import { huntFound, inTheWay } from './huntFound.js';
+import { RAIN, RAIN_PLAIN, rainPainter } from './hash-rain.js';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, PICKER_IDS, HOLIDAYS_ID, LS_THEME_KEY, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
@@ -3217,6 +3218,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
   // to rebuild on every prop change.
   const tickerColumnsRef = useRef(null);
   const tickerWinnerAccumRef = useRef(0);
+  const rainRef = useRef(null), rainGLCanvasRef = useRef(null);      // draws them (hash-rain.js)
   // v1.11.x: Block-found celebration moved to a proper full-screen BFM
   // celebration (drawBFMTicker) matching the format of the other animations.
   // The in-card overlay was dropped — it duplicated the BFM modal's purpose
@@ -3781,7 +3783,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
     // BFM modal (drawBFMTicker) — the in-card surface stays as the
     // running hash rain only.
     const HEX_CHARS = '0123456789abcdef';
-    const drawTicker = (dt, W, H, quiet = false) => {      // quiet: a step on, with nothing drawn
+    const drawTicker = (dt, W, H, quiet = false, still = false) => {      // quiet: a step on, with nothing drawn
       // v1.11.x: BTC symbols are hardcoded ON (no toggle). Winner drops
       // and gold-idx positions render as Bitcoin (₿) glyph; other positions
       // render as hex characters. Decided to drop the toggle entirely —
@@ -3790,8 +3792,8 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       if (!tickerColumnsRef.current) tickerColumnsRef.current = [];
       const columns = tickerColumnsRef.current;
 
-      const CHAR_W = 9;
-      const CHAR_H = 11;
+      const CHAR_W = RAIN.w;
+      const CHAR_H = RAIN.h;
 
       // Hunt animations don't have an "enabled" flag like Pulse did
       // (Pulse's enabled=false dimmed everything when network broadcasting
@@ -3860,71 +3862,13 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
 
       // v1.11.47: themed ticker bg + colors. Read from document attribute
       // each frame — accommodates theme switches without component remount.
-      let tkPal;
-      try {
-        const tid = (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme')) || 'classic';
-        const tt = THEMES[tid] || THEMES.classic;
-        tkPal = tt.ticker || {
-          bg:    'rgba(20, 22, 26, 0.85)',
-          head:  [240, 180, 80],
-          trail: [160, 110, 45],
-          gold:  [255, 215, 90],
-        };
-      } catch (e) {
-        tkPal = {
-          bg:    'rgba(20, 22, 26, 0.85)',
-          head:  [240, 180, 80],
-          trail: [160, 110, 45],
-          gold:  [255, 215, 90],
-        };
-      }
-      ctx.fillStyle = tkPal.bg;
-      ctx.fillRect(0, 0, W, H);
-      ctx.font = '11px "JetBrains Mono", monospace';
-      ctx.textBaseline = 'top';
-      ctx.textAlign = 'center';
-
-      for (const col of columns) {
-        for (const d of col.drops) {
-          const len = d.chars.length;
-          for (let i = 0; i < len; i++) {
-            const charY = d.y + i * CHAR_H;
-            if (charY < -CHAR_H || charY > H + CHAR_H) continue;
-            const fromHead = (len - 1 - i) / len;
-            let r, g, b, a;
-            const isGold = d.isWinner || (d.goldIdx === i && d.y > 0);
-            if (isGold) {
-              const winnerFade = d.isWinner ? Math.max(0.6, 1 - d.winnerLife / 1.2) : 1;
-              r = tkPal.gold[0]; g = tkPal.gold[1]; b = tkPal.gold[2];
-              a = (i === len - 1 ? 1 : 0.7 - fromHead * 0.6) * winnerFade;
-              ctx.shadowColor = `rgba(${r},${g},${b},0.8)`;
-              ctx.shadowBlur = 6;
-            } else {
-              // v1.11.x: non-winner hex characters use amber instead of
-              // cool blue-grey. Head of drop is bright amber, trail fades
-              // to deep amber. Winners (255,215,90 gold) still stand out
-              // because they're more saturated yellow vs the warmer amber
-              // here, plus they get the shadowBlur halo. Whole ticker now
-              // reads as a warm cascade rather than a cyberpunk Matrix.
-              if (i === len - 1) { r = tkPal.head[0];  g = tkPal.head[1];  b = tkPal.head[2];  a = 0.90; }
-              else                { r = tkPal.trail[0]; g = tkPal.trail[1]; b = tkPal.trail[2]; a = (1 - fromHead * 0.85) * 0.60; }
-              ctx.shadowBlur = 0;
-            }
-            ctx.fillStyle = `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a))})`;
-            // BTC glyph at winner-head and gold-idx positions; hex char elsewhere
-            const showGlyph = (
-              (d.isWinner && i === len - 1) ||
-              (!d.isWinner && d.goldIdx === i && d.y > 0)
-            );
-            if (showGlyph) {
-              drawBtcGlyph(ctx, col.x, charY, 11);
-            } else {
-              ctx.fillText(d.chars[i], col.x, charY);
-            }
-          }
-        }
-      }
-      ctx.shadowBlur = 0;
+      // Leading letters are bright, those above them fade, and a winner's are gold with the
+      // coin in front (v1.11.x). 3.9.51: by the graphics card, from letters made once (hash-rain.js)
+      const look = THEMES[_ssCurrentThemeId() || 'classic'] || THEMES.classic, glCanvas = still ? null : rainGLCanvasRef.current;
+      if (!rainRef.current) rainRef.current = rainPainter(drawBtcGlyph, () => __btcGlyphReady, () => IS_CASH ? 1.05 * (__btcGlyphImg.naturalWidth || 2) / (__btcGlyphImg.naturalHeight || 1) : 1);
+      const withCard = rainRef.current(ctx, glCanvas, columns, W, H, dimsRef.current.dpr || 1, look.ticker || RAIN_PLAIN);
+      if (glCanvas) { const v = withCard ? 'visible' : 'hidden'; if (glCanvas.style.visibility !== v) glCanvas.style.visibility = v; }
+      return withCard;
     };
 
     // Performance Mode: the theme's own picture, drawn once and then left alone (3.9.40). Until
@@ -3945,7 +3889,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       if (a === 'lightning' && ownStrike) { ctx.clearRect(0, 0, W, H); (strikesRef.current || (strikesRef.current = createStrikes())).pose(ctx, W, H, dimsRef.current.dpr || 1); return; }      // its paintings come in late, too
       if (still.more !== STILL_AGAIN) return;
       ctx.clearRect(0, 0, W, H);
-      if (a === 'ticker') { for (let i = 0; i < 70; i++) drawTicker(0.1, W, H, i < 69); return; }      // the last step alone is drawn: Safari stood still for seconds over all seventy
+      if (a === 'ticker') { for (let i = 0; i < 70; i++) drawTicker(0.1, W, H, i < 69, true); return; }      // the last step alone is drawn: Safari stood still for seconds over all seventy
       const cv = document.createElement('canvas'); cv.style.cssText = `position:absolute;left:-9999px;top:0;width:${W}px;height:${H}px`; container.appendChild(cv);
       try {
         const r = a === 'lightning' ? createLightningWebGL(cv, { scale: 'hunt', theme: _ssCurrentTheme() }) : createNonceFieldWebGL(cv, { mode: 'hunt', theme: _ssCurrentTheme() });
@@ -3959,6 +3903,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       } catch (_) { /* drawn without the graphics card, then */ } finally { cv.remove(); }
       for (let i = 0; i < 14; i++) { ctx.clearRect(0, 0, W, H); if (a === 'lightning') drawLightning(0.03, W, H); else drawNonceField(0.05, W, H); }
     };
+    let bare = false;      // nothing is drawn on the plain canvas
     let nap = 0; const later = () => { clearTimeout(nap); nap = setTimeout(() => { animRef.current = requestAnimationFrame(draw); }, 450); };
 
     const draw = (now) => {
@@ -3997,15 +3942,17 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         const key = `${a} ${Math.round(W)}x${Math.round(H)}`;
         if (still.key !== key) { still.key = key; still.more = STILL_AGAIN; }
         const min = a === 'lightning' && ownStrike ? Math.floor(Date.now() / 60000) : 0; if (still.min !== min) { still.min = min; still.more = Math.max(still.more, 1); }      // Steampunk's clock tower is right by the minute
-        if (still.more > 0) { drawStill(a, W, H); still.more--; }
+        if (still.more > 0) { drawStill(a, W, H); still.more--; } bare = false;
         later();
         return;
       }
       still.key = '';
 
       // v1.8.5-rev70e: clear to transparent so card shows through.
-      // Each animation draws full coverage so no ghosting.
-      ctx.clearRect(0, 0, W, H);
+      // Each animation draws full coverage so no ghosting. 3.9.51: not when it is blank already,
+      // under a picture the graphics card draws on a canvas of its own
+      if (!bare) ctx.clearRect(0, 0, W, H);
+      bare = false;
 
       if (a === 'lightning' && ownStrike) {
         (strikesRef.current || (strikesRef.current = createStrikes())).step(ctx, W, H, dimsRef.current.dpr || 1, dt, (hrRef.current || 0) / 1e12);
@@ -4029,7 +3976,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           const stands = foundUp.current ? foundBox.current || { x: W * 0.32, y: H * 0.46, w: W * 0.36, h: H * 0.54 } : null;
           if (foundDue.current && stands) { foundDue.current = false; for (const type of ['mega', 'gold', 'gold']) lightningGLRef.current.spawnBolt({ type, x: W / 2, targetY: H * 0.52, lands: type === 'mega' }); }
           lightningGLRef.current.step(dt, (hrRef.current || 0) / 1e12, true, stands ? { found: stands } : undefined);
-          animRef.current = requestAnimationFrame(draw);
+          bare = true; animRef.current = requestAnimationFrame(draw);
           return;
         }
         // Fallback: continue into 2D path
@@ -4059,14 +4006,11 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           // referenced an undefined variable. Renderer dims itself when
           // hashrate hits 0.
           nonceFieldGLRef.current.step(dt, (hrRef.current || 0) / 1e12, {});
-          animRef.current = requestAnimationFrame(draw);
+          bare = true; animRef.current = requestAnimationFrame(draw);
           return;
         }
         // Fallback: continue into 2D drawNonceField path
       }
-
-      // v1.8.5-rev70e: clear to transparent so card shows through.
-      ctx.clearRect(0, 0, W, H);
 
       // v1.11.x: 'sonar' was removed from Hunt animations. Any user with
       // 'sonar' previously selected migrates here to 'lightning' (closest
@@ -4074,7 +4018,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       // happens in the loadHuntAnim() function via fallback chain.
       if (a === 'lightning') drawLightning(dt, W, H);
       else if (a === 'pickaxe') drawPickaxe(dt, W, H);
-      else if (a === 'ticker') drawTicker(dt, W, H);
+      else if (a === 'ticker') bare = drawTicker(dt, W, H);
       else drawNonceField(dt, W, H);
 
       animRef.current = requestAnimationFrame(draw);
@@ -4097,6 +4041,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         if (window.__ssNonceFieldGL === nonceFieldGLRef.current) window.__ssNonceFieldGL = null;
         nonceFieldGLRef.current = null;
       }
+      if (rainRef.current) { rainRef.current.destroy(); rainRef.current = null; }
     };
   }, []); // mount-once; reads vary via refs
 
@@ -4152,6 +4097,12 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           Same separation rationale as lightning above. */}
       <canvas ref={nonceFieldGLCanvasRef} style={{
         display: huntAnim === 'noncefield' && !performanceMode ? 'block' : 'none',
+        position: 'absolute', inset: 0,
+        width: '100%', height: '100%',
+      }}/>
+      {/* 3.9.51: the Hash Ticker's, for the same reason */}
+      <canvas ref={rainGLCanvasRef} data-hunt-rain="" style={{
+        display: huntAnim === 'ticker' && !performanceMode ? 'block' : 'none',
         position: 'absolute', inset: 0,
         width: '100%', height: '100%',
       }}/>
@@ -10364,36 +10315,30 @@ function StaticPulseMesh({ peers, ownPin, tt = (x) => x }) {
   });
   // Depth sort: back to front (smaller z = farther)
   cubeRenders.sort((a, b) => a.depth - b.depth);
+  const ownAt = cubeRenders.findIndex((c) => c.isOwn), own = cubeRenders[ownAt];
+  const view = { viewBox: `0 0 ${VB_W} ${VB_H}`, style: { position:'absolute', inset:0, width:'100%', height:'100%' } };
+  const drawn = (c) => <g key={c.key}>{c.faces.map((f, i) => <polygon key={i} points={f.pts.map(p => `${p.x},${p.y}`).join(' ')} fill={f.color} stroke={f.stroke} strokeWidth="0.15" strokeOpacity="0.5"/>)}</g>;
 
   return (
     <div style={{
-      position:'absolute', inset:0, pointerEvents:'none', zIndex:1,
+      position:'absolute', inset:0, pointerEvents:'none', zIndex:1, containerType:'size',
       background:'radial-gradient(circle at center, rgba(var(--amber-rgb),0.08), var(--bg-void) 75%)',
     }}>
-      <svg viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="xMidYMid meet"
-        style={{ position:'absolute', inset:0, width:'100%', height:'100%' }}>
-        {cubeRenders.map(c => (
-          <g key={c.key}
-            className={c.isOwn ? 'ss-mesh-own-cube' : 'ss-mesh-peer-cube'}
-            style={c.isOwn ? { transformOrigin: `${c.screenX}px ${c.screenY}px` } : undefined}>
-            {c.faces.map((f, i) => (
-              <polygon
-                key={i}
-                points={f.pts.map(p => `${p.x},${p.y}`).join(' ')}
-                fill={f.color}
-                stroke={f.stroke}
-                strokeWidth="0.15"
-                strokeOpacity="0.5"
-              />
-            ))}
-          </g>
-        ))}
+      {/* 3.9.51: your own cube stands on pictures of its own, between those behind and those in
+          front of it. As a part of the one picture its pulse had all of it drawn again sixty times
+          a second, on every card: Static Mode worked harder than the moving one. */}
+      <div style={{ position:'absolute', left:'50%', top:'50%', width:'min(100cqw, 200cqh)', aspectRatio:'2', transform:'translate(-50%, -50%)' }}>
+      <svg {...view}>
+        {cubeRenders.slice(0, ownAt).map(drawn)}
         <text x={VB_W - 2} y={VB_H - 3} textAnchor="end"
           fontFamily="JetBrains Mono, monospace" fontSize="3"
           fill="var(--text-2)" letterSpacing="0.2" opacity="0.7">
           {N} {N === 1 ? tt('NODE') : tt('NODES')}
         </text>
       </svg>
+      {['ss-mesh-own-glow', 'ss-mesh-own-cube'].map((k) => <svg {...view} key={k} className={k} style={{ ...view.style, transformOrigin: `${own.screenX / 2}% ${own.screenY}%` }}>{drawn(own)}</svg>)}
+      {ownAt < cubeRenders.length - 1 && <svg {...view}>{cubeRenders.slice(ownAt + 1).map(drawn)}</svg>}
+      </div>
     </div>
   );
 }
