@@ -61,6 +61,37 @@ export const NEWS = [
       "Happy testing? Nothing to do. Want the reviewed version too? Install LoneStrike Cash from the Umbrel App Store: it runs next to this one, and umbrelOS offers it this store's Bitcoin Cash Node (29.1.49 or newer), so nothing downloads the chain again. To bring your history over, save it first in Settings → Main → Backup & Migrate.",
     ],
   },
+  // 3.9.51 (LoneStrike Cash Dev 1.5.33): Gavin's "probably all of them"
+  {
+    id: 'trophies-btc-2026-12',
+    v: '3.9.51', on: '2026-12-26',
+    coin: 'btc',
+    tag: 'New',
+    title: 'Trophies, a race, and a screen for your wall',
+    picture: { src: '/news/trophies.webp?v=0bab985c', alt: 'Seven trophies on a lit shelf, a block of gold and glass in the middle' },
+    lines: [
+      'Your trophy room is open. There are twelve trophies, from your first share to your own block, and what you have already reached is on the shelf.',
+      'Every Monday a race starts on Pulse: who is the Luckiest Striker? Luck is your best share compared to your work, so a Bitaxe has the same chance as a farm. The winner wears the crown for a week.',
+      'Have an old tablet? Settings → Display → Wall mode makes it your pool’s own screen. The sounds are right below, a set for each theme.',
+      'The pool looks after your miners now. It tells you when one runs hot, and it can restart one that hangs, if you switch that on: Settings → My miners.',
+      'Share makes a picture of your best moments to send, and a webhook can bring you a report of your week every Sunday evening.',
+    ],
+  },
+  {
+    id: 'trophies-bch-2026-12',
+    v: '3.9.51', on: '2026-12-26',
+    coin: 'bch',
+    tag: 'New',
+    title: 'Trophies, a race, and a screen for your wall',
+    picture: { src: '/news/trophies-cash.webp?v=0ec42755', alt: 'Seven trophies on a lit shelf, a block of gold and glass in the middle' },
+    lines: [
+      'Your trophy room is open. There are twelve trophies, from your first share to your own block, and what you have already reached is on the shelf.',
+      'Every Monday a race starts on Pulse: who is the Luckiest Striker? Luck is your best share compared to your work, so a Bitaxe has the same chance as a farm. The winner wears the crown for a week.',
+      'Have an old tablet? Settings → Display → Wall mode makes it your pool’s own screen. The sounds are right below, a set for each theme.',
+      'The pool looks after your miners now. It tells you when one runs hot, and it can restart one that hangs, if you switch that on: Settings → My miners.',
+      'Share makes a picture of your best moments to send, and a webhook can bring you a report of your week every Sunday evening.',
+    ],
+  },
   // 3.9.37: the Steampunk theme (3.9.36 said it was on the way)
   {
     id: 'steampunk-btc-2026-12',
