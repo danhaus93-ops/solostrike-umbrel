@@ -39,7 +39,7 @@ const CSS = `
 .vc-title{font-family:var(--fd);font-size:var(--ttl);font-weight:500;letter-spacing:.18em;line-height:1.2;text-transform:uppercase;color:#d3f3e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .vc-chip{display:flex;align-items:center;gap:6px;flex-shrink:0;font-family:var(--fd);font-size:calc(var(--ttl) * .87);font-weight:600;letter-spacing:.07em;line-height:1.2;text-transform:uppercase;color:#c4ecdb;border:1px solid rgba(95,240,192,.4);border-radius:4px;background:rgba(3,22,16,.72);padding:3px 7px;white-space:nowrap}
 .vc-chip i{width:6px;height:6px;border-radius:50%;background:#5eead4;box-shadow:0 0 6px rgba(94,234,212,.8)}
-.vc-chip button{all:unset;cursor:pointer;color:#5ff0c0;padding:7px 8px;margin:-7px -8px -7px -2px}
+.vc-chip button{all:unset;cursor:pointer;color:#5ff0c0;padding:7px 7px 7px 8px;margin:-7px -7px -7px -2px}
 .vc-chip button:focus-visible{outline:2px solid #5ff0c0;border-radius:4px}
 .vc-scene{grid-area:scene;min-height:0;--vc-mode:tall}
 .vc-nums{grid-area:nums;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -59,8 +59,10 @@ const CSS = `
 .vc-foot{grid-area:foot;display:flex;justify-content:space-between;gap:12px;border-top:1px solid rgba(95,240,192,.22);margin-top:clamp(5px,1.6cqh,13px);padding-top:clamp(4px,1.25cqh,10px)}
 .vc-foot > *{min-width:0;overflow:hidden;text-overflow:ellipsis}.vc-foot b{font-weight:500;color:#ecfdf5}.vc-foot > :last-child{flex-shrink:0}
 .rent-slot .vc-foot{justify-content:flex-start;gap:clamp(18px,5cqw,34px)}   /* the desktop's page dots come up over the card's right end */
-/* the smallest phones: room for a longer title */
-@container vault (max-width:310px){.vc-title{letter-spacing:.1em}}
+.vc-chip b{font:inherit}.vc-few{display:none}
+/* a phone: the Share button took some of the title's room, and "Braiins" says it, too; the smallest have less still */
+@container vault (max-width:430px){.vc-title{letter-spacing:.14em}.vc-long{display:none}.vc-few{display:inline}}
+@container vault (max-width:310px){.vc-title{letter-spacing:.08em}}
 /* a short phone (Safari's own bars take a third of it): the vault beside its three big numbers */
 @container vault (max-height:559px) and (max-width:699px){
   .vc-in{grid-template-columns:54% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"head head" "scene nums" "cells cells" "foot foot"}
@@ -95,7 +97,7 @@ const CSS = `
   .vc-in{padding:clamp(5px,3cqh,9px) 14px clamp(5px,3cqh,9px) 0;grid-template-columns:min(31cqw,92cqh) minmax(0,1fr);column-gap:14px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"scene head" "scene nums" "scene cells";
     --ttl:clamp(9px,5.4cqh,12px);--lab:clamp(7.4px,4.4cqh,10px);--big:clamp(15px,11cqh,26px);--val:clamp(11.4px,7.4cqh,17px);--unit:clamp(7.6px,4.6cqh,11px)}
   .vc-scene{--vc-mode:strip}
-  .vc-head{padding-bottom:3px}.vc-chip{padding:1px 6px}
+  .vc-head{padding-bottom:3px}.vc-chip{padding:1px 6px}.vc-chip button{padding-right:6px;margin-right:-6px}
   .vc-nums{flex-direction:row;justify-content:space-between;align-items:flex-start;align-self:center;padding:0;gap:8px}
   .vc-num:nth-child(1){align-items:flex-start}.vc-num:nth-child(2){align-items:center}
   .vc-num .vc-sub,.vc-foot,.vc-cell:not(.vc-first){display:none}
@@ -159,7 +161,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
       <div className="vc-in">
         <div className="vc-head">
           <div className="vc-title">▸ {tt(say.title)}</div>
-          <div className="vc-chip"><i /><span>{(list.length > 1 && SHORT[rental.kind]) || tt(KINDS[rental.kind] || KINDS.rental)} · {rental.proto === 'sv2' ? 'SV2' : 'SV1'}</span>
+          <div className="vc-chip"><i /><span>{list.length > 1 || !SHORT[rental.kind] ? SHORT[rental.kind] || tt(KINDS[rental.kind] || KINDS.rental) : <><b className="vc-long">{tt(KINDS[rental.kind])}</b><b className="vc-few">{SHORT[rental.kind]}</b></>} · {rental.proto === 'sv2' ? 'SV2' : 'SV1'}</span>
             {list.length > 1 && <button type="button" aria-label={tt('Next rental')} onClick={() => setPick(list[(at + 1) % list.length].name)}>{at + 1}/{list.length} ›</button>}
             {rental.kind !== 'preview' && <ShareButton className="" kind="rental" tt={tt} draw={() => drawRental({ hr: Math.max(rental.hashrate || 0, rental.average || 0), where: `${SHORT[rental.kind] || tt(KINDS.rental)} · ${s.time}`, best: (rental.vault.top || [])[0] || 0, need: net, found: (rental.blocks || []).length, at: rental.last }, tt)}><ShareIcon/></ShareButton>}
           </div>

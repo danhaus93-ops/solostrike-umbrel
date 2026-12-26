@@ -40,7 +40,9 @@ const CSS = `
 .mc-title{font-family:var(--fd);font-size:var(--ttl);font-weight:500;letter-spacing:.18em;line-height:1.2;text-transform:uppercase;color:#F6E3C4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;text-shadow:0 1px 3px rgba(10,5,1,.9)}
 .mc-chip{display:flex;align-items:center;gap:6px;flex-shrink:0;font-family:var(--fd);font-size:calc(var(--ttl) * .87);font-weight:600;letter-spacing:.07em;line-height:1.2;text-transform:uppercase;color:#F3DDB8;border:1px solid rgba(245,166,35,.45);border-radius:4px;background:rgba(15,10,6,.76);padding:3px 7px;white-space:nowrap}
 .mc-chip i{width:6px;height:6px;border-radius:50%;background:#00FFD1;box-shadow:0 0 6px rgba(0,255,209,.8)}
-.mc-chip button{all:unset;cursor:pointer;color:#FFC94D;padding:7px 8px;margin:-7px -8px -7px -2px}
+.mc-chip button{all:unset;cursor:pointer;color:#FFC94D;padding:7px 7px 7px 8px;margin:-7px -7px -7px -2px}
+.mc-chip b{font:inherit}.mc-few{display:none}
+@container mine (max-width:430px){.mc-title{letter-spacing:.14em}.mc-long{display:none}.mc-few{display:inline}}   /* a phone: the Share button took some of the room. "Braiins" says it, too */
 .mc-chip button:focus-visible{outline:2px solid #FFC94D;border-radius:4px}
 .mc-scene{grid-area:scene;min-height:0;--mc-mode:tall}
 .mc-nums{grid-area:nums;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -92,7 +94,7 @@ const CSS = `
   .mc-in{padding:clamp(5px,3cqh,9px) 14px clamp(5px,3cqh,9px) 0;grid-template-columns:min(31cqw,92cqh) minmax(0,1fr);column-gap:14px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"scene head" "scene nums" "scene cells";
     --ttl:clamp(9px,5.4cqh,12px);--lab:clamp(7.4px,4.4cqh,10px);--big:clamp(15px,11cqh,26px);--val:clamp(11.4px,7.4cqh,17px);--unit:clamp(7.6px,4.6cqh,11px)}
   .mc-scene{--mc-mode:strip}
-  .mc-head{padding-bottom:3px}.mc-chip{padding:1px 6px}
+  .mc-head{padding-bottom:3px}.mc-chip{padding:1px 6px}.mc-chip button{padding-right:6px;margin-right:-6px}
   .mc-nums{flex-direction:row;justify-content:space-between;align-items:flex-start;align-self:center;padding:0;gap:8px}
   .mc-num:nth-child(1){align-items:flex-start}.mc-num:nth-child(2){align-items:center}
   .mc-num .mc-sub,.mc-foot,.mc-cell:not(.mc-first){display:none}
@@ -105,7 +107,7 @@ const CSS = `
 :root[data-theme="steampunk"] .mc{--f:9px;--fw:30px;border-radius:6px}
 :root[data-theme="steampunk"] .rent-slot > .mc{--f:7px;--fw:24px}
 :root[data-theme="steampunk"] .mc::after{border:var(--f) solid transparent;border-image:var(--steam-frame) 90 / var(--fw) / 0 round}
-:root[data-theme="steampunk"] .mc-title{letter-spacing:.1em}
+:root[data-theme="steampunk"] .mc-title{letter-spacing:.1em}@container mine (max-width:430px){:root[data-theme="steampunk"] .mc-title{letter-spacing:.08em}}
 :root[data-theme="steampunk"] .mc-in{padding:calc(var(--f) + clamp(2px,1.5cqh - 1px,9px)) clamp(19px,5.6cqw,24px) calc(var(--f) + clamp(1px,.7cqh - 1px,6px))}
 @container mine (min-width:700px){:root[data-theme="steampunk"] .mc-in{padding:calc(var(--f) + clamp(2px,2cqh,14px)) clamp(16px,2.2cqw,26px) calc(var(--f) + clamp(2px,2cqh,14px)) 0}}
 @container mine (max-height:199px) or ((max-height:269px) and (max-width:699px)){:root[data-theme="steampunk"] .mc-in{padding:calc(var(--f) + clamp(0px,1.4cqh,3px)) 18px calc(var(--f) + clamp(0px,1.4cqh,3px)) 0}}
@@ -191,7 +193,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
       <div className="mc-in">
         <div className="mc-head">
           <div className="mc-title" data-fit>▸ {tt(title)}</div>
-          <div className="mc-chip" data-fit><i /><span>{(list.length > 1 && SHORT[rental.kind]) || tt(KINDS[rental.kind] || KINDS.rental)} · {rental.proto === 'sv2' ? 'SV2' : 'SV1'}</span>
+          <div className="mc-chip" data-fit><i /><span>{list.length > 1 || !SHORT[rental.kind] ? SHORT[rental.kind] || tt(KINDS[rental.kind] || KINDS.rental) : <><b className="mc-long">{tt(KINDS[rental.kind])}</b><b className="mc-few">{SHORT[rental.kind]}</b></>} · {rental.proto === 'sv2' ? 'SV2' : 'SV1'}</span>
             {list.length > 1 && <button type="button" aria-label={tt('Next rental')} onClick={() => setPick(list[(at + 1) % list.length].name)}>{at + 1}/{list.length} ›</button>}
             {rental.kind !== 'preview' && <ShareButton className="" kind="rental" tt={tt} draw={() => drawRental({ hr: Math.max(rental.hashrate || 0, rental.average || 0), where: `${SHORT[rental.kind] || tt(KINDS.rental)} · ${s.time}`, best: (rental.vault.top || [])[0] || 0, need: net, found: (rental.blocks || []).length, at: rental.last }, tt)}><ShareIcon/></ShareButton>}
           </div>

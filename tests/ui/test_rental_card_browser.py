@@ -149,9 +149,10 @@ NEEDS = """() => {
 }"""
 
 NUMBERS = """() => {
+  const seen = (e) => [...e.childNodes].map((n) => (n.nodeType === 3 ? n.data : getComputedStyle(n).display === 'none' ? '' : seen(n))).join('');
   const card = document.querySelector('.XX'), big = [...card.querySelectorAll('.XX-big')].map((e) => e.textContent);
   const cells = Object.fromEntries([...card.querySelectorAll('.XX-cell')].map((c) => [c.querySelector('.XX-lab').textContent, c.querySelector('.XX-val').textContent]));
-  return {steps: big[0], found: big[1], chip: card.querySelector('.XX-chip').textContent, cells, won: card.querySelectorAll('.XX-num .XX-sub')[1].textContent, celebration: !!document.querySelector('PARTY')};
+  return {steps: big[0], found: big[1], chip: seen(card.querySelector('.XX-chip')), cells, won: card.querySelectorAll('.XX-num .XX-sub')[1].textContent, celebration: !!document.querySelector('PARTY')};
 }"""
 
 PICTURE = """() => { const c = document.querySelector('.XX canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 404) h = (h * 31 + d[i] + d[i + 1] * 3) | 0; return h; }"""
@@ -520,7 +521,11 @@ def main():
             page.push(state([rental(since, hr=4.9e15)]))
             page.wait_for_timeout(500)
             n = page.evaluate(NUMBERS)
-            check('it ended: back to the one that is left', n['chip'] == 'Braiins rental · SV2', n['chip'])
+            check('it ended: back to the one that is left', n['chip'] == 'Braiins · SV2', n['chip'])
+            page.set_viewport_size({'width': 1024, 'height': 768})
+            page.wait_for_timeout(500)
+            n = page.evaluate(NUMBERS)
+            check('on a wider screen its whole name', n['chip'] == 'Braiins rental · SV2', n['chip'])
             check('no page errors', not page.errors, page.errors[:2])
             ctx.close()
 
