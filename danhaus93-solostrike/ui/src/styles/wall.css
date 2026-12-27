@@ -44,7 +44,7 @@
 /* several pools in one place: one light, and how many it is */
 .wl-map s { position:absolute; text-decoration:none; font-family:var(--fd); font-weight:700; font-size:calc(var(--u) * 2.5); line-height:1; color:var(--text-1); --r:rgba(0,0,0,.95); transform:translate(calc(var(--px) * .72), calc(-50% - var(--px) * .42)); text-shadow:0 0 calc(var(--u) * .5) var(--r), 0 0 calc(var(--u) * .9) var(--r); }
 .wl-map s[data-side="l"] { transform:translate(calc(-100% - var(--px) * .72), calc(-50% - var(--px) * .42)); } .wl-map s[data-side="u"] { transform:translate(-50%, calc(-100% - var(--px) * .62)); } .wl-map s[data-side="d"] { transform:translate(-50%, calc(var(--px) * .62)); }
-:root[data-theme="paper"] .wl-map s { --r:#fff; } .wl-map s.me { color:var(--green); }
+:root[data-theme="paper"] .wl-map s { --r:#fff; } .wl-map s.me { color:var(--green); } :root[data-theme="paper"] .wl-map s.me { color:#0a6b35; }
 @keyframes wlBeat { 50% { transform:scale(.6); opacity:.7; } }
 .wl-race { width:min(100%, calc(var(--u) * 78)); display:flex; flex-direction:column; gap:calc(var(--u) * 1); }
 .wl-race > div { display:flex; align-items:center; gap:calc(var(--u) * 1.8); padding:calc(var(--u) * .9) calc(var(--u) * 2.2); border-radius:calc(var(--u) * 1.6); background:rgba(var(--amber-rgb),.07); font-size:calc(var(--u) * 3.3); text-align:start; } .wl-race > .one { font-size:calc(var(--u) * 5); padding-block:calc(var(--u) * 2.2) calc(var(--u) * 1); background:linear-gradient(90deg, rgba(255,207,92,.24), rgba(255,207,92,.04)); }

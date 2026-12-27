@@ -147,6 +147,9 @@ def main():
                 r = self.page.evaluate("() => { const r = document.querySelector('[data-hunt-view]').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }")
                 return np.asarray(Image.open(io.BytesIO(self.page.screenshot(clip=r))).convert('RGB')).astype(int)
 
+            def shares(self):            # nothing strikes but a share (3.9.54): five of them, over two seconds
+                self.socks[-1].send(json.dumps({'type': 'BEATS', 'data': [[80 + 450 * i, 1, 4e5 * (1 + i), 0] for i in range(5)]}))
+
             def moves(self, ms):
                 a = self.picture()
                 self.page.wait_for_timeout(ms)
@@ -198,7 +201,7 @@ def main():
                 num = '904,321' if coin == 'btc' else '931,204'
                 check('BLOCK FOUND and its number', q and q['on'] and num in q['words'] and 'BLOCK FOUND' in q['words'] and num in q['name'], q)
                 check('inside the card, in the middle, whole' + ('; the storm lights the place up instead' if storm else '; the block stands over it'), not stands(q, not storm), stands(q, not storm))
-                check('something is going on behind it', app.moves(700) > 40 or app.moves(1500) > 40)
+                check('something is going on behind it', any((app.shares(), app.moves(ms))[1] > 40 for ms in (700, 1500)))
                 app.shot(f'{coin}-{theme}-{anim}')
                 check('no errors on the page', not app.errors, app.errors[:2])
                 app.close()

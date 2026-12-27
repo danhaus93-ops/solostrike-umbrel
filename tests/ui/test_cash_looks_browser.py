@@ -261,8 +261,11 @@ def main():
                     app.card('[data-hunt-view]')
                 else:
                     app.page.locator('[data-hunt-view]').first.scroll_into_view_if_needed()
-                # what is solid in the outermost row and columns, over eight seconds
-                cut, drawn = app.page.evaluate(EDGES, 8000)
+                # what is solid in the outermost row and columns, over eight seconds; no pickaxe comes without a share (3.9.54)
+                cut = drawn = 0
+                for _ in range(2):
+                    app.socks[-1].send(json.dumps({'type': 'BEATS', 'data': [[250 + 420 * i, 1, 3e5 * 6 ** (i % 5), 0] for i in range(9)]}))
+                    cut, drawn = (max(p) for p in zip((cut, drawn), app.page.evaluate(EDGES, 4000)))
                 check(f'{size[0]}x{size[1]}: no pickaxe or block is cut off at an edge', drawn > 120 and cut < 8, (cut, drawn))
                 if size[0] < 1000:
                     app.card('[data-train]')

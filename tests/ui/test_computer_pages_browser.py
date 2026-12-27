@@ -61,7 +61,7 @@ ROOM = r"""(k) => {
   const seenOf = (e, r) => { let o = { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; for (let p = e; p && p !== V.parentElement; p = p.parentElement) { const c = getComputedStyle(p), q = R(p); if (c.overflowX !== 'visible') o = { ...o, left: Math.max(o.left, q.left), right: Math.min(o.right, q.right) }; if (c.overflowY !== 'visible') o = { ...o, top: Math.max(o.top, q.top), bottom: Math.min(o.bottom, q.bottom) }; } return o; };
   const words = [], w = document.createTreeWalker(V, NodeFilter.SHOW_TEXT);
   while (w.nextNode()) { const t = w.currentNode, e = t.parentElement; if (!t.data.trim() || e.closest('svg,.ah-mq,canvas') || !seen(e)) continue; const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
-    const c = getComputedStyle(e); if (c.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) { const nm = e.closest('.nm, .wl-cut, [data-name]'); if (!nm) out.push(`${say(t.data)} ends in dots (${e.className})`); words.push([t.data, R(e), e]); continue; }
+    const c = getComputedStyle(e); if (c.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) { const nm = e.closest('.nm, .wl-cut, [data-name]'); if (!nm) { const now = parseFloat(c.fontSize), own = e.style.fontSize; e.style.fontSize = ''; const full = parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = own; out.push(`${say(t.data)} ends in dots (${e.className}), ${e.scrollWidth} in ${e.clientWidth} px, its letters at ${(now / full).toFixed(2)}`); } words.push([t.data, R(e), e]); continue; }
     cut(e, r, say(t.data), 1.5); const q = seenOf(e, r); if (q.right - q.left > 1 && q.bottom - q.top > 1) words.push([t.data, q, e]); }
   for (const e of V.querySelectorAll('.donut-ring, .gauge, .panel svg, .panel img, .sv-hist, .sps, .col, .panel canvas')) { if (!seen(e) || e.closest('.slot-globe, .slot-hunt')) continue; const r = R(e); if (r.width < 4 || r.height < 4) continue; cut(e.parentElement, r, `<${e.className.baseVal ?? e.className ?? ''} ${e.tagName}>`, 2.5); }
   for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) { const [s, a, e] = words[i], [z, b, f] = words[j]; if (e.contains(f) || f.contains(e)) continue; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) out.push(`${say(s)} lies over ${say(z)}`); }
@@ -69,7 +69,7 @@ ROOM = r"""(k) => {
     for (const [s, b] of words) if (b.top < VB - 2 && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom, VB) - Math.max(a.top, b.top) > 3) out.push(`the arrow ${n.textContent} lies over ${say(s)}`);
     for (const e of V.querySelectorAll('.donut-ring, .panel img, .panel svg')) { if (!seen(e) || e.closest('.slot-globe, .slot-hunt')) continue; const b = seenOf(e.parentElement, R(e)); if (b.right - b.left > 4 && b.bottom - b.top > 4 && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`the arrow ${n.textContent} lies over <${e.className.baseVal ?? e.className} ${e.tagName}>`); } }
   for (const h of V.querySelectorAll('.zlabel, .ch')) { const g = document.createRange(); g.selectNodeContents(h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild : h); const high = g.getBoundingClientRect().height / parseFloat(getComputedStyle(h).fontSize);
-    if (g.getClientRects().length > 1 && high > (localStorage.getItem('ss_lang_v1') === 'en' ? 2 : 3.2)) out.push(`${say(h.innerText)} is on ${high > 3.2 ? 'three' : 'two'} lines`); }      // two in a language with longer words: better than letters too small to read
+    if (g.getClientRects().length > 1 && high > (localStorage.getItem('ss_lang_v1') === 'en' && innerWidth >= 700 ? 2 : 3.2)) out.push(`${say(h.innerText)} is on ${high > 3.2 ? 'three' : 'two'} lines`); }      // two in a language with longer words, and on the smallest phones: better than letters too small to read
   V.scrollTop = 1e6; const last = V.lastElementChild.getBoundingClientRect(), end = last.bottom <= R(V).bottom + 2; V.scrollTop = 0;
   return { words: words.length, bad: [...new Set(out)].slice(0, 6), end, wide: document.documentElement.scrollWidth - innerWidth };
 }"""
@@ -81,6 +81,7 @@ def main():
     ap.add_argument('--chrome', default='/usr/bin/google-chrome')
     ap.add_argument('--webkit', action='store_true', help="Safari's engine, as Playwright installs it")
     ap.add_argument('--part', default='numbers|taps|room|fit')
+    ap.add_argument('--only', default='', help='of the part room: a pattern for "btc steampunk 812x375 fr"')
     args = ap.parse_args()
     parts = args.part.split('|')
 
@@ -272,6 +273,8 @@ def main():
             plan += [(c, t, z, 'en') for c, t in (('btc', 'holidays'), ('bch', 'steampunk'), ('bch', 'greenback'), ('bch', 'roll'), ('bch', 'jade')) for z in ((667, 331), (812, 375))]
             plan += [(*(('btc', 'classic'), ('bch', 'greenback'), ('btc', 'steampunk'), ('bch', 'jade'))[i % 4], (812, 375), l) for i, l in enumerate('de es fr it pt ru uk pl nl tr id vi th hi ar ja ko zh'.split())]
             for coin, theme, size, lang in plan:
+                if args.only and not re.search(args.only, f'{coin} {theme} {size[0]}x{size[1]} {lang}'):
+                    continue
                 app, bad = App(coin, theme, size, lang), []
                 for k in range(6):
                     app.to(k)

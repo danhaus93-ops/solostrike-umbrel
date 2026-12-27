@@ -29,6 +29,14 @@ export function fitLine(e, says, least, hide = false, size = '', wrap = false) {
   }
 }
 
+// all of them look again when the window changes, and whenever letters have come in: those of another look or language are
+// wider or narrower, and are only fetched once something is written in them
+const all = new Set(), again = () => { for (const f of all) f(); }; let kept = false;
+function keep(f) {
+  if (!kept) { kept = true; window.addEventListener('resize', again); if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', again); }
+  all.add(f); return () => { all.delete(f); };
+}
+
 const textOf = (x) => (x == null || typeof x === 'boolean' ? '' : Array.isArray(x) ? x.map(textOf).join('') : typeof x === 'object' ? textOf(x.props && x.props.children) : String(x));
 // children: words, or words with tags among them (then without `or`). An `or` of '' shows nothing and keeps the place. beside: what stands next to it and leaves it more
 // room or less, so that it looks again when that changes
@@ -37,9 +45,8 @@ export default function FitLine({ children, or = [], least = 0.75, beside = '', 
   const own = style && style.fontSize, size = own == null ? '' : typeof own === 'number' ? `${own}px` : own, look = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme;
   useLayoutEffect(() => {
     const fit = () => { if (ref.current) fitLine(ref.current, says, least, hide, size, wrap); };
-    fit(); window.addEventListener('resize', fit);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-    return () => window.removeEventListener('resize', fit);
+    fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    return keep(fit);
   }, [first, says.join('\n'), beside, least, hide, wrap, size, look]);
   return <E className={className} style={style} ref={ref} {...rest}>{plain ? first : children}</E>;
 }

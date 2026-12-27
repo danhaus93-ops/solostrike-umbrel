@@ -87,7 +87,8 @@ def main():
             if (coin, theme, anim) in (('btc', 'classic', 'lightning'), ('btc', 'steampunk', 'pickaxe'), ('bch', 'vault', 'pickaxe'), ('bch', 'greenback', 'lightning')):
                 log = land(pg, [[600 + i * 345, 30, 5e7 * (1 + i), 0] for i in range(12)], 600 + 12 * 345 + LATE)
                 said = [x for x in log if x[0] == 'said']
-                check('a rental: every share is on one of the strikes', len(said) == 12 and all(x[2].endswith(' +29') for x in said), said)
+                # (a slow machine may miss one of them, and says its shares with the next)
+                check('a rental: every share is on one of the strikes', 9 <= len(said) <= 12 and sum(1 + int((x[2].split(' +') + ['0'])[1]) for x in said) == 360, said)
             check('without an error', not pg.errs, pg.errs[:3])
             pg.context.close()
 
@@ -126,7 +127,10 @@ def main():
             heard = [x for x in log if x[0] == 'sound' and x[2] == 'hit']
             check(f"  and heard as the card's own sound ({CARD[f'{coin} {theme}']}), a share of your own miners not at all", [x[3] for x in heard] == [CARD[f'{coin} {theme}']] * 2 and all(-60 <= x[1] - due < LATE for x, due in zip(heard, (1900, 2800))), [x for x in log if x[0] == 'sound'])
             pg.tell('BEATS', [[700, 2, 3.3e8, 0, [[name, 2, 3.3e8]]]])
-            pg.wait_for_timeout(1100)
+            for _ in range(24):      # it comes up in a tenth of a second, on a slow machine later
+                pg.wait_for_timeout(150)
+                if pg.evaluate("() => { const e = [...document.querySelectorAll('.rent-said .hunt-said')].at(-1); return !!e && Number(getComputedStyle(e).opacity) > .9; }"):
+                    break
             k = pg.evaluate("""() => { const e = [...document.querySelectorAll('.rent-said .hunt-said')].at(-1), b = document.querySelector('.rent-said').getBoundingClientRect(); if (!e) return null; const r = e.getBoundingClientRect(), c = getComputedStyle(e);
               return { in: r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 4 && r.bottom <= b.bottom + 1, px: r.height, seen: Number(c.opacity) > 0.5 && r.width > 20, box: [b.left, b.top, b.width, b.height].map(Math.round), at: [r.left, r.top, r.width, r.height].map(Math.round) }; }""")
             check('  on its picture, large enough to read', bool(k) and k['in'] and k['seen'] and k['px'] >= 11, k)

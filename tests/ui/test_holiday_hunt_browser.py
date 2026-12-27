@@ -60,17 +60,18 @@ def state():
 
 def bolt_colours(pngs):
     """Bright red and bright green pixels across the frames, below the clouds
-    and above the readout: the bolts' glow, not the background blocks."""
-    red = green = 0
+    and above the readout: the bolts' glow, not the background blocks. What is
+    red or green in every frame (the block reward in its red box) is no bolt."""
+    reds, greens = [], []
     for png in pngs:
         a = np.asarray(Image.open(io.BytesIO(png)).convert('RGB')).astype(int)
         h = a.shape[0]
         a = a[int(h * 0.12):int(h * 0.86)]
         r, g, b = a[..., 0], a[..., 1], a[..., 2]
         bright = np.maximum(r, g) > 150
-        red += int((bright & (r > g + 50) & (r > b + 30)).sum())
-        green += int((bright & (g > r + 50) & (g > b + 30)).sum())
-    return red, green
+        reds.append(int((bright & (r > g + 50) & (r > b + 30)).sum()))
+        greens.append(int((bright & (g > r + 50) & (g > b + 30)).sum()))
+    return sum(reds) - len(reds) * min(reds), sum(greens) - len(greens) * min(greens)
 
 
 def main():

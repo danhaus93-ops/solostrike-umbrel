@@ -228,6 +228,8 @@
 /* ── on a computer ─────────────────────────────────────────────────────────────────────
    smaller frames, and what stands in a panel keeps clear of its corners; a card inside a panel has none of its own */
 :root[data-theme="cash-note"] .ssdesk, :root[data-theme="cash-vault"] .ssdesk { background:none; }
+/* its letters are wide: on a phone held sideways the headings stand closer, and on one line */
+@media (max-width:860px) { :root[data-theme="cash-note"] .ssdesk .zlabel, :root[data-theme="cash-note"] .ssdesk .ch { letter-spacing:.08em; } }
 :root[data-theme="cash-note"] .ssdesk .viewport::before, :root[data-theme="cash-vault"] .ssdesk .viewport::before { display:none; }
 :root[data-theme="cash-note"] .ssdesk .panel, :root[data-theme="cash-note"] .ssdesk .band.b-data, :root[data-theme="cash-note"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/note/frame.svg?v=87e5399d) 120 / 27px / 0 round !important; padding:9px 20px 13px; }
 :root[data-theme="cash-vault"] .ssdesk .panel, :root[data-theme="cash-vault"] .ssdesk .band.b-data, :root[data-theme="cash-vault"] .ssdesk .band.b-cols { border-width:9px !important; border-image:url(/vault/frame.webp?v=12510612) 120 / 28px / 0 stretch !important; padding:9px 20px 13px; }

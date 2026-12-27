@@ -4004,7 +4004,9 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
 
       // 3.9.54: which shares are on their way, and what they are seen as here
       frameAt = performance.now(); for (const b of feed(frameAt)) coming.push({ ...b, f: strength(b, hrRef.current) });
-      coming = coming.filter((b) => b.at > frameAt - 400); strikesWith(a === 'lightning' ? 'bolt' : a === 'pickaxe' ? 'pick' : '', frameAt);
+      // one that is long past (a slow phone was busy) strikes no more, but the next one says it, too
+      const past = coming.filter((b) => b.at <= frameAt - 400); if (past.length) { coming = coming.filter((b) => b.at > frameAt - 400); const b = coming[0]; if (b) coming[0] = past.reduce((a, o) => ({ ...a, n: a.n + o.n, d: Math.max(a.d, o.d), f: Math.max(a.f, o.f), best: a.best || o.best }), b); }
+      strikesWith(a === 'lightning' ? 'bolt' : a === 'pickaxe' ? 'pick' : '', frameAt);
 
       // v1.8.5-rev70e: clear to transparent so card shows through.
       // Each animation draws full coverage so no ghosting. 3.9.51: not when it is blank already,

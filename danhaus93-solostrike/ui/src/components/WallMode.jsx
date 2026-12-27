@@ -87,8 +87,9 @@ function Pulse({ ns, R, loadMap, tt }) {
   useEffect(() => { let on = true; drawnOnce(loadMap).then((url) => { if (on) set(url); }); return () => { on = false; }; }, []);
   // every pool's light (3.9.54), smaller when there are many. They used to be those of the pools that tell their place
   const px = W > 0 ? Math.max(4, Math.max(8, W * 0.0192) * Math.min(1, Math.sqrt(18 / Math.max(1, peers.length)))) : 0, who = peers.map((p) => `${p.pubkey}:${p.loc || ''}`).join();
-  // and those that would lie on one another are one, with their number
-  const all = useMemo(() => (px ? crowds(peers, { size: peers.length > 24 ? 0.03 : (px * 1.2) / W, flat: 2.5, top: 84, bottom: -60 }) : []), [who, px]);
+  // and those that would lie on one another are one, with their number: its letters (wall.css: 2.5 --u), as a part of the map
+  const letters = () => { const w = window.innerWidth, h = window.innerHeight; return (2.5 * (h > w ? Math.min(w * 0.0172, h * 0.0104) : Math.min(w * 0.01, h * 0.0162))) / W; };
+  const all = useMemo(() => (px ? crowds(peers, { size: peers.length > 24 ? 0.03 : (px * 1.2) / W, flat: 2.5, top: 84, bottom: -60, word: [letters() * 1.55, letters()] }) : []), [who, px]);
   return (<>
     <div className="wl-map" ref={box} data-wall-pools={all.reduce((n, p) => n + p.n, 0)}>{map && <img src={map} alt="" draggable={false}/>}{all.map((p, i) => <React.Fragment key={p.key}><u className={p.own ? 'me' : p.told ? '' : 'some'} data-n={p.n > 1 ? p.n : undefined} style={{ left: `${(p.x * 100).toFixed(2)}%`, top: `${(p.y * 100).toFixed(2)}%`, '--px': `${(px * (p.n > 1 ? 1.22 : 1)).toFixed(1)}px`, animationDelay: `${(i * 0.37) % 3}s` }}/>{p.n > 1 && <s dir="ltr" data-side={p.side} className={p.own ? 'me' : ''} style={{ left: `${(p.x * 100).toFixed(2)}%`, top: `${(p.y * 100).toFixed(2)}%`, '--px': `${px.toFixed(1)}px` }}>×{p.n}</s>}</React.Fragment>)}</div>
     <h2>Pulse</h2>
