@@ -36,7 +36,9 @@ const all = new Map(), again = () => { for (const f of all.values()) f(); }; let
 function keep(e, fit) {
   if (!kept) {
     kept = true; window.addEventListener('resize', again); if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', again);
-    if (typeof ResizeObserver !== 'undefined') watch = new ResizeObserver((list) => { for (const { target } of list) { const f = all.get(target); if (f) f(true); } });
+    // (not within its call: what gets another size there counts as an error, "ResizeObserver loop …")
+    const due = new Set(), then = () => { const l = [...due]; due.clear(); for (const e of l) { const f = all.get(e); if (f) f(true); } };
+    if (typeof ResizeObserver !== 'undefined') watch = new ResizeObserver((list) => { if (!due.size) requestAnimationFrame(then); for (const { target } of list) due.add(target); });
   }
   // one whose own size goes by its letters changes with every look: four times in a row, and it is left as it is
   let was = wide(e), n = 0, t0 = 0;
