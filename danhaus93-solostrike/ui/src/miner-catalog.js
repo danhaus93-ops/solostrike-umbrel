@@ -48,12 +48,20 @@ export const CATALOG = [
   // boards with open plans
   { id: 'bitaxe-hex', name: 'Bitaxe Hex', art: 'quad', says: /bitaxe\s*(?:supra\s*)?hex|\bhex\b/, named: /bitaxe[\s_-]*hex/ },
   { id: 'nerdoctaxe', name: 'NerdOctaxe', art: 'octaxe', says: /octaxe/, named: /octaxe|nerd[\s_-]*oct/ },
+  { id: 'nerdqx', name: 'NerdQX', art: 'nerdqaxe', says: /nerd\s*qx/, named: /nerd[\s_-]*qx/ },
   { id: 'nerdqaxe', name: 'NerdQAxe', art: 'nerdqaxe', says: /nerd\s*q/, named: /nerd[\s_-]*q/ },
+  { id: 'nerdaxe', name: 'NerdAxe', art: 'bitaxe', says: /nerd\s*axe/, named: /nerd[\s_-]*axe/ },
+  // what their own software calls them isn't known: by their names, or picked by hand
+  { id: 'hammer-bc08', name: 'Hammer BC08', art: 'quad', says: /hammer.*bc\s*08|\bbc08\b/, named: /\bbc[\s_-]*08\b/ },
+  { id: 'hammer-bc04', name: 'Hammer BC04', art: 'board', says: /hammer.*bc\s*04|\bbc04\b/, named: /\bbc[\s_-]*04\b/ },
+  { id: 'hammer-thor', name: 'Hammer Thor', art: 'board', says: /hammer.*thor|thor\s*(?:x1|p2)\b/, named: /hammer[\s_-]*thor|\bthor[\s_-]*(?:x1|p2)\b/ },
+  { id: 'hammer-bc01', name: 'Hammer BC01', art: 'board', says: /hammer|\bbc01\b/, named: /\bbc[\s_-]*01\b|hammer[\s_-]*miner/ },
+  { id: 'jingle-solo', name: 'Jingle BTC Solo', art: 'board', says: /jingle/, named: /jingle/ },
   { id: 'nerdminer', name: 'NerdMiner', art: 'pocket', says: /nerd\s*miner|esp32|cyd\b/, named: /nerd[\s_-]*miner/ },
   { id: 'gekko-axe', name: 'GekkoAxe', art: 'board', says: /gekko\s*axe/, named: /gekko[\s_-]*axe/ },
   { id: 'usb-stick', name: 'USB stick', art: 'stick', says: /compac|newpac|2pac|moonlander|\busb\b|\bstick\b|gekko/, named: /compac|newpac/ },
   { id: 'lucky-miner', name: 'Lucky Miner', art: 'board', says: /lucky\s*miner|\blv0[678]\b/, named: /lucky[\s_-]*miner|\blv0[678]\b/ },
-  { id: 'bitaxe', name: 'Bitaxe', art: 'bitaxe', says: /axe|nerd\s*nos|\bgamma|\bsupra|\bultra\b/, named: /bitaxe|nerdaxe/ },
+  { id: 'bitaxe', name: 'Bitaxe', art: 'bitaxe', says: /axe|nerd\s*nos|\bgamma|\bsupra|\bultra\b/, named: /bitaxe/ },
   // for a desk or a living room
   { id: 'avalon-nano', name: 'Avalon Nano', art: 'nano3s', says: /avalon\s*nano|nano\s*3/, named: /avalon[\s_-]*nano|nano[\s_-]*3s/ },
   { id: 'avalon-mini', name: 'Avalon Mini', art: 'heater', says: /avalon\s*mini|mini\s*3/, named: /avalon[\s_-]*mini/ },
@@ -64,6 +72,8 @@ export const CATALOG = [
   { id: 'heatbit', name: 'Heatbit', art: 'heater', says: /heatbit|heater/, named: /heatbit/ },
   // the big ones
   { id: 'antminer-s9', name: 'Antminer S9', art: 'box', says: /antminer\s*[st]9\b/, named: /\b[st]9[ijk]?\b/ },
+  // one board of an S19 or S21 in a slim case, for a household outlet: it says it is an S19, so it is picked by hand
+  { id: 'antminer-slim', name: 'Antminer Slim / Loki', art: 's19' },
   { id: 'antminer-s17', name: 'Antminer S17', art: 's19', says: /antminer\s*[st]17/, named: /\b[st]17(?:[a-z+]|\b)/ },
   { id: 'antminer-s21', name: 'Antminer S21', art: 's19', says: /antminer\s*[st]21/, named: /\b[st]21(?:[a-z+]|\b)/ },
   { id: 'antminer-s19', name: 'Antminer S19', art: 's19', says: /antminer/, named: /antminer|\b[st]19(?:[a-z+]|\b)/ },
@@ -76,7 +86,7 @@ export const CATALOG = [
 ];
 const BY_ID = Object.fromEntries(CATALOG.map((m) => [m.id, m]));
 // the same, in the order to pick from: the common ones first
-const FIRST = ['bitaxe', 'nerdqaxe', 'nerdoctaxe', 'bitaxe-hex', 'gekko-axe', 'lucky-miner', 'nerdminer', 'usb-stick', 'avalon-nano', 'avalon-mini', 'avalon-q', 'braiins-mini', 'apollo', 'bitdsk', 'heatbit', 'antminer-s21', 'antminer-s19', 'antminer-s17', 'antminer-s9'];
+const FIRST = ['bitaxe', 'nerdaxe', 'nerdqaxe', 'nerdqx', 'nerdoctaxe', 'bitaxe-hex', 'hammer-bc01', 'hammer-bc04', 'hammer-bc08', 'hammer-thor', 'jingle-solo', 'gekko-axe', 'lucky-miner', 'nerdminer', 'usb-stick', 'avalon-nano', 'avalon-mini', 'avalon-q', 'braiins-mini', 'apollo', 'bitdsk', 'heatbit', 'antminer-s21', 'antminer-s19', 'antminer-slim', 'antminer-s17', 'antminer-s9'];
 export const TO_PICK = [...FIRST.map((id) => BY_ID[id]), ...CATALOG.filter((m) => !FIRST.includes(m.id))];
 // rented, by the tags the API and the pool know (api/src/rentals.js)
 const RENTED = /(?:^|\.)(?:braiins|hashpower|nicehash|mrr(?![a-z])|rental)/i;

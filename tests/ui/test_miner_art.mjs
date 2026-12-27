@@ -20,7 +20,7 @@ test('every type the API can name has its picture', () => {
   const types = [...src.matchAll(/type:\s*'([^']+)'(?:[^}]*?vendor:\s*'([^']*)')?/g)].map((m) => [m[1], m[2]]);
   assert.ok(types.length >= 25, 'read the list: ' + types.length);
   const want = (type, vendor) => vendor === 'Rented' ? 'rack'
-    : /nerdq/i.test(type) ? 'nerdqaxe' : /nerdminer/i.test(type) ? 'pocket' : /octaxe/i.test(type) ? 'octaxe' : /hex/i.test(type) ? 'quad' : /gekko|lucky/i.test(type) ? 'board' : /axe/i.test(type) ? 'bitaxe'
+    : /nerdq/i.test(type) ? 'nerdqaxe' : /nerdminer/i.test(type) ? 'pocket' : /octaxe/i.test(type) ? 'octaxe' : /hex/i.test(type) ? 'quad' : /bc08/i.test(type) ? 'quad' : /gekko|lucky|hammer|jingle/i.test(type) ? 'board' : /axe/i.test(type) ? 'bitaxe'
       : /nano/i.test(type) ? 'nano3s' : /avalon q/i.test(type) ? 'avalonq' : /cgminer/i.test(type) ? 'crate' : /antminer/i.test(type) ? 's19' : 'box';
   for (const [type, vendor] of types) assert.equal(minerKind({ name: ADDR + 'one', minerType: type, minerVendor: vendor }), want(type, vendor), type);
 });
@@ -58,6 +58,9 @@ test('told apart by model, not only by kind', () => {
   const of = (o) => minerModel({ name: ADDR + 'x', ...o }).id;
   for (const [type, id] of Object.entries({ 'Antminer S19 XP': 'antminer-s19', 'Antminer S21': 'antminer-s21', 'Antminer T21': 'antminer-s21', 'Antminer S9': 'antminer-s9', 'Avalon Nano 3S': 'avalon-nano', 'Avalon Q': 'avalon-q', Avalon: 'avalon',
     'NerdQaxe++': 'nerdqaxe', 'BitAxe Gamma': 'bitaxe', 'BitAxe Hex': 'bitaxe-hex', GekkoAxe: 'gekko-axe', NerdMiner: 'nerdminer', Whatsminer: 'whatsminer' })) assert.equal(of({ minerType: type }), id, type);
+  // the ones of 3.9.52, by what they say or by their name; a name that may mean anything stays what it is
+  for (const [type, id] of Object.entries({ NerdAxe: 'nerdaxe', NerdQX: 'nerdqx', NerdOctaxe: 'nerdoctaxe', 'Hammer BC01': 'hammer-bc01', 'Hammer BC04': 'hammer-bc04', 'Hammer BC08': 'hammer-bc08', 'Hammer Thor': 'hammer-thor', 'Lucky Miner': 'lucky-miner', 'Jingle BTC Solo': 'jingle-solo' })) assert.equal(of({ minerType: type }), id, type);
+  for (const [name, id] of Object.entries({ nerdaxe1: 'nerdaxe', 'nerd-qx': 'nerdqx', nerdqaxe: 'nerdqaxe', 'hammer-bc04': 'hammer-bc04', bc08: 'hammer-bc08', 'thor-x1': 'hammer-thor', lv07: 'lucky-miner', thor: 'unknown', loki: 'unknown', hammer: 'unknown' })) assert.equal(minerModel({ name: ADDR + name }).id, id, name);
   assert.equal(of({ live: { model: 'BMM 101' } }), 'braiins-mini'); assert.equal(of({ live: { model: 'NerdOCTAXE-γ' } }), 'nerdoctaxe');
 });
 

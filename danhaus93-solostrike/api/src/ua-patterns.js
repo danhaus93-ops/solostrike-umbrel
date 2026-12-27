@@ -12,6 +12,16 @@ const UA_PATTERNS = [
   { match: /bitaxe.*ultra/i,                      type: 'BitAxe Ultra',       icon: '◆', vendor: 'OSS' },
   { match: /bitaxe.*max/i,                        type: 'BitAxe Max',         icon: '◆', vendor: 'OSS' },
   { match: /bitaxe/i,                             type: 'BitAxe',             icon: '◆', vendor: 'OSS' },
+  // 3.9.52: the miners Gavin sent pictures of (Dec 26). The Hammers' software is their maker's own, so what they call
+  // themselves is taken from their names
+  { match: /hammer.*bc[\s_.-]*08|\bbc08\b/i,      type: 'Hammer BC08',        icon: '◈', vendor: 'Hammer' },
+  { match: /hammer.*bc[\s_.-]*04|\bbc04\b/i,      type: 'Hammer BC04',        icon: '◈', vendor: 'Hammer' },
+  { match: /hammer.*thor|thor[\s_.-]*(?:x1|p2)\b|bc[\s_.-]*01[\s_.-]*pro/i, type: 'Hammer Thor', icon: '◈', vendor: 'Hammer' },
+  { match: /hammer|\bbc01\b/i,                    type: 'Hammer BC01',        icon: '◈', vendor: 'Hammer' },
+  { match: /lucky[\s_.-]*miner|\blv0[678]\b/i,    type: 'Lucky Miner',        icon: '◈', vendor: 'Lucky Miner' },
+  { match: /jingle/i,                             type: 'Jingle BTC Solo',    icon: '◈', vendor: 'Jingle Miner' },
+  { match: /nerd[\s_.-]*oct|octaxe/i,             type: 'NerdOctaxe',         icon: '◈', vendor: 'Shufps' },
+  { match: /nerd[\s_.-]*qx/i,                     type: 'NerdQX',             icon: '◈', vendor: 'OSS' },
   { match: /nerdqaxe\+\+|nerdqaxeplusplus/i,      type: 'NerdQaxe++',         icon: '◈', vendor: 'Shufps' },
   { match: /nerdqaxe/i,                           type: 'NerdQaxe',           icon: '◈', vendor: 'Shufps' },
   { match: /nerdaxe/i,                            type: 'NerdAxe',            icon: '◈', vendor: 'OSS' },

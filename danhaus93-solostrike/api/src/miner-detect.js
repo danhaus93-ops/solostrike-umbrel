@@ -19,7 +19,16 @@ const WORKERNAME_PATTERNS = [
   { match: /\.nano[\s_.-]*3s|\.avalon[\s_.-]*nano/i,           type: 'Avalon Nano 3S',       icon: '▸',  vendor: 'Canaan' },
   { match: /\.avalon[\s_.-]*q/i,                               type: 'Avalon Q',             icon: '▸',  vendor: 'Canaan' },
   { match: /\.avalon/i,                                        type: 'Avalon',               icon: '▸',  vendor: 'Canaan' },
+  { match: /\.(?:hammer[\s_.-]*)?bc[\s_.-]*08\b/i,            type: 'Hammer BC08',          icon: '◈',  vendor: 'Hammer' },      // 3.9.52
+  { match: /\.(?:hammer[\s_.-]*)?bc[\s_.-]*04\b/i,            type: 'Hammer BC04',          icon: '◈',  vendor: 'Hammer' },
+  { match: /\.hammer[\s_.-]*thor|\.thor[\s_.-]*(?:x1|p2)\b/i, type: 'Hammer Thor',          icon: '◈',  vendor: 'Hammer' },
+  { match: /\.hammer|\.bc[\s_.-]*01\b/i,                     type: 'Hammer BC01',          icon: '◈',  vendor: 'Hammer' },
+  { match: /\.lucky[\s_.-]*miner|\.lv0[678]\b/i,             type: 'Lucky Miner',          icon: '◈',  vendor: 'Lucky Miner' },
+  { match: /\.jingle/i,                                       type: 'Jingle BTC Solo',      icon: '◈',  vendor: 'Jingle Miner' },
+  { match: /\.nerd[\s_.-]*oct|\.octaxe/i,                    type: 'NerdOctaxe',           icon: '◈',  vendor: 'Shufps' },
+  { match: /\.nerd[\s_.-]*qx/i,                              type: 'NerdQX',               icon: '◈',  vendor: 'OSS' },
   { match: /\.nerdqaxe/i,                                      type: 'NerdQaxe++',           icon: '◈',  vendor: 'Shufps' },
+  { match: /\.nerd[\s_.-]*axe/i,                             type: 'NerdAxe',              icon: '◈',  vendor: 'OSS' },         // it was taken for a NerdMiner
   { match: /\.nerdminer|\.nerd/i,                              type: 'NerdMiner',            icon: '◈',  vendor: 'OSS' },
   { match: /\.bitaxe[\s_.-]*gamma|\.gamma[\s_.-]*60[12]|\.bitaxe[\s_.-]*60[12]|\.60[12](?:$|[\s_.-])/i,                           type: 'BitAxe Gamma',         icon: '◆',  vendor: 'OSS' },
   { match: /\.bitaxe[\s_.-]*supra/i,                           type: 'BitAxe Supra',         icon: '◆',  vendor: 'OSS' },
