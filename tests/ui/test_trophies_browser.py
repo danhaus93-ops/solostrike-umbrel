@@ -6,6 +6,7 @@ the built dashboard with a stand-in API, as LoneStrike and as LoneStrike Cash.
 
   - twelve trophies on their shelves, the ones to come in the dark (in the pale looks: faded); a tap takes one down,
     with its day and its miner, or how far it is
+  - a block of its own is in green glass in every look of LoneStrike Cash, in the Steampunk one, too
   - a new one comes down over the page once, one after the other, and not to a browser without the card
   - the race: by luck, every word of it readable, the leader crowned, yourself among them, last week's winner; with Pulse off, with
     too few, and not yet in it
@@ -36,6 +37,14 @@ def color(cup):
     im = Image.open(io.BytesIO(cup.screenshot())).convert('RGB')
     raw = im.crop((0, 0, im.width, int(im.height * .86))).tobytes()
     return sum(max(raw[k:k + 3]) - min(raw[k:k + 3]) > 60 for k in range(0, len(raw), 3)) / (len(raw) / 3)
+
+
+def glass(cup):
+    """The color of a block's glass on the screen, on its right side beside the coin: (r, g, b)"""
+    im = Image.open(io.BytesIO(cup.screenshot())).convert('RGB')
+    w, h = im.size
+    raw = im.crop((int(w * .64), int(h * .42), int(w * .69), int(h * .56))).tobytes()
+    return tuple(round(sum(raw[k::3]) / (len(raw) / 3)) for k in range(3))
 
 
 def main():
@@ -73,6 +82,22 @@ def main():
             hue = {t: color(pg.locator(f'[data-lc=trophies] [data-trophy={t}] .tr-cup')) for t, _ in on}
             won = {t for t, y in on if y}
             check('  what is won has its colors, what is to come stands in the dark', all(hue[t] < .004 for t in hue if t not in won) and all(hue[t] > .02 for t in won - {'silver'}), {t: round(v, 4) for t, v in hue.items()})
+            pg.context.close()
+
+        # the Steampunk set is shown as it was painted, but its block, in Bitcoin's orange, is green in LoneStrike Cash (3.9.52)
+        for coin, theme, green in (('btc', 'steampunk', False), ('bch', 'steampunk', True), ('bch', 'cash', True), ('bch', 'jade', True)):
+            st = full(coin)
+            t = st.get('trophies') or T.reached(st['payoutAddress'], now)
+            pg = visit(coin, {**st, 'trophies': {**t, 'got': {**t['got'], 'block': {'at': now - 6 * DAY, 'n': 1, 'early': True}}}}, theme=theme)
+            pg.evaluate(TO, 'trophies')
+            pg.wait_for_function("() => document.querySelectorAll('[data-lc=trophies] [data-cup] image').length === 12", timeout=8000)
+            pg.wait_for_timeout(700)
+            c = glass(pg.locator('[data-lc=trophies] [data-trophy=block] .tr-cup'))
+            check(f"{coin} {theme}: a block of its own is in {'green' if green else 'orange'}", (c[1] > c[0] + 25) if green else (c[0] > c[1] + 25 > c[2]), c)
+            if theme == 'steampunk':
+                pg.click('[data-trophy=block]')
+                big = pg.locator('[data-trophy-open=block] image').get_attribute('href')
+                check('  and taken down, too', ('s-block-cash.webp' in big) == green and 's-block' in big, big)
             pg.context.close()
 
         print('[2] Taken down')

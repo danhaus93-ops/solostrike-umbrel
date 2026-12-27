@@ -2,6 +2,7 @@
 // Steampunk looks, and gold on black for every other. That one's glass, ribbon and cushion are cyan
 // in the picture, and turned into the look's own colour here (its --trophy-glass or --btc-orange),
 // once for each look: the gold, the silver and the light in the glass stay as they were painted.
+import { IS_CASH } from './coin.js';
 import { isSteam } from './components/steam/calm.js';
 
 // address, and in the painting's own size: width, height, and how far from its left edge the middle of its foot is
@@ -14,12 +15,14 @@ const ART = {
   's-pick': ['/trophies/s-pick.webp?v=eca3c7dd', 188.5, 229, 85.75], 's-bronze': ['/trophies/s-bronze.webp?v=b5f5e095', 172.25, 217.75, 85.875], 's-silver': ['/trophies/s-silver.webp?v=dddc8e00', 175, 221.5, 86.625],
   's-gold': ['/trophies/s-gold.webp?v=8c584ac6', 188, 237.25, 93.5], 's-grand': ['/trophies/s-grand.webp?v=af6704c2', 189.75, 254.25, 94.5], 's-bolt': ['/trophies/s-bolt.webp?v=9df065cb', 113.25, 246.25, 56.375],
   's-medal': ['/trophies/s-medal.webp?v=134ef66f', 119.25, 253, 59.375], 's-lantern': ['/trophies/s-lantern.webp?v=948ec108', 119, 252.75, 59.125], 's-shield': ['/trophies/s-shield.webp?v=8a801d7f', 142.25, 232.5, 70.75],
-  's-crown': ['/trophies/s-crown.webp?v=55943f29', 210.25, 205, 104.875], 's-target': ['/trophies/s-target.webp?v=b16d8ee4', 182.25, 236.75, 81], 's-block': ['/trophies/s-block.webp?v=5a373c2b', 176.25, 227, 87.875],
+  's-crown': ['/trophies/s-crown.webp?v=55943f29', 210.25, 205, 104.875], 's-target': ['/trophies/s-target.webp?v=b16d8ee4', 182.25, 236.75, 81], 's-block': ['/trophies/s-block.webp?v=5a373c2b', 176.25, 227, 87.875], 's-block-cash': ['/trophies/s-block-cash.webp?v=02dd7f05', 176.25, 227, 87.875],
   's-crown-alone': ['/trophies/s-crown-alone.webp?v=c0889372', 154.5, 108.5, 77.25],
 };
 const GLASS = ['grand', 'medal', 'lantern', 'crown', 'target', 'block', 'crown-alone'];
 export const CELL = [232, 268], FOOT = 260;      // the box one stands in, and where its foot is
-export const trophyArt = (id) => { const [url, w, h, cx] = ART[`${isSteam() ? 's' : 'm'}-${id}`]; return { url, w, h, cx, glass: !isSteam() && GLASS.includes(id) }; };
+// the Steampunk set is shown as it was painted. Only its block, whose glass is Bitcoin's orange, has a green one for
+// LoneStrike Cash (Gavin, 3.9.52: "Why is the block trophy not a green color for steam punk theme?")
+export const trophyArt = (id) => { const steam = isSteam(), [url, w, h, cx] = ART[`${steam ? 's' : 'm'}-${id}${steam && IS_CASH && id === 'block' ? '-cash' : ''}`]; return { url, w, h, cx, glass: !steam && GLASS.includes(id) }; };
 
 // ── the glass in another colour ───────────────────────────────────────────────
 const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });

@@ -91,3 +91,12 @@ test('the glass takes the look\'s colour; gold, silver and black stay as they we
   // what is transparent is not touched, a grey look makes grey glass
   assert.deepEqual([...A.tint(Uint8ClampedArray.from([40, 170, 205, 0]), orange)], [40, 170, 205, 0]); const g = one(cyan, [128, 128, 128]); assert.ok(Math.max(...g) - Math.min(...g) < 46, g);
 });
+
+test('of the Steampunk set only the block has a second picture, the green one of LoneStrike Cash (3.9.52)', () => {
+  const urls = (coin, look) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `globalThis.window = { __LS_COIN: ${JSON.stringify(coin)} }; globalThis.document = { documentElement: { getAttribute: () => ${JSON.stringify(look)} } }; const A = await import(${JSON.stringify(at('trophy-art.js'))}), T = await import(${JSON.stringify(at('trophies.js'))}); console.log(JSON.stringify([...T.IDS, 'crown-alone'].map((id) => { const a = A.trophyArt(id); return [id, a.url.split('?')[0], a.glass]; })));`], { encoding: 'utf8' }));
+  const btc = urls('', 'steampunk'), bch = urls('bch', 'cash-steam');
+  assert.deepEqual(btc.map(([id, u]) => u), btc.map(([id]) => `/trophies/s-${id}.webp`)); assert.ok([...btc, ...bch].every(([, , g]) => !g));
+  assert.deepEqual(bch.filter(([, u], i) => u !== btc[i][1]), [['block', '/trophies/s-block-cash.webp', false]]);
+  // every other look has the set whose glass is tinted
+  assert.deepEqual(urls('bch', 'cash').find(([id]) => id === 'block'), ['block', '/trophies/m-block.webp', true]);
+});
