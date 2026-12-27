@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.52"
+version: "3.9.53"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,33 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.53 — Checked from top to bottom
+
+
+  🔎 We went through every card, window and page of the app: every theme, all 19 languages, from small phones to big screens. This update fixes what we found.
+
+
+  ✂️ Words that were cut off or ended in dots, most of them in other languages, are whole now.
+
+
+  👓 Small print is easier to read in the older themes. So are Paper's header and footer, and the warning you see before you tune a miner.
+
+
+  💻 On a computer, big rentals show as 70.5 P, not 70500.0 T, and small miners no longer show as 0.0 T. The Escape key closes every window.
+
+
+  📈 From now on, the Best Share and Workers charts keep their last 24 hours through an update.
+
+
+  ⚡ Strike Velocity shows the same share rate on a phone, on a computer and in shared pictures.
+
+
+  🖥️ Wall mode keeps the screen of an iPhone or iPad on. Before, it could go dark after a while. On an upright phone, the app's name and the clock stay on one line.
+
+
+  📡 Settings > Pulse now lists everything Pulse sends.
+
+
   v3.9.52 — Photos of 22 more miners, and your own
 
 
