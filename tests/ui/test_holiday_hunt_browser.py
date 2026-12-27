@@ -58,20 +58,15 @@ def state():
             'shares': {'acceptedCount': 3000, 'rejectedCount': 2, 'sps1m': 0.4}}
 
 
-def bolt_colours(pngs):
-    """Bright red and bright green pixels across the frames, below the clouds
-    and above the readout: the bolts' glow, not the background blocks. What is
-    red or green in every frame (the block reward in its red box) is no bolt."""
-    reds, greens = [], []
-    for png in pngs:
-        a = np.asarray(Image.open(io.BytesIO(png)).convert('RGB')).astype(int)
-        h = a.shape[0]
-        a = a[int(h * 0.12):int(h * 0.86)]
-        r, g, b = a[..., 0], a[..., 1], a[..., 2]
-        bright = np.maximum(r, g) > 150
-        reds.append(int((bright & (r > g + 50) & (r > b + 30)).sum()))
-        greens.append(int((bright & (g > r + 50) & (g > b + 30)).sum()))
-    return sum(reds) - len(reds) * min(reds), sum(greens) - len(greens) * min(greens)
+def bolt_colours(png):
+    """Bright red and bright green pixels below the clouds and above the
+    readout: a bolt's glow, not the background blocks."""
+    a = np.asarray(Image.open(io.BytesIO(png)).convert('RGB')).astype(int)
+    h = a.shape[0]
+    a = a[int(h * 0.12):int(h * 0.76)]
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    bright = np.maximum(r, g) > 150
+    return int((bright & (r > g + 50) & (r > b + 30)).sum()), int((bright & (g > r + 50) & (g > b + 30)).sum())
 
 
 def main():
@@ -165,24 +160,24 @@ def main():
         gl = page.evaluate("() => !!document.createElement('canvas').getContext('webgl')")
         check('this Chrome draws WebGL (software)', gl)
         if shown and gl:
-            red = green = 0
-            for _ in range(4):      # a bolt takes its colour by chance: more of them are counted while the shares are near the edge
-                frames = []
-                for n in range(50):
-                    if n % 2 == 0:      # nothing strikes but a share (3.9.54), so the pool finds some: middling ones
-                        socks[-1].send(json.dumps({'type': 'BEATS', 'data': [[90, 1, 1.7e6, 0]]}))
-                    frames.append(page.screenshot(clip=clip))
-                    page.wait_for_timeout(200)
-                r, g = bolt_colours(frames)
-                red, green = red + r, green + g
-                if min(red, green) >= 0.36 * (red + green) > 720:
+            # nothing strikes but a share (3.9.54), so the pool finds some, one after the other: what colour is each one's bolt?
+            # (counted by pixels until 3.9.53, but the red glow is the brighter one)
+            bolts = []
+            for _ in range(24):
+                was = bolt_colours(page.screenshot(clip=clip))
+                socks[-1].send(json.dumps({'type': 'BEATS', 'data': [[90, 1, 1.7e6, 0]]}))
+                most = [0, 0]
+                for _ in range(4):
+                    now = bolt_colours(page.screenshot(clip=clip))
+                    most = [max(m, n - w) for m, n, w in zip(most, now, was)]
+                if max(most) > 200:
+                    bolts.append('red' if most[0] > most[1] else 'green')
+                if len(bolts) == 12:
                     break
-            tot = red + green
-            share = (100 * red / tot) if tot else 0
-            print(f'       bolt pixels: red {red}, green {green} ({share:.0f}% red)')
-            check('bolts are drawn', tot > 2000, tot)
-            check('red bolts make up a fair share (at least 30%; was about 15%)', share >= 30, f'{share:.0f}%')
-            check('green bolts too (at least 30%)', tot and 100 * green / tot >= 30, f'{100 - share:.0f}% green')
+                page.wait_for_timeout(600)
+            print('       the bolts:', ' '.join(bolts))
+            check('bolts are drawn', len(bolts) == 12, bolts)
+            check('red ones and green ones, a fair share of each (red were about 15%)', min(bolts.count('red'), bolts.count('green')) >= 4, bolts)
         check('no page errors', not errs, errs[:2])
         ctx.close()
 

@@ -185,6 +185,8 @@ def main():
                     break
                 pg.keyboard.press('ArrowRight')
                 pg.wait_for_timeout(250)
+            pg.evaluate('document.fonts.ready.then(() => 1)')      # a look's own letters come in when they are first needed
+            pg.wait_for_timeout(500)
             k = pg.evaluate(LIGHTS)
             check('  all 14 pools are on the map, those in one place with their number', k['pools'] == k['sum'] == 14 and 7 <= k['n'] <= 13 and k['said'] == k['many'] and k['said'] and not k['hides'] and not k['small'] and k['near'] >= 1 and k['w'] >= 5 and k['on'] and pg.locator('.wl-map u.me').count() == 1, k)
             pg.context.close()
