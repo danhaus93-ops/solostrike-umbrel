@@ -24,7 +24,7 @@ const WORKERNAME_PATTERNS = [
   { match: /\.hammer[\s_.-]*thor|\.thor[\s_.-]*(?:x1|p2)\b/i, type: 'Hammer Thor',          icon: '◈',  vendor: 'Hammer' },
   { match: /\.hammer|\.bc[\s_.-]*01\b/i,                     type: 'Hammer BC01',          icon: '◈',  vendor: 'Hammer' },
   { match: /\.lucky[\s_.-]*miner|\.lv0[678]\b/i,             type: 'Lucky Miner',          icon: '◈',  vendor: 'Lucky Miner' },
-  { match: /\.jingle/i,                                       type: 'Jingle BTC Solo',      icon: '◈',  vendor: 'Jingle Miner' },
+  { match: /\.jingle/i,                                       type: 'Jingle Miner',      icon: '◈',  vendor: 'Jingle Miner' },
   { match: /\.nerd[\s_.-]*oct|\.octaxe/i,                    type: 'NerdOctaxe',           icon: '◈',  vendor: 'Shufps' },
   { match: /\.nerd[\s_.-]*qx/i,                              type: 'NerdQX',               icon: '◈',  vendor: 'OSS' },
   { match: /\.nerdqaxe/i,                                      type: 'NerdQaxe++',           icon: '◈',  vendor: 'Shufps' },

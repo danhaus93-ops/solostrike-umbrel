@@ -19,7 +19,7 @@ const UA_PATTERNS = [
   { match: /hammer.*thor|thor[\s_.-]*(?:x1|p2)\b|bc[\s_.-]*01[\s_.-]*pro/i, type: 'Hammer Thor', icon: '◈', vendor: 'Hammer' },
   { match: /hammer|\bbc01\b/i,                    type: 'Hammer BC01',        icon: '◈', vendor: 'Hammer' },
   { match: /lucky[\s_.-]*miner|\blv0[678]\b/i,    type: 'Lucky Miner',        icon: '◈', vendor: 'Lucky Miner' },
-  { match: /jingle/i,                             type: 'Jingle BTC Solo',    icon: '◈', vendor: 'Jingle Miner' },
+  { match: /jingle/i,                             type: 'Jingle Miner',    icon: '◈', vendor: 'Jingle Miner' },
   { match: /nerd[\s_.-]*oct|octaxe/i,             type: 'NerdOctaxe',         icon: '◈', vendor: 'Shufps' },
   { match: /nerd[\s_.-]*qx/i,                     type: 'NerdQX',             icon: '◈', vendor: 'OSS' },
   { match: /nerdqaxe\+\+|nerdqaxeplusplus/i,      type: 'NerdQaxe++',         icon: '◈', vendor: 'Shufps' },

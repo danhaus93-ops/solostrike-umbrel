@@ -140,6 +140,8 @@ def main():
             pg.locator('[data-miner-art]').first.wait_for(state='attached')
             check('one the app cannot tell is a plain crate, the S19 is the S19', (app.picture('garage'), app.picture('S19XP')) == ('crate', 's19'),
                   (app.picture('garage'), app.picture('S19XP')))
+            at = pg.evaluate("() => [...document.querySelectorAll('[data-miner-art=s19]')].map((i) => [i.getBoundingClientRect().width > 66, i.src.includes('/crew/big/')])")
+            check('where a miner stands large it is the sharper copy of its photo, elsewhere the small one', [True, True] in at and all(large == big for large, big in at), at)
             pg.locator('[data-miner-art=crate]').first.scroll_into_view_if_needed()
             pg.locator('[data-miner-art=crate]').first.click()
             pg.locator('[data-miner-pick]').click()
@@ -160,11 +162,17 @@ def main():
             pg.locator('[data-miner-model=whatsminer]').click()
             pg.locator('[data-miner-models]').wait_for(state='detached', timeout=5000)
             check("a pick goes to the API under the worker's whole name", app.posts[-1] == ('/api/config', {'minerModels': {full: 'whatsminer'}}), app.posts[-1])
-            check('  and shows at once', app.picture('garage') == 'box', app.picture('garage'))
+            check('  and shows at once', app.picture('garage') == 'whatsminer', app.picture('garage'))
             app.say()
-            check("  and stays while the API's state is still the old one", app.picture('garage') == 'box', app.picture('garage'))
+            check("  and stays while the API's state is still the old one", app.picture('garage') == 'whatsminer', app.picture('garage'))
             app.say(minerModels={full: 'whatsminer'})
-            check('  and when it has it too', app.picture('garage') == 'box', app.picture('garage'))
+            check('  and when it has it too', app.picture('garage') == 'whatsminer', app.picture('garage'))
+            pg.locator('[data-miner-pick]').click()                              # its details are still open
+            looks = pg.evaluate("() => [...document.querySelectorAll('[data-miner-model^=lucky-miner]')].map((b) => [b.dataset.minerModel, b.textContent])")
+            check('a miner in three colors stands there three times, each with its color', looks == [['lucky-miner', 'Lucky MinerOrange'], ['lucky-miner--gray', 'Lucky MinerGray'], ['lucky-miner--blue', 'Lucky MinerBlue']], looks)
+            pg.locator('[data-miner-model="lucky-miner--blue"]').click()
+            pg.locator('[data-miner-models]').wait_for(state='detached', timeout=5000)
+            check('  and the blue one is kept, and shows', app.posts[-1] == ('/api/config', {'minerModels': {full: 'lucky-miner--blue'}}) and app.picture('garage') == 'luckyblue', (app.posts[-1], app.picture('garage')))
             app.say(minerModels={full: 'bitaxe'})
             check('one picked on another device shows here', app.picture('garage') == 'bitaxe', app.picture('garage'))
             app.say(minerModels={full: 'a-model-of-a-newer-version'})
@@ -182,6 +190,26 @@ def main():
             check('  no page errors', app.errors == [], app.errors[:3])
             app.close()
 
+        def standing():
+            print('--- on the podium, and alone on the card, flat miners stand as the tall ones do', flush=True)
+            FEET = '''(i) => { const c = document.createElement('canvas'); c.width = c.height = 120; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, 120, 120); const d = x.getImageData(0, 0, 120, 120).data;
+              let low = 0; for (let y = 119; y > 0 && !low; y--) for (let a = 0; a < 120; a++) if (d[(y * 120 + a) * 4 + 3] > 150) { low = y + 1; break; } const r = i.getBoundingClientRect(); return r.top + r.height * low / 120; }'''
+            crew = [worker(BTC, n, 1e12 * (9 - k), t, 'Canaan' if 'Avalon' in t else 'Bitmain') | {'bestshare': 9e9 / (k + 1), 'minerIcon': '⛏'} for k, (n, t) in enumerate((('tall', 'Antminer S19 XP'), ('flat', 'Avalon Nano 3S'), ('whats', 'Whatsminer')))]
+            for theme in ('classic', 'steampunk'):
+                app = App('btc', state(BTC, 134.68e12, workers=crew), theme=theme)
+                app.card('top miners')
+                app.page.wait_for_function("() => { const i = [...document.querySelectorAll('.lc-step [data-miner-art]')]; return i.length === 3 && i.every((x) => x.complete && x.naturalWidth); }", timeout=10000)
+                # how far each one's feet are from the bottom of the box it stands in: the same for all, within what their sizes differ by
+                off = app.page.evaluate("(feet) => { const f = eval(feet); return [...document.querySelectorAll('.lc-step [data-miner-art]')].map((i) => [i.dataset.minerArt, Math.round(f(i) - i.parentElement.getBoundingClientRect().bottom)]); }", FEET)
+                check(f'{theme}: all three stand on their step', max(v for _, v in off) - min(v for _, v in off) <= 5 and len(off) == 3, off)
+                app.close()
+            app = App('btc', state(BTC, 134.68e12, workers=crew[1:2]))
+            app.card('the crew')
+            app.page.wait_for_function("() => { const i = document.querySelector('[data-hero] [data-miner-art]'); return i && i.complete && i.naturalWidth; }", timeout=10000)
+            gap = app.page.evaluate("(feet) => { const i = document.querySelector('[data-hero] [data-miner-art]'); return Math.round(i.parentElement.getBoundingClientRect().bottom - eval(feet)(i)); }", FEET)
+            check('  alone on the card it stands on its shadow, not above it', 0 <= gap <= 30, gap)
+            app.close()
+
         def languages():
             print('--- the list of miners in every language, on the smallest phone', flush=True)
             said = {}
@@ -194,10 +222,10 @@ def main():
                 pg.locator('[data-miner-pick]').click()
                 pg.locator('[data-miner-model]').first.wait_for()
                 bad = pg.evaluate(CUT)
-                said[lang] = pg.evaluate("() => { const b = document.querySelector('[data-miner-models]'); return [b.children[0].textContent, b.children[1].textContent, b.querySelector('[data-miner-model=auto]').textContent, b.querySelector('[data-miner-model=rental]').textContent, b.querySelector('[data-miner-model=unknown]').textContent]; }")
+                said[lang] = pg.evaluate("() => { const b = document.querySelector('[data-miner-models]'); return [b.children[0].textContent, b.children[1].textContent, b.querySelector('[data-miner-model=auto]').textContent, b.querySelector('[data-miner-model=rental]').textContent, b.querySelector('[data-miner-model=unknown]').textContent, b.querySelector('[data-miner-model=lucky-miner--blue]').textContent]; }")
                 check(f'{lang}: nothing is cut off or sticks out', bad == [] and app.errors == [], (bad, app.errors[:2]))
                 app.close()
-            same = [(lang, i) for lang in LANGS if lang != 'en' for i in range(5) if said[lang][i] == said['en'][i]]
+            same = [(lang, i) for lang in LANGS if lang != 'en' for i in range(6) if said[lang][i] == said['en'][i]]
             check('and none is left in English', same == [], same)
 
         def stones():
@@ -271,7 +299,7 @@ def main():
                 check('  no page errors', app.errors == [], app.errors[:3])
                 app.close()
 
-        for part in (picking, languages, stones, ore, vault, found):
+        for part in (picking, standing, languages, stones, ore, vault, found):
             try:
                 part()
             except Exception as e:      # a missing element ends that part, not the run

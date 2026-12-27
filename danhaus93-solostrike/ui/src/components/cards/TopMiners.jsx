@@ -23,7 +23,7 @@ function PaintedSteps({ top, nameOf, onReset, onWorkerClick, tt }) {
             const m = top[k], y = foot + h * (1 - q.top), art = Math.floor(Math.min(w * (k ? 0.29 : 0.35), H - y + 9)), plate = h * (k === 2 ? 0.27 : k ? 0.36 : 0.5), big = h * 0.27 > 29;
             return (
               <div key={k} className="lc-step" data-place={k + 1} data-free={m ? undefined : ''} onClick={m && onWorkerClick ? () => onWorkerClick(m) : undefined} style={{ position: 'absolute', left: w * (q.x - 1 / 6), width: w / 3, height: '100%', bottom: 0, zIndex: k ? 1 : 2, cursor: m && onWorkerClick ? 'pointer' : undefined, display: 'block' }}>
-                {m && <div className="art" style={{ position: 'absolute', left: 0, right: 0, bottom: y - h * 0.045 - 7, margin: 0, display: 'flex', justifyContent: 'center' }}><MinerArt w={m} size={art}/></div>}
+                {m && <div className="art" style={{ position: 'absolute', left: 0, right: 0, bottom: y - h * 0.045 - 7, margin: 0, display: 'flex', justifyContent: 'center' }}><MinerArt w={m} size={art} stand/></div>}
                 <div className="lc-struck" style={{ position: 'absolute', left: w * (q.px - q.x), width: '100%', bottom: foot + h * (1 - q.plate), transform: 'translateY(50%)' }}>{big && <b style={{ fontSize: Math.min(30, plate * 0.42) }}>{k + 1}</b>}{m && <span>{fmtDiff(m.bestshare)}</span>}</div>
                 {m && <Under m={m} foot={foot} nameOf={nameOf} onReset={onReset} tt={tt}/>}
               </div>
@@ -51,7 +51,7 @@ function Steps({ top, nameOf, onReset, onWorkerClick, tt }) {
             if (!w) return <div key={k} className="lc-step" data-place={k + 1} data-free="" aria-hidden="true" style={{ ...step, opacity: 0.32 }}><Podium place={k + 1} h={h}><b>{k + 1}</b></Podium><div style={{ height: foot }}/></div>;
             const s = Math.floor(Math.min(max * (k ? 0.94 : 1.12), room - h + 4)); return (
             <div key={w.name} className="lc-step" data-place={k + 1} onClick={onWorkerClick ? () => onWorkerClick(w) : undefined} style={{ ...step, cursor: onWorkerClick ? 'pointer' : undefined }}>
-              <div className="art"><MinerArt w={w} size={s}/></div>
+              <div className="art"><MinerArt w={w} size={s} stand/></div>
               <Podium place={k + 1} h={h}>{h >= 58 && <b>{k + 1}</b>}<span>{fmtDiff(w.bestshare)}</span></Podium>
               <div style={{ position: 'relative', height: foot, width: '100%' }}><Under m={w} foot={foot} nameOf={nameOf} onReset={onReset} tt={tt}/></div>
             </div>); })}

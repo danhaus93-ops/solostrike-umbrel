@@ -5,6 +5,15 @@
 const LANGS = ['es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk'];
 
 const WORDS = {
+  // which miner is it: its color or build, where there is more than one photo of a model (miner-catalog.js, 3.9.52)
+  'Black': ['Negro', '黑色', 'काला', 'أسود', 'Preto', 'Noir', 'Schwarz', '黒', 'Чёрный', 'Nero', '검정', 'Hitam', 'Đen', 'Siyah', 'ดำ', 'Czarny', 'Zwart', 'Чорний'],
+  'White': ['Blanco', '白色', 'सफ़ेद', 'أبيض', 'Branco', 'Blanc', 'Weiß', '白', 'Белый', 'Bianco', '흰색', 'Putih', 'Trắng', 'Beyaz', 'ขาว', 'Biały', 'Wit', 'Білий'],
+  'Gray': ['Gris', '灰色', 'स्लेटी', 'رمادي', 'Cinza', 'Gris', 'Grau', 'グレー', 'Серый', 'Grigio', '회색', 'Abu-abu', 'Xám', 'Gri', 'เทา', 'Szary', 'Grijs', 'Сірий'],
+  'Orange': ['Naranja', '橙色', 'नारंगी', 'برتقالي', 'Laranja', 'Orange', 'Orange', 'オレンジ', 'Оранжевый', 'Arancione', '주황색', 'Oranye', 'Cam', 'Turuncu', 'ส้ม', 'Pomarańczowy', 'Oranje', 'Помаранчевий'],
+  'Blue': ['Azul', '蓝色', 'नीला', 'أزرق', 'Azul', 'Bleu', 'Blau', '青', 'Синий', 'Blu', '파란색', 'Biru', 'Xanh dương', 'Mavi', 'น้ำเงิน', 'Niebieski', 'Blauw', 'Синій'],
+  'Green': ['Verde', '绿色', 'हरा', 'أخضر', 'Verde', 'Vert', 'Grün', '緑', 'Зелёный', 'Verde', '초록색', 'Hijau', 'Xanh lá', 'Yeşil', 'เขียว', 'Zielony', 'Groen', 'Зелений'],
+  'Two fans': ['Dos ventiladores', '双风扇', 'दो पंखे', 'مروحتان', 'Duas ventoinhas', 'Deux ventilateurs', 'Zwei Lüfter', 'ファン2基', 'Два вентилятора', 'Due ventole', '팬 2개', 'Dua kipas', 'Hai quạt', 'İki fan', 'พัดลมสองตัว', 'Dwa wentylatory', 'Twee ventilatoren', 'Два вентилятори'],
+  'Heat pipes': ['Tubos de calor', '热管', 'हीट पाइप', 'أنابيب حرارية', 'Tubos de calor', 'Caloducs', 'Heatpipes', 'ヒートパイプ', 'Тепловые трубки', 'Tubi di calore', '히트파이프', 'Pipa panas', 'Ống dẫn nhiệt', 'Isı boruları', 'ฮีตไปป์', 'Rurki cieplne', 'Heatpipes', 'Теплові трубки'],
   // the news: older stories, by title (3.9.40)
   'Also new': ['También nuevo', '其他新内容', 'ये भी नया है', 'جديد أيضًا', 'Também novo', 'Autres nouveautés', 'Auch neu', 'その他の新着', 'Ещё новое', 'Altre novità', '그 밖의 새 소식', 'Yang baru lainnya', 'Tin mới khác', 'Diğer yenilikler', 'ข่าวใหม่อื่น ๆ', 'Inne nowości', 'Ook nieuw', 'Ще нове'],
   // Firepower, Strike Velocity

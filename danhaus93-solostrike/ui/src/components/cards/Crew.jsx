@@ -44,7 +44,7 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
           <div key={w.name} className="lc-grow" data-hero={w.name} onClick={tap} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--g)', cursor: tap && 'pointer', opacity: off ? 0.7 : 1 }}>
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', containerType: 'size' }}>
               <div aria-hidden="true" style={{ position: 'absolute', left: '14%', right: '14%', bottom: 0, height: '13%', borderRadius: '50%', background: `radial-gradient(closest-side, rgba(var(--amber-rgb),${off ? 0.12 : 0.42}), transparent)` }}/>
-              <MinerArt w={w} size="min(94cqh, 250px, 86cqw)" style={{ position: 'absolute', left: 0, right: 0, bottom: '3%', margin: '0 auto' }}/>
+              <MinerArt w={w} size="min(94cqh, 250px, 86cqw)" stand style={{ position: 'absolute', left: 0, right: 0, bottom: '3%', margin: '0 auto' }}/>
             </div>
             <div className="lc-mid" style={{ flex: 'none' }}>
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 7 }}><b className="lc-mono lc-cut" style={{ fontSize: '.95rem', lineHeight: 1.25 }}>{nameOf(w.name)}</b>{tag(w)}</div>

@@ -12,16 +12,16 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const APP = new URL('../../danhaus93-solostrike/', import.meta.url).pathname, UI = path.join(APP, 'ui');
-const { CREW_ART, CREW_BIG, ART_SCALE, CATALOG, TO_PICK, minerKind, minerModel, guessModel, pickedModel, setMinerModels, setMinerModel } = await import(path.join(UI, 'src/miner-catalog.js'));
+const { CREW_ART, CREW_BIG, ART_SCALE, ART_FEET, CATALOG, TO_PICK, minerKind, minerModel, guessModel, pickedModel, setMinerModels, setMinerModel } = await import(path.join(UI, 'src/miner-catalog.js'));
 const ADDR = 'bc1qtest0000000000000000000000000000000000.';
 
 test('every type the API can name has its picture', () => {
   const src = fs.readFileSync(path.join(APP, 'api/src/miner-detect.js'), 'utf8');
   const types = [...src.matchAll(/type:\s*'([^']+)'(?:[^}]*?vendor:\s*'([^']*)')?/g)].map((m) => [m[1], m[2]]);
   assert.ok(types.length >= 25, 'read the list: ' + types.length);
-  const want = (type, vendor) => vendor === 'Rented' ? 'rack'
-    : /nerdq/i.test(type) ? 'nerdqaxe' : /nerdminer/i.test(type) ? 'pocket' : /octaxe/i.test(type) ? 'octaxe' : /hex/i.test(type) ? 'quad' : /bc08/i.test(type) ? 'quad' : /gekko|lucky|hammer|jingle/i.test(type) ? 'board' : /axe/i.test(type) ? 'bitaxe'
-      : /nano/i.test(type) ? 'nano3s' : /avalon q/i.test(type) ? 'avalonq' : /cgminer/i.test(type) ? 'crate' : /antminer/i.test(type) ? 's19' : 'box';
+  const PHOTO = [[/nerdqx/i, 'nerdqx'], [/nerdq/i, 'nerdqaxe'], [/nerdminer/i, 'pocket'], [/octaxe/i, 'octaxe'], [/nerdaxe/i, 'nerdaxe'], [/hex/i, 'quad'], [/bc08/i, 'bc08'], [/bc04/i, 'bc04'], [/bc01/i, 'bc01'], [/thor/i, 'thor'], [/jingle/i, 'btcsolo'], [/lucky/i, 'lucky'],
+    [/gekko/i, 'board'], [/axe/i, 'bitaxe'], [/nano/i, 'nano3s'], [/avalon q/i, 'avalonq'], [/cgminer/i, 'crate'], [/antminer s21/i, 's21'], [/antminer/i, 's19'], [/whatsminer/i, 'whatsminer']];
+  const want = (type, vendor) => vendor === 'Rented' ? 'rack' : (PHOTO.find(([re]) => re.test(type)) || [0, 'box'])[1];
   for (const [type, vendor] of types) assert.equal(minerKind({ name: ADDR + 'one', minerType: type, minerVendor: vendor }), want(type, vendor), type);
 });
 
@@ -32,8 +32,8 @@ test('what the miner says of itself comes first, then its type, then its name', 
 });
 
 test('from a name alone, only what hardly means anything else', () => {
-  for (const [name, kind] of Object.entries({ white1: 'crate', garage: 'crate', pay: 'crate', starbase19: 'crate', m1: 'crate', s19xp: 's19', 'S21-hydro': 's19', s9j: 'box', 'bitaxe-desk': 'bitaxe',
-    nerdqaxe2: 'nerdqaxe', 'nerd_octaxe': 'octaxe', 'bitaxe-hex': 'quad', 'my-nerdminer': 'pocket', compacf: 'stick', 'avalon-nano3': 'nano3s', nano_3s: 'nano3s', 'avalon-q': 'avalonq', 'avalon-mini3': 'heater', m30s: 'box', 'white1 (SV2)': 'crate' })) {
+  for (const [name, kind] of Object.entries({ white1: 'crate', garage: 'crate', pay: 'crate', starbase19: 'crate', m1: 'crate', s19xp: 's19', 'S21-hydro': 's21', s9j: 's9', 'bitaxe-desk': 'bitaxe',
+    nerdqaxe2: 'nerdqaxe', 'nerd_octaxe': 'octaxe', 'bitaxe-hex': 'quad', 'my-nerdminer': 'pocket', compacf: 'stick', 'avalon-nano3': 'nano3s', nano_3s: 'nano3s', 'avalon-q': 'avalonq', 'avalon-mini3': 'avalonmini', m30s: 'whatsminer', s17e: 's19', 'white1 (SV2)': 'crate' })) {
     assert.equal(minerKind({ name: ADDR + name }), kind, name);
   }
   assert.equal(minerKind({ name: 'bitaxe' }), 'bitaxe', 'without an address before it');
@@ -48,10 +48,28 @@ test('rented hashrate, however it is named', () => {
 
 test('the list: every line has its picture, and an id the API takes', () => {
   assert.equal(new Set(CATALOG.map((m) => m.id)).size, CATALOG.length);
+  for (const m of CATALOG) assert.doesNotMatch(m.name, /BTC|Bitcoin/, m.name + ': LoneStrike Cash would say BCH');
   for (const m of CATALOG) { assert.ok(CREW_ART[m.art], m.id); assert.match(m.id, /^[a-z0-9][a-z0-9-]{0,39}$/); assert.ok(m.name); }
-  assert.deepEqual([...TO_PICK].map((m) => m.id).sort(), CATALOG.map((m) => m.id).sort(), 'all of them can be picked, once');
-  for (const k of Object.keys(CREW_ART)) assert.ok(CATALOG.some((m) => m.art === k), k + ': a picture nothing uses');
+  const ids = [...TO_PICK].map((m) => m.id), looks = ids.filter((id) => id.includes('--'));
+  assert.deepEqual(ids.filter((id) => !looks.includes(id)).sort(), CATALOG.map((m) => m.id).sort(), 'all of them can be picked, once');
+  for (const k of Object.keys(CREW_ART)) assert.ok(TO_PICK.some((m) => m.art === k), k + ': a picture nothing uses');
+  for (const [k, v] of Object.entries(ART_FEET)) assert.ok(CREW_ART[k] && v > 0 && v < 0.3, k);
   for (const k of Object.keys(ART_SCALE)) assert.ok(CREW_ART[k] && ART_SCALE[k] > 1 && ART_SCALE[k] <= 1.2, k);
+});
+
+test('a miner in more than one color: each can be picked, right after its own, and stays', () => {
+  const looks = TO_PICK.filter((m) => m.id.includes('--')); assert.ok(looks.length >= 7, String(looks.length));
+  const all = fs.readFileSync(path.join(UI, 'src/i18n-cards.js'), 'utf8');
+  for (const m of looks) {
+    const [of, key] = m.id.split('--'), own = CATALOG.find((x) => x.id === of), near = TO_PICK.slice(0, TO_PICK.indexOf(m)).reverse().find((x) => !x.id.includes('--'));
+    assert.equal(near && near.id, of, m.id + ' stands with its own'); assert.match(m.id, /^[a-z0-9][a-z0-9-]{0,39}$/, m.id); assert.ok(key && CREW_ART[m.art] && CREW_BIG[m.art], m.id + ' has its photo, small and large');
+    assert.equal(m.name, own.name); assert.ok(own.look && m.look && own.look !== m.look && own.art !== m.art, m.id); assert.ok(!m.says && !m.named, m.id + ': no miner tells its color');
+    for (const word of [own.look, m.look]) assert.ok(all.includes(`\n  '${word}': [`), word + ' in every language');
+  }
+  const w = { name: ADDR + 'shelf', minerType: 'Lucky Miner' };
+  setMinerModels({}); assert.equal(minerKind(w), 'lucky');
+  setMinerModels({ [w.name]: 'lucky-miner--blue' }); assert.equal(minerKind(w), 'luckyblue'); assert.equal(pickedModel(w).name, 'Lucky Miner'); assert.equal(guessModel(w).id, 'lucky-miner');
+  setMinerModels({ [w.name]: 'lucky-miner--pink' }); assert.equal(minerKind(w), 'lucky', 'one a later version knows'); setMinerModels({});
 });
 
 test('told apart by model, not only by kind', () => {
@@ -59,15 +77,15 @@ test('told apart by model, not only by kind', () => {
   for (const [type, id] of Object.entries({ 'Antminer S19 XP': 'antminer-s19', 'Antminer S21': 'antminer-s21', 'Antminer T21': 'antminer-s21', 'Antminer S9': 'antminer-s9', 'Avalon Nano 3S': 'avalon-nano', 'Avalon Q': 'avalon-q', Avalon: 'avalon',
     'NerdQaxe++': 'nerdqaxe', 'BitAxe Gamma': 'bitaxe', 'BitAxe Hex': 'bitaxe-hex', GekkoAxe: 'gekko-axe', NerdMiner: 'nerdminer', Whatsminer: 'whatsminer' })) assert.equal(of({ minerType: type }), id, type);
   // the ones of 3.9.52, by what they say or by their name; a name that may mean anything stays what it is
-  for (const [type, id] of Object.entries({ NerdAxe: 'nerdaxe', NerdQX: 'nerdqx', NerdOctaxe: 'nerdoctaxe', 'Hammer BC01': 'hammer-bc01', 'Hammer BC04': 'hammer-bc04', 'Hammer BC08': 'hammer-bc08', 'Hammer Thor': 'hammer-thor', 'Lucky Miner': 'lucky-miner', 'Jingle BTC Solo': 'jingle-solo' })) assert.equal(of({ minerType: type }), id, type);
+  for (const [type, id] of Object.entries({ NerdAxe: 'nerdaxe', NerdQX: 'nerdqx', NerdOctaxe: 'nerdoctaxe', 'Hammer BC01': 'hammer-bc01', 'Hammer BC04': 'hammer-bc04', 'Hammer BC08': 'hammer-bc08', 'Hammer Thor': 'hammer-thor', 'Lucky Miner': 'lucky-miner', 'Jingle Miner': 'jingle-solo' })) assert.equal(of({ minerType: type }), id, type);
   for (const [name, id] of Object.entries({ nerdaxe1: 'nerdaxe', 'nerd-qx': 'nerdqx', nerdqaxe: 'nerdqaxe', 'hammer-bc04': 'hammer-bc04', bc08: 'hammer-bc08', 'thor-x1': 'hammer-thor', lv07: 'lucky-miner', thor: 'unknown', loki: 'unknown', hammer: 'unknown' })) assert.equal(minerModel({ name: ADDR + name }).id, id, name);
-  assert.equal(of({ live: { model: 'BMM 101' } }), 'braiins-mini'); assert.equal(of({ live: { model: 'NerdOCTAXE-γ' } }), 'nerdoctaxe');
+  assert.equal(of({ live: { model: 'BMM 101' } }), 'braiins-mini'); assert.equal(of({ live: { model: 'BMM101' } }), 'braiins-mini'); assert.equal(of({ live: { model: 'NerdOCTAXE-γ' } }), 'nerdoctaxe');
 });
 
 test('one picked by hand stays, on every state the API sends, until it is given back', () => {
   const w = { name: ADDR + 'garage' }, s19 = { name: ADDR + 's19', minerType: 'Antminer S19 XP' };
   setMinerModels({}); assert.equal(minerModel(w).id, 'unknown'); assert.equal(pickedModel(w), null);
-  setMinerModel(w.name, 'whatsminer'); assert.equal(minerModel(w).id, 'whatsminer'); assert.equal(minerKind(w), 'box');
+  setMinerModel(w.name, 'whatsminer'); assert.equal(minerModel(w).id, 'whatsminer'); assert.equal(minerKind(w), 'whatsminer');
   setMinerModels({}); assert.equal(minerModel(w).id, 'whatsminer', 'the API has not said it yet');
   setMinerModels({ [w.name]: 'whatsminer', [s19.name]: 'antminer-s21' }); assert.equal(minerModel(s19).id, 'antminer-s21'); assert.equal(guessModel(s19).id, 'antminer-s19', 'what the app makes of it is still known');
   setMinerModel(w.name, null); assert.equal(minerModel(w).id, 'unknown');

@@ -45,7 +45,7 @@ export default function MinerPicker({ w, onDone, tt = (x) => x }) {
       <div style={{ fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-2)', lineHeight: 1.45, marginBottom: 8 }}>{tt('Pick it here if the app got it wrong. All your devices show the same.')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))', gap: 6 }}>
         {cell(null, guess.art, tt('Automatic'), tt(guess.name), !now)}
-        {TO_PICK.map((m) => cell(m.id, m.art, tt(m.name), null, !!now && now.id === m.id))}
+        {TO_PICK.map((m) => cell(m.id, m.art, tt(m.name), m.look && tt(m.look), !!now && now.id === m.id))}
       </div>
       {failed && <div style={{ fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--red)', marginTop: 8 }}>{tt('That could not be saved. Try again.')}</div>}
     </div>

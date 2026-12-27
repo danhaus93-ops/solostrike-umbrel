@@ -69,7 +69,7 @@ function Crew({ list, page, nameOf, tempFor, tt }) {
     <div className={`wl-crew n${part.length}`}>
       {part.map((w) => { const off = w.status === 'offline', t = w.live && Number(w.live.tempC), hot = t > 0 && t >= tempFor(w.name).red; return (
         <div key={w.name} className={off ? 'off' : ''} data-wall-miner={nameOf(w.name)}>
-          <span className="art"><MinerArt w={w} size={200} big/></span>
+          <span className="art"><MinerArt w={w} size={200}/></span>
           <b>{off ? tt('offline') : fmtHr(w.hashrate)}</b>
           <small className="wl-cut">{nameOf(w.name)}{t > 0 && !off && <> · <u className={hot ? 'hot' : ''}>{Math.round(t)}°</u></>}</small>
         </div>

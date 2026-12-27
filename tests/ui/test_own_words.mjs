@@ -111,7 +111,7 @@ const SAME = new RegExp(`^(?:${[
   'API', 'ZMQ', 'TLS(?: :4333)?', 'SV2', 'ckpool', 'CKPOOL', 'nostr', 'WebGL', 'Webhooks?', '\\{n\\} strikes?', 'J/TH', 'ASIC(?: °C)?', 'VR °C', 'BTC(?: ⛓)?', 'BCH', 'Bitcoin(?: Cash| Core| Cash Node)?', '⬇ CSV',
   'LoneStrike(?: Cash)?', '(?:📡 )?P(?:ulse|ULSE)', 'The Hunt', 'Hunt', 'Hashrate', 'STRIKES', 'Strikes?', 'STRIKERS?', '[Ss]trikers?', 'Umbrel', 'StartOS', 'Discord', 'Slack', 'NiceHash',
   'bc1q\\.\\.\\.', 'https://…', '[A-Z]{2,3}', 'EM', 'hand|arm|cover|lining|body|wing|tail',
-  '(?:Bitaxe|Nerd|Gekko|Lucky Miner|Avalon|FutureBit|Braiins|BitDSK|Heatbit|Antminer|Whatsminer).*',
+  '(?:Bitaxe|Nerd|Gekko|Hammer|Jingle|Lucky Miner|Avalon|FutureBit|Braiins|BitDSK|Heatbit|Antminer|Whatsminer).*',
 ].join('|')})$`);
 
 // drawing code: names of pictures and fonts, and defaults that the card puts its own words over
@@ -167,7 +167,7 @@ test('no text of the page bypasses the translator', () => {
 const NOT_WORDS = [
   /[{};#]|=>|rgba?\(|\dpx|\bpx\b|var\(--|\bserif\b|precision |void main|prefers-reduced-motion|^\d00 \d+px/, /^ls-|^ss-|^[a-z-]+ [a-z-]+$/,      // code: styles, shaders, class names
   /^(?:Abril Fatface|Old Standard TT|Josefin Sans|Chakra Petch)$|^'.*',(?:serif$|ui-monospace)/,                                                                                        // fonts
-  /^(?:Bitcoin(?: Cash)?(?: Node| Core)?|LoneStrike Cash|The Hunt|mempool\.space, Coinbase)$/, /^(?:Bitaxe|Lucky Miner|Avalon|FutureBit|Braiins|Antminer)/,                                     // names
+  /^(?:Bitcoin(?: Cash)?(?: Node| Core)?|LoneStrike Cash|The Hunt|mempool\.space, Coinbase)$/, /^(?:Bitaxe|Hammer|Jingle|Lucky Miner|Avalon|FutureBit|Braiins|Antminer)/,                                     // names
   /HASH(?:ES)? PER SECOND$/,                                                                      // the unit on Greenback's note, for readers of English; the others get TH/s
   /^(?:SHARES THIS DEEP|GOLD STRIKE!|VAULT OPEN|NEW COMBINATION)$/,                                  // defaults the rental cards put their own words over
   /^(?:The Times|Chancellor on brink|second bailout|Electronic Cash System|Satoshi Nakamoto)/,       // the genesis block's headline and the white paper's title, as they were printed
