@@ -133,7 +133,7 @@ export default function NetworkCard({ network, blockReward, mempool, nodeInfo, p
             {Array.from({ length: full }, (_, i) => <i key={i} style={{ flex: 1, border: '1px solid rgba(var(--amber-rgb),.35)', borderRadius: 4, background: `linear-gradient(90deg, ${i ? 'rgba(var(--amber-rgb),.42)' : 'var(--amber)'} ${Math.max(i ? 0 : 1.5, Math.min(1, held - i) * 100)}%, transparent 0)` }}/>)}
           </div>
           <div className="lc-row" style={{ justifyContent: 'space-between', marginTop: 4 }}>
-            <span className="lc-note lc-cut">{held >= 0.1 ? tt('{n} blocks’ worth').replace('{n}', held.toFixed(1)) : IS_CASH ? ltr(`${size(n.mempoolBytes)} / 32 MB`) : size(n.mempoolBytes)}</span>
+            <FitLine className="lc-note lc-cut" or={[size(n.mempoolBytes)]} beside={fees.join()}>{held >= 0.1 ? tt('{n} blocks’ worth').replace('{n}', held.toFixed(1)) : IS_CASH ? ltr(`${size(n.mempoolBytes)} / 32 MB`) : size(n.mempoolBytes)}</FitLine>
             {fees.length > 0 && <span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{tt('fees now')} <bdi dir="ltr"><b className="lc-g">{fees[0]}</b>{fees[1] != null && <> · <b className="lc-a">{fees[1]}</b></>}{fees[2] != null && ` · ${fees[2]}`} {IS_CASH ? 'sat/B' : 'sat/vB'}</bdi></span>}
           </div>
         </Part>

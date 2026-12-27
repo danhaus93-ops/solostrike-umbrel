@@ -15,7 +15,7 @@ export function calendarWeek(w) {
   const monday = MONDAY + w * WEEK, y = new Date(monday + 3 * DAY).getUTCFullYear(), jan4 = Date.UTC(y, 0, 4), first = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY;
   return Math.round((monday - first) / WEEK) + 1;
 }
-export const fmtLuck = (l) => ltr(`${l >= 100 ? Math.round(l).toLocaleString('en-US') : l >= 10 ? l.toFixed(0) : l.toFixed(1)}×`);
+export const fmtLuck = (l) => (!(l >= 0) ? '—' : ltr(`${l >= 100 ? Math.round(l).toLocaleString('en-US') : l >= 10 ? l.toFixed(0) : l.toFixed(1)}×`));
 
 // → { list, own, racing, ends, last }. own: this pool's own week, wherever it stands (null: it has none yet)
 export function race(ns, mine, ownTheme) {
@@ -23,7 +23,7 @@ export function race(ns, mine, ownTheme) {
   const me = mine && mine.luck > 0 ? mine : null, rows = peers.filter((p) => p && !p.filtered && !p.isOwn && p.week && p.week.luck > 0).map((p) => row(p, p.week));
   const own = peers.find((p) => p && p.isOwn); if (me && ns && ns.enabled) rows.push(row({ ...(own || {}), pubkey: (own && own.pubkey) || 'you', isOwn: true }, me));
   const list = rows.filter((r) => r.in).sort((a, b) => b.luck - a.luck || (a.key < b.key ? -1 : 1)), last = ns && ns.race && ns.race.last;
-  return { list, own: me, inIt: list.some((r) => r.own), racing: list.length >= RACERS, ends: (ns && ns.race && ns.race.ends) || (mine && mine.ends) || null, last: last && Array.isArray(last.top) && last.top[0] ? { ...last, winner: last.top[0] } : null };
+  return { list, own: me, inIt: list.some((r) => r.own), racing: list.length >= RACERS, ends: (ns && ns.race && ns.race.ends) || (mine && mine.ends) || null, last: last && Array.isArray(last.top) && last.top[0] && last.top[0].luck > 0 ? { ...last, winner: last.top[0] } : null };
 }
 // the time that is left: ['5d 13h'] in the app's short way
 export function left(ends, now = Date.now()) {

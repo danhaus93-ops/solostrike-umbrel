@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { tidy } from '../tidy.js';
 // v3.3.0: the WebSocket carries the API key as a query param (headers aren't
 // settable on the browser WebSocket constructor). Read it fresh at connect
 // time from localStorage so a key pasted after page load still applies on the
@@ -70,7 +71,7 @@ export function usePool(again) {
         if ((!stateData || !configData) && !(++tries >= 5 && heardRef.current)) { timer = setTimeout(load, 2000); return; }
         const show = () => { if (!gone) setState(p => ({
           ...p,
-          ...(stateData || {}),
+          ...(tidy(stateData) || {}),
           // Merge payoutAddress from /api/config (auth-gated).
           payoutAddress: configData ? configData.payoutAddress || null : p.payoutAddress,
           _loaded: true,
@@ -118,7 +119,7 @@ export function usePool(again) {
           //   - networkStats.peers (per-peer list, up to 75KB)
           //   - blocks beyond the latest 20 (full mined-blocks history)
           setState(p => {
-            const newData = msg.data;
+            const newData = tidy(msg.data);
             const merged = { ...p, ...newData };
             // Preserve snapshots if WS update doesn't include them
             if (!newData.snapshots && p.snapshots) {

@@ -4,6 +4,7 @@
 //   cd danhaus93-solostrike/api && node --test ../../tests/ui/test_cards.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -205,4 +206,15 @@ test("the cards' order: a saved one keeps its places, a card new to it goes afte
   assert.deepEqual(I.orderFrom(null), I.DEFAULT_ORDER);
   assert.deepEqual(I.orderFrom(['health', 'hashrate']).slice(0, 3), ['health', 'hashrate', 'strikevel']);
   assert.deepEqual(I.orderFrom(['gone', 'hashrate']).filter((x) => x === 'gone'), []);
+});
+
+// The pool's state as it comes in (tidy.js, 3.9.53): an empty entry in a list trips no card, and what is whole is not touched
+test('an empty entry in one of the pool\'s lists is left out, and nothing else changes', async () => {
+  const { tidy } = await import(new URL('../../danhaus93-solostrike/ui/src/tidy.js', import.meta.url).href);
+  const whole = { workers: [{ name: 'a', statusHistory: [{ ts: 1 }] }], netBlocks: [{ height: 1 }], trophies: { got: { bolt: { n: 1 } } }, networkStats: { peers: [{ pubkey: 'x' }] }, fees: [null, 1] }, was = whole.workers;
+  assert.equal(tidy(whole), whole); assert.equal(whole.workers, was, 'the same list, so nothing is drawn again for it'); assert.deepEqual(whole.fees, [null, 1], 'only the lists it knows');
+  const s = tidy({ workers: [null, { name: 'a', statusHistory: [null, { ts: 1 }] }, undefined], rentals: [null, { name: 'r', vault: null }, { name: 'b', vault: { top: [] } }], topFinders: [{ count: 0 }, null], networkStats: { peers: [null, { pubkey: 'x' }] }, trophies: { got: { bolt: null, pick: { n: 1 } } } });
+  assert.deepEqual(s, { workers: [{ name: 'a', statusHistory: [{ ts: 1 }] }], rentals: [{ name: 'b', vault: { top: [] } }], topFinders: [{ count: 0 }], networkStats: { peers: [{ pubkey: 'x' }] }, trophies: { got: { pick: { n: 1 } } } });
+  for (const x of [null, undefined, 7, {}]) assert.equal(tidy(x), x);
+  const pool = fs.readFileSync(new URL('../../danhaus93-solostrike/ui/src/hooks/usePool.js', import.meta.url), 'utf8'); assert.equal(pool.match(/tidy\((?:stateData|msg\.data)\)/g).length, 2, 'both ways it comes in');
 });

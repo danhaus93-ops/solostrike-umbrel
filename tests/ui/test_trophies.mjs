@@ -80,7 +80,7 @@ test('weeks are counted as on a calendar, and the time left in the short way', (
   const L = require(path.join(API, 'week-luck.js')), week = (iso) => R.calendarWeek(L.weekOf(Date.parse(iso)));
   assert.deepEqual(['2026-12-26', '2026-12-28', '2027-01-03', '2027-01-04', '2026-01-01', '2024-12-30', '2025-06-18'].map(week), [52, 53, 53, 1, 1, 1, 25]);
   assert.deepEqual([6 * DAY + 5 * 3600e3, 5 * 3600e3 + 61e3, 9 * 60e3, -5].map((ms) => R.left(NOW + ms, NOW)), ['6d 5h', '5h 1m', '9m', '0m']);
-  assert.deepEqual([0.42, 1.26, 9.96, 57.7, 1234.5].map(R.fmtLuck), ['0.4×', '1.3×', '10.0×', '58×', '1,235×']);
+  assert.deepEqual([0.42, 1.26, 9.96, 57.7, 1234.5, undefined].map(R.fmtLuck), ['0.4×', '1.3×', '10.0×', '58×', '1,235×', '—']);
 });
 
 test('the glass takes the look\'s colour; gold, silver and black stay as they were painted', () => {

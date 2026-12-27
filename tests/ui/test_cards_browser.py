@@ -721,6 +721,22 @@ def main():
                     bad += pg.evaluate(PART)
                     pg.context.close()
                 check(f'{coin} {theme}', not bad, bad[:4])
+
+        # "Recompensa de Bl…", "BRAIINS REN…", "Activo · último blo…": some thirty words on the cards ended in dots on a
+        # phone, most of them in other languages (FitLine.jsx, 3.9.53). In the languages whose letters come with the app;
+        # what a phone's own letters for the others need, only the phone knows
+        print('[18] Every word that stands on one line is whole')
+        CUT = """() => { const out = [], text = document.createRange(), all = [...document.querySelectorAll('.ss-carousel .lc-cut, .ss-carousel .lc-lab, .ss-carousel [style*="ellipsis"], .ss-carousel .mc-sub, .ss-carousel .vc-sub, .ss-carousel .ls-mesh-count')].filter((e) => e.offsetParent && e.textContent.trim() && getComputedStyle(e).whiteSpace === 'nowrap');
+          for (const e of all) { text.selectNodeContents(e); const more = text.getBoundingClientRect().width - e.getBoundingClientRect().width; if (more > .6 && getComputedStyle(e).overflowX !== 'visible') out.push(`${(e.closest('[data-lc]') || { dataset: {} }).dataset.lc || ''}: "${e.textContent.trim().slice(0, 40)}" ${more.toFixed(1)}`); } return [all.length, out]; }"""
+        for lang in (['es', 'de'] if args.quick else ['en', 'es', 'pt', 'fr', 'de', 'it', 'id', 'tr', 'pl', 'nl']):
+            for coin, theme in (('btc', 'classic'), ('bch', 'greenback')):
+                pg = visit(coin, {**state(coin, found=True, price=.12), 'networkStats': pulse()}, (375, 699), theme=theme, store={'ss_lang_v1': lang})
+                n, bad = pg.evaluate(CUT)
+                check(f'in {lang}, {theme}', n > 60 and not bad and not pg.errs, (n, bad[:8], pg.errs))
+                if lang in ('en', 'es') and theme == 'greenback':          # where the wide letters leave a model less room, it goes without its maker
+                    said = pg.evaluate("() => [...document.querySelectorAll('.ss-carousel [title]')].filter((e) => /^(Antminer|Avalon|Bitaxe|Nerd)/.test(e.title) && e.tagName === 'SPAN').map((e) => [e.title, e.textContent, getComputedStyle(e).display !== 'none'])")
+                    check('  the miners\' models are whole, or without their maker', len(said) >= 4 and all(not shown or t == full or full.endswith(' ' + t) for full, t, shown in said) and any(shown for _, _, shown in said), said)
+                pg.context.close()
         browser.close()
 
     print(f'\n{len(failures)} failed' if failures else '\nall passed')
