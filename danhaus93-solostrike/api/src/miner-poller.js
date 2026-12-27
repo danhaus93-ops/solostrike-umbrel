@@ -1226,6 +1226,8 @@ function extractEspMinerLive(d) {
   // v2.x: friendly model name (NerdQAxe++ / BitAxe Gamma / …) for benchmark
   // bucketing & labels — without this, buckets read the raw chip ("BM1370").
   live.model = friendlyEspModel(d);
+  // 3.9.52: made of its chip or its board's number, as it doesn't say its model. What it is called may know better (kinOf, miner-detect.js)
+  if (!(typeof d.deviceModel === 'string' && d.deviceModel.trim()) && live.model !== 'GekkoAxe') live.modelGuessed = true;
   if (typeof d.asicCount === 'number' && d.asicCount > 0) live.asicCount = d.asicCount;
   if (typeof d.boardVersion === 'string' && d.boardVersion.trim()) live.boardVersion = d.boardVersion.trim();
   // v1.12.0: ESP-Miner reports instantaneous power draw in watts.

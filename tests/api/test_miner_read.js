@@ -94,6 +94,20 @@ test('the home miners of 3.9.52, by what they send and by their name', () => {
   const { detectFromWorkername } = require(path.join(SRC, 'miner-detect.js'));
   const sends = { 'NerdOCTAXE-γ/BM1370/v1.0.36': 'NerdOctaxe', 'NerdQAxe++/BM1370/v1.0.36': 'NerdQaxe++', 'NerdAxe/BM1370/v1.0': 'NerdAxe', 'NerdQX/BM1370/v1': 'NerdQX', 'bitaxe/BM1370/v2.12': 'BitAxe', 'LuckyMiner/2.1': 'Lucky Miner', 'Hammer BC04/1.0': 'Hammer BC04' };
   for (const [ua, type] of Object.entries(sends)) assert.equal((detectFromUserAgent(ua) || {}).type, type, ua);
-  const named = { nerdaxe: 'NerdAxe', nerdqaxe: 'NerdQaxe++', 'nerd-qx': 'NerdQX', nerdoctaxe: 'NerdOctaxe', nerdminer1: 'NerdMiner', 'hammer-bc01': 'Hammer BC01', bc04: 'Hammer BC04', bc08: 'Hammer BC08', 'thor-x1': 'Hammer Thor', lv07: 'Lucky Miner', jingle: 'Jingle Miner', bitaxe601: 'BitAxe Gamma', s19xp: 'Antminer S19 XP', thor: null, white1: null };
+  const named = { nerdaxe: 'NerdAxe', nerdqaxe: 'NerdQaxe++', 'nerd-qx': 'NerdQX', nerdoctaxe: 'NerdOctaxe', nerdminer1: 'NerdMiner', 'hammer-bc01': 'Hammer BC01', bc04: 'Hammer BC04', bc08: 'Hammer BC08', 'thor-x1': 'Hammer Thor', lv07: 'Lucky Miner', jingle: 'Jingle Miner', bitaxe601: 'BitAxe Gamma', s19xp: 'Antminer S19 XP', thor: null, hammer: null, white1: null };
   for (const [name, type] of Object.entries(named)) assert.equal(detectFromWorkername('bc1qexample.' + name).type, type, name);
+});
+
+test('a miner with a Bitaxe\'s chip that does not say its model is what it is called, and what its chip says otherwise', () => {
+  const { applyAsicModelUpgrade } = require(path.join(SRC, 'state-transform.js'));
+  const four = { ASICModel: 'BM1370', asicCount: 4 }, one = { ASICModel: 'BM1370', asicCount: 1 };
+  const see = (name, d, ua = 'bitaxe/BM1370/v2.9') => { const live = poller.extractEspMinerLive(d), w = applyAsicModelUpgrade({ name: 'bc1qexample.' + name, userAgent: ua, minerType: null, minerIcon: '▪', live }, live); return [w.minerType, w.live.model]; };
+  assert.deepEqual(see('bc04', four), ['Hammer BC04', 'Hammer BC04']);
+  assert.deepEqual(see('lv07', { ASICModel: 'BM1366', asicCount: 2 }), ['Lucky Miner', 'Lucky Miner']);
+  assert.deepEqual(see('desk', { ...one, hostname: 'jingle-solo' }), ['Jingle Miner', 'Jingle Miner']);
+  assert.deepEqual(see('desk', four), ['NerdQaxe++', 'NerdQAxe++'], 'by its chips, when nothing else is known');
+  assert.deepEqual(see('desk', one), ['BitAxe Gamma', 'BitAxe Gamma']);
+  // it says so itself: a name does not change that
+  assert.deepEqual(see('bc04', { ...four, deviceModel: 'NerdQAxe++' }), ['NerdQaxe++', 'NerdQAxe++']);
+  assert.deepEqual(see('nerdaxe', { ...one, deviceModel: 'Gamma' }), ['BitAxe Gamma', 'BitAxe Gamma']);
 });

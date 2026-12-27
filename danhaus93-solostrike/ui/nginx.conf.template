@@ -65,6 +65,21 @@ server {
         proxy_send_timeout 60s;
     }
 
+    # 3.9.52: a backup is larger than the 1 MB nginx takes by itself: loading one
+    # ended in "413 Request Entity Too Large" for whoever had a long history. The
+    # API takes up to 18 MB there, and has its own, lower limits everywhere else.
+    location = /api/backup/import {
+        client_max_body_size 20m;
+        proxy_pass         http://${API_HOST}:3001;
+        proxy_http_version 1.1;
+        proxy_set_header   Host               $host;
+        proxy_set_header   X-Real-IP          $remote_addr;
+        proxy_set_header   X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto  $scheme;
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
     # --- WebSocket proxy (long-lived, needs generous timeouts) --------------
     # UI connects to /api/ws (see WS_URL in App.jsx)
     # v3.2.0: see comment on REST API location above re: API_HOST.

@@ -67,12 +67,13 @@ export const NEWS = [
     v: '3.9.52', on: '2026-12-27',
     coin: 'btc',
     tag: 'New',
-    title: 'Photos of 22 more miners',
+    title: 'Photos of 22 more miners, and your own',
     picture: { src: '/news/miners.webp?v=64025159', alt: 'A mining rack, and in front of it miners of all kinds, large and small' },
     lines: [
       'Hammer, NerdAxe, NerdQX, Lucky Miner, Jingle Miner, Avalon Mini 3, Braiins Mini Miner, FutureBit Apollo, Whatsminer, Antminer S9 and S21: The Crew now shows them as they really look. Rented hashrate is a whole rack, in 3D.',
       'Is one of yours shown as something else? Tap it, then tap its picture, and pick the right one from the list. Every device you use shows the same.',
       'Some miners come in more than one color, like the Lucky Miner and the Avalon Nano 3S. No miner tells its color, so pick yours there, too.',
+      'Or show your own: tap the + there, and take a photo of your miner or choose one. It stays on your node, and all your devices show it.',
     ],
   },
   {
@@ -80,12 +81,13 @@ export const NEWS = [
     v: '3.9.52', on: '2026-12-27',
     coin: 'bch',
     tag: 'New',
-    title: 'Photos of 22 more miners',
+    title: 'Photos of 22 more miners, and your own',
     picture: { src: '/news/miners-cash.webp?v=c28043de', alt: 'A mining rack, and in front of it miners of all kinds, large and small' },
     lines: [
       'Hammer, NerdAxe, NerdQX, Lucky Miner, Jingle Miner, Avalon Mini 3, Braiins Mini Miner, FutureBit Apollo, Whatsminer, Antminer S9 and S21: The Crew now shows them as they really look. Rented hashrate is a whole rack, in 3D.',
       'Is one of yours shown as something else? Tap it, then tap its picture, and pick the right one from the list. Every device you use shows the same.',
       'Some miners come in more than one color, like the Lucky Miner and the Avalon Nano 3S. No miner tells its color, so pick yours there, too.',
+      'Or show your own: tap the + there, and take a photo of your miner or choose one. It stays on your node, and all your devices show it.',
     ],
   },
   // 3.9.51 (LoneStrike Cash Dev 1.5.33): Gavin's "probably all of them"

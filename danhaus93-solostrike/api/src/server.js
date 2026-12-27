@@ -47,6 +47,7 @@ const weekLuck = require('./week-luck');
 const weekReport = require('./week-report');
 const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { mergeMinerModels }              = require('./miner-models');
+const { createMinerPhotos, mergeMinerPhotos, LARGEST: LARGEST_PHOTO } = require('./miner-photos');
 const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice } = require('./card-records');
 const {
   loadSnapshots,
@@ -105,6 +106,7 @@ const state = {
   privateMode: false,
   tempOverrides: {}, // v3.1.1: per-miner temp alert thresholds { name: { amber, red } }
   minerModels: {},   // 3.9.34: the model picked for a miner { name: id } (miner-models.js)
+  minerPhotos: {},   // 3.9.52: the photo its owner took of it { name: id } (miner-photos.js)
   lang: null,        // 3.9.46: the language a dashboard was set to, for what the pool writes itself (say.js)
   hashrate: { current: 0, history: [], week: [] },
   workers: {},
@@ -337,6 +339,7 @@ function cfgPublic() {
     tempLimits: cfg.tempLimits || null,
     careSettings: cleanCare(null, cfg.care),        // state.care is what is being done about a miner
     minerModels: cfg.minerModels || {},
+    minerPhotos: cfg.minerPhotos || {},
     hasAddress: !!cfg.payoutAddress,
   };
 }
@@ -783,6 +786,7 @@ const keyClaimed = () => fs.existsSync(API_KEY_CLAIM_FILE);
 // v3.9.2: the device API's own key (device-api.js), apart from the API key:
 // it opens GET /api/device and nothing else. None until made in Settings.
 const deviceKeys = createDeviceKeys(path.join(CONFIG_DIR, 'api-device-key'));
+const minerPhotos = createMinerPhotos(path.join(CONFIG_DIR, 'miner-photos'));   // 3.9.52
 const timingSafeEq = (a, b) => {
   const ba = Buffer.from(String(a || '')), bb = Buffer.from(String(b || ''));
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
@@ -860,7 +864,10 @@ app.use(helmet({
 }));
 
 app.use(cors());
-app.use(express.json({ limit: '64kb' }));
+// 3.9.52: not for a backup being loaded. This one came first and turned away every backup over 64 kB, so the larger
+// limit that route has never counted: only a new install's small backup could be loaded
+const smallJson = express.json({ limit: '64kb' });
+app.use((req, res, next) => (req.path === '/api/backup/import' ? next() : smallJson(req, res, next)));
 
 function rateLimitFactory(maxPerMin = 60) {
   const buckets = new Map();
@@ -983,6 +990,7 @@ app.get('/api/backup/export', async (req, res) => {
         config:   await readOrNull(CONFIG_FILE),
         persist:  await readOrNull(PERSIST_FILE),
         webhooks: await readOrNull(HOOKS_FILE),
+        photos:   minerPhotos.all(),        // 3.9.52: of the owner's miners
       },
       warning: 'Contains your Pulse private key. Anyone with this file can sign Pulse events as you. Store it offline.',
     };
@@ -1000,7 +1008,7 @@ app.get('/api/backup/export', async (req, res) => {
 // snapshots), so this ONE route gets its own larger parser. Without it the
 // feature would work on empty test installs and 413 for exactly the users with
 // history worth migrating.
-app.post('/api/backup/import', express.json({ limit: '8mb' }), async (req, res) => {
+app.post('/api/backup/import', express.json({ limit: '18mb' }), async (req, res) => {
   try {
     const blob = req.body;
     if (!blob || typeof blob !== 'object') return res.status(400).json({ error: 'bad-blob' });
@@ -1022,6 +1030,7 @@ app.post('/api/backup/import', express.json({ limit: '8mb' }), async (req, res) 
       if (f.config)   await writeJsonAtomic(CONFIG_FILE,  f.config);
       if (persist)    await writeJsonAtomic(PERSIST_FILE, persist);
       if (f.webhooks) await writeJsonAtomic(HOOKS_FILE,   f.webhooks);
+      if (f.photos)   { minerPhotos.keep({}); minerPhotos.load(f.photos); }      // those of this install go, as its settings do
     } catch (e) { restored = had; throw e; }
     console.log('[backup] imported (schema', blob.schema + ', from', (blob.appVersion || 'unknown') + ') — restart required');
     // Until that restart nothing is kept, a new setting neither. If nobody does it, this process ends
@@ -1364,6 +1373,7 @@ app.post('/api/config', async (req, res) => {
       cfg.minerModels = mergeMinerModels(cfg.minerModels, req.body.minerModels);
       state.minerModels = cfg.minerModels;
     }
+    if (req.body && req.body.minerPhotos) setMinerPhotos(req.body.minerPhotos);
     if (kwhPrice !== undefined) {
       if (kwhPrice === null) delete cfg.kwhPrice; else cfg.kwhPrice = kwhPrice;
       state.kwhPrice = kwhPrice;
@@ -1386,6 +1396,39 @@ app.post('/api/config', async (req, res) => {
     console.error("[api error]", req.method, req.path, e && (e.stack || e.message));
     res.status(500).json({ error: "Internal server error" });
   }
+});
+
+// 3.9.52: a photo its owner took of a miner, in the dashboard (MinerPhoto.jsx makes it small and square). The
+// picture itself is the body; ?miner= is the worker that shows it, ?cut=1 says it stands free of its background
+function setMinerPhotos(patch) {
+  cfg.minerPhotos = mergeMinerPhotos(cfg.minerPhotos, patch, minerPhotos.has);
+  state.minerPhotos = cfg.minerPhotos;
+  minerPhotos.keep(cfg.minerPhotos);
+}
+app.post('/api/miner-photos', express.raw({ type: ['image/webp', 'image/jpeg', 'image/png'], limit: LARGEST_PHOTO }), async (req, res) => {
+  try {
+    const miner = String(req.query.miner || '');
+    if (!miner) return res.status(400).json({ error: 'no-miner' });
+    const r = minerPhotos.add(req.body, req.query.cut === '1');
+    if (r.error) return res.status(r.error === 'too-many' ? 409 : 400).json(r);
+    setMinerPhotos({ [miner]: r.id });
+    if (!Object.values(cfg.minerPhotos).includes(r.id)) return res.status(409).json({ error: 'too-many' });
+    await saveConfig();
+    res.json({ ok: true, id: r.id });
+    broadcast({ type: 'CONFIG', data: cfgPrivate() });
+  } catch (e) {
+    console.error('[api error]', req.method, req.path, e && (e.stack || e.message));
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+// named after what is in it, so a browser may keep it for good
+app.get('/api/miner-photos/:id', (req, res) => {
+  const p = minerPhotos.read(req.params.id);
+  if (!p) return res.status(404).json({ error: 'not-found' });
+  res.setHeader('Content-Type', p.type);
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.end(p.buf);
 });
 
 // CSV exports
@@ -2295,6 +2338,8 @@ async function main() {
   state.tempLimits = cfg.tempLimits || null;
   state.careSettings = cleanCare(null, cfg.care);
   state.minerModels = cfg.minerModels || {};
+  state.minerPhotos = cfg.minerPhotos || {};
+  minerPhotos.keep(cfg.minerPhotos);                  // what a loaded backup or a stop halfway left over
   state.kwhPrice = cfg.kwhPrice || null;
   state.lang = langOf(cfg.lang);
   state.home = cfg.home && weekReport.zoneOf(cfg.home.zone) ? cfg.home : null;
@@ -2530,6 +2575,9 @@ async function main() {
   // Increments state.errorCount.lastHour and pushes onto recent[].
   // Does not change response shape — still returns 500 with {error: msg}.
   app.use((err, req, res, next) => {
+    // 3.9.52: a request that can't be read, or is too large, is the sender's mistake and no fault of the app's: it
+    // gets its own answer (it was a 500), and System Health doesn't count it
+    if (err && err.status >= 400 && err.status < 500 && !res.headersSent) return res.status(err.status).json({ error: err.type === 'entity.too.large' ? 'too-large' : 'bad-request' });
     try {
       state.errorCount.lastHour = (state.errorCount.lastHour || 0) + 1;
       state.errorCount.recent.unshift({

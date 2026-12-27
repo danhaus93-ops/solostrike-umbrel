@@ -166,6 +166,7 @@ async function install({ persist = null, hashrate = null, conf = null } = {}) {
     state: async () => (await fetch(base + '/api/state', { headers: { 'x-api-key': key } })).json(),
     post: async (p, body = {}) => (await fetch(base + p, { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json' },
       body: JSON.stringify(body) })).json(),
+    raw: (p, opts = {}, withKey = true) => fetch(base + p, { ...opts, headers: { ...(withKey ? { 'x-api-key': key } : {}), ...(opts.headers || {}) } }),
     async close() {
       await self.stop();
       node.close();
@@ -356,6 +357,26 @@ test('a backup brought to another install is there after the restart it asks for
   }
 });
 
+test('a backup with a long history in it, far over what any other request may carry, is loaded', async () => {
+  const now = Date.now(), { persist } = savedHistory(now), from = await install({ persist }), to = await install();
+  try {
+    await from.start();
+    const backup = await from.get('/api/backup/export');
+    backup.files.persist.statusHistories = Object.fromEntries(Array.from({ length: 400 }, (_, i) => [`${ADDR}.old${i}`, Array.from({ length: 96 }, () => 'online')]));
+    const mb = JSON.stringify(backup).length / 1e6; assert.ok(mb > 0.3 && mb < 8, mb + ' MB');
+    await to.start();
+    assert.deepEqual(await to.post('/api/backup/import', backup), { ok: true, restartRequired: true }, mb.toFixed(1) + ' MB');
+    await to.stop();
+    await to.start();
+    assert.deepEqual((await to.state()).blocks.map((x) => x.height), [HEIGHT - 50]);
+    // every other request stays small
+    assert.equal((await to.raw('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ x: 'y'.repeat(70000) }) })).status, 413);
+  } finally {
+    await from.close();
+    await to.close();
+  }
+});
+
 test('a backup nobody restarts for is loaded all the same: the API ends by itself, for Docker to start it again', async () => {
   const from = await install({ persist: savedHistory(Date.now()).persist }), to = await install();
   try {
@@ -526,4 +547,41 @@ test('the network\'s hashrate is a week\'s, as on mempool.space, with a day\'s b
     assert.deepEqual(said(st), [9e20, null, 9e20, 9e20]);
     assert.ok(Math.abs(st.odds.expectedDays / days - 1) < 1e-9);
   } finally { await box.close(); }
+});
+
+test('a photo of a miner: kept over a restart, taken along in a backup, and gone with the last miner that shows it', async () => {
+  const pic = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(90 * 1024, 7)]), other = `${ADDR}.rig2`;       // more than any other request may carry
+  const from = await install(), to = await install(), at = (box) => path.join(box.cfg, 'miner-photos'), there = (box) => (fs.existsSync(at(box)) ? fs.readdirSync(at(box)) : []);
+  const send = (box, body, type = 'image/jpeg', q = `?miner=${encodeURIComponent(RIG)}`, withKey = true) => box.raw('/api/miner-photos' + q, { method: 'POST', headers: { 'content-type': type }, body }, withKey);
+  try {
+    await from.start();
+    // refused: without the key, what is no picture, one too large, and one for no miner
+    assert.equal((await send(from, pic, 'image/jpeg', undefined, false)).status, 401);
+    assert.equal((await send(from, Buffer.from('<svg onload=alert(1)>'.padEnd(300)))).status, 400); assert.equal((await send(from, Buffer.from('{}'), 'application/json')).status, 400);
+    assert.equal((await send(from, Buffer.concat([pic, Buffer.alloc(500 * 1024)]))).status, 413); assert.equal((await send(from, pic, 'image/jpeg', '')).status, 400);
+    assert.deepEqual(there(from), []);
+    const { ok, id } = await (await send(from, pic)).json(); assert.ok(ok); assert.match(id, /^photo-[0-9a-f]{16}$/);
+    assert.deepEqual((await from.state()).minerPhotos, { [RIG]: id });
+    await from.post('/api/config', { minerPhotos: { [other]: id, [`${ADDR}.rig3`]: 'photo-0000000000000000' } });
+    await from.stop();
+    await from.start();
+    assert.deepEqual((await from.state()).minerPhotos, { [RIG]: id, [other]: id }, 'after a restart');
+    const r = await from.raw('/api/miner-photos/' + id); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.match(r.headers.get('cache-control'), /private.*immutable/); assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(pic)); assert.equal((await from.raw('/api/miner-photos/' + id, {}, false)).status, 401); assert.equal((await from.raw('/api/miner-photos/photo-0000000000000000')).status, 404);
+    // to another install, with everything else
+    const backup = await from.get('/api/backup/export'); assert.deepEqual(Object.keys(backup.files.photos), [id]);
+    await to.start();
+    await send(to, Buffer.concat([pic, Buffer.from('its own')])); assert.equal(there(to).length, 1);
+    assert.deepEqual(await to.post('/api/backup/import', backup), { ok: true, restartRequired: true });
+    await to.stop();
+    await to.start();
+    assert.deepEqual((await to.state()).minerPhotos, { [RIG]: id, [other]: id }); assert.deepEqual(there(to), [id + '.jpg']);
+    assert.ok(Buffer.from(await (await to.raw('/api/miner-photos/' + id)).arrayBuffer()).equals(pic));
+    // the last miner that shows it lets go of it
+    await to.post('/api/config', { minerPhotos: { [RIG]: null } }); assert.equal(there(to).length, 1);
+    await to.post('/api/config', { minerPhotos: { [other]: null } }); assert.deepEqual([there(to), (await to.state()).minerPhotos], [[], {}]);
+  } finally {
+    await from.close();
+    await to.close();
+  }
 });

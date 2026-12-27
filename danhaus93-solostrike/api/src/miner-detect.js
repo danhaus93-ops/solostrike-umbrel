@@ -22,7 +22,7 @@ const WORKERNAME_PATTERNS = [
   { match: /\.(?:hammer[\s_.-]*)?bc[\s_.-]*08\b/i,            type: 'Hammer BC08',          icon: '◈',  vendor: 'Hammer' },      // 3.9.52
   { match: /\.(?:hammer[\s_.-]*)?bc[\s_.-]*04\b/i,            type: 'Hammer BC04',          icon: '◈',  vendor: 'Hammer' },
   { match: /\.hammer[\s_.-]*thor|\.thor[\s_.-]*(?:x1|p2)\b/i, type: 'Hammer Thor',          icon: '◈',  vendor: 'Hammer' },
-  { match: /\.hammer|\.bc[\s_.-]*01\b/i,                     type: 'Hammer BC01',          icon: '◈',  vendor: 'Hammer' },
+  { match: /\.(?:hammer[\s_.-]*)?bc[\s_.-]*01\b|\.hammer[\s_.-]*miner/i, type: 'Hammer BC01',          icon: '◈',  vendor: 'Hammer' },
   { match: /\.lucky[\s_.-]*miner|\.lv0[678]\b/i,             type: 'Lucky Miner',          icon: '◈',  vendor: 'Lucky Miner' },
   { match: /\.jingle/i,                                       type: 'Jingle Miner',      icon: '◈',  vendor: 'Jingle Miner' },
   { match: /\.nerd[\s_.-]*oct|\.octaxe/i,                    type: 'NerdOctaxe',           icon: '◈',  vendor: 'Shufps' },
@@ -135,6 +135,14 @@ function detectFromAsicModel(asicModel, asicCount, deviceHint, boardVersion) {
   return { type: null, icon: null, vendor: null };
 }
 
+// 3.9.52: boards with a Bitaxe's chip, or with four or eight of them. By the chip alone each is taken for a
+// Bitaxe or a NerdQAxe++; what its software, its hostname or its worker's name calls it is closer, as long as
+// it doesn't say its model itself (live.modelGuessed, miner-poller.js)
+const KIN = new Set(['Hammer BC01', 'Hammer BC04', 'Hammer BC08', 'Hammer Thor', 'Lucky Miner', 'Jingle Miner', 'NerdAxe', 'NerdQX', 'NerdOctaxe']);
+function kinOf(workername, userAgent, hostname) {
+  return [detectFromUserAgent(userAgent), detectFromUserAgent(hostname), detectFromWorkername(workername)].find((d) => KIN.has(d.type)) || null;
+}
+
 // Best-effort detection combining user-agent (preferred) and workername fallback.
 // Returns { type, icon, vendor, source } — `source` tells you which method won.
 function detectMinerBest(workername, userAgent, asicModel, asicCount, deviceHint, boardVersion) {
@@ -183,6 +191,7 @@ module.exports = {
   detectFromWorkername,
   detectFromUserAgent,
   detectFromAsicModel,
+  kinOf,
   boardModelString,       // boardVersion → friendly model (shared with miner-poller)
   workerHealth,
 };

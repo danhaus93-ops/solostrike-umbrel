@@ -4,7 +4,7 @@
 // yet exists.
 
 const { getAlignmentForWorker, getLiveForWorker } = require('./miner-poller');
-const { detectFromAsicModel } = require('./miner-detect');
+const { detectFromAsicModel, kinOf } = require('./miner-detect');
 const { withZmqStatus } = require('./zmq-status');
 const { oddsFor, steadyHashrate } = require('./odds');
 
@@ -13,6 +13,8 @@ const { oddsFor, steadyHashrate } = require('./odds');
 // authoritative and overrides any earlier workername/UA guess.
 function applyAsicModelUpgrade(w, live) {
   if (!live || !live.asicModel) return w;
+  const kin = live.modelGuessed ? kinOf(w.name, w.userAgent, live.advanced && live.advanced.hostname) : null;
+  if (kin) return { ...w, minerType: kin.type, minerIcon: kin.icon || w.minerIcon, minerVendor: kin.vendor, live: { ...live, model: kin.type } };
   // The chip upgrade is authoritative, but a 2× BM1370 GekkoAxe is electrically a
   // NerdQaxe++ — so fold every gekko signal (friendly model label, the already-
   // detected type, the worker name, the UA) into the hint. Without this, a worker
@@ -255,6 +257,7 @@ function transformState(state, opts) {
     trophies:             state.trophies || null,    // 3.9.51: the milestones reached (trophies.js)
     weekLuck:             state.weekLuck || null,    // 3.9.51: this pool's luck of the week (week-luck.js)
     minerModels:          state.minerModels || {},   // 3.9.34: the model picked for a miner
+    minerPhotos:          state.minerPhotos || {},   // 3.9.52: the photo its owner took of it
     lang:                 state.lang || null,        // 3.9.46: what the pool itself writes in; null = never told
     currencies:           state.currencies || [],    // 3.9.47: the ones it reads a price in (prices.js)
     home:                 state.home || null,        // 3.9.51: { zone, currency }, for the weekly report; null = never told
@@ -356,4 +359,4 @@ function transformState(state, opts) {
   };
 }
 
-module.exports = { transformState, computeBlockReward };
+module.exports = { transformState, computeBlockReward, applyAsicModelUpgrade };

@@ -155,7 +155,18 @@ export function setMinerModels(map) {
 // its pictures on screen change at once
 const pictures = new Set();
 export const onMinerPick = (fn) => { pictures.add(fn); return () => pictures.delete(fn); };
-export function setMinerModel(name, id) { picked = { ...picked }; if (id) picked[name] = id; else delete picked[name]; pictures.forEach((fn) => fn()); }
+export const tellPictures = () => pictures.forEach((fn) => fn());
+export function setMinerModel(name, id) { picked = { ...picked }; if (id) picked[name] = id; else delete picked[name]; tellPictures(); }
+// 3.9.52: and its owner's own photo of it, { worker name: id }, the same way. It is the picture only: what the miner
+// is called stays. miner-photos.js has the photos themselves
+let photos = {}, toldPhotos = '{}';
+export function setMinerPhotos(map) {
+  const now = JSON.stringify(map && typeof map === 'object' ? map : {});
+  if (now !== toldPhotos) { toldPhotos = now; photos = JSON.parse(now); }
+}
+export function setMinerPhoto(name, id) { photos = { ...photos }; if (id) photos[name] = id; else delete photos[name]; tellPictures(); }
+export const minerPhoto = (w) => (w && w.name && Object.prototype.hasOwnProperty.call(photos, w.name) && photos[w.name]) || null;
+export const photosInUse = () => [...new Set(Object.values(photos))];
 export const pickedModel = (w) => (w && w.name && Object.prototype.hasOwnProperty.call(picked, w.name) && BY_ID[picked[w.name]]) || null;
 
 // what the app makes of a miner by itself

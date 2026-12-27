@@ -52,7 +52,7 @@ import Amount from './components/Amount.jsx';
 import ThemeCoin from './components/ThemeCoin.jsx';
 import { COINS } from './themeCoins.js';
 import MinerPicker, { MinerPictureButton } from './components/MinerPicker.jsx';
-import { pickedModel, setMinerModels, minerKind } from './miner-catalog.js';
+import { pickedModel, setMinerModels, setMinerPhotos, minerKind } from './miner-catalog.js';
 import { yearReviewShows } from './year-review.js';
 import NewsPopup from './components/NewsPopup.jsx';
 import { newsFor, firstVisit, readSeen, markSeen } from './news.js';
@@ -16421,6 +16421,7 @@ export default function App() {
   TEMP_OVERRIDES = poolState?.tempOverrides || TEMP_OVERRIDES; // v3.1.1 per-miner thresholds sync
   if (poolState?._loaded) syncTempThresholds(poolState.tempLimits);
   if (poolState?.minerModels) setMinerModels(poolState.minerModels);   // 3.9.34: the miners picked by hand
+  if (poolState?.minerPhotos) setMinerPhotos(poolState.minerPhotos);   // 3.9.52: and its owner's photos of them
   const refreshConfig = () => { fetch('/api/state').then(r=>r.json()).catch(()=>{}); };
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(null);   // 3.9.30: the tab Settings opens at, or its first
