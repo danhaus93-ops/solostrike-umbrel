@@ -7,7 +7,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { figure } from './looks/figure.js';
 import { fmtDiff, fmtFiat, fmtHr, fmtNum, ltr, priceIn } from './cards/num.js';
-import { smallPct } from './cards/stats.js';
+import { smallPct, usualHr } from './cards/stats.js';
 import { useBox, useTick } from './cards/kit.jsx';
 import MinerArt from './MinerArt.jsx';
 import ThemeCoin from './ThemeCoin.jsx';
@@ -20,11 +20,14 @@ import { fmtLuck, poolName, race } from '../race.js';
 import { shelf } from '../trophies.js';
 import { COINS } from '../themeCoins.js';
 import { APP_NAME, COIN, IS_CASH, TICKER } from '../coin.js';
-import { clockTime, when } from '../words.js';
+import { clockTime, fullDate, when } from '../words.js';
 import { fmtAgoShort } from '../utils.js';
 import { dayLine, isNight, lastBlock, linePath, loadWall, newerPage, saveWall, scenes, step, strikeAt } from '../wall.js';
 import { calm } from './steam/calm.js';
 import { drawnOnce } from '../wall-map.js';
+import { crowds } from '../pool-places.js';
+import { heat } from '../heat.js';
+import { OffWord } from './MinerCare.jsx';
 import '../styles/wall.css';
 import useEscape from '../hooks/useEscape.js';
 
@@ -41,7 +44,7 @@ function Big({ n, unit }) {
 }
 
 function Power({ s, best, on, all, since, tt }) {
-  const hr = (s.hashrate && s.hashrate.current) || 0, f = figure(hr), now = useTick(60000), v = useMemo(() => dayLine(s.hashrate && s.hashrate.history, 144, now), [now, s.hashrate && s.hashrate.history && s.hashrate.history.length]), d = linePath(v, 1000, 200);
+  const hr = (s.hashrate && s.hashrate.current) || 0, f = figure(hr), now = useTick(60000), v = useMemo(() => dayLine(s.hashrate && s.hashrate.history, 144, now, usualHr(s.hashrate && s.hashrate.week)), [now, s.hashrate && s.hashrate.history && s.hashrate.history.length]), d = linePath(v, 1000, 200);
   return (<>
     {v.length > 0 && <svg className="wl-line" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id="wlg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--amber)" stopOpacity=".42"/><stop offset="1" stopColor="var(--amber)" stopOpacity="0"/></linearGradient></defs>
@@ -64,27 +67,30 @@ function Strike({ best, need, by, nameOf, coin, tt }) {
     <div className="wl-ends"><span>{tt('first share')}</span>{best < need && <b>{tt('{n}× to go').replace('{n}×', ltr(`${far >= 10 ? fmtNum(far) : far.toFixed(1)}×`))}</b>}<span>{tt('one block')}, {ltr(fmtDiff(need))}</span></div>
   </>);
 }
-function Crew({ list, page, nameOf, tempFor, tt }) {
+function Crew({ list, page, care, nameOf, tempFor, tt }) {
   const part = list.slice(page * PER, (page + 1) * PER);
   return (<>
     <h2>{tt('The Crew')}{list.length > PER && <small>{page + 1} / {Math.min(3, Math.ceil(list.length / PER))}</small>}</h2>
     <div className={`wl-crew n${part.length}`}>
-      {part.map((w) => { const off = w.status === 'offline', t = w.live && Number(w.live.tempC), hot = t > 0 && t >= tempFor(w.name).red; return (
+      {part.map((w) => { const off = w.status === 'offline', t = w.live && Number(w.live.tempC); return (
         <div key={w.name} className={off ? 'off' : ''} data-wall-miner={nameOf(w.name)}>
           <span className="art"><MinerArt w={w} size={200}/></span>
-          <b>{off ? tt('offline') : fmtHr(w.hashrate)}</b>
-          <small className="wl-cut">{nameOf(w.name)}{t > 0 && !off && <> · <u className={hot ? 'hot' : ''}>{Math.round(t)}°</u></>}</small>
+          {off ? <FitLine as="b" least={0.5} beside={((care && care.doing && care.doing[w.name]) || {}).phase}><OffWord care={care} name={w.name} tt={tt}/></FitLine> : <b>{fmtHr(w.hashrate)}</b>}
+          <small className="wl-cut">{nameOf(w.name)}{t > 0 && !off && <> · <u style={{ color: heat(t, tempFor(w.name)) }}>{Math.round(t)}°</u></>}</small>
         </div>
       ); })}
     </div>
   </>);
 }
 function Pulse({ ns, R, loadMap, tt }) {
-  const peers = ns.peers.filter((p) => p && !p.filtered), box = useRef(null), [map, set] = useState(null), lead = R.list[0], total = peers.reduce((n, p) => n + (p.hashrate || 0), 0);
+  const peers = ns.peers.filter((p) => p && !p.filtered), [box, W] = useBox(), [map, set] = useState(null), lead = R.list[0], total = peers.reduce((n, p) => n + (p.hashrate || 0), 0);
   useEffect(() => { let on = true; drawnOnce(loadMap).then((url) => { if (on) set(url); }); return () => { on = false; }; }, []);
-  const at = (p) => ({ left: `${((p.loc[1] + 180) / 360) * 100}%`, top: `${((84 - p.loc[0]) / 144) * 100}%` });
+  // every pool's light (3.9.54), smaller when there are many. They used to be those of the pools that tell their place
+  const px = W > 0 ? Math.max(4, Math.max(8, W * 0.0192) * Math.min(1, Math.sqrt(18 / Math.max(1, peers.length)))) : 0, who = peers.map((p) => `${p.pubkey}:${p.loc || ''}`).join();
+  // and those that would lie on one another are one, with their number
+  const all = useMemo(() => (px ? crowds(peers, { size: peers.length > 24 ? 0.03 : (px * 1.2) / W, flat: 2.5, top: 84, bottom: -60 }) : []), [who, px]);
   return (<>
-    <div className="wl-map" ref={box}>{map && <img src={map} alt="" draggable={false}/>}{peers.filter((p) => Array.isArray(p.loc) && p.loc.length === 2).map((p, i) => <u key={p.pubkey} className={p.isOwn ? 'me' : ''} style={{ ...at(p), animationDelay: `${(i * 0.37) % 3}s` }}/>)}</div>
+    <div className="wl-map" ref={box} data-wall-pools={all.reduce((n, p) => n + p.n, 0)}>{map && <img src={map} alt="" draggable={false}/>}{all.map((p, i) => <React.Fragment key={p.key}><u className={p.own ? 'me' : p.told ? '' : 'some'} data-n={p.n > 1 ? p.n : undefined} style={{ left: `${(p.x * 100).toFixed(2)}%`, top: `${(p.y * 100).toFixed(2)}%`, '--px': `${(px * (p.n > 1 ? 1.22 : 1)).toFixed(1)}px`, animationDelay: `${(i * 0.37) % 3}s` }}/>{p.n > 1 && <s dir="ltr" data-side={p.side} className={p.own ? 'me' : ''} style={{ left: `${(p.x * 100).toFixed(2)}%`, top: `${(p.y * 100).toFixed(2)}%`, '--px': `${px.toFixed(1)}px` }}>×{p.n}</s>}</React.Fragment>)}</div>
     <h2>Pulse</h2>
     <Facts items={[[fmtNum(peers.length), tt('pools')], [fmtHr(total), tt('together')], lead && [lead.own ? tt('YOU') : lead.name, tt('luckiest this week')]]}/>
   </>);
@@ -191,7 +197,7 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
   const newest = (s.netBlocks || [])[0], since = newest ? fmtAgoShort(newest.ts || newest.timestamp * 1000) : null, online = crew.filter((w) => w.status !== 'offline').length;
   const body = !cur ? null : cur.id === 'power' ? <Power s={s} best={best} on={online} all={crew.length} since={since} tt={tt}/>
     : cur.id === 'strike' ? <Strike best={best} need={need} by={s.bestshareBy} nameOf={nameOf} coin={(COINS[COIN][ownTheme] || COINS[COIN][IS_CASH ? 'cash' : 'classic'])[1]} tt={tt}/>
-      : cur.id === 'crew' ? <Crew list={crew} page={cur.page} nameOf={nameOf} tempFor={tempFor} tt={tt}/>
+      : cur.id === 'crew' ? <Crew list={crew} page={cur.page} care={s.care} nameOf={nameOf} tempFor={tempFor} tt={tt}/>
         : cur.id === 'pulse' ? <Pulse ns={s.networkStats} R={R} loadMap={loadMap} tt={tt}/>
           : cur.id === 'race' ? <Race R={R} tt={tt}/>
             : cur.id === 'trophies' ? <Trophies state={s.trophies} tt={tt}/>
@@ -199,12 +205,12 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
                 : cur.id === 'rental' ? <Rental>{rentalCard}</Rental>
                   : <Found block={block} tt={tt}/>;
   // moved a little with every picture, so that nothing burns into the screen
-  const clock = clockTime(new Date(now)), drift = `translate(${(turned.current * 7) % 11 - 5}px, ${(turned.current * 5) % 9 - 4}px)`;
+  const today = new Date(now), clock = clockTime(today), day = [fullDate(today), fullDate(today, true)], drift = `translate(${(turned.current * 7) % 11 - 5}px, ${(turned.current * 5) % 9 - 4}px)`;
   return (
     <div ref={root} className={`wall${night ? ' night' : ''}${bar ? ' bar' : ''}${decor ? ' decor' : ''}`} data-wall={cur ? cur.id : ''} tabIndex={-1} onClick={tap}>
       <video ref={awake} className="wl-awake" src="/wall/awake.mp4?v=b0b77607" playsInline preload="auto" aria-hidden="true" onTimeUpdate={wind} onEnded={wind}/>
       <div className="wl-in" style={{ transform: drift }}>
-        {cur && cur.id !== 'block' && <div className={`wl-top${lost ? ' lost' : ''}`}><span><img src="/icon-192.png?v=2" alt=""/><Name lang="en" beside={`${clock}${lost}`}>{APP_NAME}</Name></span>{lost && <Name as="em" beside={clock} data-wall-lost="">{tt('RECONNECTING')}</Name>}<time>{clock}</time></div>}
+        {cur && cur.id !== 'block' && <div className={`wl-top${lost ? ' lost' : ''}`}><span><img src="/icon-192.png?v=2" alt=""/><Name lang="en" beside={`${clock}${day[1]}${lost}`}>{APP_NAME}</Name></span>{lost && <Name as="em" beside={`${clock}${day[1]}`} data-wall-lost="">{tt('RECONNECTING')}</Name>}<div className="wl-when"><small className="long">{day[0]}</small><small className="short">{day[1]}</small><time>{clock}</time></div></div>}
         <main key={cur ? cur.key : ''} className={`wl-scene ${cur ? cur.id : ''}`}>{body}</main>
         <div className="wl-dots" aria-hidden="true">{list.map((x) => <i key={x.key} className={cur && x.key === cur.key ? 'on' : ''}/>)}</div>
       </div>

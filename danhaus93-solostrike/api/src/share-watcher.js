@@ -33,10 +33,12 @@
 const fs = require('fs');
 const path = require('path');
 const { getMetaForWorker, upsertMetaForWorker } = require('./ua-tailer');
+const { isCash } = require('./coin');
 
 const STALE_RE = /stale|invalid.?jobid|old.?job|expired/i;
 const POLL_MS = 2000;
 const PERSIST_MS = 60000;
+const QUICK_MS = 500;                 // 3.9.54: the files that are being written to now: a share's beat waits for it (share-beat.js)
 const RESCAN_DIRS_EVERY_MS = 15000;   // re-walk tree every 15s for new block-height dirs
 
 // v1.11.x MEMORY LEAK FIX:
@@ -83,6 +85,12 @@ const COUNTER_PRUNE_INTERVAL_MS = 60 * 60 * 1000;    // hourly
 // steps. Inside the folders we keep, files are filtered by age as before.
 const BLOCK_DIR_RE = /^[0-9a-f]{8}$/i;
 const MAX_OLD_DIRS = 3;
+// when a share landed, as the pool wrote it down; never after now
+function landedAt(obj) {
+  const [sec, nsec] = String((obj && obj.createdate) || '').split(',').map(Number), now = Date.now();
+  return sec > 1e9 ? Math.min(now, Math.round(sec * 1000 + (nsec > 0 ? nsec / 1e6 : 0))) : now;
+}
+
 function findRecentSharelogs(root, now = Date.now()) {
   const out = [];
   const ageCutoff = now - MAX_FILE_AGE_MS;
@@ -149,7 +157,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
   // sync drift — implied-hashrate math would be wildly wrong because
   // it'd divide lifetime shares by a fresh session window. The guard
   // below detects this and resets counters to bring back into sync.
-  let persistedTimestampValid = false;
+  let persistedTimestampValid = false, startOver = false;
   try {
     const persistPath = path.join(process.env.CONFIG_DIR || '/app/config', 'persist.json');
     if (fs.existsSync(persistPath)) {
@@ -180,6 +188,17 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
             delete state.shareCounters[name];
             pruned++;
           }
+        }
+        // 3.9.54, LoneStrike Cash: an SV2 miner's counts were the engine's own
+        // until then, without the work they stand for. They count from here on
+        // (cash/engine-bridge.js), and the pool's with them if it has no others.
+        if (isCash) {
+          const all = Object.values(state.shareCounters), old = all.filter((c) => c && c.protocol === 'sv2' && !c.eng);
+          for (const c of old) {
+            c.eng = { a: c.accepted || 0, r: c.rejected || 0, why: c.rejectReasons || {} };
+            c.accepted = 0; c.rejected = 0; c.sdiffSum = 0; c.rejectReasons = {};
+          }
+          startOver = old.length > 0 && !all.some((c) => c && (c.accepted || c.rejected || c.stale));
         }
         let poolAccepted = 0;
         let poolRejected = 0;
@@ -231,7 +250,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
         console.log(`[share-watcher] Restored sharelog cursors for ${after} files (purged ${purged} stale of ${before} total)`);
       }
       if (typeof p.shareStatsStartedAt === 'number' && p.shareStatsStartedAt > 0) {
-        state.shareStatsStartedAt = p.shareStatsStartedAt;
+        state.shareStatsStartedAt = startOver ? Date.now() : p.shareStatsStartedAt;
         persistedTimestampValid = true;
       }
     }
@@ -360,7 +379,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
       if (sd > (c.bestSinceReset || 0)) c.bestSinceReset = sd;
       // v3.7.0 Best Diff leaderboard: feed the pool-wide tracker (keeps the
       // all-time best WITH a timestamp; counters have only the value).
-      try { const t = require('./best-diff').getBestDiffTracker({ state }); if (t) t.record(sd); } catch (_) {}
+      try { const t = require('./best-diff').getBestDiffTracker({ state }); if (t) t.record(sd, 0, name); } catch (_) {}
       // v1.8.3-rev24: sum TARGET difficulties (obj.diff), not achieved sdiff.
       // sdiff includes a luck factor (sdiff >= diff for accepted shares;
       // lucky shares can have sdiff orders of magnitude higher than diff).
@@ -370,6 +389,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
       // names retain "Sdiff" for backwards compat with persist files but
       // now sum target diffs. bestSdiff (the display metric) still uses
       // sdiff — that one really is "best lucky share".
+      c.lastOkAt = Math.max(c.lastOkAt || 0, landedAt(obj));      // 3.9.54: "Last share" (status-poller.js)
       c.sdiffSum = (c.sdiffSum || 0) + td;
       if (td > 0) c.lastDiff = td;
       state.shares.acceptedSdiffSum = (state.shares.acceptedSdiffSum || 0) + td;
@@ -414,6 +434,14 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
       cachedFileList = walkSharelogFiles(logDir);
       lastDirScanAt = now;
     }
+    // 3.9.54: the folder of the block that is being worked on, at every look. The pool begins a new file about every
+    // half a minute and a new folder with every block: up to fifteen seconds passed before a share in one was seen,
+    // and "Last share", the counts and the sound of a share waited for it
+    const tip = Number(state.network && state.network.height) || 0;
+    if (tip > 0 && cachedFileList.length) for (const h of [tip, tip + 1]) {
+      const dir = path.join(logDir, h.toString(16).padStart(8, '0'));
+      try { for (const n of fs.readdirSync(dir)) { const f = path.join(dir, n); if (n.endsWith('.sharelog') && !tracked.has(f) && !cachedFileList.includes(f)) cachedFileList.push(f); } } catch { /* none yet */ }
+    }
     const files = cachedFileList;
     if (!files.length) return;
 
@@ -440,17 +468,36 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
     }
   }
 
+  // 3.9.54: the three newest files of the block that is being worked on, twice a second
+  function quickLook() {
+    const tip = Number(state.network && state.network.height) || 0;
+    if (!(tip > 0) || !cachedFileList.length) return;
+    for (const h of [tip, tip + 1]) {
+      const dir = path.join(logDir, h.toString(16).padStart(8, '0'));
+      let names; try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.sharelog')).sort().slice(-3); } catch { continue; }      // no such folder yet
+      for (const n of names) {
+        const f = path.join(dir, n);
+        if (!tracked.has(f)) { const at = state.sharelogCursors[f]; tracked.set(f, typeof at === 'number' ? at : 0); if (!cachedFileList.includes(f)) cachedFileList.push(f); }
+        tickFile(f);
+      }
+    }
+  }
+
+  const reading = new Set();      // a file that is still being read isn't read again: its shares would count twice
   function tickFile(filepath) {
+    if (reading.has(filepath)) return;
+    reading.add(filepath);
+    const done = () => reading.delete(filepath);
     fs.stat(filepath, (err, stats) => {
-      if (err) { tracked.delete(filepath); delete state.sharelogCursors[filepath]; return; }
+      if (err) { tracked.delete(filepath); delete state.sharelogCursors[filepath]; return done(); }
       const lastSize = tracked.get(filepath) || 0;
       if (stats.size < lastSize) {
         // File was truncated/rotated in place — reset cursor
         tracked.set(filepath, 0);
         state.sharelogCursors[filepath] = 0;
-        return;
+        return done();
       }
-      if (stats.size <= lastSize) return;
+      if (stats.size <= lastSize) return done();
       const stream = fs.createReadStream(filepath, {
         start: lastSize, end: stats.size, encoding: 'utf8',
       });
@@ -460,8 +507,9 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
         processChunk(buf);
         tracked.set(filepath, stats.size);
         state.sharelogCursors[filepath] = stats.size;
+        done();
       });
-      stream.on('error', () => {});
+      stream.on('error', done);
     });
   }
 
@@ -488,6 +536,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
   }
 
   setInterval(tick, POLL_MS);
+  setInterval(quickLook, QUICK_MS);
 
   // v1.11.x MEMORY LEAK FIX: hourly prune of stale shareCounters.
   // Companion to the on-load prune in restorePersistedState — handles long-
@@ -537,4 +586,4 @@ function findShareByDiff(diff, { maxAgeMs = 15 * 60 * 1000, now = Date.now() } =
   return null;
 }
 
-module.exports = { startShareWatcher, findRecentSharelogs, noteBlockShare, findShareByDiff };
+module.exports = { startShareWatcher, findRecentSharelogs, noteBlockShare, findShareByDiff, landedAt };

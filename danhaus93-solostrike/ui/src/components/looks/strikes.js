@@ -9,8 +9,8 @@
 //   Jade Temple   a storm over the temple; carved seals light up, and the door between them
 //   Steampunk     a town of gaslight and iron with a clock tower, whose hands race when it is struck
 //
-// How often it strikes goes by the pool's hashrate, as it did before: about once a second with a
-// few miners, three times with a rack of them. One in twenty is a golden one.
+// 3.9.54: it strikes when a share lands, at that moment and only then (share-beat.js); one that is good enough is a
+// golden one. (Until then it went by the hashrate: about once a second with a few miners, one in twenty golden.)
 //
 // A block of your own (3.9.41, found()): one great golden bolt into what stands in the middle, and
 // from there the light runs outward until everything there is lit. It stays so for as long as the
@@ -187,7 +187,7 @@ const LOOKS = { 'cash-note': note, 'cash-vault': vault, 'cash-roll': roll, 'cash
 const themeId = () => (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme')) || '';
 export const ownStrikes = () => !!LOOKS[themeId()];
 export function createStrikes(id = themeId()) {
-  const L = LOOKS[id]; if (!L) return null; let g = null, had = -1, t = 0, next = 0.25, count = 0, chips = [], since = null, great = false; const bolts = [], hits = new Map(), chance = rng((Date.now() % 9973) + 1);
+  const L = LOOKS[id]; if (!L) return null; let g = null, had = -1, t = 0, count = 0, chips = [], since = null, great = false; const bolts = [], hits = new Map(), chance = rng((Date.now() % 9973) + 1);
   const pics = () => { let n = 0; const all = {}; for (const [k, f] of Object.entries(L.files)) { all[k] = pic(f); if (all[k]) n++; } return [all, n]; };
   if (L.font && typeof document !== 'undefined' && document.fonts) document.fonts.load(L.font).then(() => { g = null; }).catch(() => {});
   // where everything stands, and the parts that never move in one picture; again for another size, and while its paintings come in
@@ -197,13 +197,14 @@ export function createStrikes(id = themeId()) {
   }
   // found a block: how long ago the light reached this one, or -1
   const litFor = (T) => { if (since === null) return -1; const H = g.targets[L.heart(g)], far = T === H ? 0.05 : 0.30 + (1.1 * Math.abs(T.x - H.x)) / g.W; const ago = t - since - far; return ago < 0 ? -1 : ago; };
-  function fire(i, big, at = t, one = false) {
+  function fire(i, big, at = t, one = false, f = 0) {
     const T = g.targets[i], seed = ++count * 7 + 3, r = rng(seed), arms = one && T.y < g.H * 0.25 ? [-1, 1].map((d) => ({ x: clamp(T.x + d * Math.min(g.W * 0.40, 300), 12, g.W - 12), y: g.H * 0.03 })) : [L.from(T, r, g)];
-    for (const [k, a] of arms.entries()) bolts.push({ i, a, b: { x: T.x, y: T.y }, t0: at, lasts: (one ? 1.1 : big ? 0.50 : 0.30) + (L.longer || 0), big, great: one, seed: seed + k * 97 }); hits.set(i, { t0: at + 0.05, big, seed, power: one ? 3 : 1 });
-    for (let k = 0, n = (L.chips + (big ? L.more || L.chips : 0)) * (one ? 2 : 1); k < n; k++) { const a = -Math.PI / 2 + (r() - 0.5) * 2.3, v = 45 + 85 * r(), m = 3 + Math.floor(r() * 3), q = 1.5 + 2.1 * r(); chips.push({ x: T.x, y: T.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t0: at + 0.05, life: 0.55 + 0.45 * r(), rot: r() * TAU, spin: (r() - 0.5) * 12, shade: r(), v: Array.from({ length: m }, (_, j) => [Math.cos((j / m) * TAU + r()) * q, Math.sin((j / m) * TAU + r()) * q]) }); }
+    for (const [k, a] of arms.entries()) bolts.push({ i, a, b: { x: T.x, y: T.y }, t0: at, lasts: (one ? 1.1 : big ? 0.50 : 0.32 + 0.22 * f) + (L.longer || 0), big, great: one, seed: seed + k * 97 }); hits.set(i, { t0: at + 0.05, big, seed, power: one ? 3 : 1 + f });
+    for (let k = 0, n = Math.round((L.chips + (big ? L.more || L.chips : 0)) * (one ? 2 : 1 + 0.9 * f)); k < n; k++) { const a = -Math.PI / 2 + (r() - 0.5) * 2.3, v = 45 + 85 * r(), m = 3 + Math.floor(r() * 3), q = 1.5 + 2.1 * r(); chips.push({ x: T.x, y: T.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t0: at + 0.05, life: 0.55 + 0.45 * r(), rot: r() * TAU, spin: (r() - 0.5) * 12, shade: r(), v: Array.from({ length: m }, (_, j) => [Math.cos((j / m) * TAU + r()) * q, Math.sin((j / m) * TAU + r()) * q]) }); }
   }
   const stay = L.lasts || LASTS, again = L.again || LASTS * 0.8;
-  function choose() { const free = g.targets.map((_, i) => i).filter((i) => !hits.has(i) || t - hits.get(i).t0 > again); return free.length ? free[Math.floor(chance() * free.length)] : -1; }
+  // one that wasn't struck just now; if they all were, the one that has waited longest: no share goes without
+  function choose() { const all = g.targets.map((_, i) => i), free = all.filter((i) => !hits.has(i) || t - hits.get(i).t0 > again); return free.length ? free[Math.floor(chance() * free.length)] : all.reduce((a, b) => (hits.get(b).t0 < hits.get(a).t0 ? b : a)); }
   function draw(c, live) {
     c.drawImage(g.base, 0, 0, g.W, g.H); if (L.over) L.over(c, g, t, live);
     // what stands there; what was struck last lies over the rest
@@ -213,11 +214,11 @@ export function createStrikes(id = themeId()) {
     for (const p of chips) { const a = t - p.t0, q = a / p.life; if (q <= 0 || q >= 1) continue; c.save(); c.globalAlpha = Math.min(1, (1 - q) * 2.2); c.translate(p.x + p.vx * a, p.y + p.vy * a + 150 * a * a); p.turn = p.rot + p.spin * a; c.rotate(p.turn); L.chip(c, p); c.restore(); }
   }
   return {
-    // one frame, dt seconds on, with the pool at ths terahash
-    step(c, W, H, D, dt, ths) {
-      lay(W, H, D); t += Math.max(0, dt); if (great) { great = false; since = t; fire(L.heart(g), true, t, true); next = Math.max(next, t + 0.9); } const rate = 0.95 + 2.1 * (1 - Math.exp(-Math.max(0, ths || 0) / 110));
-      while (t >= next) { const big = chance() < (since === null ? 0.05 + (ths >= 30 ? 0.015 : 0) : 0.22), i = big && L.prize ? L.heart(g) : choose(); if (i >= 0) fire(i, big); next = t + clamp(-Math.log(1 - chance()) / rate, 0.16, 2.6); }
-      while (bolts.length && t - bolts[0].t0 > 1) bolts.shift(); chips = chips.filter((p) => t - p.t0 < p.life); draw(c, true);
+    // one frame, dt seconds on. shares: those that land now, each with its strength f. → where each struck
+    step(c, W, H, D, dt, shares = []) {
+      lay(W, H, D); t += Math.max(0, dt); if (great) { great = false; since = t; fire(L.heart(g), true, t, true); }
+      const at = shares.map(({ f = 0, gold = false }) => { const i = gold && L.prize ? L.heart(g) : choose(); fire(i, gold || (since !== null && f > 0.2), t, false, f); return { x: g.targets[i].x, y: g.targets[i].y }; });
+      while (bolts.length && t - bolts[0].t0 > 1) bolts.shift(); chips = chips.filter((p) => t - p.t0 < p.life); draw(c, true); return at;
     },
     // Performance Mode's one picture: three strikes, one of them golden, just as they land; in a city, with their lights on already
     pose(c, W, H, D) { lay(W, H, D); t = 100; if (since !== null || great) { since = 0; great = false; } bolts.length = 0; chips = []; hits.clear(); count = 0; const n = g.targets.length, mid = Math.floor(n / 2); for (const [i, big, ago] of L.prize ? [[n - 1, true, 0.12], [0, false, 0.16], [mid, false, 0.14], [Math.max(1, mid - 3), false, 0.5]] : [[0, false, 0.16], [mid, true, 0.12], [n - 1, false, 0.14], [Math.max(1, mid - 3), false, 0.5]]) if (i < n) fire(i, big, t - ago); if (L.lit) for (const h of hits.values()) h.t0 = t - 0.8; draw(c, false); },

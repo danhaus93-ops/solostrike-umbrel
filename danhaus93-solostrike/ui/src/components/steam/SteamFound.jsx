@@ -19,7 +19,7 @@ const VENTS = [[190, 772, .5, -1], [560, 580, .5, -1], [150, 965, .7, -1], [640,
 const SPARKS = [[186, 905], [604, 880]];
 
 // the title over it: 11 letters fill the width at `vw`; a longer one, in another language, gets smaller letters
-export const headSize = (text, vw) => `min(${(vw * Math.min(1, 11 / Math.max(1, [...String(text)].length))).toFixed(2)}vw, 64px)`;
+export const headSize = (text, vw) => `min(${(vw * Math.min(1, 11 / Math.max(1, [...String(text)].length))).toFixed(2)}vw, 64px, 13vh)`;      // vh: a phone on its side, where it stood over the coin
 
 export default function SteamFound({ cash = false, cy = .42 }) {
   const ref = useRef(null);

@@ -26,7 +26,8 @@ function face(x, j, P) {
 const chipAt = (x, im, px, py, d, turn, flat = 0.42, alpha = 1) => { if (!im) return; x.save(); x.globalAlpha *= alpha; x.translate(px, py); x.fillStyle = 'rgba(0,0,0,.42)'; x.beginPath(); x.ellipse(d * 0.05, d * 0.10, d * 0.52, d * 0.52 * flat, 0, 0, 7); x.fill(); x.fillStyle = '#083523'; x.beginPath(); x.ellipse(0, d * 0.055, d * 0.5, d * 0.5 * flat, 0, 0, 7); x.fill(); x.scale(1, flat); x.rotate(turn); x.drawImage(im, -d / 2, -d / 2, d, d); x.restore(); };
 
 const flush = {
-  size: [336, 292], turn: 0.62, from: [0, 60],
+  size: [336, 292], turn: 0.62, from: [0, 60], lands: () => 0.55, spot: (r) => [POT[0] - 104 + ((r.seed * 37) % 26), POT[1] + 6 - ((r.seed * 19) % 22)],      // on the cloth, beside the chips it falls on
+ 
   words: { font: FACE, under: TXT, weight: 400, size: 0.92, big: '#fff1c4', small: '#8ff0bd', patch: [2, 18, 12], glow: 'rgba(255,205,110,.9)', at: [0, 8] },
   paint(v, P, T) {
     const back = T.layer(-W / 2 - 8, -H / 2 - 6, W / 2 + 8, H / 2 + 12, (x) => { x.shadowColor = 'rgba(0,0,0,.62)'; x.shadowBlur = 6 * T.R; x.shadowOffsetY = 2.6 * T.R; if (P.back) x.drawImage(P.back, -W / 2, -H / 2, W, H); else { rr(x, -W / 2, -H / 2, W, H, ROUND); x.fillStyle = '#0c4a34'; x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = '#c79a4b'; x.lineWidth = 1.4; x.stroke(); } });

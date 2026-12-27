@@ -303,7 +303,7 @@ test('the engine bridge folds SV2 workers, effort and blocks into the shared sta
     assert.equal(nano.sharesCount, 6100);
     assert.equal(nano.status, 'online');
     assert.equal(state.shareCounters[addr + '.nano3s'].protocol, 'sv2', 'the crew card\'s SV2 tag');
-    assert.deepEqual(state.shareCounters[addr + '.nano3s'].rejectReasons, { 'stale-share': 2 });
+    assert.deepEqual([state.shareCounters[addr + '.nano3s'].accepted, state.shareCounters[addr + '.nano3s'].rejectReasons], [6100, { Stale: 2 }], 'its shares, and why some were refused, in the words the pages know');
     const rental = state.workers[addr + '.rental'];
     assert.equal(rental.status, 'offline', 'idle for 10 minutes');
     assert.equal(rental.connections, 132);
@@ -326,7 +326,7 @@ test('the engine bridge folds SV2 workers, effort and blocks into the shared sta
     await bridge.poll();
     bridge.apply(state, { address: addr });
     assert.equal(state.workers[addr + '.rental'], undefined);
-    assert.equal(state.shareCounters[addr + '.rental'], undefined);
+    assert.equal(state.shareCounters[addr + '.rental'].bestSinceReset, 0, 'its shares stay counted (3.9.54), its best is the engine\'s to say');
     const blocks = bridge.blocks();
     assert.deepEqual(blocks.map((b) => b.height), [982901, 982899, 982897, 954947], 'newest first');
   } finally {
@@ -461,12 +461,13 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
   const PUB = '9bZBweHhn6px2Quf1hADVUTrWxX65vtRBweWHP66kfkKGFTQRHs';
   const got = [];
   const SV2 = { ok: true, enabled: true, address: ADDR, authorityPub: PUB, savedSpm: 6, activeSpm: 6, savedXn: 8, activeXn: 8, workerTtlMin: 30, endpoint: 'umbrel.local:33333' };
+  let sent = 0;      // shares nano3s has sent since the test began
   const engine = http.createServer((req, res) => {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       const url = new URL(req.url, 'http://x');
-      if (req.method === 'GET' && url.pathname === '/api/status') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(cashStatus())); }
+      if (req.method === 'GET' && url.pathname === '/api/status') { res.setHeader('content-type', 'application/json'); const j = cashStatus(); j.workerList.find((w) => w.name === 'nano3s').accepted += sent; return res.end(JSON.stringify(j)); }
       got.push({ method: req.method, path: url.pathname, query: url.search, key: req.headers['x-api-key'] || null, body: body ? JSON.parse(body) : null });
       if (req.method !== 'GET' && req.headers['x-api-key'] !== PASSWORD) { res.statusCode = 401; return res.end('{"ok":false}'); }
       if (url.pathname === '/api/sv2/log') {
@@ -543,6 +544,11 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
     assert.equal(nano.protocol, 'sv2');
     assert.ok(st.workers.find((w) => w.name === ADDR + '.S19XP'), 'the SV1 worker from asicseer-pool\'s own file');
     assert.deepEqual(st.blocks.map((b) => b.height), [982901, 982899, 982897, 954947], 'the engine\'s block record');
+    // 3.9.54: the SV2 miner's shares are in the pool's own count, which the sound of a share landing listens to
+    const before = st.shares.acceptedCount; sent = 3;
+    for (let i = 0; i < 80 && st.shares.acceptedCount === before; i++) { await new Promise((r) => setTimeout(r, 150)); st = await (await call('GET', '/api/state')).json(); }
+    assert.equal(st.shares.acceptedCount, before + 3);
+    assert.match(await (await call('GET', '/metrics')).text(), new RegExp(`^solostrike_shares_accepted ${before + 3}$`, 'm'));
 
     got.length = 0;
     let r = await (await call('POST', '/api/reset-best-diff', {})).json();

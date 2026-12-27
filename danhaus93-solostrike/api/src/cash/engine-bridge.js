@@ -39,15 +39,27 @@ function minerIp(ip) {
   return null;
 }
 
+// The counts of a share-watcher counter, and the pool's own they add up to. The SV2 pool's words for a refused share,
+// in ckpool's, which the pages know (and know in every language); a late one isn't the miner's fault
+const TOTALS = { accepted: 'acceptedCount', rejected: 'rejectedCount', stale: 'stale', sdiffSum: 'acceptedSdiffSum' };
+const REASONS = { 'stale-share': 'Stale', 'invalid-job-id': 'Invalid JobID', 'difficulty-too-low': 'Above target', 'duplicate-share': 'Duplicate' }, LATE = /stale|invalid.?job.?id|old.?job|expired/i;
+const NAMELESS = /(?:^|\.)sv2-\d+\.\d+(?: \(SV2\))?$/;      // what the engine calls a connection it has no name for
+
 // onIp(key, ip): called with each SV2 miner's IP, for the miner poller
 // onRental(key, totals, boot): called with each SV2 rental's totals since the
 // engine's start (Cash 1.5.19+ sends them), for rentals.js
-function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a) => fetch(...a), onIp = null, onRental = null } = {}) {
+// onShare(key, at): called when an SV2 miner has sent a newer share than it had
+// onLast(key, second): when each one's latest share came in, by the engine
+// onCount(n, from, to): how many shares there were since the look before
+// port: the SV2 pool's, which the miners' counts name as those of the V1 log name theirs
+function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a) => fetch(...a), onIp = null, onRental = null, onShare = null, onLast = null, onCount = null, port = null } = {}) {
   let snap = null, at = 0, lastError = null, okSince = 0;
   const names = new Map();   // shared worker key -> the engine's name for that SV2 worker
   // 3.9.19: the SV2 pool's accepted shares, poll by poll: [time, shares since
   // the poll before], an hour of them, and each SV2 worker's last count
   const shareLog = [], lastAccepted = new Map();
+  // a miner that sent a share in the last two minutes is on
+  const isOn = (r, now = Date.now()) => { const last = (Number(r.last) || 0) * 1000; return last > 0 && now - last < 120000 && !r.idle; };
 
   async function poll() {
     try {
@@ -79,6 +91,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       lastAccepted.set(w.name, acc);
     }
     for (const k of [...lastAccepted.keys()]) if (!seen.has(k)) lastAccepted.delete(k);
+    if (n > 0 && shareLog.length && typeof onCount === 'function') { try { onCount(n, shareLog[shareLog.length - 1][0], now); } catch (_) {} }
     shareLog.push([now, n]);
     while (shareLog.length && now - shareLog[0][0] > 3600000) shareLog.shift();
   }
@@ -113,6 +126,38 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
     return out;
   }
 
+  // 3.9.54: what the V1 pool's own status leaves out of the pool's. Its count of miners (Umbrel's tile said 0 workers)
+  // and its best share had none of them
+  const left = new Set();      // the engine's names of those that went over to the V1 pool, which it still lists
+  function sv2Crew() {
+    const rows = sv2Rows().filter((r) => !left.has(String(r.name || '').trim())), on = rows.filter((r) => isOn(r)).length;
+    return { workers: on, idle: rows.length - on, users: on ? 1 : 0, best: fresh() && snap.sv2 ? Number(snap.sv2.best) || 0 : 0, ...(fresh() && Number.isFinite(Number(snap.roundShares)) ? { round: Number(snap.roundShares) } : null) };
+  }
+
+  // 3.9.54: what is new in an SV2 worker's counts goes into its own counter and into the pool's, as share-watcher.js does
+  // with the V1 pool's log. The pool's count had only those: with miners on Stratum V2 alone no share was ever heard
+  // landing (the sounds listen to it), and the Share windows said 0. `eng`, kept with the counter, is what the engine
+  // said at the last look; `said` has the same by the engine's name, for a row that goes over to another key. A count
+  // that fell takes nothing away: the miner connected again, or the counts were reset. The work, which the engine
+  // doesn't send, is the miner's hashrate of the last minute for the seconds since that look.
+  const said = new Map(); let workedAt = 0;
+  const plus = (o, k, n) => { o[k] = Math.max(0, (Number(o[k]) || 0) + n); };
+  function countUp(state, short, c, r, secs) {
+    const t = r.rental && Number(r.rental.a) >= 0 ? r.rental : null, s = state.shares;      // a rental's connections come and go: its totals only grow
+    const is = { a: Number(t ? t.a : r.accepted) || 0, r: Number(t ? t.r : r.rejected) || 0, why: { ...(r.rejectReasons || {}) } };
+    // one the engine knew before the pool's count began has shares from before it, too: they aren't in it
+    const since = t ? Number(t.t0) || 0 : (Number(r.firstSeen) || 0) * 1000, isNew = since >= (Number(state.shareStatsStartedAt) || 0) - 60000;
+    const was = said.get(short) || c.eng || (isNew ? { a: 0, r: 0 } : is), n = { accepted: Math.max(0, is.a - was.a), rejected: 0, stale: 0, sdiffSum: Math.max(0, ((Number((r.hs || {})['1m']) || 0) * secs) / 2 ** 32) };
+    let bad = Math.max(0, is.r - was.r); if (!s.rejectReasons) s.rejectReasons = {};
+    for (const [code, v] of Object.entries(is.why)) {
+      const m = Math.min(bad, Math.max(0, (Number(v) || 0) - (Number((was.why || {})[code]) || 0))), why = REASONS[code] || code; if (!(m > 0)) continue;
+      bad -= m; n[LATE.test(why) ? 'stale' : 'rejected'] += m; plus(c.rejectReasons, why, m); plus(s.rejectReasons, why, m); c.lastRejectReason = why; c.lastRejectAt = Date.now();
+    }
+    n.rejected += bad;                                                                      // those the engine gives no reason for
+    for (const [k, total] of Object.entries(TOTALS)) { plus(c, k, n[k]); plus(s, total, n[k]); }
+    c.eng = is; said.set(short, is);
+  }
+
   // The SV2 pool's totals, with the worker that has the best share under the name
   // the shared state (and an alias) knows it by
   const sv2Totals = (t, addr) => (t && t.bestBy && t.bestBy.name
@@ -125,30 +170,40 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
     const addr = String(address || '').trim();
     if (!state.workers) state.workers = {};
     if (!state.shareCounters) state.shareCounters = {};
-    const keep = new Set();
+    if (!state.shares) state.shares = {};
+    const keep = new Set(), here = new Set();
     const nowMs = Date.now();
+    // the seconds since the last look at the engine, once for each look (a longer gap isn't what the last minute was)
+    const secs = workedAt && at > workedAt && at - workedAt <= 60000 ? (at - workedAt) / 1000 : 0; workedAt = at;
     for (const r of sv2Rows()) {
       const short = String(r.name || '').trim();
       if (!short) continue;
       let key = addr ? `${addr}.${short}` : short;
-      // a miner on SV1 under the same name: keep both rows apart
-      if (state.workers[key] && state.workers[key].protocol !== 'sv2') key += ' (SV2)';
-      keep.add(key);
-      names.set(key, short);
       const hs = r.hs || {};
       const lastMs = (Number(r.last) || 0) * 1000;
+      // A miner on SV1 under the same name: two miners have two rows. One that went over to the other pool has one,
+      // with its nickname, its picture and its last 24 hours (3.9.54): the one pool had no share from it since it is
+      // with the other
+      const v1 = state.workers[key];
+      left.delete(short);
+      if (v1 && v1.protocol !== 'sv2' && !((v1.lastSeen || Infinity) <= (Number(r.firstSeen) || 0) * 1000)) {
+        if (lastMs <= (v1.fromSv2 || 0)) { left.add(short); continue; }
+        key += ' (SV2)';
+      }
+      keep.add(key); here.add(short);
+      names.set(key, short);
       // 3.9.19: a worker new to the shared state gets back its uptime
       // sparkline from before a restart (server.js keeps SV2 workers' apart)
       const saved = state.sv2StatusHistory && state.sv2StatusHistory[key];
       if (saved) delete state.sv2StatusHistory[key];
-      const prev = state.workers[key] || { statusHistory: Array.isArray(saved) ? saved.slice(-96) : [], minerIcon: '▪', minerSource: 'unknown' };
-      const online = lastMs > 0 && nowMs - lastMs < 120000 && !r.idle;
+      const prev = state.workers[key] || { statusHistory: [], minerIcon: '▪', minerSource: 'unknown' };
+      if (Array.isArray(saved)) prev.statusHistory = saved.slice(-96);
+      const online = isOn(r, nowMs);
       // 3.9.21: the pool's last share counts SV2 ones (the diagnostics' pool
       // check and the device API read it; with SV2 miners only it said "No
       // shares yet" and the diagnostics DEGRADED while they mined). Never ahead
       // of now: a miner's clock can be off.
       if (lastMs > 0) {
-        state.shares = state.shares || {};
         const t = Math.min(lastMs, nowMs);
         if (!(state.shares.lastShareAt >= t)) state.shares.lastShareAt = t;
       }
@@ -156,6 +211,8 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       const ip = minerIp(r.ip) || prev.ip || null;
       if (ip && typeof onIp === 'function') { try { onIp(key, ip); } catch (_) {} }
       if (r.rental && typeof onRental === 'function') { try { onRental(key, r.rental, snap.boot || 0); } catch (_) {} }
+      if (lastMs > 0 && typeof onLast === 'function') { try { onLast(key, Number(r.last)); } catch (_) {} }
+      if (lastMs > (prev.lastSeen || 0) && typeof onShare === 'function') { try { onShare(key, Math.min(lastMs, nowMs)); } catch (_) {} }
       state.workers[key] = Object.assign(prev, {
         name: key, protocol: 'sv2',
         hashrate: Number(hs['1m']) || parseRate(r.hashrate),
@@ -188,21 +245,28 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       // the crew card's SV2 tag and counters read these
       const c = state.shareCounters[key] || {};
       state.shareCounters[key] = Object.assign(c, {
-        protocol: 'sv2', accepted: Number(r.accepted) || 0, rejected: Number(r.rejected) || 0,
-        rejectReasons: r.rejectReasons || c.rejectReasons || {}, bestSdiff: Number(r.best) || 0,
-        bestSinceReset: Number(r.best) || 0,
-        lastShareAt: lastMs || c.lastShareAt || 0, firstSeen: (Number(r.firstSeen) || 0) * 1000 || c.firstSeen || nowMs,
-        stale: c.stale || 0,
+        protocol: 'sv2', bestSdiff: Number(r.best) || 0, bestSinceReset: Number(r.best) || 0,
+        lastShareAt: lastMs || c.lastShareAt || 0, lastOkAt: Math.min(lastMs, nowMs) || c.lastOkAt || 0, firstSeen: (Number(r.firstSeen) || 0) * 1000 || c.firstSeen || nowMs,
+        accepted: c.accepted || 0, rejected: c.rejected || 0, stale: c.stale || 0, rejectReasons: c.rejectReasons || {}, ...(port ? { port } : null),
       });
+      // (a new connection has no name for the first seconds: it is counted once it has one, or goes without for a minute)
+      if (!NAMELESS.test(short) || nowMs - (Number(r.firstSeen) || 0) * 1000 > 60000) countUp(state, short, c, r, secs);
     }
     // SV2 workers the engine no longer lists
     for (const [k, w] of Object.entries(state.workers)) {
-      if (w && w.protocol === 'sv2' && !keep.has(k)) { delete state.workers[k]; delete state.shareCounters[k]; names.delete(k); }
+      if (w && w.protocol === 'sv2' && !keep.has(k)) { delete state.workers[k]; names.delete(k); }
     }
+    // Their shares stay counted, for 30 days, as those of a V1 miner that left (share-watcher.js). Their best is the
+    // engine's to say: it forgets it after a block. One without a name has another counter each time it connects:
+    // that isn't kept
+    for (const [k, c] of Object.entries(state.shareCounters)) {
+      if (!c || c.protocol !== 'sv2' || keep.has(k)) continue;
+      if (NAMELESS.test(k)) delete state.shareCounters[k]; else { c.bestSdiff = 0; c.bestSinceReset = 0; }
+    }
+    if (said.size > here.size) for (const n of said.keys()) if (!here.has(n)) said.delete(n);
     // Effort: the round since our last block, SV1 and SV2 together (asicseer
     // restarts its own count at every solve; the engine service tracks the rest)
     if (Number.isFinite(Number(snap.roundShares))) {
-      state.shares = state.shares || {};
       state.shares.accepted = Number(snap.roundShares) || 0;
       state._sharesAtLastBlock = 0;
     }
@@ -238,7 +302,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
     return { status: r.status, ok: r.ok, type, data, disposition: r.headers.get('content-disposition') || '' };
   }
 
-  return { poll, apply, blocks, sv2Hashrate, sv2Sps, health, nameFor, request, toSharedBlock, _snap: () => snap };
+  return { poll, apply, blocks, sv2Hashrate, sv2Sps, sv2Crew, health, nameFor, request, toSharedBlock, _snap: () => snap };
 }
 
 module.exports = { createEngineBridge, parseRate, minerIp };

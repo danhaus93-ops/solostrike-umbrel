@@ -33,16 +33,24 @@ test('what was there when the page came is no news', () => {
   const ear = createEar(); assert.deepEqual(ear({ shares: {} }, { now: T }), [], 'nothing is loaded yet');
   assert.deepEqual(ear(state(), { now: T }), []); assert.deepEqual(ear(state(), { now: T + 5e3 }), []);
   // the connection was gone: it begins anew
-  assert.deepEqual(ear(state(), { now: T + 9e3, connected: false }), []); assert.deepEqual(ear(state({ shares: { acceptedCount: 500 }, bestshare: 9e11 }), { now: T + 20e3 }), []);
-  assert.deepEqual(kinds(ear(state({ shares: { acceptedCount: 501 }, bestshare: 9e11 }), { now: T + 25e3 })), ['hit']);
+  assert.deepEqual(ear(state(), { now: T + 9e3, connected: false }), []); assert.deepEqual(ear(state({ bestshare: 9e11 }), { now: T + 20e3 }), []);
+  assert.deepEqual(kinds(ear(state({ bestshare: 9e12 }), { now: T + 25e3 })), ['best']);
 });
 
-test('shares: one for each, three at most, spread over the time to the next state', () => {
-  const ear = createEar(); ear(state(), { now: T });
-  assert.deepEqual(ear(state({ shares: { acceptedCount: 102 } }), { now: T + 5e3 }), [['hit', 0], ['hit', 2250]]);
-  assert.deepEqual(ear(state({ shares: { acceptedCount: 160 } }), { now: T + 10e3 }), [['hit', 0], ['hit', 1500], ['hit', 3000]]);
-  assert.deepEqual(ear(state({ shares: { acceptedCount: 3 } }), { now: T + 15e3 }), [], 'the count began anew');
-  assert.deepEqual(kinds(ear(state({ shares: { acceptedCount: 4 } }), { now: T + 20e3 })), ['hit']);
+test('a share is heard on its own beat (3.9.54): what the pool’s numbers say is not one', () => {
+  const ear = createEar(); ear(state(), { now: T }); assert.deepEqual(ear(state({ shares: { acceptedCount: 160 } }), { now: T + 5e3 }), []);
+});
+
+test('the bells for a new best share come with its beat, once, whichever is here first', () => {
+  const hr = 140 * TH, at = (ear, best, t) => ear(state({ bestshare: best }), { now: T + t });
+  // the beat first: the numbers that come after it say nothing any more
+  const a = createEar(); at(a, 4e10, 0); assert.equal(a.best(9e11, hr, T + 4e3), true); assert.deepEqual(at(a, 9e11, 5e3), []); assert.equal(a.due(), false);
+  // the numbers first: they wait for it, and it takes the bells
+  const b = createEar(); at(b, 4e10, 0); const [[kind, wait]] = at(b, 9e11, 5e3); assert.equal(kind, 'best'); assert.ok(wait > 1800, 'a share is told 1.8 s after it landed'); assert.equal(b.best(9e11, hr, T + 6e3), true); assert.equal(b.due(), false);
+  // no beat comes: they are heard all the same
+  const c = createEar(); at(c, 4e10, 0); at(c, 9e11, 5e3); assert.equal(c.due(), true); assert.equal(c.due(), false);
+  // none that any hour brings, none within a minute, none before the pool is known
+  const d = createEar(); assert.equal(d.best(9e11, hr, T), false); at(d, 4e7, 0); assert.equal(d.best(9e7, hr, T + 1e3), false); assert.equal(d.best(3e11, hr, T + 2e3), true); assert.equal(d.best(4e11, hr, T + 9e3), false);
 });
 
 test('a best share: a real one, and not each of a run', () => {

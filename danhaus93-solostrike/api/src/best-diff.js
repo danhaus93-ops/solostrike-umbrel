@@ -45,7 +45,7 @@ const TS_SKEW_S = 300;
 let _singleton = null;
 
 function createBestDiffTracker({ state, savePersist }) {
-  // Persisted shape: state.bestDiffPulse = { d: <number>, ts: <epoch s> }
+  // Persisted shape: state.bestDiffPulse = { d: <number>, ts: <epoch s>, who: <its worker, if known (3.9.54)> }
   if (!state.bestDiffPulse || typeof state.bestDiffPulse !== 'object') {
     state.bestDiffPulse = { d: 0, ts: 0 };
   }
@@ -93,12 +93,15 @@ function createBestDiffTracker({ state, savePersist }) {
   if (flushTimer.unref) flushTimer.unref();
 
   return {
-    // Called from share-watcher.processShare on ACCEPTED shares only.
-    record(sdiff) {
+    // Called from share-watcher.processShare on ACCEPTED shares only. at: when it came in, in seconds, if
+    // that wasn't just now (LoneStrike Cash's SV2 pool, whose best its engine tells: server.js, 3.9.54).
+    // who: the worker, which is only ever told here (its trophy says "Thanks to"), never on Pulse
+    record(sdiff, at = 0, who = null) {
       const d = Number(sdiff);
       if (!Number.isFinite(d) || d <= 0 || d > MAX_PLAUSIBLE_DIFF) return;
       if (d > state.bestDiffPulse.d) {
-        state.bestDiffPulse = { d, ts: Math.floor(Date.now() / 1000) };
+        const now = Math.floor(Date.now() / 1000);
+        state.bestDiffPulse = { d, ts: at >= MIN_TS && at < now ? Math.floor(at) : now, ...(who ? { who: String(who).slice(0, 160) } : null) };
         dirty = true;
       }
     },

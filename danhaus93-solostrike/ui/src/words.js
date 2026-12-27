@@ -35,6 +35,11 @@ export function clockTime(d, l = lang) {
   const h = d.getHours();
   return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 }
+// Wall mode's date over its clock (3.9.54): 'Sunday, December 27, 2026', and 'Sun, Dec 27, 2026' where there is less room
+export function fullDate(d, short = false, l = lang) {
+  const how = short ? 'short' : 'long', t = when(d, { weekday: how, month: how, day: 'numeric', year: 'numeric' }, l);
+  return short ? t.replace(/ de /g, ' ').replace(/ [гр]\.$/, '') : t;
+}
 export function clockDate(d, l = lang) {
   const p = (how) => when(d, how, l);
   if (l === 'en') return `${p({ weekday: 'short' })} ${p({ month: 'short' })} ${d.getDate()} ${d.getFullYear()}`.toUpperCase();

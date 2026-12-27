@@ -2,14 +2,16 @@
 // Gavin: "lets rename the BCH rental card from eye of the storm to 'make it rain'?"). Tesla's tower for power
 // without wires, as he designed it, under a storm that turns round its eye. Five large lamps
 // stand in the field, with no wire to any of them: they are the five steps. Every share sends
-// lightning from the top of the tower through the air to the lamps it is good for; the best one
-// keeps its lamps lit, and those are struck again and again. A block: lightning comes down out
+// lightning from the top of the tower through the air to the lamps it is good for, and through
+// those the best one keeps lit. A block: lightning comes down out
 // of the eye, all five blaze, the laboratory and the town behind the hills have light, and
 // bills fall out of the storm.
 //
 // Gavin, Dec 24: "What about one of them have the tesla eye of the storm or tower? The one
 // with his wireless electricity theory???" And: "more lightening for the eye of the storm and
-// make it contact each light bulb more." His pictures: tools/storm_art.py.
+// make it contact each light bulb more." His pictures: tools/storm_art.py. Until 3.9.53 lightning
+// also struck in between, of itself; since each share is heard, that was lightning without a sound:
+// "Should we calm it down to only the share strikes?" So nothing here strikes but a share.
 import { EASE, clamp, drawMark, mix, rng, rr } from '../../rental/draw.js';
 import { glow, jag, strike } from '../../steam/spark.js';
 import { CRACK, LOCK_COUNT, circle, put, stepScene, tag } from './steps.js';
@@ -41,7 +43,7 @@ function reach(x, j, px, seed, k, w) {
 }
 
 const storm = {
-  size: [336, 292], turn: 0.5, from: [0, EYE], alive: true,
+  size: [336, 292], turn: 0.5, from: [0, EYE], alive: true, lands: () => 0.16, spot: (r) => [(r.seed % 2 ? 1 : -1) * (56 + ((r.seed * 37) % 46)), TOP + 14 + ((r.seed * 23) % 28)],
   // out of the eye, round with the storm, and down
   fly: (b, age, q) => { const a = b.a - age * 1.25, out = 6 + b.v * 0.62 * age * (0.6 + 0.5 * q); return [Math.cos(a) * out, EYE + 6 + Math.sin(a) * out * 0.22 + 30 * age * age]; },
   words: { font: FONT, under: FONT, weight: 700, size: 0.86, big: '#e9fff5', small: '#ffd989', patch: [2, 14, 11], solid: 0.62, glow: 'rgba(90,255,190,.95)', at: [0, -8] },
@@ -91,13 +93,15 @@ const storm = {
     const { t, blk } = S, C = clamp, live = !S.calm, rage = blk > 0.12 ? C((blk - 0.12) * 3, 0, 1) * C((CRACK.closed - blk) / 1.3, 0, 1) : 0, hit = blk > CRACK.unlock ? Math.exp(-(blk - CRACK.unlock) * 1.1) : 0;
     let pulse = 0; for (const r of S.runs) pulse = Math.max(pulse, (0.35 + 0.65 * r.f) * Math.exp(-Math.max(0, r.age - 0.16) * 3.2) * C(r.age / 0.16, 0, 1));
     const beat = Math.floor(t / 0.07), power = C(0.10 + 0.16 * S.f + 0.68 * pulse + rage, 0, 1) * (live ? 0.93 + 0.07 * Math.sin(t * 23) : 1);
-    // lightning to the lamps [which, how bright, which bolt, how wide]: to every one a share is good for; in between now to one that is lit, now to another; and at times to one that is not, which only flares up
+    // lightning to the lamps [which, how bright, which bolt, how wide]: every share's, to each one it is good for, to those that are lit, and it only makes the next one flare up
     const px = (j) => (j - 2) * apart(S.view), hits = [], flick = Math.floor(t / 0.075);
     for (let j = 0; j < LOCK_COUNT; j++) {
       const on = S.step(j) > 0.5; if (!live) { if (on) hits.push([j, 0.8, j * 7 + 3, 0.5]); continue; }
-      const every = on ? 0.94 + 0.13 * j : 4.1 + 0.6 * j, q = t / every + j * 0.41, n = Math.floor(q), age = (q - n) * every - rng(n * 31 + j * 7)() * every * 0.55, lasts = on ? 0.36 : 0.24;
-      if (age > 0 && age < lasts) hits.push([j, (on ? 0.92 : 0.6) * C((lasts - age) * 8, 0, 1), n * 57 + j * 13 + flick, on ? 0.62 : 0.40]);
-      for (const r of S.runs) { const a = r.age - 0.14 - 0.035 * Math.abs(j - 2); const good = r.f * LOCK_COUNT - j; if (good >= 0.98 && a > 0 && a < 0.46) hits.push([j, C((0.46 - a) * 6, 0, 1), r.seed * 71 + j * 5 + flick, 0.55 + 0.45 * r.f]); else if (good > 0.25 && a > 0.05 && a < 0.24) hits.push([j, 0.5, r.seed * 71 + j * 5 + flick, 0.38]); }
+      for (const r of S.runs) {
+        const a = r.age - 0.14 - 0.035 * Math.abs(j - 2), good = r.f * LOCK_COUNT - j, last = 0.46 + 0.6 * r.f, seed = r.seed * 71 + j * 5 + flick;      // as long as it is heard
+        if (good >= 0.98 && a > 0 && a < last) hits.push([j, C((last - a) * 6, 0, 1), seed, 0.55 + 0.45 * r.f]); else if (on && a > 0.03 && a < last - 0.06) hits.push([j, 0.74 * C((last - 0.06 - a) * 6, 0, 1), seed, 0.46 + 0.2 * r.f]);
+        else if (good > 0.25 && a > 0.05 && a < 0.24) hits.push([j, 0.5, seed, 0.38]);
+      }
       if (rage && rng(Math.floor(t / 0.24) * 3 + j * 17)() < 0.42 + 0.55 * hit) hits.push([j, rage * 0.95, flick * 11 + j, 0.72 + 0.35 * hit]);
     }
     // how bright each lamp is: lit for good, called by a share as far as it reaches, or a glimmer while its step is under way
@@ -108,7 +112,8 @@ const storm = {
     });
     if (rage && live) x.translate(Math.sin(t * 57) * 0.6 * hit, Math.sin(t * 43) * 0.5 * hit);
     put(x, A.sky);
-    if (live) { const slot = Math.floor(t / 4.7), r = rng(slot + 3), age = t - slot * 4.7, at = 0.4 + 3 * r(); if (r() < 0.62 && age > at && age < at + 0.34) { const s = r() < 0.5 ? -1 : 1, px = s * (74 + 74 * r()), k = age < at + 0.09 || (age > at + 0.15 && age < at + 0.24) ? 1 : 0.35; x.save(); x.globalCompositeOperation = 'lighter'; spot(x, A.mint, px, SKYLINE - 34, 78, 0.20 * k); bolt(x, { x: px - 12 * s, y: SKYLINE - 78 - 16 * r() }, { x: px, y: SKYLINE - 7 }, slot * 7, 0.75 * k, 0.42, 1, 0.4); x.restore(); } }
+    // a good share's thunder: lightning far off, over the hills
+    if (live) for (const q of S.runs) { const age = q.age - 0.42; if (q.f < 0.42 || age < 0 || age > 0.34) continue; const r = rng(q.seed * 13 + 3), s = r() < 0.5 ? -1 : 1, px = s * (74 + 74 * r()), k = age < 0.09 || (age > 0.15 && age < 0.24) ? 1 : 0.35; x.save(); x.globalCompositeOperation = 'lighter'; spot(x, A.mint, px, SKYLINE - 34, 78, 0.20 * k); bolt(x, { x: px - 12 * s, y: SKYLINE - 78 - 16 * r() }, { x: px, y: SKYLINE - 7 }, q.seed * 7, 0.75 * k, 0.42, 1, 0.4); x.restore(); }
     // the storm turns at one steady pace whatever comes in (Gavin: "the storm clouds above should be steady smooth swirl?"); only a
     // block carries it round once more, gently in and gently out, so that it goes on where it would have been
     const u = C(blk / CRACK.end, 0, 1), turn = -(live ? t * 0.09 + (blk > 0 ? TAU * u - Math.sin(TAU * u) : 0) : 0.5), ring = (k, a, how) => { x.save(); x.imageSmoothingQuality = 'low'; x.translate(0, EYE); x.scale(k, k * FLAT); x.rotate(how); x.globalAlpha = a; x.drawImage(A.ring, -RING, -RING, RING * 2, RING * 2); x.restore(); };
@@ -134,9 +139,8 @@ const storm = {
     spot(x, A.mint, DOME[0], DOME[1], 92, 0.12 + 0.30 * power);
     if (live) {
       for (const r of S.runs) { const q = (r.age - 0.16) / 1.0; if (q <= 0 || q >= 1) continue; for (const d of [0, 0.10]) { const p = C(q - d, 0, 1); if (p <= 0) continue; const e = EASE.out(p); x.lineCap = 'round'; x.lineWidth = 0.7 + 2.4 * (1 - p); x.strokeStyle = `rgba(${MINT},${(1 - p) ** 1.5 * (0.07 + 0.15 * r.f) * (d ? 0.55 : 1)})`; const fine = x.lineWidth; for (const h of [1.0, 0.78, 0.54, 0.30]) for (const s of [0, Math.PI]) { x.beginPath(); x.ellipse(DOME[0], DOME[1], 58 + 170 * e, 40 + 158 * e, 0, s - h, s + h); x.lineWidth = fine; x.stroke(); if (h > 0.7) continue; x.save(); x.globalAlpha = 0.22; x.lineWidth = fine * 4.5; x.stroke(); x.restore(); } } }
-      // sparks off its rim all the time; a share throws one up into the clouds
-      const slot = Math.floor(t / 0.46), r = rng(slot), age = t - slot * 0.46; for (let i = 0; i < 2; i++) { const a = -Math.PI * r() * 1.1 + 0.15, l = 0.34 + 0.46 * r(), on = r() < 0.72 + 0.28 * power; if (on && age > i * 0.16 && age < i * 0.16 + 0.19) bolt(x, rim(a, 0.97), rim(a + (r() - 0.5) * 0.4, 1 + l), slot * 5 + i + Math.floor(age / 0.06) * 91, 0.85, 0.44, 1, 0.5); }
-      { const every = 1.7, n = Math.floor(t / every), r4 = rng(n + 77), age = t - n * every - r4() * 1.2, s = r4() < 0.5 ? -1 : 1; if (age > 0 && age < 0.32) bolt(x, rim(-Math.PI / 2 + s * (0.3 + 0.8 * r4()), 0.96), { x: s * (44 + 100 * r4()), y: EYE + 24 * r4() }, n * 19 + flick, 0.9 * C((0.32 - age) * 8, 0, 1), 0.6, 2); }
+      // small sparks on its rim, so that it is seen to be under power; a share throws lightning up into the clouds
+      { const slot = Math.floor(t / 0.62), r = rng(slot), age = t - slot * 0.62, a = -Math.PI * r() * 1.1 + 0.15; if (age < 0.15) bolt(x, rim(a, 0.98), rim(a + (r() - 0.5) * 0.3, 1.12 + 0.13 * r()), slot * 5 + Math.floor(age / 0.05) * 91, 0.55, 0.30, 0, 0.5); }
       for (const q of S.runs) if (q.age > 0.14 && q.age < 0.42) { const s = q.seed % 2 ? 1 : -1, r2 = rng(q.seed * 3), a = -Math.PI / 2 + s * (0.35 + 0.75 * r2()); bolt(x, rim(a, 0.96), { x: s * (40 + 95 * r2()), y: EYE + 2 + 22 * r2() }, q.seed * 17 + Math.floor(q.age / 0.07), (0.35 + 0.65 * q.f) * C((0.42 - q.age) * 8, 0, 1), 0.45 + 0.45 * q.f, 2); }
       // a block: out of the eye, into its top
       if (blk > CRACK.unlock - 0.04 && rage) { const k = blk < CRACK.unlock + 0.5 ? 1 : 0.25 + 0.5 * hit; if (blk < CRACK.unlock + 0.7 || beat % 9 < 2 + 3 * hit) for (let i = 0; i < 2; i++) bolt(x, { x: (i ? 7 : -3), y: EYE }, { x: (i ? -9 : 5), y: TOP + 3 }, beat * 3 + i * 57, k * rage, i ? 0.8 : 1.7, 2, 0.5); for (let i = 0; i < 2; i++) { const r3 = rng(beat * 29 + i * 7), s = i ? 1 : -1; if (r3() < 0.30 + 0.6 * hit) bolt(x, rim(s > 0 ? 0.2 - 0.9 * r3() : Math.PI - 0.2 + 0.9 * r3(), 0.96), { x: s * (92 + 70 * r3()), y: -70 + 110 * r3() }, beat * 31 + i, rage * 0.8, 0.6, 3); } }

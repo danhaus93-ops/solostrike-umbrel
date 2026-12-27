@@ -417,7 +417,7 @@ export function createNonceFieldWebGL(canvas, options) {
 
   function triggerStrike(strikeOpts) {
     if (mode !== 'hunt') return;
-    strike = 1;
+    strike = strikeOpts && strikeOpts.power != null ? 0.55 + 0.45 * strikeOpts.power : 1;      // 3.9.54: a share, by how good it is
     strikeGold = (strikeOpts && (strikeOpts.gold || strikeOpts.isBlock)) ? 1 : 0;
   }
 

@@ -1,6 +1,7 @@
 // Wall mode (3.9.51): an old tablet as the pool's own screen. Which pictures there are, how long each stays, when it
 // is night. Kept apart from what draws them (components/WallMode.jsx) so the tests can run it.
 import { race } from './race.js';
+import { fireScale } from './fire-scale.js';
 
 const KEY = 'ls_wall_v1', HOUR = 3600e3;
 export const EVERY = [10, 15, 30, 60];
@@ -30,10 +31,12 @@ export const strikeAt = (best, need) => (best > 0 && need > 0 ? Math.max(0.02, M
 
 // The hashrate of the last day as a line: n means of it, 0..1, 1 the highest; null where nothing is known. A steady
 // one keeps a little of its up and down: the foot of the picture is not zero then
-export function dayLine(history, n = 144, now = Date.now()) {
+// usual: what the pool makes otherwise; a rental that is over runs out through the top (3.9.54, fire-scale.js)
+export function dayLine(history, n = 144, now = Date.now(), usual = 0) {
   const span = 24 * HOUR, sum = new Float64Array(n), many = new Uint32Array(n);
   for (const p of Array.isArray(history) ? history : []) { if (!p || !(p.hr >= 0)) continue; const i = Math.floor(((p.ts - (now - span)) / span) * n); if (i >= 0 && i < n) { sum[i] += p.hr; many[i]++; } }
-  const v = Array.from(sum, (x, i) => (many[i] ? x / many[i] : null)), top = Math.max(...v.map((x) => x || 0)); if (!(top > 0)) return [];
+  const all = Array.from(sum, (x, i) => (many[i] ? x / many[i] : null)), scale = fireScale(all.filter((x) => x != null), usual), top = scale.top; if (!(top > 0)) return [];
+  const v = scale.over.length ? all.map((x) => (x == null ? null : Math.min(x, top * 3))) : all;
   const low = Math.min(...v.filter((x) => x != null)) / top, foot = Math.max(0, low - (1 - low) * 1.6 - 0.02); return v.map((x) => (x == null ? null : (x / top - foot) / (1 - foot)));
 }
 // an SVG path of it, w by h, as rows of points; a hole in it stays a hole

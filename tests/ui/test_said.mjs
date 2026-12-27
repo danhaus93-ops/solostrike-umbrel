@@ -17,7 +17,7 @@ const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 
 const API = path.join(APP, 'api', 'src');
 const load = (f) => import(pathToFileURL(path.join(APP, 'ui', 'src', f)).href);
 const { makeTT, SUPPORTED } = await load('i18n.js');
-const { setWords, said, word, when, clockTime, clockDate, localeOf, SAID } = await load('words.js');
+const { setWords, said, word, when, clockTime, clockDate, fullDate, localeOf, SAID } = await load('words.js');
 const others = SUPPORTED.filter((l) => l !== 'en');
 const inLang = (l, f) => { setWords(makeTT(l), l); try { return f(); } finally { setWords(null, 'en'); } };
 
@@ -116,6 +116,19 @@ test('dates and the clock in the reader’s language, with the digits the rest o
     assert.ok(localeOf(l).toLowerCase().startsWith(l), localeOf(l));
   }
   assert.equal(inLang('es', () => word('{n}% free', { n: 41 })), makeTT('es')('{n}% free').replace('{n}', '41'));
+});
+
+test('wall mode’s date (3.9.54): the day of the week, the month, the day and the year, long and short', () => {
+  const d = new Date(2026, 11, 27, 11, 5), all = Array.from({ length: 365 }, (_, i) => new Date(2026, 0, 1 + i, 12));
+  assert.deepEqual([fullDate(d, false, 'en'), fullDate(d, true, 'en')], ['Sunday, December 27, 2026', 'Sun, Dec 27, 2026']);
+  assert.deepEqual([fullDate(d, false, 'es'), fullDate(d, true, 'es')], ['domingo, 27 de diciembre de 2026', 'dom, 27 dic 2026']);
+  assert.match(fullDate(d, true, 'pt'), /^dom\.?, 27 dez\.? 2026$/); assert.match(fullDate(d, true, 'ru'), /2026$/);
+  for (const l of ['en', ...others]) for (const day of all) for (const short of [false, true]) {
+    const s = fullDate(day, short, l);
+    assert.match(s, l === 'th' ? /2569/ : /2026/, `${l}: ${s}`); assert.match(s, new RegExp(`(?<!\\d)${day.getDate()}(?!\\d)`), `${l}: ${s}`);
+    assert.doesNotMatch(s, /[٠-٩۰-۹०-९๐-๙]/, `${l}: ${s}`); assert.ok(s.length <= (short ? 26 : 40), `${l}: ${s}`);
+    if (l !== 'en') assert.doesNotMatch(s, /day\b|\bSun\b/, `${l}: ${s}`);
+  }
 });
 
 // ── What the pool writes itself (api/src/say.js) ──────────────────────────────

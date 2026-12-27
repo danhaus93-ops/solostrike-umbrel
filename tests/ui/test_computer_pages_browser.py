@@ -10,8 +10,9 @@ tap on The Hunt opened nothing. In a window lower than about 660 pixels the rows
 
   numbers  what the pages say, against what the API sent
   taps     Strikers, the Reckoning, Share Stats and System Health open, in English and in Spanish
-  room     on a phone on its side, tablets, small laptops and a big screen: no word cut off, none over
-           another; where the page is higher than the window, it scrolls to its end
+  room     on every phone on its side, tablets, small laptops and a big screen: nothing cut off, no word over
+           another or under the page's arrows; where the page is higher than the window, it scrolls to its
+           end; one narrower than 800 pixels has the page of one that wide, smaller as a whole (3.9.54)
   fit      a few miners fill The Crew's panel; Performance Mode's map keeps the world's shape, there
            and on a phone, and a tap puts your pin on the place under it (3.9.46)
 
@@ -48,32 +49,29 @@ def check(name, ok, detail=''):
         failures.append(name)
 
 
-# On page k: the words that are cut off by something that doesn't scroll, and those that lie over other words
+# On page k: what is cut off by something that doesn't scroll, at the side, too, words as well as pictures (3.9.54: on
+# Gavin's phone on its side the ring of Connection States and the number of the disconnected were); what ends in dots,
+# lies over something else or under the page's arrows
 ROOM = r"""(k) => {
-  const V = document.querySelectorAll('.ssdesk .viewport')[k], words = [], cut = [], over = [];
-  const w = document.createTreeWalker(V, NodeFilter.SHOW_TEXT);
-  while (w.nextNode()) {
-    const t = w.currentNode, e = t.parentElement;
-    if (!t.data.trim() || e.closest('svg,.ah-mq,.apphead,table')) continue;
-    const c = getComputedStyle(e); if (c.visibility === 'hidden' || c.display === 'none') continue;
-    let o = 1; for (let p = e; p && p !== V; p = p.parentElement) o *= +getComputedStyle(p).opacity;
-    const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect();
-    if (o < .1 || r.width < 2 || r.height < 2) continue;
-    // a label with an ellipsis is as wide as what is seen of it
-    const b = c.textOverflow === 'ellipsis' ? e.getBoundingClientRect() : r;
-    words.push([t.data.trim().slice(0, 26), { left: Math.max(r.left, b.left), right: Math.min(r.right, b.right), top: r.top, bottom: r.bottom }, e]);
-  }
-  for (const [s, r, e] of words) for (let p = e; p && p !== V; p = p.parentElement) {
-    const y = getComputedStyle(p).overflowY;
-    if (/auto|scroll/.test(y)) break;
-    if (/hidden|clip/.test(y)) { const q = p.getBoundingClientRect(); if (r.bottom > q.bottom + 5 || r.top < q.top - 5) { cut.push([s, Math.round(r.bottom - q.bottom)]); break; } }
-  }
-  for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) {
-    const [s, a, e] = words[i], [z, b, f] = words[j]; if (e.contains(f) || f.contains(e)) continue;
-    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) over.push([s, z]);
-  }
-  V.scrollTop = 1e6; const last = V.lastElementChild.getBoundingClientRect(), R = V.getBoundingClientRect(), end = last.bottom <= R.bottom + 2; V.scrollTop = 0;
-  return { words: words.length, cut: cut.slice(0, 5), over: over.slice(0, 5), end, wide: document.documentElement.scrollWidth - innerWidth };
+  const V = document.querySelectorAll('.ssdesk .viewport')[k], out = [], R = (e) => e.getBoundingClientRect(), say = (s) => '"' + s.trim().replace(/\s+/g, ' ').slice(0, 26) + '"';
+  const seen = (e) => { let o = 1; for (let p = e; p && p !== V.parentElement; p = p.parentElement) { const c = getComputedStyle(p); if (c.visibility === 'hidden' || c.display === 'none') return false; o *= +c.opacity; } return o >= .1; };
+  // what cuts it: every box around it that doesn't scroll
+  const cut = (e, r, name, slack) => { if (e.closest('.lc-h.fit > :not(:first-child)')) return;      // a heading's second half goes where there is no room for it
+    for (let p = e; p && p !== V; p = p.parentElement) { const c = getComputedStyle(p), q = R(p); if (!/auto|scroll/.test(c.overflowX) && /hidden|clip/.test(c.overflowX) && (r.right > q.right + slack || r.left < q.left - slack)) { out.push(`${name} is cut at the side by ${Math.round(Math.max(r.right - q.right, q.left - r.left))} px (${p.className || p.tagName})`); return; } if (/auto|scroll/.test(c.overflowY)) return; if (/hidden|clip/.test(c.overflowY) && (r.bottom > q.bottom + slack + 3 || r.top < q.top - slack - 3)) { out.push(`${name} is cut below or above by ${Math.round(Math.max(r.bottom - q.bottom, q.top - r.top))} px (${p.className || p.tagName})`); return; } } };
+  const seenOf = (e, r) => { let o = { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; for (let p = e; p && p !== V.parentElement; p = p.parentElement) { const c = getComputedStyle(p), q = R(p); if (c.overflowX !== 'visible') o = { ...o, left: Math.max(o.left, q.left), right: Math.min(o.right, q.right) }; if (c.overflowY !== 'visible') o = { ...o, top: Math.max(o.top, q.top), bottom: Math.min(o.bottom, q.bottom) }; } return o; };
+  const words = [], w = document.createTreeWalker(V, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const t = w.currentNode, e = t.parentElement; if (!t.data.trim() || e.closest('svg,.ah-mq,canvas') || !seen(e)) continue; const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    const c = getComputedStyle(e); if (c.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) { const nm = e.closest('.nm, .wl-cut, [data-name]'); if (!nm) out.push(`${say(t.data)} ends in dots (${e.className})`); words.push([t.data, R(e), e]); continue; }
+    cut(e, r, say(t.data), 1.5); const q = seenOf(e, r); if (q.right - q.left > 1 && q.bottom - q.top > 1) words.push([t.data, q, e]); }
+  for (const e of V.querySelectorAll('.donut-ring, .gauge, .panel svg, .panel img, .sv-hist, .sps, .col, .panel canvas')) { if (!seen(e) || e.closest('.slot-globe, .slot-hunt')) continue; const r = R(e); if (r.width < 4 || r.height < 4) continue; cut(e.parentElement, r, `<${e.className.baseVal ?? e.className ?? ''} ${e.tagName}>`, 2.5); }
+  for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) { const [s, a, e] = words[i], [z, b, f] = words[j]; if (e.contains(f) || f.contains(e)) continue; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) out.push(`${say(s)} lies over ${say(z)}`); }
+  const VB = R(V).bottom; for (const n of document.querySelectorAll('.ssdesk .nav:not(.hidden)')) { if (+getComputedStyle(n).opacity < .1) continue; const g = document.createRange(); g.selectNodeContents(n); const a = g.getBoundingClientRect();
+    for (const [s, b] of words) if (b.top < VB - 2 && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom, VB) - Math.max(a.top, b.top) > 3) out.push(`the arrow ${n.textContent} lies over ${say(s)}`);
+    for (const e of V.querySelectorAll('.donut-ring, .panel img, .panel svg')) { if (!seen(e) || e.closest('.slot-globe, .slot-hunt')) continue; const b = seenOf(e.parentElement, R(e)); if (b.right - b.left > 4 && b.bottom - b.top > 4 && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`the arrow ${n.textContent} lies over <${e.className.baseVal ?? e.className} ${e.tagName}>`); } }
+  for (const h of V.querySelectorAll('.zlabel, .ch')) { const g = document.createRange(); g.selectNodeContents(h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild : h); const high = g.getBoundingClientRect().height / parseFloat(getComputedStyle(h).fontSize);
+    if (g.getClientRects().length > 1 && high > (localStorage.getItem('ss_lang_v1') === 'en' ? 2 : 3.2)) out.push(`${say(h.innerText)} is on ${high > 3.2 ? 'three' : 'two'} lines`); }      // two in a language with longer words: better than letters too small to read
+  V.scrollTop = 1e6; const last = V.lastElementChild.getBoundingClientRect(), end = last.bottom <= R(V).bottom + 2; V.scrollTop = 0;
+  return { words: words.length, bad: [...new Set(out)].slice(0, 6), end, wide: document.documentElement.scrollWidth - innerWidth };
 }"""
 
 
@@ -221,6 +219,28 @@ def main():
                 app.live(hashrate={'current': 100e12, 'steady': 100.4e12, 'averages': {}, 'historyTail': [], 'weekTail': []})
                 check('  and the slider stays where you put it', more != exact and rows()['25'] != exact['25'] and rows()['90'] != exact['90'], (exact, more, rows()))
                 app.close()
+                # 3.9.54: a rental of last night. It lies in the pool's own averages for a week (or, once the pool has started over, in
+                # none of them), and the line of what is mined at home was on the floor: "I think it shouldn't be flat!"
+                home, rent = (5.4e12, 12.4e15) if coin == 'bch' else (1.2e12, 70.5e15)
+                hr = lambda t: rent if now - 14 * T.HOUR < t < now - 12 * T.HOUR else home * (1 + .06 * math.sin(t / 4e5))
+                line = lambda n: [{'ts': now - (n - 1 - i) * 60000, 'hr': hr(now - (n - 1 - i) * 60000)} for i in range(n)]
+                app = App(coin, size=(812, 375), hashrate={'current': home, 'history': line(1440), 'week': line(10080), 'averages': {}}, pool={**st['pool'], 'hashratePeak': 416e12})
+                LINE = """() => { const y = [...document.querySelector('.ssdesk .fp-chart path[stroke]').getAttribute('d').matchAll(/([\\d.-]+) ([\\d.-]+)/g)].map((m) => (64 - m[2]) / 58), end = y.slice(-30);
+                  return { low: Math.min(...end), high: Math.max(...end), top: Math.max(...y), peak: document.querySelector('.ssdesk .fp-peak').textContent, towers: [...document.querySelectorAll('.ssdesk [data-tower]')].map((e) => e.dataset.tower) }; }"""
+                says = {}
+                for r in ('LIVE', '1H', '24H', '7D'):
+                    app.page.locator('.ssdesk .fp-seg span', has_text=re.compile(f'^{r}$')).first.click()
+                    app.page.wait_for_timeout(300)
+                    says[r] = app.page.evaluate(LINE)
+                own, his = '5.7' if coin == 'bch' else '1.2', '12.4 PH/s' if coin == 'bch' else '70.5 PH/s'
+                check('after a rental the line of your own miners is up again', all(.65 < says[r]['low'] < says[r]['high'] < .9 and says[r]['high'] - says[r]['low'] > .02 and own in says[r]['peak'] and 'TH/s' in says[r]['peak'] and not says[r]['towers'] for r in ('LIVE', '1H')), says)
+                check('  where the rental is in it, it goes out through the top, with how high it went', all(.4 < says[r]['low'] < says[r]['high'] < .65 and says[r]['top'] > 1 and his in says[r]['peak'] and says[r]['towers'] == [his] for r in ('24H', '7D')), says)
+                app.live(hashrate={'current': rent, 'historyTail': [{'ts': now + 60000 * (i + 1), 'hr': rent} for i in range(5)], 'weekTail': [], 'averages': {}})
+                app.page.locator('.ssdesk .fp-seg span', has_text='1H').first.click()
+                app.page.wait_for_timeout(300)
+                q = app.page.evaluate(LINE)
+                check('  and while one mines, everything is to scale', q['towers'] == [] and his in q['peak'] and q['low'] < .1 and .8 < q['high'] < .9, q)
+                app.close()
                 app = App(coin, health='down')
                 app.to(2)
                 L = app.lights()
@@ -247,17 +267,22 @@ def main():
                 app.close()
 
         if 'room' in parts:
-            sizes = ((844, 390), (932, 430), (744, 1050), (1024, 690), (1133, 560), (1280, 600), (1366, 640), (1920, 1080))
-            for coin, theme in (('btc', 'classic'), ('btc', 'steampunk'), ('bch', 'cash'), ('bch', 'vault')):
-                for size in sizes:
-                    app, bad = App(coin, theme, size), []
-                    for k in range(6):
-                        app.to(k)
-                        q = app.page.evaluate(ROOM, k)
-                        if q['cut'] or q['over'] or not q['end'] or q['wide'] > 0 or q['words'] < 8:
-                            bad.append((k + 1, q))
-                    check(f'{coin} {theme} at {size[0]}x{size[1]}: every word on all six pages', not bad and not app.errors, (bad[:2], app.errors[:1]))
-                    app.close()
+            phones, others = ((640, 360), (667, 331), (740, 360), (812, 331), (812, 375), (844, 390), (932, 430)), ((744, 1050), (1024, 690), (1133, 560), (1280, 600), (1366, 640), (1920, 1080))
+            plan = [(c, t, z, 'en') for c, t in (('btc', 'classic'), ('btc', 'steampunk'), ('bch', 'cash'), ('bch', 'vault')) for z in phones + others]
+            plan += [(c, t, z, 'en') for c, t in (('btc', 'holidays'), ('bch', 'steampunk'), ('bch', 'greenback'), ('bch', 'roll'), ('bch', 'jade')) for z in ((667, 331), (812, 375))]
+            plan += [(*(('btc', 'classic'), ('bch', 'greenback'), ('btc', 'steampunk'), ('bch', 'jade'))[i % 4], (812, 375), l) for i, l in enumerate('de es fr it pt ru uk pl nl tr id vi th hi ar ja ko zh'.split())]
+            for coin, theme, size, lang in plan:
+                app, bad = App(coin, theme, size, lang), []
+                for k in range(6):
+                    app.to(k)
+                    q = app.page.evaluate(ROOM, k)
+                    if q['bad'] or not q['end'] or q['wide'] > 0 or q['words'] < 8:
+                        bad.append((k + 1, q))
+                small = app.page.evaluate("() => { const e = document.querySelector('.ssdesk .shrink'), r = e.getBoundingClientRect(); return [+(e.dataset.shrink || 1), Math.round(e.offsetWidth), Math.round(r.width), Math.round(r.left)]; }")
+                if abs(small[0] - min(1, size[0] / 800)) > .002 or small[1] != max(800, size[0]) or abs(small[2] - size[0]) > 1 or abs(small[3]) > 1:
+                    bad.append(('its size', small))
+                check(f'{coin} {theme} at {size[0]}x{size[1]}{"" if lang == "en" else " in " + lang}: all six pages', not bad and not app.errors, (bad[:3], app.errors[:1]))
+                app.close()
 
         if 'fit' in parts:
             print('--- the crew fills its panel', flush=True)

@@ -39,13 +39,12 @@ function steadyHashrate(h) {
 
 // The network's hashrate, from the node. Nobody can measure it: there are only the blocks, six an hour, and
 // they come by chance. Over the last week of them it is right within 3%, over the last day within 8%. So it is
-// the week's, unless the last day is so far from it that chance doesn't explain it (three standard deviations,
-// 23%): then the day's. That way luck moves it by 4%, and when half the network goes dark it says so within a
-// day or so, not after a week. Both go to the screens, with which of them the number is.
-// Asked again only when there is a new block. fallback: what getmininginfo said, over 120 blocks, for a node
-// that doesn't answer this.
+// the week's, as on mempool.space and the pools that show its number, and the day's goes to the screens, too, to
+// stand beside it: that one jumps, but a real change shows there first. (Until 3.9.54 the day's took the place of
+// the week's when chance didn't explain the difference. On December 27th 2026 it said 1084 EH/s where everybody
+// else said 876.) Asked again only when there is a new block. fallback: what getmininginfo said, over 120 blocks,
+// for a node that doesn't answer this.
 const WEEK_BLOCKS = 1008, DAY_BLOCKS = 144;
-const LUCK = 3 * Math.sqrt(1 / DAY_BLOCKS - 1 / WEEK_BLOCKS);
 function createNetworkHashrate(rpc) {
   let had = null;
   const over = async (blocks) => {
@@ -54,9 +53,8 @@ function createNetworkHashrate(rpc) {
   return async (tip, fallback) => {
     if (had && had.tip === tip) return had.is;
     const [w, d] = await Promise.all([over(WEEK_BLOCKS), over(DAY_BLOCKS)]);
-    const week = w || d || Number(fallback) || 0, day = d || week;
-    const changed = Math.abs(day - week) > LUCK * week;
-    const is = { hashrate: changed ? day : week, hashrateOver: !w ? null : changed ? 'day' : 'week', hashrateWeek: week, hashrateDay: day };
+    const week = w || d || Number(fallback) || 0;
+    const is = { hashrate: week, hashrateOver: w ? 'week' : null, hashrateWeek: week, hashrateDay: d || week };
     if (w && d) had = { tip, is };      // otherwise it is asked again with the next look at the node
     return is;
   };

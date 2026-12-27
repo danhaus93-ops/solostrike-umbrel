@@ -303,7 +303,9 @@ function startSnapshotScheduler({ state, snapshots, configDir, intervalMs = 60 *
 // done from that day on, and the average over that time. What only the snapshots
 // know (the peak) is from `peakFrom` on; the days mined and their longest run stay
 // what they counted, and the card leaves them out.
-function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now(), engine = null) {
+// record: the best share ever and when it came, { d, ts } in seconds (best-diff.js). The days didn't note that of
+// LoneStrike Cash's SV2 miners until 3.9.54
+function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now(), engine = null, record = null) {
   const all = snapshots && Array.isArray(snapshots.daily) ? snapshots.daily : [];
   const days = all.filter((s) => s && typeof s.date === 'string' && s.date.startsWith(year + '-'));
   const mined = days.filter((s) => (s.avgHashrate || 0) > 0);
@@ -313,6 +315,8 @@ function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now(), eng
   });
   const thisYear = new Date(now).getUTCFullYear() === year;
   const whole = wholeYear(all, days, year, thisYear, now, engine);
+  const best = Math.max(thisYear ? Number(bestNow) || 0 : 0, record && new Date((Number(record.ts) || 0) * 1000).getUTCFullYear() === year ? Number(record.d) || 0 : 0);
+  if (whole) whole.bestShare = Math.max(whole.bestShare, best);
   if (!mined.length && !found.length && !whole) return null;
   const sum = mined.reduce((a, s) => a + (s.avgHashrate || 0), 0);
   // the longest run of days in a row with hashrate
@@ -331,7 +335,7 @@ function yearSummary(snapshots, blocks, year, bestNow = 0, now = Date.now(), eng
     avgHashrate: mined.length ? sum / mined.length : 0,
     peakHashrate: mined.reduce((m, s) => Math.max(m, s.peakHashrate || 0), 0),
     hashes: sum * 86400,
-    bestShare: Math.max(thisYear ? (Number(bestNow) || 0) : 0, days.reduce((m, s) => Math.max(m, s.bestShare || 0), 0)),
+    bestShare: Math.max(best, days.reduce((m, s) => Math.max(m, s.bestShare || 0), 0)),
     streak,
     blocks: found.length,
     miners: days.reduce((m, s) => Math.max(m, s.workersTotal || 0), 0),
@@ -360,6 +364,9 @@ function wholeYear(all, days, year, thisYear, now, engine) {
     }
   }
   if (!(work > 0)) return null;
+  // 3.9.54: never less than the days together. In LoneStrike Cash the engine adds up its V1 miners only: with most of
+  // the hashrate on SV2 the whole year came to less than its last month
+  work = Math.max(work, days.reduce((n, s) => n + (Number(s.avgHashrate) || 0) * Math.max(0, Math.min(DAY_MS, end - Date.parse(s.date))), 0) / 1000 / HASHES);
   return {
     whole: true,
     from: start,

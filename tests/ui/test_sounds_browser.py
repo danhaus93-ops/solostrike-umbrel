@@ -31,9 +31,9 @@ check, HOUR, DAY = T.check, T.HOUR, T.DAY
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'danhaus93-solostrike', 'ui', 'src')
 KINDS = ['hit', 'best', 'back', 'lost', 'pulse', 'block']
 # one sound, worked out as fast as it goes: its loudest moment (a mean over 50 ms, in dB), its peak, and what is left at the end
-RENDER = """async ([kind, set]) => {
+RENDER = """async ([kind, set, k = 1, good = 0]) => {
   const { desk, voices, gainOf, LASTS } = await import('/sound-box.js'), rate = 44100, C = window.OfflineAudioContext || window.webkitOfflineAudioContext, ac = new C(2, Math.ceil(rate * (LASTS[kind] + .5)), rate);
-  const out = desk(ac, ac.destination); out.gain.value = gainOf(100); voices(ac, out)(kind, set, .03);
+  const out = desk(ac, ac.destination); out.gain.value = gainOf(100); voices(ac, out)(kind, set, .03, k, good);
   const b = await ac.startRendering(), l = b.getChannelData(0), r = b.getChannelData(1), n = Math.floor(rate * .05); let peak = 0, loud = 0, bad = 0; const means = [];
   for (let i = 0; i + n <= l.length; i += n) { let s = 0; for (let j = i; j < i + n; j++) { const v = (l[j] * l[j] + r[j] * r[j]) / 2; if (!(v >= 0)) bad++; s += v; peak = Math.max(peak, Math.abs(l[j]), Math.abs(r[j])); } means.push(Math.sqrt(s / n)); }
   loud = Math.max(...means); const db = (x) => 20 * Math.log10(Math.max(x, 1e-6)), tail = Math.max(...means.slice(-10)); return { loud: db(loud), peak, tail: db(tail), bad, first: means.findIndex((x) => db(x) > -40) * .05 }; }"""
@@ -76,17 +76,23 @@ def main():
     with sync_playwright() as p:
         browser, visit = T.dashboard(p, args)
 
-        print('[1] The eighteen sounds')
+        print('[1] The sounds')
         pg = browser.new_page()
         pg.goto(f'http://127.0.0.1:{srv.server_address[1]}/')
         louds = {}
         for s in ('btc', 'steam', 'cash'):
-            for k in KINDS:
+            for k in KINDS + ['bolt']:      # 3.9.54: a share's, while the Hunt shows it as lightning
                 r = pg.evaluate(RENDER, [k, s])
                 louds[f'{s} {k}'] = r['loud']
                 check(f'{s} {k}: {r["loud"]:.1f} dB, up to {r["peak"]:.2f}', r['bad'] == 0 and -26 < r['loud'] < -8 and .1 < r['peak'] < .98 and r['tail'] < -48 and 0 <= r['first'] < .3, r)
         span = max(louds.values()) - min(louds.values())
         check(f'none stands out: {span:.1f} dB between the loudest and the softest', span < 11, louds)
+        # 3.9.54: the shares of a rental sound like its card's picture: a weak one softer than a share of your own, a great
+        # one louder, and none of them a ping: no note in it that stands out from everything else and goes on
+        ping = pg.evaluate(RENDER, ['hit', 'btc', .36, 0])['loud']
+        for k in pg.evaluate("async () => (await import('/sound-box.js')).CARD_SOUNDS"):
+            weak, good, great = (pg.evaluate(RENDER, [k, 'cash', .36 + .5 * q, q]) for q in (.05, .4, .9))
+            check(f"a rental's {k}: {weak['loud']:.1f}, {good['loud']:.1f}, {great['loud']:.1f} dB", all(x['bad'] == 0 and x['peak'] < .98 and x['tail'] < -48 and 0 <= x['first'] < .1 for x in (weak, good, great)) and weak['loud'] < ping + 1.5 and weak['loud'] < good['loud'] < great['loud'] < -8 and weak['loud'] > -32, (ping, weak, good, great))
         pg.close()
 
         now = int(time.time() * 1000)
@@ -135,7 +141,8 @@ def main():
             pg = visit(coin, full(coin), init=listen, clock=noon, **{'size': (390, 844), **extra, 'store': {**on, **extra.get('store', {})}})
             st = {k: v for k, v in full(coin).items() if k in ('shares', 'bestshare', 'workers', 'hashrate', 'networkStats', 'blocks')}
             print(f'  {coin}' + (', on the wall' if wall else ''))
-            step = lambda **o: (st.update(copy.deepcopy(o)), pg.live(st), pg.wait_for_timeout(350), pg.clock.fast_forward(100), pg.wait_for_timeout(250), heard(pg))[-1]  # noqa: E731, B023
+            step = lambda ms=100, **o: (st.update(copy.deepcopy(o)), pg.live(st), pg.wait_for_timeout(350), pg.clock.fast_forward(ms), pg.wait_for_timeout(250), heard(pg))[-1]  # noqa: E731, B023
+            beat = lambda *b: (pg.tell('BEATS', [list(b)]), pg.wait_for_timeout(350), heard(pg), pg.clock.fast_forward(b[0] + 80), pg.wait_for_timeout(250), heard(pg))  # noqa: E731, B023
             step()
             check('before the first tap nothing is heard, and nothing goes wrong', step(bestshare=9e12) == [] and not pg.errs, pg.errs)
             pg.mouse.click(200, 5)
@@ -143,9 +150,15 @@ def main():
             pg.clock.fast_forward(100000)
             pg.wait_for_timeout(300)
             heard(pg)
-            check('a new best share', step(bestshare=9.6e12) == [f'{s} best'])
-            sh = dict(st['shares'], acceptedCount=st['shares']['acceptedCount'] + 1)
-            check('a share', step(shares=sh) == [f'{s} hit'])
+            check('a new best share', step(ms=2700, bestshare=9.6e12) == [f'{s} best'])
+            pg.clock.fast_forward(70000)
+            # 3.9.54: a share on its beat, not before, and with a new best one its bells
+            got = beat(900, 1, 5e6, 0)
+            check('a share, when its beat is due', got[2] == [] and got[5] == [f'{s} hit'], got)
+            got = beat(900, 1, 3e13, 1)
+            check('a new best one: the bells come with it, and not again with the numbers', got[2] == [] and got[5] == [f'{s} hit', f'{s} best'] and step(ms=2700, bestshare=3e13) == [], got)
+            got = (pg.tell('BEATS', [[500, 1, 5e6, 0], [620, 3, 5e6, 0], [1400, 1, 0, 0]]), pg.wait_for_timeout(300), pg.clock.fast_forward(1600), pg.wait_for_timeout(300), heard(pg))[-1]
+            check('two that lie too close are heard as one', got == [f'{s} hit'] * 2, got)
             ws = copy.deepcopy(st['workers'])
             ws[1]['status'] = 'offline'
             check('a miner that drops out', step(workers=ws) == [f'{s} lost'])

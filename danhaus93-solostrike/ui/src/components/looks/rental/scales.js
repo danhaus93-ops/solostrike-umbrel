@@ -7,7 +7,7 @@
 // cash sinks a little. A block is one great pickaxe that takes the last of them: down goes the cash, and it's yours.
 // In between a stream of small ones: the tries that were too weak to be a share.
 // His engraving (Gemini), cut to pieces: the stand, the beam, a bowl, the cash, a weight. The chains are drawn here.
-import { EASE, TAU, clamp, mix, rgba, rng, rr, shortDiff } from '../../rental/draw.js';
+import { EASE, TAU, clamp, mix, rgba, rng, rr } from '../../rental/draw.js';
 import { noteFace, useGlyph } from '../stack.js';
 import { CRACK, LOCK_COUNT, inFrame, put, stepScene, thinOut } from './steps.js';
 
@@ -21,7 +21,7 @@ export const aim = (f, up) => { const n = Math.min(LOCK_COUNT, Math.floor(f * LO
 const linear = (q) => (q < 0.5 ? Math.cbrt(q / 4) : 1 - Math.cbrt(2 * (1 - q)) / 2);      // EASE.io the other way round: from where it is to how long it has been going
 
 const scales = {
-  size: [334, 286], turn: 1.15, hit: HIT, keep: 10, from: [-98, 20], alive: true,
+  size: [334, 286], turn: 1.15, hit: HIT, keep: 10, from: [-98, 20], alive: true, spot: (r) => [84 + ((r.seed * 23) % 24), 6],
   words: { font: TITLE, under: BOOK, weight: 400, size: 0.9, big: INK, small: RED, patch: paper, solid: 0.95, at: [0, -34] },
   bill: (x) => { const im = noteFace(useGlyph(null)); x.drawImage(im, 0, 1.8, 64, 28.4); },
   paint(v, P, T) {
@@ -92,9 +92,7 @@ const scales = {
     };
     const spot = (j) => onPan(IN[j][0] + wide(j) * 0.30, IN[j][1] + 5 - high(j) * 0.70);
     if (!S.calm && !fresh && t - A.last < 90 && up.length && (blk < 0 || blk > CRACK.end)) for (let i = 0; i < 2; i++) { const u = t * 0.55 + i / 2, q = u % 1, r = rng(Math.floor(u) * 13 + i * 7 + 1), y = r(), vary = r(), j = up[Math.min(up.length - 1, Math.floor(r() * 1.6))]; thrown(20 + 5 * r(), spot(j), Math.min(1, q / 0.48), (q - 0.48) / 0.55, y, vary, 2, 0.03); }      // too weak to be a share
-    for (const r of live) { const m = A.aims.get(r.seed), j = m.take.length ? m.take[0] : m.at; if (j === undefined && r.f < 1) continue; if (!m.H || r.age < HIT) m.H = spot(j === undefined ? 4 : j); thrown(m.L, m.H, r.age / HIT, r.age - HIT, m.y, m.v, r.f >= 1 ? 1.5 : 2, r.f >= 1 ? 1.5 : m.take.length ? 1 : push(r) * 0.9);
-      // how good it was
-      const g = (r.age - HIT) / 0.95; if (r.sd && g > 0 && g < 1 && v.labels !== false) { x.globalAlpha = clamp(g * 8, 0, 1) * clamp((1 - g) * 3, 0, 1); x.font = `700 10.5px ${BOOK}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = PAPER; x.lineWidth = 3.4; const word = shortDiff(r.sd), px = Math.min(m.H[0] + 8, v.r - 18), py = m.H[1] - 17 - 20 * EASE.out(g); x.strokeText(word, px, py); x.fillStyle = m.take.length ? RED : INK; x.fillText(word, px, py); x.globalAlpha = 1; } }
+    for (const r of live) { const m = A.aims.get(r.seed), j = m.take.length ? m.take[0] : m.at; if (j === undefined && r.f < 1) continue; if (!m.H || r.age < HIT) m.H = spot(j === undefined ? 4 : j); thrown(m.L, m.H, r.age / HIT, r.age - HIT, m.y, m.v, r.f >= 1 ? 1.5 : 2, r.f >= 1 ? 1.5 : m.take.length ? 1 : push(r) * 0.9); }      // (how good it was rises from there: spot, above)
     const n = Math.ceil(S.pile - 1e-6); if (n > 0) { const word = `×${n}`; x.font = `400 13px ${TITLE}`; const w = x.measureText(word).width + 12; rr(x, -162, -138, w, 17, 2); x.fillStyle = INK; x.fill(); x.fillStyle = PAPER; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(word, -156, -128.6); }
   },
 };

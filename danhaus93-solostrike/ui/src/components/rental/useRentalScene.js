@@ -7,15 +7,21 @@
 // place()   says where it goes, from the card's layout: { w, h, box }
 // mode      the custom property its CSS names the layout in
 //
+// said      an element over the picture's place: each share's difficulty rises there from where it lands (3.9.54).
+//           Gavin: "Should all the rental cards for all themes both apps also show each shares difficulty?"
+// sound     what its shares sound like while it is on the screen (sound-box.js)
+//
 // Returns the finished round's numbers while a block pays out (paying: the scene
 // is at it, the full-screen celebration gone): they stay on the card until the
 // scene has moved on to the next round, else null.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { cardShare, onBeatSoon, onRentalCard, strength } from '../../share-beat.js';
+import { sayShare } from '../../hunt-said.js';
 
-export function useRentalScene({ create, place, mode, canvas, slot, rental, net, reward, unit, hold, calm, text, setup = null }) {
-  const scene = useRef(null), feed = useRef({ q: [], pay: [], n: 0, blocks: 0, key: null, raf: 0, seen: true, last: 0, showing: false });
+export function useRentalScene({ create, place, mode, canvas, slot, rental, net, reward, unit, hold, calm, text, setup = null, said = null, sound = '' }) {
+  const scene = useRef(null), feed = useRef({ q: [], say: [], pay: [], n: 0, blocks: 0, key: null, raf: 0, seen: true, last: 0, showing: false, beat: -1e9, at: null });
   const [showing, setShowing] = useState(null);         // the finished round's numbers, while its block pays out
-  const latest = useRef({}); latest.current = { hold, place };
+  const latest = useRef({}); latest.current = { hold, place, rental, calm, sound };
 
   // the loop: runs from an event until nothing moves any more
   const wake = useRef(() => {});
@@ -32,11 +38,19 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
       if (f.pay.length && !wait && f.pay[0][0] <= t) { V.block(t, f.pay.shift()[1]); f.opened = true; setShowing((s) => s && { ...s, paying: true }); }
       const old = f.q.filter((x) => x[0] < t - 3);       // from while the card was out of sight: the hardest will do
       if (old.length > 1) f.q.splice(0, old.length, [t, Math.max(...old.map((x) => x[1]))]);
-      while (!f.pay.length && f.q.length && f.q[0][0] <= t) V.share(f.q.shift()[1], t);
+      // each: [when, its difficulty, how many it stands for, when it is due to land, only to catch up]
+      while (!f.pay.length && f.q.length && f.q[0][0] <= t) {
+        const [, d, n = 1, due = 0, quiet] = f.q.shift(); if (quiet && V.state(t).best >= d) continue;
+        const to = V.share(d, t), lands = due || t + (V.after ? V.after(d) : 0); if (to && !quiet) f.say.push([lands, d, n, to]); if (!due && !quiet && !latest.current.calm) cardShare({ d, at: lands * 1000 });
+      }
+      if (f.say.length) {
+        const now = f.say.filter((x) => x[0] <= t); f.say = f.say.filter((x) => x[0] > t); const box = said && said.current, r = latest.current.rental, A = f.at;
+        if (box && A && r) for (const [, d, n, to] of now) sayShare(box, { d, n, f: strength({ d }, r.hashrate) }, to.x - A.x, to.y - A.y, A.w, A.h);
+      }
       const busy = V.frame(cv.getContext('2d'), t), paying = V.state(t).paying;
       // it is over: on to the next round's numbers
       if (f.showing && f.opened && !f.pay.length && !paying) { f.showing = f.opened = false; setShowing(null); }
-      if (busy || (f.pay.length ? !wait : f.q.length)) f.raf = requestAnimationFrame(frame);
+      if (busy || f.say.length || (f.pay.length ? !wait : f.q.length)) f.raf = requestAnimationFrame(frame);
       else if (paying) { clearTimeout(f.nap); f.nap = setTimeout(() => wake.current(), 500); }   // Static Mode: it stands open, and nothing moves
     };
     wake.current = () => { if (!f.raf) f.raf = requestAnimationFrame(frame); };
@@ -51,6 +65,16 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
     return () => { cancelAnimationFrame(f.raf); clearTimeout(f.nap); f.raf = 0; document.removeEventListener('visibilitychange', vis); if (io) io.disconnect(); if (undo) undo(); scene.current = null; f.key = null; };
   }, []);
 
+  // while it can be seen, its shares sound like it
+  useEffect(() => onRentalCard(() => { const { rental: r, sound: made } = latest.current, e = canvas.current; return r && made && e && e.isConnected && feed.current.seen && !document.hidden ? { name: r.name, hashrate: r.hashrate, sound: made } : null; }), []);
+
+  // 3.9.54: each of its shares at the moment it is heard, as The Hunt has them (share-beat.js)
+  useEffect(() => onBeatSoon((b) => {
+    const f = feed.current, V = scene.current, { rental: r, calm: still } = latest.current, own = r && b.rented.find((x) => x[0] === r.name); if (!V || !own || !(own[2] > 0) || still) return;      // (where nothing may move, the picture goes by the pool's numbers, below)
+    f.beat = b.at; if (V.setLive) V.setLive(true); if (document.hidden || !f.seen || f.pay.length || V.state(b.at / 1000).paying) return;
+    f.q.push([b.at / 1000 - (V.after ? V.after(own[2]) : 0), own[2], own[1], b.at / 1000]); f.q.sort((x, y) => x[0] - y[0]); wake.current();
+  }), []);
+
   // its size, in the layout the card is in now
   useLayoutEffect(() => {
     const cv = canvas.current, el = slot.current, root = cv && cv.parentElement;
@@ -63,6 +87,7 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
       const W = root.clientWidth, H = root.clientHeight, top = (S.top - R.top) / k, bottom = (S.bottom - R.top) / k;
       if (!(W > 0) || !(H > 0) || bottom - top < 40) return;
       const at = (e) => { const r = e.getBoundingClientRect(); return { l: (r.left - R.left) / k, r: (r.right - R.left) / k, t: (r.top - R.top) / k, b: (r.bottom - R.top) / k }; };
+      feed.current.at = { x: (S.left - R.left) / k, y: top, w: S.width / k, h: bottom - top };
       const { w, h, box } = latest.current.place({ mode: getComputedStyle(el).getPropertyValue(mode).trim(), W, H, top, bottom, right: (S.right - R.left) / k, root, at });
       const dpr = Math.min((window.devicePixelRatio || 1) * Math.max(1, k), 2), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
       V.resize({ w, h, dpr, box });                      // draws its parts, which takes a moment: the old picture stays up
@@ -94,7 +119,7 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
     const lastN = tries.length ? tries[tries.length - 1][0] : f.n;
     const key = rental.name + '|' + rental.since;
     if (f.key !== key) {                                 // another rental, or the first look: as it stands
-      f.key = key; f.q = []; f.pay = []; f.n = lastN; f.blocks = blocks.length; f.vault = rental.vault; f.showing = f.opened = false;
+      f.key = key; f.q = []; f.say = []; f.pay = []; f.n = lastN; f.blocks = blocks.length; f.vault = rental.vault; f.showing = f.opened = false;
       V.setNet(net); V.load({ best, cracked: blocks.length, deep, tries }); setShowing(null); wake.current();
       return;
     }
@@ -106,13 +131,15 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
       // a moment for the full-screen celebration to come up: the card waits behind it
       for (const b of blocks.slice(f.blocks)) f.pay.push([now + 1.2, `+${(Number(b.amount) || reward).toFixed(2)} ${unit}`]);
       f.blocks = blocks.length; f.showing = true; f.opened = false;
-      f.q = [];                                          // what comes now is for the next round
+      f.q = []; f.say = [];                              // what comes now is for the next round
       // the finished round's numbers, with the share that solved it if it is new
       const was = f.vault || rental.vault, solve = Math.max(0, ...fresh.filter((d) => net > 0 && d >= net * 0.999));
       setShowing({ vault: solve ? { ...was, top: [solve, ...was.top].slice(0, 3) } : was, blocks: blocks.slice(0, blocks.length - 1) });
       fresh = fresh.filter((d) => d !== solve);
     }
     f.vault = rental.vault;
+    // told one by one, as they land (above)
+    const told = performance.now() - f.beat < 9000; if (told) fresh = []; else if (V.setLive) V.setLive(false);
     // a rental can send a dozen shares a second: show the hardest and a few of
     // the rest, spread over the time until the next look
     if (fresh.length > 8) {
@@ -126,7 +153,7 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
     // caught up with the best the API has, whatever was missed on the way
     if (!f.pay.length && !V.state(now).celebrating) {
       const shown = Math.max(V.state(now).best, ...f.q.map((x) => x[1]), 0);
-      if (best > shown) f.q.push([now + 0.1 + fresh.length * step, best]);
+      if (best > shown) f.q.push(told ? [now + 3, best, 1, 0, true] : [now + 0.1 + fresh.length * step, best]);
       else if (best < V.state(now).best && !blocks.length === !V.state(now).cracked) { f.q = []; V.load({ best, cracked: blocks.length, deep, tries }); }
     }
     wake.current();

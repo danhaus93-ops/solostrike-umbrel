@@ -327,13 +327,14 @@ def main():
         pg.evaluate(at, 'network')
         top = st['netBlocks'][0]['height']
         cells = "() => Object.fromEntries([...document.querySelectorAll('[data-lc=network] .lc-line')].map((c) => [c.querySelector('.lc-lab').textContent, c.querySelector('.lc-lab + div').textContent]))"
-        # 3.9.45: a week of blocks, as mempool.space has it, with the last day beside it; the other way round once a drop is real
+        # 3.9.45: a week of blocks, as mempool.space has it, with the last day beside it. However far that one is from it:
+        # Gavin had 1084 in the big letters where everybody else said 876 (3.9.54)
         c = pg.evaluate(cells)
         check("the network's hashrate over a week, and the last day's beside it", c.get('Net Hashrate · 7d') == '1060 EH/s24h 974', c)
-        pg.live({'network': {**st['network'], 'hashrate': 6.62e20, 'hashrateOver': 'day', 'hashrateWeek': 9.34e20, 'hashrateDay': 6.62e20}})
+        pg.live({'network': {**st['network'], 'hashrate': 8.7605e20, 'hashrateOver': 'week', 'hashrateWeek': 8.7605e20, 'hashrateDay': 1.084e21}})
         pg.wait_for_timeout(700)
         c = pg.evaluate(cells)
-        check('  the other way round when it really dropped', c.get('Net Hashrate · 24h') == '662 EH/s7d 934', c)
+        check('  and it stays that way when the day is far from it', c.get('Net Hashrate · 7d') == '876 EH/s24h 1084', c)
         pg.live({'network': {'height': top, 'difficulty': 1.4829e14, 'hashrate': 9e20, 'hashrateOver': None, 'hashrateWeek': 9e20, 'hashrateDay': 9e20}})
         pg.wait_for_timeout(700)
         c = pg.evaluate(cells)
@@ -415,6 +416,28 @@ def main():
             check(f'{n}: shown large, nothing runs over', pg.locator('[data-hero]').count() == n and not pg.evaluate(LOOK) and not pg.errs, (pg.locator('[data-hero]').count(), pg.evaluate(LOOK)[:4], pg.errs))
             free = pg.locator('.lc-step[data-free]').count()
             check(f'{n}: the podium keeps its three steps', free == 3 - n and pg.locator('.lc-step').count() == 3, free)
+            pg.context.close()
+        # 3.9.54: "Last share" counts by the second and starts over with each share the pool tells of. It said how old the
+        # pool's own file was, "47s" with a share every five seconds
+        for coin, n in (('btc', 1), ('bch', 3), ('btc', 6)):
+            st, at_ = state(coin, crew=n), int(time.time() * 1000)
+            for w in st['workers']:
+                w['lastSeen'] = at_ - 46000
+            pg = visit(coin, st, size=(375, 812))
+            old = lambda: [int(x) for x in re.findall(r'\b(\d+)s\b', pg.locator('[data-lc="crew"]').first.inner_text() if n < 4 else pg.evaluate("() => [...document.querySelectorAll('.ss-card-chrome')].find((e) => /the crew/i.test(e.innerText)).innerText"))]      # noqa: B023, E731
+            tell_ = lambda i: (lambda t: pg.tell('SHARES', {'now': t, 'w': [[st['workers'][i]['name'], t]]}))(int(time.time() * 1000))      # noqa: B023, E731
+            a = old()
+            pg.wait_for_timeout(2100)
+            b = old()
+            tell_(0)
+            pg.wait_for_timeout(200)
+            c = old()
+            pg.wait_for_timeout(2100)
+            d = old()
+            tell_(0)
+            pg.wait_for_timeout(200)
+            e = old()
+            check(f'{coin}, {n} miners: the last share counts, and starts over with the next', len(a) == n and all(1 <= y - x <= 4 for x, y in zip(a, b)) and c[0] <= 1 and 1 <= d[0] <= 4 and e[0] <= 1 and all(x > 45 for x in c[1:] + e[1:]) and not pg.errs, (a, b, c, d, e, pg.errs))
             pg.context.close()
         pg = visit('btc', state('btc', crew=4))
         tot = pg.locator('[data-crew-totals]').inner_text()

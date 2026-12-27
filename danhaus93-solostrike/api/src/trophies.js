@@ -45,7 +45,7 @@ function facts(state, { sv2 = 0, crowns = null } = {}) {
     first: mined ? num(since.since) || (seen.length ? Math.min(...seen) : 0) || Date.now() : 0,
     work: num(since.work) * HASHES, sv2: num(sv2), best,
     // each share that is known with its day, for when a step was reached at the latest
-    shares: [...calls.filter(Boolean).map((c) => ({ d: num(c.diff), at: num(c.ts), who: c.workerName })), { d: num(pulse.d), at: num(pulse.ts) * 1000, who: null }].filter((x) => x.d && x.at),
+    shares: [...calls.filter(Boolean).map((c) => ({ d: num(c.diff), at: num(c.ts), who: c.workerName })), { d: num(pulse.d), at: num(pulse.ts) * 1000, who: pulse.who || null }].filter((x) => x.d && x.at),
     crew, rental: old || now || null, crowns,
     blocks: (Array.isArray(state.blocks) ? state.blocks : []).filter((b) => b && !b.external && b.state !== 'orphaned').map((b) => ({ at: num(b.ts || b.timestamp) || null, who: b.finder || null })),
   };

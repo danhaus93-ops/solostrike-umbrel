@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// how large a box has become, in px: [ref, width, height]
+// how large a box has become, in px: [ref, width, height]. Whenever the box comes: it used to be looked for once, when its
+// card first appeared, and a card that waits for its data draws it only later. The trophy room stayed empty for
+// everyone who opened the page in the first minute after the update that brought it, and so did the list of the
+// Luckiest Striker once you joined Pulse from that card (3.9.54)
 export function useBox() {
-  const ref = useRef(null), [box, set] = useState([0, 0]);
-  useEffect(() => {
-    const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const read = () => set((b) => { const w = el.clientWidth, h = el.clientHeight; return b[0] === w && b[1] === h ? b : [w, h]; });
-    const ro = new ResizeObserver(read); ro.observe(el); read();
-    return () => ro.disconnect();
-  }, []);
+  const [box, set] = useState([0, 0]), [ref] = useState(() => {
+    let ro = null;
+    const take = (el) => {
+      take.current = el; if (ro) { ro.disconnect(); ro = null; } if (!el || typeof ResizeObserver === 'undefined') return;
+      const read = () => set((b) => { const w = el.clientWidth, h = el.clientHeight; return b[0] === w && b[1] === h ? b : [w, h]; });
+      ro = new ResizeObserver(read); ro.observe(el); read();
+    };
+    take.current = null; return take;
+  });
   return [ref, box[0], box[1]];
 }
 

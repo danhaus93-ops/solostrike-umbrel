@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.53"
+version: "3.9.54"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,48 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.54 — Every strike is a real share
+
+
+  ⚡ In The Hunt, every bolt and every pickaxe hit is now a share of yours, at the very moment its sound is heard, in every theme. Its difficulty rises from where it struck: the better the share, the bigger the strike, and a new best is gold. With many miners or a rental there are at most three strikes a second, and the rest are counted on them: "+8". Before, the strikes came by chance, and the sound was often somewhere in between.
+
+
+  ⛏ The rental cards show each share of the rental the same way, in every theme, and it sounds like what you see: Strike Gold's drill hammers into the rock, The Iron Mole pounds and steams. Your own miners' shares stay out of there.
+
+
+  🌍 Pulse's globe comes closer: two fingers, a double tap, or the wheel on a computer. It turns with your finger now, not against it. Pools in one place are one light with their number, ×3, and come apart as you get closer.
+
+
+  🎯 The same numbers as mempool.space: the forecast of the next difficulty change now matches theirs. Right after a change, ours went by the few blocks since then: on December 27 it said +12.67% where mempool.space said +0.69%. Now the blocks before the change count too, until a quarter of the period has passed.
+
+
+  🌐 So does the network hashrate, which is always that of the last 7 days, with the last 24 hours in small print beside it. Before, the 24 hours took over when they were far from the week.
+
+
+  📈 Firepower's line stands up again after a rental. On a computer it was measured by the pool's old averages, so for a week after a rental your own miners were a flat line on the floor. Now they set the height, on every page, and a rental is a tower that goes out through the top, with how high it went beside it. "Peak" is the highest point of the range you picked.
+
+
+  ⏱ "Last share" counts by the second and starts over with every share. Before, it could be up to a minute behind.
+
+
+  📱 The big pages fit every phone held sideways. A small phone shows the same page as a large one, just smaller. The arrows and dots for the pages are in the footer now, where they cover nothing, and the names of miners and pools are written out.
+
+
+  🖼 Wall mode shows the day of the week and the date over the clock, and says when a miner that hangs is being restarted. Every pool on Pulse is on the map. Before, only the pools that share a location had a light, so you could count four for twelve pools. The ones that don't share theirs stand at a spot of their own and are a little dimmer.
+
+
+  🌡 A miner's temperature has the same colors on the wall, in The Crew and on a computer: green, light blue when it gets warm, amber from your warning on, and red from your limit on. Before, amber was a blue in some themes.
+
+
+  🎉 When you find a block, the party fills a wide screen, too: a computer, a tablet or a phone held sideways. Before, its picture was small there.
+
+
+  🏆 The Trophy Room fills by itself if you open the page right after an update. Before, it stayed empty until you loaded the page again. So did the list of the Luckiest Striker after you joined Pulse from that card.
+
+
+  🙌 A trophy for a best share now says which miner won it, and Share Diagnostics show the port your miner really connects to.
+
+
   v3.9.53 — Checked from top to bottom
 
 

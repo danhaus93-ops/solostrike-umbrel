@@ -302,7 +302,7 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
     } catch (_) { return false; }
   }
 
-  return { share, fromEngine, blocks, list, reset, load, save, _runs: () => runs };
+  return { share, fromEngine, blocks, list, reset, load, save, is: (key) => runs.has(key), _runs: () => runs };
 }
 
 module.exports = { createRentals, kindByName, RENTAL_NAME };

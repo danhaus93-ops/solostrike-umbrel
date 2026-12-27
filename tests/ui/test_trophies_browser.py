@@ -84,6 +84,26 @@ def main():
             check('  what is won has its colors, what is to come stands in the dark', all(hue[t] < .004 for t in hue if t not in won) and all(hue[t] > .02 for t in won - {'silver'}), {t: round(v, 4) for t, v in hue.items()})
             pg.context.close()
 
+        # a page that was opened before the pool knew of any trophies, as after the update that brings them: the room had its
+        # heading and nothing else until the page was loaded again (3.9.54)
+        LIE = "() => [...document.querySelectorAll('[data-lc=trophies] [data-trophy] > b')].map((b) => [b.className, b.style.fontSize, Math.round(b.getBoundingClientRect().height)])"
+        for coin in ('btc', 'bch'):
+            pg = visit(coin, full(coin))
+            pg.evaluate(TO, 'trophies')
+            pg.wait_for_function("() => document.querySelectorAll('[data-lc=trophies] [data-cup] image').length === 12", timeout=8000)
+            pg.wait_for_timeout(300)
+            want = pg.evaluate(LIE)
+            pg.context.close()
+            pg = visit(coin, {**full(coin), 'trophies': None})
+            pg.evaluate(TO, 'trophies')
+            pg.wait_for_timeout(400)
+            before = pg.locator('[data-lc=trophies] [data-trophy]').count()
+            pg.live(full(coin))
+            pg.wait_for_timeout(1500)
+            got = pg.evaluate(LIE)
+            check(f'{coin}: opened before there were any, the room fills by itself', before == 0 and pg.locator('[data-lc=trophies] [data-cup] image').count() == 12 and got == want and not pg.errs, (before, got, want, pg.errs))
+            pg.context.close()
+
         # the Steampunk set is shown as it was painted, but its block, in Bitcoin's orange, is green in LoneStrike Cash (3.9.52)
         for coin, theme, green in (('btc', 'steampunk', False), ('bch', 'steampunk', True), ('bch', 'cash', True), ('bch', 'jade', True)):
             st = full(coin)
@@ -182,6 +202,7 @@ def main():
         pg = visit('btc', full('btc'))
         pg.evaluate(TO, 'luckrace')
         pg.wait_for_selector('[data-race]')
+        many = pg.locator('[data-race]').count()
         rows = lambda: pg.evaluate("() => [...document.querySelectorAll('[data-race]')].sort((a, b) => a.dataset.race - b.dataset.race).map((e) => [e.querySelector('.rc-nm b').textContent, e.querySelector('.rc-x').textContent, e.classList.contains('me'), !!e.querySelector('.rc-crown')])")
         r = rows()
         check('by luck, whoever it is, and the leader wears the crown', [x[:2] for x in r[:5]] == [['striker-a1b2', '5.8×'], ['Rocky Hash', '3.1×'], ['striker-c90d', '2.4×'], ['YOU', '1.3×'], ['BigRig', '0.9×']] and [x[3] for x in r].count(True) == 1 and r[0][3], r)
@@ -208,6 +229,10 @@ def main():
         pg.click('[data-race-join]')
         pg.wait_for_timeout(300)
         check('  which joins', any(q == '/api/network-stats/enable' for q, _ in pg.posts), pg.posts)
+        # the list is drawn into the same card, which had no place measured for it: it stayed empty (3.9.54)
+        pg.live(full('btc'))
+        pg.wait_for_timeout(700)
+        check('  and then the race is there, without loading the page again', pg.locator('[data-race]').count() == many > 1 and not pg.errs, (pg.locator('[data-race]').count(), many, pg.errs))
         pg.context.close()
         pg = visit('btc', {**T.EMPTY, 'networkStats': {'enabled': True, 'peers': []}})
         check('nobody yet: it says so', 'Nobody is in the race yet.' in pg.locator('[data-lc=luckrace]').text_content() and not pg.errs, pg.errs)

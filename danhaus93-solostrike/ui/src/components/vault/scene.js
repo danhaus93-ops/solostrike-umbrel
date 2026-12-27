@@ -308,7 +308,9 @@ export function createVault(options = {}) {
     runs.push({ t0: t, f, run, best: isBest && f > 0.12 });
     if (runs.length > 7) runs.shift();
     if (isBest) earn(t, run);
+    return { x: view.cx + turn * (26 + 22 * f) * view.s, y: view.cy - 34 * view.s };      // 3.9.54: over the wheel, to the side it was turned: how good it was (useRentalScene.js)
   }
+  const after = (sd) => 0.1 + 0.3 * Math.max(nearBlock(sd, net), 0.05);
   // A block: the vault opens, pays out, shuts and sets a new combination
   function block(t, amount) {
     if (crack) { queue.push(amount); return; }
@@ -532,7 +534,7 @@ export function createVault(options = {}) {
       || moving(fill, t) || moving(wheel, t) || moving(pile, t) || locks.some((l) => moving(l, t));
   }
   return {
-    resize, setNet, load, share, block, frame, busy,
+    resize, setNet, load, share, after, block, frame, busy,
     // the paintings: { wall, inside, wheel, bolt, cash, pin, arm, leaf }, pictures that have loaded
     setArt: (a) => { pics = a || null; if (view) art = paint(view); dirty = true; },
     setCalm: (v) => { calm = !!v; dirty = true; },

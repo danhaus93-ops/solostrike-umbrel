@@ -155,10 +155,10 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
   useEffect(() => { if (rental && rental.name !== pick) setPick(rental.name); }, [rental && rental.name]);
   const net = Number(network && network.difficulty) || 0;
   const reward = Number(blockReward && blockReward.totalBtc) || 3.125;
-  const canvas = useRef(null), slot = useRef(null);
+  const canvas = useRef(null), slot = useRef(null), said = useRef(null);
   const still = useReducedMotion(), [iron] = useState(isMole), title = mineTitle();      // the page loads again when the theme is changed
   const text = useMemo(() => { const up = (s) => tt(s).toLocaleUpperCase(); return { deep: up('Shares this deep'), togo: tt('{n}× to go'), block: up('Block'), strike: up('Gold strike!') }; }, [tt]);
-  const { showing, scene, wake } = useRentalScene({ create: iron ? createMole : createMine, place: iron ? placeMole : place, mode: '--mc-mode', canvas, slot, rental, net, reward, unit: 'BTC', hold, calm: calm || still, text,
+  const { showing, scene, wake } = useRentalScene({ create: iron ? createMole : createMine, place: iron ? placeMole : place, mode: '--mc-mode', canvas, slot, said, sound: iron ? 'mole' : 'drill', rental, net, reward, unit: 'BTC', hold, calm: calm || still, text,
     setup: withPaintings(iron ? loadMole : loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
@@ -173,7 +173,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
     const id = setTimeout(() => setCounted(true), STRIKE.title * 1000);
     return () => clearTimeout(id);
   }, [paying]);
-  useFitWords(() => canvas.current && canvas.current.parentElement, '.mc-lab,.mc-big,.mc-sub,.mc-foot > :first-child', [tt, rental, showing, counted]);
+  useFitWords(() => canvas.current && canvas.current.parentElement, '.mc-lab,.mc-big,.mc-val,.mc-sub,.mc-foot > :first-child', [tt, rental, showing, counted]);
   if (!rental) return null;
 
   const s = mineStats({ rental: showing ? { ...rental, vault: showing.vault, blocks: counted ? rental.blocks : showing.blocks } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });
@@ -198,7 +198,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
             {rental.kind !== 'preview' && <ShareButton className="" kind="rental" tt={tt} draw={() => drawRental({ hr: Math.max(rental.hashrate || 0, rental.average || 0), where: `${SHORT[rental.kind] || tt(KINDS.rental)} · ${s.time}`, best: (rental.vault.top || [])[0] || 0, need: net, found: (rental.blocks || []).length, at: rental.last }, tt)}><ShareIcon/></ShareButton>}
           </div>
         </div>
-        <div className="mc-scene" ref={slot} />
+        <div className="mc-scene" ref={slot}><div className="rent-said" ref={said} aria-hidden="true"/></div>
         <div className="mc-nums">
           <div className="mc-num"><div className="mc-lab">{tt('Layers down')}</div><div className="mc-big amb">{tt('{n} of 7').replace('{n}', layers)}</div><div className="mc-sub">{tt('each 10× harder')}</div></div>
           <div className="mc-num"><div className="mc-lab">{tt('Gold strikes')}</div><div className="mc-big">{s.found}</div><div className="mc-sub">{s.found ? `+${s.won.toFixed(2)} BTC` : tt('so far')}</div></div>

@@ -37,6 +37,7 @@ export function createMole(options = {}) {
   let calm = !!options.calm, active = true, view = null, art = null, parts = null;
   let net = 0, best = 0, found = 0, waiting = 0, turned = false;
   const depth = tween(ABOVE), bars = tween(0), runs = [], queue = [], bits = [];
+  let told = false;      // the pool's own count has each share already before it is seen (3.9.54)
   let strike = null, steps = [], dirty = true, stale = true, counts = Array(LAYER_COUNT).fill(0), later = null, labelled = '', shot = 0, veil = null, marks = [], angle = 0, last = 0, bite = 0;
   const dice = rng(1897);
 
@@ -141,7 +142,9 @@ export function createMole(options = {}) {
     if (calm) { count(sd); mark(sd); if (isBest) { depth.a = depth.b = f; depth.t0 = -1e9; } return; }
     const run = 0.13 + 0.46 * f; runs.push({ t0: t, sd, f: Math.max(f, 0.012), run, a: dice() * TAU, r: dice(), best: isBest && f > 0.3, n: shot++, landed: false }); if (runs.length > 9) runs.shift();
     if (isBest) go(depth, f, t + run + 0.12, mix(0.7, 1.7, clamp(f - at(depth, t), 0, 0.5) / 0.5), EASE.io, t);
+    return { x: (SX + (runs[runs.length - 1].a > Math.PI && !isBest && Math.abs(yOf(f) - yOf(at(depth, t))) * view.s > 44 ? 1 : -1) * (half() + 34)) * view.s, y: yOf(f) * view.s };      // 3.9.54: where it lands (useRentalScene.js)
   }
+  const after = (sd) => 0.13 + 0.46 * depthOf(sd, net);
   function block(t, amount) {
     if (strike) { queue.push(amount); return; } strike = { t0: t, amount: amount || '', from: at(depth, t), fresh: false }; dirty = true; const T = (s) => t + s;
     const renew = () => { best = 0; found++; turned = !turned; stale = true; smooth(); strike.fresh = true; counts = Array(LAYER_COUNT).fill(0); if (later) { setDeep(...later); later = null; } depth.a = depth.b = ABOVE; depth.t0 = -1e9; };
@@ -225,7 +228,7 @@ export function createMole(options = {}) {
       const d = t - s.t0; if (d < 0 || (strike && blk > 0.1)) continue; const y1 = yOf(s.f), c = s.best ? GOLD : SPARK;
       if (d < s.run) { const q = d / s.run, y = mix(-4, y1, Math.pow(q, 3) * 0.5 + q * 0.5); x.save(); x.globalCompositeOperation = 'lighter'; for (const e of [-1, 1]) { const px = SX + e * (T - 10), g = x.createLinearGradient(0, y - 34, 0, y + 3); g.addColorStop(0, rgba(c, 0)); g.addColorStop(1, rgba(c, 0.95)); x.fillStyle = g; x.fillRect(px - 1.6, y - 34, 3.2, 37); glow(x, px, y, 12, c, 0.9); } x.restore(); }
       else {
-        if (!s.landed) { s.landed = true; count(s.sd); marks.push({ f: s.f, a: s.a, r: s.r }); scar(marks[marks.length - 1]); }
+        if (!s.landed) { s.landed = true; if (!told) count(s.sd); marks.push({ f: s.f, a: s.a, r: s.r }); scar(marks[marks.length - 1]); }
         const q = Math.exp(-(d - s.run) / (s.best ? 0.9 : 0.42)); if (q < 0.02) continue; x.save(); x.globalCompositeOperation = 'lighter'; for (const e of [0, Math.PI]) { crack(x, { ...s, a: (s.a + e) % TAU }, rgba(c, 0.9 * q), 1.7); glow(x, SX + ((s.a + e) % TAU > Math.PI ? 1 : -1) * T, y1, s.best ? 34 : 17, c, 0.7 * q); } x.restore();
       }
     }
@@ -285,7 +288,7 @@ export function createMole(options = {}) {
 
   function busy(t) { if (dirty || stale) return true; if (calm) return false; return active || !!strike || steps.length > 0 || runs.length > 0 || bits.length > 0 || moving(depth, t) || moving(bars, t); }
   return {
-    resize, setNet, load, share, block, frame, busy, setDeep, setArt: (a) => { art = a; paint(); }, setLook: () => { dirty = true; }, setActive: (v) => { if (active !== !!v) { active = !!v; dirty = true; } }, setCalm: (v) => { calm = !!v; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); labelled = ''; dirty = true; },
+    resize, setNet, load, share, after, block, frame, busy, setDeep, setLive: (v) => { told = !!v; }, setArt: (a) => { art = a; paint(); }, setLook: () => { dirty = true; }, setActive: (v) => { if (active !== !!v) { active = !!v; dirty = true; } }, setCalm: (v) => { calm = !!v; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); labelled = ''; dirty = true; },
     state: (t) => ({ best, cracked: found, celebrating: !!strike, paying: !!strike && !strike.fresh, down: layersDown(best, net), counts: counts.slice(), depth: at(depth, t), have: at(bars, t), mirror: turned }),
   };
 }

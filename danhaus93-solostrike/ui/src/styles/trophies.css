@@ -15,7 +15,7 @@
 .tr-cup.off text { fill-opacity:.35; }
 :root:is([data-theme="paper"], [data-theme="cash-note"]) .tr-cup.off { --dark:grayscale(1) brightness(1.05) contrast(.5); opacity:.5; }
 .tr b { max-width:100%; margin-top:9px; padding:0 2px; box-sizing:border-box; font-family:var(--fd); font-size:.6rem; font-weight:600; line-height:12.5px; min-height:12.5px; text-align:center; color:var(--text-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tr b.two { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; min-height:25px; }
+.tr b.two { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; min-height:25px; } .ssdesk .tr b.two { -webkit-line-clamp:3; }
 .tr.no b { color:var(--text-2); }
 .tr small { position:relative; max-width:100%; font-family:var(--fm); font-size:.52rem; line-height:11px; min-height:15px; color:var(--text-2); white-space:nowrap; text-align:center; }
 .tr-pg { display:block; height:3px; margin-top:1px; border-radius:2px; background:rgba(var(--amber-rgb),.2); overflow:hidden; }

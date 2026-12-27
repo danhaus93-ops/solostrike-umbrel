@@ -9,7 +9,9 @@
 //   - the odds follow from the difficulty and your hashrate alone, exactly, whatever the network reads
 //   - a hashrate too small for floating point still has its chance; nothing mining, or no difficulty yet, has none
 //   - yours is the last hour's while it is steady, and the last minutes' as soon as it really changes
-//   - the network's is the last week's, and the last day's as soon as luck doesn't explain the difference
+//   - the network's is the last week's, as on mempool.space, and the last day's goes with it (3.9.54: until then
+//     the day's took its place when luck didn't explain the difference. Gavin, on December 27th, with 1084 EH/s
+//     here and 876 there: "What about the network hash rate? Comparing with Gobrrr they are different!")
 //   - it is asked for once per block, and what an older node can't answer is taken from getmininginfo
 //   - with chance simulated: how far off all of this is, before and after, and how soon a real drop shows
 const test = require('node:test');
@@ -93,12 +95,9 @@ test('the network\'s hashrate: the last week\'s, with the last day\'s beside it'
   assert.deepEqual(asked, [['getnetworkhashps', 1008], ['getnetworkhashps', 144]]);
 });
 
-test('the last day\'s as soon as luck does not explain it, down or up', async () => {
-  for (const [week, day, over] of [[1000e18, 780e18, 'week'], [1000e18, 760e18, 'day'], [1000e18, 1220e18, 'week'], [1000e18, 1240e18, 'day']]) {
-    const n = await node(week, day)('a', 1);
-    assert.equal(n.hashrateOver, over, `${day / 1e18} against ${week / 1e18}`);
-    assert.equal(n.hashrate, over === 'day' ? day : week);
-  }
+test('it stays the week\'s, however far from it the day is', async () => {
+  for (const [week, day] of [[876.05e18, 1084e18], [1000e18, 400e18], [1000e18, 2500e18]]) assert.deepEqual(await node(week, day)('a', 1), { hashrate: week, hashrateOver: 'week', hashrateWeek: week, hashrateDay: day });
+  assert.deepEqual(await node(new Error('x'), 5e18)('a', 1), { hashrate: 5e18, hashrateOver: null, hashrateWeek: 5e18, hashrateDay: 5e18 }, 'a node with less than a week of blocks');
 });
 
 test('once per block; again if the node did not answer', async () => {
@@ -119,21 +118,21 @@ const wait = (mean) => -mean * Math.log(random());
 const spread = (xs) => Math.sqrt(xs.reduce((s, x) => s + (x - 1) ** 2, 0) / xs.length);
 const blocks = (...runs) => { const at = [0]; for (const [hr, n] of runs) for (let i = 0; i < n; i++) at.push(at[at.length - 1] + wait(10 / hr)); return at; };
 const over = (at, i, n) => 10 * n / (at[i] - at[i - n]);
-const shown = async (at, i) => (await createNetworkHashrate(async (_, [n]) => over(at, i, n))(i)).hashrate;
+const said = (at, i) => createNetworkHashrate(async (_, [n]) => over(at, i, n))(i);
 
 test('luck moves the network\'s number by 4%, where it was 9%', async () => {
   const at = blocks([1, 60000]), now = [], was = [];
-  for (let i = 1100; i < at.length; i += 40) { now.push(await shown(at, i)); was.push(over(at, i, 120)); }
+  for (let i = 1100; i < at.length; i += 40) { now.push((await said(at, i)).hashrate); was.push(over(at, i, 120)); }
   assert.ok(spread(was) > .08 && spread(was) < .11, `was ${spread(was)}`);
   assert.ok(spread(now) < .05, `now ${spread(now)}`);
 });
 
-test('half the network goes dark: it says so in about a day, not after a week', async () => {
+test('half the network goes dark: the day\'s, beside it, says so in about a day', async () => {
   const hours = [];
   for (let k = 0; k < 60; k++) {
     const at = blocks([1, 1100], [.5, 700]);
     let i = 1101;
-    while (i < at.length && !(await shown(at, i) < .65)) i++;
+    while (i < at.length && !((await said(at, i)).hashrateDay < .65)) i++;
     hours.push((at[Math.min(i, at.length - 1)] - at[1100]) / 60);
   }
   hours.sort((a, b) => a - b);

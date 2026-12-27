@@ -40,6 +40,7 @@ const { startMinerPoller, setEnabled: setMinerPollerEnabled,
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState, computeBlockReward } = require('./state-transform');
 const { createNetworkHashrate } = require('./odds');
+const { forecast, WINDOW } = require('./retarget');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
 const minerControl                      = require('./miner-control');
 const { createTrophies, facts: trophyFacts } = require('./trophies');      // 3.9.51
@@ -56,13 +57,14 @@ const {
   refreshDailySnapshot,
   updateClosestCalls,
   syncBlockEffort,
-  sampleBestTrend,
+  sampleBestTrend, poolBestSinceReset,
 } = require('./snapshots');
 const { writeJsonAtomic }               = require('./json-file');
-const { initBestDiffTracker }           = require('./best-diff');
+const { initBestDiffTracker, getBestDiffTracker } = require('./best-diff');
 const { startStratumHealthPoller, getStratumHealth } = require('./stratum-health');
 const { startBlockWatcher, makeLookupBlock } = require('./block-watcher');
-const { startShareWatcher, findShareByDiff } = require('./share-watcher');
+const { startShareWatcher, findShareByDiff, landedAt } = require('./share-watcher');
+const { createBeats, LAG: BEAT_LAG } = require('./share-beat');
 const { noteNodeTip, zmqStatus } = require('./zmq-status');
 const { startNetworkStats, ownCensusCounts } = require('./network-stats');
 const { lsPlatform } = require('./platform');
@@ -147,7 +149,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.53',
+  version: '3.9.54',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -190,6 +192,23 @@ function broadcast(msg) {
     }
   });
 }
+
+// 3.9.54: an open page is told of a share when it lands, so that "Last share" starts over with it: once a second at
+// most, the forty miners heard last. (What a restart finds in the log from before is no news.)
+let landed = new Map(), landedTimer = null, landedTold = 0;
+function shareLanded(worker, at) {
+  if (!worker || !(Date.now() - at < 120e3)) return;
+  landed.delete(worker); landed.set(worker, at);
+  if (landedTimer) return;
+  landedTimer = setTimeout(() => {
+    const w = [...landed].slice(-40); landed = new Map(); landedTimer = null; landedTold = Date.now();
+    if (wss.clients.size) broadcast({ type: 'SHARES', data: { now: landedTold, lag: BEAT_LAG, w } });
+  }, Math.max(100, landedTold + 1000 - Date.now()));
+}
+// and of the beat each one has: the moment its sound is heard, it strikes in The Hunt and "Last share" starts over
+const beats = createBeats({ tell: (list) => { if (wss.clients.size) broadcast({ type: 'BEATS', data: list }); } });
+const rentalOf = (k) => (k && rentals && rentals.is(k) ? k : '');      // for its own card
+const newBest = (d) => { const was = poolBestSinceReset(state); return was > 0 && d > was; };
 
 // ── Config loaders ────────────────────────────────────────────────────────
 // 3.9.24: a saved file that can't be read is copied aside before anything is
@@ -554,9 +573,7 @@ async function pollBitcoind() {
       } catch (_) {}
       return;
     }
-    const retargetBlock = Math.floor(blocks / 2016) * 2016 + 2016;
-    const remainingBlocks = retargetBlock - blocks;
-    const retargetEpochStart = retargetBlock - 2016;
+    const retargetEpochStart = Math.floor(blocks / 2016) * 2016;
     try {
       const startBlockHash = await rpc('getblockhash', [retargetEpochStart]);
       // v3.1.2: getblockheader instead of getblock -- headers are never
@@ -565,22 +582,13 @@ async function pollBitcoind() {
       // prune window, which silently killed this card). Header has both
       // fields we read (.time, .difficulty).
       const startBlock = await rpc('getblockheader', [startBlockHash, true]);
-      const elapsedSec = (Date.now() / 1000) - startBlock.time;
-      const blocksDoneInEpoch = blocks - retargetEpochStart;
-      const expectedSecPerBlock = 600;
-      // 3.9.43: within what the network allows, a quarter to four times the difficulty. Minutes after a
-      // change, one quick block read as "+2900%", and a first block stamped ahead of the clock as a
-      // change in minus time.
-      const actualSecPerBlock = blocksDoneInEpoch > 0 ? Math.min(2400, Math.max(150, elapsedSec / blocksDoneInEpoch)) : expectedSecPerBlock;
-      const change = ((expectedSecPerBlock / actualSecPerBlock) - 1) * 100;
-      const remainingTime = remainingBlocks * actualSecPerBlock * 1000;
 
       // iter28-fix-C: cache previous epoch's actual difficulty change.
       // Compute from current epoch's difficulty vs previous epoch's
       // difficulty (block at retargetEpochStart - 2016). Cache by epoch
       // number so we only do the extra RPC once per epoch.
-      let prevDifficultyChange = state._cachedPrevEpochDelta?.value ?? null;
       const epochNum = Math.floor(retargetEpochStart / 2016);
+      let prevDifficultyChange = state._cachedPrevEpochDelta?.epoch === epochNum ? state._cachedPrevEpochDelta.value : null;
       if (state._cachedPrevEpochDelta?.epoch !== epochNum && retargetEpochStart >= 2016) {
         try {
           const prevEpochStartHeight = retargetEpochStart - 2016;
@@ -599,11 +607,13 @@ async function pollBitcoind() {
         }
       }
 
+      // 3.9.54: as mempool.space works it out (retarget.js): in a period's first quarter with the blocks before it
+      const from = blocks - WINDOW;
+      if (blocks - retargetEpochStart < WINDOW && from > 0 && retargetFrom.height !== from) {
+        try { retargetFrom = { height: from, time: (await rpc('getblockheader', [await rpc('getblockhash', [from]), true])).time }; } catch (_) {}
+      }
       state.retarget = {
-        progressPercent: (blocksDoneInEpoch / 2016) * 100,
-        difficultyChange: change,
-        remainingBlocks,
-        remainingTime,
+        ...forecast({ height: blocks, start: startBlock.time, before: retargetFrom.height === from ? retargetFrom.time : null, last: prevDifficultyChange, tip: info.time }),
         prevDifficultyChange,
         history: epochs.list(),
       };
@@ -621,6 +631,7 @@ async function pollBitcoind() {
 }
 
 const epochs = createEpochs(rpc);
+let retargetFrom = {};      // the block the forecast of the difficulty counts from, { height, time }
 
 async function pollMempool() {
   // v3.6.0: fees toggle — same fallback path as lockdown (internal mempool or skip)
@@ -2062,7 +2073,7 @@ app.get('/metrics', (req, res) => {
   add('solostrike_shares_rejected', 'Rejected shares (count)', 'counter', s.shares?.rejectedCount || 0);
   add('solostrike_shares_stale',    'Stale shares (count)',    'counter', s.shares?.stale || 0);
   add('solostrike_best_share', 'Best share difficulty (all-time)', 'gauge', s.bestshare || 0);
-  add('solostrike_network_hashrate', 'Bitcoin network hashrate: over the last 1008 blocks, or the last 144 when it really changed (H/s)', 'gauge', s.network?.hashrate || 0);
+  add('solostrike_network_hashrate', 'Bitcoin network hashrate over the last 1008 blocks, about a week (H/s)', 'gauge', s.network?.hashrate || 0);
   add('solostrike_network_hashrate_day', 'Bitcoin network hashrate over the last 144 blocks, about a day (H/s)', 'gauge', s.network?.hashrateDay || 0);
   add('solostrike_network_difficulty', 'Bitcoin network difficulty', 'gauge', s.network?.difficulty || 0);
   add('solostrike_block_height', 'Latest block height', 'gauge', s.network?.height || 0);
@@ -2093,7 +2104,7 @@ setInterval(() => {
 // ended, and a day the API wasn't running at midnight (an update in the
 // evening, US time) had no snapshot at all.
 function startSnapshotScheduler() {
-  const ROLLUP_INTERVAL_MS = 60 * 1000;
+  const ROLLUP_INTERVAL_MS = Math.min(60 * 1000, 2 * SETTLE_MS);
 
   const tick = () => {
     try {
@@ -2110,7 +2121,7 @@ function startSnapshotScheduler() {
     } catch (e) { console.error('[snapshots] interval failed:', e.message); }
   };
   // the first one once the first polls are in
-  setTimeout(tick, 5 * 1000);
+  setTimeout(tick, Math.min(5 * 1000, SETTLE_MS));
   setInterval(tick, ROLLUP_INTERVAL_MS);
 
   console.log(`[Snapshots] Scheduler started (today's snapshot kept current every ${ROLLUP_INTERVAL_MS/1000}s)`);
@@ -2125,7 +2136,7 @@ let cashBridge = null;
 let countedAt = 0, trophiesAt = 0, trophiesSaved = 0;
 const onPulse = () => !!cfg.networkStatsEnabled && !cfg.privateMode && !(cfg.privacy && cfg.privacy.pulse === false);
 function countTheWeek(st) {
-  const t = Date.now(); if (!myWeek || t - countedAt < 20e3) return; countedAt = t;
+  const t = Date.now(); if (!myWeek || t - countedAt < Math.min(20e3, SETTLE_MS)) return; countedAt = t;
   if (isCash) myWeek.engine(st.cashEngine && st.cashEngine.sv2 && st.cashEngine.sv2.weeks);
   if (ownCensusCounts(st)) myWeek.on();
   const w = myWeek.get(), x = w.cur;
@@ -2178,12 +2189,20 @@ function startRentals() {
 function startCashEngineBridge() {
   const { createEngineBridge } = require('./cash/engine-bridge');
   const { toSharedBlock, createBlockAnnouncer } = require('./cash/blocks');
+  // 3.9.54: each Stratum V2 share as it lands, from that pool's own log
+  const sv2Shares = require('./cash/sv2-shares').createSv2Shares({ onShare: (at, d, name) => { beats.share(at, d, { best: newBest(d), who: rentalOf(name) }); if (name) shareLanded(name, at); } });
+  setInterval(sv2Shares.look, 500);
   cashBridge = createEngineBridge({
     url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000', key: APP_PASSWORD,
     // 3.9.16: an SV2 miner's IP (Cash 1.5.6+) goes to the miner poller, as an
     // SV1 miner's does from its shares, so its telemetry is read too
     onIp: (worker, ip) => upsertMetaForWorker(worker, { ip }),
     onRental: (worker, totals, boot) => rentals.fromEngine(worker, totals, boot),
+    onShare: (worker, at) => shareLanded(worker, at),
+    onLast: (worker, second) => sv2Shares.whose(worker, second),
+    // if the log says nothing: as many beats as the engine counted, spread over the time since it was asked before
+    onCount: (n, from, at) => { if (!sv2Shares.heard(from - 15000)) beats.share(at, 0, { n, from }); },
+    port: Number(STRATUM_PORTS.sv2) || null,
   });
   const announce = createBlockAnnouncer();
   const tick = async () => {
@@ -2262,7 +2281,7 @@ async function main() {
   await loadHashrateHistory();
   {
     const bd = persist.bestDiffPulse;
-    if (bd && Number.isFinite(bd.d) && bd.d > 0 && Number.isFinite(bd.ts)) state.bestDiffPulse = { d: bd.d, ts: bd.ts };
+    if (bd && Number.isFinite(bd.d) && bd.d > 0 && Number.isFinite(bd.ts)) state.bestDiffPulse = { d: bd.d, ts: bd.ts, ...(typeof bd.who === 'string' && bd.who ? { who: bd.who.slice(0, 160) } : null) };
     if (Number.isFinite(persist.networkStatsPeakHashrate) && persist.networkStatsPeakHashrate > (cfg.networkStatsPeakHashrate || 0)) {
       cfg.networkStatsPeakHashrate = persist.networkStatsPeakHashrate;
       cfg.networkStatsPeakHashrateTs = persist.networkStatsPeakHashrateTs || 0;
@@ -2476,26 +2495,33 @@ async function main() {
     // what the engine's own files gave this poll
     if (cashBridge) {
       try { cashBridge.apply(st, { address: cfg.payoutAddress }); } catch (e) { console.warn('[cash] bridge:', e.message); }
+      // 3.9.54: its SV2 miners' best share goes on the record that Pulse, the trophies and the Year in Review read
+      // (best-diff.js): only the V1 pool's log was kept there
+      const v2 = st.cashEngine && st.cashEngine.sv2, record = getBestDiffTracker();
+      if (record && v2 && v2.best > 0) record.record(v2.best, v2.bestBy && v2.bestBy.ts, v2.bestBy && v2.bestBy.key);
     }
     try {
       if (!isCash) rentals.blocks((st.blocks || []).slice(0, 20));      // Cash's come from its engine, above
       st.rentals = rentals.list(st);
     } catch (e) { console.warn('[rentals]', e.message); }
+    // 3.9.54: in the first seconds of LoneStrike Cash its SV2 miners aren't known yet. One that the V1 pool still
+    // lists from an earlier day would be off since then
+    const early = isCash && !cashBridge.health().ok && Date.now() - state.startedAt < 60e3;
     try {
-      minerCare.check({ workers: st.workers, records: getAllRecords(), address: cfg.payoutAddress, care: cleanCare(null, cfg.care), limits: limitsOf(cfg),
+      if (!early) minerCare.check({ workers: st.workers, records: getAllRecords(), address: cfg.payoutAddress, care: cleanCare(null, cfg.care), limits: limitsOf(cfg),
                         pool: { stale: !!(st.pool && st.pool.stale), runtimeSec: st.pool ? st.pool.runtimeSec : null, synced: !!st.sync && !st.sync.warn } });
       st.care = minerCare.view(st.workers);
     } catch (e) { console.warn('[care]', e.message); }
-    try { workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
+    try { if (!early) workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
     try { countTheWeek(st); lookAtTrophies(st); } catch (e) { console.warn('[trophies]', e.message); }
     try { reportIfDue(st); } catch (e) { console.warn('[week]', e.message); }
     // 3.9.37: when each miner was off, and the solo blocks that came by (card-records.js)
     try {
-      if (outageLog.poll(st.workers)) st._outagesAt = Date.now();
+      if (!early && outageLog.poll(st.workers)) st._outagesAt = Date.now();
       st.outages = outageLog.list;
       st.soloSeen = noteSolo(st.soloSeen, st.netBlocks);
     } catch (e) { console.warn('[records]', e.message); }
-  }, { extraHashrate: () => (cashBridge ? { ...cashBridge.sv2Hashrate(), ...cashBridge.sv2Sps() } : null) });
+  }, isCash ? { extraHashrate: () => (cashBridge.health().ok ? { ...cashBridge.sv2Hashrate(), ...cashBridge.sv2Sps(), ...cashBridge.sv2Crew() } : null) } : {});
   startSnapshotScheduler();
   startStratumHealthPoller();
   if (!isCash) startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,
@@ -2504,7 +2530,9 @@ async function main() {
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast,
     onShare: (worker, line) => {
       rentals.share(worker, line);
-      if (line.result === true) { const sec = parseInt(line.createdate, 10); myWeek.share(Number(line.diff) || 0, Number(line.sdiff) || 0, sec > 1e9 ? Math.min(sec * 1000, Date.now()) : Date.now(), worker); }
+      if (line.result !== true) return;
+      const at = landedAt(line), d = Number(line.sdiff) || 0;
+      myWeek.share(Number(line.diff) || 0, d, at, worker); shareLanded(worker, at); beats.share(at, d, { best: newBest(d), who: rentalOf(worker) });
     } });
   // 3.9.24: made here, with savePersist, once the share watcher has loaded the
   // workers' counts it may start from (it reads shares only from its first

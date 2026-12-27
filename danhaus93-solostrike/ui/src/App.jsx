@@ -20,10 +20,17 @@ import BestDiffTab from './components/BestDiffTab';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { createGlobeWebGL, bakeWorldMapTexture } from './globe-webgl.js';
 import { flatMapAt } from './flat-map.js';
+import { crowdOnGlobe, turnTo, lights, placeOf } from './pool-places.js';
+import { heat } from './heat.js';
+import { drawnAt, fadeOut, fireScale } from './fire-scale.js';
+import FireTowers from './components/FireTowers.jsx';
+import LastShare from './components/LastShare.jsx';
 import { createConstellationCube } from './constellation-cube.js';
 import { pulseArt, floorsOf } from './components/looks/pulse.js';
 import StillDeck from './components/steam/StillDeck.jsx';
 import { createLightningWebGL } from './lightning-webgl.js';
+import { GOLD, MEGA, beatFeed, strength, strikesWith } from './share-beat.js';
+import { sayShare } from './hunt-said.js';
 import { bill as billChip, createStrikes, ownStrikes } from './components/looks/strikes.js';
 import HuntFound from './components/HuntFound.jsx';
 import { huntFound, inTheWay } from './huntFound.js';
@@ -558,7 +565,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.53'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.54'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2671,7 +2678,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
       )}
       {L ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: bare ? 0 : '0.45rem', width: '100%', maxWidth: bare ? 330 : 'none' }}>
-          <div className="ls-strike-pic" style={{ flex: 'none', width: `min(${size}px, 52%)`, aspectRatio: '1' }}><L.Strike value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText} label={`${p0}${pctText}${p1}`}/></div>
+          <div className="ls-strike-pic" style={{ flex: 'none', width: `min(${size}px, 52%, 100% - 102px)`, aspectRatio: '1' }}><L.Strike value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText} label={`${p0}${pctText}${p1}`}/></div>
           <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
             <div data-closest-best="" style={{ ...L.figure, fontSize: '2.1rem', lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
             <div data-closest-pct="" style={{ color: 'var(--unit)', fontWeight: 700, margin: '0.1rem 0 0.3rem' }}>{p0}{pctText}{p1}</div>
@@ -2824,7 +2831,8 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
   });
 
   const data = smoothed;
-  const peak = useMemo(() => Math.max(current || 0, ...data.map(p => p.hr || 0)), [data, current]);
+  // 3.9.54: your own miners set the height, and a rental that is over runs out through the top (fire-scale.js)
+  const scale = useMemo(() => fireScale(data.map(p => p.hr || 0), usual), [data, usual]), peak = Math.max(current || 0, scale.peak), high = Math.max(current || 0, scale.top);
   // v1.11.6: animate the main Firepower hashrate number — the most-watched
   // number in the app. Smooth tween on change creates a "system is alive"
   // feel. Uses the same useAnimatedNumber hook as the Pulse modal.
@@ -2851,7 +2859,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
         <span>▸ {tt('Firepower')} — {tt('Live')}</span>
         {peak > 0 && <span style={{color:'var(--unit, var(--amber-dim, #b37a1a))', fontFamily:'var(--fm)', fontSize: compact ? '0.55rem' : '0.6rem', letterSpacing:'0.08em', marginRight:'14px', whiteSpace:'nowrap', textTransform:'uppercase'}}>{tt('Peak')} {fmtHr(peak)}</span>}
       </div>
-      {L && !compact ? <div style={{ margin: tight ? '4px auto 0.6rem' : '4px 0 0.6rem', width: `${(100 - 28 * tight).toFixed(1)}%`, flexShrink: 0 }}>{React.createElement(L.Hero, { ...figure(current), lang: strike?.lang, level: peak > 0 ? current / peak : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout {...figure(current)} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
+      {L && !compact ? <div style={{ margin: tight ? '4px auto 0.6rem' : '4px 0 0.6rem', width: `${(100 - 28 * tight).toFixed(1)}%`, flexShrink: 0 }}>{React.createElement(L.Hero, { ...figure(current), lang: strike?.lang, level: high > 0 ? Math.min(1, current / high) : 0, note: trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : '', up: !trend || trend.dir === 'up' })}</div> : steamy ? <div style={{ margin: '2px 0 0.5rem', flexShrink: 0 }}><Readout {...figure(current)} level={peak > 0 ? current / peak : 0} note={trend ? `${trend.dir === 'up' ? '▲' : '▼'} ${Math.abs(trend.pct).toFixed(1)}%` : ''} noteColor={trend && trend.dir === 'up' ? 'var(--green)' : 'var(--red)'} wide={!!strike}/></div> :
       <div style={{ fontFamily:'var(--fd)', fontSize:numberSize, fontWeight:700, letterSpacing:'0.01em', lineHeight:1, marginBottom:numberMarginBottom, display:'flex', alignItems:'baseline', flexWrap:'wrap', gap:'0.4rem', fontVariantNumeric:'tabular-nums' }}>
         {/* rev62 premium pass — metallic gold gradient on hero hashrate
             number (the most-stared-at element in the app). Flat #F5A623
@@ -2875,7 +2883,8 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
           numerically, making the toggle redundant. Chart now stays locked
           to 1H view by default. */}
       <div data-fire-chart="" style={{width:'100%', maxWidth:'100%', overflow:'hidden', minWidth:0, ...(strike ? { flexShrink: 0 } : null), ...(fills ? { flex: `${stands ? 0 : 1} 1 ${chartHeight}px`, minHeight: steamy ? 52 : 96, position: 'relative' } : null)}}>
-       <div style={fills ? { position: 'absolute', inset: 0 } : undefined}>
+       <div style={{ ...(fills ? { position: 'absolute', inset: 0 } : { position: 'relative' }) }}>
+        <div style={{ height: fills ? '100%' : undefined, ...fadeOut(scale, 18) }}>
         <ResponsiveContainer width="100%" height={fills ? '100%' : chartHeight + (hasStrike ? fit.more : 0)}>
           <AreaChart data={data} margin={{top:18, right:22, left:8, bottom:4}}>
             <defs>
@@ -2886,7 +2895,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
               </linearGradient>
             </defs>
             <XAxis hide dataKey="ts"/>
-            <YAxis hide domain={[0, (dataMax)=>Math.max(dataMax, peak)*1.15]}/>
+            <YAxis hide domain={[0, high * scale.room || 1]} allowDataOverflow/>
             <Tooltip content={({active,payload})=>{
               if(!active||!payload?.length) return null;
               const p = payload[0].payload;
@@ -2897,9 +2906,11 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
                 </div>
               );
             }}/>
-            <Area type="monotone" dataKey="hr" stroke="var(--amber)" strokeWidth={2} fill={L?.ink ? 'url(#hrN)' : 'url(#hrG)'} fillOpacity={L?.ink ? 1 : undefined} dot={false} isAnimationActive={false}/>
+            <Area type="monotone" dataKey={scale.over.length ? (p) => drawnAt(p.hr, scale) : 'hr'} stroke="var(--amber)" strokeWidth={2} fill={L?.ink ? 'url(#hrN)' : 'url(#hrG)'} fillOpacity={L?.ink ? 1 : undefined} dot={false} isAnimationActive={false}/>
           </AreaChart>
         </ResponsiveContainer>
+        </div>
+        <FireTowers scale={scale} n={data.length} style={{ left: 8, right: 22, top: 6 }}/>
        </div>
       </div>
       {!compact && averages && (
@@ -3030,7 +3041,6 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
             const totalWork = workAccepted + workRejected || 1;
             const healthC = HEALTH_COLOR[w.health] || 'var(--text-3)';
             const disp = displayName(w.name, aliases);
-            const lastShareAgo = w.lastSeen ? fmtAgoShort(w.lastSeen) : '—';
             return(
               <div key={w.name} onDragOver={e=>{e.preventDefault(); try{e.dataTransfer.dropEffect='move';}catch(_){}}} onDrop={e=>{e.preventDefault(); handleCrewDrop(w.name);}} onClick={()=>onWorkerClick&&onWorkerClick(w)} style={{position:'relative',flex:'1 0 auto',maxHeight:96,boxSizing:'border-box',display:'flex',alignItems:'center',gap:'0.45rem',padding:'0.4rem 0.6rem',background:'var(--bg-raised)',border:`1px solid ${on?'rgba(57,255,106,0.12)':'transparent'}`,opacity:on?1:0.45,cursor:'pointer',transition:'background 0.15s', minWidth:0}}
                 onMouseEnter={e=>e.currentTarget.style.background='var(--bg-elevated, #1a1b1e)'} onMouseLeave={e=>e.currentTarget.style.background='var(--bg-raised)'}>
@@ -3083,7 +3093,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                     <div style={{flex:1,height:1.5,background:'var(--bg-deep)',borderRadius:1,overflow:'hidden',minWidth:0}}>
                       <div style={{height:'100%',width:`${(workAccepted/totalWork)*100}%`,background:'var(--green)',borderRadius:1}}/>
                     </div>
-                    <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)',whiteSpace:'nowrap',flexShrink:0}}>{lastShareAgo}</span>
+                    <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)',whiteSpace:'nowrap',flexShrink:0}}><LastShare w={w}/></span>
                   </div>
                   {/* iter28-fix-B: 24h uptime sparkline */}
                   <div style={{marginTop:3, minWidth:0}}>
@@ -3107,20 +3117,13 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                   )}
                   {(() => {
                     // v1.9.7: temp on its own third line below best-share.
-                    // Color tiers:
-                    //   < 70°C  → green   (cool, normal)
-                    //   70-75°C → cyan    (mild warm)
-                    //   75-80°C → amber   (warm)
-                    //   ≥ 80°C  → red 🔥  (hot)
+                    // Its color: heat.js.
                     // Hides when no live data — row stays compact for miners
                     // that aren't reachable (NO API).
                     const t = w.live?.tempC;
                     if (t == null || !Number.isFinite(t) || t <= 0) return null;
                     const th = tempFor(w.name); // v3.1.1 per-miner thresholds
-                    const tColor = t >= th.red   ? 'var(--red)'
-                                 : t >= th.amber ? 'var(--amber)'
-                                 : t >= 70       ? 'var(--cyan)'
-                                                 : 'var(--green)';
+                    const tColor = heat(t, th);
                     return (
                       <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',fontWeight:600,color:tColor,whiteSpace:'nowrap',lineHeight:1.2,marginTop:1}}>
                         {t >= th.red ? '🔥 ' : ''}{Math.round(t)}°C
@@ -3242,6 +3245,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
   // The in-card overlay was dropped — it duplicated the BFM modal's purpose
   // and didn't match the established celebration format.
   const lastFrameRef = useRef(performance.now());
+  const saidRef = useRef(null);      // 3.9.54: what each share was worth, in words over the picture (hunt-said.js)
   const hrRef = useRef(hashrate || 0);
   const huntAnimRef = useRef(huntAnim || 'noncefield');
 
@@ -3327,6 +3331,18 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
     const ro = new ResizeObserver(resize);
     ro.observe(container);
 
+    // 3.9.54: the shares that are on their way, each with its beat (share-beat.js): what strikes here is a share, at the
+    // moment its sound is heard. landing(): those that land now, or within `lead` ms; what stands behind a block you
+    // found says nothing
+    const feed = beatFeed(); let coming = [], frameAt = 0; const lastX = [];
+    const landing = (lead = 8, only = null) => { const out = []; coming = coming.filter((b) => { const now = b.at <= frameAt + lead && (!only || only(b)); if (now) out.push(b); return !now; }); return out; };
+    const say = (x, y, b) => {
+      const F = foundUp.current && (foundBox.current || { x: -1e4, y: -1e4, w: 2e4, h: 2e4 }), { w: W, h: H } = dimsRef.current;
+      if (!(F && x > F.x - 24 && x < F.x + F.w + 24 && y > F.y - 16)) sayShare(saidRef.current, b, x, y, W, H);
+    };
+    // somewhere from a to b, well away from where the last two came down: their words stand there still
+    const clearOf = (a, b) => { let x = a + Math.random() * (b - a); const far = (v) => Math.min(...lastX.map((o) => Math.abs(o - v)), b - a); for (let k = 0; k < 5; k++) { const v = a + Math.random() * (b - a); if (far(v) > far(x)) x = v; } lastX.push(x); if (lastX.length > 2) lastX.shift(); return x; };
+
     // ─── Nonce Field (original) ───────────────────────────────────────────
     const drawNonceField = (dt, W, H) => {
       const cells = cellsRef.current;
@@ -3371,16 +3387,13 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           }
         }
       }
-      // Strike — rare bright burst
-      if (!strikeRef.current.active && ths > 0) {
-        const strikeRate = Math.min(0.25, 0.04 + ths * 0.0015);
-        if (Math.random() < strikeRate * dt) {
-          const idx = Math.floor(Math.random() * TOTAL_CELLS);
-          const r = Math.floor(idx / COLS);
-          const c = idx % COLS;
-          strikeRef.current = { active: true, t: 0, x: c * cellW + cellW / 2, y: r * cellH + cellH / 2 };
-          cells[idx] = 1;
-        }
+      // Strike: a bright burst for a share that lands (3.9.54; it came by chance before)
+      for (const b of landing()) {
+        const idx = Math.floor(Math.random() * TOTAL_CELLS);
+        const r = Math.floor(idx / COLS);
+        const c = idx % COLS;
+        strikeRef.current = { active: true, t: 0, x: c * cellW + cellW / 2, y: r * cellH + cellH / 2 };
+        cells[idx] = 1; say(strikeRef.current.x, strikeRef.current.y, b);
       }
       if (strikeRef.current.active) {
         const s = strikeRef.current;
@@ -3418,7 +3431,6 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
     // Crackling bolts of lightning fork down the canvas. Most are thin pale
     // strikes; rare gold mega-bolt is thicker and longer-lived = "strike".
     const drawLightning = (dt, W, H) => {
-      const ths = (hrRef.current || 0) / 1e12;
       if (!lightningRef.current.bolts) lightningRef.current.bolts = [];
       const bolts = lightningRef.current.bolts;
 
@@ -3457,20 +3469,18 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         return { pts, fork };
       };
 
-      // Spawn rate scales with hashrate
-      const spawnRate = 1.5 + Math.min(8, ths * 0.08); // bolts per second
-      const expected = spawnRate * dt;
-      let toSpawn = Math.floor(expected) + (Math.random() < (expected - Math.floor(expected)) ? 1 : 0);
-      for (let i = 0; i < toSpawn; i++) {
-        const sx = 8 + Math.random() * (W - 16);
-        const isGold = Math.random() < 0.05;
+      // 3.9.54: one for each share that lands (it went by the hashrate before)
+      for (const share of still.key ? (bolts.length ? [] : [{ f: 0, x: 0.24 }, { f: 1, x: 0.52 }, { f: 0, x: 0.79 }]) : landing()) {
+        const sx = share.x ? W * share.x : clearOf(8, W - 8);
+        const isGold = share.f >= GOLD;
         const b = genBolt(sx, 0, isGold);
         bolts.push({
           pts: b.pts, fork: b.fork,
           life: 0,
-          maxLife: isGold ? 0.65 : 0.32,
+          maxLife: !share.at ? 1.6 : isGold ? 0.65 : 0.42 + 0.3 * share.f,
           gold: isGold,
         });
+        if (share.at) say(b.pts[b.pts.length - 1].x, H, share);
       }
 
       // Update + draw bolts
@@ -3556,17 +3566,19 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       }
       // 3.9.23: what the look's pickaxe strikes (a present, an egg...), the big gold one too (3.9.35)
       const what = huntStrike(isGold, getThemeById(shownThemeId())?.holiday?.decor, roomy);
+      // 3.9.54: one strike for each share, not several a second by the hashrate, and so larger ones
+      const big = own ? 1 : isGold ? 1.3 : isSteam() ? 1.25 : 1.6; what.size *= big; what.blockSize *= big;
       const edge = own ? Math.min(what.blockSize * 3.3 * roomy, W / 5, H / 4) : isGold && what.piece ? what.blockSize * 1.75 : 0;   // room for its glow
-      const wide = Math.max(22, edge), low = Math.max(18, edge), high = Math.max(26, edge, own ? Math.min(what.size * 2.75 * roomy * 1.24, H * 0.42) : 0);   // above it the pickaxe, raised
+      const wide = Math.max(22 * big, edge), low = Math.max(18 * big, edge), high = Math.max(26 * big, edge, own ? Math.min(what.size * 2.75 * roomy * 1.24, H * 0.42) : 0);   // above it the pickaxe, raised
       const place = () => [wide + Math.random() * Math.max(1, W - 2 * wide), high + Math.random() * Math.max(1, H - high - low)];
       // 3.9.41: a block you found stands on the card: the others are struck beside it
       const free = ([x, y]) => !foundUp.current || !inTheWay(foundBox.current || { x: W * 0.2, y: H * 0.42, w: W * 0.6, h: H * 0.58 }, x, y, own ? edge * 0.55 : 16);
       // 3.9.40: the painted ones are large, so each takes the clearest of a few places
       let spot = place();
       for (let k = 0; k < 12 && !free(spot); k++) spot = place();
-      if (own && others.length) {
+      if (others.length) {
         const clear = ([x, y]) => Math.min(...others.map((o) => Math.hypot(o.x - x, (o.y - y) * 0.8) / (o.life > o.maxLife * 0.75 ? 0.5 : 1)));
-        for (let k = 0; k < 7; k++) { const p = place(); if (free(p) && clear(p) > clear(spot)) spot = p; }
+        for (let k = 0; k < 18; k++) { const p = place(); if (free(p) && clear(p) > clear(spot)) spot = p; }
       }
       return {
         x: spot[0],
@@ -3581,6 +3593,8 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       };
     };
 
+    const RISES = 0.20, HITS = 0.55;      // of a strike's life: until when the block comes up, and when it is hit
+    const COMES = 0.5, FALLS = 0.15;      // and in seconds before that: the pickaxe comes, and falls
     const drawPickaxe = (dt, W, H) => {
       // v1.8.5-rev70e: clear instead of fill so the card surface shows
       // through. Was: fillStyle '#0e1218' + fillRect (cool tint specific to
@@ -3593,11 +3607,25 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       if (!pickaxeRef.current.strikes) pickaxeRef.current.strikes = [];
       const strikes = pickaxeRef.current.strikes;
 
-      const spawnRate = (1.4 + Math.min(7, ths * 0.07)) * SPEED_MULT * (own ? 0.55 : 1);      // fewer, and larger
       const roomy = Math.min(1, Math.max(0.66, Math.min(W / 300, H / 220)));   // smaller on a small card
-      const expected = spawnRate * dt;
-      let toSpawn = Math.floor(expected) + (Math.random() < (expected - Math.floor(expected)) ? 1 : 0);
-      for (let i = 0; i < toSpawn; i++) strikes.push(newStrike(W, H, own, roomy, Math.random() < (foundUp.current ? 0.3 : 0.05), strikes));
+      // 3.9.54: it hits when a share lands, and only then: a few blocks lie there, and half a second before a share the
+      // pickaxe comes for one of them and strikes. For a share that is worth it a golden one comes up (they came and went
+      // by the hashrate before, one in twenty golden). For a few hours the pickaxes hung over the blocks and waited.
+      // Gavin: "I dont think the frozen pick axes look right! They should just appear and strike on synch with the shares!"
+      if (!still.key) {
+        const isGold = (b) => b.f >= GOLD || (foundUp.current && b.f > 0.2), lasts = (gold) => (gold ? 1.8 : 1.1) / SPEED_MULT, want = Math.max(2, Math.min(own || isSteam() ? 4 : 6, Math.round((W * H) / (own || isSteam() ? 24000 : 15500))));
+        const hit = (s, b) => {      // due: when
+          s.least = s.wait ? s.life : 0; s.wait = false; s.due = b.at; s.share = b; s.power = b.f;
+          for (const q of s.shards) { q.vx *= 1 + 0.7 * b.f; q.vy *= 1 + 0.5 * b.f; } if (b.f > 0.15) s.shards = s.shards.concat(newStrike(W, H, own, roomy, false).shards.slice(0, Math.round(11 * b.f)).map((q) => ({ ...q, vx: q.vx * (1 + b.f), vy: q.vy * (1 + 0.6 * b.f) })));
+        };
+        for (const b of landing(Math.max(COMES, HITS * lasts(true)) * 1000, isGold)) { const s = newStrike(W, H, own, roomy, true, strikes); hit(s, b); strikes.push(s); }
+        for (const b of landing(COMES * 1000, (x) => !isGold(x))) {
+          const last = pickaxeRef.current.last, up = strikes.filter((s) => s.wait && s.life >= RISES * s.maxLife), far = (s) => (last ? Math.hypot(s.x - last.x, s.y - last.y) : 0) + Math.random() * W * 0.3;
+          let s = up.reduce((a, c) => (!a || far(c) > far(a) ? c : a), null); if (!s) { s = newStrike(W, H, own, roomy, false, strikes); strikes.push(s); } hit(s, b); pickaxeRef.current.last = { x: s.x, y: s.y };
+        }
+        pickaxeRef.current.next = (pickaxeRef.current.next || 0) - dt;
+        if (pickaxeRef.current.next <= 0 && strikes.filter((s) => s.wait).length < want) { pickaxeRef.current.next = 0.14 + Math.random() * 0.12; strikes.push({ ...newStrike(W, H, own, roomy, false, strikes), wait: true, sway: Math.random() * 6 }); }
+      }
       // 3.9.41: what flies when the great pickaxe comes down on the block you found (HuntFound.jsx), 0.63 s on; bills in LoneStrike Cash
       if (foundDue.current) {
         foundDue.current = false;
@@ -3607,9 +3635,12 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
 
       for (let i = strikes.length - 1; i >= 0; i--) {
         const s = strikes[i];
-        s.life += dt;
+        const due = s.due == null ? null : (s.due - frameAt) / 1000;      // seconds until it hits, by the clock
+        if (s.wait) { s.sway += dt; s.life = Math.min(RISES * s.maxLife, s.life + dt * 0.6); }
+        else if (due != null && s.life < HITS * s.maxLife) s.life = Math.max(s.least, HITS * s.maxLife - due); else s.life += dt;
         if (s.life >= s.maxLife) { strikes.splice(i, 1); continue; }
         const p = s.life / s.maxLife;
+        if (s.share && p >= HITS) { say(s.x, s.y - s.blockSize * (s.ore ? 1.6 * roomy : 0.9), s.share); s.share = null; }
 
         // Phase boundaries
         if (s.only && foundBox.current && p < 0.55) s.y = foundBox.current.y + 12;      // out of the block, wherever it stands
@@ -3622,14 +3653,14 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         const blockAlpha = blockIn * (1 - fadeOut * 0.85);
         let blockScale = 0.6 + 0.4 * blockIn;
         if (swing >= 1 && strike < 0.4) {
-          blockScale *= 1 + Math.sin(strike / 0.4 * Math.PI) * 0.25;
+          blockScale *= 1 + Math.sin(strike / 0.4 * Math.PI) * (0.25 + 0.25 * (s.power || 0));
         }
         const bs = s.blockSize * blockScale;
 
         // ── ORANGE BTC BLOCK with halo ──
         if (blockAlpha > 0.05 && !s.only) {
           const haloR = bs * (s.ore ? (own ? 3.2 : 2.2) * roomy : s.gold && s.piece ? 1.7 : 1.3);
-          const haloAlpha = blockAlpha * 0.35 * (s.gold ? 1.4 : 1.0);
+          const haloAlpha = blockAlpha * 0.35 * (s.gold ? 1.4 : 1.0) * (s.wait ? 0.8 + 0.2 * Math.sin(s.sway * 1.7) : 1);
           if (own) { if (s.ore) own.halo(ctx, s.x, s.y, Math.min(haloR, s.x - 3, W - s.x - 3, H - s.y - 3), haloAlpha, strike); } else {
           const halo = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, haloR);
           const glowRgb = s.tint ? s.tint.rgb : s.ore ? ORE_GLOW : '247, 147, 26';
@@ -3691,9 +3722,14 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         // (NO crater)
 
         // Gold shockwave ring
-        if (s.gold && !s.only && !(own && own.pick) && strike > 0 && strike < 0.7) {
-          const ringR = 6 + strike * 36;
-          const ringAlpha = (1 - strike / 0.7) * 0.85;
+        if (s.power != null && !own && strike > 0 && strike < 0.32) {      // 3.9.54: a spark where it hits
+          const k = 1 - strike / 0.32, r = (9 + 26 * s.power) * (1.15 - 0.35 * k), y = s.y - bs * (s.ore ? 0.7 : 0.25), spark = ctx.createRadialGradient(s.x, y, 0, s.x, y, r);
+          spark.addColorStop(0, `rgba(255, 250, 235, ${0.95 * k})`); spark.addColorStop(0.35, `rgba(${s.tint ? s.tint.rgb : '255, 214, 130'}, ${0.6 * k})`); spark.addColorStop(1, `rgba(${s.tint ? s.tint.rgb : '255, 190, 90'}, 0)`);
+          ctx.fillStyle = spark; ctx.beginPath(); ctx.arc(s.x, y, r, 0, Math.PI * 2); ctx.fill();
+        }
+        if ((s.gold || s.power > 0.25) && !s.only && !(own && own.pick) && strike > 0 && strike < 0.7) {
+          const ringR = 6 + strike * (s.gold ? 36 : 20 + 24 * s.power) * (1 + 0.6 * (s.gold ? s.power || 0 : 0));
+          const ringAlpha = (1 - strike / 0.7) * (s.gold ? 0.85 : s.power);
           const ringRgb = s.tint ? s.tint.rgb : '255, 220, 140';
           ctx.strokeStyle = `rgba(${ringRgb}, ${ringAlpha})`;
           ctx.lineWidth = 1.5;
@@ -3736,14 +3772,19 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         }
 
         // ── PICKAXE: rise → hold wound back → swing down → impact → fade ──
-        const pickaxeAlpha = s.only ? 0 : blockIn * (1 - fadeOut);
+        const pickaxeAlpha = s.only || s.wait ? 0 : due > 0 ? Math.max(0, Math.min(1, (COMES - due) / 0.12)) : blockIn * (1 - fadeOut);
         if (pickaxeAlpha > 0.05) {
           let yOffset, xOffset, rotation;
           // 3.9.40: near the top it is raised as far as the card goes, and more to the
           // side: until then the card's edge cut its head off
           const lift = Math.min(1.4, Math.max(0.5, (s.y - s.size * 0.74) / s.size));
           const side = Math.max(-0.25, Math.min(0.25 + (1.4 - lift) * 0.6, (W - s.x - s.size * 0.74) / s.size));
-          if (p < 0.20) {
+          if (due > 0) {      // for a share: it comes up, winds back and falls, down on the beat
+            const k = Math.max(0, Math.min(1, (COMES - due) / (COMES - FALLS))), up = 1 - (1 - k) * (1 - k), eased = due < FALLS ? (1 - due / FALLS) ** 2 : 0;
+            yOffset = -s.size * lift * (0.42 + 0.58 * up) * (1 - eased);
+            xOffset = s.size * side * up * (1 - eased);
+            rotation = 0.1 - 0.9 * up + eased * 1.2;
+          } else if (p < 0.20) {
             yOffset = -s.size * lift * (0.29 + blockIn * 0.71);
             xOffset = s.size * side * blockIn;
             rotation = -0.7;
@@ -3821,7 +3862,6 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       const maxColumns = Math.floor(W / CHAR_W);
       const columnCount = Math.min(maxColumns, 10 + Math.floor(ths * 0.4));
       const fallSpeed = 35 + Math.min(120, ths * 0.8);
-      const winnerRate = 0.3 + Math.min(8, ths * 0.04);
 
       while (columns.length < columnCount) {
         columns.push({ drops: [], spawnAccum: Math.random() });
@@ -3832,16 +3872,12 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         columns[i].x = spacing * i + spacing / 2;
       }
 
-      tickerWinnerAccumRef.current += dt * winnerRate;
-      while (tickerWinnerAccumRef.current >= 1) {
-        tickerWinnerAccumRef.current -= 1;
-        if (columns.length > 0) {
-          const col = columns[Math.floor(Math.random() * columns.length)];
-          if (col.drops.length > 0) {
-            col.drops[0].isWinner = true;
-            col.drops[0].winnerLife = 0;
-          }
-        }
+      // 3.9.54: a golden one for each share that lands (they came by the hashrate before); one that is in sight, and not low down
+      if (quiet || still) { tickerWinnerAccumRef.current += dt * 1.2; while (tickerWinnerAccumRef.current >= 1) { tickerWinnerAccumRef.current -= 1; const col = columns[Math.floor(Math.random() * columns.length)]; if (col && col.drops.length) { col.drops[0].isWinner = true; col.drops[0].winnerLife = 0; } } }
+      else for (const b of landing()) {
+        const seen = columns.flatMap((col) => col.drops.filter((d) => d.isWinner === undefined).map((d) => [col, d, d.y + CHAR_H * (d.chars.length - 1)])).filter(([, , y]) => y > H * 0.15 && y < H * 0.7);
+        const all = seen.length ? seen : columns.flatMap((col) => col.drops.slice(0, 1).map((d) => [col, d, d.y + CHAR_H * (d.chars.length - 1)])), one = all[Math.floor(Math.random() * all.length)]; if (!one) continue;
+        one[1].isWinner = true; one[1].winnerLife = 0; say(one[0].x, Math.max(20, Math.min(H, one[2])), b);
       }
 
       const rowsOnScreen = Math.max(8, Math.floor(H / CHAR_H));
@@ -3966,6 +4002,10 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       }
       still.key = '';
 
+      // 3.9.54: which shares are on their way, and what they are seen as here
+      frameAt = performance.now(); for (const b of feed(frameAt)) coming.push({ ...b, f: strength(b, hrRef.current) });
+      coming = coming.filter((b) => b.at > frameAt - 400); strikesWith(a === 'lightning' ? 'bolt' : a === 'pickaxe' ? 'pick' : '', frameAt);
+
       // v1.8.5-rev70e: clear to transparent so card shows through.
       // Each animation draws full coverage so no ghosting. 3.9.51: not when it is blank already,
       // under a picture the graphics card draws on a canvas of its own
@@ -3973,7 +4013,8 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       bare = false;
 
       if (a === 'lightning' && ownStrike) {
-        (strikesRef.current || (strikesRef.current = createStrikes())).step(ctx, W, H, dimsRef.current.dpr || 1, dt, (hrRef.current || 0) / 1e12);
+        const now = landing(), at = (strikesRef.current || (strikesRef.current = createStrikes())).step(ctx, W, H, dimsRef.current.dpr || 1, dt, now.map((b) => ({ f: b.f, gold: b.f >= GOLD })));
+        now.forEach((b, i) => say(at[i].x, at[i].y - (_ssCurrentThemeId() === 'cash-note' ? 30 : 15), b));
         animRef.current = requestAnimationFrame(draw);
         return;
       }
@@ -3993,7 +4034,13 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           // Drive WebGL renderer; 2D canvas is hidden via display:none in JSX
           const stands = foundUp.current ? foundBox.current || { x: W * 0.32, y: H * 0.46, w: W * 0.36, h: H * 0.54 } : null;
           if (foundDue.current && stands) { foundDue.current = false; for (const type of ['mega', 'gold', 'gold']) lightningGLRef.current.spawnBolt({ type, x: W / 2, targetY: H * 0.52, lands: type === 'mega' }); }
-          lightningGLRef.current.step(dt, (hrRef.current || 0) / 1e12, true, stands ? { found: stands } : undefined);
+          // 3.9.54: a bolt for each share, by how good it is. Around a block you found the storm is a golden one, and more than half of it goes into the block
+          for (const b of landing()) {
+            const into = stands && Math.random() < 0.55, x = into ? stands.x + stands.w * (0.3 + 0.4 * Math.random()) : clearOf(Math.min(30, W * 0.1), W - Math.min(30, W * 0.1)), over = stands && x > stands.x - 8 && x < stands.x + stands.w + 8;
+            const to = lightningGLRef.current.spawnBolt({ x, power: b.f, type: b.f >= MEGA ? 'mega' : b.f >= GOLD || (stands && b.f > 0.1) ? 'gold' : 'share', ...(over ? { targetY: stands.y + stands.h * 0.10, lands: true } : { lands: b.f > 0.25 }) });
+            say(to.x, to.y, b);
+          }
+          lightningGLRef.current.step(dt, 0, false, { flicker: true });
           bare = true; animRef.current = requestAnimationFrame(draw);
           return;
         }
@@ -4023,6 +4070,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           // rev59 fix: opts={} — the previous { enabled: enabled } also
           // referenced an undefined variable. Renderer dims itself when
           // hashrate hits 0.
+          for (const b of landing()) { nonceFieldGLRef.current.triggerStrike({ power: b.f, gold: b.f >= GOLD }); say(W / 2 + (Math.random() - 0.5) * W * 0.3, H * 0.6, b); }      // 3.9.54: a wave through the field for each share
           nonceFieldGLRef.current.step(dt, (hrRef.current || 0) / 1e12, {});
           bare = true; animRef.current = requestAnimationFrame(draw);
           return;
@@ -4124,6 +4172,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         position: 'absolute', inset: 0,
         width: '100%', height: '100%',
       }}/>
+      <div ref={saidRef} aria-hidden="true" data-hunt-said="" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }}/>
       {shownFound && <HuntFound found={shownFound} storm={huntAnim === 'lightning' && ownStrike} pick={huntAnim === 'pickaxe'} still={!!performanceMode} box={foundBox} tt={tt}/>}
     </div>
   );
@@ -5467,19 +5516,19 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss, tt = (x
       }} />
 
       <div className="ls-bfm-info" style={{ padding: '20px 24px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ fontFamily: 'var(--fd)', fontSize: 10, letterSpacing: '0.18em', color: 'var(--text-2)', textTransform: 'uppercase' }}>
+        <div className="bi-l" style={{ fontFamily: 'var(--fd)', fontSize: 10, letterSpacing: '0.18em', color: 'var(--text-2)', textTransform: 'uppercase' }}>
           {tt('Block Height')}
         </div>
-        <div style={{ fontFamily: 'var(--fd)', fontSize: 28, fontWeight: 800, color: 'var(--amber)', textShadow: '0 0 12px rgba(var(--amber-rgb),0.4)', lineHeight: 1, letterSpacing: '0.02em' }}>
+        <div className="bi-h" style={{ fontFamily: 'var(--fd)', fontSize: 28, fontWeight: 800, color: 'var(--amber)', textShadow: '0 0 12px rgba(var(--amber-rgb),0.4)', lineHeight: 1, letterSpacing: '0.02em' }}>
           {heightStr}
         </div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 6 }}>
+        <div className="bi-r" style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 6 }}>
           <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-1)' }}>
             {btcStr}<span style={{ fontFamily: 'var(--fd)', fontSize: 11, color: 'var(--amber)', marginLeft: 3, letterSpacing: '0.1em' }}>BTC</span>
           </div>
           {fiatStr && <div style={{ fontSize: 14, color: 'var(--text-2)' }}>{fiatStr}</div>}
         </div>
-        <div style={{ fontFamily: 'var(--fd)', fontSize: 11, color: 'var(--text-3)', letterSpacing: '0.06em', marginTop: 4 }}>
+        <div className="bi-f" style={{ fontFamily: 'var(--fd)', fontSize: 11, color: 'var(--text-3)', letterSpacing: '0.06em', marginTop: 4 }}>
           {secondsAgo === 0 ? tt('Found just now') : tt('Found {n}s ago').replace('{n}', secondsAgo)}
           {remaining > 0 ? ' · ' + tt('closes in {n}s').replace('{n}', remaining) : ''}
         </div>
@@ -6955,6 +7004,10 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
 });
 StratumPanel.displayName = "StratumPanel";
 
+// A share log names the port inside the pool's container. Outside it is another one in LoneStrike Cash and in the
+// versions of Umbrel's own store: a miner on :32222 read ":3333" here (3.9.54)
+const portOutside = (p) => ({ 3333: LS_PORTS.main, 3334: LS_PORTS.hobby, 4334: LS_PORTS.nicehash, 3336: LS_PORTS.sv2 }[p] || p);
+
 // ── Share stats modal ─────────────────────────────────────────────────────────
 function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onWorkerSelect, trackingSince }) {
   useEscape(onClose);
@@ -7158,7 +7211,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
                       {' · '}<span style={{color:(se.stale||0) > 0 ? 'var(--amber)' : 'var(--text-3)'}}>{fmtNum(se.stale||0)} {tt('stale')}</span>
                     </span>
                     <span>
-                      {se.port && <>:{se.port}</>}
+                      {se.port && <>:{portOutside(se.port)}</>}
                       {se.lastRejectReason && <> · {se.lastRejectReason}</>}
                     </span>
                   </div>
@@ -9939,23 +9992,11 @@ const PEER_CAP_STATIC = 60;
 //     1/3 phase offset, scale 1 → 3 with fade-out
 //   - Static gold halo always visible between echo pulses
 function StaticPulseStrikes({ peers, ownPin }) {
-  const markers = [];
-  const hasLocalPin = ownPin
-    && Number.isFinite(ownPin.lat) && Number.isFinite(ownPin.lon);
-  let ownIncluded = false;
-  if (Array.isArray(peers)) {
-    for (const p of peers.slice(0, PEER_CAP_STATIC)) {
-      if (!p || !Array.isArray(p.loc) || p.loc.length !== 2) continue;
-      if (hasLocalPin && p.isOwn) continue;
-      const lat = p.loc[0], lon = p.loc[1];
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      markers.push({ lat, lon, isOwn: !!p.isOwn, key: p.pubkey || `peer-${markers.length}` });
-      if (p.isOwn) ownIncluded = true;
-    }
-  }
-  if (hasLocalPin && !ownIncluded) {
-    markers.push({ lat: ownPin.lat, lon: ownPin.lon, isOwn: true, key: '__own_local__' });
-  }
+  // 3.9.54: everybody's, not only those that tell their place (pool-places.js). Your pin counts before the pool has sent it
+  const pin = ownPin && Number.isFinite(ownPin.lat) && Number.isFinite(ownPin.lon) ? [ownPin.lat, ownPin.lon] : null;
+  const list = (Array.isArray(peers) ? peers : []).filter(Boolean).slice(0, PEER_CAP_STATIC), own = list.find((p) => p.isOwn);
+  const all = [...list.filter((p) => !p.isOwn), ...(own || pin ? [{ pubkey: own ? own.pubkey : '__own_local__', isOwn: true, loc: pin || own.loc }] : [])];
+  const said = all.map((p) => `${p.pubkey}:${p.loc || ''}`).join(), markers = useMemo(() => lights(all, { size: 0.014, flat: 1.41 }), [said]);
   if (markers.length === 0) return null;
 
   return (
@@ -9965,15 +10006,12 @@ function StaticPulseStrikes({ peers, ownPin }) {
       overflow:'hidden',
     }}>
       {markers.map(m => {
-        const left = ((m.lon + 180) / 360) * 100;
-        const top  = ((90 - m.lat) / 180) * 100;
-        if (left < 0 || left > 100 || top < 0 || top > 100) return null;
         return (
           <div key={m.key}
-            className={'ss-static-strike-marker' + (m.isOwn ? ' own' : '')}
-            style={{ left: `${left}%`, top: `${top}%` }}>
+            className={'ss-static-strike-marker' + (m.own ? ' own' : m.told ? '' : ' some')}
+            style={{ left: `${(m.x * 100).toFixed(2)}%`, top: `${(m.y * 100).toFixed(2)}%` }}>
             <span className="dot" />
-            {m.isOwn && (
+            {m.own && (
               <>
                 <span className="halo" />
                 <span className="ring" />
@@ -10423,6 +10461,13 @@ function PulseJoinButton({ join, onJoin, onOpenSettings, tt = (x) => x }) {
   );
 }
 
+const GLOBE_CLOSEST = 6;      // as close as the globe comes
+// "×3" beside a marker that stands for three pools (3.9.54). say, dim: the look's own colours for words over its globe
+function manyTag(c, x, y, n, off, say = null, dim = null) {
+  c.save(); c.font = `700 11px ${getComputedStyle(document.documentElement).getPropertyValue('--fd') || 'sans-serif'}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  const text = `×${n}`, w = c.measureText(text).width, l = x + off + 1.5, t = y - off * 0.55 - 6.5; c.fillStyle = dim || 'rgba(6,5,4,.74)'; c.beginPath(); if (c.roundRect) c.roundRect(l, t, w + 7, 13, 6.5); else c.rect(l, t, w + 7, 13); c.fill();
+  c.fillStyle = say ? `rgb(${say})` : '#fff'; c.fillText(text, l + 3.5, t + 7); c.restore();
+}
 const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSettings, onOpenStrikers, onJoinPulse = null, pulseAnim = 'block', performanceMode = false, compact = false, phone = false, poolPin = null, onPoolPinChange = null, lastShareAt = null, acceptedCount = 0, workers = null, lang = 'en', showStamp = true, onRebuild = null }) {
   const tt = useMemo(() => makeTT(lang), [lang]);
   const wordsRef = useRef(null); wordsRef.current = { tt, lang };      // for what is written on the canvas
@@ -10573,6 +10618,15 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   // positions so we can compute pinch distance from 2-finger gestures.
   const pointersRef = useRef(new Map());
   const pinchRef = useRef({ active: false, lastDist: 0 });
+  // 3.9.54: how close you look at the globe: now, and where it is going. Gavin: "The pulse globe doesnt let me zoom in!!!"
+  // What is under the fingers stays there, or goes where they go: x, y, and where they were before
+  const globeZoomRef = useRef({ now: 1, to: 1, x: 0, y: 0, tap: null, pitch: 0, back: false });      // pitch: how it was tipped before, and will be again when you look at all of it
+  const zoomGlobe = useCallback((to, x = null, y = null, x0 = x, y0 = y) => {
+    const z = globeZoomRef.current, g = globeGeomRef.current, was = z.now, canvas = canvasRef.current; z.now = Math.max(1, Math.min(GLOBE_CLOSEST, to)); if (was === 1 && z.now > 1 && !z.back) z.pitch = globeRotXRef.current; z.back = z.now === 1 && was > 1;
+    if (x == null || !(g.disk > 0) || !canvas || (z.now === was && (was === 1 || (x === x0 && y === y0)))) return;
+    const r0 = g.disk, r1 = r0 * (z.now / was), t = turnTo({ yaw: canvas._globeRotY || 0, pitch: globeRotXRef.current, tilt: g.useWebGL ? 23.5 * Math.PI / 180 : 0 }, (x0 - g.cx) / r0, (g.cy - y0) / r0, (x - g.cx) / r1, (g.cy - y) / r1); g.disk = r1;
+    canvas._globeRotY = t.yaw; globeRotXRef.current = t.pitch;
+  }, []);
   const poolPinRef = useRef(poolPin);
   const globeRotYRef = useRef(0);
   // rev42: kept as ref but always 0 (no user pitch in rev27).
@@ -10961,6 +11015,9 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         dragStateRef.current.pointerId = null;
         return;
       }
+    } else if (!perfModeRef.current && pointersRef.current.size === 2) {      // 3.9.54: the globe, two fingers on it
+      const [p, q] = [...pointersRef.current.values()]; pinchRef.current = { active: true, lastDist: Math.hypot(p.x - q.x, p.y - q.y), x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+      dragStateRef.current.active = false; dragStateRef.current.pointerId = null; globeZoomRef.current.tap = null; globeZoomRef.current.to = 0; return;
     }
 
     dragStateRef.current = {
@@ -10998,6 +11055,14 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       pinchRef.current.lastDist = dist;
       return;
     }
+    const zoom = globeZoomRef.current;
+    if (pulseAnimRef.current !== 'block' && pinchRef.current.active && pointersRef.current.size === 2) {
+      const [p, q] = [...pointersRef.current.values()], was = pinchRef.current, dist = Math.hypot(p.x - q.x, p.y - q.y), x = (p.x + q.x) / 2, y = (p.y + q.y) / 2, box = canvasRef.current && canvasRef.current.getBoundingClientRect();
+      if (box && was.lastDist > 0 && dist > 0) {
+        const k = box.width / (canvasRef.current.offsetWidth || box.width) || 1; zoomGlobe(zoom.now * (dist / was.lastDist), (x - box.left) / k, (y - box.top) / k, (was.x - box.left) / k, (was.y - box.top) / k); zoom.to = 0;
+      }
+      pinchRef.current = { active: true, lastDist: dist, x, y }; return;
+    }
 
     const drag = dragStateRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
@@ -11018,27 +11083,15 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     }
 
     // ─── Globe drag-to-rotate (default) ─────────────────────────────────
-    // Drag-to-rotate sensitivity. ~0.008 rad per CSS px ≈ 90° per ~200px
-    // of drag, which feels natural for both mouse and touch.
-    const SENS = 0.008;
-    // Horizontal drag → YAW. Direction: dragging right rotates the globe
-    // such that content under the finger moves with the finger (direct
-    // manipulation). This is opposite to incrementing rotY, hence -=.
-    const canvas = canvasRef.current;
-    if (canvas) {
-      canvas._globeRotY = (canvas._globeRotY || 0) - dx * SENS;
+    // It goes with the finger. Until 3.9.54 it went the other way, both to the side and up and down.
+    const canvas = canvasRef.current, g = globeGeomRef.current; if (!canvas || !(g.disk > 0)) return;
+    if (zoom.now > 1.05) {      // up close it is a map: what is under the finger stays there
+      const box = canvas.getBoundingClientRect(), k = box.width / (canvas.offsetWidth || box.width) || 1, x = (e.clientX - box.left) / k, y = (e.clientY - box.top) / k;
+      zoomGlobe(zoom.now, x, y, x - dx / k, y - dy / k); return;
     }
-    // Vertical drag → PITCH. Clamp to ±85° so the user can't roll past
-    // straight up/down (which would invert the world and confuse the
-    // tap math). Direction: drag DOWN tilts forward (pitch increases).
-    // rev43-debug: full pitch enabled so user can drag straight up/down
-    // to look directly at north/south poles. Combined with debug
-    // wireframe, this lets us inspect pole topology at any angle.
-    const PITCH_LIMIT = Math.PI / 2;  // ±90° = full vertical range
-    globeRotXRef.current = Math.max(
-      -PITCH_LIMIT,
-      Math.min(PITCH_LIMIT, globeRotXRef.current - dy * SENS)
-    );
+    // all of it: sideways it turns on its own leaning axis, up and down it tips, as far as straight above a pole
+    zoom.back = false; canvas._globeRotY = (canvas._globeRotY || 0) + dx / g.disk;
+    globeRotXRef.current = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, globeRotXRef.current + dy / g.disk));
   }, []);
 
   const handlePointerUp = useCallback((e) => {
@@ -11062,6 +11115,13 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
     // doesn't have pin placement, so this never triggers there.
     if (wasTap && placingPinRef.current) {
       handleCanvasTap(e);
+    } else if (wasTap && pulseAnimRef.current !== 'block' && !perfModeRef.current && canvasRef.current) {
+      // 3.9.54: a tap on several pools goes closer, until they come apart; two taps go closer, or back again
+      const canvas = canvasRef.current, box = canvas.getBoundingClientRect(), k = box.width / (canvas.offsetWidth || box.width) || 1, x = (e.clientX - box.left) / k, y = (e.clientY - box.top) / k, z = globeZoomRef.current, now = e.timeStamp || performance.now();      // (when it was tapped, not when a busy phone gets to it)
+      const many = (canvas._globeShown || []).filter((q) => q.n > 1 && Math.hypot(q.x - x, q.y - y) < 24).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], twice = z.tap && now - z.tap.t < 340 && Math.hypot(z.tap.x - x, z.tap.y - y) < 34;
+      if (many && z.now < GLOBE_CLOSEST * 0.98) Object.assign(z, { to: Math.min(GLOBE_CLOSEST, z.now * 2.2), x: many.x, y: many.y, tap: null });
+      else if (twice) Object.assign(z, { to: z.now > 1.05 ? 1 : 2.6, x, y, tap: null });
+      else z.tap = { t: now, x, y };
     }
   }, [handleCanvasTap]);
 
@@ -11085,7 +11145,11 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
   // 2-finger scroll on a Magic Mouse / trackpad (via deltaY). Keeps the
   // zoom feel consistent with pinch-to-zoom on touch.
   const handleWheel = useCallback((e) => {
-    if (pulseAnimRef.current !== 'block') return;
+    if (pulseAnimRef.current !== 'block') {
+      if (perfModeRef.current || !canvasRef.current) return;
+      const canvas = canvasRef.current, box = canvas.getBoundingClientRect(), k = box.width / (canvas.offsetWidth || box.width) || 1, z = globeZoomRef.current; z.to = 0;
+      zoomGlobe(z.now * Math.exp(-e.deltaY * 0.0025), (e.clientX - box.left) / k, (e.clientY - box.top) / k); return;
+    }
     if (!constellationRendererRef.current) return;
     e.preventDefault();
     if (constellationRendererRef.current.wheel) { constellationRendererRef.current.wheel(e); return; }
@@ -11381,15 +11445,8 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
             });
             canvas._globeRingTrigs = ringTrigs;
 
-            // Pool of candidate vertices for marker placement (sampled from
-            // landmasses, skipping tiny islands). Cached so we can regenerate
-            // _globePools whenever ns.pools changes without re-fetching.
-            const allVerts = [];
-            for (const ring of rings) {
-              if (ring.length < 8) continue;
-              for (let i = 0; i < ring.length; i += 2) allVerts.push(ring[i]);
-            }
-            canvas._globeAllVerts = allVerts;
+            // the pools' markers come with the land
+            canvas._globeLand = true;
             canvas._globeInit = true;
 
             // Stash rings the moment they're decoded — independent of WebGL
@@ -11462,14 +11519,17 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       const t = canvas._globeT;
       const art = pulseArt(), old = art ? art.place(W, H) : null;      // the globes that stand in something of their own
       const cx = old ? old.cx : W / 2, cy = old ? old.cy : H / 2;
-      const radius = old ? old.r : Math.min(W, H) * 0.42;
+      // 3.9.54: closer, if two fingers, a tap or the wheel said so
+      const zoom = globeZoomRef.current; if (zoom.to > 0 && zoom.now !== zoom.to) { const k = zoom.now + (zoom.to - zoom.now) * Math.min(1, dt * 9); if (zoom.to === 1) { zoomGlobe(k < 1.01 ? 1 : k); zoom.back = true; } else zoomGlobe(Math.abs(k - zoom.to) < 0.01 ? zoom.to : k, zoom.x, zoom.y); if (zoom.now === zoom.to) zoom.to = 0; }
+      if (zoom.back) { const by = zoom.pitch - globeRotXRef.current; if (Math.abs(by) < 0.003) { globeRotXRef.current = zoom.pitch; zoom.back = false; } else globeRotXRef.current += by * Math.min(1, dt * 7); }
+      const near = canvas._globeZoom = zoom.now, radius = (old ? old.r : Math.min(W, H) * 0.42) * near;
       // Advance YAW (auto-spin) only when not in pin-placement mode AND
       // not currently being dragged. Freezing during placement gives the
       // user a stable target to tap; freezing during drag keeps user
       // input from fighting the auto-rotation.
       // PITCH is never auto-driven — it stays wherever the user dragged
       // it (or 0, the default upright).
-      if (!placingPinRef.current && !dragStateRef.current.active) {
+      if (!placingPinRef.current && !dragStateRef.current.active && !pinchRef.current.active && near < 1.05) {      // looked at up close it stands still
         canvas._globeRotY = (canvas._globeRotY || 0) + dt * 0.15;
       }
       const rotY = canvas._globeRotY || 0;
@@ -11488,7 +11548,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       // rev52: atmRadius = min(W,H) * 0.46. Bumped from 0.42. Halo
       // outer ratio further reduced to 1.08 to compensate (0.46 *
       // 1.08 = 0.497, just inside canvas edge at 0.5).
-      const atmRadius = old ? old.r : useWebGL ? Math.min(W, H) * 0.46 : radius;
+      const atmRadius = old ? old.r * near : useWebGL ? Math.min(W, H) * 0.46 * near : radius;
       globeGeomRef.current = { cx, cy, radius, useWebGL, disk: atmRadius };
 
       if (useWebGL) {
@@ -11505,8 +11565,10 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           dpr: dprRef.current || 1,
           width: W,
           height: H,
-          disk: old,
+          disk: near > 1 ? { cx, cy, r: atmRadius } : old,
         });
+        // in a stand it is looked at through the ring
+        const cut = old && near > 1 ? `circle(${old.r.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px)` : ''; if (webglCanvasRef.current && webglCanvasRef.current._cut !== cut) { webglCanvasRef.current._cut = cut; webglCanvasRef.current.style.clipPath = cut; webglCanvasRef.current.style.webkitClipPath = cut; }
         // Clear 2D canvas to transparent so WebGL shows through behind.
         ctx.clearRect(0, 0, W, H);
       } else {
@@ -11709,14 +11771,13 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
 
       // Pool markers — peer-aware sync. Each broadcast peer becomes a
       // dot. If a peer broadcasts a `loc` (5°-snapped lat/lon), we use it;
-      // otherwise we generate a stable random landmass position keyed by
-      // their pubkey (so it doesn't jitter every frame). Own pin from
+      // otherwise it has a spot on land of its own, by its pubkey
+      // (pool-places.js). Own pin from
       // localStorage takes precedence over any echoed-back broadcast.
-      if (canvas._globeAllVerts) {
+      if (canvas._globeLand) {
         const peers = Array.isArray(ns.peers)
           ? ns.peers.filter(p => !p.filtered)
           : [];
-        const verts = canvas._globeAllVerts;
         const ourPin = poolPinRef.current;          // {lat, lon} or null
         const prevByPk = new Map();
         for (const p of canvas._globePools) {
@@ -11743,16 +11804,10 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
             lon = peer.loc[1];
             realLoc = true;
             if (isOwn) ownIncluded = true;
-          } else if (prev) {
-            // Reuse prior random position for stability
-            nextPools.push({ ...prev, isOwn });
-            if (isOwn) ownIncluded = true;
-            continue;
           } else {
-            // Generate new random landmass position
-            const v = verts[Math.floor(Math.random() * verts.length)];
-            lon = v[0] + (Math.random() - 0.5) * 4;
-            lat = v[1] + (Math.random() - 0.5) * 4;
+            // somewhere on land, by its key: the same spot at every visit, and on the flat maps (pool-places.js, 3.9.54)
+            ({ lat, lon } = placeOf(peer));
+            if (isOwn) ownIncluded = true;
           }
 
           nextPools.push({
@@ -11783,6 +11838,9 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         }
 
         canvas._globePools = nextPools;
+        // 3.9.54: those that would lie on one another are one marker with their number; the closer you look, the fewer do
+        const step = Math.round(Math.log2(near) * 5), who = `${step} ${Math.round(Math.min(W, H))} ${nextPools.map((p) => `${p.pubkey}${p.isOwn ? '*' : ''}${p.lat.toFixed(3)},${p.lon.toFixed(3)}`).join()}`;
+        if (canvas._crowdKey !== who) { canvas._crowdKey = who; canvas._crowd = crowdOnGlobe(nextPools, (old ? 15 : 11) / ((old ? old.r : Math.min(W, H) * 0.46) * 2 ** (step / 5))); }
       }
 
       // 4) Render pool markers — crimson dots for high contrast against
@@ -11805,7 +11863,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       const cosYaw = Math.cos(rotY);
       const sinYaw = Math.sin(rotY);
 
-      const pools = canvas._globePools;
+      const pools = canvas._globeLand ? canvas._crowd || [] : [], shown = canvas._globeShown = [];
       if (old) {
         // 3.9.37, Steampunk: lamps for the pools, lightning between them, the stand, the airship. The
         // Cash looks: a marker for every pool, and nothing between them
@@ -11816,7 +11874,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         const at = (p) => [Math.cos(p.lat) * Math.sin(p.lon), Math.sin(p.lat), Math.cos(p.lat) * Math.cos(p.lon)];
         const now = performance.now(), bolts = canvas._globeBolts || (canvas._globeBolts = []), lit = canvas._globeLit || (canvas._globeLit = new Map());
         for (const tag of pendingFlashesRef.current) {
-          const from = String(tag).startsWith('peer:') ? pools.find((p) => p.pubkey === tag.slice(5)) : pools.find((p) => p.isOwn);
+          const from = String(tag).startsWith('peer:') ? pools.find((p) => p.them.includes(tag.slice(5))) : pools.find((p) => p.isOwn);
           if (!from) continue;
           lit.set(from.pubkey, now);
           if (!art.bolt) continue;
@@ -11824,20 +11882,25 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           if (bolts.length < art.most && others.length && put(at(from))[2] > 0.05) bolts.push({ a: at(from), to: others[Math.floor(Math.random() * others.length)], t: now, seed: (Math.random() * 1e6) | 0 });
         }
         pendingFlashesRef.current = [];
-        const base = { cx, cy, r: markerRadius, inner: old.inner };
+        const base = { cx, cy, r: old.r, inner: old.inner };
         if (useWebGL) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
         art.stand(ctx, old, tiltRad);
         const seen = pools.map((p) => ({ p, q: put(at(p)) })).filter((s) => s.q[2] > -0.02).sort((a, b) => (a.p.isOwn ? 1 : 0) - (b.p.isOwn ? 1 : 0) || (art.bolt ? 0 : a.q[1] - b.q[1]));
+        const through = near > 1.001; if (through) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, old.r, 0, Math.PI * 2); ctx.clip(); }
         for (const { p, q } of seen) art.lamp(ctx, q[0], q[1], base, { own: p.isOwn, t, small: pools.length > 40, many: pools.length, z: q[2], lit: Math.max(0, 1 - (now - (lit.get(p.pubkey) || -1e9)) / 700) });
         for (let i = bolts.length - 1; i >= 0; i--) {
           const b = bolts[i], q = (now - b.t) / art.long;
           if (q >= 1) { bolts.splice(i, 1); lit.set(b.to.pubkey, now - 250); continue; }
           art.bolt(ctx, b.a, at(b.to), put, base, Math.min(1, (1 - q) * 1.6), b.seed + Math.floor(now / 62));
         }
+        for (const { p, q } of seen) if (q[2] > 0.05) { shown.push({ x: q[0], y: q[1], n: p.n }); if (p.n > 1) manyTag(ctx, q[0], q[1], p.n, Math.max(5, old.r * 0.05), art.say, art.dim); }
+        if (through) ctx.restore();
         // it makes way while a pin is placed
         canvas._shipSeen = Math.max(0, Math.min(1, (canvas._shipSeen ?? 1) + (placingPinRef.current ? -dt * 5 : dt * 2)));
         art.ship(ctx, old, t, canvas._shipSeen);
-      } else for (const p of pools) {
+      }
+      const tags = [];
+      if (!old) for (const p of pools) {
         // Object-space position from lat/lon
         const ox = Math.cos(p.lat) * Math.sin(p.lon);
         const oy = Math.sin(p.lat);
@@ -11859,8 +11922,9 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         const py = cy - y3 * markerRadius;
         ctx.fillStyle = '#A8170E';
         ctx.beginPath();
-        ctx.arc(px, py, 3.4, 0, Math.PI*2);
+        ctx.arc(px, py, p.n > 1 ? 4.6 : 3.4, 0, Math.PI*2);
         ctx.fill();
+        if (z3 > 0.05) { shown.push({ x: px, y: py, n: p.n }); if (p.n > 1) tags.push([px, py, p.n, p.isOwn ? 7 : 5]); }
         if (p.isOwn) {
           // v1.11.2: GOLD ECHO PULSE — three rings staggered out by 1/3 of
           // the cycle each. Creates a continuous sonar-echo effect where
@@ -11890,6 +11954,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
         }
       }
 
+      for (const [x, y, n, off] of tags) manyTag(ctx, x, y, n, off);
       if (!old) pendingFlashesRef.current = [];      // this globe shows no strikes: they are not kept for later
       // Pin-placement overlay — dim the globe and prompt to tap
       if (placingPinRef.current) {
@@ -15481,10 +15546,7 @@ function LiveStatsBlock({ tt = (x) => x, worker }) {
   if (!hasAny) return null;
 
   const t   = live.tempC;
-  const tColor = t == null ? 'var(--text-2)'
-              : t >= th.red   ? 'var(--red)'
-              : t >= th.amber ? 'var(--amber)'
-              : 'var(--green)';
+  const tColor = heat(t, th);
   const fanLine = (() => {
     if (live.fanRpm != null && live.fanPct != null) return `${live.fanPct}% · ${fmtNum(live.fanRpm)} rpm`;
     if (live.fanRpm != null) return `${fmtNum(live.fanRpm)} rpm`;
@@ -15659,7 +15721,7 @@ function LiveStatsBlock({ tt = (x) => x, worker }) {
                 <span style={{ color:'var(--text-3)', letterSpacing:'0.06em', textAlign:'right' }}>{tt('Voltage')}</span>
                 {live.chipTemps.map((t, i) => {
                   const mv = Array.isArray(live.chipVolts) ? live.chipVolts[i] : null;
-                  const tColor = t >= th.red ? 'var(--red)' : t >= th.amber ? 'var(--amber)' : 'var(--green)';
+                  const tColor = heat(t, th);
                   return (
                     <React.Fragment key={i}>
                       <span style={{ color:'var(--text-2)' }}>{i + 1}</span>
@@ -16209,7 +16271,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
             <div style={{display:'inline-flex',alignItems:'center',gap:5,fontFamily:'var(--fd)',fontSize:'0.58rem',letterSpacing:'0.12em',textTransform:'uppercase'}}>
               <span style={{width:6,height:6,borderRadius:'50%',background:on?'var(--green)':'var(--red)',boxShadow:`0 0 6px ${on?'var(--green)':'var(--red)'}`,animation:on?'pulse 2s ease-in-out infinite':'none',willChange:on?'opacity':'auto'}}/>
               <span style={{color:on?'var(--green)':'var(--red)'}}>{on ? tt('ONLINE') : tt('OFFLINE')}</span>
-              <span style={{color:'var(--text-3)',marginLeft:8}}>{tt('last share')} {w.lastSeen?timeAgo(w.lastSeen):'—'}</span>
+              <span style={{color:'var(--text-3)',marginLeft:8}}>{tt('last share')} <LastShare w={w} ago/></span>
             </div>
           </div>
           <button onClick={onClose} style={{background:'none',border:'none',color:'var(--text-2)',cursor:'pointer',fontSize:22,padding:'0 4px',flexShrink:0}}>✕</button>
@@ -16221,7 +16283,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
             <div style={heroBox}><div style={heroLbl}>{tt('Hashrate')}</div><div style={heroVal}>{on ? fmtHr(w.hashrate) : <OffWord care={care} name={w.name} tt={tt}/>}</div></div>
             <div style={{...heroBox, position:'relative'}}><div style={{...heroLbl, margin:'0 14px 4px'}}>{tt('Best Diff')}</div><div style={heroVal}>{fmtDiff(w.bestshare||0)}</div>{(w.bestever||0) > (w.bestshare||0) && <div style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',marginTop:2}}>{tt('lifetime')}: {fmtDiff(w.bestever)}</div>}<button onClick={()=>resetBestDiff(w.name)} title={tt('Reset best difficulty')} style={{position:'absolute',top:5,right:5,background:'none',border:'1px solid var(--border-hot)',color:'var(--text-3)',fontSize:'0.62rem',lineHeight:1,padding:'2px 5px',borderRadius:3,cursor:'pointer'}}>⟲</button></div>
             <div style={heroBox}><div style={heroLbl}>{tt('Work Done')}</div><div style={{...heroVal,color:'var(--green)'}}>{fmtDiff(work)}</div></div>
-            <div style={heroBox}><div style={heroLbl}>{tt('Last Share')}</div><div style={{...heroVal,color:on?'var(--green)':'var(--text-2)'}}>{w.lastSeen?fmtAgoShort(w.lastSeen):'—'}</div></div>
+            <div style={heroBox}><div style={heroLbl}>{tt('Last Share')}</div><div style={{...heroVal,color:on?'var(--green)':'var(--text-2)'}} data-last-share=""><LastShare w={w}/></div></div>
           </div>
 
           {/* v3.9.0: ckpool's rolling averages for this worker. The API read
@@ -16237,7 +16299,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
               ))}
             </div>
             <div style={{fontFamily:'var(--fm)', fontSize:'0.55rem', color:'var(--text-3)', marginTop:4, lineHeight:1.5}}>
-              {tt('ckpool’s rolling averages. The longer ones fill in as the worker keeps mining.')}
+              {tt('The pool’s rolling averages. The longer ones fill in as the worker keeps mining.')}
             </div>
           </div>
 

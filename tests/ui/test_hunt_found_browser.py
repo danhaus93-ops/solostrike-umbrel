@@ -111,7 +111,7 @@ def main():
                 if clock:
                     self.page.clock.install()
                 self.page.goto(base)
-                self.page.wait_for_selector('.ssdesk' if size[0] >= 1000 else '.ss-carousel > *', timeout=30000)
+                self.page.wait_for_selector('.ssdesk' if size[0] >= 600 else '.ss-carousel > *', timeout=30000)
                 if go:
                     self.go()
 
@@ -125,7 +125,7 @@ def main():
 
             def go(self):      # to the Hunt's card
                 self.page.wait_for_selector('[data-hunt-view]', state='attached', timeout=20000)
-                if self.size[0] >= 1000:
+                if self.size[0] >= 1000 or self.page.evaluate("() => !document.querySelector('.ss-carousel')"):      # the computer's pages, a phone on its side has them too
                     self.page.keyboard.press('ArrowRight')
                     return
                 self.page.evaluate("() => { const c = document.querySelector('.ss-carousel'), i = [...c.children].findIndex((k) => k.querySelector('[data-hunt-view]')); c.scrollTo({ left: i * c.clientWidth * (getComputedStyle(c).direction === 'rtl' ? -1 : 1), behavior: 'instant' }); }")
@@ -246,6 +246,26 @@ def main():
                 app.page.wait_for_timeout(900)
                 check('a block that is lost again takes it down', not app.look()['on'], app.look())
                 check('no errors on the page', not app.errors, app.errors[:2])
+                app.close()
+            # 3.9.54: on a screen that is wider than high (a tablet on the wall, a phone on its side, a computer) what was
+            # found stood small in the corner, as on a phone, over a button as wide as the screen
+            INFO = r"""() => { const q = (s) => document.querySelector('.ls-bfm ' + s), r = (s) => q(s).getBoundingClientRect(), h = r('.bi-h'), w = r('.bi-r'), b = r('.ls-bfm-go button'), f = r('.bi-f'), c = [...document.querySelectorAll('.ls-bfm canvas')].map((e) => e.getBoundingClientRect().height);
+              return { row: Math.min(h.bottom, w.bottom) - Math.max(h.top, w.top) > .5 * w.height, off: Math.round((Math.min(h.left, w.left) + Math.max(h.right, w.right)) / 2 - innerWidth / 2), size: parseFloat(getComputedStyle(q('.bi-h')).fontSize), button: Math.round(b.width), end: Math.round(innerHeight - b.bottom),
+                order: h.bottom <= f.top + 8 && f.bottom <= b.top + 1, wide: document.documentElement.scrollWidth - innerWidth, picture: Math.max(...c) / innerHeight }; }"""
+            for theme, size, least in (('classic', (1280, 614), 44), ('paper', (1920, 1080), 60), ('holidays', (812, 375), 28), ('classic', (667, 331), 23), ('steampunk', (1280, 614), 28), ('steampunk', (812, 375), 20), ('classic', (390, 844), 28)):
+                app = App('btc', theme, 'pickaxe', blocks=[], size=size)
+                app.page.wait_for_timeout(1500)
+                app.socks[-1].send(json.dumps({'type': 'BLOCK_FOUND', 'data': block('btc', 0)}))
+                app.page.wait_for_selector('.ls-bfm .bi-r', timeout=8000)
+                app.page.wait_for_timeout(900)
+                q = app.page.evaluate(INFO)
+                good = q['wide'] <= 0 and q['order'] and 4 <= q['end'] <= 60 and q['size'] >= least
+                if size[0] > size[1]:
+                    good = good and q['row'] and abs(q['off']) <= 4 and q['button'] < size[0] * .4 and q['picture'] > .6
+                else:
+                    good = good and not q['row'] and q['button'] == size[0] - 48      # upright as it was
+                check(f'{theme} at {size[0]}x{size[1]}: what was found stands in its place, large enough', good and not app.errors, (q, app.errors[:2]))
+                app.shot(f'party-{theme}-{size[0]}')
                 app.close()
             # 3.9.43: an old box ("BLOCK STRUCK!", tap to dismiss) came up first, under the party, and stayed
             # over the dashboard after it; the party itself waited for the next update, up to 5 seconds away

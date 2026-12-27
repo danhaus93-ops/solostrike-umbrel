@@ -66,7 +66,7 @@ function fakeNode() {
         id = j.id;
         const p = j.params || [];
         switch (j.method) {
-          case 'getblockchaininfo': result = { chain: 'main', blocks: HEIGHT + 2, headers: HEIGHT + 2, bestblockhash: hashAt(HEIGHT + 2),
+          case 'getblockchaininfo': result = { chain: 'main', blocks: srv.tip || HEIGHT + 2, headers: srv.tip || HEIGHT + 2, bestblockhash: hashAt(srv.tip || HEIGHT + 2),
             difficulty: 1.2e14, verificationprogress: 1, initialblockdownload: false, pruned: false, size_on_disk: 7e11, mediantime: Math.floor(Date.now() / 1000) }; break;
           case 'getmininginfo': result = { blocks: HEIGHT + 2, difficulty: 1.2e14, networkhashps: 9e20 }; break;
           case 'getnetworkhashps': if (srv.over) result = srv.over[p[0]]; else error = { code: -32601, message: 'Method not found' }; break;
@@ -75,7 +75,7 @@ function fakeNode() {
           case 'getblocktemplate': result = { height: HEIGHT + 3, coinbasevalue: 315000000, transactions: [], bits: '17025ced', curtime: Math.floor(Date.now() / 1000) }; break;
           case 'getblockcount': result = HEIGHT + 2; break;
           case 'getblockhash': result = hashAt(p[0]); break;
-          case 'getblockheader': result = { hash: p[0], height: HEIGHT + 2, time: Math.floor(Date.now() / 1000), difficulty: 1.2e14, nTx: 1 }; break;
+          case 'getblockheader': result = { hash: p[0], height: HEIGHT + 2, time: Math.floor(Date.now() / 1000), difficulty: 1.2e14, nTx: 1, ...(srv.header ? srv.header(Number.parseInt(String(p[0]).slice(8), 16)) : null) }; break;
           case 'getblock': {
             const h = Number.parseInt(String(p[0]).slice(8), 16);
             result = { hash: p[0], height: h, time: Math.floor(Date.now() / 1000), difficulty: 1.2e14, tx: ['cb' + h] };
@@ -236,7 +236,7 @@ test('saved history, Near Strikes, block effort, best-share trend and the Pulse 
     const struck = (await box.state()).bestDiffPulse.ts;
     await box.stop();
     const saved = box.persisted();
-    assert.deepEqual(saved.bestDiffPulse, { d: 7.5e9, ts: struck }, 'saved when the API stops');
+    assert.deepEqual(saved.bestDiffPulse, { d: 7.5e9, ts: struck, who: RIG }, 'saved when the API stops');
     assert.ok(fs.existsSync(path.join(box.cfg, 'hashrate.json')), 'the hashrate history is saved when the API stops');
     const kept = JSON.parse(fs.readFileSync(path.join(box.cfg, 'hashrate.json'), 'utf8'));
     assert.deepEqual([kept.best[1], kept.workers[0]], [best[3], workers[0]], 'the other two charts with it');
@@ -244,7 +244,7 @@ test('saved history, Near Strikes, block effort, best-share trend and the Pulse 
 
     await box.start();
     st = await box.state();
-    assert.deepEqual(st.bestDiffPulse, { d: 7.5e9, ts: struck }, 'the record after the restart');
+    assert.deepEqual(st.bestDiffPulse, { d: 7.5e9, ts: struck, who: RIG }, 'the record after the restart');
     assert.equal(st.snapshots.closestCalls.length, 1, 'Near Strikes after a second restart');
     assert.ok(st.hashrate.history.length >= 301, 'the chart keeps its points through the second restart');
     assert.ok(st.shares.bestHistory.length >= kept.best.length && st.pool.workersHistory.length >= kept.workers.length, 'all three do');
@@ -529,6 +529,25 @@ test('a stopped engine\'s last hashrate is not shown as current; it is again onc
   }
 });
 
+// 3.9.54 (retarget.js): on December 27th, 74 blocks after a change of -5.94%. LoneStrike said +12.67%, mempool.space
+// and the pools that show its number +0.69%
+test('the forecast of the difficulty counts the blocks before the last change, too, as mempool.space\'s', async () => {
+  const box = await install(), now = Math.floor(Date.now() / 1000), start = 981792, began = now - 39397;
+  box.node.tip = start + 74;
+  box.node.header = (h) => (h >= start ? { time: began + (h - start) * 532, difficulty: 126.67e12 } : { time: Math.round(began - (start - h) * 646.6), difficulty: h >= start - 2016 ? 134.67e12 : 145e12 });
+  try {
+    await box.start();
+    const f = await until('a forecast', async () => (await box.state()).retarget);
+    assert.ok(Math.abs(f.difficultyChange - 0.69) < 0.1, `${f.difficultyChange}`);
+    assert.equal(f.remainingBlocks, 1942);
+    assert.ok(Math.abs(f.prevDifficultyChange + 5.94) < 0.01, `the last one: ${f.prevDifficultyChange}`);
+    assert.ok(Math.abs(f.remainingTime / (1942 * 597e3) - 1) < 0.01, `in ${f.remainingTime / 86400e3} days`);
+    assert.ok(!Object.keys(await box.state()).some((k) => /retargetFrom/.test(k)));
+  } finally {
+    await box.close();
+  }
+});
+
 // 3.9.45 (odds.js): not the node's own estimate over 120 blocks, which luck moves by 9%, and the odds with it
 test('the network\'s hashrate is a week\'s, as on mempool.space, with a day\'s beside it; the odds are the difficulty\'s', async () => {
   const box = await install();
@@ -544,11 +563,11 @@ test('the network\'s hashrate is a week\'s, as on mempool.space, with a day\'s b
     assert.ok(Math.abs(st.odds.expectedDays / days - 1) < 1e-9, `${st.odds.expectedDays} days, not ${days}`);
     await box.stop();
 
-    // half of the network went dark: the last day's, without waiting a week
+    // half of the network went dark: the last day's says so first, beside it (3.9.54; it used to take its place)
     box.node.over = { 1008: 7.9e20, 144: 4.6e20 };
     await box.start();
     st = await seen();
-    assert.deepEqual(said(st), [4.6e20, 'day', 7.9e20, 4.6e20]);
+    assert.deepEqual(said(st), [7.9e20, 'week', 7.9e20, 4.6e20]);
     assert.ok(Math.abs(st.odds.expectedDays / days - 1) < 1e-9, 'and the odds stay what the difficulty makes them');
     await box.stop();
 

@@ -18,7 +18,7 @@ const CRACKS = Array.from({ length: LOCK_COUNT }, (_, j) => {
 });
 
 const seals = {
-  size: [334, 300], turn: 0.55, from: [0, 0],
+  size: [334, 300], turn: 0.55, from: [0, 0], lands: (f) => 0.16 + 0.5 * f, spot: (r) => [Math.cos(TOP + r.f * TAU) * 78, Math.sin(TOP + r.f * TAU) * 78],
   words: { font: FONT, under: TXT, weight: 700, size: 0.76, big: '#f6e7bd', small: '#a5ffd0', patch: [3, 12, 8], glow: 'rgba(90,240,160,.9)', at: [0, 2] },
   paint(v, P, T) {
     const D = OUT + 4, R = T.R;

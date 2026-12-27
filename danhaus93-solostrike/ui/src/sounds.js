@@ -25,19 +25,17 @@ export function heard(kind, s, at = new Date()) {
 // What happened between one state of the pool and the next: a list of [which, after how many ms]. What was there when
 // the page came is no news. For a while after that (or after the connection was gone) miners only come and go because
 // the pool itself has just started, so they say nothing. Your own block is told by the party (App.jsx)
-const SETTLE = 90e3, num = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0), ms = (t) => (num(t) < 1e12 ? num(t) * 1000 : num(t));
+const SETTLE = 90e3, BEST_WAITS = 2500, num = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0), ms = (t) => (num(t) < 1e12 ? num(t) * 1000 : num(t));
 export function createEar() {
-  let was = null, since = 0, bestAt = 0; const rented = new Set(), strikes = new Set();
-  return (state, { connected = true, now = Date.now() } = {}) => {
+  let was = null, since = 0, bestAt = 0, late = null; const rented = new Set(), strikes = new Set();
+  const ear = (state, { connected = true, now = Date.now() } = {}) => {
     const s = state || {}; if (!connected || !s._loaded) { was = null; return []; }
     for (const r of Array.isArray(s.rentals) ? s.rentals : []) if (r && r.name) rented.add(r.name);
-    const is = { shares: num(s.shares && s.shares.acceptedCount), best: num(s.bestshare), miners: new Map((Array.isArray(s.workers) ? s.workers : []).filter((w) => w && w.name).map((w) => [w.name, w.status !== 'offline'])) };
+    const is = { best: num(s.bestshare), miners: new Map((Array.isArray(s.workers) ? s.workers : []).filter((w) => w && w.name).map((w) => [w.name, w.status !== 'offline'])) };
     const ns = s.networkStats, others = ns && ns.enabled && Array.isArray(ns.peers) ? ns.peers.filter((p) => p && !p.isOwn && !p.filtered && p.lastStrike && Number.isFinite(p.lastStrike.height)) : [], out = [];
     if (!was) { was = is; since = now; for (const p of others) strikes.add(p.lastStrike.height); return out; }
-    // shares, three at most, spread over the time until the next state comes
-    const n = Math.min(3, is.shares - was.shares); for (let i = 0; i < n; i++) out.push(['hit', Math.round((i * 4500) / n)]);
     // a new best one: not each of those that come one after another once it was reset, and none that any hour brings
-    if (was.best > 0 && is.best > was.best && is.best >= (num(s.hashrate && s.hashrate.current) * 3600) / 2 ** 32 && now - bestAt > MIN) { bestAt = now; out.push(['best', 0]); }
+    if (was.best > 0 && is.best > was.best && is.best >= (num(s.hashrate && s.hashrate.current) * 3600) / 2 ** 32 && now - bestAt > MIN) { bestAt = now; late = { d: is.best, at: now }; out.push(['best', BEST_WAITS]); }
     if (now - since > SETTLE) {
       let up = 0, down = 0; for (const [name, on] of is.miners) if (!rented.has(name)) { const before = was.miners.get(name); if (on && !before) up++; if (!on && before) down++; }
       if (down) out.push(['lost', 0]); if (up) out.push(['back', down ? 1600 : 0]);
@@ -48,4 +46,13 @@ export function createEar() {
     if (found) out.push(['pulse', 0]);
     was = is; return out;
   };
+  // 3.9.54: each share is heard on its own beat (share-beat.js), and so are the bells for a new best one. The pool's
+  // numbers can be here before that beat, so what they bring waits for it: best() says that the beat has the bells,
+  // due() whether they are still to come
+  ear.best = (d, hashrate, now = Date.now()) => {
+    if (late && now - late.at <= BEST_WAITS && d >= late.d * 0.999) { late = null; return true; }
+    if (!was || !(was.best > 0) || !(d > was.best) || d < (num(hashrate) * 3600) / 2 ** 32 || now - bestAt <= MIN) return false; bestAt = now; return true;
+  };
+  ear.due = () => { const is = !!late; late = null; return is; };
+  return ear;
 }

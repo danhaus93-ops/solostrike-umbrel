@@ -420,27 +420,29 @@ export function createLightningWebGL(canvas, opts = {}) {
 
   function spawnBolt(boltOpts = {}) {
     const sx = boltOpts.x != null ? boltOpts.x : (8 + Math.random() * (state.W - 16));
-    const gold = boltOpts.type === 'gold' || boltOpts.type === 'mega' || Math.random() < 0.05;
+    // 3.9.54: 'share' is one of the pool's, of the strength `power` (0 to 1): no gold by chance
+    const power = boltOpts.power || 0, gold = boltOpts.type === 'gold' || boltOpts.type === 'mega' || (boltOpts.type !== 'share' && Math.random() < 0.05);
     const mega = boltOpts.type === 'mega';
-    const path = genBoltPath(sx, gold || mega, mega, boltOpts.targetY);
+    const path = genBoltPath(sx, gold || mega || power > 0.3, mega, boltOpts.targetY);
     const lastP = path.main[path.main.length - 1];
     state.bolts.push({
       main: path.main,
       forks: path.forks,
       life: 0,
-      maxLife: mega ? 0.85 : (gold ? 0.65 : 0.32),
-      type: mega ? 2 : (gold ? 1 : 0),
+      maxLife: mega ? 0.85 : (gold ? 0.65 : boltOpts.type === 'share' ? 0.48 + 0.32 * power : 0.32),
+      wide: boltOpts.power == null ? 1 : 0.85 + 1.15 * power,      // the better the share, the thicker
+      type: mega || (gold && boltOpts.power != null) ? 2 : (gold || boltOpts.type === 'share' ? 1 : 0),
       alt: twoTone && (altNext = !altNext),
     });
     state.cloudPulses.push({
       x: sx, age: 0, life: 0.45,
-      intensity: mega ? 1 : (gold ? 0.7 : 0.4),
+      intensity: mega ? 1 : (gold ? 0.7 : 0.4 + 0.3 * power),
     });
     // Ground impact only if bolt reached ground
     if (lastP.y >= state.H - 8) {
       state.impacts.push({
         x: lastP.x, age: 0, life: mega ? 0.6 : (gold ? 0.4 : 0.25),
-        intensity: mega ? 1 : (gold ? 0.7 : 0.4),
+        intensity: mega ? 1 : (gold ? 0.7 : 0.4 + 0.3 * power),
       });
     }
     // on something that stands there: sparks where it lands
@@ -467,6 +469,14 @@ export function createLightningWebGL(canvas, opts = {}) {
         });
       }
     }
+    return { x: lastP.x, y: Math.min(lastP.y, state.H) };
+  }
+
+  // 3.9.54: between two shares nothing strikes, but it goes on in the clouds
+  let glimmer = 0;
+  function flicker(dt) {
+    glimmer -= dt; if (glimmer > 0) return; glimmer = 0.10 + Math.random() * 0.55;
+    state.cloudPulses.push({ x: Math.random() * state.W, age: 0, life: 0.35 + Math.random() * 0.5, intensity: 0.12 + Math.random() * 0.24, soft: true });
   }
 
   // Build bolt vertex buffer (each segment = 6 verts = 2 triangles)
@@ -474,10 +484,10 @@ export function createLightningWebGL(canvas, opts = {}) {
     let vi = 0;
     const HALF = scale === 'bfm' ? 16 : 12;
     const buf = boltVertData;
-    const writeQuad = (a, b, t, type) => {
+    const writeQuad = (a, b, t, type, k = 1) => {
       const dx = b.x - a.x, dy = b.y - a.y;
       const len = Math.sqrt(dx*dx + dy*dy) || 1;
-      const px = -dy / len, py = dx / len;
+      const px = (-dy / len) * k, py = (dx / len) * k;
       const aMin = [a.x - px*HALF, a.y - py*HALF, -HALF, t, type];
       const aPlu = [a.x + px*HALF, a.y + py*HALF,  HALF, t, type];
       const bMin = [b.x - px*HALF, b.y - py*HALF, -HALF, t, type];
@@ -494,12 +504,12 @@ export function createLightningWebGL(canvas, opts = {}) {
       const type = b.type + (b.alt ? 4 : 0);
       for (let i = 0; i < b.main.length - 1; i++) {
         if (vi + 30 > buf.length) break;
-        writeQuad(b.main[i], b.main[i+1], t, type);
+        writeQuad(b.main[i], b.main[i+1], t, type, b.wide);
       }
       for (const f of b.forks) {
         for (let i = 0; i < f.length - 1; i++) {
           if (vi + 30 > buf.length) break;
-          writeQuad(f[i], f[i+1], t, type);
+          writeQuad(f[i], f[i+1], t, type, b.wide * (b.wide > 1 ? 0.72 : 1));
         }
       }
     }
@@ -527,6 +537,7 @@ export function createLightningWebGL(canvas, opts = {}) {
   const impactUniformArr = new Float32Array(48);
 
   function step(dt, hashTHS, autoSpawn, stepOpts = {}) {
+    if (stepOpts.flicker) flicker(dt);
     if (autoSpawn) {
       const ths = hashTHS || 0;
       let spawnRate;
@@ -596,7 +607,7 @@ export function createLightningWebGL(canvas, opts = {}) {
       const N = Math.min(state.cloudPulses.length, 16);
       for (let i = 0; i < N; i++) {
         const cp = state.cloudPulses[i];
-        const fade = 1 - cp.age / cp.life;
+        const fade = cp.soft ? Math.sin(Math.PI * cp.age / cp.life) : 1 - cp.age / cp.life;
         pulseUniformArr[i*2] = cp.x;
         pulseUniformArr[i*2+1] = cp.intensity * fade;
       }

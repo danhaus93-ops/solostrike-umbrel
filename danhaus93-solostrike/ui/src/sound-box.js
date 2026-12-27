@@ -11,13 +11,18 @@ export function desk(ac, to) {
 const panner = (ac, pan) => { if (!ac.createStereoPanner) return ac.createGain(); const p = ac.createStereoPanner(); p.pan.value = pan; return p; };
 
 // how much each has to be raised, so that none is much louder or softer than it should be (measured)
-const LOUD = {
-  btc: { hit: 9.77, best: 1.25, back: 2.27, lost: 2.56, pulse: 1.82, block: 7.9 },
-  steam: { hit: 1.16, best: 0.87, back: 1.61, lost: 2.59, pulse: 2.34, block: 4.71 },
-  cash: { hit: 9.1, best: 1.93, back: 2.24, lost: 2.61, pulse: 2.52, block: 3.52 },
+const LOUD = {      // bolt: a share's sound while The Hunt shows it as lightning
+  btc: { bolt: 5.2, hit: 9.77, best: 1.25, back: 2.27, lost: 2.56, pulse: 1.82, block: 7.9 },
+  steam: { bolt: 4.2, hit: 1.16, best: 0.87, back: 1.61, lost: 2.59, pulse: 2.34, block: 4.71 },
+  cash: { bolt: 5, hit: 9.1, best: 1.93, back: 2.24, lost: 2.61, pulse: 2.52, block: 3.52 },
 };
+// A rental's card has a picture of its own, and its shares sound like what is seen there (3.9.54). Gavin: "Shouldnt the
+// make it rain rental card sound like an actual tesla coil or electrical of some kind? Not pings!" and "Make each themes
+// rental share sound match?" Which card has which: components/mine/MineCard.jsx, components/vault/VaultCard.jsx
+const OF_CARDS = { zap: 1.55, drill: 4.4, mole: 3.1, dial: 4.8, tumbler: 3.5, iron: 1.75, chips: 4.6, stone: 6.2 };      // by how much each is raised
+export const CARD_SOUNDS = Object.keys(OF_CARDS);
 // how long each is heard, in seconds, with the room it rings in
-export const LASTS = { hit: 3.5, best: 5, back: 4, lost: 4.5, pulse: 6, block: 10 };
+export const LASTS = { bolt: 3.5, hit: 3.5, best: 5, back: 4, lost: 4.5, pulse: 6, block: 10, ...Object.fromEntries(CARD_SOUNDS.map((k) => [k, 3.8])) };
 
 export function voices(ac, out) {
   const len = Math.floor(ac.sampleRate * 2.6), ir = ac.createBuffer(2, len, ac.sampleRate);
@@ -44,6 +49,23 @@ export function voices(ac, out) {
   const brass = (t, f, d, peak) => { for (const x of [-7, 0, 7]) tone(t, f * 2 ** (x / 1200), d, peak / 3, { type: 'sawtooth', a: .03, lp: [Math.min(9000, f * 7), f * 1.6], send: .5, pan: x / 14 }); };
   const steam = (t, d, peak) => { noise(t, d, peak, 5200, { q: .6, a: .04, send: .4 }); noise(t, d, peak * .5, 2400, { q: 1.2, a: .05, send: .4 }); };
   const whistle = (t, d, peak) => { for (const f of [587, 740, 880]) tone(t, f, d, peak / 3, { type: 'square', a: .09, lp: [1900, 1500], wob: .004, send: .7 }); steam(t, d * .9, peak * .16); };
+  // An arc that stays: the bolt's own tearing (below), going on. Each tear is a short burst of noise in a band of its own,
+  // and the next one comes when it likes: evenly, a hundred times a second, it was a buzz. Gavin: "No!  The tesla coil
+  // sounds like farts!!!", then, of bare sparks: "Should it be close to the lightening strikes but more continuous?"
+  let arc = null; const tears = () => {
+    if (arc) return arc; const R = ac.sampleRate; arc = ac.createBuffer(1, Math.floor(R * 2.3), R); const d = arc.getChannelData(0); let top = 0;
+    for (let i = 0; i < d.length; i += Math.floor(R * rnd(.004, .017))) {
+      const deep = Math.random() < .36, w = 2 * Math.PI * (deep ? 380 * 4.2 ** Math.random() : 1500 * 4.6 ** Math.random()) / R, q = Math.sin(w) / 2.4, c = -2 * Math.cos(w), k = (deep ? 1.5 : 1) * rnd(.3, 1) * (Math.random() < .12 ? 1.9 : 1), fall = R * (deep ? rnd(.007, .016) : rnd(.003, .010));
+      for (let j = 0, n = Math.floor(fall * 5), x1 = 0, x2 = 0, y1 = 0, y2 = 0; j < n; j++) { const x = (Math.random() * 2 - 1) * k * Math.exp(-j / fall), y = (q * x - q * x2 - c * y1 - (1 - q) * y2) / (1 + q); x2 = x1; x1 = x; y2 = y1; y1 = y; d[(i + j) % d.length] += y; }
+    }
+    for (const x of d) top = Math.max(top, Math.abs(x)); for (let i = 0; i < d.length; i++) d[i] /= top; return arc;
+  };
+  const run = (t, d, peak, { rate = 1, pan = 0, send = .3, to = .5 } = {}) => {
+    const s = ac.createBufferSource(), g = ac.createGain(), p = panner(ac, pan), r = ac.createGain(); s.buffer = tears(); s.loop = true; s.playbackRate.value = rate; peak *= level; r.gain.value = send;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + .003); g.gain.linearRampToValueAtTime(peak * to, t + d * .8); g.gain.exponentialRampToValueAtTime(.0001, t + d + .12); s.connect(g); g.connect(p); p.connect(out); p.connect(r); r.connect(wet); s.start(t, rnd(0, 2)); s.stop(t + d + .2);
+  };
+  // n small pieces of it, from .. to seconds on, each as long as d, between two pitches
+  const bits = (t, n, from, to, d, peak, f0, f1, o = {}) => { for (let i = 0; i < n; i++) noise(t + rnd(from, to), rnd(d * .6, d * 1.4), peak * rnd(.4, 1), rnd(f0, f1), { q: 1.6, a: .001, pan: rnd(-.6, .6), send: .15, ...o }); };
   const till = (t) => { noise(t, .035, .3, 2600, { q: 2 }); noise(t + .07, .05, .34, 1500, { q: 2 }); bell(t + .13, 2093, .9, .13); bell(t + .21, 2637, 1.1, .15); };
   const fanfare = (t) => {
     for (const [x, f, d] of [[0, 392, .16], [.17, 392, .16], [.34, 392, .16], [.51, 523.3, .52], [1.02, 659.3, .3], [1.33, 784, 1.9]]) brass(t + x, f, d, .3);
@@ -57,6 +79,62 @@ export function voices(ac, out) {
       if (set === 'cash') { noise(t, .05, .32, 700, { q: .8 }); coin(t + .01, 3); coin(t + .06, 1.6); tone(t, 170, .08, .3, { to: 80 }); return; }
       noise(t, .028, .55, 3400, { q: .6 }); for (const [f, d, k] of [[2350, .22, .15], [3420, .3, .12], [5180, .18, .08], [6900, .12, .05]]) tone(t, f, d, k); tone(t, 160, .1, .5, { to: 55 });
       for (let i = 0; i < 6; i++) noise(t + rnd(.07, .32), .018, rnd(.03, .1), rnd(1800, 5200), { q: 3, pan: rnd(-.6, .6) });
+    },
+    // a bolt that comes down close by: a snap, the air tearing, and the bang falling off; with a hum of the coils, or a coin
+    bolt(set, t) {
+      noise(t, .012, .8, 6200, { type: 'highpass', q: .4, a: .001 }); for (let i = 0; i < 6; i++) noise(t + .01 + i * rnd(.009, .017), .02, rnd(.18, .42) * (1 - i / 8), rnd(2400, 7200), { q: 1.3, a: .001, pan: rnd(-.6, .6) });
+      noise(t + .012, .36, .5, 3600, { type: 'lowpass', q: .4, to: 240, send: .5 }); tone(t, 128, .17, .34, { to: 46 });
+      if (set === 'steam') for (const f of [100, 201]) tone(t + .02, f, .3, .1, { type: 'sawtooth', lp: [2600, 500], send: .3 });
+      if (set === 'cash') coin(t + .07, 2.4);
+    },
+    // ── the rental cards'. p: how good the share is, 0 to 1
+    // Make It Rain: it strikes like the bolt, and the arc stays and goes on tearing at the air, the longer the better the
+    // share is. A great one strikes three times on the way, and thunders
+    zap(set, t, p) {
+      const d = .4 + .8 * p + rnd(0, .08), crack = (x, k) => { noise(x, .012, .8 * k, 6200, { type: 'highpass', q: .4, a: .001 }); noise(x + .006, .3, .46 * k, 3600, { type: 'lowpass', q: .4, to: 240, send: .5 }); };
+      crack(t, 1); tone(t, 128, .13, .24, { to: 50 }); run(t + .004, d, .8, { pan: -.3 }); run(t + .012, d * .92, .55, { pan: .4, rate: 1.23 });
+      if (p > .5) { crack(t + d * .36, .7); crack(t + d * .66, .85); run(t + d * .66, d * .4, .7, { rate: .86 }); noise(t + .02, 1.1, .5 * p, 700, { type: 'lowpass', q: .3, to: 80, a: .012, send: .7 }); }
+    },
+    // Strike Gold: the bit hammers into the rock, the pipe rings, the rubble comes down
+    drill(set, t, p) {
+      const n = 3 + Math.round(5 * p), gap = .036; for (let i = 0; i < n; i++) { const x = t + (i ? i * gap + rnd(-.004, .004) : 0), k = i ? rnd(.5, .8) : 1; noise(x, .005, .7 * k, rnd(2300, 3500), { q: .8, a: .0005 }); noise(x, .016, .5 * k, rnd(720, 1150), { q: .9, a: .0008 }); tone(x, rnd(1480, 1900), .028, .1 * k, { a: .0008, send: .2 }); }
+      tone(t, 170, .05, .32, { to: 84 }); bell(t + .004, rnd(590, 640), .26 + .3 * p, .05, [[1, 1], [2.32, .7], [4.25, .45], [6.6, .25]], { send: .3 }); bits(t, 5 + Math.round(13 * p), .06, .26 + .4 * p, .015, .2, 900, 3400);
+      if (p > .5) { const x = t + n * gap; noise(x, .02, .6 * p, 1500, { q: .5, a: .0008 }); noise(x, .5, .4 * p, 1400, { type: 'lowpass', q: .3, to: 150, a: .004, send: .5 }); }
+    },
+    // The Iron Mole: slower and heavier, iron on rock, and a puff of steam
+    mole(set, t, p) {
+      bell(t, rnd(300, 330), .4 + .4 * p, .12, [[1, 1], [1.71, .8], [2.62, .6], [3.94, .4], [5.8, .22]], { send: .4, a: .0015 }); const n = 2 + Math.round(3 * p);
+      for (let i = 0; i < n; i++) { const x = t + (i ? i * .082 + rnd(-.006, .006) : 0), k = i ? rnd(.55, .8) : 1; noise(x, .007, .5 * k, 1900, { q: .8, a: .0006 }); noise(x, .034, .6 * k, rnd(420, 640), { q: .9, a: .001 }); tone(x, 150, .045, .34 * k, { to: 76 }); tone(x, rnd(820, 960), .05, .08 * k, { a: .001 }); }
+      bits(t, 4 + Math.round(9 * p), .08, .3 + .3 * p, .022, .2, 420, 1700); steam(t + .05, .2 + .42 * p, .13 + .09 * p); if (p > .5) noise(t + n * .082, .55, .4 * p, 760, { type: 'lowpass', q: .3, to: 100, a: .006, send: .5 });
+    },
+    // Crack the Vault, the green one: the dial runs through its clicks, and stops
+    dial(set, t, p) {
+      const n = 4 + Math.round(7 * p), click = (x, k) => { noise(x, .0035, .62 * k, rnd(3600, 4600), { q: 1.1, a: .0006, send: .12 }); tone(x, rnd(1850, 2350), .013, .24 * k, { a: .0008, send: .14 }); tone(x, 430, .016, .16 * k, { a: .001, send: .1 }); };
+      let x = t; for (let i = 0; i < n; i++) { click(x, i ? .55 + .35 * Math.random() : 1); x += .024 + .02 * (i / n) ** 2 + rnd(0, .006); } x += .02; noise(x, .02, .5, 1000, { q: .8, a: .001 }); tone(x, 250, .06, .42, { to: 118 }); click(x, .8);
+      if (p > .5) { noise(x + .07, .1, .28 * p, 1500, { type: 'lowpass', q: .6, to: 420 }); noise(x + .18, .03, .6 * p, 620, { q: .7, send: .5 }); tone(x + .18, 130, .16, .5 * p, { to: 58, send: .5 }); bell(x + .18, 392, .7, .07 * p, [[1, 1], [1.58, .6], [2.24, .4], [3.7, .25]]); }
+    },
+    // the round one of steel: tumblers as big as fists, and the wheel
+    tumbler(set, t, p) {
+      const thud = (x, k, f) => { noise(x, .016, .6 * k, 1150, { q: .7, a: .001, send: .3 }); tone(x, f * .74, .09, .5 * k, { to: f * .32, send: .3 }); bell(x, f, .34 + .4 * p, .11 * k, [[1, 1], [1.58, .8], [2.24, .6], [3.7, .4], [5.1, .28]], { send: .5 }); }; thud(t, 1, rnd(255, 275)); thud(t + .085, .55, rnd(330, 370));
+      const n = Math.round(1 + 6 * p); for (let i = 0; i < n; i++) { const x = t + .15 + i * .052 + rnd(0, .008); noise(x, .005, .4, 1900, { q: 1.4, a: .0008 }); tone(x, 980, .018, .13, { a: .001 }); }
+      if (p > .5) { const x = t + .15 + n * .052 + .04; noise(x, .32, .4 * p, 800, { type: 'lowpass', q: .5, to: 120, send: .6 }); tone(x, 104, .42, .32 * p, { to: 44, send: .4 }); bell(x, 131, 1.2, .1 * p, [[1, 1], [1.5, .7], [2.24, .5], [3.6, .35], [5.2, .2]], { send: .7 }); }
+    },
+    // Tip the Scales: the pickaxe on the iron weight, and the chains of the pan; a great one throws a weight off
+    iron(set, t, p) {
+      const f = rnd(690, 820); noise(t, .005, .7, 5600, { type: 'highpass', q: .4, a: .0006 }); noise(t, .016, .4, 2300, { q: .7, a: .001 }); bell(t, f, .4 + .5 * p, .2, [[1, 1], [1.47, .8], [2.09, .6], [2.56, .45], [3.39, .32], [4.6, .2]], { send: .4, a: .001 }); tone(t, 230, .05, .3, { to: 110 });
+      for (let i = 0; i < 4 + Math.round(8 * p); i++) { const x = t + rnd(.06, .3 + .3 * p); tone(x, rnd(3200, 6400), rnd(.012, .035), rnd(.03, .07), { a: .001, send: .2, pan: rnd(-.6, .6) }); noise(x, .004, .07, 5200, { q: 1.2, a: .0008 }); }
+      if (p > .5) { const x = t + .34; tone(x, 112, .17, .6 * p, { to: 44, send: .4 }); noise(x, .06, .4 * p, 480, { type: 'lowpass', q: .6, send: .4 }); bell(x, 236, .7, .12 * p, [[1, 1], [1.47, .7], [2.56, .45], [4.1, .25]]); }
+    },
+    // Royal Flush: chips of clay on the pile
+    chips(set, t, p) {
+      const chip = (x, k) => { const f = rnd(2650, 3500), pan = rnd(-.5, .5); noise(x, .0035, .5 * k, rnd(3600, 5200), { q: .9, a: .0006, send: .12, pan }); tone(x, f, .024, .26 * k, { a: .0008, send: .14, pan }); tone(x, f * 1.72, .015, .13 * k, { a: .0008, send: .1, pan }); tone(x, rnd(560, 720), .02, .2 * k, { a: .001, send: .1, pan }); };
+      let x = t; const n = 3 + Math.round(9 * p); for (let i = 0; i < n; i++) { chip(x, i ? .85 - .45 * (i / n) + rnd(-.1, .1) : 1.15); x += rnd(.026, .07) * (1 - .4 * (i / n)); } tone(t, 150, .05, .2, { to: 90 });
+      if (p > .5) { for (let i = 0; i < 26; i++) chip(x + i * .0125, .34 + .3 * (i / 26)); for (let i = 0; i < 5; i++) coin(x + .33 + i * .05, 1.1 * p); }
+    },
+    // Break the Seals: the stone cracks and crumbles; behind a great one a gong answers
+    stone(set, t, p) {
+      noise(t, .018, .75, 1500, { q: .5, a: .0008 }); noise(t + .002, .13 + .14 * p, .55, 2600, { type: 'lowpass', q: .4, to: 240, send: .35 }); tone(t, 176, .1, .46, { to: 66 }); bits(t, 4 + Math.round(7 * p), .015, .2 + .1 * p, .009, .42, 1300, 4200); bits(t, 5 + Math.round(12 * p), .12, .42 + .4 * p, .022, .13, 700, 2600);
+      if (p > .5) { tone(t, 84, .34, .24 * p, { to: 38, send: .3 }); bell(t + .05, 174.6, 2, .08 * p, [[1, 1], [1.49, .7], [2.31, .5], [3.12, .35], [4.4, .2]], { send: .8, a: .02 }); }
     },
     // two bells and a run upwards; the hall's bell twice; the till opens
     best(set, t) {
@@ -81,7 +159,7 @@ export function voices(ac, out) {
       fanfare(s); for (let i = 0; i < 48; i++) coin(s + .7 + (i / 48) ** .8 * 2.6 + rnd(0, .05), rnd(.4, 1.1), .4);
     },
   };
-  return (kind, set, t = ac.currentTime + .03, k = 1) => { level = LOUD[set][kind] * k; play[kind](set, t); level = 1; };
+  return (kind, set, t = ac.currentTime + .03, k = 1, p = 0) => { level = (OF_CARDS[kind] || LOUD[set][kind]) * k; play[kind](set, t, p); level = 1; };
 }
 export const gainOf = (vol) => (Math.max(0, Math.min(100, vol)) / 100) ** 1.5 * 1.3;
 
@@ -97,11 +175,14 @@ export function ready() {
 // a tap anywhere, while the sounds are on: needed the first time, and after a call or another app took the sound away
 export function tapped() { if (!ac || (ac.state !== 'running' && !rested)) ready(); }
 const nap = (secs) => { clearTimeout(rest); rest = setTimeout(() => { if (ac && ac.state === 'running') { rested = true; const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } }, secs * 1000 + 1500); };
-// soft: a share among many. → was it heard?
-export async function sound(kind, set, { vol = 70, soft = false } = {}) {
-  if (!ac || !ring) return false; const now = Date.now(); if (kind === 'hit' && soft && now - (last.hit || 0) < 1200) return false; last[kind] = now;
+// at: when it is due (performance.now()), if that is still to come: a share's, which has to be heard as it strikes. The
+// audio is woken now and the sound put to that moment, less the time it takes to the ear. k: how loud, of 1; how:
+// 'bolt' for a share that is seen as lightning, or the sound of a rental's card (OF_CARDS), with how good it was. → was it heard?
+export async function sound(kind, set, { vol = 70, k = 1, at = 0, how = '', good = 0 } = {}) {
+  const clock = () => performance.now(); if (!ac || !ring) return false; if (kind === 'hit' && at && at - (last.hit ?? -1e9) < 300) return false; last[kind] = at || clock();
   try { if (ac.state !== 'running') await Promise.race([ac.resume(), new Promise((ok) => setTimeout(ok, 700))]); } catch (_) { /* seen below */ }
   rested = false; if (ac.state !== 'running') return false;      // the next tap wakes it
-  out.gain.value = gainOf(vol); ring(kind, set, undefined, soft ? 0.45 : 1); nap(LASTS[kind]);
-  try { window.dispatchEvent(new CustomEvent('ls-sound', { detail: { kind, set } })); } catch (_) { /* nobody listens */ } return true;
+  const wait = at ? Math.max(0, at - clock()) / 1000 : 0, way = Math.min(0.3, Number(ac.outputLatency) || Number(ac.baseLatency) || 0);
+  const made = kind === 'hit' && (how === 'bolt' || OF_CARDS[how]) ? how : kind; out.gain.value = gainOf(vol); ring(made, set, wait > 0 ? ac.currentTime + Math.max(0.005, wait - way) : undefined, k, good); nap(LASTS[made] + wait);
+  const told = () => { try { window.dispatchEvent(new CustomEvent('ls-sound', { detail: { kind, set, how, k } })); } catch (_) { /* nobody listens */ } }; if (wait > 0) setTimeout(told, wait * 1000); else told(); return true;
 }

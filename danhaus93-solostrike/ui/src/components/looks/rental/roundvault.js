@@ -78,7 +78,7 @@ const column = (x, P) => {
 };
 
 const roundvault = {
-  size: [330, 289], turn: 0.6, from: [CX - 26, 0],
+  size: [330, 289], turn: 0.6, from: [CX - 26, 0], lands: () => 0.1, spot: (r) => [(r.seed % 2 ? 1 : -1) * (20 + ((r.seed * 29) % 36)), -16 - ((r.seed * 17) % 24)],
   words: { font: FONT, under: TXT, weight: 500, size: 0.98, big: '#fff3cf', small: '#8ff0bd', patch: [3, 10, 7], glow: 'rgba(255,205,110,.85)', at: [CX * 0.4, 2] },
   paint(v, P, T) {
     const R = T.R, shadow = (x, b, y) => { x.shadowColor = 'rgba(0,0,0,.75)'; x.shadowBlur = b * R; x.shadowOffsetY = y * R; };

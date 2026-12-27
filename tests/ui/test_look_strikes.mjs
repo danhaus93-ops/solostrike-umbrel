@@ -28,19 +28,24 @@ test('the four looks and Steampunk have a Strike of their own, the other themes 
 });
 
 test('on every card, small or wide, there is something to strike, and nothing is drawn at a place that is none', () => {
-  for (const t of LOOKS) for (const [W, H] of SIZES) { theme = t; const s = S.createStrikes(t), c = context(); for (let i = 0; i < 240; i++) s.step(c, W, H, 2, 1 / 30, 240); const q = s.look(); assert.ok(q.targets >= 3, `${t} ${W}x${H}: ${q.targets}`); assert.ok(q.fired >= 6, `${t} ${W}x${H}: ${q.fired} strikes in eight seconds`); assert.ok(q.bolts < 8 && q.chips < 160, JSON.stringify(q)); }
+  for (const t of LOOKS) for (const [W, H] of SIZES) { theme = t; const s = S.createStrikes(t), c = context(); for (let i = 0; i < 240; i++) for (const p of s.step(c, W, H, 2, 1 / 30, i % 12 ? [] : [{ f: (i % 60) / 60, gold: i % 48 === 0 }])) assert.ok(p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H, `${t} ${W}x${H}: at ${p.x}, ${p.y}`); const q = s.look(); assert.ok(q.targets >= 3, `${t} ${W}x${H}: ${q.targets}`); assert.ok(q.fired >= 6, `${t} ${W}x${H}: ${q.fired} strikes in eight seconds`); assert.ok(q.bolts < 8 && q.chips < 160, JSON.stringify(q)); }
 });
 
-test('how often it strikes goes by the hashrate', () => {
-  for (const t of LOOKS) { theme = t; const n = [1, 60, 2000].map((ths) => { const s = S.createStrikes(t), c = context(); for (let i = 0; i < 1800; i++) s.step(c, 338, 330, 1, 1 / 15, ths); return s.look().fired / 120; });       // two minutes: strikes a second
-    assert.ok(n[0] > 0.6 && n[0] < 1.5, `${t}: ${n}`); assert.ok(n[1] > n[0] * 1.2, `${t}: ${n}`); assert.ok(n[2] > n[1] && n[2] < 4, `${t}: ${n}`); }
+// Gavin, Dec 27: "Should we have the pick axe strike and bolts match the actual shares?"
+test('it strikes when a share lands, once for each, and never by itself', () => {
+  for (const t of LOOKS) {
+    theme = t; const s = S.createStrikes(t), c = context(); for (let i = 0; i < 900; i++) assert.deepEqual(s.step(c, 338, 330, 1, 1 / 30), []); assert.equal(s.look().fired, 0, `${t}: half a minute without a share`);
+    let n = 0; for (let i = 0; i < 600; i++) { const k = i % 9 ? 0 : 1; n += k; assert.equal(s.step(c, 338, 330, 1, 1 / 30, k ? [{ f: 0.1 }] : []).length, k); } assert.equal(s.look().fired, n, t);
+    // more at once than there are things to strike: none goes without
+    assert.equal(s.step(c, 338, 330, 1, 1 / 30, Array.from({ length: 40 }, () => ({ f: 0.5 }))).length, 40); assert.equal(s.look().fired, n + 40, t);
+  }
 });
 
 // Steampunk's was a row of Tesla coils. Gavin, Dec 24: "It looks cool however seems redundant with the pulse mesh?"
 test('Steampunk has a town with a clock tower, not the coils of its Pulse; golden bolts go into the tower only', () => {
   const file = src('components/looks/strikes.js'); assert.ok(/steam\/clock\.webp/.test(file) && /steam\/town\.webp/.test(file)); assert.ok(!/steam\/coil/.test(file));
-  for (const t of ['steampunk', 'cash-steam']) for (const [W, H] of [SIZES[0], SIZES[5]]) { theme = t; const s = S.createStrikes(t), c = context(), at = new Set(); for (let i = 0; i < 900; i++) { s.step(c, W, H, 1, 1 / 10, 300); s.look().golden.forEach((q) => at.add(q)); } assert.deepEqual([...at], [s.look().targets - 1], `${t} ${W}x${H}`); }
-  theme = 'cash-vault'; const v = S.createStrikes(theme), c = context(), at = new Set(); for (let i = 0; i < 900; i++) { v.step(c, 338, 330, 1, 1 / 10, 300); v.look().golden.forEach((q) => at.add(q)); } assert.ok(at.size > 1, 'elsewhere they go anywhere');
+  for (const t of ['steampunk', 'cash-steam']) for (const [W, H] of [SIZES[0], SIZES[5]]) { theme = t; const s = S.createStrikes(t), c = context(), at = new Set(); for (let i = 0; i < 900; i++) { s.step(c, W, H, 1, 1 / 10, i % 4 ? [] : [{ f: 0.7, gold: i % 8 === 0 }]); s.look().golden.forEach((q) => at.add(q)); } assert.deepEqual([...at], [s.look().targets - 1], `${t} ${W}x${H}`); }
+  theme = 'cash-vault'; const v = S.createStrikes(theme), c = context(), at = new Set(); for (let i = 0; i < 900; i++) { v.step(c, 338, 330, 1, 1 / 10, i % 4 ? [] : [{ f: 0.7, gold: i % 8 === 0 }]); v.look().golden.forEach((q) => at.add(q)); } assert.ok(at.size > 1, 'elsewhere they go anywhere');
 });
 
 test('in Performance Mode it is one picture, the same every time; Steampunk\'s clock goes on by the minute', () => {

@@ -1,3 +1,5 @@
+import { heardShares } from '../share-clock.js';
+import { heardBeats } from '../share-beat.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { tidy } from '../tidy.js';
 // v3.3.0: the WebSocket carries the API key as a query param (headers aren't
@@ -108,6 +110,8 @@ export function usePool(again) {
     ws.onmessage = e => {
       try {
         const msg = JSON.parse(e.data);
+        if (msg.type === 'SHARES') { heardShares(msg.data); return; }      // 3.9.54: "Last share" (share-clock.js)
+        if (msg.type === 'BEATS') { heardBeats(msg.data); return; }       // and each share's beat (share-beat.js)
         if (msg.type === 'STATE_UPDATE') {
           heardRef.current = true;
           // v1.11.39: compact WS broadcasts strip 4 heavy fields to keep

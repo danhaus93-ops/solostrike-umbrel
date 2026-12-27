@@ -96,7 +96,10 @@ def main():
                 '/api/ports': ports, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': 'btc'}}.get(p, {})
         r.fulfill(status=200, content_type='application/json', body=json.dumps(body))
 
+    socks = []
+
     def ws(sock):
+        socks.append(sock)
         sock.send(json.dumps({'type': 'STATE_UPDATE', 'data': st}))
 
     with sync_playwright() as pw:
@@ -164,7 +167,9 @@ def main():
             red = green = 0
             for _ in range(4):      # a bolt takes its colour by chance: more of them are counted while the shares are near the edge
                 frames = []
-                for _ in range(50):
+                for n in range(50):
+                    if n % 2 == 0:      # nothing strikes but a share (3.9.54), so the pool finds some: middling ones
+                        socks[-1].send(json.dumps({'type': 'BEATS', 'data': [[90, 1, 1.7e6, 0]]}))
                     frames.append(page.screenshot(clip=clip))
                     page.wait_for_timeout(200)
                 r, g = bolt_colours(frames)

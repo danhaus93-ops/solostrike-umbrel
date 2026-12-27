@@ -61,9 +61,11 @@ function parseRuntimeSeconds(summary) {
 // opts.extraHashrate: hashrate the engine's own files don't see (LoneStrike
 // Cash's SV2 pool), added to every pool window: { hr1m, hr5m, hr1h, hr1d }; and
 // since 3.9.19 its shares a second, added to the engine's own SPS (the Strike
-// Velocity card): { sps1m, sps5m, sps15m, sps1h }.
+// Velocity card): { sps1m, sps5m, sps15m, sps1h }; and since 3.9.54 its miners
+// and its best share: { workers, idle, users, best }. null: they aren't known (yet).
 function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
-  const extra = () => { try { return (typeof opts.extraHashrate === 'function' && opts.extraHashrate()) || {}; } catch (_) { return {}; } };
+  const more = typeof opts.extraHashrate === 'function', born = Date.now(); let heard = !more;
+  const extra = () => { try { const x = more ? opts.extraHashrate() : null; if (x) heard = true; return x || {}; } catch (_) { return {}; } };
   const poolStatus = path.join(logDir, 'pool/pool.status');
   const usersDir   = path.join(logDir, 'users');
   const STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
@@ -203,8 +205,11 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             state.hashrate.current = hr;
 
             const now = Date.now();
+            // 3.9.54: the charts wait for that, a minute at most: at each start of LoneStrike Cash they had a point
+            // without its SV2 miners in it, a notch down to 0 if it has no others
+            const whole = heard || now - born > 60000;
 
-            if (now - lastHistoryPush >= HISTORY_INTERVAL_MS) {
+            if (whole && now - lastHistoryPush >= HISTORY_INTERVAL_MS) {
               state.hashrate.history.push({ ts: now, hr });
               if (state.hashrate.history.length > HISTORY_MAX_POINTS) {
                 state.hashrate.history.shift();
@@ -212,7 +217,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
               lastHistoryPush = now;
             }
 
-            if (now - lastWeekPush >= WEEK_INTERVAL_MS) {
+            if (whole && now - lastWeekPush >= WEEK_INTERVAL_MS) {
               state.hashrate.week.push({ ts: now, hr });
               if (state.hashrate.week.length > WEEK_MAX_POINTS) {
                 state.hashrate.week.shift();
@@ -264,9 +269,9 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             };
             // Connection states + runtime from the summary line.
             const conn = engineStale ? {} : summary;   // nothing is connected to a stopped engine
-            state.pool.users        = conn.Users        || 0;
-            state.pool.workers      = conn.Workers       || 0;
-            state.pool.idle         = conn.Idle          || 0;
+            state.pool.users        = Math.max(conn.Users || 0, ex.users || 0);      // both pools pay one address
+            state.pool.workers      = (conn.Workers || 0) + (ex.workers || 0);
+            state.pool.idle         = (conn.Idle || 0) + (ex.idle || 0);
             state.pool.disconnected = conn.Disconnected  || 0;
             state.pool.runtimeSec   = parseRuntimeSeconds(conn);
             state.pool.lastUpdate   = summary.lastupdate || summary.lastUpdate || Math.floor(now / 1000);
@@ -275,7 +280,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             // {ts, workers, users}. One sample/min, 24h cap — mirrors bestHistory.
             (() => {
               if (!Array.isArray(state.pool.workersHistory)) state.pool.workersHistory = [];
-              if (now - lastWorkersPush < WORKERS_INTERVAL_MS) return;
+              if (!whole || now - lastWorkersPush < WORKERS_INTERVAL_MS) return;
               state.pool.workersHistory.push({ ts: now, workers: state.pool.workers || 0, users: state.pool.users || 0 });
               if (state.pool.workersHistory.length > HISTORY_MAX_POINTS) {
                 state.pool.workersHistory.splice(0, state.pool.workersHistory.length - HISTORY_MAX_POINTS);
@@ -287,7 +292,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
 // v1.5.11: share-watcher owns acceptedCount/rejectedCount/stale fields
             // (real share counts from sharelogs). Status-poller only sets the
             // work-weighted accepted/rejected from ckpool's pool.status.
-            state.shares.accepted = shares.accepted || 0;
+            state.shares.accepted = Number.isFinite(ex.round) ? ex.round : shares.accepted || 0;      // 3.9.54: in Cash, both pools' round: for a moment every two seconds it was the V1 pool's own
             state.shares.rejected = shares.rejected || 0;
             // 3.9.19: plus what the engine's own files don't see (LoneStrike
             // Cash's SV2 pool, from the engine bridge): an SV2 miner's shares
@@ -301,15 +306,15 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
               if (!Array.isArray(state.shares.spsHistory)) state.shares.spsHistory = [];
               const sps = sps1m;
               const last = state.shares.spsHistory[state.shares.spsHistory.length - 1];
-              if (last && (now - last.ts) < 50000) return;
+              if (!whole || (last && (now - last.ts) < 50000)) return;
               state.shares.spsHistory.push({ ts: now, sps });
               if (state.shares.spsHistory.length > 1440) {
                 state.shares.spsHistory.splice(0, state.shares.spsHistory.length - 1440);
               }
             })();
-            state.bestshare            = shares.bestshare     || 0;
-            state.totalWorkers         = conn.Workers      || 0;
-            state.totalUsers           = conn.Users        || 0;
+            state.bestshare            = Math.max(shares.bestshare || 0, ex.best || 0);
+            state.totalWorkers         = state.pool.workers;
+            state.totalUsers           = state.pool.users;
 
             // ── v1.12.0: best-share-over-time ring buffer (Best Share Trend) ─
             // ckpool only ever gives the CURRENT bestshare; to chart it over
@@ -373,6 +378,11 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
                 applyMinerDetection(state.workers[key], key);
               }
               const wk = state.workers[key];
+              // 3.9.54, LoneStrike Cash: this can be the row of a miner on the SV2 pool (cash/engine-bridge.js), which the
+              // V1 pool lists from earlier days: its old numbers aren't that miner's. They threw its row away every two
+              // seconds, once they were a day old, and its last 24 hours with it. One whose last share is the V1 pool's
+              // went over to V1: until now it was off, for the hour in which the engine still lists it on SV2
+              if (wk.protocol === 'sv2') { if (!((w.lastshare || 0) * 1000 > (wk.lastSeen || 0))) continue; delete wk.protocol; wk.fromSv2 = w.lastshare * 1000; }
               const live = engineStale ? {} : w;
               wk.hashrate       = parseHashrate(live.hashrate1m);
               wk.hashrate5m     = parseHashrate(live.hashrate5m);
@@ -390,6 +400,10 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
               wk.bestever       = Math.max(wk.bestever || 0, workerBestEver(w), wk.bestshare || 0);
               wk.diff           = w.lastdiff       || w.diff || wk.diff || 0;
               wk.lastSeen       = (w.lastshare || Math.floor(Date.now()/1000)) * 1000;
+              // 3.9.54: the pool writes this file once a minute, its share log at once. Gavin, "Last share 47s" before
+              // him and a share every five seconds: "Should it restart every time a new share lands?"
+              const landed = state.shareCounters && state.shareCounters[key] ? Number(state.shareCounters[key].lastOkAt) || 0 : 0;
+              if (landed > wk.lastSeen && landed <= Date.now()) wk.lastSeen = landed;
               const age = Date.now() - wk.lastSeen;
               // v1.8.3-rev27: bumped from 60s (rev26) to 120s. 60s caused
               // mass false-flag flapping when 7+ workers had natural share

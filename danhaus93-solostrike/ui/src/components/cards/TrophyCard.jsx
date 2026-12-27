@@ -51,7 +51,7 @@ export function since(x, tt) {
 // by its letters the longest name seemed to need a second line where it fits on one, and every date stood a line too
 // low (3.9.52)
 let ruler = null;
-function useWidths(names, box, rem, face, weight) {
+function useWidths(names, box, there, rem, face, weight) {
   const [px, set] = useState(null), look = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme;
   useLayoutEffect(() => {
     let on = true;
@@ -63,7 +63,7 @@ function useWidths(names, box, rem, face, weight) {
     };
     read(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(read);
     return () => { on = false; };
-  }, [names.join('|'), look]);
+  }, [names.join('|'), look, there]);
   return px && px.length === names.length ? px : names.map((n) => n.length * rem * 9.5);      // before it was read: a guess
 }
 
@@ -109,8 +109,8 @@ export default function TrophyCard({ state, nameOf = (x) => x, tt = (x) => x }) 
   const list = useMemo(() => shelf(state, tt), [state, tt]), n = list.filter((x) => x.got).length, [open, setOpen] = useState(null), [box, w, h] = useBox();      // open: { id, card }, the card it covers
   // the first time this browser sees the shelf they come down on it one by one
   const [first] = useState(() => !calm() && !loadSeen());
-  const said = (t) => `${t.name}${t.n > 1 ? ` ×${t.n}` : ''}`, wide = useWidths(list.map(said), box, 0.6, '--fd', 600), far = useWidths(list.map((t) => (t.got ? '' : t.text)), box, 0.52, '--fm', 400);
-  const cuts = list.map((t) => halves(said(t))), parts = useWidths(cuts.flat(2), box, 0.6, '--fd', 600);
+  const said = (t) => `${t.name}${t.n > 1 ? ` ×${t.n}` : ''}`, wide = useWidths(list.map(said), box, w > 0, 0.6, '--fd', 600), far = useWidths(list.map((t) => (t.got ? '' : t.text)), box, w > 0, 0.52, '--fm', 400);
+  const cuts = list.map((t) => halves(said(t))), parts = useWidths(cuts.flat(2), box, w > 0, 0.6, '--fd', 600);
   let at = 0; const narrow = cuts.map((c, i) => Math.min(wide[i] * (anywhere.test(list[i].name) ? 0.62 : 1), ...c.map(() => Math.max(parts[at++], parts[at++]))));
   const L = w > 0 && h > 60 ? layout(w, h, Math.max(...wide)) : null, x = open && list.find((t) => t.id === open.id);
   if (!state) return <Card id="trophies" title={tt('Trophy room')}><div className="lc-empty">{tt('Collecting data…')}</div></Card>;

@@ -10,6 +10,8 @@
 //   draw(x, S, art)           one frame; S says how things stand (below)
 //   alive   something always moves in it, share or no share
 //   hit     how long a share is on its way, in seconds, when it is seen coming: only then a step is taken
+//   lands   and until it is seen to land: seconds, by how near it comes (0 to 1)
+//   spot    where that is: its difficulty rises from there (3.9.54). Without it the scene says it in its own way
 import { TAU, clamp, mix, EASE, rng, rgba, drawMark, rr, tween, at, go, moving, shortDiff } from '../../rental/draw.js';
 import { CRACK, LOCK_COUNT, lockAt, locksOpened, nearBlock } from '../../vault/scene.js';
 
@@ -68,7 +70,7 @@ export const stepScene = (look) => function createSteps(options = {}) {
   function share(sd, t) {
     if (!(sd > 0)) return; if (crack) { waiting = Math.max(waiting, sd); return; }
     const isBest = sd > best; if (isBest) best = sd; dirty = true; count++; if (calm) { if (isBest) settle(); return; }
-    const f = Math.max(nearBlock(sd, net), 0.05); go(spin, spin.b + 0.35 + f * 1.5, t, 0.42, EASE.back); runs.push({ t0: t, f, sd, best: isBest && f > 0.12, seed: count }); if (runs.length > (look.keep || 8)) runs.shift(); if (isBest) earn(t, look.hit || 0.14 + 0.36 * f);
+    const f = Math.max(nearBlock(sd, net), 0.05); go(spin, spin.b + 0.35 + f * 1.5, t, 0.42, EASE.back); runs.push({ t0: t, f, sd, best: isBest && f > 0.12, seed: count }); if (runs.length > (look.keep || 8)) runs.shift(); if (isBest) earn(t, look.hit || 0.14 + 0.36 * f); if (!look.spot) return null; const [px, py] = look.spot(runs[runs.length - 1]); return { x: view.cx + px * view.s, y: view.cy + py * view.s };
   }
   function block(t, amount) {
     if (crack) { queue.push(amount); return; } dirty = true; crack = { t0: t, amount: amount || '' }; noteT0 = -1e9; const T = (s) => t + s;
@@ -112,7 +114,7 @@ export const stepScene = (look) => function createSteps(options = {}) {
   }
   const busy = (t) => dirty || (look.alive && !calm) || (!!crack && !calm) || (steps.length > 0 && !calm) || runs.length > 0 || shakes.length > 0 || t - noteT0 < 3.2 || moving(fill, t) || moving(spin, t) || moving(pile, t) || locks.some((l) => moving(l, t));
   return {
-    resize, setNet, load, share, block, frame, busy,
+    resize, setNet, load, share, after: (sd) => look.hit || (look.lands ? look.lands(Math.max(nearBlock(sd, net), 0.05)) : 0.14), block, frame, busy,
     setArt: (a) => { pics = a || null; if (view) paint(); dirty = true; }, setCalm: (v) => { calm = !!v; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); if (view) paint(); dirty = true; },
     state: (t) => ({ best, cracked: won, celebrating: !!crack, paying: !!crack && t - crack.t0 < (calm ? 8 : CRACK.closed), open: locks.filter((l) => at(l, t) > 0.5).length }),
   };

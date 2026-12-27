@@ -37,9 +37,9 @@ export function fmtOdds(days){
 export function timeAgo(ts){ return ts?put('{n} ago',fmtAgoShort(ts)):'—'; }
 // Compact version without "ago" suffix — used in dense worker rows. Never less than nothing: a tablet whose clock was
 // a quarter of an hour slow said "-852s" (3.9.53)
-export function fmtAgoShort(ts){
+export function fmtAgoShort(ts,now=Date.now()){
   if(!ts) return '—';
-  const s=Math.max(0,Math.floor((Date.now()-ts)/1000));
+  const s=Math.max(0,Math.floor((now-ts)/1000));
   if(s<60)return`${s}s`;
   if(s<3600)return`${Math.floor(s/60)}m`;
   if(s<86400)return`${Math.floor(s/3600)}h`;

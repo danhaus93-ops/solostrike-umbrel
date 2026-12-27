@@ -132,16 +132,16 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   useEffect(() => { if (rental && rental.name !== pick) setPick(rental.name); }, [rental && rental.name]);
   const net = Number(network && network.difficulty) || 0;
   const reward = Number(blockReward && blockReward.totalBtc) || 3.125;
-  const canvas = useRef(null), slot = useRef(null);
+  const canvas = useRef(null), slot = useRef(null), said = useRef(null);
   const still = useReducedMotion();
   const up = (s) => tt(s).toLocaleUpperCase();
   const own = rentalLook(), say = own ? own.words : VAULT_WORDS, sum = reward.toFixed(2);   // the page loads again when the theme is changed
   const text = useMemo(() => ({ open: up(say.open), block: up('Block'), vault: up(say.name), fresh: up(say.fresh), sum }), [tt, sum]);
-  const { showing } = useRentalScene({ create: own ? own.create : createVault, place, mode: '--vc-mode', canvas, slot, rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
+  const { showing } = useRentalScene({ create: own ? own.create : createVault, place, mode: '--vc-mode', canvas, slot, said, sound: own ? own.sound : 'dial', rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
     setup: withPaintings(own ? own.load : loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
-  useFitWords(() => canvas.current && canvas.current.parentElement, '.vc-lab,.vc-big,.vc-sub,.vc-foot > :first-child', [tt, rental, showing]);
+  useFitWords(() => canvas.current && canvas.current.parentElement, '.vc-lab,.vc-big,.vc-val,.vc-sub,.vc-foot > :first-child', [tt, rental, showing]);
   if (!rental) return null;
 
   const s = vaultStats({ rental: showing ? { ...rental, ...showing } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });
@@ -166,7 +166,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
             {rental.kind !== 'preview' && <ShareButton className="" kind="rental" tt={tt} draw={() => drawRental({ hr: Math.max(rental.hashrate || 0, rental.average || 0), where: `${SHORT[rental.kind] || tt(KINDS.rental)} · ${s.time}`, best: (rental.vault.top || [])[0] || 0, need: net, found: (rental.blocks || []).length, at: rental.last }, tt)}><ShareIcon/></ShareButton>}
           </div>
         </div>
-        <div className="vc-scene" ref={slot} />
+        <div className="vc-scene" ref={slot}><div className="rent-said" ref={said} aria-hidden="true"/></div>
         <div className="vc-nums">
           <div className="vc-num"><div className="vc-lab">{tt(say.steps)}</div><div className="vc-big good">{tt('{n} of 5').replace('{n}', locks)}</div><div className="vc-sub">{tt('each 10× harder')}</div></div>
           <div className="vc-num"><div className="vc-lab">{tt(say.won)}</div><div className="vc-big">{s.cracked}</div><div className="vc-sub">{s.cracked ? `+${s.won.toFixed(2)} BCH` : tt('so far')}</div></div>

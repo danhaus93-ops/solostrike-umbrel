@@ -192,7 +192,8 @@ function transformState(state, opts) {
     // best-diff: show resettable since-reset value; keep ckpool lifetime aside
     bestshare: _poolBestReset,
     bestshareBy: poolBestBy(state),
-    bestshareLifetime: rest.bestshare || 0,
+    // (Cash's engine forgets its SV2 miners' best at a reset and after a block; the Pulse record has it)
+    bestshareLifetime: Math.max(rest.bestshare || 0, state.cashEngine ? Number((state.bestDiffPulse || {}).d) || 0 : 0),
     pool: statePool ? (compact ? (() => {
       const { workersHistory, ...rest_p } = statePool;
       return { ...rest_p, workersHistoryTail: Array.isArray(workersHistory) ? workersHistory.slice(-10) : [] };
@@ -352,7 +353,7 @@ function transformState(state, opts) {
       snapshots: stateSnapshots ? { ...stateSnapshots, daily: undefined } : { closestCalls: [], lastRollupDate: null },
       yearReview: (() => {
         const y = reviewYear();
-        return y ? yearSummary(stateSnapshots, stateBlocks, y, state.bestshare, Date.now(), statePool && statePool.sinceStart) : null;
+        return y ? yearSummary(stateSnapshots, stateBlocks, y, state.bestshare, Date.now(), statePool && statePool.sinceStart, state.bestDiffPulse) : null;
       })(),
       // sharelogCursors still omitted from /api/state — UI never reads it
     }),

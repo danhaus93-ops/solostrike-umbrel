@@ -63,7 +63,7 @@ const LOOKS = ['cash-note', 'cash-vault', 'cash-roll', 'cash-jade', 'cash-steam'
 
 test('everything there lights up after one great strike, stays lit, and goes back when the day is over', () => {
   for (const t of LOOKS) for (const [W, H] of [[338, 330], [1180, 420]]) {
-    theme = t; const s = S.createStrikes(t), c = good(), run = (secs) => { for (let i = 0; i < secs * 30; i++) s.step(c, W, H, 1, 1 / 30, 20); };
+    theme = t; const s = S.createStrikes(t), c = good(), run = (secs) => { for (let i = 0; i < secs * 30; i++) s.step(c, W, H, 1, 1 / 30, i % 20 === 7 ? [{ f: 0.2 }] : []); };      // a share now and then
     run(2); assert.equal(s.look().lit, 0, t);
     const fired = s.look().fired; s.found(true); run(0.1); const q = s.look(); assert.ok(q.fired > fired && q.golden.length >= 1, `${t}: one great golden strike`);
     run(2); assert.equal(s.look().lit, s.look().targets, `${t} ${W}x${H}: all of it`);
@@ -74,7 +74,7 @@ test('everything there lights up after one great strike, stays lit, and goes bac
 });
 
 test('it lights up on the very first frame, too, whose clock can run a little backwards', () => {
-  for (const t of LOOKS) { theme = t; const s = S.createStrikes(t), c = good(); s.found(true); s.step(c, 338, 330, 1, -0.012, 20); for (let i = 0; i < 90; i++) s.step(c, 338, 330, 1, 1 / 30, 20); assert.equal(s.look().lit, s.look().targets, t); }
+  for (const t of LOOKS) { theme = t; const s = S.createStrikes(t), c = good(); s.found(true); s.step(c, 338, 330, 1, -0.012); for (let i = 0; i < 90; i++) s.step(c, 338, 330, 1, 1 / 30); assert.equal(s.look().lit, s.look().targets, t); }
 });
 
 test('Performance Mode\'s one picture has every light on', () => {

@@ -79,7 +79,7 @@ export function createMine(options = {}) {
   let view = null, art = null, parts = null;
   let net = 0, best = 0, found = 0, waiting = 0, turned = false;   // turned: this stretch of ground is the mirror image
   const depth = tween(ABOVE), bars = tween(0);
-  const runs = [], queue = [];
+  const runs = [], queue = []; let live = false;      // live: the pool's own count has each share already before it is seen (3.9.54)
   let strike = null, steps = [], dirty = true, stale = true;
   let counts = Array(LAYER_COUNT).fill(0), later = null, labelled = '', shot = 0, veil = null;
   const dice = rng(1897);
@@ -323,7 +323,9 @@ export function createMine(options = {}) {
     runs.push({ t0: t, sd, f: Math.max(f, 0.012), run, a: dice() * TAU, r: dice(), best: isBest && f > 0.3, n: shot++, landed: false });
     if (runs.length > 9) runs.shift();
     if (isBest) go(depth, f, t + run + 0.12, mix(0.45, 0.8, clamp(f - at(depth, t), 0, 0.4) / 0.4), EASE.io, t);
+    return { x: (SX + (runs[runs.length - 1].a > Math.PI && !isBest && Math.abs(yOf(f) - yOf(at(depth, t))) * view.s > 44 ? 1 : -1) * 47) * view.s, y: yOf(f) * view.s };      // 3.9.54: beside the shaft, as deep as it got, clear of the best one's sign: how good it was (useRentalScene.js)
   }
+  const after = (sd) => 0.13 + 0.46 * depthOf(sd, net);      // until it is there
   // A block: the drill breaks through, the gold blows out, and a new shaft begins
   function block(t, amount) {
     if (strike) { queue.push(amount); return; }
@@ -475,7 +477,7 @@ export function createMine(options = {}) {
         const q = d / s.run, y = mix(SY - 10, y1, Math.pow(q, 3) * 0.5 + q * 0.5); x.save(); x.globalCompositeOperation = 'lighter';
         const lg = x.createLinearGradient(0, y - 34, 0, y + 3); lg.addColorStop(0, rgba(c, 0)); lg.addColorStop(1, rgba(c, 0.95)); x.fillStyle = lg; x.fillRect(SX - 3, y - 34, 6, 37); glow(x, SX, y, 14, c, 0.9); x.restore();
       } else {
-        if (!s.landed) { s.landed = true; count(s.sd); marks.push({ f: s.f, a: s.a, r: s.r }); scar(marks[marks.length - 1]); }
+        if (!s.landed) { s.landed = true; if (!live) count(s.sd); marks.push({ f: s.f, a: s.a, r: s.r }); scar(marks[marks.length - 1]); }
         const q = Math.exp(-(d - s.run) / (s.best ? 0.9 : 0.38)); if (q < 0.02) continue;
         x.save(); x.globalCompositeOperation = 'lighter'; crack(x, s, rgba(c, 0.95 * q), 1.6); crack(x, { ...s, a: (s.a + Math.PI) % TAU }, rgba(c, 0.6 * q), 1.1); glow(x, SX, y1, s.best ? 48 : 21, c, 0.75 * q); x.restore();
       }
@@ -595,7 +597,7 @@ export function createMine(options = {}) {
     return active || !!strike || steps.length > 0 || runs.length > 0 || moving(depth, t) || moving(bars, t) || (look.xmas && look.snow > 0);
   }
   return {
-    resize, setNet, load, share, block, frame, busy, setDeep,
+    resize, setNet, load, share, after, block, frame, busy, setDeep, setLive: (v) => { live = !!v; },
     setArt: (a) => { art = a; paint(); },
     setLook: (o) => { const n = { ...look, ...o }; if (n.xmas !== look.xmas) { look = n; paint(); } else look = n; dirty = true; },
     setActive: (v) => { if (active !== !!v) { active = !!v; dirty = true; } },

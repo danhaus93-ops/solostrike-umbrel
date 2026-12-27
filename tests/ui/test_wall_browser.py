@@ -15,6 +15,11 @@
     can be read
   - on a phone held upright the line at the top is one line, the app's name whole, in every look and language, also
     while the pool is gone (3.9.53: "LONESTRIKE CAS" beside a clock on two lines)
+  - the day of the week and the date over the clock, whole on every screen, in every language
+  - every pool is on the map of Pulse, those in one place as one light with their number, and none hides another
+    (3.9.54: there were four lights for twelve pools)
+  - a miner's temperature has a color: green, a pale blue, amber and red, each miner by its own limits
+  - a miner that hangs is said to be restarting, or to need you, as on its card (3.9.54), whole in every language
   - the silent film that keeps the screen on is not set to loop, which an iPhone does not count, and starts over
 """
 import argparse
@@ -50,10 +55,22 @@ LOOK = """() => { const out = [], W = innerWidth, H = innerHeight, top = documen
 # the line at the top: its words whole and on one line, side by side, on the screen
 TOP = """() => { const t = document.querySelector('.wl-top'), out = []; if (!t) return document.querySelector('.wall').dataset.wall === 'block' ? [] : ['no line at the top'];
   const text = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, on = (e) => e.getBoundingClientRect().width > 0;
-  const all = [...t.querySelectorAll('img, .wl-cut, time')].filter(on), words = all.filter((e) => e.tagName !== 'IMG');
+  const all = [...t.querySelectorAll('img, .wl-cut, .wl-when')].filter(on), words = [...t.querySelectorAll('.wl-cut, .wl-when small, time')].filter(on);
   for (const e of words) { if (text(e).width > e.getBoundingClientRect().width + 0.3) out.push(`"${e.textContent}" is cut`); if (text(e).height > parseFloat(getComputedStyle(e).fontSize) * 2.1) out.push(`"${e.textContent}" is on two lines`); if (parseFloat(getComputedStyle(e).fontSize) < 8.5) out.push(`"${e.textContent}" is tiny`); }
   const l = all.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left); l.forEach((b, i) => { if (b.left < 0 || b.right > innerWidth) out.push('off the screen'); if (i && b.left < l[i - 1].right + 3) out.push('they touch'); });
-  if (!words.some((e) => e.tagName === 'TIME')) out.push('no clock'); return out; }"""
+  const time = words.find((e) => e.tagName === 'TIME'), day = words.filter((e) => e.tagName === 'SMALL'); if (!time) return [...out, 'no clock'];
+  if (day.length !== 1) out.push(`${day.length} dates`); else if (day[0].getBoundingClientRect().bottom > time.getBoundingClientRect().top + 1) out.push('the date is not above the clock'); return out; }"""
+DATE = "() => [...document.querySelectorAll('.wl-when small')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.textContent).join()"
+# the lights on the map of Pulse: how many pools they stand for, how many there are, how near the nearest two are, in
+# widths of a light, and the numbers of those that are several, which have to be readable: whole, and clear of the others
+LIGHTS = """() => { const map = document.querySelector('.wl-map'), W = map.clientWidth, H = map.clientHeight, at = (e) => ({ x: parseFloat(e.style.left) / 100 * W, y: parseFloat(e.style.top) / 100 * H }), all = [...map.querySelectorAll('u')].map((e) => ({ ...at(e), w: e.offsetWidth, many: Number(e.dataset.n) || 1 }));
+  let near = 99; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) near = Math.min(near, Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y) / Math.min(all[i].w, all[j].w));
+  const m = map.getBoundingClientRect(), said = [...map.querySelectorAll('s')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); return { text: e.textContent, l: b.left - m.left, r: b.right - m.left, t: b.top - m.top + b.height * .2, b: b.bottom - m.top - b.height * .2, px: parseFloat(getComputedStyle(e).fontSize), left: b.left, right: b.right }; });
+  const hides = said.filter((s, i) => all.some((p) => p.x + p.w * .3 > s.l && p.x - p.w * .3 < s.r && p.y + p.w * .3 > s.t && p.y - p.w * .3 < s.b) || said.some((q, j) => j > i && q.l < s.r && q.r > s.l && q.t < s.b && q.b > s.t)).map((s) => s.text);
+  return { pools: Number(map.dataset.wallPools), n: all.length, sum: all.reduce((a, p) => a + p.many, 0), said: said.map((s) => s.text).sort(), many: all.filter((p) => p.many > 1).map((p) => `×${p.many}`).sort(), hides, small: said.some((s) => s.px < 9), near, w: all.length ? Math.min(...all.map((p) => p.w)) : 0, on: all.every((p) => p.x > 0 && p.y > 0 && p.x < innerWidth && p.y < innerHeight) && said.every((s) => s.left >= 0 && s.right <= innerWidth) }; }"""
+# what stands in place of a miner's hashrate while it is looked after: the words, their colors, and whether they fit
+CARE = """() => [...document.querySelectorAll('.wl-crew [data-care]')].map((e) => { const box = e.closest('[data-wall-miner]').getBoundingClientRect(), r = e.getBoundingClientRect(); return { k: e.dataset.care, text: e.textContent, color: getComputedStyle(e).color, fits: r.width <= box.width + 1 && r.left >= box.left - 1 && r.right <= box.right + 1 && r.height < parseFloat(getComputedStyle(e).fontSize) * 2 }; })"""
+HEAT = "() => Object.fromEntries([...document.querySelectorAll('.wl-crew u')].map((e) => [e.textContent, getComputedStyle(e).color]))"
 
 
 def main():
@@ -142,6 +159,34 @@ def main():
                 pg.wait_for_timeout(200)
                 check('  its buttons go after a while', not pg.evaluate("() => document.querySelector('.wall').classList.contains('bar')"))
             check('  no error', not pg.errs, pg.errs)
+            pg.context.close()
+
+        print('[3b] Every pool on the map, and how hot the miners are')
+        names = [w['name'] for w in full('btc')['workers']]
+        for coin, theme, size in (('btc', 'classic', (812, 375)), ('btc', 'paper', (1024, 768)), ('bch', 'cash', (812, 375)), ('bch', 'greenback', (375, 812))):
+            s = full(coin)
+            for w, c in zip(s['workers'], (47, 71, 77, 83, 52, 64)):
+                w['live'] = {**(w.get('live') or {}), 'tempC': c}
+            peers = s['networkStats']['peers']
+            # five that tell their place, two of them the same, and nine that don't
+            s['networkStats'] = {**s['networkStats'], 'peers': [{**{k: v for k, v in peers[i % len(peers)].items() if k != 'loc'}, 'pubkey': f'{(i + 1) * 2654435761 % 2**32:08x}' * 8, 'isOwn': i == 3,
+                                                                 **({'loc': [[40, -75], [40, -75], [55, -5], [35, -120], [-35, -65]][i]} if i < 5 else {})} for i in range(14)]}
+            pg = visit(coin, s, size=size, store=STILL, theme=theme, wait='[data-wall]')
+            for _ in range(2):
+                pg.keyboard.press('ArrowRight')
+                pg.wait_for_timeout(150)
+            heat = pg.evaluate(HEAT)
+            want = {k: pg.evaluate("(v) => { const e = document.createElement('i'); e.style.color = `var(--${v})`; document.querySelector('.wall').append(e); const c = getComputedStyle(e).color; e.remove(); return c; }", v)
+                    for k, v in (('47°', 'green'), ('71°', 'mild'), ('77°', 'warm'), ('83°', 'red'), ('52°', 'green'), ('64°', 'green'))}
+            shown = {k: v for k, v in want.items() if k in heat}
+            check(f'{coin} {theme} at {size[0]}x{size[1]}: each temperature in its color', len(shown) >= 4 and all(heat[k] == v for k, v in shown.items()) and len({want['47°'], want['71°'], want['77°'], want['83°']}) == 4, (heat, want))
+            for _ in range(4):
+                if pg.evaluate(NOW) == 'pulse':
+                    break
+                pg.keyboard.press('ArrowRight')
+                pg.wait_for_timeout(250)
+            k = pg.evaluate(LIGHTS)
+            check('  all 14 pools are on the map, those in one place with their number', k['pools'] == k['sum'] == 14 and 7 <= k['n'] <= 13 and k['said'] == k['many'] and k['said'] and not k['hides'] and not k['small'] and k['near'] >= 1 and k['w'] >= 5 and k['on'] and pg.locator('.wl-map u.me').count() == 1, k)
             pg.context.close()
 
         print('[4] At night')
@@ -237,15 +282,33 @@ def main():
             pg = visit(coin, full(coin), size=(375, 812), store=STILL, theme=theme, wait='[data-wall]', clock=late)
             pg.wait_for_timeout(150)
             text = pg.locator('.wl-top').inner_text().upper()
-            bad += [f'{coin} {theme}: {x}' for x in pg.evaluate(TOP)] + ([] if ('LONESTRIKE CASH' if coin == 'bch' else 'LONESTRIKE') in text and '10:48' in text else [f'{coin} {theme}: {text!r}'])
+            bad += [f'{coin} {theme}: {x}' for x in pg.evaluate(TOP)] + ([] if ('LONESTRIKE CASH' if coin == 'bch' else 'LONESTRIKE') in text and '10:48' in text and pg.evaluate(DATE) == 'Sat, Dec 26, 2026' else [f'{coin} {theme}: {text!r}'])
+            pg.set_viewport_size({'width': 812, 'height': 375})
+            pg.wait_for_timeout(120)
+            bad += [f'{coin} {theme}, turned: {x}' for x in pg.evaluate(TOP)] + ([] if pg.evaluate(DATE) == 'Saturday, December 26, 2026' else [f'{coin} {theme}, turned: {pg.evaluate(DATE)!r}'])
             pg.context.close()
-        check(f'the name and the clock, in all {len(looks)} looks', not bad, bad)
+        check(f'the name, the date and the clock, in all {len(looks)} looks, and when it is turned', not bad, bad)
         bad = []
+        late = datetime.datetime(2026, 9, 29, 22, 48, 0)           # a Tuesday in September: among the longest in most languages
         for i, lang in enumerate(LANGS):
             coin, theme = (('bch', 'greenback'), ('btc', 'classic'))[i % 2]
-            pg = visit(coin, full(coin), size=(375, 812), store={**STILL, 'ss_lang_v1': lang}, theme=theme, wait='[data-wall]', clock=late)
+            s = full(coin)
+            for w in s['workers'][-3:]:
+                w.update(status='offline', hashrate=0)
+            # one is being restarted, one did not come back, and nobody looks after the third
+            s['care'] = {'doing': {s['workers'][-1]['name']: {'phase': 'waiting', 'tries': 1}, s['workers'][-2]['name']: {'phase': 'stuck', 'tries': 3}}, 'past': []}
+            pg = visit(coin, s, size=(375, 812), store={**STILL, 'ss_lang_v1': lang}, theme=theme, wait='[data-wall]', clock=late)
             pg.wait_for_timeout(120)
             bad += [f'{lang}: {x}' for x in pg.evaluate(TOP)]
+            for _ in range(2):
+                pg.keyboard.press('ArrowRight')
+                pg.wait_for_timeout(120)
+            care = pg.evaluate(CARE)
+            if sorted(c['k'] for c in care) != ['needs you', 'offline', 'restarting…'] or not all(c['fits'] for c in care) or len({c['color'] for c in care}) != 3 or (lang == 'en') != ('restarting…' in [c['text'] for c in care]):
+                bad.append(f'{lang}, a miner that hangs: {care}')
+            bad += [f'{lang}, the crew: {x}' for x in pg.evaluate(LOOK)]
+            for _ in range(2):
+                pg.keyboard.press('ArrowLeft')
             pg.evaluate("() => { window.WebSocket = class extends window.WebSocket { constructor() { super('ws://127.0.0.1:59999/'); } }; }")
             pg.hang_up()
             for _ in range(5):
@@ -254,7 +317,7 @@ def main():
             gone = pg.locator('[data-wall-lost]')
             bad += [f'{lang}, the pool gone: {x}' for x in (pg.evaluate(TOP) if gone.count() == 1 and gone.is_visible() else ['it does not say so'])]
             pg.context.close()
-        check(f'and in all {len(LANGS)} languages, also when it says that the pool is gone', not bad, bad)
+        check(f'and in all {len(LANGS)} languages, also when it says that the pool is gone, or that a miner is being restarted', not bad, bad)
 
         print('[9] The film that keeps the screen on')
         pg = visit('btc', full('btc'), size=(390, 844), store=STILL, wait='[data-wall]')

@@ -1,11 +1,13 @@
 // The Crew with one, two or three miners (3.9.37): each one large, as it looks, with its
 // heat, fan and watts; and the line of totals under a longer crew's list.
 import React from 'react';
-import { fmtAgoShort, fmtDiff, fmtHr, fmtNum, ltr, parts } from './num.js';
+import { fmtDiff, fmtHr, fmtNum, ltr, parts } from './num.js';
 import MinerArt from '../MinerArt.jsx';
 import { Card, Stats, useTick } from './kit.jsx';
 import { crewTotals, minerDay } from './stats.js';
 import { CareCount, OffWord } from '../MinerCare.jsx';
+import { heat } from '../../heat.js';
+import LastShare from '../LastShare.jsx';
 
 const nice = (w) => [25, 50, 100, 250, 500, 1000, 2000, 4000, 8000].find((x) => w <= x * 0.92) || w * 1.2;
 export function Ring({ v = 0, big, unit, label, color, size }) {
@@ -24,7 +26,7 @@ export function Ring({ v = 0, big, unit, label, color, size }) {
 
 function rings(w, th, tt) {
   const L = w.live || {}, out = [];
-  if (L.tempC > 0) out.push({ v: L.tempC / 100, big: `${Math.round(L.tempC)}°`, unit: 'C', label: tt('Chip'), color: L.tempC >= th.red ? 'var(--red)' : L.tempC >= th.amber ? 'var(--amber)' : 'var(--green)' });
+  if (L.tempC > 0) out.push({ v: L.tempC / 100, big: `${Math.round(L.tempC)}°`, unit: 'C', label: tt('Chip'), color: heat(L.tempC, th) });
   if (L.fanPct > 0 || L.fanRpm > 0) out.push({ v: L.fanPct > 0 ? L.fanPct / 100 : Math.min(1, L.fanRpm / 7000), big: L.fanPct > 0 ? `${Math.round(L.fanPct)}%` : fmtNum(L.fanRpm), unit: L.fanPct > 0 && L.fanRpm > 0 ? ltr(`${fmtNum(L.fanRpm)} rpm`) : 'rpm', label: tt('Fan'), color: 'var(--cyan)' });
   if (L.powerW > 0) out.push({ v: L.powerW / nice(L.powerW), big: L.powerW >= 100 ? fmtNum(L.powerW) : L.powerW.toFixed(L.powerW < 10 ? 1 : 0), unit: tt('watts'), label: tt('Power'), color: 'var(--amber)' });
   return out;
@@ -37,7 +39,7 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
   return (
     <Card id="crew" title={tt('The Crew')} right={<span className="lc-hr" style={{ color: 'var(--amber)' }}><CareCount care={care} tt={tt}/>{on}/{workers.length} {tt('online')}</span>}>
       {workers.map((w) => {
-        const off = w.status === 'offline', R = rings(w, tempFor(w.name), tt), last = w.lastSeen ? fmtAgoShort(w.lastSeen) : '—', hr = parts(fmtHr(w.hashrate));
+        const off = w.status === 'offline', R = rings(w, tempFor(w.name), tt), last = <LastShare w={w}/>, hr = parts(fmtHr(w.hashrate));
         const speeds = [['5M', w.hashrate5m], ['1H', w.hashrate1h], ['24H', w.hashrate24h || w.hashrate1d]].map(([l, v]) => [l, ...(v > 0 ? parts(fmtHr(v)) : ['—'])]);
         const tap = onWorkerClick ? () => onWorkerClick(w) : undefined;
         if (one) return (
@@ -64,7 +66,7 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
                 <div className="lc-row" style={{ gap: 6 }}><b className="lc-mono lc-cut" style={{ fontSize: '.82rem' }}>{nameOf(w.name)}</b>{tag(w)}</div>
                 <div className="lc-lab">{labelOf(w)}</div>
                 <div style={{ fontSize: 'clamp(1.05rem,4.2cqh,1.5rem)', fontWeight: 700, lineHeight: 1.2, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? <OffWord care={care} name={w.name} tt={tt}/> : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.52em' }}>{hr[1]}</span></bdi>}</div>
-                <div className="lc-note lc-cut">{[...(workers.length === 2 && R.length ? [] : [w.live && w.live.tempC > 0 ? `${Math.round(w.live.tempC)}°C` : '', w.live && w.live.powerW > 0 ? ltr(`${w.live.powerW >= 100 ? fmtNum(w.live.powerW) : w.live.powerW.toFixed(1)} W`) : '']), `★ ${fmtDiff(w.bestshare || 0)}`, last].filter(Boolean).join(' · ')}</div>
+                <div className="lc-note lc-cut">{[...(workers.length === 2 && R.length ? [] : [w.live && w.live.tempC > 0 ? <b key="t" style={{ color: heat(w.live.tempC, tempFor(w.name)), fontWeight: 600 }}>{Math.round(w.live.tempC)}°C</b> : '', w.live && w.live.powerW > 0 ? ltr(`${w.live.powerW >= 100 ? fmtNum(w.live.powerW) : w.live.powerW.toFixed(1)} W`) : '']), `★ ${fmtDiff(w.bestshare || 0)}`, last].filter(Boolean).map((x, i) => <React.Fragment key={i}>{i > 0 && ' · '}{x}</React.Fragment>)}</div>
               </div>
             </div>
             {workers.length === 2 && R.length > 0 && <div className="t2" style={{ display: 'grid', gridTemplateColumns: `repeat(${R.length}, 1fr)` }}>{R.map((r) => <Ring key={r.label} {...r} size="clamp(42px,11cqh,64px)"/>)}</div>}
