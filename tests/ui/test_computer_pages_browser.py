@@ -287,6 +287,17 @@ def main():
                 check(f'{coin} {theme} at {size[0]}x{size[1]}{"" if lang == "en" else " in " + lang}: all six pages', not bad and not app.errors, (bad[:3], app.errors[:1]))
                 app.close()
 
+            # where scroll bars take room, one that comes up makes the columns narrower after their words were measured
+            app = App('btc', 'classic', (1280, 720), 'es')
+            app.to(3)
+            WORDS = "() => [...document.querySelectorAll('.ssdesk .viewport')[3].querySelectorAll('.ch')].map((e) => [e.textContent.slice(0, 20), e.scrollWidth - e.clientWidth, Math.round(e.clientWidth), parseFloat(getComputedStyle(e).fontSize)])"
+            was = app.page.evaluate(WORDS)
+            app.page.add_style_tag(content='.ssdesk .viewport .ch { margin-right:32% !important; }')
+            app.page.wait_for_timeout(500)
+            now_ = app.page.evaluate(WORDS)
+            check('a heading is measured again when its room gets narrower', len(was) >= 3 and all(n[1] <= 1 for n in now_) and any(n[3] < w[3] - .5 for w, n in zip(was, now_)), (was, now_))
+            app.close()
+
         if 'fit' in parts:
             print('--- the crew fills its panel', flush=True)
             CREW = """() => { const c = document.querySelector('.ssdesk .crew'), b = c.getBoundingClientRect(), t = [...c.querySelectorAll('.miner')].map((e) => e.getBoundingClientRect()), P = c.closest('.panel').getBoundingClientRect();

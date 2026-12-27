@@ -118,7 +118,7 @@ MEASURE = """() => {
   const over = [];
   words.forEach((a, i) => words.slice(i + 1).forEach((b) => { if (a.l < b.r - 1 && b.l < a.r - 1 && a.tp < b.b && b.tp < a.b) over.push(a.t + ' / ' + b.t); }));
   // the foot's two ends stay clear of what sits in the corners, by four pixels (3.9.53: "worker" ran into Greenback's rosette)
-  const k0 = R.width / card.offsetWidth, [CC, CR] = CORNER.map((v) => v * k0), near = [];      // (3.9.54: a page can be shown smaller as a whole)
+  const k0 = R.width / card.offsetWidth, CN = CORNER, [CC, CR] = CN.map((v) => v * k0), near = [];      // (3.9.54: a page can be shown smaller as a whole)
   if (CR) for (const e of card.querySelectorAll('.XX-foot > *')) { if (!e.offsetParent || !e.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(), k = (b.bottom - b.top) * .2;
     for (const cx of [R.left + CC, R.right - CC]) { const cy = R.bottom - CC, d = Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top + k - cy, 0, cy - b.bottom + k)); if (d < CR + 4 * k0) near.push(e.textContent.slice(0, 24) + ' is ' + (d - CR).toFixed(1) + ' from a corner'); } }
   const cv = card.querySelector('canvas'), x = cv.getContext('2d'), q = cv.getBoundingClientRect();
