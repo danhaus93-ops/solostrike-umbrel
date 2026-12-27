@@ -4,9 +4,10 @@ the built dashboard with a stand-in API, as LoneStrike and as LoneStrike Cash.
 
     python3 tests/ui/test_trophies_browser.py --dist /tmp/ls-ui-dist [--chrome PATH] [--webkit]
 
-  - twelve trophies on their shelves; a tap takes one down, with its day and its miner, or how far it is
+  - twelve trophies on their shelves, the ones to come in the dark (in the pale looks: faded); a tap takes one down,
+    with its day and its miner, or how far it is
   - a new one comes down over the page once, one after the other, and not to a browser without the card
-  - the race: by luck, the leader crowned, yourself among them, last week's winner; with Pulse off, with
+  - the race: by luck, every word of it readable, the leader crowned, yourself among them, last week's winner; with Pulse off, with
     too few, and not yet in it
   - the pictures: a best share, a block, a rental and a trophy, drawn, saved and closed
   - the Strikers list: names that are really theirs, the crown, the luck of the week
@@ -30,6 +31,13 @@ check, HOUR, DAY = T.check, T.HOUR, T.DAY
 TO = "(k) => { const c = document.querySelector('.ss-carousel'), e = c.querySelector(`[data-lc=\"${k}\"]`); const i = [...c.children].findIndex((x) => x.contains(e)); c.scrollTo({ left: (getComputedStyle(c).direction === 'rtl' ? -1 : 1) * i * c.clientWidth, behavior: 'instant' }); return i; }"
 
 
+def color(cup):
+    """How much of a trophy has a color of its own, 0 to 1: of its picture on the screen, without the board under it"""
+    im = Image.open(io.BytesIO(cup.screenshot())).convert('RGB')
+    raw = im.crop((0, 0, im.width, int(im.height * .86))).tobytes()
+    return sum(max(raw[k:k + 3]) - min(raw[k:k + 3]) > 60 for k in range(0, len(raw), 3)) / (len(raw) / 3)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
@@ -45,7 +53,7 @@ def main():
             return {**T.state(coin, found=True), 'networkStats': T.pulse(now), **over}
 
         print('[1] The room')
-        for coin, theme, steam in (('btc', 'classic', False), ('btc', 'steampunk', True), ('bch', 'cash', False), ('bch', 'steampunk', True)):
+        for coin, theme, steam in (('btc', 'classic', False), ('btc', 'steampunk', True), ('btc', 'paper', False), ('bch', 'cash', False), ('bch', 'steampunk', True), ('bch', 'greenback', False)):
             pg = visit(coin, full(coin), theme=theme)
             pg.evaluate(TO, 'trophies')
             pg.wait_for_function("() => document.querySelectorAll('[data-lc=trophies] [data-cup] image').length === 12", timeout=8000)
@@ -59,6 +67,12 @@ def main():
             check('  its glass in the look\'s colour', blobs == (0 if steam else 2), blobs)
             pic = pg.eval_on_selector_all('[data-lc=trophies] image', "async (l) => { let bad = 0; for (const e of l) { const i = new Image(); i.src = e.getAttribute('href'); try { await i.decode(); } catch (_) { bad++; } } return bad; }")
             check('  every picture is there', pic == 0 and not pg.errs, (pic, pg.errs))
+            # as it is painted, not as it is marked: Safari showed the ones to come in full color (3.9.51)
+            pg.add_style_tag(content='.lc, .tr-shelf, .tr-shelf::after { background:#101010 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }')
+            pg.wait_for_timeout(700)
+            hue = {t: color(pg.locator(f'[data-lc=trophies] [data-trophy={t}] .tr-cup')) for t, _ in on}
+            won = {t for t, y in on if y}
+            check('  what is won has its colors, what is to come stands in the dark', all(hue[t] < .004 for t in hue if t not in won) and all(hue[t] > .02 for t in won - {'silver'}), {t: round(v, 4) for t, v in hue.items()})
             pg.context.close()
 
         print('[2] Taken down')
@@ -132,6 +146,14 @@ def main():
         pg.context.close()
 
         print('[4] The race')
+        # Greenback's leader stood there in bright gold on cream (3.9.51)
+        for coin, theme in (('btc', 'classic'), ('btc', 'paper'), ('bch', 'greenback'), ('bch', 'roll')):
+            pg = visit(coin, full(coin), theme=theme)
+            pg.evaluate(TO, 'luckrace')
+            pg.wait_for_timeout(900)
+            bad = T.faint(pg, '[data-lc="luckrace"]')
+            check(f'{coin} {theme}: every word of it can be read', not bad and pg.locator('[data-race="1"] .rc-x').inner_text().endswith('×'), bad)
+            pg.context.close()
         pg = visit('btc', full('btc'))
         pg.evaluate(TO, 'luckrace')
         pg.wait_for_selector('[data-race]')

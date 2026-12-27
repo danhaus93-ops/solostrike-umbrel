@@ -10,9 +10,10 @@
 .tr { all:unset; box-sizing:border-box; position:relative; z-index:1; min-width:0; display:flex; flex-direction:column; align-items:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .tr:focus-visible .tr-cup { outline:2px solid var(--cyan); outline-offset:-2px; border-radius:6px; }
 .tr-cup { display:block; flex:none; width:var(--tw); height:calc(var(--tw) * 1.1552); overflow:visible; }
-.tr-cup.off image { filter:grayscale(1) brightness(.4) contrast(.9); }
+/* one still to come, in the dark. On the whole drawing: an iPhone knows no such filter on a part of one (3.9.52: they shone as if they were won) */
+.tr-cup.off { --dark:grayscale(1) brightness(.4) contrast(.9); filter:var(--dark); }
 .tr-cup.off text { fill-opacity:.35; }
-:root:is([data-theme="paper"], [data-theme="cash-note"]) .tr-cup.off image { filter:grayscale(1) brightness(1.05) contrast(.5); opacity:.5; }
+:root:is([data-theme="paper"], [data-theme="cash-note"]) .tr-cup.off { --dark:grayscale(1) brightness(1.05) contrast(.5); opacity:.5; }
 .tr b { max-width:100%; margin-top:9px; padding:0 2px; box-sizing:border-box; font-family:var(--fd); font-size:.6rem; font-weight:600; line-height:12.5px; min-height:12.5px; text-align:center; color:var(--text-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tr b.two { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; min-height:25px; }
 .tr.no b { color:var(--text-2); }
@@ -33,6 +34,7 @@
 @keyframes trTurn { to { transform:rotate(1turn); } }
 .tr-big { width:min(236px, 68%, 46cqh); }
 .tr-big .tr-cup { width:100%; height:auto; aspect-ratio:232 / 268; filter:drop-shadow(0 14px 16px rgba(0,0,0,.55)); }
+.tr-big .tr-cup.off { filter:var(--dark) drop-shadow(0 14px 16px rgba(0,0,0,.55)); }
 .tr-big.sway { animation:trSway 5.2s ease-in-out infinite; }
 @keyframes trSway { 0%, 100% { transform:perspective(640px) rotateY(-26deg); } 50% { transform:perspective(640px) rotateY(26deg); } }
 .tr-big.drop { animation:trFall 1s cubic-bezier(.3,1.15,.45,1) backwards; }

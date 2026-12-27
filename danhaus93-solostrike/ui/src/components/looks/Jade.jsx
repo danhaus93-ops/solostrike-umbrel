@@ -106,7 +106,7 @@ export function JadeClock({ f, long }) {
   return (
     <svg viewBox="0 0 513 835" aria-hidden="true" style={{ flex: 'none', height: 'clamp(66px,18cqh,98px)', width: 'auto', aspectRatio: '513 / 835', filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.6))' }}>
       <defs><clipPath id={`${id}u`}><path d={UP}/></clipPath><clipPath id={`${id}d`}><path d={DOWN}/></clipPath><linearGradient id={`${id}s`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor={dark}/><stop offset=".45" stopColor={sand}/><stop offset="1" stopColor={dark}/></linearGradient></defs>
-      {on && <g clipPath={`url(#${id}u)`}><rect x="110" y={top} width="290" height={420 - top} fill={`url(#${id}s)`}/><ellipse cx="257" cy={top} rx={Math.max(10, 134 * Math.cbrt(Math.max(0, 1 - f)))} ry={14 * Math.cbrt(Math.max(0, 1 - f))} fill={sand} style={{ filter: 'brightness(1.25)' }}/></g>}
+      {on && <g clipPath={`url(#${id}u)`}><rect x="110" y={top} width="290" height={420 - top} fill={`url(#${id}s)`}/><ellipse cx="257" cy={top} rx={Math.max(10, 134 * Math.cbrt(Math.max(0, 1 - f)))} ry={14 * Math.cbrt(Math.max(0, 1 - f))} fill={long ? '#ff8c73' : '#7cffc1'}/></g>}
       {on && <rect x="254" y="404" width="6" height={low - 404} fill={sand}/>}
       <g clipPath={`url(#${id}d)`}><path d={`M100 700V${low + 46}Q190 ${low + 40} 257 ${low - 8}Q324 ${low + 40} 414 ${low + 46}V700Z`} fill={`url(#${id}s)`}/></g>
       <image href="/jade/glass.webp?v=bfa699b7" width="513" height="835"/>

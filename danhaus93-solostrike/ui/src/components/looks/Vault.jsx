@@ -15,7 +15,7 @@ export function Wheel({ v, x, w, size, ink, face = 'Oswald', weight = '500', low
 
 export function VaultHero({ text, unit, level = 1, note = '', up = true }) {
   const id = useId().replace(/:/g, ''), chars = text.split(''), n = chars.filter((c) => c !== '.').length, [DW, PW, size] = WHEEL[Math.max(3, Math.min(5, n))], cells = [...Array(Math.max(0, 3 - n)).fill(''), ...chars];
-  const wide = cells.reduce((w, c) => w + (c === '.' ? PW : DW), 0), k = 204 / wide; let x = 0, place = cells.filter((c) => c !== '.').length;
+  const wide = cells.reduce((w, c) => w + (c === '.' ? PW : DW), 0), k = 204 / wide, lit = .7 + .42 * Math.min(1, Math.max(0, level)); let x = 0, place = cells.filter((c) => c !== '.').length;
   return (
     <svg viewBox="0 0 343 134" width="100%" style={{ display: 'block', overflow: 'visible' }} role="img" aria-label={`${text} ${unit}${note ? `, ${note}` : ''}`}>
       <defs>
@@ -54,7 +54,10 @@ export function VaultHero({ text, unit, level = 1, note = '', up = true }) {
       <g style={{ mixBlendMode: 'screen', opacity: .35 + .65 * Math.min(1, Math.max(0, level)) }}>
         <path d="M246 42H324L330 124H122Z" fill={`url(#${id}y)`} filter={`url(#${id}q)`}/><ellipse cx="286" cy="37" rx="62" ry="30" fill={`url(#${id}z)`}/>
       </g>
-      <image href="/vault/lamp.webp?v=9ea982f5" x="232" y="1" width="107.6" height="133" style={{ filter: `brightness(${(.7 + .42 * Math.min(1, level)).toFixed(2)}) drop-shadow(0 5px 5px rgba(0,0,0,.7))` }}/>
+      {/* the lamp, dimmer or brighter by a veil in its shape: an iPhone knows no brightness filter on a part of a drawing */}
+      <mask id={`${id}m`} style={{ maskType: 'alpha' }}><image href="/vault/lamp.webp?v=9ea982f5" x="232" y="1" width="107.6" height="133"/></mask>
+      <image href="/vault/lamp.webp?v=9ea982f5" x="232" y="1" width="107.6" height="133" style={{ filter: 'drop-shadow(0 5px 5px rgba(0,0,0,.7))' }}/>
+      <rect x="232" y="1" width="107.6" height="133" fill={lit < 1 ? '#000' : '#fff'} opacity={(lit < 1 ? 1 - lit : (lit - 1) * .6).toFixed(3)} mask={`url(#${id}m)`}/>
     </svg>
   );
 }

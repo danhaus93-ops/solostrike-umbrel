@@ -20,7 +20,10 @@
 .rc.one .rc-no { color:var(--rc-gold, #ffcf5c); }
 .rc.one .rc-nm b { font-size:.98rem; }
 .rc.one .rc-x { font-size:1.5rem; color:var(--rc-gold, #ffcf5c); }
-:root[data-theme="paper"] .rc { --rc-gold:#9a6a00; }
+/* on pale cards a gold that can be read (3.9.52: Greenback's was the bright one, on cream) */
+:root[data-theme="paper"] { --rc-gold:#9a6a00; } :root[data-theme="cash-note"] .rc { --rc-gold:#8c5a12; }      /* Paper on the wall, too; Greenback's wall is dark */
+:root:is([data-theme="paper"], [data-theme="cash-note"]) .rc.one { background:linear-gradient(90deg, rgba(190,135,20,.2), rgba(190,135,20,.04)); box-shadow:inset 0 0 0 1px rgba(150,100,10,.45); }
+:root:is([data-theme="paper"], [data-theme="cash-note"]) .rc-last { border-color:rgba(150,100,10,.45); }
 .rc em { position:absolute; right:74px; top:50%; font-style:normal; font-size:.78rem; font-weight:700; color:var(--green); pointer-events:none; animation:rcHit 2.4s both; }
 @keyframes rcHit { 0% { opacity:0; transform:translateY(4px); } 18% { opacity:1; } 72% { opacity:1; transform:translateY(-14px); } 100% { opacity:0; transform:translateY(-22px); } }
 .rc.go { background:rgba(var(--amber-rgb),.18); }

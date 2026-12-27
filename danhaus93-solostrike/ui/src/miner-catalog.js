@@ -31,6 +31,16 @@ export const CREW_ART = {
   heater: '/crew/heater.webp?v=8f311c5a',    // a quiet one for the desk
   crate: '/crew/crate.webp?v=eba5f713',      // no telling
 };
+// the photos once more, sharper: on the wall (components/WallMode.jsx) a miner stands large
+export const CREW_BIG = {
+  bitaxe: '/crew/big/bitaxe.webp?v=cafccdd5',
+  nerdqaxe: '/crew/big/nerdqaxe.webp?v=c78badf4',
+  octaxe: '/crew/big/nerdoctaxe.webp?v=e000f208',
+  s19: '/crew/big/s19.webp?v=7f94f314',
+  nano3s: '/crew/big/nano-3s.webp?v=98247a13',
+  avalonq: '/crew/big/avalon-q.webp?v=03a109ab',
+  rack: '/crew/big/rack.webp?v=be5674c1',
+};
 // the narrow and the flat ones a little larger than their square, or they look small in it
 export const ART_SCALE = { bitaxe: 1.15, nerdqaxe: 1.15, octaxe: 1.1, s19: 1.12, avalonq: 1.18, nano3s: 1.06, rack: 1.12 };
 

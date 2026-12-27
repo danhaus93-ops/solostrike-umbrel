@@ -7812,8 +7812,7 @@ function CurrencyPicker({ value, onChange }) {
   }, []);
   const row = (c) => <option key={c} value={c}>{c} · {currencyName(c, lang)}</option>;
   return (
-    <select id="ls-currency" value={value} onChange={(e) => onChange(e.target.value)}
-      style={{width:'100%',padding:'0.55rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.78rem',outline:'none',boxSizing:'border-box'}}>
+    <select id="ls-currency" className="ls-select" value={value} onChange={(e) => onChange(e.target.value)} style={{ width: '100%' }}>
       {near.map(row)}<option disabled>────────</option>{rest.map(row)}
     </select>
   );

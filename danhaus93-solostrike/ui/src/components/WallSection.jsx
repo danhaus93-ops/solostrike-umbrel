@@ -13,7 +13,7 @@ export default function WallSection({ onStart, tt = (x) => x }) {
         <button type="button" data-wall-start="" onClick={onStart} style={{ width: '100%', margin: '0.7rem 0', padding: '0.65rem', background: 'var(--amber)', color: 'var(--on-hot, #000)', border: 'none', fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '0.7rem', letterSpacing: '0.1em', textTransform: 'uppercase', cursor: 'pointer' }}>{tt('Start wall mode')}</button>
         <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '4px 0' }}>
           <span>{tt('Next picture after')}</span>
-          <select value={set.every} onChange={(e) => change({ every: Number(e.target.value) })} data-wall-every="" style={{ background: 'var(--bg-deep)', color: 'var(--text-1)', border: '1px solid var(--border)', padding: '6px 8px', fontFamily: 'var(--fm)', fontSize: '0.72rem' }}>
+          <select value={set.every} onChange={(e) => change({ every: Number(e.target.value) })} data-wall-every="" className="ls-select" style={{ fontSize: '0.72rem', flex: 'none' }}>
             {EVERY.map((n) => <option key={n} value={n}>{tt('{n} seconds').replace('{n}', n)}</option>)}
           </select>
         </label>

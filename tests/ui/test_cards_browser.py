@@ -20,10 +20,13 @@ stood empty on the others was put to use. What it checks:
   - a dashboard that has nothing yet: every card says so and none breaks
   - on a computer each card fills its row
   - in Performance Mode the Hunt draws its one picture once, whichever it is
+  - every word on every card can be read, on the two pale looks above all
+  - in no look anything is said by a filter that Safari doesn't draw
 """
 import argparse
 import functools
 import http.server
+import io
 import json
 import os
 import math
@@ -159,6 +162,42 @@ LOOK = """() => { const out = [], name = (e) => (e.textContent || '').trim().sli
     for (const e of c.querySelectorAll('.lc-lab, .lc-s > :first-child, .lc-h > :first-child, .lc-stats b, .lc-plate b')) if (e.offsetParent && e.scrollWidth > e.clientWidth + 1) out.push(`${id}: "${name(e)}" is cut`);
     for (const e of c.querySelectorAll('.lc-stats b')) { const r = e.firstElementChild ? e.firstElementChild.getBoundingClientRect() : null, p = e.parentElement.getBoundingClientRect(); if (r && r.width > p.width + 7) out.push(`${id}: "${name(e)}" runs into its neighbour`); }
   } return out; }"""
+
+
+# every word under an element, with its color and where it stands; not the plates on the trophies, whose words
+# have a light edge, and nothing that is cut off or behind something else
+WORDS = """(root) => { const top = document.querySelector(root), out = []; if (!top) return out; const w = document.createTreeWalker(top, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) {
+  const e = n.parentElement, s = n.textContent.trim(); if (!s || e.closest('[aria-hidden=true], [data-cup], .nb-bill')) continue; const cs = getComputedStyle(e), svg = !!e.ownerSVGElement; if (cs.visibility === 'hidden') continue;
+  const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 2 || b.height < 2) continue; const at = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2); if (!at || !(at === e || e.contains(at) || at.contains(e))) continue;
+  let o = svg ? Number(cs.fillOpacity || 1) : 1; for (let x = e; x && x !== document.body; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
+  out.push([s.slice(0, 40), svg ? cs.fill : cs.webkitTextFillColor || cs.color, o, b.left, b.top, b.right, b.bottom]); } return out; }"""
+
+
+def faint(page, root, least=2.6):
+    """The words under an element that can hardly be read: their color against what is painted behind them. → [(contrast, word)]"""
+    from PIL import Image                                    # not every test that uses this file has it
+    lin = lambda v: v / 255 / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4  # noqa: E731
+    lum = lambda c: 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])  # noqa: E731
+    words = page.evaluate(WORDS, root)
+    css = page.add_style_tag(content=f'{root} *, {root} {{ color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important; }} {root} svg text {{ fill:transparent !important; stroke:transparent !important; }}')
+    page.wait_for_timeout(250)
+    shot = Image.open(io.BytesIO(page.screenshot(scale='css'))).convert('RGB')
+    css.evaluate('(e) => e.remove()')
+    out = []
+    for word, color, seen, left, top, right, bottom in words:
+        c = [float(x) for x in re.findall(r'[\d.]+', color)]
+        box = (max(0, int(left)), max(0, int(top)), min(shot.width, int(right) + 1), min(shot.height, int(bottom) + 1))
+        if not color.startswith('rgb') or len(c) < 3 or box[2] - box[0] < 2 or box[3] - box[1] < 2:
+            continue
+        seen *= c[3] if len(c) > 3 else 1
+        if seen < 0.02:
+            continue
+        z = shot.crop(box).resize((8, 3), Image.BOX).tobytes()
+        back = [sum(z[i::3]) / 24 for i in range(3)]
+        a, b = sorted((lum([c[i] * seen + back[i] * (1 - seen) for i in range(3)]), lum(back)), reverse=True)
+        if (a + 0.05) / (b + 0.05) < least:
+            out.append((round((a + 0.05) / (b + 0.05), 2), word))
+    return sorted(out)
 
 
 def dashboard(p, args):
@@ -641,6 +680,32 @@ def main():
                 wide = pg.evaluate(SAID)
                 check('  in wide letters, too', all(g['fits'] for g in wide), wide)
                 pg.context.close()
+
+        print('[16] Every word can be read')      # 3.9.52: gold on cream, in the race of 3.9.51
+        for coin, theme in (('btc', 'classic'), ('btc', 'paper'), ('bch', 'greenback')):
+            pg = visit(coin, {**state(coin, found=True, price=.12), 'networkStats': pulse()}, (390, 844), theme=theme)
+            bad = []
+            for k in pg.evaluate(ids):
+                if pg.locator(f'[data-lc="{k}"]').count():
+                    pg.evaluate(at, k)
+                    pg.wait_for_timeout(350)
+                    bad += [f'{k}: "{w}" {q}:1' for q, w in faint(pg, f'[data-lc="{k}"]')]
+            check(f'{coin} {theme}, every card', not bad and not pg.errs, (bad + pg.errs)[:8])
+            pg.context.close()
+
+        # Safari takes no notice of these filters on a part of a drawing (it does on the whole of one): what is told by
+        # them alone isn't told on an iPhone. The trophies still to come shone there as if they were won (3.9.51)
+        print('[17] Nothing is said with a filter an iPhone does not know')
+        PART = "() => [...new Set([...document.querySelectorAll('svg *')].filter((e) => /grayscale|brightness|contrast|sepia|saturate|hue-rotate|invert|opacity|blur/.test(getComputedStyle(e).filter)).map((e) => `${e.tagName}.${e.getAttribute('class') || ''} in ${(e.closest('[data-lc]') || { dataset: {} }).dataset.lc || '?'}: ${getComputedStyle(e).filter.slice(0, 60)}`))]"
+        for coin, themes in (('btc', ('classic', 'galaxy', 'matrix', 'paper', 'steampunk', 'holidays')), ('bch', ('cash', 'steampunk', 'greenback', 'vault', 'roll', 'jade'))):
+            for theme in themes:
+                bad = []
+                for size, wait in (((390, 844), '.ss-card'), ((1440, 900), '.ss-card-chrome')):
+                    pg = visit(coin, {**state(coin, found=True, price=.12), 'networkStats': pulse()}, size, theme=theme, wait=wait)
+                    pg.wait_for_timeout(400)
+                    bad += pg.evaluate(PART)
+                    pg.context.close()
+                check(f'{coin} {theme}', not bad, bad[:4])
         browser.close()
 
     print(f'\n{len(failures)} failed' if failures else '\nall passed')

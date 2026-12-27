@@ -69,7 +69,7 @@ function Crew({ list, page, nameOf, tempFor, tt }) {
     <div className={`wl-crew n${part.length}`}>
       {part.map((w) => { const off = w.status === 'offline', t = w.live && Number(w.live.tempC), hot = t > 0 && t >= tempFor(w.name).red; return (
         <div key={w.name} className={off ? 'off' : ''} data-wall-miner={nameOf(w.name)}>
-          <span className="art"><MinerArt w={w} size={200}/></span>
+          <span className="art"><MinerArt w={w} size={200} big/></span>
           <b>{off ? tt('offline') : fmtHr(w.hashrate)}</b>
           <small className="wl-cut">{nameOf(w.name)}{t > 0 && !off && <> · <u className={hot ? 'hot' : ''}>{Math.round(t)}°</u></>}</small>
         </div>
@@ -88,13 +88,23 @@ function Pulse({ ns, R, loadMap, tt }) {
   </>);
 }
 const Flag = ({ rf }) => { const c = rf ? normalizeCode(rf) : null; return c && c !== 'auto' ? <span className="wl-flag"><FlagNode code={c} size={26}/></span> : null; };
+// a name in smaller letters where it has less room, down to 0.6; what is longer still ends in dots. A name the network
+// gives ends in what tells it from the others (3.9.52: "striker-…" on a phone held upright)
+function Name({ children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const fit = () => { const e = ref.current; if (!e) return; e.style.fontSize = ''; if (e.scrollWidth > e.clientWidth + 0.5) e.style.fontSize = `${Math.max(0.6, (e.clientWidth / e.scrollWidth) * 0.985).toFixed(3)}em`; };
+    fit(); window.addEventListener('resize', fit); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); return () => window.removeEventListener('resize', fit);
+  }, [children]);
+  return <b className="wl-cut" ref={ref}>{children}</b>;
+}
 function Race({ R, tt }) {
   const top = R.list.slice(0, 3), me = R.list.findIndex((r) => r.own), rows = me > 2 ? [...top.map((r, i) => ({ ...r, no: i + 1 })), { ...R.list[me], no: me + 1 }] : top.map((r, i) => ({ ...r, no: i + 1 }));
   return (<>
     <h2>{tt('Luckiest Striker')}</h2>
     <div className="wl-race">{rows.map((r) => (
       <div key={r.key} className={`${r.no === 1 ? 'one' : ''}${r.own ? ' me' : ''}`} data-wall-race={r.no}>
-        <i>{r.no}</i><span className="c"><ThemeCoin art={r.coin} size={100}/>{r.no === 1 && <Crown size={100}/>}</span><b className="wl-cut">{r.own ? tt('YOU') : r.name}</b><Flag rf={r.rf}/><u>{fmtLuck(r.luck)}</u>
+        <i>{r.no}</i><span className="c"><ThemeCoin art={r.coin} size={100}/>{r.no === 1 && <Crown size={100}/>}</span><Name>{r.own ? tt('YOU') : r.name}</Name><Flag rf={r.rf}/><u>{fmtLuck(r.luck)}</u>
       </div>
     ))}</div>
     <p><span>{tt('Luck is the best share compared to the work.')}</span></p>

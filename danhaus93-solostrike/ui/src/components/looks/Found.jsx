@@ -41,7 +41,8 @@ export function NoteBill({ block, at, style, blank = false }) {
         <g clipPath="url(#nbf)"><rect x="262" y="58" width="116" height="140" fill="#c9d8bf"/>{Array.from({ length: 54 }, (_, i) => <rect key={i} x="262" y={58 + i * 2.6} width="116" height=".8" fill={INK} opacity=".5"/>)}<image href="/note/miner.webp?v=ef9f486a" x="231" y="66" width="168" height="152.5"/></g>
         <image href="/note/oval.svg?v=b418d14c" x="241" y="34.6" width="158" height="189.6"/>
         </g>
-        <image href="/note/seal.svg?v=fbd64878" x="444" y="44" width="146" height="146" style={{ filter: 'sepia(1) saturate(6) hue-rotate(-32deg) brightness(.86)' }}/>
+        {/* the green seal's lines in red ink: a stencil, because an iPhone knows no color filter on a part of a drawing (3.9.52) */}
+        <mask id="nbs" style={{ maskType: 'alpha' }}><image href="/note/seal.svg?v=fbd64878" x="444" y="44" width="146" height="146"/></mask><rect x="444" y="44" width="146" height="146" fill="#622317" mask="url(#nbs)"/>
         {Array.from({ length: 40 }, (_, i) => { const t = i / 40 * 6.2832; return <circle key={i} cx={517 + 46.5 * Math.cos(t)} cy={117 + 46.5 * Math.sin(t)} r="3.5" fill={RED}/>; })}<circle cx="517" cy="117" r="46.5" fill={RED}/>
         <circle cx="517" cy="117" r="42" fill="#e6eedd" stroke={RED} strokeWidth="1.6"/><image href="/note/picks.webp?v=42a29a22" x="477" y="82" width="80" height="70.3"/>
         <Print {...T} x="320" y="247" face="Abril Fatface" size={25} gap={1.4} max={250} s={up('Block {n}', { n: blank ? '______' : fmtNum(h) })}/>

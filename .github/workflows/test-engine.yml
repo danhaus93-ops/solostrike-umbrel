@@ -544,7 +544,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
-      - run: pip install playwright
+      - run: pip install playwright pillow
       # as in the rental cards' job: give up on a stalled try, and try again
       - name: Safari's engine
         if: matrix.engine == 'Safari'

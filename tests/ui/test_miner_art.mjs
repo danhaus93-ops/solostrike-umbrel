@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const APP = new URL('../../danhaus93-solostrike/', import.meta.url).pathname, UI = path.join(APP, 'ui');
-const { CREW_ART, ART_SCALE, CATALOG, TO_PICK, minerKind, minerModel, guessModel, pickedModel, setMinerModels, setMinerModel } = await import(path.join(UI, 'src/miner-catalog.js'));
+const { CREW_ART, CREW_BIG, ART_SCALE, CATALOG, TO_PICK, minerKind, minerModel, guessModel, pickedModel, setMinerModels, setMinerModel } = await import(path.join(UI, 'src/miner-catalog.js'));
 const ADDR = 'bc1qtest0000000000000000000000000000000000.';
 
 test('every type the API can name has its picture', () => {
@@ -76,8 +76,9 @@ test('each picture the app shows is there, under an address that changes with it
   const files = [], walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (f.isDirectory()) walk(path.join(d, f.name)); else if (/\.(jsx?|css|html)$/.test(f.name)) files.push(path.join(d, f.name)); } };
   walk(path.join(UI, 'src'));
   const named = new Map();
-  for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"`(]\/(crew|badges|coins|year|mine|vault|ore|gems|steam|note|roll|jade|trophies|share)\/([a-z0-9-]+\.(?:webp|png|jpg|svg))(?:\?v=([0-9a-f]+))?/g)) named.set(m[1] + '/' + m[2], m[3] || '');
-  for (const v of Object.values(CREW_ART)) assert.ok(named.has(v.slice(1).split('?')[0]), v);
+  for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/['"`(]\/(crew\/big|crew|badges|coins|year|mine|vault|ore|gems|steam|note|roll|jade|trophies|share)\/([a-z0-9-]+\.(?:webp|png|jpg|svg))(?:\?v=([0-9a-f]+))?/g)) named.set(m[1] + '/' + m[2], m[3] || '');
+  for (const v of [...Object.values(CREW_ART), ...Object.values(CREW_BIG)]) assert.ok(named.has(v.slice(1).split('?')[0]), v);
+  for (const k of Object.keys(CREW_BIG)) assert.equal(path.basename(CREW_BIG[k]).split('?')[0], path.basename(CREW_ART[k]).split('?')[0], k + ': the same photo, larger');
   assert.ok(named.size >= 15, [...named.keys()].join(' '));
   for (const [file, v] of named) {
     const at = path.join(UI, 'public', file);
@@ -86,5 +87,5 @@ test('each picture the app shows is there, under an address that changes with it
     assert.ok(v.length >= 8 && md5.startsWith(v), `${file}?v=${v}: its file begins ${md5.slice(0, 8)}`);
   }
   // and none that nothing shows
-  for (const dir of ['crew', 'badges', 'coins', 'year', 'mine', 'vault', 'ore', 'gems', 'steam', 'note', 'roll', 'jade', 'trophies', 'share']) for (const f of fs.readdirSync(path.join(UI, 'public', dir))) assert.ok(named.has(dir + '/' + f), dir + '/' + f + ' is used');
+  for (const dir of ['crew', 'crew/big', 'badges', 'coins', 'year', 'mine', 'vault', 'ore', 'gems', 'steam', 'note', 'roll', 'jade', 'trophies', 'share']) for (const f of fs.readdirSync(path.join(UI, 'public', dir), { withFileTypes: true })) assert.ok(f.isDirectory() || named.has(dir + '/' + f.name), dir + '/' + f.name + ' is used');
 });

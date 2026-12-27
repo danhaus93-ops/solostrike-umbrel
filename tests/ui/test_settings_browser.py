@@ -10,6 +10,7 @@ names. Every test had put them on by writing the browser's storage. So here noth
     turns it on, and it is still on after the page is opened again
   - my miners (3.9.51): what is set there reaches the pool, and what the pool says shows there
   - webhooks (3.9.51): what one is told of can be changed
+  - every list to pick from is drawn by the app: left to itself, a browser may put a white box under pale letters
 
     python3 tests/ui/test_settings_browser.py --dist DIR --chrome PATH
     python3 tests/ui/test_settings_browser.py --dist DIR --webkit      (Safari's engine: an iPhone's)
@@ -104,6 +105,16 @@ def main():
         for coin, want in LOOKS.items():
             print(f"--- {'LoneStrike' if coin == 'btc' else 'LoneStrike Cash'}: a tap on every theme", flush=True)
             ctx, page = visit(coin)
+            lists = {}
+            settings(page, 'Main')
+            for tab in page.evaluate("() => [...document.querySelectorAll('.ls-pop button')].map((b) => b.textContent.trim()).filter((t) => /^(Main|Pool|Display|Language|Privacy|Pulse|Hunt|My miners|Webhooks|Debug)$/i.test(t))"):
+                page.locator('.ls-pop button').filter(has_text=re.compile(rf'^{tab}$', re.I)).first.tap()
+                page.wait_for_timeout(150)
+                for name, drawn in page.evaluate("() => [...document.querySelectorAll('.ls-pop select')].map((s) => [s.id || Object.keys(s.dataset)[0] || '?', getComputedStyle(s).webkitAppearance === 'none' || getComputedStyle(s).appearance === 'none'])"):
+                    lists[f'{tab}: {name}'] = drawn
+            check('every list to pick from is drawn by the app', len(lists) >= 2 and all(lists.values()), lists)
+            page.reload()
+            page.wait_for_selector('.ss-card', timeout=60000)
             settings(page, 'Themes')
             tiles(page).first.wait_for()
             ids = page.evaluate("() => [...document.querySelectorAll('.ls-pop [data-theme-tile]')].map((b) => b.dataset.themeTile)")

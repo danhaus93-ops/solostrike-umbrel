@@ -11,7 +11,8 @@
   - a block of your own: the party, over by itself, then the block for ten minutes
   - the pool is gone: it says so, and stops saying so
   - an updated pool: the page loads itself again
-  - on every screen and in every language nothing is cut off, nothing lies over anything else
+  - on every screen and in every language nothing is cut off, nothing lies over anything else, and every word
+    can be read
 """
 import argparse
 import datetime
@@ -202,11 +203,18 @@ def main():
             coin, theme = (('btc', 'classic'), ('bch', 'jade'), ('btc', 'steampunk'), ('bch', 'cash'), ('bch', 'greenback'), ('btc', 'paper'))[i % 6]
             blocks = [{'height': 952290, 'hash': '0' * 20 + 'cd' * 22, 'ts': now - 2 * HOUR, 'reward': 3.1561}]
             pg = visit(coin, full(coin, blocks=blocks), size=size, store={**STILL, 'ss_lang_v1': lang}, theme=theme, wait='[data-wall]')
-            bad, seen = [], []
+            bad, seen, read = [], [], lang == 'en' or theme in ('paper', 'greenback')
+            if read:                                             # as it is once it has faded in
+                pg.add_style_tag(content='.wl-scene { animation:none !important; }')
             for _ in range(pg.locator('.wl-dots i').count()):
                 pg.wait_for_timeout(120)
                 seen.append(pg.evaluate(NOW))
                 bad += [f'{seen[-1]}: {x}' for x in pg.evaluate(LOOK)]
+                if read:
+                    bad += [f'{seen[-1]}: "{w}" can hardly be read ({q}:1)' for q, w in T.faint(pg, '.wl-scene', 2.4)]
+                    # a pool without a name of its own is told from the others by the end of the one it has
+                    if seen[-1] == 'race' and lang == 'en' and pg.evaluate("() => { const e = document.querySelector('[data-wall-race=\"1\"] .wl-cut'); return e.scrollWidth > e.clientWidth + 1; }"):
+                        bad.append('race: the name of the first is cut')
                 pg.keyboard.press('ArrowRight')
             check(f'{lang} at {size[0]}x{size[1]} ({coin} {theme}): {len(seen)} pictures', not bad and len(seen) == 8 and not pg.errs, (bad[:6], seen, pg.errs))
             pg.context.close()

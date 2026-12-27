@@ -1,7 +1,7 @@
 // The trophy room (3.9.51): what this pool has reached, on shelves, painted for it. Gavin (Dec 26,
 // having seen the previews): "What should gemini draw", and the two sheets he sent. A tap takes a
 // trophy down; the ones to come stand there in the dark, with how far it is to them.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Card, useBox } from './kit.jsx';
 import { calm } from '../steam/calm.js';
@@ -16,8 +16,6 @@ import '../../styles/trophies.css';
 const [W, H] = CELL, LOW = { shield: 30, crown: 30, target: 30, block: 30 }, WIDE = { pick: 68, shield: 68, crown: 76, target: 70, block: 70 };
 // how wide a word is on the plate, in ems of the size it is set in
 const ems = (s) => [...String(s).replace(/[\u2066\u2069]/g, '')].reduce((n, c) => n + (/[\u1100-\uffdc]/.test(c) ? 1.02 : /[\u0400-\u04ff]/.test(c) ? 0.74 : /[\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f]/.test(c) ? 0.56 : c === ' ' ? 0.3 : 0.68), 0);
-// and of a line in the even letters under it
-const even = (s) => [...String(s).replace(/[\u2066\u2069]/g, '')].reduce((n, c) => n + (/[\u1100-\uffdc]/.test(c) ? 1 : 0.607), 0);
 
 // One trophy on its base, all to the same scale. off: not reached yet
 export function Cup({ id, plate = '', off = false, label, ...rest }) {
@@ -48,11 +46,33 @@ export function since(x, tt) {
   return tt(x.by ? 'Yours since {date} or earlier' : 'Yours since {date}').replace('{date}', day(x.at, true));
 }
 
-// How the twelve stand in a box of w by h: the way that lets them be largest. two: a name may need two lines
-export function layout(w, h, longest) {
+// How wide each of these words is, in the letters this look sets them in: rem high, of its face --fd or --fm. Counted
+// by its letters the longest name seemed to need a second line where it fits on one, and every date stood a line too
+// low (3.9.52)
+let ruler = null;
+function useWidths(names, box, rem, face, weight) {
+  const [px, set] = useState(null), look = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme;
+  useLayoutEffect(() => {
+    let on = true;
+    const read = () => {
+      if (!on || !box.current) return;
+      ruler = ruler || document.createElement('canvas').getContext('2d'); if (!ruler) return;
+      ruler.font = `${weight} ${(rem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)).toFixed(2)}px ${getComputedStyle(box.current).getPropertyValue(face) || 'sans-serif'}`;
+      set(names.map((n) => ruler.measureText(n).width));
+    };
+    read(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(read);
+    return () => { on = false; };
+  }, [names.join('|'), look]);
+  return px && px.length === names.length ? px : names.map((n) => n.length * rem * 9.5);      // before it was read: a guess
+}
+
+// How the twelve stand in a box of w by h: the way that lets them be largest. widest: the widest name, in px. two: it
+// needs two lines; one that is only a little too wide for one is set a little smaller instead (LEAST)
+const LEAST = 0.88, room = (cw) => cw - 5;
+export function layout(w, h, widest) {
   let best = null;
   for (const cols of [3, 4, 6, 12]) {
-    const rows = 12 / cols, cw = w / cols, two = longest * 5.7 > cw - 4, text = (two ? 25 : 13) + 15, ch = h / rows, size = Math.min(cw * 0.99, (ch - text - 14) * (W / H));
+    const rows = 12 / cols, cw = w / cols, two = widest * LEAST > room(cw), text = (two ? 25 : 13) + 15, ch = h / rows, size = Math.min(cw * 0.99, (ch - text - 14) * (W / H));
     if (!best || size > best.size + 1) best = { cols, rows, size, two, text: true };
   }
   if (best.size >= 34) return best;
@@ -82,7 +102,8 @@ export default function TrophyCard({ state, nameOf = (x) => x, tt = (x) => x }) 
   const list = useMemo(() => shelf(state, tt), [state, tt]), n = list.filter((x) => x.got).length, [open, setOpen] = useState(null), [box, w, h] = useBox();      // open: { id, card }, the card it covers
   // the first time this browser sees the shelf they come down on it one by one
   const [first] = useState(() => !calm() && !loadSeen());
-  const L = w > 0 && h > 60 ? layout(w, h, Math.max(...list.map((x) => x.name.length))) : null, x = open && list.find((t) => t.id === open.id);
+  const said = (t) => `${t.name}${t.n > 1 ? ` ×${t.n}` : ''}`, wide = useWidths(list.map(said), box, 0.6, '--fd', 600), far = useWidths(list.map((t) => (t.got ? '' : t.text)), box, 0.52, '--fm', 400);
+  const L = w > 0 && h > 60 ? layout(w, h, Math.max(...wide)) : null, x = open && list.find((t) => t.id === open.id);
   if (!state) return <Card id="trophies" title={tt('Trophy room')}><div className="lc-empty">{tt('Collecting data…')}</div></Card>;
   return (
     <Card id="trophies" title={tt('Trophy room')} right={<span className="lc-hr" style={{ color: 'var(--text-2)' }}>{tt('{n} of {m}').replace('{n}', n).replace('{m}', list.length)}</span>}>
@@ -92,11 +113,11 @@ export default function TrophyCard({ state, nameOf = (x) => x, tt = (x) => x }) 
           <div className={`tr-room${first ? ' first' : ''}`} data-cols={L.cols} style={{ '--tw': `${L.size.toFixed(1)}px` }}>
             {Array.from({ length: L.rows }, (_, r) => (
               <div key={r} className="tr-shelf" style={{ gridTemplateColumns: `repeat(${L.cols}, minmax(0, 1fr))` }}>
-                {list.slice(r * L.cols, (r + 1) * L.cols).map((t, i) => (
-                  <button key={t.id} type="button" className={`tr${t.got ? '' : ' no'}`} data-trophy={t.id} data-got={t.got || undefined} style={{ '--i': r * L.cols + i }} onClick={(e) => setOpen({ id: t.id, card: e.currentTarget.closest('.lc') })}>
+                {list.slice(r * L.cols, (r + 1) * L.cols).map((t, i, _, k = r * L.cols + i, fit = room(w / L.cols) / wide[k]) => (
+                  <button key={t.id} type="button" className={`tr${t.got ? '' : ' no'}`} data-trophy={t.id} data-got={t.got || undefined} style={{ '--i': k }} onClick={(e) => setOpen({ id: t.id, card: e.currentTarget.closest('.lc') })}>
                     <Cup id={t.id} plate={t.plate} off={!t.got} label={t.name}/>
-                    {L.text && <b className={L.two ? 'two' : undefined}>{t.name}{t.n > 1 ? ` ×${t.n}` : ''}</b>}
-                    {L.text && (t.got ? <small>{t.at ? day(t.at) : '✓'}</small> : <small style={{ fontSize: `min(.52rem, ${((w / L.cols - 6) / even(t.text)).toFixed(1)}px)` }}>{t.text}{t.p > 0 && <i className="tr-pg"><i style={{ width: `${(t.p * 100).toFixed(1)}%` }}/></i>}</small>)}
+                    {L.text && <b className={L.two ? 'two' : undefined} style={!L.two && fit < 1 ? { fontSize: `calc(.6rem * ${fit.toFixed(3)})` } : undefined}>{said(t)}</b>}
+                    {L.text && (t.got ? <small>{t.at ? day(t.at) : '✓'}</small> : <small style={{ fontSize: `calc(.52rem * ${Math.min(1, (w / L.cols - 7) / Math.max(1, far[k])).toFixed(3)})` }}>{t.text}{t.p > 0 && <i className="tr-pg"><i style={{ width: `${(t.p * 100).toFixed(1)}%` }}/></i>}</small>)}
                   </button>
                 ))}
               </div>

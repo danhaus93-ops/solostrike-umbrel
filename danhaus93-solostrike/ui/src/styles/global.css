@@ -1655,3 +1655,11 @@ body.ss-in-iframe .ss-app-header {
 .ss-carousel [data-hunt-view] { max-height:none !important; }
 /* and on the shortest phones it gives way, so that the figures under it are whole */
 @media (max-width:767px) and (max-height:600px) { .ss-carousel div:has(> div > [data-hunt-view]) { min-height:0 !important; } .ss-carousel [data-hunt-view] { min-height:84px !important; } }
+
+/* a list to pick from (3.9.52): drawn by the app from edge to edge. Left to the browser, some draw their own white box
+   under the look's pale letters */
+.ls-select { -webkit-appearance:none; appearance:none; box-sizing:border-box; min-width:0; max-width:100%; padding:.5rem 1.85rem .5rem .6rem; border:1px solid var(--border); border-radius:0; color:var(--text-1); font-family:var(--fm); font-size:.78rem; line-height:1.35; text-overflow:ellipsis; cursor:pointer;
+  background:linear-gradient(45deg, transparent 50%, var(--amber) 50.5%) right 15px top 54% / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--amber) 50.5%) right 10px top 54% / 5px 5px no-repeat, var(--bg-deep); }
+[dir=rtl] .ls-select { padding:.5rem .6rem .5rem 1.85rem; background-position:left 10px top 54%, left 15px top 54%, 0 0; }
+.ls-select:focus-visible { outline:2px solid var(--cyan); outline-offset:1px; }
+.ls-select option { background:var(--bg-deep); color:var(--text-1); }
