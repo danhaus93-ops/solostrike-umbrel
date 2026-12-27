@@ -99,7 +99,7 @@ import { mineTitle } from './components/mine/mole.js';
 import MinePreview from './components/mine/preview.jsx';
 import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
-import { rateNow, svScale, svKind, SV_COLORS } from './strike-velocity.js';
+import { rateNow, rateText, svScale, svKind, SV_COLORS } from './strike-velocity.js';
 import { FP_FILL_STOPS } from './firepower-fill.js';
 import { blockAlertFor, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
@@ -2389,11 +2389,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
   const numberSize = compact ? '2.3rem' : '2.6rem';
 
   // Headline number formatting — shares/sec or shares/min for readability
-  const headlineVal = liveSps;
-  const headlineUnit = headlineVal >= 1 ? 's' : 'm';
-  const headlineNumber = headlineVal == null ? '—' : headlineVal >= 1
-    ? headlineVal.toFixed(1)
-    : (headlineVal * 60).toFixed(1);
+  const [headlineNumber, headlineUnit] = rateText(liveSps);
 
   const rangeBtn = (key, label) => {
     const isActive = range === key;
@@ -2439,7 +2435,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
         }}>
           <span>{headlineNumber}</span>
           {/* under the number where the buttons leave no room */}
-          <span style={{fontSize:'0.8rem', color:'var(--text-2)', fontWeight:600}}>{tt(`shares/${headlineUnit}`)}</span>
+          <span style={{fontSize:'0.8rem', color:'var(--text-2)', fontWeight:600}}>{tt(headlineUnit)}</span>
         </div>
         <div style={{display:'flex', gap:4, flexShrink:0}}>
           {rangeBtn('1h', '1H')}
@@ -2519,7 +2515,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
             </span>
           ))}
         </div>
-        <span style={{color:'var(--text-2)', whiteSpace:'nowrap'}}>{tt('median')} ≈ {median > 0 ? (median >= 1 ? median.toFixed(1) + '/s' : (median * 60).toFixed(1) + '/m') : '—'}</span>
+        <span className="ls-sv-median" style={{color:'var(--text-2)', whiteSpace:'nowrap'}}>{tt('median')} ≈ {median > 0 ? (median >= 1 ? median.toFixed(1) + '/s' : (median * 60).toFixed(1) + '/m') : '—'}</span>
       </div>
     </div>
   );
@@ -2944,7 +2940,7 @@ function HashrateChart({ history, week, current, averages, compact = false, piec
 // Green = online, red = offline, dim = no data yet (<24h history).
 // Source: API writes worker.statusHistory in status-poller.js (iter28-fix-B).
 function UptimeSparkline({ history }) {
-  const samples = Array.isArray(history) ? history : [];
+  const samples = Array.isArray(history) ? history.filter(Boolean) : [];
   const SLOTS = 96;
   const recent = samples.slice(-SLOTS);
   const placeholders = SLOTS - recent.length;
@@ -3057,7 +3053,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                   <div style={{display:'flex',alignItems:'baseline',gap:6,minWidth:0}}>
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.72rem',color:'var(--text-1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',fontWeight:500,minWidth:0}} title={w.name}>{disp}</span>
                     {/* the name first: on a narrow phone its type gives way */}
-                    {minerLabel(w) && <FitLine or={[shortModel(minerLabel(w))]} least={0.8} hide beside={`${disp}|${w.hashrate}|${w.bestshare}|${w.poolAlignment?.status}`} title={minerLabel(w)} style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',color:'var(--text-3)',textTransform:'uppercase',flexShrink:1e6,minWidth:0}}>{minerLabel(w)}</FitLine>}
+                    {minerLabel(w) && <FitLine or={[shortModel(minerLabel(w))]} least={0.8} hide beside={[disp, fmtHr(w.hashrate).length, fmtDiff(w.bestshare).length, w.poolAlignment?.status].join()} title={minerLabel(w)} style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',color:'var(--text-3)',textTransform:'uppercase',flexShrink:1e6,minWidth:0}}>{minerLabel(w)}</FitLine>}
                     {(() => {
                       // v1.9.0: tiny pool-alignment badge — only renders when
                       // miner-poller has produced a result. Tap the row to see
@@ -16313,9 +16309,9 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
 
           <div style={section}>
             <div style={secTitle}>{tt('▸ Connection')}</div>
-            <div style={kvRow}><span style={kvLabel}>{tt('ASIC Port')}</span><span style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrl}</span></div>
-            {!IS_CASH && <div style={kvRow}><span style={kvLabel}>{tt('Hobby Port')}</span><span style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrlHobby}</span></div>}
-            {!IS_CASH && <div style={kvRow}><span style={kvLabel}>{tt('NiceHash Port')}</span><span style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrlNicehash}</span></div>}
+            <div style={kvRow}><span style={kvLabel}>{tt('ASIC Port')}</span><FitLine style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrl}</FitLine></div>
+            {!IS_CASH && <div style={kvRow}><span style={kvLabel}>{tt('Hobby Port')}</span><FitLine style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrlHobby}</FitLine></div>}
+            {!IS_CASH && <div style={kvRow}><span style={kvLabel}>{tt('NiceHash Port')}</span><FitLine style={{...kvVal,fontSize:'0.66rem',color:'var(--cyan)'}}>{stratumUrlNicehash}</FitLine></div>}
             {stratumUrlSv2 && (<><div style={kvRow}><span style={kvLabel}>{tt('SV2 Port')}</span><span style={{...kvVal,fontSize:'0.54rem',color:'var(--amber)',wordBreak:'break-all'}}>{stratumUrlSv2}</span></div>
               <div style={{fontSize:'0.5rem',opacity:.55,textAlign:'right',margin:'-2px 0 4px'}}>{tt('for miners with Stratum V2 firmware')}</div></>)}
             <div style={kvRow}>
@@ -17023,7 +17019,7 @@ export default function App() {
   // the new card came up out of sight, to the left. Someone on the first card, or
   // who asked for the preview, is taken to it; anyone further along stays where
   // they are. Which workers are rentals is the API's to say (rentals.js).
-  const rentals = Array.isArray(poolState?.rentals) ? poolState.rentals : null;
+  const rentals = Array.isArray(poolState?.rentals) ? poolState.rentals.filter(Boolean) : null;
   const rentalCard = !!rentalPreview || !!rentals?.length;
   const rentalCardWas = useRef({ on: false, preview: 0 });
   // Which card they are on is read off the row here, while the new one is not in

@@ -1,7 +1,7 @@
 // A user's own photos of their miners (3.9.52): fetched once each, with the dashboard's key (a plain <img>
 // can't send it), and kept while the page is open. Which miner shows which is in miner-catalog.js; the API
 // keeps them (api/src/miner-photos.js), and components/MinerPhoto.jsx makes them.
-import { tellPictures } from './miner-catalog.js';
+import { photosInUse, tellPictures } from './miner-catalog.js';
 
 const have = new Map();                     // id -> { url, feet } when it is here, null when it can't be had
 const asked = new Set();
@@ -26,8 +26,11 @@ const seen = (id, blob) => new Promise((done, no) => {
 export function askPhoto(id) {
   if (!id || asked.has(id)) return;
   asked.add(id);
-  fetch('/api/miner-photos/' + id).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then((b) => seen(id, b))
-    .catch(() => { have.set(id, null); tellPictures(); setTimeout(() => asked.delete(id), 60000); });       // the model's picture until then
+  const none = () => { have.set(id, null); tellPictures(); };       // the model's picture stands in for it
+  fetch('/api/miner-photos/' + id).then((r) => { if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then((b) => (b ? seen(id, b) : none()))
+    // the pool is starting again, say: it is asked once more in a minute, as long as a miner shows it (3.9.53: until then
+    // only once the page was loaded again)
+    .catch(() => { none(); setTimeout(() => { asked.delete(id); if (photosInUse().includes(id)) askPhoto(id); }, 60000); });
 }
 // one just made here: no need to fetch it back
 export const keepPhoto = (id, blob) => { asked.add(id); return seen(id, blob).catch(() => {}); };

@@ -148,7 +148,7 @@ const loadMole = paintings({ rock: '/mine/mole-rock.webp?v=a61bfdbe', mole: '/mi
 
 export default function MineCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, xmas = false, tt = (x) => x }) {
   const [pick, setPick] = useState(null);
-  const list = Array.isArray(rentals) ? rentals : [];
+  const list = Array.isArray(rentals) ? rentals.filter(Boolean) : [];
   const at = Math.max(0, list.findIndex((r) => r.name === pick));
   const rental = list[at] || null;
   // stay on the one that is showing: two alike in speed would keep trading places

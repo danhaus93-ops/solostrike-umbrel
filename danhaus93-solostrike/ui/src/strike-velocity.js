@@ -26,10 +26,14 @@ export function svScale(values) {
 // no miner here has. "56994.6 shares/s", over bars of 0.6, in the minute after every restart of the pool.
 export function rateNow(sps, history, now = Date.now()) {
   if (Number(sps) > 0) return Number(sps);
-  const last = Array.isArray(history) && history.length ? history[history.length - 1] : null;
-  if (!last) return null;
+  const all = (Array.isArray(history) ? history : []).filter((p) => p && p.ts > 0);
+  if (!all.length) return null;
+  const last = all[0].ts > all[all.length - 1].ts ? all[0] : all[all.length - 1];
   return now - last.ts < 600e3 ? Math.max(0, Number(last.sps) || 0) : 0;
 }
+// How it is written, with its unit: a second's shares from one a second on, else a minute's. The computer always had a
+// second's: a home pool's half share a second was "0.6", and a Bitaxe alone made "0.0"
+export const rateText = (r) => (r == null ? ['—', 'shares/m'] : r >= 1000 ? [`${(r / 1000).toFixed(2)}k`, 'shares/s'] : r >= 1 ? [r.toFixed(1), 'shares/s'] : [(r * 60).toFixed(1), 'shares/m']);
 
 // The bar colors, the legend's dots included. Anomaly has its own color: it
 // was the look's accent (--amber), which in the Cash and Matrix looks is the

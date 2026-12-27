@@ -12,7 +12,7 @@ import { Case, Ghost, Trophy } from './art.jsx';
 import { Card, Csv, List, Part, fiveTones } from './kit.jsx';
 
 export default function ClaimCard({ topFinders, soloSeen, blocks, issues, blockAlert, workers, nameOf = (x) => x, lang = 'en', tt = (x) => x }) {
-  const F = (topFinders || []).slice(0, 5), TONE = fiveTones(), all = F.reduce((a, f) => a + f.count, 0) || 1, solo = (soloSeen || []).slice(0, 3), rows = blockFeedRows(blocks, issues), found = rows.filter((r) => r.kind === 'found'), newest = found[0], n = (blocks || []).length;
+  const F = (topFinders || []).filter(Boolean).slice(0, 5), TONE = fiveTones(), all = F.reduce((a, f) => a + f.count, 0) || 1, solo = (soloSeen || []).filter(Boolean).slice(0, 3), rows = blockFeedRows(blocks, issues), found = rows.filter((r) => r.kind === 'found'), newest = found[0], n = (blocks || []).length;
   const day = (t) => when(t, { month: 'short', day: 'numeric', year: 'numeric' }, lang);
   return (
     <Card id="jumpers" title={tt('Claim Jumpers')} right={F.length ? <span className="lc-hr" style={{ color: 'var(--text-2)' }}>{tt('the last {n} blocks').replace('{n}', all)}</span> : null}>

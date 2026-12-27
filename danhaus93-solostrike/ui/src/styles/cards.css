@@ -197,3 +197,6 @@
 }
 .lc-share { display:inline-flex; align-items:center; gap:5px; padding:6px 0 6px 12px; margin:-6px 0; }
 .lc-share:disabled { opacity:.5; }
+/* the narrowest phones: what is said elsewhere on the card gives way (3.9.53: "7 NODES" lay under "Zurücksetzen", the
+   median ran into a corner's rosette) */
+@media (max-width:345px) { .ls-mesh-count, .ls-sv-median { display:none; } }

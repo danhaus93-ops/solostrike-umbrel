@@ -28,7 +28,7 @@ import { RetargetGauge } from './steam/Gauge.jsx';
 import { LS_PORTS, SHOWN_VERSION, Sv2Tag, tempFor } from '../App';
 import { zmqBadge } from '../zmqBadge.js';
 import { IS_CASH } from '../coin.js';
-import { rateNow, svScale, svKind, SV_COLORS } from '../strike-velocity.js';
+import { rateNow, rateText, svScale, svKind, SV_COLORS } from '../strike-velocity.js';
 import { FP_FILL_STOPS } from '../firepower-fill.js';
 import { hope } from './cards/LuckCard.jsx';
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
@@ -493,7 +493,7 @@ function Crew({ workers, care, aliases, displayName, onWorkerClick }){
         const fan=Number.isFinite(live.fanPct)?Math.round(live.fanPct)+'%':(Number.isFinite(live.fanRpm)?fmtNum(live.fanRpm):'—');
         const fw=(live.firmwareVersion||w.minerVendor||'—').toString().split(' ')[0];
         const acc=Number.isFinite(w.acceptRate)?(w.acceptRate>=0.9995?'100':(w.acceptRate*100).toFixed(1))+'%':'—';
-        const SLOTS=96; const samples=(Array.isArray(w.statusHistory)?w.statusHistory:[]).slice(-SLOTS); const ph=SLOTS-samples.length;
+        const SLOTS=96; const samples=(Array.isArray(w.statusHistory)?w.statusHistory:[]).filter(Boolean).slice(-SLOTS); const ph=SLOTS-samples.length;
         const name=(displayName?displayName(w.name,aliases):w.name)||'—';
         return (
           <div key={w.name||i} className={`miner${on?'':' off'}`} onClick={()=>onWorkerClick&&onWorkerClick(w)} title={w.minerType||''}><div className="mi">
@@ -700,7 +700,7 @@ export default function DesktopPages({
   const stabLine=stabSrc.map((v,i)=>{const l=stabSrc.slice(Math.max(0,i-9),i+1);return l.reduce((x,y)=>x+y,0)/l.length;});
 
   // strike velocity — window spsHistory by the selected range pill (1H/6H/24H).
-  const sps=rateNow(shares.sps1m,shares.spsHistory)||0;
+  const spsNow=rateNow(shares.sps1m,shares.spsHistory),sps=spsNow||0,[spsN,spsUnit]=rateText(spsNow);
   const spsFull=(Array.isArray(shares.spsHistory)?shares.spsHistory:[]).filter(p=>p&&Number.isFinite(p.sps));
   const SV_WIN_MS={'1H':3600e3,'6H':6*3600e3,'24H':24*3600e3};
   const svCut=SV_WIN_MS[svRange]||3600e3;
@@ -797,7 +797,7 @@ export default function DesktopPages({
                 <div className="panel">
                   <div className="zlabel zlabel-row">{tt('Strike Velocity')}{spsHist.length>0&&<span className="sv-samples">{spsHist.length} {_tt('samples')}</span>}</div>
                   <div className="sv">
-                    <div className="sv-top"><span className="sv-num">{sps>=1000?(sps/1000).toFixed(2)+'k':sps.toFixed(1)}<span className="unit" style={{fontSize:'.42em'}}> {_tt('shares/s')}</span></span><div className="sv-rng">{['1H','6H','24H'].map(r=><span key={r} className={svRange===r?'on':''} onClick={()=>setSvRange(r)}>{r}</span>)}</div></div>
+                    <div className="sv-top"><span className="sv-num">{spsN}<span className="unit" style={{fontSize:'.42em'}}> {_tt(spsUnit)}</span></span><div className="sv-rng">{['1H','6H','24H'].map(r=><span key={r} className={svRange===r?'on':''} onClick={()=>setSvRange(r)}>{r}</span>)}</div></div>
                     {spsHist.length===0
                       ? <div className="sv-empty">{cur>0?_tt('Collecting samples…'):_tt('NO MINERS')}</div>
                       : <div className="sv-hist">{spsHist.map((p,i)=>{const v=p.sps||0,cap=v>svSc.top;return <i key={i} className={cap?'cap':undefined} data-kind={svKind(v,svMedian)} title={svFmt(v)+(cap?' · '+_tt('above the scale'):'')} style={{height:`${cap?100:Math.max(3,(v/svSc.yMax)*100)}%`,background:svColor(v),...(cap?{boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)'}:null)}}/>;})}</div>}
@@ -844,7 +844,7 @@ export default function DesktopPages({
               <div className="col"><div className="ch">{tt('Strikes')}</div>{DL(_tt('Closest'),closest,'cyan')}{DL(_tt('Near-misses'),cc.length||0)}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Yours'),strikes,'amber')}</div>
               <div className="col"><div className="ch">{tt('Near Strikes')}</div>{cc.length?(()=>{const netDiff=net.difficulty>0?net.difficulty:null;const top=Math.max(...cc.slice(0,4).map(c=>c.diff||0),1);return cc.slice(0,4).map((c,i)=>{const pct=netDiff?(c.diff/netDiff)*100:null;const w=Math.max(5,Math.min(100,((c.diff||0)/top)*100));const nm=((displayName?displayName(c.workerName,aliases):c.workerName)||'—').slice(0,7);const st=pct!=null?classifyShareTier(pct):null;return <div className="dbar" key={i}>{st&&<Tier t={st} className="dgem" title={tt(st.label)}/>}<span className="dnm">{nm}</span><span className="dtrack"><i className={i===0?'hot':''} style={{width:w+'%'}}/></span><span className="dval">{pct!=null?pct.toFixed(3)+'%':hrShort(c.diff)}</span></div>;});})():<div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('No near-misses yet.')}</div>}</div>
               <div className="col"><div className="ch">{tt('Top Miners')}</div>{topMiners.length?(()=>{const top=Math.max(...topMiners.map(w=>w.bestshare||0),1);return <>{topMiners.map((w,i)=>{const bw=Math.max(6,Math.min(100,((w.bestshare||0)/top)*100));const steam=isSteam()&&i<3,nm=(steam?'':(i+1)+'·')+((displayName?displayName(w.name,aliases):w.name)||'—').slice(0,6);return <div className="dbar" key={i}>{steam&&<Icon k={`medal${i+1}`} size={24} style={{margin:'-6px -5px -6px -7px'}}/>}<span className="dnm">{nm}</span><span className="dtrack"><i className={i===0?'hot':''} style={{width:bw+'%'}}/></span><span className="dval">{hrShort(w.bestshare)}</span></div>;})}{DL(_tt('Pool best'),poolState?.bestshare?hrShort(poolState.bestshare):'—')}</>;})():<div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('No shares submitted yet.')}</div>}</div>
-              <div className="col"><div className="ch">{tt('Claim Jumpers')}</div>{(()=>{const tf=Array.isArray(poolState?.topFinders)?poolState.topFinders:[];if(!tf.length)return <div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('Awaiting block data…')}</div>;const top=Math.max(...tf.slice(0,8).map(x=>x.count||0),1);return <>{tf.slice(0,8).map((f,i)=>{const w=Math.max(8,((f.count||0)/top)*100);return <div className="dbar" key={i}><span className="dnm">{(f.name||'—').slice(0,8)}{f.isSolo&&<span className="solo">{_tt('SOLO')}</span>}</span><span className="dtrack"><i className={f.isSolo?'hot':''} style={{width:w+'%'}}/></span><span className="dval">{f.count??0}</span></div>;})}</>;})()}</div>
+              <div className="col"><div className="ch">{tt('Claim Jumpers')}</div>{(()=>{const tf=(Array.isArray(poolState?.topFinders)?poolState.topFinders:[]).filter(Boolean);if(!tf.length)return <div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('Awaiting block data…')}</div>;const top=Math.max(...tf.slice(0,8).map(x=>x.count||0),1);return <>{tf.slice(0,8).map((f,i)=>{const w=Math.max(8,((f.count||0)/top)*100);return <div className="dbar" key={i}><span className="dnm">{(f.name||'—').slice(0,8)}{f.isSolo&&<span className="solo">{_tt('SOLO')}</span>}</span><span className="dtrack"><i className={f.isSolo?'hot':''} style={{width:w+'%'}}/></span><span className="dval">{f.count??0}</span></div>;})}</>;})()}</div>
               <div className="col clk" onClick={M('Share Stats')}><div className="ch">{tt('Share Stats')}</div>{DL(_tt('Total'),fmtCount(shares.acceptedCount))}{DL(_tt('Best'),poolState?.bestshare?hrShort(poolState.bestshare):'—','amber')}{DL(_tt('Accept'),acc,accCls)}{DL(_tt('Reject'),rej,rejCls)}{(()=>{const a=shares.acceptedCount||0;const r=(shares.rejectedCount||0)+(shares.stale||0);const tot=a+r;const ap=tot>0?(a/tot)*100:100;return <div className="accbar" title={`${_tt('Accept')}: ${ap.toFixed(2)}%`}><i className="acc" style={{width:ap+'%'}}/><i className="rej" style={{width:(100-ap)+'%'}}/></div>;})()}</div>
             </div>
 

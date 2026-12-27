@@ -110,3 +110,23 @@ test('each picture the app shows is there, under an address that changes with it
   // and none that nothing shows
   for (const dir of ['crew', 'crew/big', 'badges', 'coins', 'year', 'mine', 'vault', 'ore', 'gems', 'steam', 'note', 'roll', 'jade', 'trophies', 'share']) for (const f of fs.readdirSync(path.join(UI, 'public', dir), { withFileTypes: true })) assert.ok(f.isDirectory() || named.has(dir + '/' + f.name), dir + '/' + f.name + ' is used');
 });
+
+// A user's own photos (miner-photos.js): one that didn't come, because the pool was just starting again, is asked for
+// once more; one that is gone is not (3.9.53)
+test('an own photo that did not come is asked for again, one that is gone is not', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const was = { fetch: globalThis.fetch, Image: globalThis.Image, make: URL.createObjectURL }; let answer = 502; const asked = [];
+  globalThis.fetch = async (u) => { asked.push(u.split('/').pop()); return { ok: answer === 200, status: answer, blob: async () => 'picture' }; };
+  URL.createObjectURL = () => 'blob:1'; globalThis.Image = class { set src(v) { queueMicrotask(() => this.onload()); } };
+  const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+  try {
+    const P = await import(path.join(UI, 'src/miner-photos.js')), C = await import(path.join(UI, 'src/miner-catalog.js'));
+    C.setMinerPhotos({ 'a.x': 'photo-1111', 'a.y': 'photo-2222' });
+    P.askPhoto('photo-1111'); await settle(); assert.equal(P.photoNow('photo-1111'), null, 'the model\'s picture meanwhile'); assert.deepEqual(asked, ['photo-1111']);
+    P.askPhoto('photo-1111'); await settle(); assert.equal(asked.length, 1, 'not again at once');
+    answer = 200; t.mock.timers.tick(60000); await settle(); assert.equal(asked.length, 2); assert.equal(P.photoNow('photo-1111').url, 'blob:1', 'now it is there');
+    answer = 404; P.askPhoto('photo-2222'); await settle(); t.mock.timers.tick(600000); await settle(); assert.equal(asked.length, 3, 'gone is gone');
+    answer = 502; P.askPhoto('photo-3333'); await settle(); t.mock.timers.tick(60000); await settle(); assert.equal(asked.length, 4, 'and nobody shows this one any more');
+    C.setMinerPhotos({});
+  } finally { globalThis.fetch = was.fetch; globalThis.Image = was.Image; URL.createObjectURL = was.make; }
+});
