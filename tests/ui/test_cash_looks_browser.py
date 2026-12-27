@@ -266,7 +266,7 @@ def main():
                 for _ in range(2):
                     app.socks[-1].send(json.dumps({'type': 'BEATS', 'data': [[250 + 420 * i, 1, 3e5 * 6 ** (i % 5), 0] for i in range(9)]}))
                     cut, drawn = (max(p) for p in zip((cut, drawn), app.page.evaluate(EDGES, 4000)))
-                check(f'{size[0]}x{size[1]}: no pickaxe or block is cut off at an edge', drawn > 120 and cut < 8, (cut, drawn))
+                check(f'{size[0]}x{size[1]}: no pickaxe or block is cut off at an edge', drawn > 120 and cut < 24, (cut, drawn))      # a splinter off a great share's block may fly past it
                 if size[0] < 1000:
                     app.card('[data-train]')
                     peep = app.page.evaluate("() => { const T = document.querySelector('[data-train]'), W = T.getBoundingClientRect(); return [...T.querySelectorAll('[data-cube]')].filter((e) => { const r = e.getBoundingClientRect(); let o = 1; for (let k = e; k && k !== T; k = k.parentElement) o *= +getComputedStyle(k).opacity; return o > .02 && r.left < W.right - .5 && r.right > W.right + 1; }).length; }")
