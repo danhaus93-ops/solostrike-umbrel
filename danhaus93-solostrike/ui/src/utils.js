@@ -20,7 +20,7 @@ export function fmtDiff(d){
 export function fmtNum(n){return new Intl.NumberFormat().format(Math.round(n||0));}
 
 export function fmtUptime(ts){
-  const s=Math.floor((Date.now()-ts)/1000),d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);
+  const s=Math.max(0,Math.floor((Date.now()-ts)/1000)),d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);
   return d>0?`${d}d ${h}h ${m}m`:h>0?`${h}h ${m}m`:`${m}m`;
 }
 // The words in a time, in the reader's language (3.9.35; words.js since 3.9.46)
@@ -35,10 +35,11 @@ export function fmtOdds(days){
   return put('{n} yrs',(days/365).toFixed(1));
 }
 export function timeAgo(ts){ return ts?put('{n} ago',fmtAgoShort(ts)):'—'; }
-// Compact version without "ago" suffix — used in dense worker rows
+// Compact version without "ago" suffix — used in dense worker rows. Never less than nothing: a tablet whose clock was
+// a quarter of an hour slow said "-852s" (3.9.53)
 export function fmtAgoShort(ts){
   if(!ts) return '—';
-  const s=Math.floor((Date.now()-ts)/1000);
+  const s=Math.max(0,Math.floor((Date.now()-ts)/1000));
   if(s<60)return`${s}s`;
   if(s<3600)return`${Math.floor(s/60)}m`;
   if(s<86400)return`${Math.floor(s/3600)}h`;

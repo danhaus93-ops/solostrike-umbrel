@@ -322,7 +322,8 @@ async function savePersist(obj) {
       const merged = { ...existing, ...(obj || {}) };
       // 3.9.24: whole or not at all (json-file.js). A full disk used to leave
       // it empty or cut off, and everything in it was lost.
-      await writeJsonAtomic(PERSIST_FILE, merged);
+      // 3.9.53: without line breaks and indents, which were two fifths of what went to the disk three times a minute
+      await writeJsonAtomic(PERSIST_FILE, merged, { spaces: 0 });
       _persistMirror = merged;
     }
     catch (e) { console.error('savePersist failed:', e.message); }

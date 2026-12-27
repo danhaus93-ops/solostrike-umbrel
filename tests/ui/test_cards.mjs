@@ -227,3 +227,18 @@ test('a hashrate on the computer\'s pages stands in the unit it needs', () => {
   assert.deepEqual([hrFromTo(237.4e12, 252.1e12), hrFromTo(900e12, 1.1e15)], ['237.4 / 252.1 T', '900.0 T / 1.1 P']);
   assert.ok(!/toFixed\(1\)\s*\+\s*' T'|1e12\)\.toFixed/.test(page), 'none is written in T by hand');
 });
+
+// 3.9.53: a tablet whose clock was slow said "-852s ago", and with every cookie blocked the page was only an error
+test('a clock that is slow and a browser that keeps nothing', async () => {
+  const u = await import(new URL('../../danhaus93-solostrike/ui/src/utils.js', import.meta.url).href), now = Date.now();
+  assert.deepEqual([u.fmtAgoShort(now + 852e3), u.fmtAgoShort(now - 125e3), u.fmtUptime(now + 9e5)], ['0s', '2m', '0m']);
+  const no = () => { throw new Error('The operation is insecure.'); }, had = globalThis.window, w = {};
+  const kept = { getItem: () => 'as it was', setItem() {} };
+  Object.defineProperty(w, 'localStorage', { configurable: true, get: no }); Object.defineProperty(w, 'sessionStorage', { configurable: true, get: () => kept });
+  try {
+    globalThis.window = w; await import(new URL('../../danhaus93-solostrike/ui/src/storage.js?t=1', import.meta.url).href);
+  } finally { if (had === undefined) delete globalThis.window; else globalThis.window = had; }
+  w.localStorage.setItem('a', 1); assert.equal(w.localStorage.getItem('a'), '1'); assert.equal(w.localStorage.getItem('b'), null); assert.equal(w.localStorage.length, 1); assert.equal(w.localStorage.key(0), 'a');
+  w.localStorage.removeItem('a'); assert.equal(w.localStorage.length, 0); assert.equal(w.sessionStorage, kept, 'one that works stays');
+  const main = fs.readFileSync(new URL('../../danhaus93-solostrike/ui/src/main.jsx', import.meta.url), 'utf8'); assert.ok(main.startsWith("import './storage.js';\n"), 'before anything that asks');
+});

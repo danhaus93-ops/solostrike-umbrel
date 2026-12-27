@@ -7036,7 +7036,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
             {(() => {
               // Session started — same trackingSince used in the footer text below
               const sessStart = trackingSince || null;
-              const sessMs = sessStart ? Date.now() - sessStart : 0;
+              const sessMs = sessStart ? Math.max(0, Date.now() - sessStart) : 0;
               const sessHrs = sessMs / 3600000;
               const sessLabel = sessStart
                 ? `${when(sessStart,{month:'short',day:'numeric'})} ${when(sessStart,{hour:'2-digit',minute:'2-digit'})} · ${tt('{n} ago').replace('{n}', fmtDurationMs(sessMs))}`
@@ -7389,7 +7389,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
   };
   const fmtDuration = (ms) => {
     if (!ms || !Number.isFinite(ms)) return '—';
-    const s = Math.floor(ms / 1000);
+    const s = Math.max(0, Math.floor(ms / 1000));
     if (s < 60)        return `${s}s`;
     if (s < 3600)      return `${Math.floor(s/60)}m ${s%60}s`;
     if (s < 86400)     return `${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m`;
