@@ -57,6 +57,8 @@ CARDS = {
 }
 # LoneStrike Cash's looks have a scene and a name of their own in the vault's place (components/looks/rental/)
 OWN = {'steampunk': 'Make It Rain', 'greenback': 'Tip the Scales', 'vault': 'Crack the Vault', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
+# what sits in the corners of their frames: how far its middle is in from the corner, and how far it reaches
+CORNERS = {'greenback': (15.5, 15.5), 'vault': (0, 33.5), 'roll': (0, 31), 'jade': (0, 29)}
 C = ADDR = NET = None                       # the one this run is about: main() picks it
 LANGS = ['en', 'es', 'zh', 'hi', 'ar', 'pt', 'fr', 'de', 'ja', 'ru', 'it', 'ko', 'id', 'vi', 'tr', 'th', 'pl', 'nl', 'uk']
 failures = []
@@ -115,11 +117,15 @@ MEASURE = """() => {
   const out = words.filter((w) => w.l < R.left + 3 || w.r > R.right - 3 || w.end > R.bottom - 2 || w.tp < R.top).map((w) => w.t);
   const over = [];
   words.forEach((a, i) => words.slice(i + 1).forEach((b) => { if (a.l < b.r - 1 && b.l < a.r - 1 && a.tp < b.b && b.tp < a.b) over.push(a.t + ' / ' + b.t); }));
+  // the foot's two ends stay clear of what sits in the corners, by four pixels (3.9.53: "worker" ran into Greenback's rosette)
+  const [CC, CR] = CORNER, near = [];
+  if (CR) for (const e of card.querySelectorAll('.XX-foot > *')) { if (!e.offsetParent || !e.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(), k = (b.bottom - b.top) * .2;
+    for (const cx of [R.left + CC, R.right - CC]) { const cy = R.bottom - CC, d = Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top + k - cy, 0, cy - b.bottom + k)); if (d < CR + 4) near.push(e.textContent.slice(0, 24) + ' is ' + (d - CR).toFixed(1) + ' from a corner'); } }
   const cv = card.querySelector('canvas'), x = cv.getContext('2d'), q = cv.getBoundingClientRect();
   const at = (fx, fy) => { const d = x.getImageData(Math.round(cv.width * fx), Math.round(cv.height * fy), 1, 1).data; return d[0] + d[1] + d[2]; };
   let lit = 0; for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) if (at(i / 20, j / 20) > 260) lit++;
   return {card: [R.left, R.top, R.width, R.height], view: [innerWidth, innerHeight], scroll: slot ? slot.scrollHeight - slot.clientHeight : 0,
-    inner: card.scrollHeight - card.clientHeight, canvas: [q.width, q.height], lit, out, over, cut: words.filter((w) => w.cut).map((w) => w.t),
+    inner: card.scrollHeight - card.clientHeight, canvas: [q.width, q.height], lit, out, over, cut: words.filter((w) => w.cut).map((w) => w.t), near,
     first: !!slot && (slot.classList.contains('rent-slot') || slot === slot.parentElement.firstElementChild),
     mode: getComputedStyle(card.querySelector('.XX-scene')).getPropertyValue('--XX-mode').trim()};
 }"""
@@ -175,7 +181,7 @@ def main():
     ADDR, NET, X, mine = C['addr'], C['net'], C['x'], args.card == 'mine'
     alive = args.look in ('steampunk', 'greenback') and not mine      # its storm turns all the time; the scales sway, and what is too weak to be a share clinks off
     least = 5 if args.look else 12           # points of light that make a picture; in a look's frame there is less room for one, and more bare ground beside it
-    MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)) for q in (MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS))
+    MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)).replace('CORNER;', f'{list(CORNERS.get(args.look, (0, 0)))};').replace('= CORNER,', f'= {list(CORNERS.get(args.look, (0, 0)))},') for q in (MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS))
     of = lambda n: f"{n} of {C['steps']}"
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -338,8 +344,8 @@ def main():
             ctx.close()
 
         def fits(name, m, cut_ok=()):
-            ok = m and m['scroll'] <= 1 and m['inner'] <= 1 and not m['out'] and not m['over']
-            check(f'{name}: fits, nothing over anything else', ok, m and {k: m[k] for k in ('scroll', 'inner', 'out', 'over', 'card')})
+            ok = m and m['scroll'] <= 1 and m['inner'] <= 1 and not m['out'] and not m['over'] and not m['near']
+            check(f'{name}: fits, nothing over anything else', ok, m and {k: m[k] for k in ('scroll', 'inner', 'out', 'over', 'near', 'card')})
             cut = [c for c in (m['cut'] if m else []) if c not in cut_ok]
             check(f'{name}: nothing cut off', not cut, cut)
             check(f'{name}: the picture is drawn', m and m['lit'] >= least and m['canvas'][1] > 80, m and (m['lit'], m['canvas']))

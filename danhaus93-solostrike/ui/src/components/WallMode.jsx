@@ -90,13 +90,18 @@ function Pulse({ ns, R, loadMap, tt }) {
 const Flag = ({ rf }) => { const c = rf ? normalizeCode(rf) : null; return c && c !== 'auto' ? <span className="wl-flag"><FlagNode code={c} size={26}/></span> : null; };
 // a name in smaller letters where it has less room, down to 0.6; what is longer still ends in dots. A name the network
 // gives ends in what tells it from the others (3.9.52: "striker-…" on a phone held upright)
-function Name({ children }) {
+// (3.9.53: "LONESTRIKE CAS" beside a clock on two lines, on Gavin's phone in Greenback's wide letters.)
+// beside: what stands next to it, which leaves it more room or less
+function Name({ children, as: E = 'b', beside = '', ...rest }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
-    const fit = () => { const e = ref.current; if (!e) return; e.style.fontSize = ''; if (e.scrollWidth > e.clientWidth + 0.5) e.style.fontSize = `${Math.max(0.6, (e.clientWidth / e.scrollWidth) * 0.985).toFixed(3)}em`; };
+    const fit = () => { const e = ref.current; if (!e) return; const text = document.createRange(), wide = (x) => x.getBoundingClientRect().width; text.selectNodeContents(e); e.style.fontSize = '';
+      // (scrollWidth is a whole number: a tenth of a pixel too much, and it ended in dots all the same)
+      for (let k = 1, i = 0; i < 5 && k > 0.6 && wide(text) > wide(e) + 0.05; i++) { k = Math.max(0.6, k * (wide(e) / wide(text)) * 0.985); e.style.fontSize = `${k.toFixed(3)}em`; }
+    };
     fit(); window.addEventListener('resize', fit); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); return () => window.removeEventListener('resize', fit);
-  }, [children]);
-  return <b className="wl-cut" ref={ref}>{children}</b>;
+  }, [children, beside]);
+  return <E className="wl-cut" ref={ref} {...rest}>{children}</E>;
 }
 function Race({ R, tt }) {
   const top = R.list.slice(0, 3), me = R.list.findIndex((r) => r.own), rows = me > 2 ? [...top.map((r, i) => ({ ...r, no: i + 1 })), { ...R.list[me], no: me + 1 }] : top.map((r, i) => ({ ...r, no: i + 1 }));
@@ -145,6 +150,10 @@ function Found({ block, tt }) {
   </>);
 }
 
+// The film that keeps the screen on, wound back before it is over. It must not be set to loop: an iPhone lets its screen
+// go dark while such a film plays (WebKit's HTMLMediaElement::shouldDisableSleep)
+const wind = (e) => { const v = e.currentTarget; if (!v.ended && !(v.duration - v.currentTime < 3)) return; v.currentTime = 0; if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } };
+
 export default function WallMode({ state, workers = [], nameOf, tempFor, currency, ownTheme, rentalCard = null, loadMap, connected = true, party = false, decor = false, tt, onClose }) {
   const [set] = useState(loadWall), now = useTick(5000), [key, go] = useState(null), [bar, setBar] = useState(true), [paused, setPaused] = useState(false), turned = useRef(0), root = useRef(null), awake = useRef(null);
   const s = state || {}, best = Number(s.bestshare) || 0, need = Number(s.network && s.network.difficulty) || 0;
@@ -179,8 +188,11 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
       const p = v.play(); if (p && p.catch) p.catch(() => { v.muted = true; const q = v.play(); if (q && q.catch) q.catch(() => {}); });
     };
     const ask = (e) => { if (navigator.wakeLock && document.visibilityState === 'visible' && (!lock || lock.released)) navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {}); film(!!e && e.type === 'click'); };
-    ask(); document.addEventListener('visibilitychange', ask); window.addEventListener('click', ask);
-    return () => { window.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', ask); window.removeEventListener('click', ask); if (lock) lock.release().catch(() => {}); };
+    // an iPhone would stop the music for this silent film, and show it in its Dynamic Island as if something played: it is
+    // to be the background it is
+    const sound = navigator.audioSession, was = sound && sound.type, kind = (k) => { try { if (sound) sound.type = k; } catch (_) { /* then as before */ } };
+    kind('ambient'); ask(); document.addEventListener('visibilitychange', ask); window.addEventListener('click', ask);
+    return () => { kind(was || 'auto'); window.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', ask); window.removeEventListener('click', ask); if (lock) lock.release().catch(() => {}); };
   }, []);
   const tap = (e) => { if (e.target.closest('button')) return; const box = root.current.getBoundingClientRect(), x = (e.clientX - box.left) / box.width; setBar(true); if (bar || x < 0.15 || x > 0.85) turn((document.documentElement.dir === 'rtl' ? -1 : 1) * (x < 0.3 ? -1 : 1)); };
 
@@ -195,12 +207,12 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
                 : cur.id === 'rental' ? <Rental>{rentalCard}</Rental>
                   : <Found block={block} tt={tt}/>;
   // moved a little with every picture, so that nothing burns into the screen
-  const drift = `translate(${(turned.current * 7) % 11 - 5}px, ${(turned.current * 5) % 9 - 4}px)`;
+  const clock = clockTime(new Date(now)), drift = `translate(${(turned.current * 7) % 11 - 5}px, ${(turned.current * 5) % 9 - 4}px)`;
   return (
     <div ref={root} className={`wall${night ? ' night' : ''}${bar ? ' bar' : ''}${decor ? ' decor' : ''}`} data-wall={cur ? cur.id : ''} tabIndex={-1} onClick={tap}>
-      <video ref={awake} className="wl-awake" src="/wall/awake.mp4" loop playsInline preload="auto" aria-hidden="true"/>
+      <video ref={awake} className="wl-awake" src="/wall/awake.mp4?v=b0b77607" playsInline preload="auto" aria-hidden="true" onTimeUpdate={wind} onEnded={wind}/>
       <div className="wl-in" style={{ transform: drift }}>
-        {cur && cur.id !== 'block' && <div className="wl-top"><span className="wl-cut"><img src="/icon-192.png?v=2" alt=""/>{APP_NAME}</span>{lost && <em data-wall-lost="">{tt('RECONNECTING')}</em>}<time>{clockTime(new Date(now))}</time></div>}
+        {cur && cur.id !== 'block' && <div className={`wl-top${lost ? ' lost' : ''}`}><span><img src="/icon-192.png?v=2" alt=""/><Name lang="en" beside={`${clock}${lost}`}>{APP_NAME}</Name></span>{lost && <Name as="em" beside={clock} data-wall-lost="">{tt('RECONNECTING')}</Name>}<time>{clock}</time></div>}
         <main key={cur ? cur.key : ''} className={`wl-scene ${cur ? cur.id : ''}`}>{body}</main>
         <div className="wl-dots" aria-hidden="true">{list.map((x) => <i key={x.key} className={cur && x.key === cur.key ? 'on' : ''}/>)}</div>
       </div>

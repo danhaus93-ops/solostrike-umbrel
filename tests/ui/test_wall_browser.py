@@ -13,6 +13,9 @@
   - an updated pool: the page loads itself again
   - on every screen and in every language nothing is cut off, nothing lies over anything else, and every word
     can be read
+  - on a phone held upright the line at the top is one line, the app's name whole, in every look and language, also
+    while the pool is gone (3.9.53: "LONESTRIKE CAS" beside a clock on two lines)
+  - the silent film that keeps the screen on is not set to loop, which an iPhone does not count, and starts over
 """
 import argparse
 import datetime
@@ -44,6 +47,13 @@ LOOK = """() => { const out = [], W = innerWidth, H = innerHeight, top = documen
     for (let e = n.parentElement; e && !e.classList.contains('wl-scene'); e = e.parentElement) if (getComputedStyle(e).overflow === 'hidden' && e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('wl-cut')) { out.push(me.s + ' is cut off'); break; }
     seen.push(me); }
   if (!seen.length) out.push('no words'); if (document.documentElement.scrollWidth > W + 1) out.push('the page is wider than the screen'); return out; }"""
+# the line at the top: its words whole and on one line, side by side, on the screen
+TOP = """() => { const t = document.querySelector('.wl-top'), out = []; if (!t) return document.querySelector('.wall').dataset.wall === 'block' ? [] : ['no line at the top'];
+  const text = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, on = (e) => e.getBoundingClientRect().width > 0;
+  const all = [...t.querySelectorAll('img, .wl-cut, time')].filter(on), words = all.filter((e) => e.tagName !== 'IMG');
+  for (const e of words) { if (text(e).width > e.getBoundingClientRect().width + 0.3) out.push(`"${e.textContent}" is cut`); if (text(e).height > parseFloat(getComputedStyle(e).fontSize) * 2.1) out.push(`"${e.textContent}" is on two lines`); if (parseFloat(getComputedStyle(e).fontSize) < 8.5) out.push(`"${e.textContent}" is tiny`); }
+  const l = all.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left); l.forEach((b, i) => { if (b.left < 0 || b.right > innerWidth) out.push('off the screen'); if (i && b.left < l[i - 1].right + 3) out.push('they touch'); });
+  if (!words.some((e) => e.tagName === 'TIME')) out.push('no clock'); return out; }"""
 
 
 def main():
@@ -209,7 +219,7 @@ def main():
             for _ in range(pg.locator('.wl-dots i').count()):
                 pg.wait_for_timeout(120)
                 seen.append(pg.evaluate(NOW))
-                bad += [f'{seen[-1]}: {x}' for x in pg.evaluate(LOOK)]
+                bad += [f'{seen[-1]}: {x}' for x in pg.evaluate(LOOK) + pg.evaluate(TOP)]
                 if read:
                     bad += [f'{seen[-1]}: "{w}" can hardly be read ({q}:1)' for q, w in T.faint(pg, '.wl-scene', 2.4)]
                     # a pool without a name of its own is told from the others by the end of the one it has
@@ -218,6 +228,49 @@ def main():
                 pg.keyboard.press('ArrowRight')
             check(f'{lang} at {size[0]}x{size[1]} ({coin} {theme}): {len(seen)} pictures', not bad and len(seen) == 8 and not pg.errs, (bad[:6], seen, pg.errs))
             pg.context.close()
+
+        print('[8] The line at the top, on a phone held upright')
+        late = datetime.datetime(2026, 12, 26, 22, 48, 0)          # as wide as the clock gets
+        looks = [('btc', t) for t in ('classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk', 'holidays')] + [('bch', t) for t in ('cash', 'steampunk', 'greenback', 'vault', 'roll', 'jade')]
+        bad = []
+        for coin, theme in looks:
+            pg = visit(coin, full(coin), size=(375, 812), store=STILL, theme=theme, wait='[data-wall]', clock=late)
+            pg.wait_for_timeout(150)
+            text = pg.locator('.wl-top').inner_text().upper()
+            bad += [f'{coin} {theme}: {x}' for x in pg.evaluate(TOP)] + ([] if ('LONESTRIKE CASH' if coin == 'bch' else 'LONESTRIKE') in text and '10:48' in text else [f'{coin} {theme}: {text!r}'])
+            pg.context.close()
+        check(f'the name and the clock, in all {len(looks)} looks', not bad, bad)
+        bad = []
+        for i, lang in enumerate(LANGS):
+            coin, theme = (('bch', 'greenback'), ('btc', 'classic'))[i % 2]
+            pg = visit(coin, full(coin), size=(375, 812), store={**STILL, 'ss_lang_v1': lang}, theme=theme, wait='[data-wall]', clock=late)
+            pg.wait_for_timeout(120)
+            bad += [f'{lang}: {x}' for x in pg.evaluate(TOP)]
+            pg.evaluate("() => { window.WebSocket = class extends window.WebSocket { constructor() { super('ws://127.0.0.1:59999/'); } }; }")
+            pg.hang_up()
+            for _ in range(5):
+                pg.clock.fast_forward(9000)
+                pg.wait_for_timeout(90)
+            gone = pg.locator('[data-wall-lost]')
+            bad += [f'{lang}, the pool gone: {x}' for x in (pg.evaluate(TOP) if gone.count() == 1 and gone.is_visible() else ['it does not say so'])]
+            pg.context.close()
+        check(f'and in all {len(LANGS)} languages, also when it says that the pool is gone', not bad, bad)
+
+        print('[9] The film that keeps the screen on')
+        pg = visit('btc', full('btc'), size=(390, 844), store=STILL, wait='[data-wall]')
+        pg.click('.wall', position={'x': 190, 'y': 300})
+        pg.wait_for_timeout(1500)
+        film = lambda: pg.evaluate("() => { const v = document.querySelector('.wl-awake'); return { at: v.currentTime, of: v.duration, paused: v.paused, loop: v.loop, error: v.error && v.error.message }; }")  # noqa: E731
+        f = film()
+        check('it is not set to loop: an iPhone would let its screen go dark', f['loop'] is False, f)
+        if f['error'] or not f['of']:
+            print(f'  --   this browser cannot play it ({f["error"]}): the rest is not checked here')
+        else:
+            pg.evaluate("() => { const v = document.querySelector('.wl-awake'); v.currentTime = v.duration - 4; }")
+            pg.wait_for_timeout(3500)
+            g = film()
+            check('it plays, and starts over before it ends', f['at'] > 0 and not f['paused'] and g['at'] < 30 and not g['paused'], (f, g))
+        pg.context.close()
         browser.close()
     if T.failures:
         print(f'\n{len(T.failures)} failed')

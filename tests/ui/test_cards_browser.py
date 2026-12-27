@@ -205,6 +205,21 @@ def dashboard(p, args):
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
             pass
+
+        def do_GET(self):
+            # a film is asked for in parts, as nginx sends it: Safari plays none that only comes whole
+            part = re.match(r'bytes=(\d+)-(\d*)$', self.headers.get('Range', ''))
+            if not part or not self.path.split('?')[0].endswith('.mp4'):
+                return super().do_GET()
+            with open(self.translate_path(self.path), 'rb') as f:
+                data = f.read()
+            a, b = int(part[1]), min(int(part[2] or len(data) - 1), len(data) - 1)
+            self.send_response(206)
+            for k, v in (('Content-Type', 'video/mp4'), ('Accept-Ranges', 'bytes'), ('Content-Range', f'bytes {a}-{b}/{len(data)}'), ('Content-Length', str(b + 1 - a))):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data[a:b + 1])
+
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=args.dist))
     srv.daemon_threads = True
     port = srv.server_address[1]
