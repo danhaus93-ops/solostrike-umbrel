@@ -2,6 +2,7 @@ import React, { Fragment, useState, useEffect, useLayoutEffect, useRef, useCallb
 import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { usePool } from './hooks/usePool.js';
+import useEscape from './hooks/useEscape.js';
 import Readout from './components/steam/Readout.jsx';
 import SteamFound, { headSize } from './components/steam/SteamFound.jsx';
 import { isSteam } from './components/steam/calm.js';
@@ -2670,7 +2671,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
       )}
       {L ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: bare ? 0 : '0.45rem', width: '100%', maxWidth: bare ? 330 : 'none' }}>
-          <div className="ls-strike-pic" style={{ flex: 'none', width: size, height: size }}><L.Strike value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText} label={`${p0}${pctText}${p1}`}/></div>
+          <div className="ls-strike-pic" style={{ flex: 'none', width: `min(${size}px, 52%)`, aspectRatio: '1' }}><L.Strike value={fmtDiffShort(best)} frac={ok ? best / netDiff : 0} pct={pctText} label={`${p0}${pctText}${p1}`}/></div>
           <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
             <div data-closest-best="" style={{ ...L.figure, fontSize: '2.1rem', lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
             <div data-closest-pct="" style={{ color: 'var(--unit)', fontWeight: 700, margin: '0.1rem 0 0.3rem' }}>{p0}{pctText}{p1}</div>
@@ -6824,19 +6825,19 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
           {/* LoneStrike Cash has one V1 port: no hobby or TLS port */}
           {!IS_CASH && <PortChip port={LS_PORTS.hobby} accent="var(--text-1)" />}
           {!IS_CASH && <PortChip port={LS_PORTS.tls} accent="var(--cyan)" ssl />}
-          {LS_PORTS.sv2Pubkey && (<PortChip port={LS_PORTS.sv2} accent={IS_CASH ? 'var(--cyan)' : 'rgba(245,166,35,0.8)'}
+          {LS_PORTS.sv2Pubkey && (<PortChip port={LS_PORTS.sv2} accent={IS_CASH ? 'var(--cyan)' : 'var(--sv2, rgba(245,166,35,0.8))'}
             urlOverride={`stratum2+tcp://${host}:${LS_PORTS.sv2}/${LS_PORTS.sv2Pubkey}`} />)}
         </div>
         <div style={{...helperStyle, marginTop:5, fontSize:'0.6rem'}}>
           {IS_CASH
-            ? (<>{LS_PORTS.main} {tt('Stratum V1, any miner')}{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>({tt('SV2 firmware')})</span></span>)}</>)
+            ? (<>{LS_PORTS.main} {tt('Stratum V1, any miner')}{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span>({tt('SV2 firmware')})</span></span>)}</>)
             : (<>
-          {LS_PORTS.main} ASIC · {LS_PORTS.hobby} {tt('Hobby')} · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span style={{opacity:.6}}>({tt('SV2 firmware')})</span></span>)}
+          {LS_PORTS.main} ASIC · {LS_PORTS.hobby} {tt('Hobby')} · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span>({tt('SV2 firmware')})</span></span>)}
             </>)}
         </div>
         {LS_PORTS.sv2Pubkey && (
           <div style={{display:'flex', alignItems:'center', gap:6, marginTop:6, minWidth:0}}>
-            <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:IS_CASH ? 'var(--cyan)' : 'rgba(245,166,35,0.8)',
+            <span style={{fontFamily:'var(--fd)', fontSize:'0.5rem', letterSpacing:'0.12em', color:IS_CASH ? 'var(--cyan)' : 'var(--sv2, rgba(245,166,35,0.8))',
               textTransform:'uppercase', flexShrink:0}}>{tt('SV2 key')}</span>
             {/* 3.8.6: the whole key, wrapped, as the setup wizard shows it. Cut
                 off with an ellipsis, a key selected by hand from here came out
@@ -6956,6 +6957,7 @@ StratumPanel.displayName = "StratumPanel";
 
 // ── Share stats modal ─────────────────────────────────────────────────────────
 function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onWorkerSelect, trackingSince }) {
+  useEscape(onClose);
   const s = shares || {};
   const reasons = s.rejectReasons || {};
 
@@ -7367,11 +7369,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
     setTimeout(() => setRefreshing(false), 300);
   }, []);
 
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const dotColor = (status) => HEALTH_COLOR[status] || 'var(--text-3)';
   const Dot = ({ color }) => (
@@ -7556,6 +7554,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
 
 // ── Settings Modal ────────────────────────────────────────────────────────────
 function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewRental = null, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
+  useEscape(onClose);
   const [tab, setTab] = useState(() => (typeof initialTab === 'string' ? initialTab : 'main'));
   const tt = useMemo(() => makeTT(lang), [lang]);
   const [addr, setAddr] = useState(currentConfig?.payoutAddress || '');
@@ -9382,7 +9381,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
               style={{
                 background: 'transparent',
                 border: '1px solid rgba(225,80,80,0.5)',
-                color: '#ff8a8a',
+                color: 'var(--red)',
                 fontFamily: 'var(--fd)', fontSize: '0.62rem',
                 letterSpacing: '0.08em', textTransform: 'uppercase',
                 padding: '0.4rem 0.7rem',
@@ -13013,6 +13012,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
     try { return !!localStorage.getItem(LS_BENCH_DISCLAIMER); } catch { return false; }
   });
   const [showDisc, setShowDisc] = useState(false);
+  useEscape(() => setShowDisc(false), showDisc);
   const [discChecked, setDiscChecked] = useState(false);
   const [pendingCopy, setPendingCopy] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -13252,6 +13252,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
   // - hashGoal: user's personal hashrate target in TH/s, localStorage-persisted
   const [showOnboard, setShowOnboard] = useState(false);
   const [drillPeer, setDrillPeer] = useState(null);
+  useEscape(() => (drillPeer ? setDrillPeer(null) : showOnboard ? dismissOnboard() : onClose()));
   const [hashGoal, setHashGoal] = useState(() => {
     try { const v = localStorage.getItem('ss_hash_goal_v1'); return v ? parseFloat(v) : 0; } catch { return 0; }
   });
@@ -14379,6 +14380,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
 // It was hashrate / network hashrate before, over the last 120 blocks: that is
 // an estimate, 9% off either way by luck alone, and the forecast went with it.
 function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
+  useEscape(onClose);
   const baseHash = poolState?.hashrate?.steady ?? poolState?.hashrate?.current ?? 0;   // api/src/odds.js
   const netHash = poolState?.network?.hashrate || 0;                                   // over the last week of blocks
   const difficulty = poolState?.network?.difficulty || 0;
@@ -15836,11 +15838,13 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const sec = { marginTop: '1.25rem' };
   const divider = { display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 0.75rem' };
   const dlbl = { fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--amber)', display: 'flex', alignItems: 'center', gap: 6 };
-  const tagS = { fontSize: '0.5rem', background: 'var(--amber)', color: '#1a1206', borderRadius: 4, padding: '2px 5px', fontWeight: 700, letterSpacing: '0.05em' };
+  // what stands on the theme's own colour: its darkest ground, which on the two light looks is their lightest (3.9.53: it was
+  // black on dark green and dark blue there, and the warning light red on light red)
+  const tagS = { fontSize: '0.5rem', background: 'var(--amber)', color: 'var(--bg-void)', borderRadius: 4, padding: '2px 5px', fontWeight: 700, letterSpacing: '0.05em' };
   const ln = { flex: 1, height: 1, background: 'rgba(var(--amber-rgb),0.18)' };
   const gate = { border: '1px solid rgba(var(--amber-rgb),0.18)', borderRadius: 12, background: 'rgba(var(--amber-rgb),0.04)', padding: 15 };
   const warnStrip = { display: 'flex', gap: 8, alignItems: 'flex-start', background: 'rgba(255,90,90,0.07)', border: '1px solid rgba(255,90,90,0.25)', borderRadius: 9, padding: '10px 11px', margin: '0 0 11px' };
-  const btnPrimary = (on) => ({ width: '100%', padding: 13, borderRadius: 10, border: 0, fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '0.62rem', letterSpacing: '0.06em', textTransform: 'uppercase', cursor: on ? 'pointer' : 'not-allowed', background: on ? 'var(--amber)' : 'var(--bg-raised)', color: on ? '#1a1206' : 'var(--text-3)', opacity: on ? 1 : 0.55 });
+  const btnPrimary = (on) => ({ width: '100%', padding: 13, borderRadius: 10, border: 0, fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '0.62rem', letterSpacing: '0.06em', textTransform: 'uppercase', cursor: on ? 'pointer' : 'not-allowed', background: on ? 'var(--amber)' : 'var(--bg-raised)', color: on ? 'var(--bg-void)' : 'var(--text-3)', opacity: on ? 1 : 0.55 });
   const tabBtn = (on) => ({ flex: 1, background: on ? 'rgba(var(--amber-rgb),0.12)' : 'transparent', border: 0, color: on ? 'var(--amber)' : 'var(--text-2)', fontFamily: 'var(--fd)', fontSize: '0.6rem', letterSpacing: '0.06em', textTransform: 'uppercase', padding: 9, borderRadius: 8, cursor: 'pointer' });
   const modeBtn = (on, adv) => ({ background: on ? (adv ? 'rgba(255,90,90,0.16)' : 'rgba(var(--amber-rgb),0.14)') : 'transparent', border: 0, color: on ? (adv ? 'var(--red,#ff5a5a)' : 'var(--amber)') : 'var(--text-2)', fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '6px 11px', cursor: 'pointer', letterSpacing: '0.06em', textTransform: 'uppercase' });
   const cname = { fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)' };
@@ -15849,7 +15853,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const pinS = { flex: 1, height: 36, background: 'var(--bg-deep)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-1)', fontFamily: 'var(--fm)', fontSize: '0.78rem', padding: '0 10px' };
   const pflS = { fontFamily: 'var(--fd)', fontSize: '0.52rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-2)', width: 116, flexShrink: 0 };
   const chkRow = (on) => ({ display: 'flex', gap: 10, alignItems: 'flex-start', padding: 8, borderRadius: 8, cursor: 'pointer', background: on ? 'rgba(0,255,209,0.05)' : 'transparent' });
-  const chkBox = (on) => ({ width: 19, height: 19, borderRadius: 6, border: `1.5px solid ${on ? 'var(--cyan)' : 'var(--text-3)'}`, background: on ? 'var(--cyan)' : 'transparent', color: '#06281f', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0, marginTop: 1 });
+  const chkBox = (on) => ({ width: 19, height: 19, borderRadius: 6, border: `1.5px solid ${on ? 'var(--cyan)' : 'var(--text-3)'}`, background: on ? 'var(--cyan)' : 'transparent', color: 'var(--bg-void)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0, marginTop: 1 });
 
   function Knob({ label, unit, value, set, range, step }) {
     const [lo, hi] = range;
@@ -15886,7 +15890,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
           <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-3)', textAlign: 'right', marginBottom: 6 }}>{tt('acknowledged')} {seen} / 3</div>
           <h3 style={{ margin: '0 0 11px', fontFamily: 'var(--fd)', fontSize: '0.82rem', color: 'var(--amber)' }}>⚠ {tt('Before you tune — read this')}</h3>
           <p style={{ margin: '0 0 11px', fontSize: '0.78rem', color: 'var(--text-1)', lineHeight: 1.5 }}>{tt('These controls write frequency, voltage, fan, and pool settings directly to your miner. LoneStrike only relays the values — it can\u2019t verify they\u2019re safe for your hardware.')}</p>
-          <div style={warnStrip}><span style={{ color: 'var(--red,#ff5a5a)' }}>{emo('⚡')}</span><span style={{ fontSize: '0.74rem', color: '#ffd9d3', lineHeight: 1.5 }}>{tt('This is overclocking / undervolting. It can crash the miner, corrupt shares, shorten chip lifespan, and may void your warranty. Custom firmware and some hardware respond differently — not every setting applies.')}</span></div>
+          <div style={warnStrip}><span style={{ color: 'var(--red,#ff5a5a)' }}>{emo('⚡')}</span><span style={{ fontSize: '0.74rem', color: 'var(--text-1)', lineHeight: 1.5 }}>{tt('This is overclocking / undervolting. It can crash the miner, corrupt shares, shorten chip lifespan, and may void your warranty. Custom firmware and some hardware respond differently — not every setting applies.')}</span></div>
           <p style={{ margin: '0 0 11px', fontSize: '0.78rem', color: 'var(--text-1)', lineHeight: 1.5, borderLeft: '2px solid var(--cyan)', paddingLeft: 11 }}><b style={{ color: 'var(--cyan)' }}>{tt('Cooling is on you.')}</b> {tt('More frequency/voltage means more heat. Make sure your cooling can handle it and watch your temps — sustained overtemperature can permanently damage a chip. Never apply settings you can\u2019t cool.')}</p>
           <p style={{ margin: '0 0 13px', fontSize: '0.74rem', color: 'var(--text-2)', lineHeight: 1.5 }}><b style={{ color: 'var(--cyan)' }}>{tt('Champion settings are unverified')}</b> — {tt('other people\u2019s rigs, different silicon/cooling/PSU. A hint, not a guarantee. Pool changes restart the miner.')}</p>
           <button style={btnPrimary(true)} onClick={acknowledge}>{tt('I understand — show controls')}</button>
@@ -15986,7 +15990,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
 
           {confirmPool ? (
             <div style={{ border: '1px solid rgba(255,90,90,0.4)', background: 'rgba(255,90,90,0.08)', borderRadius: 11, padding: 13, marginTop: 12 }}>
-              <p style={{ margin: '0 0 11px', fontSize: '0.74rem', color: '#ffd9d3' }}>{tt('Restart this miner to apply the new pool? Stratum will drop and reconnect.')}</p>
+              <p style={{ margin: '0 0 11px', fontSize: '0.74rem', color: 'var(--text-1)' }}>{tt('Restart this miner to apply the new pool? Stratum will drop and reconnect.')}</p>
               <div style={{ display: 'flex', gap: 9 }}>
                 <button style={{ flex: 1, padding: 12, borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-2)', fontFamily: 'var(--fd)', fontSize: '0.6rem', cursor: 'pointer' }} onClick={() => setConfirmPool(false)}>{tt('Cancel')}</button>
                 <button style={{ flex: 1, padding: 12, borderRadius: 10, border: 0, background: 'var(--red,#ff5a5a)', color: '#fff', fontFamily: 'var(--fd)', fontSize: '0.6rem', fontWeight: 700, cursor: 'pointer' }} onClick={doApplyPool}>{tt('Restart & apply')}</button>
@@ -16080,6 +16084,7 @@ function WorkerTempAlerts({ tt = (x) => x, worker }) {
 }
 
 function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliases, onAliasesChange, notes, onNotesChange, payoutAddress }) {
+  useEscape(onClose);
   const [copied, setCopied] = useState('');
   const [aliasVal, setAliasVal] = useState(aliases[worker.name] || '');
   const [noteVal, setNoteVal] = useState(notes[worker.name] || '');

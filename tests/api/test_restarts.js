@@ -202,10 +202,14 @@ test('saved history, Near Strikes, block effort, best-share trend and the Pulse 
   const now = Date.now();
   const { days, persist } = savedHistory(now);
   const week = Array.from({ length: 300 }, (_, i) => ({ ts: now - (300 - i) * 60e3, hr: 1.2e12 }));
-  const box = await install({ persist, hashrate: { savedAt: now - 60e3, week } });
+  // 3.9.53: the best share's and the miners' last day, too. Older points, and what isn't one, are left out
+  const best = [[now - 25 * 3600e3, 9], [now - 120e3, 1.1e9], ['x', 1], [now - 60e3, 2.5e9]], workers = [[now - 60e3, 3, 1], [now - 30e3, 3]];
+  const box = await install({ persist, hashrate: { savedAt: now - 60e3, week, best, workers } });
   try {
     await box.start();
     let st = await box.state();
+    assert.deepEqual(st.shares.bestHistory.slice(0, 2), [{ ts: now - 120e3, best: 1.1e9 }, { ts: now - 60e3, best: 2.5e9 }], 'the best share\'s day');
+    assert.deepEqual(st.pool.workersHistory[0], { ts: now - 60e3, workers: 3, users: 1 }, 'and the miners\'');
     assert.equal(st.snapshots.closestCalls.length, 1, 'Near Strikes kept');
     // 3.9.43: by this node's clock all of the epoch's blocks came within a second. The forecast stays within
     // what the network allows, where it said "+60000000%"
@@ -234,16 +238,24 @@ test('saved history, Near Strikes, block effort, best-share trend and the Pulse 
     const saved = box.persisted();
     assert.deepEqual(saved.bestDiffPulse, { d: 7.5e9, ts: struck }, 'saved when the API stops');
     assert.ok(fs.existsSync(path.join(box.cfg, 'hashrate.json')), 'the hashrate history is saved when the API stops');
+    const kept = JSON.parse(fs.readFileSync(path.join(box.cfg, 'hashrate.json'), 'utf8'));
+    assert.deepEqual([kept.best[1], kept.workers[0]], [best[3], workers[0]], 'the other two charts with it');
+    assert.ok(kept.best.length >= 3 && kept.best.length < 6, `with what came since (${kept.best.length})`);
 
     await box.start();
     st = await box.state();
     assert.deepEqual(st.bestDiffPulse, { d: 7.5e9, ts: struck }, 'the record after the restart');
     assert.equal(st.snapshots.closestCalls.length, 1, 'Near Strikes after a second restart');
     assert.ok(st.hashrate.history.length >= 301, 'the chart keeps its points through the second restart');
+    assert.ok(st.shares.bestHistory.length >= kept.best.length && st.pool.workersHistory.length >= kept.workers.length, 'all three do');
     await until('the snapshots are saved again', () => {
       const d = box.persisted().snapshots.daily.map((s) => s.date);
       return days.every((x) => d.includes(x)) && d.includes(utcDay(Date.now()));
     }, 15000);
+    // a new start for the best share is one in the file, too: its line isn't back with the next restart
+    await box.post('/api/reset-best-diff');
+    await until('the old line is out of the file', () => JSON.parse(fs.readFileSync(path.join(box.cfg, 'hashrate.json'), 'utf8')).best.length < 2);
+    assert.ok(JSON.parse(fs.readFileSync(path.join(box.cfg, 'hashrate.json'), 'utf8')).week.length >= 300, 'the hashrate stays');
   } finally {
     await box.close();
   }

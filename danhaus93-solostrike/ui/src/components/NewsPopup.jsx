@@ -16,6 +16,7 @@ import React, { useState } from 'react';
 import { storyWords } from '../i18n-news.js';
 import { langNow } from '../words.js';
 import { emo } from './steam/Icon.jsx';
+import useEscape from '../hooks/useEscape.js';
 
 function JoinPulse({ pulse, onAction, label, tt }) {
   const [busy, setBusy] = useState(false);
@@ -110,6 +111,7 @@ function Also({ more, pulse, onAction, tt }) {
 }
 
 export default function NewsPopup({ items, more = [], onClose, tt = (x) => x, pulse = null, onAction = null }) {
+  useEscape(onClose, Array.isArray(items) && items.length > 0);
   if (!Array.isArray(items) || !items.length) return null;
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="ls-news-title" data-ls-news=""

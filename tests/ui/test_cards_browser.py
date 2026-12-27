@@ -737,6 +737,42 @@ def main():
                     said = pg.evaluate("() => [...document.querySelectorAll('.ss-carousel [title]')].filter((e) => /^(Antminer|Avalon|Bitaxe|Nerd)/.test(e.title) && e.tagName === 'SPAN').map((e) => [e.title, e.textContent, getComputedStyle(e).display !== 'none'])")
                     check('  the miners\' models are whole, or without their maker', len(said) >= 4 and all(not shown or t == full or full.endswith(' ' + t) for full, t, shown in said) and any(shown for _, _, shown in said), said)
                 pg.context.close()
+
+        print('[19] Escape closes a window, and of two the upper one')
+        for coin, size, wait in (('btc', (375, 699), '[data-lc]'), ('bch', (375, 699), '[data-lc]')):
+            pg = visit(coin, {**state(coin, found=True, price=.12), 'networkStats': pulse()}, size, wait=wait, store={'ss_pulse_onboard_seen_v1': ''})
+            POPS = "() => document.querySelectorAll('.ls-pop').length"
+            GO = """([sel, text]) => { const c = document.querySelector('.ss-carousel'), l = [...c.children], i = l.findIndex((x) => sel ? x.querySelector(sel) : x.innerText.includes(text)); c.scrollTo({ left: i * c.clientWidth, behavior: 'instant' }); return i; }"""
+            def esc():
+                pg.keyboard.press('Escape')
+                pg.wait_for_timeout(250)
+                return pg.evaluate(POPS)
+            got = {}
+            pg.locator('button', has_text='⚙').first.click()
+            pg.locator('.ls-pop').first.wait_for()
+            got['settings'] = esc()
+            for card in ('shares', 'health'):
+                pg.evaluate(GO, [f'[data-lc="{card}"]', None])
+                pg.wait_for_timeout(300)
+                pg.locator(f'[data-lc="{card}"]').first.click(position={'x': 60, 'y': 30})
+                pg.locator('.ls-pop').first.wait_for()
+                got[card] = esc()
+            pg.evaluate(GO, [None, 's19xp'])
+            pg.wait_for_timeout(300)
+            pg.locator('.ss-carousel').get_by_text('s19xp', exact=True).first.click()
+            pg.locator('.ls-pop [data-miner-pick]').wait_for()
+            got['a miner'] = esc()
+            check(f'{coin}: each of them is closed', set(got.values()) == {0} and not pg.errs, (got, pg.errs))
+            # the Strikers, with "What is Pulse?" over them the first time
+            pg.evaluate(GO, ['.ls-mesh-count, .ls-globe, [data-globe]', None])
+            pg.wait_for_timeout(300)
+            pg.evaluate("() => { const e = [...document.querySelectorAll('.ss-carousel [role=button], .ss-carousel [onclick], .ss-carousel span')].find((x) => /Tap to see Strikers/.test(x.textContent) && !x.children.length); (e.closest('[role=button]') || e).click(); }")
+            pg.locator('.ls-pop').first.wait_for()
+            ON = "() => [...document.querySelectorAll('body div')].some((d) => getComputedStyle(d).position === 'fixed' && !d.querySelector('.ls-pop') && /WHAT IS PULSE/i.test(d.innerText))"
+            first, n1 = pg.evaluate(ON), esc()
+            second, n2 = pg.evaluate(ON), esc()
+            check(f'{coin}: "What is Pulse?" first, then the Strikers', [first, n1, second, n2] == [True, 1, False, 0] and not pg.errs, ([first, n1, second, n2], pg.errs))
+            pg.context.close()
         browser.close()
 
     print(f'\n{len(failures)} failed' if failures else '\nall passed')

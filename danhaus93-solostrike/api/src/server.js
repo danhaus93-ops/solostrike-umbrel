@@ -1562,6 +1562,7 @@ app.post('/api/reset-best-diff', async (req, res) => {
       // clear pool-wide derived stores so the trend + Near Strikes restart clean
       if (state.snapshots) { state.snapshots.closestCalls = []; state.snapshots.bestTrend = []; }
       if (state.shares && Array.isArray(state.shares.bestHistory)) state.shares.bestHistory = [];
+      saveHashrateHistory();      // (it is kept there, and would be back after a restart)
       if (Array.isArray(state.closestCalls)) state.closestCalls = [];
       if (state.cashEngine && state.cashEngine.sv2) state.cashEngine.sv2.best = 0;   // until the engine says so itself
     }
@@ -2221,12 +2222,21 @@ async function loadHashrateHistory() {
       .slice(-10080);
     state.hashrate.week = week;
     state.hashrate.history = week.filter(p => now - p.ts < 24 * 3600e3).slice(-1440);
+    // 3.9.53: and the best share's and the miners' last 24 hours, a point a minute as well. Both charts
+    // (Best Share Trend, Users + Workers History) still began again with every restart, so with every update
+    const day = (l, n) => (Array.isArray(l) ? l : [])
+      .filter((p) => Array.isArray(p) && p.length === n && p.every(Number.isFinite) && now - p[0] < 24 * 3600e3 && p[0] <= now + 60e3)
+      .sort((a, b) => a[0] - b[0])
+      .slice(-1440);
+    state.shares.bestHistory = day(j.best, 2).map(([ts, best]) => ({ ts, best }));
+    (state.pool = state.pool || {}).workersHistory = day(j.workers, 3).map(([ts, workers, users]) => ({ ts, workers, users }));
   } catch (e) { console.error('[hashrate] could not read the saved history:', e.message); }
 }
 async function saveHashrateHistory() {
   try {
     const week = (state.hashrate.week || []).map(p => ({ ts: p.ts, hr: p.hr }));
-    await writeJsonAtomic(HASHRATE_FILE, { savedAt: Date.now(), week }, { spaces: 0 });
+    const best = (state.shares.bestHistory || []).map((p) => [p.ts, p.best]), workers = ((state.pool || {}).workersHistory || []).map((p) => [p.ts, p.workers, p.users]);
+    await writeJsonAtomic(HASHRATE_FILE, { savedAt: Date.now(), week, best, workers }, { spaces: 0 });
   } catch (e) { console.error('[hashrate] could not save the history:', e.message); }
 }
 

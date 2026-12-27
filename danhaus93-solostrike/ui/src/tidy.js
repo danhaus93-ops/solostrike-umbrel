@@ -8,6 +8,7 @@ export function tidy(s) {
   for (const k of LISTS) if (Array.isArray(s[k])) s[k] = full(s[k]);
   if (Array.isArray(s.rentals) && s.rentals.some((r) => !r.vault)) s.rentals = s.rentals.filter((r) => r.vault);      // (its card is drawn from that)
   if (Array.isArray(s.workers)) for (const w of s.workers) if (Array.isArray(w.statusHistory)) w.statusHistory = full(w.statusHistory);
+  if (Array.isArray(s.rentals)) for (const r of s.rentals) { if (Array.isArray(r.tries)) r.tries = full(r.tries); if (Array.isArray(r.blocks)) r.blocks = full(r.blocks); if (Array.isArray(r.vault.top)) r.vault.top = full(r.vault.top); }
   if (s.networkStats && Array.isArray(s.networkStats.peers)) s.networkStats.peers = full(s.networkStats.peers);
   const got = s.trophies && s.trophies.got; if (got && typeof got === 'object') for (const k of Object.keys(got)) if (!got[k]) delete got[k];
   return s;

@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { IS_CASH } from '../coin.js';
+import useEscape from '../hooks/useEscape.js';
 import '../styles/trophies.css';
 
 export const ShareIcon = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', flex: 'none' }}><path d="M8 10V1.8M5 4.4 8 1.5l3 2.9M4.6 7H3v7.2h10V7h-1.6"/></svg>;
@@ -16,8 +17,8 @@ export function SharePicture({ pic, onClose, tt = (x) => x }) {
   const sheet = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
   useEffect(() => {
     if (close.current) close.current.focus({ preventScroll: true });
-    const key = (e) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, []);
+  useEscape(onClose);
   const save = () => {
     const a = document.createElement('a'); a.href = pic.url; a.download = pic.name; document.body.appendChild(a); a.click(); a.remove(); setMsg(tt('Saved'));
   };

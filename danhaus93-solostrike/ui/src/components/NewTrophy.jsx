@@ -22,7 +22,6 @@ export function useNewTrophies(state, show) {
 
 export default function NewTrophy({ id, state, nameOf = (x) => x, onClose, tt = (x) => x }) {
   const x = shelf(state, tt).find((t) => t.id === id);
-  useEffect(() => { const key = (e) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [onClose]);
   if (!x || !x.got) return null;
   return createPortal(
     <div className="tr-moment" data-new-trophy={id} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>

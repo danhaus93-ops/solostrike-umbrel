@@ -26,6 +26,7 @@ import { dayLine, isNight, lastBlock, linePath, loadWall, newerPage, saveWall, s
 import { calm } from './steam/calm.js';
 import { drawnOnce } from '../wall-map.js';
 import '../styles/wall.css';
+import useEscape from '../hooks/useEscape.js';
 
 const PER = 6, PARTY = 10 * 60e3;
 const Facts = ({ items }) => <div className="wl-facts">{items.filter(Boolean).map(([big, small, k]) => <span key={k || small}><b className="wl-cut">{big}</b><small>{small}</small></span>)}</div>;
@@ -167,10 +168,11 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
     if (connected) { setLost(false); if (was.current) return undefined; was.current = true; const t = setTimeout(() => { newerPage().then((yes) => { if (yes) window.location.reload(); }); }, 20000); return () => clearTimeout(t); }
     const t = setTimeout(() => { setLost(true); was.current = false; }, 30000); return () => clearTimeout(t);
   }, [connected]);
+  useEscape(onClose);
   // the buttons go after a while
   useEffect(() => { if (!bar) return undefined; const t = setTimeout(() => setBar(false), 5000); return () => clearTimeout(t); }, [bar, cur && cur.key]);
   useEffect(() => {
-    const keys = (e) => { if (e.key === ' ' && e.target.closest && e.target.closest('button')) return; if (e.key === 'Escape') onClose(); else if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === ' ') setPaused((p) => !p); else return; setBar(true); };
+    const keys = (e) => { if (e.key === ' ' && e.target.closest && e.target.closest('button')) return; if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1); else if (e.key === ' ') setPaused((p) => !p); else return; setBar(true); };
     window.addEventListener('keydown', keys); saveWall({ on: true }); if (root.current) root.current.focus({ preventScroll: true });
     // The screen stays on where the browser lets a page ask for it: over https with a wake lock, otherwise as long as a (black, silent) film plays
     let lock = null; const film = (tapped) => {                             // with its (silent) sound on, which a page may only do once it was tapped

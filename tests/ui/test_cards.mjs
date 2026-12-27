@@ -213,8 +213,17 @@ test('an empty entry in one of the pool\'s lists is left out, and nothing else c
   const { tidy } = await import(new URL('../../danhaus93-solostrike/ui/src/tidy.js', import.meta.url).href);
   const whole = { workers: [{ name: 'a', statusHistory: [{ ts: 1 }] }], netBlocks: [{ height: 1 }], trophies: { got: { bolt: { n: 1 } } }, networkStats: { peers: [{ pubkey: 'x' }] }, fees: [null, 1] }, was = whole.workers;
   assert.equal(tidy(whole), whole); assert.equal(whole.workers, was, 'the same list, so nothing is drawn again for it'); assert.deepEqual(whole.fees, [null, 1], 'only the lists it knows');
-  const s = tidy({ workers: [null, { name: 'a', statusHistory: [null, { ts: 1 }] }, undefined], rentals: [null, { name: 'r', vault: null }, { name: 'b', vault: { top: [] } }], topFinders: [{ count: 0 }, null], networkStats: { peers: [null, { pubkey: 'x' }] }, trophies: { got: { bolt: null, pick: { n: 1 } } } });
-  assert.deepEqual(s, { workers: [{ name: 'a', statusHistory: [{ ts: 1 }] }], rentals: [{ name: 'b', vault: { top: [] } }], topFinders: [{ count: 0 }], networkStats: { peers: [{ pubkey: 'x' }] }, trophies: { got: { pick: { n: 1 } } } });
+  const s = tidy({ workers: [null, { name: 'a', statusHistory: [null, { ts: 1 }] }, undefined], rentals: [null, { name: 'r', vault: null }, { name: 'b', tries: [null, [1, 2]], blocks: [null, { amount: 3 }], vault: { top: [null, 5] } }], topFinders: [{ count: 0 }, null], networkStats: { peers: [null, { pubkey: 'x' }] }, trophies: { got: { bolt: null, pick: { n: 1 } } } });
+  assert.deepEqual(s, { workers: [{ name: 'a', statusHistory: [{ ts: 1 }] }], rentals: [{ name: 'b', tries: [[1, 2]], blocks: [{ amount: 3 }], vault: { top: [5] } }], topFinders: [{ count: 0 }], networkStats: { peers: [{ pubkey: 'x' }] }, trophies: { got: { pick: { n: 1 } } } });
   for (const x of [null, undefined, 7, {}]) assert.equal(tidy(x), x);
   const pool = fs.readFileSync(new URL('../../danhaus93-solostrike/ui/src/hooks/usePool.js', import.meta.url), 'utf8'); assert.equal(pool.match(/tidy\((?:stateData|msg\.data)\)/g).length, 2, 'both ways it comes in');
+});
+
+// The computer's pages wrote every hashrate in T: "70500.0 T" for a rental, "0.0 T" for a NerdMiner (3.9.53)
+test('a hashrate on the computer\'s pages stands in the unit it needs', () => {
+  const page = fs.readFileSync(new URL('../../danhaus93-solostrike/ui/src/components/DesktopPages.jsx', import.meta.url), 'utf8');
+  const { hrIn, hrFromTo } = new Function(`${/^function hrIn\(.*$/m.exec(page)[0]}\n${/^const hrFromTo=.*$/m.exec(page)[0]}\nreturn { hrIn, hrFromTo };`)();
+  assert.deepEqual([70.5e15, 135e12, 999.94e12, 1.2e18, 480e9, 980e3, 0, null, 'x'].map(hrIn), ['70.5 P', '135.0 T', '999.9 T', '1.2 E', '480.0 G', '980.0 K', '0.0 T', '0.0 T', '0.0 T']);
+  assert.deepEqual([hrFromTo(237.4e12, 252.1e12), hrFromTo(900e12, 1.1e15)], ['237.4 / 252.1 T', '900.0 T / 1.1 P']);
+  assert.ok(!/toFixed\(1\)\s*\+\s*' T'|1e12\)\.toFixed/.test(page), 'none is written in T by hand');
 });

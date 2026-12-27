@@ -11,6 +11,7 @@ import { drawTrophy } from '../../share-picture.js';
 import { when } from '../../words.js';
 import { ltr } from './num.js';
 import ShareButton from '../ShareButton.jsx';
+import useEscape from '../../hooks/useEscape.js';
 import '../../styles/trophies.css';
 
 const [W, H] = CELL, LOW = { shield: 30, crown: 30, target: 30, block: 30 }, WIDE = { pick: 68, shield: 68, crown: 76, target: 70, block: 70 };
@@ -88,8 +89,9 @@ const anywhere = /[\u0e00-\u0e7f\u3000-\ud7af]/;      // languages that need no 
 // Taken down: large, turning a little in the light
 export function Close({ x, onClose, fresh = false, who = '', tt }) {
   const back = useRef(null); useEffect(() => { if (back.current) back.current.focus({ preventScroll: true }); }, []);
+  useEscape(onClose);
   return (
-    <div className="tr-veil" data-trophy-open={x.id} role="dialog" aria-label={x.name} ref={back} tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <div className="tr-veil" data-trophy-open={x.id} role="dialog" aria-label={x.name} ref={back} tabIndex={-1}>
       {!calm() && x.got && <i className="tr-ray" aria-hidden="true"/>}
       {fresh && <div className="tr-new">{tt('New trophy!')}</div>}
       <div className={`tr-big${calm() || !x.got ? '' : fresh ? ' drop' : ' sway'}`}><Cup id={x.id} plate={x.plate} off={!x.got} label={x.name}/></div>
