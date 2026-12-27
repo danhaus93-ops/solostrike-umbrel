@@ -64,7 +64,7 @@ export const NEWS = [
   // 3.9.52 (LoneStrike Cash Dev 1.5.34): Gavin's and his friends' photos of their miners
   {
     id: 'miner-photos-btc-2026-12',
-    v: '3.9.52', on: '2026-12-27',
+    v: '3.9.52', on: '2026-12-26',
     coin: 'btc',
     tag: 'New',
     title: 'Photos of 22 more miners, and your own',
@@ -78,7 +78,7 @@ export const NEWS = [
   },
   {
     id: 'miner-photos-bch-2026-12',
-    v: '3.9.52', on: '2026-12-27',
+    v: '3.9.52', on: '2026-12-26',
     coin: 'bch',
     tag: 'New',
     title: 'Photos of 22 more miners, and your own',

@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.51"
+version: "3.9.52"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.52 — Photos of 22 more miners, and your own
+
+
+  📷 Your own photo of a miner. Tap it in The Crew, tap its picture, then the +. Take a photo with your phone or choose one, and the app cuts the miner out of it by itself. The photo stays on your node, and all your devices show it.
+
+
+  📸 22 more miners, in photos. The Hammers, NerdAxe, NerdQX, Lucky Miner, Jingle Miner, Avalon Mini 3, Braiins Mini Miner, FutureBit Apollo, Whatsminer, Antminer S9, S21 and a slim one now look like themselves in The Crew, on the podium and on the wall. The Lucky Miner, NerdQAxe, Bitaxe and Avalon Nano 3S come in more than one color: pick yours from the same list.
+
+
+  🏭 Rented hashrate is a whole mining rack now, in 3D.
+
+
+  💾 Backups load again. One with some history in it was turned away as too large, so Backup & Migrate only worked for a nearly new install.
+
+
+  🔧 Fixed on the way: on an iPhone, trophies you haven't won yet are dark now (they all looked won), and the lists in Settings look like the rest of the app. The race can be read in every theme, and a long name on the wall gets smaller before it is cut. A miner that doesn't tell the app its model goes by the name you gave it.
+
+
   v3.9.51 — Trophies, a race, and a screen for your wall
 
 
