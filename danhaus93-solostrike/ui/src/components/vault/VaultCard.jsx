@@ -57,7 +57,7 @@ const CSS = `
 .vc-val small.pre{margin:0 .5em 0 0}
 .vc .good{color:#5ff0c0}.vc .gold{color:#FCD34D}.vc .fair{color:#fcd34d}.vc .bad{color:#fb7185}
 .vc-foot{grid-area:foot;display:flex;justify-content:space-between;gap:12px;border-top:1px solid rgba(95,240,192,.22);margin-top:clamp(5px,1.6cqh,13px);padding-top:clamp(4px,1.25cqh,10px)}
-.vc-foot > *{min-width:0;overflow:hidden;text-overflow:ellipsis}.vc-foot b{font-weight:500;color:#ecfdf5}.vc-foot > :last-child{flex-shrink:0;padding-right:2px;margin-right:-2px}
+.vc-foot > *{min-width:0;overflow:hidden;text-overflow:ellipsis}.vc-foot b{font-weight:500;color:#ecfdf5}.vc-foot > :last-child{flex-shrink:0;overflow:visible}
 .rent-slot .vc-foot{justify-content:flex-start;gap:clamp(18px,5cqw,34px)}   /* the desktop's page dots come up over the card's right end */
 .vc-chip b{font:inherit}.vc-few{display:none}
 /* a phone: the Share button took some of the title's room, and "Braiins" says it, too; the smallest have less still */

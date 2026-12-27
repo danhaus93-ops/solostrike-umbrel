@@ -275,12 +275,15 @@ jobs:
     # The dashboard's cards (3.9.37), in both apps: on every phone and in every
     # language nothing runs over or is cut, and what they do when a block comes, a
     # price is saved, a miner tapped. In Chrome, and in Safari's engine: an iPhone's.
-    name: Cards (${{ matrix.engine }})
+    # In two parts since 3.9.53: together they came close to the half hour a job may take.
+    name: ${{ matrix.part }} (${{ matrix.engine }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
+        part: [Cards, Money and trophies]
+        engine: [Chrome, Safari]
         include:
           - { engine: Chrome, args: --chrome /usr/bin/google-chrome }
           - { engine: Safari, args: --webkit }
@@ -307,14 +310,17 @@ jobs:
           done
           exit 1
       - name: The cards, in this browser
+        if: matrix.part == 'Cards'
         run: python3 -u tests/ui/test_cards_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
       # 3.9.47: amounts in each country's own money, the longest of them too, and
       # no "1.5e-10" for the smallest miner
       - name: Money, and very small numbers
+        if: matrix.part != 'Cards'
         run: python3 -u tests/ui/test_money_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
       # 3.9.51: the twelve trophies and the moment one is new, the race on Pulse,
       # and the pictures to share: drawn, saved, closed
       - name: The trophy room, the Luckiest Striker and the pictures to share
+        if: matrix.part != 'Cards'
         run: python3 -u tests/ui/test_trophies_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
 
   steampunk:
