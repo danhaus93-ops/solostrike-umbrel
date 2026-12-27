@@ -141,7 +141,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
     setup: withPaintings(own ? own.load : loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
-  useFitWords(() => canvas.current && canvas.current.parentElement, '.vc-lab,.vc-big,.vc-sub', [tt, rental, showing]);
+  useFitWords(() => canvas.current && canvas.current.parentElement, '.vc-lab,.vc-big,.vc-sub,.vc-foot > :first-child', [tt, rental, showing]);
   if (!rental) return null;
 
   const s = vaultStats({ rental: showing ? { ...rental, ...showing } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });

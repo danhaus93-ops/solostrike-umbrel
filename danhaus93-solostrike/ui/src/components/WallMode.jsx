@@ -11,6 +11,7 @@ import { smallPct } from './cards/stats.js';
 import { useBox, useTick } from './cards/kit.jsx';
 import MinerArt from './MinerArt.jsx';
 import ThemeCoin from './ThemeCoin.jsx';
+import FitLine from './FitLine.jsx';
 import { Crown } from './cards/RaceCard.jsx';
 import { Cup, Shade } from './cards/TrophyCard.jsx';
 import { FlagNode } from '../RosterFlagPicker.jsx';
@@ -89,20 +90,9 @@ function Pulse({ ns, R, loadMap, tt }) {
 }
 const Flag = ({ rf }) => { const c = rf ? normalizeCode(rf) : null; return c && c !== 'auto' ? <span className="wl-flag"><FlagNode code={c} size={26}/></span> : null; };
 // a name in smaller letters where it has less room, down to 0.6; what is longer still ends in dots. A name the network
-// gives ends in what tells it from the others (3.9.52: "striker-…" on a phone held upright)
-// (3.9.53: "LONESTRIKE CAS" beside a clock on two lines, on Gavin's phone in Greenback's wide letters.)
-// beside: what stands next to it, which leaves it more room or less
-function Name({ children, as: E = 'b', beside = '', ...rest }) {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const fit = () => { const e = ref.current; if (!e) return; const text = document.createRange(), wide = (x) => x.getBoundingClientRect().width; text.selectNodeContents(e); e.style.fontSize = '';
-      // (scrollWidth is a whole number: a tenth of a pixel too much, and it ended in dots all the same)
-      for (let k = 1, i = 0; i < 5 && k > 0.6 && wide(text) > wide(e) + 0.05; i++) { k = Math.max(0.6, k * (wide(e) / wide(text)) * 0.985); e.style.fontSize = `${k.toFixed(3)}em`; }
-    };
-    fit(); window.addEventListener('resize', fit); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); return () => window.removeEventListener('resize', fit);
-  }, [children, beside]);
-  return <E className="wl-cut" ref={ref} {...rest}>{children}</E>;
-}
+// gives ends in what tells it from the others (3.9.52: "striker-…" on a phone held upright), and the app's own stood as
+// "LONESTRIKE CAS" beside a clock on two lines on Gavin's phone, in Greenback's wide letters (3.9.53)
+const Name = (p) => <FitLine as="b" className="wl-cut" least={0.6} {...p}/>;
 function Race({ R, tt }) {
   const top = R.list.slice(0, 3), me = R.list.findIndex((r) => r.own), rows = me > 2 ? [...top.map((r, i) => ({ ...r, no: i + 1 })), { ...R.list[me], no: me + 1 }] : top.map((r, i) => ({ ...r, no: i + 1 }));
   return (<>

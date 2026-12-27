@@ -42,7 +42,7 @@ function CareList({ past, nameOf = null, tt }) {
         {nameOf && <span style={{ display: 'block', color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(h.name)}</span>}
         <span style={{ whiteSpace: 'nowrap', fontSize: nameOf ? '0.6rem' : undefined }}>{when(h.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
       </span>
-      <span style={{ textAlign: 'end', color: h.ok ? 'var(--green)' : h.ok === false ? 'var(--red)' : 'var(--text-2)' }}>{h.ok ? tt('back after {t}').replace('{t}', tookWords(h.tookMs, tt)) : h.ok === false ? tt('did not help') : tt('restarting…')}</span>
+      <span style={{ textAlign: 'end', color: h.ok ? 'var(--green)' : h.ok === false ? 'var(--red)' : 'var(--text-2)' }}>{h.ok ? (h.tookMs > 0 ? tt('back after {t}').replace('{t}', tookWords(h.tookMs, tt)) : tt('online')) : h.ok === false ? tt('did not help') : tt('restarting…')}</span>
     </div>
   ));
 }

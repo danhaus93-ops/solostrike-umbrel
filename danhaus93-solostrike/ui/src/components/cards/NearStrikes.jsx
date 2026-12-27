@@ -6,13 +6,14 @@ import { LookPiece } from '../looks/Found.jsx';
 import ShareButton, { ShareIcon } from '../ShareButton.jsx';
 import { drawBest } from '../../share-picture.js';
 import React, { useMemo } from 'react';
-import { fmtDiff, timeAgo } from './num.js';
+import { fmtAgoShort, fmtDiff, timeAgo } from './num.js';
 import { classifyShareTier } from '../../near-strikes.js';
 import MinerArt from '../MinerArt.jsx';
 import { isSteam } from '../steam/calm.js';
 import { ART } from '../steam/Pieces.jsx';
 import { Card, Part, useBox } from './kit.jsx';
 import Tier from './Tier.jsx';
+import FitLine from '../FitLine.jsx';
 import { bestSteps, smallPct, spread, strikeScale } from './stats.js';
 
 const short = (d) => fmtDiff(d).replace(/\.00(?= )/, '').replace(/(\.\d)0(?= )/, '$1');
@@ -55,8 +56,8 @@ function Column({ list, netDiff, workers, nameOf, tt }) {
             <div key={c.workerName + c.ts} data-near={i} className="lc-row" style={{ position: 'absolute', left: X + TW + 22, right: 0, top: at[i] - gap / 2, height: gap, gap: 7 }}>
               <MinerArt w={w} size={art}/>
               <div className="lc-w">
-                <div className="lc-mono lc-cut" title={c.workerName} style={{ fontSize: '.67rem', fontWeight: 600, lineHeight: 1.2 }}>{nameOf(c.workerName)}</div>
-                <div className="lc-cut" style={{ fontSize: '.52rem', lineHeight: 1.25, color: 'var(--dim)' }}><b style={{ color: t.color, letterSpacing: '.06em' }}>{tt(t.label)}</b>{c.ts ? ` · ${timeAgo(c.ts)}` : ''}</div>
+                <FitLine as="div" className="lc-mono lc-cut" title={c.workerName} style={{ fontSize: '.67rem', fontWeight: 600, lineHeight: 1.2 }}>{nameOf(c.workerName)}</FitLine>
+                <FitLine as="div" style={{ fontSize: '.52rem', lineHeight: 1.25, color: 'var(--dim)' }}><b style={{ color: t.color, letterSpacing: '.06em' }}>{tt(t.label)}</b>{c.ts ? ` · ${W > 285 ? timeAgo(c.ts) : fmtAgoShort(c.ts)}` : ''}</FitLine>
               </div>
               {W > 285 && <Tier t={t}/>}
               <div style={{ flex: 'none', textAlign: 'end' }}>

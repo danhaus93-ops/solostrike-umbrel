@@ -1,0 +1,39 @@
+// One line of words in the room it has (3.9.53). Where that is too little, its letters get smaller, down to `least` of
+// their size; if it is still too long, the next shorter way of saying it (`or`) gets its turn; and only what is left
+// after that ends in dots, or with `hide` isn't shown at all.
+//
+// A look at every card in 17 looks and 19 languages found some thirty words that ended in dots on a phone:
+// "Recompensa de Bl…", "BRAIINS REN…", "Activo · último blo…".
+import React, { useLayoutEffect, useRef } from 'react';
+
+const wide = (x) => x.getBoundingClientRect().width;
+// says: the ways to say it, the longest first; one that is null is what stands there already
+// (scrollWidth is a whole number: a tenth of a pixel too much, and the line ended in dots all the same)
+export function fitLine(e, says, least, hide = false, size = '') {
+  const text = document.createRange();
+  e.style.display = '';
+  for (const s of says) {
+    if (s != null && e.textContent !== s) e.textContent = s;
+    e.style.fontSize = size; text.selectNodeContents(e);
+    if (wide(text) <= wide(e) + 0.05) return;
+    const full = parseFloat(getComputedStyle(e).fontSize) || 16;
+    for (let k = 1, i = 0; i < 5 && k > least && wide(text) > wide(e) + 0.05; i++) { k = Math.max(least, k * (wide(e) / wide(text)) * 0.985); e.style.fontSize = `${(full * k).toFixed(2)}px`; }
+    if (wide(text) <= wide(e) + 0.05) return;
+  }
+  if (hide) e.style.display = 'none';
+}
+
+const textOf = (x) => (x == null || typeof x === 'boolean' ? '' : Array.isArray(x) ? x.map(textOf).join('') : typeof x === 'object' ? textOf(x.props && x.props.children) : String(x));
+// children: words, or words with tags among them (then without `or`). An `or` of '' shows nothing and keeps the place. beside: what stands next to it and leaves it more
+// room or less, so that it looks again when that changes
+export default function FitLine({ children, or = [], least = 0.75, beside = '', hide = false, as: E = 'span', className = 'lc-cut', style, ...rest }) {
+  const ref = useRef(null), first = textOf(children), plain = ![].concat(children).some((x) => x && typeof x === 'object'), says = plain ? [first, ...or.filter((x) => x != null && x !== false)] : [null];
+  const own = style && style.fontSize, size = own == null ? '' : typeof own === 'number' ? `${own}px` : own, look = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme;
+  useLayoutEffect(() => {
+    const fit = () => { if (ref.current) fitLine(ref.current, says, least, hide, size); };
+    fit(); window.addEventListener('resize', fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [first, says.join('\n'), beside, least, hide, size, look]);
+  return <E className={className} style={style} ref={ref} {...rest}>{plain ? first : children}</E>;
+}

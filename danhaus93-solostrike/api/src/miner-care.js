@@ -70,6 +70,7 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
     job.busy = true;
     try {
       const rec = await read(name), t = now(), live = (rec && rec.live) || {};
+      if ((at.get(name) || {}).job !== job) return;      // meanwhile its owner did something to it, or switched this off (3.9.53)
       if (!rec || !rec.live || rec.error) return leave(job, 'not to be reached');
       if (!canRestart(rec)) return leave(job, 'a kind that can not be restarted from here');
       if (live.overheatMode) { say('miner_hot', { workers: [{ name, tempC: live.tempC, overheated: true }] }); job.told = true; return leave(job, 'switched itself off, too hot'); }
@@ -90,6 +91,17 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
     say('miner_restart', { workers: [{ name, stuck: true, tries: job.tries, sinceMs: now() - job.since }] });
     log(name, `still silent after ${job.tries} restarts`);
   }
+
+  // What became of a restart nobody waited for: this app was updated in the middle of one, or its owner took over.
+  // Shares since then say that it is back. (3.9.53: the list said "restarting…" for a week)
+  function settle(workers) {
+    past = past.map((h) => {
+      if (h.ok != null || under(h)) return h;
+      const w = workers && workers[h.name]; if (!w || !(Number(w.lastSeen) > h.at)) return h;
+      changed++; return { ...h, ok: true };
+    });
+  }
+  const under = (h) => { const s = at.get(h.name); return !!(s && s.job && s.job.askedAt === h.at); };
 
   function hangs({ workers, records, pool, care, address }) {
     const t = now(), all = Object.values(workers || {}).filter((w) => w && w.name), heard = (w) => Number(w.lastSeen) || 0;
@@ -162,7 +174,7 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
   return {
     check(ctx) {
       for (const name of [...at.keys()]) if (!ctx.workers || !ctx.workers[name]) at.delete(name);
-      readings(ctx); hangs(ctx);
+      readings(ctx); hangs(ctx); settle(ctx.workers);
     },
     // Its owner did something to it from here: hands off for a while, and what it usually does is learnt again
     hands(name) { const s = of(name); s.hands = now(); s.job = null; s.base = null; s.seen = 0; s.last = []; s.low = false; },
@@ -171,7 +183,7 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
     // For the dashboard: what is going on, and what was done
     view(names) {
       const doing = {}; for (const [name, s] of at) if (s.job && s.job.phase !== 'left' && (!names || names[name])) doing[name] = { phase: s.job.phase, tries: s.job.tries };
-      return { doing, past: past.map((h) => ({ name: h.name, at: h.at, ok: h.ok, tookMs: h.tookMs ?? null })) };
+      return { doing, past: past.filter((h) => h.ok != null || under(h)).map((h) => ({ name: h.name, at: h.at, ok: h.ok, tookMs: h.tookMs ?? null })) };
     },
     history: () => past,
     get changed() { return changed; },

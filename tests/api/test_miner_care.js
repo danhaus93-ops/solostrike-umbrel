@@ -17,8 +17,8 @@ const MIN = 60e3, HOUR = 60 * MIN, ADDR = 'bc1qexampleexampleexampleexampleexamp
 const flush = () => new Promise((r) => setImmediate(r));
 
 // A pool with its miners. Each sends a share every `each` ms until it hangs; `run(ms)` lets time pass.
-function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 10 }, runtimeSec = 86400, limits, history, settle = true } = {}) {
-  const w = { t: 1e12, sent: [], restarts: [], workers: {}, records: {}, cures: true, bootMs: 48e3, reach: true, pool: { stale: false, synced: true, runtimeSec }, care: cleanCare(care), cfg: limits || {} };
+function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 10 }, runtimeSec = 86400, limits, history, settle = true, from = 1e12 } = {}) {
+  const w = { t: from, sent: [], restarts: [], workers: {}, records: {}, cures: true, bootMs: 48e3, reach: true, pool: { stale: false, synced: true, runtimeSec }, care: cleanCare(care), cfg: limits || {} };
   names.forEach((n, i) => {
     const name = `${ADDR}.${n}`;
     w.workers[name] = { name, ip: `192.168.1.${50 + i}`, lastSeen: w.t, diff: 1000, hashrate1h: 1.2e12, hashrate5m: 1.2e12, hangs: false, wakesAt: 0 };
@@ -115,6 +115,27 @@ test('nothing while the pool or the node is not well, or has only just started',
 
 test('hands off for a while when its owner is at it', async () => {
   const w = await world(); w.is('bitaxe').hangs = true; await w.run(8 * MIN); w.miner.hands(`${ADDR}.bitaxe`); await w.run(10 * MIN); assert.equal(w.restarts.length, 0); await w.run(8 * MIN); assert.equal(w.restarts.length, 1);
+});
+
+test('its owner touches it while it is being asked: then it is not started again', async () => {
+  const w = await world(); const name = `${ADDR}.bitaxe`, ask = []; w.is('bitaxe').hangs = true;
+  const slow = createMinerCare({ now: () => w.t, restart: async (n) => { w.restarts.push({ name: n.split('.')[1], at: w.t }); return { ok: true }; }, read: () => new Promise((done) => ask.push(() => done({ ...w.records[name], lastCheckedAt: w.t }))) });
+  const look = (care = w.care) => slow.check({ workers: w.workers, records: w.records, pool: w.pool, care, address: ADDR, limits: limitsOf({}) });
+  const pass = async (ms) => { for (const end = w.t + ms; w.t < end;) { w.t += 10e3; w.is('nerd').lastSeen = w.t; look(); await flush(); } };
+  await pass(16 * MIN); assert.equal(ask.length, 1, 'it asks the miner first'); slow.hands(name); ask.pop()(); await flush(); await flush();
+  assert.equal(w.restarts.length, 0, 'he was at it himself'); assert.deepEqual(slow.view().doing, {});
+  await pass(16 * MIN); assert.equal(ask.length, 1); look({ restart: false, afterMin: 10 }); ask.pop()(); await flush(); await flush(); assert.equal(w.restarts.length, 0, 'switched off meanwhile');
+  await pass(MIN); assert.equal(ask.length, 1); ask.pop()(); await flush(); await flush(); assert.equal(w.restarts.length, 1, 'nobody touched it this time');
+});
+
+test('a restart this app did not see the end of: back by its shares, and never "restarting" for a week', async () => {
+  const w = await world(); w.bootMs = 3 * MIN; w.is('bitaxe').hangs = true; await w.run(11 * MIN); assert.equal(w.restarts.length, 1); assert.equal(w.miner.history()[0].ok, null);
+  const kept = JSON.parse(JSON.stringify(w.miner.history()));      // the app is updated just now
+  const n = await world({ history: kept, settle: false, from: kept[0].at + MIN }); n.is('bitaxe').hangs = true; n.is('bitaxe').lastSeen = kept[0].at - 11 * MIN; await n.run(MIN);
+  assert.deepEqual(n.miner.view().past, [], 'nothing is said of it while nobody knows'); assert.equal(n.miner.history().length, 1, 'but it counts');
+  n.is('bitaxe').hangs = false; const before = n.miner.changed; await n.run(MIN); assert.deepEqual(n.miner.view().past.map((h) => [h.ok, h.tookMs]), [[true, null]]); assert.ok(n.miner.changed > before, 'and it is written down');
+  const o = await world(); o.bootMs = 3 * MIN; o.is('bitaxe').hangs = true; await o.run(11 * MIN); assert.equal(o.miner.view().past[0].ok, null, 'under way');
+  o.care = cleanCare({ restart: false }); await o.run(MIN); assert.deepEqual(o.miner.view().past, []); await o.run(5 * MIN); assert.equal(o.miner.view().past[0].ok, true);
 });
 
 test('a slow miner is given the time it needs, and one long gone is left', async () => {

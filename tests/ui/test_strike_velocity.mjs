@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'danhaus93-solostrike');
-const { svScale, svKind, SV_COLORS } = await import(pathToFileURL(path.join(APP, 'ui', 'src', 'strike-velocity.js')).href);
+const { rateNow, svScale, svKind, SV_COLORS } = await import(pathToFileURL(path.join(APP, 'ui', 'src', 'strike-velocity.js')).href);
 
 // shares a second for an hour of 1-minute bars around ~30 shares a minute
 const usual = Array.from({ length: 60 }, (_, i) => (30 + ((i * 7) % 9) - 4) / 60);
@@ -142,11 +142,21 @@ test('a look that kept its accent as Anomaly keeps it (Classic is unchanged)', (
 // Both now draw from strike-velocity.js; the browser test checks the bars.
 test('the wide-screen chart uses the same scale and colors as the phone chart', () => {
   const desk = fs.readFileSync(path.join(APP, 'ui', 'src', 'components', 'DesktopPages.jsx'), 'utf8');
-  assert.match(desk, /import \{ svScale, svKind, SV_COLORS \} from '\.\.\/strike-velocity\.js';/);
+  assert.match(desk, /import \{ rateNow, svScale, svKind, SV_COLORS \} from '\.\.\/strike-velocity\.js';/);
   assert.doesNotMatch(desk, /spsMax/, 'no bar is scaled to the tallest one any more');
   assert.match(desk, /const svSc=svScale\(spsHist\.map/);
   assert.match(desk, /const svColor=v=>SV_COLORS\[svKind\(v,svMedian\)\];/);
   for (const kind of ['normal', 'anomaly', 'offline'])
     assert.match(desk, new RegExp(`<b data-kind="${kind}" style=\\{\\{background:SV_COLORS\\.${kind}\\}\\}/>`), `the legend's ${kind} dot`);
   assert.doesNotMatch(desk.slice(desk.indexOf('className="sv-leg"')).split('</div>')[0], /var\(--amber\)/);
+});
+
+// 3.9.53: with no rate from the pool yet, the hashrate over 2^32 stood there: "56994.6 shares/s" above bars of 0.6
+test('the big number is the pool\'s own rate, else the newest bar\'s, and nobody makes one up', () => {
+  const now = 1e12, bars = [{ ts: now - 120e3, sps: 0.7 }, { ts: now - 60e3, sps: 0.55 }];
+  assert.equal(rateNow(0.6, bars, now), 0.6); assert.equal(rateNow(0, bars, now), 0.55, 'the pool has just started again'); assert.equal(rateNow(undefined, bars, now), 0.55);
+  assert.equal(rateNow(0, [{ ts: now - 60e3, sps: 0 }], now), 0); assert.equal(rateNow(0, [{ ts: now - 3600e3, sps: 5 }], now), 0, 'an old bar is no news');
+  for (const none of [[], null, undefined]) assert.equal(rateNow(0, none, now), null, 'nobody knows');
+  const app = fs.readFileSync(path.join(APP, 'ui', 'src', 'App.jsx'), 'utf8'), desk = fs.readFileSync(path.join(APP, 'ui', 'src', 'components', 'DesktopPages.jsx'), 'utf8'), card = fs.readFileSync(path.join(APP, 'ui', 'src', 'components', 'cards', 'ShareCard.jsx'), 'utf8');
+  assert.match(app, /const liveSps = rateNow\(currentSps, all\);/); assert.match(desk, /const sps=rateNow\(shares\.sps1m,shares\.spsHistory\)\|\|0;/); for (const s of [card, desk]) assert.doesNotMatch(s, /4294967296/);
 });

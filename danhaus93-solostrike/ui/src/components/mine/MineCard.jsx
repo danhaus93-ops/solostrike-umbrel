@@ -173,7 +173,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
     const id = setTimeout(() => setCounted(true), STRIKE.title * 1000);
     return () => clearTimeout(id);
   }, [paying]);
-  useFitWords(() => canvas.current && canvas.current.parentElement, '.mc-lab,.mc-big,.mc-sub', [tt, rental, showing, counted]);
+  useFitWords(() => canvas.current && canvas.current.parentElement, '.mc-lab,.mc-big,.mc-sub,.mc-foot > :first-child', [tt, rental, showing, counted]);
   if (!rental) return null;
 
   const s = mineStats({ rental: showing ? { ...rental, vault: showing.vault, blocks: counted ? rental.blocks : showing.blocks } : rental, net, reward, price: Number(fiatPrice) || 0, now: Math.max(now, rental.last) });

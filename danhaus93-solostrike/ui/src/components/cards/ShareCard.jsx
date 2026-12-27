@@ -6,6 +6,7 @@ import React, { useMemo } from 'react';
 import { fmtDiff, fmtNum } from './num.js';
 import { Card, Csv, Part, Stats } from './kit.jsx';
 import { refused, shareBars, smallPct } from './stats.js';
+import FitLine from '../FitLine.jsx';
 
 const WHY = {
   'Above target': 'Just under the difficulty the pool asked for. Normal right after it changes.',
@@ -17,10 +18,10 @@ const WHY = {
 };
 const TONE = ['var(--amber)', 'var(--cyan)', 'var(--text-2)', 'var(--red)'];
 
-export default function ShareCard({ shares, pool, hashrate = 0, bestshare = 0, bestshareLifetime = 0, since = 0, onOpen, lang = 'en', tt = (x) => x }) {
+export default function ShareCard({ shares, pool, bestshare = 0, bestshareLifetime = 0, since = 0, onOpen, lang = 'en', tt = (x) => x }) {
   const s = shares || {}, R = refused(s), W = (pool && pool.spsWindows) || {};
-  const est = hashrate > 0 ? hashrate / 4294967296 : 0, min = (v) => { const x = v * 60; return x >= 1000 ? fmtNum(x) : x >= 100 ? x.toFixed(0) : x.toFixed(1); };
-  const rates = [['1M', W.sps1m || s.sps1m], ['5M', W.sps5m], ['15M', W.sps15m], ['1H', W.sps1h]], real = rates.some(([, v]) => v > 0);
+  const min = (v) => { const x = v * 60; return x >= 1000 ? fmtNum(x) : x >= 100 ? x.toFixed(0) : x.toFixed(1); };
+  const rates = [['1M', W.sps1m || s.sps1m], ['5M', W.sps5m], ['15M', W.sps15m], ['1H', W.sps1h]];
   const hist = s.spsHistory, last = hist && hist.length ? Math.floor(hist[hist.length - 1].ts / 60e3) : 0;
   const bars = useMemo(() => shareBars(hist, 72), [last, hist && hist.length]), top = Math.max(...bars.map((b) => b || 0), 1e-9);
   const good = R.pct == null ? null : R.pct < 1 ? 'g' : R.pct < 3 ? 'a' : 'r';
@@ -41,7 +42,7 @@ export default function ShareCard({ shares, pool, hashrate = 0, bestshare = 0, b
         </div>
       </div>
       <Part title={tt('Shares a minute')} right={s.acceptedCount > 0 ? tt('{n} in all').replace('{n}', fmtNum(s.acceptedCount)) : null} grow>
-        <Stats of={real ? rates.map(([l, v]) => [l, v > 0 ? min(v) : '—']) : [[tt('estimate'), min(est)]]}/>
+        <Stats of={rates.map(([l, v]) => [l, v > 0 ? min(v) : '—'])}/>
         <div className="lc-fill" style={{ marginTop: 'clamp(3px,1cqh,8px)', minHeight: 18 }}>
           <div className="lc-bars" style={{ gap: 1.2 }} aria-hidden="true">{bars.map((b, i) => <i key={i} style={{ height: b == null ? 2 : `${Math.max(3, (b / top) * 100)}%`, opacity: b == null ? 0.15 : i > 68 ? 1 : 0.55 }}/>)}</div>
         </div>
@@ -55,7 +56,7 @@ export default function ShareCard({ shares, pool, hashrate = 0, bestshare = 0, b
         {R.list.length === 0 ? <div className="lc-note" style={{ marginTop: 6 }}>{tt('No rejected shares recorded.')}</div> : R.list.slice(0, 4).map((r, i) => (
           <div key={r.name} style={{ marginTop: 'clamp(4px,1.25cqh,10px)' }} data-reason={r.name}>
             <div className="lc-row">
-              <span className="lc-cut" style={{ width: 104, flex: 'none', fontSize: '.64rem', fontWeight: 600 }}>{tt(r.name)}</span>
+              <FitLine style={{ width: 104, flex: 'none', fontSize: '.64rem', fontWeight: 600 }}>{tt(r.name)}</FitLine>
               <span className="lc-bar"><i style={{ width: `${r.pct}%`, background: TONE[i] }}/></span>
               <span className="lc-mono" style={{ fontSize: '.6rem', fontWeight: 600, whiteSpace: 'nowrap', minWidth: 58, textAlign: 'end' }}>{fmtNum(r.n)} · {r.pct < 1 ? '<1' : Math.round(r.pct)}%</span>
             </div>

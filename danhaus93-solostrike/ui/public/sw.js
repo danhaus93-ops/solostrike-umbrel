@@ -54,6 +54,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws') || url.pathname === '/metrics') return;
+  // 3.9.53: what asks for a part of a file (a film: Safari wants just that part), and what the page asks for past every
+  // cache (wall mode looks whether there is a newer version: each look had left a copy of the page behind)
+  if (request.headers.has('range') || request.cache === 'no-store') return;
 
   // The page: network first; the cached copy only when offline.
   if (request.mode === 'navigate') {

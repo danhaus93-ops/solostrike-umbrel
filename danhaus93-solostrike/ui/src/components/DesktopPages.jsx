@@ -28,7 +28,7 @@ import { RetargetGauge } from './steam/Gauge.jsx';
 import { LS_PORTS, SHOWN_VERSION, Sv2Tag, tempFor } from '../App';
 import { zmqBadge } from '../zmqBadge.js';
 import { IS_CASH } from '../coin.js';
-import { svScale, svKind, SV_COLORS } from '../strike-velocity.js';
+import { rateNow, svScale, svKind, SV_COLORS } from '../strike-velocity.js';
 import { FP_FILL_STOPS } from '../firepower-fill.js';
 import { hope } from './cards/LuckCard.jsx';
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
@@ -700,7 +700,7 @@ export default function DesktopPages({
   const stabLine=stabSrc.map((v,i)=>{const l=stabSrc.slice(Math.max(0,i-9),i+1);return l.reduce((x,y)=>x+y,0)/l.length;});
 
   // strike velocity — window spsHistory by the selected range pill (1H/6H/24H).
-  const sps=shares.sps1m||0;
+  const sps=rateNow(shares.sps1m,shares.spsHistory)||0;
   const spsFull=(Array.isArray(shares.spsHistory)?shares.spsHistory:[]).filter(p=>p&&Number.isFinite(p.sps));
   const SV_WIN_MS={'1H':3600e3,'6H':6*3600e3,'24H':24*3600e3};
   const svCut=SV_WIN_MS[svRange]||3600e3;

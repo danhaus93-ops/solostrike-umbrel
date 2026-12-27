@@ -12,6 +12,7 @@ import { Card, Part, useBox, useTick } from './kit.jsx';
 import { Cart, Cube, NextCart, NextCube, Rail } from './art.jsx';
 import { waiting } from './stats.js';
 import { part } from '../looks/parts.jsx';
+import FitLine from '../FitLine.jsx';
 
 const size = (n) => ltr(n >= 1e6 ? `${(n / 1e6).toFixed(2)} MB` : n >= 1e3 ? `${(n / 1e3).toFixed(0)} KB` : `${n || 0} B`);
 
@@ -89,7 +90,7 @@ function Since({ at, tt, latest }) {
       <div className="lc-w">
         <div className="t2" style={{ marginBottom: 4 }}><Track s={s} at={at} tt={tt}/></div>
         <div className="lc-cut" style={{ fontSize: '.7rem', fontWeight: 600, lineHeight: 1.3 }}>{L && <b style={{ ...L.figure, fontSize: '1.05rem', marginRight: 6 }}>{text}</b>}{tt('since the last block')}</div>
-        <div className="lc-note lc-cut" style={{ marginTop: 1 }}>{info || tt('One comes every ten minutes or so.')}</div>
+        <FitLine as="div" className="lc-note lc-cut" least={0.82} or={[info.split(' · ').slice(0, 2).join(' · ')]} style={{ marginTop: 1 }}>{info || tt('One comes every ten minutes or so.')}</FitLine>
       </div>
     </div>
   );

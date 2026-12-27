@@ -8,6 +8,7 @@ import { isSteam } from '../steam/calm.js';
 import { ART, PODIUM_H, STEPS } from '../steam/Pieces.jsx';
 import { Podium } from './art.jsx';
 import { Card, List, useBox } from './kit.jsx';
+import FitLine from '../FitLine.jsx';
 
 const Again = ({ on, title }) => <button type="button" onClick={(e) => { e.stopPropagation(); on(); }} title={title} aria-label={title} style={{ all: 'unset', cursor: 'pointer', flex: 'none', fontSize: '.72rem', lineHeight: 1, color: 'var(--dim)', padding: '5px 6px', margin: '-5px -4px' }}>⟲</button>;
 
@@ -36,7 +37,7 @@ function PaintedSteps({ top, nameOf, onReset, onWorkerClick, tt }) {
 }
 const Under = ({ m, foot, nameOf, onReset, tt }) => (
   <div style={{ position: 'absolute', left: 2, right: 2, bottom: 0, height: foot, textAlign: 'center', paddingTop: 5, boxSizing: 'border-box' }}>
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2, minWidth: 0 }}><span className="lc-mono lc-cut" style={{ fontSize: '.62rem', fontWeight: 600, lineHeight: 1.2 }}>{nameOf(m.name)}</span><Again on={() => onReset(m.name)} title={tt("Reset this miner's best difficulty")}/></div>
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2, minWidth: 0 }}><FitLine className="lc-mono lc-cut" style={{ fontSize: '.62rem', fontWeight: 600, lineHeight: 1.2 }}>{nameOf(m.name)}</FitLine><Again on={() => onReset(m.name)} title={tt("Reset this miner's best difficulty")}/></div>
     <div className="lc-cut" style={{ fontSize: '.52rem', lineHeight: 1.2, color: m.status === 'offline' ? 'var(--dim)' : 'var(--text-2)' }}>{m.status === 'offline' ? tt('offline') : fmtHr(m.hashrate)}</div>
   </div>
 );
@@ -75,14 +76,14 @@ export default function TopMiners({ workers, poolBest = 0, lifetime = 0, since =
             <div key={w.name} className="lc-row lc-line" data-place={i + 4} onClick={onWorkerClick ? () => onWorkerClick(w) : undefined} style={{ padding: 'clamp(2px,.8cqh,6px) 2px', cursor: onWorkerClick ? 'pointer' : undefined }}>
               <span style={{ width: 18, flex: 'none', fontSize: '.7rem', fontWeight: 700, color: 'var(--text-2)' }}>{i + 4}</span>
               <MinerArt w={w} size={30}/>
-              <div className="lc-w"><div className="lc-mono lc-cut" style={{ fontSize: '.67rem', fontWeight: 600, lineHeight: 1.25 }}>{nameOf(w.name)}</div><div className="lc-cut" style={{ fontSize: '.52rem', lineHeight: 1.2, color: 'var(--dim)' }}>{[labelOf(w), w.status === 'offline' ? tt('offline') : fmtHr(w.hashrate)].filter(Boolean).join(' · ')}</div></div>
+              <div className="lc-w"><FitLine as="div" className="lc-mono lc-cut" style={{ fontSize: '.67rem', fontWeight: 600, lineHeight: 1.25 }}>{nameOf(w.name)}</FitLine><FitLine as="div" least={0.85} or={[w.status === 'offline' ? tt('offline') : fmtHr(w.hashrate)]} style={{ fontSize: '.52rem', lineHeight: 1.2, color: 'var(--dim)' }}>{[labelOf(w), w.status === 'offline' ? tt('offline') : fmtHr(w.hashrate)].filter(Boolean).join(' · ')}</FitLine></div>
               <b className="lc-a" style={{ fontSize: '.8rem', whiteSpace: 'nowrap' }}>{fmtDiff(w.bestshare)}</b><Again on={() => onReset(w.name)} title={tt("Reset this miner's best difficulty")}/>
             </div>
           ))}
         </List>
       )}
       <div className="lc-box lc-row" style={{ justifyContent: 'space-between' }}>
-        <span className="lc-lab">{tt('Pool Best')}</span>
+        <FitLine className="lc-lab" or={[tt('Best')]} beside={`${lifetime}|${poolBest}`}>{tt('Pool Best')}</FitLine>
         <span style={{ whiteSpace: 'nowrap' }}>{lifetime > poolBest && <span className="lc-note" style={{ marginInlineEnd: 10 }}>{tt('lifetime')} {fmtDiff(lifetime)}</span>}<b className="lc-a" style={{ fontSize: 'clamp(.9rem,3.2cqh,1.08rem)' }}>{fmtDiff(poolBest || 0)}</b></span>
       </div>
     </Card>

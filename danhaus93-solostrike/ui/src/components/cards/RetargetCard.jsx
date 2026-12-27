@@ -5,6 +5,7 @@ import React from 'react';
 import { fmtDurationMs, fmtNum } from './num.js';
 import { AnyGauge, Card, Part } from './kit.jsx';
 import { epochChanges } from './stats.js';
+import FitLine from '../FitLine.jsx';
 
 const say = (d, lang, how) => whenIs(d, how, lang);
 const signed = (v, n = 2) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(n)}`;
@@ -39,7 +40,7 @@ export default function RetargetCard({ retarget, lang = 'en', tt = (x) => x }) {
                   <span style={{ position: 'absolute', left: -4, right: -4, textAlign: 'center', fontSize: '.48rem', fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap', ...(plus ? { bottom: `calc(${100 - (y - h)}% + 2px)` } : { top: `calc(${y + h}% + 2px)` }) }}>{signed(b.chg, 1)}</span>
                 </div>); })}
             </div>
-            <div style={{ display: 'flex' }}>{bars.map((b, i) => <span key={i} className="lc-cut" style={{ flex: '1 1 0', minWidth: 0, textAlign: 'center', fontSize: '.46rem', color: b.next ? 'var(--text-1)' : 'var(--dim)', textOverflow: 'clip' }}>{b.next ? tt('NEXT') : i && new Date(b.t).getMonth() === new Date(bars[i - 1].t).getMonth() ? '' : say(new Date(b.t), lang, { month: 'short' })}</span>)}</div>
+            <div style={{ display: 'flex' }}>{bars.map((b, i) => <FitLine key={i} or={['']} style={{ flex: '1 1 0', minWidth: 0, textAlign: 'center', fontSize: '.46rem', color: b.next ? 'var(--text-1)' : 'var(--dim)', textOverflow: 'clip', ...(b.next && { marginLeft: -5 }) }}>{b.next ? tt('NEXT') : i && new Date(b.t).getMonth() === new Date(bars[i - 1].t).getMonth() ? '' : say(new Date(b.t), lang, { month: 'short' })}</FitLine>)}</div>
           </div>
         </Part>
       ) : prev != null && <div className="lc-note lc-mid">{tt('Last epoch')}: <b className={prev >= 0 ? 'lc-r' : 'lc-g'}>{signed(prev)}%</b></div>}

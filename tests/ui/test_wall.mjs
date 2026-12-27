@@ -86,3 +86,15 @@ test('the page is an old one when the pool hands out another script', async () =
   const page = fs.readFileSync(path.join(UI, 'index.html'), 'utf8'); assert.match(page, /<script type="module" src=/);
   globalThis.document = { querySelector: () => null }; says('x'); assert.equal(await newerPage(), false);
 });
+
+// The copy the browser keeps for offline use (public/sw.js), where a page may have one (over https)
+test('the film and the look for a newer version go past the offline copy; what it is for still works', async () => {
+  const code = fs.readFileSync(path.join(UI, 'public', 'sw.js'), 'utf8'), on = {}, kept = new Map(), net = [];
+  const cache = { match: async (r) => kept.get(r.url), put: async (r, x) => { kept.set(r.url || r, x); }, add: async () => {} };
+  const self = { addEventListener: (k, f) => { on[k] = f; }, location: { origin: 'https://pool' }, skipWaiting() {}, clients: { claim() {} } };
+  new Function('self', 'caches', 'fetch', 'URL', 'Request', code)(self, { open: async () => cache, match: cache.match, keys: async () => [], delete: async () => true }, async (r) => { net.push(r.url); return { status: 200, ok: true, type: 'basic', clone() { return this; } }; }, URL, class { constructor(url) { this.url = url; } });
+  const ask = async (url, { headers = {}, ...o } = {}) => { let answer = null; on.fetch({ request: { method: 'GET', url: 'https://pool' + url, headers: new Headers(headers), cache: 'default', mode: 'cors', ...o }, respondWith: (p) => { answer = p; } }); if (answer) await answer; return !!answer; };
+  assert.equal(await ask('/wall/awake.mp4?v=1', { headers: { range: 'bytes=0-1' } }), false, 'a part of the film'); assert.equal(await ask('/?wall=123', { cache: 'no-store' }), false, 'is there a newer version?');
+  for (const p of ['/api/state', '/ws', '/metrics']) assert.equal(await ask(p), false, p); assert.equal(kept.size, 0);
+  assert.equal(await ask('/crew/s19.webp?v=2'), true); await new Promise((r) => setTimeout(r, 5)); assert.equal(kept.size, 1, 'a picture is kept'); assert.equal(await ask('/', { mode: 'navigate' }), true); assert.ok(kept.has('/'), 'and the page');
+});

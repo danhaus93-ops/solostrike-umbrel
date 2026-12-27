@@ -9,6 +9,7 @@ import { said } from '../../words.js';
 import { isSteam } from '../steam/calm.js';
 import { AnyGauge, Card, useTick } from './kit.jsx';
 import { Lamp } from './art.jsx';
+import FitLine from '../FitLine.jsx';
 
 const ROWS = [['containers', 'CONTAINERS'], ['api', 'API'], ['persistence', 'PERSISTENCE'], ['ckpool', IS_CASH ? 'POOL' : 'CKPOOL'], ['zmq', 'ZMQ'], ['disk', 'DISK']];
 const HEAD = { green: ['ALL SYSTEMS GO', 'var(--green)'], amber: ['MINOR ISSUES', 'var(--amber)'], red: ['DEGRADED', 'var(--red)'] };
@@ -31,7 +32,7 @@ export default function HealthCard({ health, errored = false, onOpen, lastShareA
       <div style={{ fontSize: 'clamp(.9rem,3.3cqh,1.15rem)', fontWeight: 700, letterSpacing: '.07em', lineHeight: 1.2, color: col, textShadow: `0 0 10px color-mix(in srgb, ${col} 45%, transparent)` }}>{tt(head)}{errored && <span className="lc-note" style={{ marginInlineStart: 8, fontWeight: 400, letterSpacing: 0 }}>{tt('· endpoint unreachable')}</span>}</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'clamp(5px,1.7cqh,13px) 10px' }}>
         {ROWS.map(([k, l]) => { const c = (health.checks && health.checks[k]) || {}, s = c.status || 'red'; return (
-          <div key={k} className="lc-row" data-check={k} data-status={s} style={{ gap: 7 }}><Lamp color={COL[s] || COL.red}/><div className="lc-w"><div className="lc-lab" style={{ color: 'var(--text-1)' }}>{tt(l)}</div><div className="lc-note lc-cut" title={said(c.value) || ''} style={{ fontSize: '.52rem', lineHeight: 1.3 }}>{said(c.value) || '—'}</div></div></div>); })}
+          <div key={k} className="lc-row" data-check={k} data-status={s} style={{ gap: 7 }}><Lamp color={COL[s] || COL.red}/><div className="lc-w"><div className="lc-lab" style={{ color: 'var(--text-1)' }}>{tt(l)}</div><FitLine as="div" className="lc-note lc-cut" or={[(said(c.value) || '').split(' · ')[1]]} title={said(c.value) || ''} style={{ fontSize: '.52rem', lineHeight: 1.3 }}>{said(c.value) || '—'}</FitLine></div></div>); })}
       </div>
       <div className={look ? 'lk-gauges' : 'lc-grow'} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', alignContent: 'space-evenly', justifyItems: 'center', gap: look ? '7px 2px' : 2 }}>
         {G.map(({ k, small, ...g }) => <div key={k} data-gauge={k} style={{ textAlign: 'center' }}><AnyGauge {...g} label={`${g.big} ${small}`} size={size}/><span className="lc-lab" style={{ marginTop: isSteam() ? -2 : look ? 2 : -8 }}>{small}</span></div>)}

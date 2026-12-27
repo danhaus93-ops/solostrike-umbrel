@@ -80,6 +80,11 @@ export function layout(w, h, widest) {
   return best;
 }
 
+// On two lines a name is as wide as the wider of them, wherever it may break. "Самый удачливый Striker" broke after its
+// first word and lost its last one: a little smaller, it stands on two (3.9.53)
+export const halves = (s) => { const w = String(s).split(' '); return w.slice(1).map((_, i) => [w.slice(0, i + 1).join(' '), w.slice(i + 1).join(' ')]); };
+const anywhere = /[\u0e00-\u0e7f\u3000-\ud7af]/;      // languages that need no space to break a line
+
 // Taken down: large, turning a little in the light
 export function Close({ x, onClose, fresh = false, who = '', tt }) {
   const back = useRef(null); useEffect(() => { if (back.current) back.current.focus({ preventScroll: true }); }, []);
@@ -103,6 +108,8 @@ export default function TrophyCard({ state, nameOf = (x) => x, tt = (x) => x }) 
   // the first time this browser sees the shelf they come down on it one by one
   const [first] = useState(() => !calm() && !loadSeen());
   const said = (t) => `${t.name}${t.n > 1 ? ` ×${t.n}` : ''}`, wide = useWidths(list.map(said), box, 0.6, '--fd', 600), far = useWidths(list.map((t) => (t.got ? '' : t.text)), box, 0.52, '--fm', 400);
+  const cuts = list.map((t) => halves(said(t))), parts = useWidths(cuts.flat(2), box, 0.6, '--fd', 600);
+  let at = 0; const narrow = cuts.map((c, i) => Math.min(wide[i] * (anywhere.test(list[i].name) ? 0.62 : 1), ...c.map(() => Math.max(parts[at++], parts[at++]))));
   const L = w > 0 && h > 60 ? layout(w, h, Math.max(...wide)) : null, x = open && list.find((t) => t.id === open.id);
   if (!state) return <Card id="trophies" title={tt('Trophy room')}><div className="lc-empty">{tt('Collecting data…')}</div></Card>;
   return (
@@ -113,10 +120,10 @@ export default function TrophyCard({ state, nameOf = (x) => x, tt = (x) => x }) 
           <div className={`tr-room${first ? ' first' : ''}`} data-cols={L.cols} style={{ '--tw': `${L.size.toFixed(1)}px` }}>
             {Array.from({ length: L.rows }, (_, r) => (
               <div key={r} className="tr-shelf" style={{ gridTemplateColumns: `repeat(${L.cols}, minmax(0, 1fr))` }}>
-                {list.slice(r * L.cols, (r + 1) * L.cols).map((t, i, _, k = r * L.cols + i, fit = room(w / L.cols) / wide[k]) => (
+                {list.slice(r * L.cols, (r + 1) * L.cols).map((t, i, _, k = r * L.cols + i, fit = room(w / L.cols) / (L.two ? narrow[k] * 1.02 : wide[k])) => (
                   <button key={t.id} type="button" className={`tr${t.got ? '' : ' no'}`} data-trophy={t.id} data-got={t.got || undefined} style={{ '--i': k }} onClick={(e) => setOpen({ id: t.id, card: e.currentTarget.closest('.lc') })}>
                     <Cup id={t.id} plate={t.plate} off={!t.got} label={t.name}/>
-                    {L.text && <b className={L.two ? 'two' : undefined} style={!L.two && fit < 1 ? { fontSize: `calc(.6rem * ${fit.toFixed(3)})` } : undefined}>{said(t)}</b>}
+                    {L.text && <b className={L.two ? 'two' : undefined} style={fit < 1 ? { fontSize: `calc(.6rem * ${Math.max(0.7, fit).toFixed(3)})` } : undefined}>{said(t)}</b>}
                     {L.text && (t.got ? <small>{t.at ? day(t.at) : '✓'}</small> : <small style={{ fontSize: `calc(.52rem * ${Math.min(1, (w / L.cols - 7) / Math.max(1, far[k])).toFixed(3)})` }}>{t.text}{t.p > 0 && <i className="tr-pg"><i style={{ width: `${(t.p * 100).toFixed(1)}%` }}/></i>}</small>)}
                   </button>
                 ))}

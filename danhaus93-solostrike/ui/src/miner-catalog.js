@@ -182,4 +182,7 @@ export function guessModel(w) {
   return CATALOG.find((x) => x.named && x.named.test(n)) || BY_ID.unknown;
 }
 export const minerModel = (w) => pickedModel(w) || guessModel(w);
+// A model's name where there is little room: without its maker, "Nano 3S" for "Avalon Nano 3S", if what is left still
+// says which it is ('' if it doesn't: "Lucky Miner", "Avalon Q"). 3.9.53
+export function shortModel(name) { const rest = String(name || '').trim().split(/\s+/).slice(1).join(' '); return /\d/.test(rest) || (rest.length > 3 && !/^miner$/i.test(rest)) ? rest : ''; }
 export const minerKind = (w) => minerModel(w).art;

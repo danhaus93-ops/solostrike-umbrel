@@ -12,14 +12,15 @@ import { tones } from '../looks/tones.js';
 import { ltr } from './num.js';
 import { useMore, useOnScreen } from './box.js';
 import { saveCsv } from '../../download.js';
+import FitLine from '../FitLine.jsx';
 export { useBox } from './box.js';
 
 export function Card({ id, title, right, onClick, children, label }) {
-  const ref = useOnScreen();
+  const ref = useOnScreen(), one = right && (typeof right !== 'object' || (right.props.className || '').includes('lc-hr'));      // a heading of one line, whatever stands beside it
   return (
     <div ref={ref} style={{ ...card, ...(onClick ? { cursor: 'pointer' } : null) }} className={`fade-in ss-card-chrome lc${calm() ? ' lc-still' : ''}`} data-lc={id} onClick={onClick} aria-label={label}>
       <div className="lc-in">
-        <div className={`lc-h${right && (typeof right !== 'object' || (right.props.className || '').includes('lc-hr')) ? ' fit' : ''}`}><span>▸ {title}</span>{right != null && right !== false && (typeof right === 'object' ? right : <span className="lc-hr">{right}</span>)}</div>
+        <div className={`lc-h${one ? ' fit' : ''}`}>{one ? <FitLine least={0.7}>▸ {title}</FitLine> : <span>▸ {title}</span>}{right != null && right !== false && (typeof right === 'object' ? right : <span className="lc-hr">{right}</span>)}</div>
         {children}
       </div>
     </div>
@@ -44,7 +45,7 @@ export const Part = ({ title, right, grow = false, className = '', fill = false,
 );
 export const Stats = ({ of, className = '' }) => (
   <div className={`lc-stats ${className}`}>
-    {of.filter(Boolean).map(([l, v, u, c]) => <div key={l}><span className="lc-lab">{l}</span><b className={c ? `lc-${c}` : undefined}><bdi dir="ltr">{v}{u ? <i>{u}</i> : null}</bdi></b></div>)}
+    {of.filter(Boolean).map(([l, v, u, c]) => <div key={l}><FitLine className="lc-lab" least={0.7}>{l}</FitLine><b className={c ? `lc-${c}` : undefined}><bdi dir="ltr">{v}{u ? <i>{u}</i> : null}</bdi></b></div>)}
   </div>
 );
 

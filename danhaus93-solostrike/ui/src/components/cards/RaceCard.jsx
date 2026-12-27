@@ -9,6 +9,7 @@ import { trophyArt, trophyPicture } from '../../trophy-art.js';
 import { FlagNode } from '../../RosterFlagPicker.jsx';
 import { normalizeCode } from '../../rosterFlags.js';
 import ThemeCoin from '../ThemeCoin.jsx';
+import FitLine from '../FitLine.jsx';
 import '../../styles/race.css';
 
 export function Crown({ size = 40, style }) {
@@ -19,8 +20,6 @@ export function Crown({ size = 40, style }) {
 const Flag = ({ rf, size = 13 }) => { const c = rf ? normalizeCode(rf) : null; return c && c !== 'auto' ? <FlagNode code={c} size={size}/> : null; };
 
 const TOP = 80, ROW = 45;
-// one line, in smaller letters where there is less room
-const Small = ({ children }) => { const n = [...children.replace(/[\u2066\u2069]/g, '')].reduce((k, c) => k + (/[\u1100-\uffdc]/.test(c) ? 1 : 0.607), 0); return <small className="lc-cut" style={{ fontSize: `clamp(.44rem, calc(100cqw / ${n.toFixed(2)}), .56rem)` }}>{children}</small>; };
 export default function RaceCard({ networkStats: ns, mine, ownTheme, onJoinPulse = null, tt = (x) => x }) {
   const now = useTick(30000), R = race(ns, mine, ownTheme), [box, , h] = useBox(), on = !!(ns && ns.enabled), [joining, setJoining] = useState(false);
   // whose luck went up since the last look
@@ -34,7 +33,7 @@ export default function RaceCard({ networkStats: ns, mine, ownTheme, onJoinPulse
   const what = tt('Luck is your best share compared to the work you did this week. 1× is what to expect, so everyone has the same chance.');
   const lastWeek = R.last && (
     <div className="rc-last" data-race-last={R.last.winner.id}>
-      <Crown size={34}/><span>{tt('Last week')}</span><b className="lc-cut">{R.last.winner.id === 'you' ? tt('YOU') : R.last.winner.alias || handle(R.last.winner.id)}</b><Flag rf={R.last.winner.rf}/><i>{fmtLuck(R.last.winner.luck)}</i>
+      <Crown size={34}/><span>{tt('Last week')}</span><FitLine as="b" least={0.66} beside={`${R.last.winner.rf || ''}${R.last.winner.luck}`}>{R.last.winner.id === 'you' ? tt('YOU') : R.last.winner.alias || handle(R.last.winner.id)}</FitLine><Flag rf={R.last.winner.rf}/><i>{fmtLuck(R.last.winner.luck)}</i>
     </div>
   );
   if (!on) return (
@@ -60,7 +59,7 @@ export default function RaceCard({ networkStats: ns, mine, ownTheme, onJoinPulse
             <div key={r.key} className={`rc${i ? '' : ' one'}${r.own ? ' me' : ''}${hit[r.key] ? ' go' : ''}`} data-race={r.no} data-key={r.key} style={{ transform: `translateY(${i ? TOP + (i - 1) * ROW : 0}px)` }}>
               <span className="rc-no">{r.no}</span>
               <span className="rc-coin"><ThemeCoin art={r.coin} size={i ? 34 : 50}/>{!i && <Crown size={48}/>}</span>
-              <span className="rc-who"><span className="rc-nm"><b className="lc-cut">{r.own ? tt('YOU') : r.name}</b><Flag rf={r.rf}/></span><Small>{`${fmtHr(r.hashrate)} · ${tt('best share')} ${fmtDiff(r.best)}`}</Small></span>
+              <span className="rc-who"><span className="rc-nm"><FitLine as="b" beside={r.rf || ''}>{r.own ? tt('YOU') : r.name}</FitLine><Flag rf={r.rf}/></span><FitLine as="small" least={0.8} or={[`${fmtHr(r.hashrate)} · ★ ${fmtDiff(r.best)}`]} style={{ fontSize: '.56rem' }}>{`${fmtHr(r.hashrate)} · ${tt('best share')} ${fmtDiff(r.best)}`}</FitLine></span>
               <span className="rc-x">{fmtLuck(r.luck)}</span>
               {hit[r.key] && <em aria-hidden="true">{fmtDiff(hit[r.key])}</em>}
               <i className="rc-bar" style={{ width: `${Math.min(100, (100 * r.luck) / most).toFixed(1)}%` }}/>

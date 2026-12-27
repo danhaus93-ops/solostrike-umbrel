@@ -49,10 +49,11 @@ import CashCelebration from './components/CashCelebration.jsx';
 import YearReviewCard from './components/YearReview.jsx';
 import MinerArt from './components/MinerArt.jsx';
 import Amount from './components/Amount.jsx';
+import FitLine from './components/FitLine.jsx';
 import ThemeCoin from './components/ThemeCoin.jsx';
 import { COINS } from './themeCoins.js';
 import MinerPicker, { MinerPictureButton } from './components/MinerPicker.jsx';
-import { pickedModel, setMinerModels, setMinerPhotos, minerKind } from './miner-catalog.js';
+import { pickedModel, setMinerModels, setMinerPhotos, minerKind, shortModel } from './miner-catalog.js';
 import { yearReviewShows } from './year-review.js';
 import NewsPopup from './components/NewsPopup.jsx';
 import { newsFor, firstVisit, readSeen, markSeen } from './news.js';
@@ -98,7 +99,7 @@ import { mineTitle } from './components/mine/mole.js';
 import MinePreview from './components/mine/preview.jsx';
 import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
-import { svScale, svKind, SV_COLORS } from './strike-velocity.js';
+import { rateNow, svScale, svKind, SV_COLORS } from './strike-velocity.js';
 import { FP_FILL_STOPS } from './firepower-fill.js';
 import { blockAlertFor, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
@@ -2348,17 +2349,13 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
   const all = Array.isArray(spsHistory) ? spsHistory : [];
   const filtered = all.filter(p => p && p.ts >= cutoff);
 
-  // Live sps — prefer the API's sps1m field, fall back to estimate from
-  // hashrate (hashrate / 2^32 = shares/sec at diff 1).
-  const liveSps = currentSps > 0
-    ? currentSps
-    : (hashrate > 0 ? hashrate / 4294967296 : 0);
+  const liveSps = rateNow(currentSps, all);   // null: nobody knows yet
 
   // Median of the visible window for color thresholding
   const sortedVals = filtered.map(p => p.sps || 0).filter(v => v > 0).sort((a, b) => a - b);
   const median = sortedVals.length > 0
     ? sortedVals[Math.floor(sortedVals.length / 2)]
-    : liveSps;
+    : liveSps || 0;
 
   // For bar widths/spacing — chart targets ~140 visible bars max.
   // 1h × 1min sample = 60 bars (gentle), 24h would be 1440 (way too dense),
@@ -2394,7 +2391,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
   // Headline number formatting — shares/sec or shares/min for readability
   const headlineVal = liveSps;
   const headlineUnit = headlineVal >= 1 ? 's' : 'm';
-  const headlineNumber = headlineVal >= 1
+  const headlineNumber = headlineVal == null ? '—' : headlineVal >= 1
     ? headlineVal.toFixed(1)
     : (headlineVal * 60).toFixed(1);
 
@@ -2681,7 +2678,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
             <div data-closest-best="" style={{ ...L.figure, fontSize: '2.1rem', lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
             <div data-closest-pct="" style={{ color: 'var(--unit)', fontWeight: 700, margin: '0.1rem 0 0.3rem' }}>{p0}{pctText}{p1}</div>
-            <div data-closest-by="" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div>
+            <div data-closest-by="" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: who ? 'nowrap' : 'normal' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div>
             <div data-closest-net="">{n0}<b style={{ color: 'var(--unit)', fontWeight: 700 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}</div>
           </div>
         </div>
@@ -2691,7 +2688,7 @@ function ClosestStrike({ best, netDiff, by = null, aliases, lang, tt = (x) => x,
           <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--fm)', fontSize: '0.68rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
             <div data-closest-best="" style={{ fontFamily: 'var(--fd)', fontSize: '2.1rem', fontWeight: 700, lineHeight: 1.05, color: 'var(--text-1)' }}>{fmtDiffShort(best)}</div>
             <div data-closest-pct="" style={{ color: '#FCD34D', margin: '0.1rem 0 0.3rem' }}>{p0}{pctText}{p1}</div>
-            <div data-closest-by="" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div>
+            <div data-closest-by="" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: who ? 'nowrap' : 'normal' }}>{who ? `${who}${when ? ` · ${when}` : ''}` : tt('best share diff')}</div>
             <div data-closest-net="">{n0}<b style={{ color: '#FCD34D', fontWeight: 600 }}>{netDiff > 0 ? fmtDiffShort(netDiff) : '—'}</b>{n1}</div>
           </div>
         </div>
@@ -3060,7 +3057,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                   <div style={{display:'flex',alignItems:'baseline',gap:6,minWidth:0}}>
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.72rem',color:'var(--text-1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',fontWeight:500,minWidth:0}} title={w.name}>{disp}</span>
                     {/* the name first: on a narrow phone its type gives way */}
-                    {minerLabel(w) && <span style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',color:'var(--text-3)',textTransform:'uppercase',whiteSpace:'nowrap',flexShrink:1e6,minWidth:0,overflow:'hidden',textOverflow:'ellipsis'}}>{minerLabel(w)}</span>}
+                    {minerLabel(w) && <FitLine or={[shortModel(minerLabel(w))]} least={0.8} hide beside={`${disp}|${w.hashrate}|${w.bestshare}|${w.poolAlignment?.status}`} title={minerLabel(w)} style={{fontFamily:'var(--fd)',fontSize:'0.6rem',letterSpacing:'0.08em',color:'var(--text-3)',textTransform:'uppercase',flexShrink:1e6,minWidth:0}}>{minerLabel(w)}</FitLine>}
                     {(() => {
                       // v1.9.0: tiny pool-alignment badge — only renders when
                       // miner-poller has produced a result. Tap the row to see
@@ -4222,10 +4219,8 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
           {/* Row 1: label + BTC value (left) · fiat (right) */}
           <div style={{display:'flex', alignItems:'baseline', justifyContent:'space-between', gap:10}}>
             <div style={{display:'flex', alignItems:'baseline', gap:8, flex:1, minWidth:0}}>
-              {isSteam() && tt('Block Reward').length < 15 && <Icon k={IS_CASH ? 'cash' : 'ore'} size={28} style={{alignSelf:'center', margin:'-7px -2px -7px -4px'}}/>}
-              <span style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.13em', textTransform:'uppercase', color:'var(--text-2)', whiteSpace:'nowrap', minWidth:0, overflow:'hidden', textOverflow:'ellipsis'}}>
-                {tt('Block Reward')}
-              </span>
+              {isSteam() && tt('Block Reward').length < 15 && window.innerWidth > 350 && <Icon k={IS_CASH ? 'cash' : 'ore'} size={28} style={{alignSelf:'center', margin:'-7px -2px -7px -4px'}}/>}
+              <FitLine least={0.72} or={[tt('Reward')]} beside={`${totalBtc}|${totalFiat}`} style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.13em', textTransform:'uppercase', color:'var(--text-2)', minWidth:0}}>{tt('Block Reward')}</FitLine>
               <span style={{
                 fontFamily:'var(--fd)', fontSize:'1.05rem', fontWeight:800, lineHeight:1, flexShrink:0, whiteSpace:'nowrap',
                 fontVariantNumeric:'tabular-nums',
@@ -9132,7 +9127,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
             {tt("Broadcast your pool's anonymous stats to the LoneStrike Pulse network. See how many other solo pools exist. Opt-in, can be turned off any time.")}
           </div>
           <div className="ls-pulse-shares" style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)',marginTop:5,lineHeight:1.5}}>
-            {tt('What it sends: hashrate, number of miners, blocks found, version, OS and theme. Your place, flag, name, best difficulty and tuning only if you add them. Never your payout address or the names of your miners.')}
+            {tt('What it sends: hashrate, number of miners, blocks found, best shares, the week’s work, the day you joined, version, OS and theme, and how each miner model is tuned (average clock, voltage, speed, watts, heat, fan and rejects). Your place, flag and name only if you add them. Never your payout address or the names of your miners.')}
           </div>
         </div>
       </div>
@@ -10282,7 +10277,7 @@ function StaticPulseMesh({ peers, ownPin, tt = (x) => x }) {
     const list = meshPeers(peers, 1), counts = list.length ? list.map((p) => Math.max(0, p.workers | 0)) : [1];
     return (
       <StillDeck counts={counts}>
-        <span style={{ position:'absolute', left:0, right:0, bottom:8, textAlign:'center', fontFamily:'var(--fm)', fontSize:'0.55rem', letterSpacing:'0.06em', color:'var(--text-2)', opacity:0.75 }}>{counts.length} {counts.length === 1 ? tt('NODE') : tt('NODES')}</span>
+        <span className="ls-mesh-count" style={{ position:'absolute', left:0, right:0, bottom:8, textAlign:'center', fontFamily:'var(--fm)', fontSize:'0.55rem', letterSpacing:'0.06em', color:'var(--text-2)', opacity:0.75 }}>{counts.length} {counts.length === 1 ? tt('NODE') : tt('NODES')}</span>
       </StillDeck>
     );
   }
@@ -10357,14 +10352,11 @@ function StaticPulseMesh({ peers, ownPin, tt = (x) => x }) {
       <div style={{ position:'absolute', left:'50%', top:'50%', width:'min(100cqw, 200cqh)', aspectRatio:'2', transform:'translate(-50%, -50%)' }}>
       <svg {...view}>
         {cubeRenders.slice(0, ownAt).map(drawn)}
-        <text x={VB_W - 2} y={VB_H - 3} textAnchor="end"
-          fontFamily="JetBrains Mono, monospace" fontSize="3"
-          fill="var(--text-2)" letterSpacing="0.2" opacity="0.7">
-          {N} {N === 1 ? tt('NODE') : tt('NODES')}
-        </text>
       </svg>
       {['ss-mesh-own-glow', 'ss-mesh-own-cube'].map((k) => <svg {...view} key={k} className={k} style={{ ...view.style, transformOrigin: `${own.screenX / 2}% ${own.screenY}%` }}>{drawn(own)}</svg>)}
       {ownAt < cubeRenders.length - 1 && <svg {...view}>{cubeRenders.slice(ownAt + 1).map(drawn)}</svg>}
+      {/* 3.9.53: as a part of the picture it got as small as that: letters of four pixels on a phone, and in Arabic, where a drawing's "end" is its left, it stood outside of it */}
+      <span className="ls-mesh-count" style={{ position:'absolute', right:'1%', bottom:'2%', fontFamily:'var(--fm)', fontSize:'0.55rem', letterSpacing:'0.06em', color:'var(--text-2)', opacity:0.75 }}>{N} {N === 1 ? tt('NODE') : tt('NODES')}</span>
       </div>
     </div>
   );
@@ -14078,7 +14070,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                   fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)',
                   lineHeight:1.5,
                 }}>
-                  {tt('Your pulse broadcasts every 2.5 min over nostr.')}<br/>
+                  {tt('Your pulse broadcasts every 5 min over nostr.')}<br/>
                   {tt('Other Strikers will appear here as they come online.')}
                 </div>
               </div>
@@ -17595,7 +17587,7 @@ export default function App() {
     hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} found={foundOnHunt} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
     luck: <LuckCard tt={tt} luck={poolState?.luck} odds={poolState?.odds} effort={poolState?.snapshots?.blockEffort} sharesThisRound={Math.max(0,(poolState?.shares?.accepted||0)-(poolState?._sharesAtLastBlock||0))} netDiff={Number(poolState?.network?.difficulty) || 0}/>,
     retarget: IS_CASH ? null : <RetargetCard tt={tt} lang={lang} retarget={poolState?.retarget}/>,
-    shares: <ShareCard tt={tt} lang={lang} shares={poolState?.shares} pool={poolState?.pool} hashrate={poolState?.hashrate?.current} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,
+    shares: <ShareCard tt={tt} lang={lang} shares={poolState?.shares} pool={poolState?.pool} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,
     best: <TopMiners tt={tt} lang={lang} workers={workers} poolBest={poolState?.bestshare} lifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onReset={resetBestDiff} onWorkerClick={setSelectedWorker} nameOf={nameOf} labelOf={minerLabel}/>,
     closestcalls: <NearStrikes tt={tt} closestCalls={poolState?.snapshots?.closestCalls} netDiff={Number(poolState?.network?.difficulty) || 0} workers={workers} trend={poolState?.snapshots?.bestTrend} history={poolState?.shares?.bestHistory} nameOf={nameOf}/>,
     trophies: <TrophyCard tt={tt} state={poolState?.trophies} nameOf={nameOf}/>,

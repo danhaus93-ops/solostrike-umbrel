@@ -21,6 +21,16 @@ export function svScale(values) {
   return { top, yMax: top * 1.1, capped: v.filter((x) => x > top).length };
 }
 
+// How many shares a second now: the pool's own number, else the newest bar's if that isn't an old one; null while nobody
+// knows. Until 3.9.53 the hashrate over 2^32 stood in for it: how many shares that would be at a difficulty of 1, which
+// no miner here has. "56994.6 shares/s", over bars of 0.6, in the minute after every restart of the pool.
+export function rateNow(sps, history, now = Date.now()) {
+  if (Number(sps) > 0) return Number(sps);
+  const last = Array.isArray(history) && history.length ? history[history.length - 1] : null;
+  if (!last) return null;
+  return now - last.ts < 600e3 ? Math.max(0, Number(last.sps) || 0) : 0;
+}
+
 // The bar colors, the legend's dots included. Anomaly has its own color: it
 // was the look's accent (--amber), which in the Cash and Matrix looks is the
 // very green of a normal bar, and close to Offline's red in four others;

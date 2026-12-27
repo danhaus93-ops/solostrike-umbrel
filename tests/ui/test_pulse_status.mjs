@@ -3,6 +3,7 @@
 //   cd danhaus93-solostrike/api && node --test ../../tests/ui/test_pulse_status.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -65,4 +66,23 @@ test('the Tor line: "Routing all relays through Tor" only with a relay connected
   assert.equal(torLine({ enabled: true }, 'tor', true).text, 'Routing all relays through Tor. Privacy active.');
   assert.equal(torLine({ enabled: true }, 'direct', true).tone, 'warn');
   assert.equal(torLine(ns(H({})), null, false), null, 'Tor off: no line');
+});
+
+// Settings and the README say what a broadcast holds (3.9.53: Settings still said that the best share and the tuning
+// only go out "if you add them", and nothing of the week's work). A new field in it has to be named here, and in both
+test('what the app says it sends over Pulse is what it sends', () => {
+  const root = new URL('../../', import.meta.url), read = (f) => fs.readFileSync(new URL(f, root), 'utf8');
+  const api = read('danhaus93-solostrike/api/src/network-stats.js'), from = api.indexOf('const content = fitCensusContent({'), body = api.slice(from, api.indexOf('if (content === null)', from)).replace(/\/\/.*$/gm, '');
+  const app = /tt\('(What it sends: [^']+)'\)/.exec(read('danhaus93-solostrike/ui/src/App.jsx'))[1], readme = /Broadcasts contain ONLY: .+/.exec(read('README.md'))[0];
+  // the field, and the words for it in Settings and in the README
+  const SAID = {
+    ourHashrateFields: ['hashrate', 'hashrate'], workers: ['number of miners', 'worker count'], version: ['version', 'app version'], blocks: ['blocks found', 'the blocks found'], os: ['OS', 'the system it runs on'],
+    theme: ['theme', "dashboard's theme"], loc: ['Your place', 'A rough location'], rf: ['flag', 'a flag'], lastStrike: ['blocks found', "the last one's height"], firstSeen: ['the day you joined', 'when it joined'],
+    bd: ['best shares', 'the best share so far'], benchmarks: ['how each miner model is tuned', 'average tuning values per miner model'], wl: ['the week’s work', 'work and hours of this week'], alias: ['name', 'a name'],
+  };
+  const sent = new Set([...body.matchAll(/^\s{6}(\w+): /gm)].map((m) => m[1])); for (const m of body.matchAll(/\.\.\.(ourHashrateFields)|[?:{(] ?\{ (\w+)(?::| \})/g)) sent.add(m[1] || m[2]);
+  assert.deepEqual([...sent].sort(), Object.keys(SAID).sort());
+  for (const [k, [a, b]] of Object.entries(SAID)) { assert.ok(app.includes(a), `Settings: ${k}`); assert.ok(readme.includes(b), `README: ${k}`); }
+  const only = app.slice(app.indexOf('Your place')); assert.match(only, /^Your place, flag and name only if you add them\./);
+  for (const w of ['clock', 'voltage', 'speed', 'watts', 'fan', 'rejects']) assert.ok(app.includes(w), w);
 });

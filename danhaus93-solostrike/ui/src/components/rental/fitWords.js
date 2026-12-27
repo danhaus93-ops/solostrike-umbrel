@@ -7,11 +7,14 @@ import { useLayoutEffect } from 'react';
 export function fitWords(root, sel) {
   const all = [...root.querySelectorAll(sel)];
   for (const e of all) if (e.style.fontSize || e.style.letterSpacing) e.style.fontSize = e.style.letterSpacing = '';
-  const long = () => all.filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0);
+  // how many times its room it takes. Measured to the fraction: by whole numbers one that was a pixel too long stayed
+  // as it was, and ended in dots all the same (3.9.53)
+  const text = document.createRange(), wide = (x) => x.getBoundingClientRect().width, takes = (e) => { text.selectNodeContents(e); return wide(text) / wide(e); };
+  const long = () => all.filter((e) => e.clientWidth > 0 && takes(e) > 1.002);
   // twice: the three big numbers share one row, and what one gives up the others get
   for (let i = 0, now = long(); i < 2 && now.length; i++, now = long()) {
     for (const e of now) e.style.letterSpacing = '0';
-    for (const e of long()) e.style.fontSize = `${parseFloat(getComputedStyle(e).fontSize) * Math.max(0.75, (e.clientWidth - 1) / e.scrollWidth)}px`;
+    for (const e of long()) e.style.fontSize = `${parseFloat(getComputedStyle(e).fontSize) * Math.max(0.75, 0.985 / takes(e))}px`;
   }
 }
 
