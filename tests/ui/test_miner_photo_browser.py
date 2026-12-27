@@ -4,6 +4,7 @@
   - the + in the list of miners: the phone's camera or its photos, on a computer its files
   - a photo, turned the way the phone held it, is moved, zoomed and turned in the frame, and what is saved is what the
     frame showed: a small square picture without what the phone wrote into the photo
+  - the app cuts a miner out of the photo by itself, and its owner says which looks better: that, or the whole photo
   - it shows at once wherever the miner stands, comes back after a reload (asked for with the dashboard's key), and
     another miner can wear it, too
   - a transparent picture is taken whole and stands free
@@ -50,6 +51,14 @@ def quarters():
     a = np.zeros((1200, 1600, 3), np.uint8); a[:600, :800] = (220, 30, 30); a[:600, 800:] = (30, 200, 40); a[600:, :800] = (30, 60, 220); a[600:, 800:] = (235, 210, 30)
     a = np.clip(a.astype(int) + np.random.default_rng(1).integers(-9, 9, a.shape), 0, 255).astype(np.uint8)
     im = Image.fromarray(a); ex = im.getexif(); ex[0x0112] = 6; ex[0x010F] = 'SecretPhone'; b = io.BytesIO(); im.save(b, 'JPEG', quality=92, exif=ex); return b.getvalue()
+
+
+def table():
+    """a photo of an orange miner with a black fan on a wooden table, in front of a wall"""
+    H, W = 1600, 1200; y, x = np.mgrid[0:H, 0:W].astype(float); r = np.random.default_rng(2)
+    a = np.where((y < 1050)[..., None], np.stack([198 - x / 40, 188 - x / 40, 172 - x / 40], 2), np.stack([112 + 12 * np.sin(y / 9), 78 + 9 * np.sin(y / 9), 48 + 6 * np.sin(y / 9)], 2))
+    a[(x > 330) & (x < 870) & (y > 500) & (y < 1120)] = (236, 122, 26); a[np.hypot(x - 600, y - 800) < 190] = (24, 25, 28); a[(x > 380) & (x < 520) & (y >= 1120) & (y < 1230)] = (206, 98, 18)
+    b = io.BytesIO(); Image.fromarray(np.clip(a + r.normal(0, 5, a.shape), 0, 255).astype(np.uint8)).save(b, 'JPEG', quality=92); return b.getvalue()
 
 
 def lifted():
@@ -136,6 +145,12 @@ def main():
             def choose(self, data, name='IMG_1.jpg', mime='image/jpeg', field='library'):
                 self.page.locator(f'[data-photo-{field}]').set_input_files({'name': name, 'mimeType': mime, 'buffer': data})
 
+            def done(self, free=False):
+                """from the frame to what is saved: through the choice, when there is one"""
+                pg = self.page; pg.locator('[data-photo-next]').click(); pg.wait_for_function("() => document.querySelector('[data-photo-look]') || !document.querySelector('[data-miner-models]') || document.querySelector('[data-miner-photo] [role=alert]')", timeout=20000)
+                look = pg.locator(f"[data-photo-look={'cut' if free else 'photo'}]")
+                if look.count(): look.click()
+
             def frame(self):
                 b = self.page.evaluate("() => document.querySelector('[data-miner-photo] canvas').toDataURL('image/png')"); import base64; return Image.open(io.BytesIO(base64.b64decode(b.split(',')[1]))).convert('RGBA')
 
@@ -178,7 +193,7 @@ def main():
             pg.locator('[data-photo-turn]').click(); pg.wait_for_timeout(100)
             check('it can be turned', corners(app.frame()) == ['yellow', 'blue', 'green', 'red'], corners(app.frame()))
             shown = app.frame().convert('RGB')
-            pg.locator('[data-photo-save]').click()
+            app.done()
             pg.locator('[data-miner-models]').wait_for(state='detached', timeout=8000)
             path, ask, mime, body = app.posts[-1]; got = Image.open(io.BytesIO(body))
             check('what is sent is a small square picture, for the miner by its whole name', path == '/api/miner-photos' and ask == {'miner': GARAGE} and mime in ('image/webp', 'image/jpeg') and got.size == (480, 480) and len(body) < 390 * 1024, (path, ask, mime, got.size, len(body)))
@@ -203,6 +218,24 @@ def main():
             check('  no page errors', app.errors == [], app.errors[:3])
             app.close()
 
+        def cutting():
+            print('--- the app cuts the miner out by itself', flush=True)
+            for coin, theme in (('btc', 'steampunk'), ('bch', 'vault')):
+                app = App(coin, theme=theme); pg = app.page
+                app.list('garage'); pg.locator('[data-miner-own]').click(); app.choose(table()); pg.locator('[data-miner-photo=photo] canvas').wait_for(); t = time.time()
+                pg.locator('[data-photo-next]').click(); pg.locator('[data-photo-look=cut]').wait_for(timeout=20000); took = time.time() - t
+                looks = pg.evaluate("() => [...document.querySelectorAll('[data-photo-look]')].map((b) => { const c = b.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 128 ? 1 : 0; return [b.dataset.photoLook, b.textContent, Math.round(100 * n / (c.width * c.height))]; })")
+                check(f'{coin}: it offers the miner alone, and the whole photo', [l[:2] for l in looks] == [['cut', 'Cut out'], ['photo', 'With its background']] and 40 < looks[0][2] < 85 and looks[1][2] == 100 and pg.evaluate(CUT) == [], (looks, pg.evaluate(CUT)))
+                check('  in a moment', took < 12, round(took, 1))
+                pg.locator('[data-photo-frame]').click(); back = pg.locator('[data-miner-photo=photo] canvas').count(); app.done(free=True); pg.locator('[data-miner-models]').wait_for(state='detached', timeout=8000)
+                _, ask, mime, body = app.posts[-1]; got = np.asarray(Image.open(io.BytesIO(body)).convert('RGBA')).astype(int); full = got[..., 3] > 200; ink = got[full][:, :3]
+                wall = ((abs(ink - np.array([185, 175, 159])).max(1) < 24)).mean(); orange = ((ink[:, 0] > 190) & (ink[:, 2] < 80)).mean(); black = (ink.max(1) < 60).mean()
+                check('  back, on again, and what is sent is the miner without the wall', back == 1 and ask == {'miner': GARAGE, 'cut': '1'} and wall < .01 and orange > .5 and black > .2 and got[4, 4, 3] == 0, (back, ask, round(wall, 3), round(orange, 2), round(black, 2)))
+                xs, ys = np.where(full.any(0))[0], np.where(full.any(1))[0]
+                check('  as large as its square', max(xs.max() - xs.min(), ys.max() - ys.min()) / got.shape[0] > .9, (xs.min(), xs.max(), ys.min(), ys.max()))
+                a = app.art('garage'); check('  and it stands free in The Crew', a[0].startswith('cut-') and a[2] == '0px' and app.errors == [], (a, app.errors[:2]))
+                app.close()
+
         def lifting():
             print('--- a miner lifted out of its photo, on a computer, in both apps', flush=True)
             for coin, theme in (('btc', 'classic'), ('bch', 'greenback')):
@@ -225,8 +258,9 @@ def main():
             app.choose(b'this is no picture at all' * 40, 'notes.jpg'); alert = pg.locator('[data-miner-photo] [role=alert]'); alert.wait_for(timeout=4000)
             check('what is no picture says so', "can't be opened" in alert.inner_text() and pg.locator('[data-miner-photo] canvas').count() == 0, alert.inner_text())
             for status, words in ((500, 'could not be saved'), (409, 'room for 24 photos')):
-                app.choose(quarters()); pg.locator('[data-miner-photo=photo] canvas').wait_for(); app.answer = status; pg.locator('[data-photo-save]').click(); alert.wait_for(timeout=5000)
-                check(f'one that could not be saved ({status}) says so, and changes nothing', words in alert.inner_text() and app.art('garage')[0] == 'crate' and pg.locator('[data-photo-save]').is_enabled(), (alert.inner_text(), app.art('garage')))
+                app.choose(quarters()); pg.locator('[data-miner-photo=photo] canvas').wait_for(); app.answer = status; app.done(); alert.wait_for(timeout=5000)
+                check(f'one that could not be saved ({status}) says so, and changes nothing', words in alert.inner_text() and app.art('garage')[0] == 'crate', (alert.inner_text(), app.art('garage')))
+                if pg.locator('[data-photo-frame]').count(): pg.locator('[data-photo-frame]').click()
                 pg.locator('[data-photo-again]').click()
             app.answer = 200; pg.locator('[data-photo-back]').click()
             check('back leads to the list', pg.locator('[data-miner-model]').count() > 20)
@@ -239,13 +273,14 @@ def main():
             for lang in LANGS:
                 app = App(size=(320, 568), lang=lang); pg = app.page; app.list('garage'); said[lang] = [pg.locator('[data-miner-own]').inner_text()]; bad = pg.evaluate(CUT)
                 pg.locator('[data-miner-own]').click(); said[lang] += pg.evaluate(words); bad += pg.evaluate(CUT)
-                app.choose(quarters()); pg.locator('[data-miner-photo=photo] canvas').wait_for(); said[lang] += pg.evaluate(words); bad += pg.evaluate(CUT)
+                app.choose(table()); pg.locator('[data-miner-photo=photo] canvas').wait_for(); said[lang] += pg.evaluate(words); bad += pg.evaluate(CUT)
+                pg.locator('[data-photo-next]').click(); pg.locator('[data-photo-look=cut]').wait_for(timeout=20000); said[lang] += pg.evaluate(words); bad += pg.evaluate(CUT)
                 check(f'{lang}: nothing is cut off or sticks out', bad == [] and app.errors == [], (bad, app.errors[:2]))
                 app.close()
             same = [(lang, a) for lang in LANGS if lang != 'en' for a, b in zip(said[lang], said['en']) if a == b]
-            check('and none is left in English', same == [] and all(len(v) == len(said['en']) >= 8 for v in said.values()), (same, len(said['en'])))
+            check('and none is left in English', same == [] and all(len(v) == len(said['en']) >= 12 for v in said.values()), (same, len(said['en'])))
 
-        for part in (phone, lifting, trouble, languages):
+        for part in (phone, cutting, lifting, trouble, languages):
             try:
                 part()
             except Exception as e:      # a missing element ends that part, not the run
