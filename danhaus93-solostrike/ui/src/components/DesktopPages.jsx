@@ -655,7 +655,7 @@ export default function DesktopPages({
   const hr=poolState?.hashrate||{}, pool=poolState?.pool||{}, shares=poolState?.shares||{}, ns=poolState?.networkStats||{};
   const net=poolState?.network||{}, snap=poolState?.snapshots||{}, odds=poolState?.odds||{}, reward=poolState?.blockReward||{}, mp=poolState?.mempool||{}, retarget=poolState?.retarget||{}, luck=poolState?.luck||{};
   const blocks=Array.isArray(poolState?.netBlocks)?poolState.netBlocks:(Array.isArray(poolState?.blocks)?poolState.blocks:[]);
-  const cur=hr.current||0, peak=pool.hashratePeak||hr.peak||0;
+  const cur=hr.current||0, peak=(pool.hashratePeak>1?pool.hashratePeak:0)||hr.peak||0;      // (1 is what the API says before anything was mined)
   const windows=windowsOf(hr,pool), winBar=barScale(GAUGES.map(([,k])=>windows[k]||0),{usual:usualHr(hr.week)}), rented=GAUGES.some(([,k])=>winBar(windows[k]||0).over);      // 3.9.38: a rental's day no longer empties the other gauges
   const liveW=(workers||[]).filter(w=>(w.hashrate||0)>0 && w.status!=='offline').length, totW=(workers||[]).length;
   // 3.9.43: by its state, as the phone's badge has it: a ZMQ that missed a block, or can't connect, was "synced" here

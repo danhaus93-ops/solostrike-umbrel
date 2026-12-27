@@ -13769,7 +13769,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
             })()}
             {ranked.length >= 2 && (
               <span style={{
-                fontFamily:'var(--fd)', fontSize:'0.55rem', color:'rgba(var(--amber-rgb),0.65)',
+                fontFamily:'var(--fd)', fontSize:'0.55rem', color:'rgba(var(--amber-rgb),0.9)',
                 background:'rgba(var(--amber-rgb),0.1)', border:'1px solid rgba(var(--amber-rgb),0.2)',
                 padding:'1px 6px', letterSpacing:'0.06em', borderRadius:2,
               }}>
@@ -13812,7 +13812,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
           </div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-2)', marginTop:4, whiteSpace:'nowrap'}}>
             {dispHash > 0 && ranked.length >= 2 && (
-              <><span title={tt('{p}% of network').replace('{p}', pct.toFixed(1))} style={{color:'rgba(var(--amber-rgb),0.75)'}}>{pct.toFixed(1)}%</span> · </>
+              <><span title={tt('{p}% of network').replace('{p}', pct.toFixed(1))} style={{color:'rgba(var(--amber-rgb),0.92)'}}>{pct.toFixed(1)}%</span> · </>
             )}
             {fmtAgo(p.lastSeenAgoSec)}
           </div>
@@ -14254,7 +14254,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
                     return geo && <FlagGlyph geo={geo} size={18} emojiStyle={{fontSize:'1.1rem'}} />;
                   })()}
                   <span style={{
-                    color:'rgba(var(--amber-rgb),0.65)', fontSize:'0.6rem', fontFamily:'var(--fd)',
+                    color:'rgba(var(--amber-rgb),0.9)', fontSize:'0.6rem', fontFamily:'var(--fd)',
                     background:'rgba(var(--amber-rgb),0.1)', border:'1px solid rgba(var(--amber-rgb),0.2)',
                     padding:'2px 8px', borderRadius:2, letterSpacing:'0.08em',
                   }}>{tt('RANK')} #{rank + 1}</span>
