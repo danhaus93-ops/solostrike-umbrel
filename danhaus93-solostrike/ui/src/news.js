@@ -61,6 +61,33 @@ export const NEWS = [
       "Happy testing? Nothing to do. Want the reviewed version too? Install LoneStrike Cash from the Umbrel App Store: it runs next to this one, and umbrelOS offers it this store's Bitcoin Cash Node (29.1.49 or newer), so nothing downloads the chain again. To bring your history over, save it first in Settings → Main → Backup & Migrate.",
     ],
   },
+  // 3.9.52 (LoneStrike Cash Dev 1.5.34): Gavin's and his friends' photos of their miners
+  {
+    id: 'miner-photos-btc-2026-12',
+    v: '3.9.52', on: '2026-12-27',
+    coin: 'btc',
+    tag: 'New',
+    title: 'Photos of 22 more miners',
+    picture: { src: '/news/miners.webp?v=64025159', alt: 'A mining rack, and in front of it miners of all kinds, large and small' },
+    lines: [
+      'Hammer, NerdAxe, NerdQX, Lucky Miner, Jingle Miner, Avalon Mini 3, Braiins Mini Miner, FutureBit Apollo, Whatsminer, Antminer S9 and S21: The Crew now shows them as they really look. Rented hashrate is a whole rack, in 3D.',
+      'Is one of yours shown as something else? Tap it, then tap its picture, and pick the right one from the list. Every device you use shows the same.',
+      'Some miners come in more than one color, like the Lucky Miner and the Avalon Nano 3S. No miner tells its color, so pick yours there, too.',
+    ],
+  },
+  {
+    id: 'miner-photos-bch-2026-12',
+    v: '3.9.52', on: '2026-12-27',
+    coin: 'bch',
+    tag: 'New',
+    title: 'Photos of 22 more miners',
+    picture: { src: '/news/miners-cash.webp?v=c28043de', alt: 'A mining rack, and in front of it miners of all kinds, large and small' },
+    lines: [
+      'Hammer, NerdAxe, NerdQX, Lucky Miner, Jingle Miner, Avalon Mini 3, Braiins Mini Miner, FutureBit Apollo, Whatsminer, Antminer S9 and S21: The Crew now shows them as they really look. Rented hashrate is a whole rack, in 3D.',
+      'Is one of yours shown as something else? Tap it, then tap its picture, and pick the right one from the list. Every device you use shows the same.',
+      'Some miners come in more than one color, like the Lucky Miner and the Avalon Nano 3S. No miner tells its color, so pick yours there, too.',
+    ],
+  },
   // 3.9.51 (LoneStrike Cash Dev 1.5.33): Gavin's "probably all of them"
   {
     id: 'trophies-btc-2026-12',
