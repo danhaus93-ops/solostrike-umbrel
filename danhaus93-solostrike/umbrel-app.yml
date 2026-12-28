@@ -94,16 +94,31 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
-  v3.9.55 — Strike Gold, painted from top to bottom
+  v3.9.55 — Break the Block
 
 
-  ⛏ Strike Gold, the card for hashrate rentals, is painted from top to bottom now: a desert at dusk, seven layers of rock, and the gold under them. Its drill really turns, with three cones that roll over the rock. On the way down to a new best share it throws dust, sparks and pieces of the layer it is in. At Christmas its pipe is a candy cane. In Steampunk the card stays The Iron Mole.
+  ⛏ The card for hashrate rentals has a new picture. Break the Block takes Strike Gold's place: a block of crystal in your theme's color, on a pedestal in a cavern. Every share of the rental is a blow of the pickaxe, and the better the share, the larger the pickaxe. Each of the seven cracks takes a share 10× harder than the last. A real block breaks it open, the coins come out, and the next one comes down. It sounds like it, too. On holidays the block wears their colors, and at Halloween bats fly around it. Steampunk keeps The Iron Mole.
 
 
-  🖼 The picture of a rental that you can share has the new look, too. On a phone, the card is drawn as sharp as the screen can show it.
+  🎉 When you find a block, it breaks open over your whole screen, in your theme's color, whatever animation The Hunt shows. That replaces the lightning and the three other old parties. Steampunk keeps its own.
 
 
-  🔧 A share that landed in the very moment a rental card opened is shown now. Before, the card's picture could miss it.
+  📊 The big hashrate is far more accurate. A pool only sees the shares that arrive, and those come by chance, so the number was often 15% off. Now it is what your miner says itself, as long as its shares bear it out: usually within 1%. The same goes for The Crew. For a rental, or a miner that doesn't say how fast it is, it is what arrived in the last half hour. The charts still show what arrived, minute by minute.
+
+
+  🎄 Year in Review has a Christmas look with the Christmas theme: snow over the desert, a tree with presents, and lights at the mine. So does the picture you share.
+
+
+  🐣 At Easter the eggs fall the right way up, and the bunny hops.
+
+
+  🔊 Browsers let a page make sounds only after you tap it. If you have the sounds on, a small note now says so after the page has loaded.
+
+
+  🖼 Wall mode's hashrate line no longer sinks to the bottom edge after a large miner starts or stops, and in Steampunk the big hashrate has its TH/s on a phone held sideways, too.
+
+
+  🔧 The rental card shows a share that landed in the very moment it opened. Before, its picture could miss it. The picture of a rental that you can share has the new look.
 
 
   v3.9.54 — Every strike is a real share

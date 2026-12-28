@@ -24,7 +24,6 @@ const SHELL_ASSETS = [
   '/icon-512.png?v=2',
   '/pickaxe-icon.png',
   '/btc-glyph.png',
-  '/btc-glyph-celebrate.png',
   '/splash-btc.png',
   '/splash-pickaxe.png',
 ];

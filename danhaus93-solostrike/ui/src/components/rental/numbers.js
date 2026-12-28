@@ -1,5 +1,5 @@
-// The numbers on the rental cards (LoneStrike Cash's Crack the Vault, 3.9.31, and
-// LoneStrike's Strike Gold, 3.9.32), worked out from one rental (api/src/rentals.js)
+// The numbers on the rental cards (LoneStrike Cash's, 3.9.31, and
+// LoneStrike's, 3.9.32), worked out from one rental (api/src/rentals.js)
 // and the network. No DOM in here: tests/ui/test_vault.mjs and test_mine.mjs run it
 // on its own.
 

@@ -1,18 +1,13 @@
-// Crack the Vault, LoneStrike Cash's card for a hashrate rental (3.9.31): the
-// numbers on it, and what the vault does with a share and with a block. The
-// card itself, in a browser, is test_vault_browser.py's.
+// LoneStrike Cash's card for a hashrate rental (3.9.31; Crack the Vault until 3.9.54): its five steps and
+// the numbers on it. What its pictures do with a share and with a block is test_look_rentals.mjs's, and
+// the card itself, in a browser, test_rental_card_browser.py's.
 //
 //   node --test tests/ui/test_vault.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// a canvas that draws nothing: the vault's timing runs off its frames
-const gradient = { addColorStop() {} };
-const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => (k === 'measureText' ? { width: String(a[0]).length * 6 } : gradient)), set: (o, k, v) => { o[k] = v; return true; } });
-globalThis.Path2D = class { addPath() {} };
-globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
-
-const { createVault, CRACK, nearBlock, locksOpened, lockAt, shortDiff, LOCK_COUNT } = await import('../../danhaus93-solostrike/ui/src/components/vault/scene.js');
+const { nearBlock, locksOpened, lockAt, LOCK_COUNT } = await import('../../danhaus93-solostrike/ui/src/components/vault/scene.js');
+const { shortDiff } = await import('../../danhaus93-solostrike/ui/src/components/rental/draw.js');
 const { vaultStats, pct, short1in, every, howLong, withUnit } = await import('../../danhaus93-solostrike/ui/src/components/vault/stats.js');
 
 const NET = 559.11e9, T232 = 4294967296;
@@ -90,56 +85,4 @@ test('numbers as they are written', () => {
   // three figures, and the next unit rather than "1000"
   const SI = [[1e15, 'P'], [1e12, 'T'], [1e9, 'G']];
   assert.deepEqual([999.96e9, 1e12, 10.24e12, 102.4e12, 123.4e15].map((v) => withUnit(v, SI).join('')), ['1.00T', '1.00T', '10.2T', '102T', '123P']);
-});
-
-function vault(o = {}) {
-  const V = createVault(o); V.resize({ w: 370, h: 380, dpr: 1, box: { t: 10, b: 350 } }); V.setNet(NET);
-  let t = 100; V.run = (secs) => { const end = t + secs; while (t < end) { t += 1 / 30; V.frame(ctx, t); } return V.state(t); };
-  V.now = () => t;
-  return V;
-}
-
-test('a share opens the locks it has earned, and they stay open', () => {
-  const V = vault(); V.load({ best: 0, cracked: 0 }); V.run(0.1);
-  V.share(2e7, V.now()); assert.equal(V.run(2).open, 0);
-  V.share(6e9, V.now()); assert.equal(V.run(2).open, 3);
-  V.share(1e8, V.now()); assert.equal(V.run(2).open, 3);               // an easier one changes nothing
-  V.setNet(NET * 1.2); assert.equal(V.run(1).open, 3);                 // nor does the network's difficulty
-  V.share(NET * 0.999, V.now()); assert.equal(V.run(2).open, 4);       // the last one is for a block
-  assert.equal(V.run(3).best, NET * 0.999);
-  assert.equal(V.busy(V.now()), false);                                // and then it is still
-});
-
-test('a block opens it, pays out, and the next vault starts with what came meanwhile', () => {
-  const V = vault(); V.load({ best: 2e10, cracked: 0 }); assert.equal(V.run(0.1).open, 3);
-  V.block(V.now(), '+3.13 BCH');
-  let s = V.run(1.2); assert.equal(s.open, 5); assert.equal(s.paying, true); assert.equal(s.cracked, 0);
-  V.share(7e8, V.now());                                               // while the door is open: for the next vault
-  s = V.run(5); assert.equal(s.paying, true); assert.equal(s.cracked, 0);
-  s = V.run(CRACK.closed - 6.2 + 0.2); assert.equal(s.paying, false); assert.equal(s.cracked, 1);
-  s = V.run(CRACK.end - CRACK.closed + 1.5);
-  assert.equal(s.celebrating, false); assert.equal(s.best, 7e8); assert.equal(s.open, 2);
-  assert.equal(V.run(3).cracked, 1); assert.equal(V.busy(V.now()), false);
-});
-
-test('two blocks at once: one after the other', () => {
-  const V = vault(); V.load({ best: 2e10, cracked: 3 }); V.run(0.1);
-  V.block(V.now(), 'a'); V.block(V.now(), 'b');
-  assert.equal(V.run(CRACK.end + 0.2).cracked, 4);
-  assert.equal(V.state(V.now()).paying, true);
-  assert.equal(V.run(CRACK.end + 4).cracked, 5);
-  assert.equal(V.busy(V.now()), false);
-});
-
-test('Static Mode: open for eight seconds, nothing moving, then the next vault', () => {
-  const V = vault({ calm: true }); V.load({ best: 2e10, cracked: 0 }); V.run(0.1);
-  V.block(V.now(), 'x');
-  let s = V.run(1); assert.equal(s.open, 5); assert.equal(V.busy(V.now()), false); assert.equal(s.paying, true);
-  s = V.run(7.2); assert.equal(s.cracked, 1); assert.equal(s.paying, false); assert.equal(s.open, 0);
-});
-
-test('another rental: as it stands, with no animation', () => {
-  const V = vault(); V.load({ best: 2e10, cracked: 2 }); V.run(0.1); V.block(V.now(), 'x'); V.run(3);
-  V.load({ best: 1e8, cracked: 0 });
-  const s = V.run(0.1); assert.equal(s.celebrating, false); assert.equal(s.cracked, 0); assert.equal(s.open, 1);
 });

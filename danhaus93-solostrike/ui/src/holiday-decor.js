@@ -17,7 +17,7 @@ import { preload, paintFlake, paintLeaf, paintEgg, paintBulb, paintPumpkin, pain
          paintWitch, paintTurkey, paintSleigh, paintLeprechaun,
          paintLantern, paintEnvelope, paintHoleCoin, paintLion, paintSlice, paintPizzaGuy,
          paintDiya, paintRangoli, paintPicado, paintMarigold, paintCandle, paintSkull,
-         painted, paintBunny, paintHeart, paintShamrock, paintCoin, paintPoppy, paintHibiscus, paintPalm, paintBall,
+         painted, BUNNY, paintBunny, paintHeart, paintShamrock, paintCoin, paintPoppy, paintHibiscus, paintPalm, paintBall,
          paintStarfish, paintShell, paintGull, paintBow, paintToran, garlandBand,
          paintFan, paintEagle, paintDiscoBall, paintPizza, paintSnowball, paintSnowPart,
          paintJadeMoon, paintMooncake, paintRabbitLantern, paintOsmanthus } from './holiday-sprites.js';
@@ -3630,7 +3630,7 @@ export const SCENES = {
                       floor: pile.level, onLand: (p) => pile.add(p) })),
       pile,
       flowers(env, env.colors),
-      hook(env, 'visitor', visitor(env, { every: [16, 26], speed: 42, ground: true, size: () => rnd(48, 54), firstIn: 1.5,
+      hook(env, 'visitor', visitor(env, { every: [16, 26], speed: BUNNY.speed, ground: true, size: () => rnd(48, 54), firstIn: 1.5,
                      draw: (ctx, s, t) => paintBunny(ctx, s, t) || bunny(ctx, s * 0.7, t) })),
     );
   },

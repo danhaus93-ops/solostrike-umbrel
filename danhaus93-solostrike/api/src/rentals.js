@@ -1,6 +1,6 @@
 'use strict';
-// Hashrate rentals, for the dashboard's rental card: LoneStrike Cash's "Crack
-// the Vault" (3.9.31) and LoneStrike's "Strike Gold" (3.9.32). What each one has
+// Hashrate rentals, for the dashboard's rental card (3.9.31 in LoneStrike Cash,
+// 3.9.32 in LoneStrike; Break the Block since 3.9.55). What each one has
 // done since it started: its work, its shares and how hard they were, and the
 // blocks it found.
 //
@@ -103,7 +103,7 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
     return s;
   }
   // One share counts for the round: among its three best, and with how many got
-  // that deep ({ 9: 53 }: 53 of 1 G to 10 G, for the rock layers of Strike Gold)
+  // that deep ({ 9: 53 }: 53 of 1 G to 10 G, for the rock layers of the Iron Mole)
   function keep(v, d) {
     const k = Math.floor(Math.log10(d) + 1e-9);
     v.deep[k] = (v.deep[k] || 0) + 1;

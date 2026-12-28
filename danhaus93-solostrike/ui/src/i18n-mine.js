@@ -1,7 +1,7 @@
-// Strike Gold's own strings (3.9.32: LoneStrike's card for a hashrate rental; in Steampunk
-// it is the Iron Mole), in the dashboard's other languages; English is the key itself.
-// What it shares with LoneStrike Cash's Crack the Vault is in i18n-cash.js, which makeTT
-// reads after this one: "each 10× harder" is about layers here, and about locks there.
+// The strings of LoneStrike's card for a hashrate rental (3.9.32) in Steampunk, the Iron Mole, in the
+// dashboard's other languages; English is the key itself. "Strike Gold" was the card's name until 3.9.54 and stands in the
+// hint on how to rent, where the name it has today takes its place. What the card shares with LoneStrike Cash's is in
+// i18n-cash.js, which makeTT reads after this one: "each 10× harder" is about layers here, and about locks there.
 export const MINE_DICT = {
  "es": {
   "Strike Gold": "Strike de oro",

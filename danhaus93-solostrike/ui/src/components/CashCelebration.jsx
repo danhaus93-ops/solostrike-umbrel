@@ -1,11 +1,11 @@
-// LoneStrike Cash's block-found celebration, kept from Cash 1.4.x as approved
-// on the preview canvas: the pickaxe swings down on the green cube, a hole
-// cracks open in its top, and bills geyser out of it and tip over the rim,
-// over "BLOCK FOUND" with the block's height, solve difficulty and protocol.
-// It stays up for screenshots until tapped (or a minute passes).
+// LoneStrike Cash's block-found celebration: the green block breaks open over the whole screen and bills come out of it
+// (block/BlockBreaks.jsx, 3.9.55; until then the pickaxe knocked a hole into a plain green cube, and the bills shot out of that),
+// under "BLOCK FOUND", with the block's height, solve difficulty and protocol. It stays up for screenshots until tapped
+// (or a minute passes).
 // In the Steampunk theme it happens in the painted machine hall instead: the B is struck
 // on its green medal, and the pipes on both sides blow the bills up.
 import React, { useEffect, useRef, useState } from 'react';
+import BlockBreaks, { OPENS } from './block/BlockBreaks.jsx';
 import SteamFound, { headSize, place } from './steam/SteamFound.jsx';
 import { isSteam } from './steam/calm.js';
 import { look as lookId } from './looks/look.js';
@@ -32,29 +32,11 @@ const CSS = `
 .lscc-meta b{color:var(--gold,#FCD34D)} .lscc-meta .lscc-proto{color:#34D399}
 .lscc.struck .lscc-meta{animation:lsccfadem .5s .35s forwards}
 @keyframes lsccfadem{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-/* a true 3D cube: no filter on any 3D ancestor, it flattens preserve-3d */
-.lscc-scene{position:relative;height:220px;margin:2px auto 0}
-.lscc-glow{position:absolute;left:50%;top:58%;width:230px;height:110px;transform:translate(-50%,-50%);background:radial-gradient(50% 50% at 50% 50%, rgba(16,185,129,.5), rgba(16,185,129,0) 70%);z-index:0}
-.lscc-stage{position:absolute;inset:0;perspective:820px;z-index:1}
-.lscc-cube{position:absolute;left:50%;top:56%;width:110px;height:110px;margin:-55px 0 0 -55px;transform-style:preserve-3d;transform:rotateX(-24deg) rotateY(-34deg)}
-.lscc.struck .lscc-cube{animation:lsccjud .5s cubic-bezier(.3,1.6,.4,1) forwards, lsccsway 5s .5s ease-in-out infinite}
-@keyframes lsccjud{0%{transform:rotateX(-24deg) rotateY(-34deg) scale(1)}18%{transform:rotateX(-16deg) rotateY(-28deg) scale(.93,1.06) translateY(5px)}45%{transform:rotateX(-27deg) rotateY(-38deg) scale(1.04,.96)}100%{transform:rotateX(-24deg) rotateY(-34deg) scale(1)}}
-@keyframes lsccsway{0%,100%{transform:rotateX(-24deg) rotateY(-34deg)}50%{transform:rotateX(-24deg) rotateY(-24deg)}}
-.lscc-face{position:absolute;width:110px;height:110px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 2px rgba(180,255,230,.22)}
-.lscc-top{background:linear-gradient(135deg,#5ff0c0,#2bd39a);transform:rotateX(90deg) translateZ(55px)}
-.lscc-front{background:linear-gradient(160deg,#18b083,#0c7a5c);transform:translateZ(55px)}
-.lscc-right{background:linear-gradient(160deg,#0c7a5c,#064635);transform:rotateY(90deg) translateZ(55px)}
-.lscc-back{background:#0a6a50;transform:rotateY(180deg) translateZ(55px)}
-.lscc-left{background:#086048;transform:rotateY(-90deg) translateZ(55px)}
-.lscc-bot{background:#053528;transform:rotateX(-90deg) translateZ(55px)}
-.lscc-plate{width:58px;height:58px;border-radius:13px;background:#052018;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px rgba(52,211,153,.35), 0 2px 8px rgba(0,25,15,.5)}
-.lscc-hole{position:absolute;inset:0;opacity:0;transform:scale(.3);transform-origin:52% 46%}
-.lscc.struck .lscc-hole{opacity:1;transform:scale(1);transition:opacity .1s, transform .28s cubic-bezier(.2,1.5,.4,1)}
-.lscc-pick{position:absolute;left:50%;top:50%;font-size:86px;z-index:3;transform-origin:85% 85%;opacity:0;line-height:1}
-.lscc .lscc-pick{animation:lsccswing .6s cubic-bezier(.55,0,.9,.35) forwards}
-@keyframes lsccswing{0%{opacity:0;transform:translate(96px,-230px) rotate(112deg)}22%{opacity:1}100%{opacity:1;transform:translate(-2px,-138px) rotate(-18deg)}}
-.lscc.struck .lscc-pick{animation:lsccrec .8s .02s ease-out forwards}
-@keyframes lsccrec{0%{opacity:1;transform:translate(-2px,-138px) rotate(-18deg)}30%{transform:translate(30px,-176px) rotate(40deg)}100%{opacity:0;transform:translate(86px,-224px) rotate(96deg)}}
+/* the green look: the block fills the screen (BlockBreaks), the numbers on a plate below it */
+.lscc.green{background:#03140f;-webkit-backdrop-filter:none;backdrop-filter:none}
+.lscc.green .lscc-wrap{position:absolute;inset:0;z-index:3}
+.lscc.green .lscc-meta{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 62px);margin:0 auto;width:max-content;max-width:calc(100vw - 28px);box-sizing:border-box;padding:10px 18px;border:1px solid rgba(52,211,153,.4);border-radius:8px;background:rgba(3,20,15,.86);color:#cfeede}
+@media (max-height:479px){.lscc.green .lscc-meta{bottom:34px;padding:6px 14px;font-size:12px}.lscc.green .lscc-dismiss{bottom:12px}}
 /* Steampunk: the hall fills the screen, words above the machine, numbers on a plate below */
 .lscc.steam{background:#07100d;-webkit-backdrop-filter:none;backdrop-filter:none}
 .lscc.steam .lscc-wrap{position:absolute;inset:0;z-index:3}
@@ -73,15 +55,15 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
   const rootRef = useRef(null);
   const canvasRef = useRef(null);
   const flashRef = useRef(null);
-  const cubeTopRef = useRef(null);
   const [struck, setStruck] = useState(false);
-  const [steam] = useState(isSteam), [look] = useState(lookId);
+  const [steam] = useState(isSteam), [look] = useState(lookId), green = !steam && !look;
 
   const sv2 = block && (block.protocol === 'sv2' || block.worker === 'SV2');
   const proto = sv2 ? 'SV2' : 'SV1';
   const solve = block ? (Number(block.shareDiff) || Number(block.solveDiff) || 0) : 0;
 
   useEffect(() => {
+    if (green) { const a = setTimeout(() => setStruck(true), OPENS * 1000), b = setTimeout(() => onDismiss && onDismiss(), 60000); return () => { clearTimeout(a); clearTimeout(b); }; }
     const cv = canvasRef.current;
     const ctx = cv && cv.getContext('2d');
     if (!ctx) return undefined;
@@ -109,11 +91,8 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       if (look) return;
       if (steam) {   // one pipe, then the other, each leaning a little toward the middle
         const { at } = place(window.innerWidth, window.innerHeight); side = 1 - side;
-        [hx, hy] = side ? at(178, 905) : at(606, 885); lean = side ? 0.2 : -0.2; return;
+        [hx, hy] = side ? at(178, 905) : at(606, 885); lean = side ? 0.2 : -0.2;
       }
-      const tf = cubeTopRef.current; if (!tf) return;
-      const r = tf.getBoundingClientRect();
-      hx = r.left + r.width * 0.52; hy = r.top + r.height * 0.42;
     };
     const bill = (x, y, vx, vy) => ({ x, y, vx, vy, w: 34 + Math.random() * 10, h: 16 + Math.random() * 4,
       flip: Math.random() * 6, vflip: (Math.random() - 0.5) * 0.28, spin: Math.random() * 6, vspin: (Math.random() - 0.5) * 0.12,
@@ -123,12 +102,6 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
         const a = -Math.PI / 2 + lean + (Math.random() - 0.5) * spread;
         const sp = power * (0.55 + Math.random() * 0.8);
         bills.push(bill(hx + (Math.random() - 0.5) * 16, hy, Math.cos(a) * sp, Math.sin(a) * sp));
-      }
-    };
-    const spill = (n) => {
-      for (let i = 0; i < n; i++) {
-        const dir = Math.random() < 0.5 ? -1 : 1;
-        bills.push(bill(hx + dir * (10 + Math.random() * 10), hy + 2, dir * (0.6 + Math.random() * 1.4), -(0.5 + Math.random() * 1.2)));
       }
     };
     const drawMark = (s, color) => {
@@ -172,7 +145,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       }
       bills = bills.filter((b) => b.life > 0 && b.y < H + 60);
       if (storm && look) { emit += dt; if (emit > (look === 'note' ? 130 : 60)) { emit = 0; if (door) out(2); else if (look === 'roll') { locate(); pour(2, 0.8); } else rain(1); } }
-      else if (storm) { emit += dt; if (emit > 34) { emit = 0; locate(); geyser(4, 12, 0.5); if (!steam && Math.random() < 0.5) spill(1); } }
+      else if (storm) { emit += dt; if (emit > 34) { emit = 0; locate(); geyser(4, 12, 0.5); } }
       raf = requestAnimationFrame(frame);
     };
     const impact = () => {
@@ -185,7 +158,7 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       locate();
       if (look) { if (door) out(reduce ? 14 : 34); else if (look === 'roll') pour(reduce ? 16 : 54); else rain(reduce ? 8 : 16); if (!reduce) storm = true; return; }
       if (reduce) { geyser(18, 9, 0.5); return; }   // a short burst, no storm
-      if (steam) { geyser(36, 15, 0.55); locate(); geyser(36, 15, 0.55); } else { geyser(70, 15, 0.55); spill(6); }
+      geyser(36, 15, 0.55); locate(); geyser(36, 15, 0.55);
       storm = true;
       timers.push(setTimeout(() => { storm = false; }, 2300));
     };
@@ -193,17 +166,17 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
     size();
     window.addEventListener('resize', size);
     raf = requestAnimationFrame(frame);
-    timers.push(setTimeout(impact, reduce ? 60 : look === 'roll' ? 1650 : steam || look ? 900 : 620));      // when the third reel stops, or the door gives way
+    timers.push(setTimeout(impact, reduce ? 60 : look === 'roll' ? 1650 : 900));      // when the third reel stops, or the door gives way
     timers.push(setTimeout(() => onDismiss && onDismiss(), 60000));   // stays up for screenshots; closes on unattended screens
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', size);
       timers.forEach(clearTimeout);
     };
-  }, [onDismiss, steam, look]);
+  }, [onDismiss, steam, look, green]);
 
   return (
-    <div ref={rootRef} className={'lscc' + (steam ? ' steam' : '') + (look ? ` look ${look}` : '') + (struck ? ' struck' : '')} onClick={() => onDismiss && onDismiss()}
+    <div ref={rootRef} className={'lscc' + (steam ? ' steam' : '') + (green ? ' green' : '') + (look ? ` look ${look}` : '') + (struck ? ' struck' : '')} onClick={() => onDismiss && onDismiss()}
       role="dialog" aria-label={tt('Block found')}>
       <style>{CSS}</style>
       {steam && <SteamFound cash/>}
@@ -211,30 +184,11 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       {look === 'roll' && <div className="lscc-jack"><Jackpot style={{ width: '100%', height: '100%' }} spin={(i, w, h) => <g className={`lkr-reel r${i}`}>{[0, 1, 2, 3, 4, 5, 6, 7, 8].map((q) => { const y = h / 2 + q * w * 1.12; return q % 4 === 0 && q < 8 ? <image key={q} href="/cash-glyph.png" x={w * .06} y={y - w * .44} width={w * .88} height={w * .88}/> : <path key={q} d={SUIT[(q + i) % 4]} transform={`translate(${w * .2} ${y - w * .3}) scale(${w * .006})`} fill={(q + i) % 2 ? '#a81f2b' : '#0c5a3a'}/>; })}</g>}/></div>}
       {look === 'jade' && <div className="lscc-gate"><img src="/jade/treasure.webp?v=c8a0f675" alt=""/><div><i className="l"/><i className="r"/></div></div>}
       {look === 'note' && <><i className="lscc-ros a"/><i className="lscc-ros b"/><div className="lscc-print"><NoteBill block={block}/></div></>}
-      <canvas ref={canvasRef} className="lscc-bills"/>
-      <div ref={flashRef} className="lscc-flash"/>
+      {green ? <BlockBreaks over={`${sv2 ? 'Stratum V2' : 'Stratum V1'} · ${tt('solo')}`} head={tt('BLOCK FOUND')} pay={Number(block && block.reward) > 0 ? `+${Number(block.reward).toFixed(2)} BCH` : ''} foot={104}/> : <><canvas ref={canvasRef} className="lscc-bills"/>
+      <div ref={flashRef} className="lscc-flash"/></>}
       <div className="lscc-wrap">
-        <div className="lscc-kick">{sv2 ? 'Stratum V2' : 'Stratum V1'} · {tt('solo')}</div>
-        <div className="lscc-head" style={{ fontSize: headSize(tt('BLOCK FOUND'), steam || look ? 10.2 : 13) }}>{tt('BLOCK FOUND')}</div>
-        {!steam && !look && <div className="lscc-scene">
-          <div className="lscc-glow"/>
-          <div className="lscc-stage"><div className="lscc-cube">
-            <div ref={cubeTopRef} className="lscc-face lscc-top">
-              <div className="lscc-hole"><svg viewBox="0 0 110 110" aria-hidden="true">
-                <path d="M52 44 L26 30 M60 40 L84 22 M44 54 L18 62 M66 54 L92 60 M50 60 L38 88 M62 58 L76 84" stroke="rgba(6,40,28,.85)" strokeWidth="2.2" fill="none" strokeLinecap="round"/>
-                <polygon points="53,32 66,36 72,46 68,58 56,64 44,60 38,50 42,38" fill="none" stroke="rgba(252,211,77,.85)" strokeWidth="4" opacity=".7"/>
-                <polygon points="53,32 66,36 72,46 68,58 56,64 44,60 38,50 42,38" fill="#041f18"/>
-                <polygon points="55,38 64,41 67,48 63,55 55,58 47,55 44,48 48,41" fill="#020f0b"/>
-              </svg></div>
-            </div>
-            <div className="lscc-face lscc-front"><span className="lscc-plate"><img src="/cash-mark.svg" alt="" draggable={false} style={{ width:'72%', height:'72%', objectFit:'contain', display:'block' }}/></span></div>
-            <div className="lscc-face lscc-right"/>
-            <div className="lscc-face lscc-back"/>
-            <div className="lscc-face lscc-left"/>
-            <div className="lscc-face lscc-bot"/>
-          </div></div>
-          <div className="lscc-pick" aria-hidden="true">{'\u26CF\uFE0F'}</div>
-        </div>}
+        {!green && <><div className="lscc-kick">{sv2 ? 'Stratum V2' : 'Stratum V1'} · {tt('solo')}</div>
+        <div className="lscc-head" style={{ fontSize: headSize(tt('BLOCK FOUND'), steam || look ? 10.2 : 13) }}>{tt('BLOCK FOUND')}</div></>}
         <div className="lscc-meta">
           {tt('height')} <b>{block && block.height != null ? Number(block.height).toLocaleString() : '—'}</b>
           {'\u00a0\u00b7\u00a0 '}{tt('solve diff')} <b>{solve ? fmtDiff(solve) : '—'}</b>

@@ -1,7 +1,7 @@
-// Settings → Hunt's preview of Strike Gold (3.9.32), for a pool with no rental
+// Settings → Hunt's preview of LoneStrike's rental card (3.9.32), for a pool with no rental
 // running: the card itself, for a minute, over a made-up 10 PH/s rental some hours
 // old. One of its shares gets a layer and a half deeper than any before, then it
-// finds a block and starts on the next shaft. Its chip says PREVIEW.
+// finds a block and starts on the next round. Its chip says PREVIEW.
 import React, { useEffect, useState } from 'react';
 import MineCard from './MineCard.jsx';
 import { surfaceOf } from './scene.js';

@@ -142,14 +142,16 @@ test('3.9.33: Year in Review, for every install of LoneStrike, until the card it
   assert.deepEqual([on(2026, 11, 22), on(2027, 0, 15, 23, 59), on(2027, 0, 16), on(2027, 5, 1)], [true, true, false, false]);
 });
 
-test('3.9.32: Strike Gold, for every install of LoneStrike and no LoneStrike Cash', () => {
+test('3.9.32: LoneStrike\'s rental card, for every install of LoneStrike and no LoneStrike Cash; the drill it had until 3.9.54 is in no story any more', () => {
   const v = NEWS.find((n) => n.id === 'strike-gold-2026-12');
   assert.ok(v && v.coin === 'btc' && !v.store);
   const text = v.title + ' ' + v.lines.join(' ');
   for (const name of ['braiins', 'nicehash', 'rental', 'NiceHash port', 'Settings → Hunt']) assert.ok(text.includes(name), name);
   // the App Store's LoneStrike has other ports: news for both names none of LoneStrike Test's
   for (const n of NEWS) if (n.store !== 'community') assert.ok(!/\b(3333|3334|4333|4334|3336|3335|33335)\b/.test([n.title, ...n.lines].join(' ')), n.id);
-  assert.ok(!/vault|BCH|Cash/i.test(text), text);
+  assert.ok(!/vault|BCH|Cash/i.test(text), text); assert.ok(text.includes('Break the Block'));
+  assert.equal(NEWS.find((n) => n.id === 'crack-the-vault-2026-12').lines[0], v.lines[0], 'the same card in both apps, in the same words');
+  for (const n of NEWS) assert.ok(!/drill|gold mine|five locks|Strike Gold|Crack the Vault/i.test([n.title, ...n.lines].join(' ')), n.id);
 });
 
 test('3.9.37: Steampunk, each app with its own picture and words, for every install', () => {

@@ -62,11 +62,12 @@ export function paintLeaf(ctx, s, seed, turn = 1) {
   return true;
 }
 
-// upright, like the drawn egg (the pictures lie on their side)
+// upright, small end up, like the drawn egg (the pictures lie on their side, the small end at the left). Gavin: "Should
+// the easter eggs falling be pointed the other direction? Small end up?" (3.9.55)
 export function paintEgg(ctx, s, seed) {
   if (!sheet('eggs')) return false;
   ctx.save();
-  ctx.rotate(-Math.PI / 2);
+  ctx.rotate(Math.PI / 2);
   piece(ctx, 'eggs', pickOf('eggs', seed), s);
   ctx.restore();
   return true;
@@ -408,9 +409,25 @@ export function paintTurkey(ctx, s, t) {
 export function paintLeprechaun(ctx, s, t) {
   return walker(ctx, 'leprechaun', s * 1.08, t, 2.8, 0.3);
 }
+// 3.9.55: one that hops (Gavin: "the bunny dont look like hes hopping!"). From the same rig as a walker, but both its legs go
+// together: it crouches, pushes off with them stretched out behind, sails through the air, and lands on them again, a little
+// squashed. It gets ahead only in the air: `reach` is how far one hop goes, `per` how long it takes, for whoever moves it along
+// (holiday-decor.js, visitor) at reach / per. Standing on the origin, h tall.
+function hopper(ctx, name, h, t, per, reach) {
+  const sp = sheet(name + 'rig'); if (!sp) return walker(ctx, name, h, t, 3, 0.3);
+  const m = SHEETS[name + 'rig'], body = m.r[0], k = h / m.n, legs = m.rig, p = (t / per) % 1, DOWN = 0.3, air = p >= DOWN, q = air ? (p - DOWN) / (1 - DOWN) : p / DOWN, io = q * q * (3 - 2 * q);
+  const lift = air ? 4 * q * (1 - q) * 0.42 : 0, crouch = air ? 0 : Math.sin(q * Math.PI), long = air ? Math.sin(q * Math.PI) : 0;
+  const swing = air ? 0.75 - 1.3 * io : -0.55 + 1.3 * io, fold = air ? 0.24 * Math.sin(q * Math.PI) : 0.42 * crouch, tilt = air ? -0.2 + 0.36 * io : 0.16 - 0.36 * io;
+  ctx.translate(reach * ((air ? q : 0) - p), 0); ctx.save(); ctx.scale(1 - lift * 1.1, 1); shadow(ctx, body[2] * k * 0.32); ctx.restore();
+  const hip = legs.reduce((n, l) => n + l[4], 0) / legs.length, len = legs.reduce((n, l) => n + l[6], 0) / legs.length, low = hip + len * (1 - fold) * Math.cos(swing * 0.6);
+  ctx.save(); ctx.translate(0, -lift * h); ctx.scale(k * (1 + 0.09 * crouch - 0.04 * long), k * (1 - 0.13 * crouch + 0.05 * long)); ctx.translate(0, -low); ctx.translate(0, hip); ctx.rotate(tilt); ctx.translate(-body[2] / 2, -hip);
+  for (const [c, ox, oy, px, py, th, , side] of [...legs].sort((a, b) => a[7] - b[7])) { ctx.save(); ctx.translate(px, py); ctx.rotate(swing + side * 0.07 - th); ctx.scale(1, 1 - fold); cell(ctx, sp, m.r[c], ox - px, oy - py, 1); ctx.restore(); }
+  cell(ctx, sp, body, 0, 0, 1); ctx.restore(); return true;
+}
 // the Easter Bunny with his basket (3.9.12)
+export const BUNNY = { speed: 60, hop: 0.66 };
 export function paintBunny(ctx, s, t) {
-  return walker(ctx, 'bunny', s * 1.1, t, 3, 0.3);
+  return hopper(ctx, 'bunny', s * 1.1, t, BUNNY.hop, BUNNY.speed * BUNNY.hop);
 }
 // the lion dance and the pizza delivery guy (3.9.11)
 export function paintLion(ctx, s, t) {

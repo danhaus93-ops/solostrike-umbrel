@@ -1,6 +1,6 @@
 // True WebGL lightning renderer.
 //
-// Used by both Hunt mode (NonceField) and BFM celebration. The renderer
+// Used by The Hunt (NonceField). The renderer
 // owns a WebGL canvas and draws everything: clouds, bolts, sparks, ground
 // impacts, and screen flash. It exposes:
 //
@@ -262,8 +262,6 @@ export function createLightningWebGL(canvas, opts = {}) {
   let twoTone = !!(opts.theme && opts.theme.holiday);
   let altNext = false;
 
-  const scale = opts.scale || 'hunt'; // 'hunt' or 'bfm'
-
   let gl;
   try {
     gl = canvas.getContext('webgl', {
@@ -348,11 +346,11 @@ export function createLightningWebGL(canvas, opts = {}) {
     new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
 
   const boltVertBuf = gl.createBuffer();
-  const boltVertData = new Float32Array(scale === 'bfm' ? 128 * 1024 : 64 * 1024);
+  const boltVertData = new Float32Array(64 * 1024);
   let boltVertLen = 0;
 
   const sparkBuf = gl.createBuffer();
-  const sparkData = new Float32Array(scale === 'bfm' ? 16 * 1024 : 8 * 1024);
+  const sparkData = new Float32Array(8 * 1024);
   let sparkCount = 0;
 
   // State
@@ -482,7 +480,7 @@ export function createLightningWebGL(canvas, opts = {}) {
   // Build bolt vertex buffer (each segment = 6 verts = 2 triangles)
   function buildBoltVerts() {
     let vi = 0;
-    const HALF = scale === 'bfm' ? 16 : 12;
+    const HALF = 12;
     const buf = boltVertData;
     const writeQuad = (a, b, t, type, k = 1) => {
       const dx = b.x - a.x, dy = b.y - a.y;
@@ -543,18 +541,14 @@ export function createLightningWebGL(canvas, opts = {}) {
       let spawnRate;
       if (stepOpts.spawnRateOverride != null) {
         spawnRate = stepOpts.spawnRateOverride;
-      } else if (scale === 'bfm') {
-        spawnRate = 4 + Math.min(10, ths * 0.10);
       } else {
         spawnRate = 1.5 + Math.min(8, ths * 0.08);
       }
       const expected = spawnRate * dt;
       let toSpawn = Math.floor(expected) + (Math.random() < (expected - Math.floor(expected)) ? 1 : 0);
       for (let i = 0; i < toSpawn; i++) {
-        // Mega-strike: only at high hashrate, 1.5% chance (Hunt mode); BFM uses 4% rate
-        const isMega = scale === 'bfm'
-          ? Math.random() < 0.04
-          : (ths >= 30 && Math.random() < 0.015);
+        // Mega-strike: only at high hashrate, 1.5% chance
+        const isMega = ths >= 30 && Math.random() < 0.015;
         // 3.9.41: a block you found stands there (stepOpts.found, its box): the storm has turned to
         // gold, more than half of it goes into the block, and nothing comes down behind it
         const f = stepOpts.found, x = f && (Math.random() < 0.55 ? f.x + f.w * (0.3 + 0.4 * Math.random()) : 8 + Math.random() * (state.W - 16));

@@ -1,7 +1,7 @@
-// The Iron Mole: Strike Gold's card in LoneStrike's Steampunk theme (3.9.40). Gavin, of four ideas
+// The Iron Mole: the rental's card in LoneStrike's Steampunk theme (3.9.40). Gavin, of four ideas
 // Gemini had painted for it: "I kinda like the drill!"
 //
-// The ground, its seven layers and what a share does in it are Strike Gold's (scene.js): each layer
+// The ground has seven layers (scene.js), as the crack in the other themes' block has seven steps: each layer
 // is 10x harder than the one above it, and the card (MineCard.jsx) reads the same numbers. Here a
 // steam engine with a brass screw digs its own way down. Its point stands at the best share; the
 // shaft it leaves behind gets its iron frame, and a gas lamp for every layer it is through. A share
@@ -10,6 +10,8 @@
 //
 // All of it is painted (public/mine/mole-*.webp, tools/mole_art.py); without the paintings it is
 // drawn in plain shapes. In Static Mode, and once the shares stop, nothing moves.
+import { BLOCK_WORDS } from '../block/scene.js';
+import { paintings } from '../rental/paintings.js';
 import { TAU, clamp, mix, EASE, rng, rgba, MARK_D, rr, glow, tween, at, go, moving, shortDiff, oneDecimal, FD, FM } from '../rental/draw.js';
 import { LAYER_COUNT, STRIKE, depthOf, goalPlate, layerAt, layersDown, surfaceOf, throughLayers, timesToGo } from './scene.js';
 
@@ -25,9 +27,12 @@ export const ART = {
   screw: { w: 63.6, h: 101, point: 100 }, turns: 16, frame: { beam: 97, bar: 26, all: 234, w: 282 },
 };
 
+// The Iron Mole's paintings (their own address when they change: the browser keeps them)
+export const loadMole = paintings({ rock: '/mine/mole-rock.webp?v=a61bfdbe', mole: '/mine/mole-engine.webp?v=8a52d1f3', screw: '/mine/mole-screw.webp?v=c9569622', frame: '/mine/mole-frame.webp?v=1bea0f2a', lamp: '/mine/mole-lamp.webp?v=274ce384', pail: '/mine/mole-pail.webp?v=eb83f59b', chunks: '/mine/mole-chunks.webp?v=9f73626c' });
+
 // which of the two LoneStrike's rental card is, and what it is called
 export const isMole = () => typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'steampunk';
-export const mineTitle = () => (isMole() ? 'The Iron Mole' : 'Strike Gold');
+export const mineTitle = () => (isMole() ? 'The Iron Mole' : BLOCK_WORDS.title);
 
 let bitcoin = null;                                      // the Bitcoin sign, centered on 0,0 in a box 1 high
 const sign = () => { if (!bitcoin) { bitcoin = new Path2D(); bitcoin.addPath(new Path2D(MARK_D), new DOMMatrix().scale(1 / 1879, -1 / 1879).translate(-856, -699)); } return bitcoin; };

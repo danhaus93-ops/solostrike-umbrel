@@ -485,7 +485,7 @@ def main():
             check('Cash\'s own celebration plays', page.locator('.lscc.struck').count() == 1)
             text = page.locator('.lscc').inner_text()
             check('BLOCK FOUND, with the height and the solve difficulty', 'BLOCK FOUND' in text and 'solve diff' in text, text)
-            check('the cube with its mark', page.locator('.lscc-front img[src="/cash-mark.svg"]').count() == 1)
+            check('the block breaks open behind it, over the whole screen', page.evaluate("() => { const c = document.querySelector('.lscc .bb canvas'), r = c && c.getBoundingClientRect(); return !!r && r.width >= innerWidth - 1 && r.height >= innerHeight - 1; }"))
             page.locator('.lscc').click(position={'x': 30, 'y': 30})
             page.wait_for_timeout(300)
             check('a tap closes it', page.locator('.lscc').count() == 0)

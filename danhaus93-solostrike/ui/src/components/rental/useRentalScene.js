@@ -1,8 +1,8 @@
-// A rental card's picture on its canvas (Crack the Vault, Strike Gold): sized to
+// A rental card's picture on its canvas (either app's, in any theme): sized to
 // the room it has, fed with the rental's shares and blocks as the API reports
 // them, and drawn only while something on it moves and it can be seen.
 //
-// create()  makes the scene (vault/scene.js, mine/scene.js): resize, setNet,
+// create()  makes the scene (looks/rental/steps.js, mine/mole.js): resize, setNet,
 //           load, share, block, frame, state, setCalm, setText
 // place()   says where it goes, from the card's layout: { w, h, box }
 // mode      the custom property its CSS names the layout in
@@ -35,7 +35,8 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
       if (ms - f.last < 28) { f.raf = requestAnimationFrame(frame); return; }
       f.last = ms;
       const t = ms / 1000, wait = latest.current.hold;
-      if (f.pay.length && !wait && f.pay[0][0] <= t) { V.block(t, f.pay.shift()[1]); f.opened = true; setShowing((s) => s && { ...s, paying: true }); }
+      if (f.pay.length && !wait && f.pay[0][0] <= t) { V.block(t, f.pay.shift()[1], !!f.held); f.held = false; f.opened = true;      // held: the celebration that fills the screen was there before it
+        setShowing((s) => s && { ...s, paying: true }); }
       const old = f.q.filter((x) => x[0] < t - 3);       // from while the card was out of sight: the hardest will do
       if (old.length > 1) f.q.splice(0, old.length, [t, Math.max(...old.map((x) => x[1]))]);
       // each: [when, its difficulty, how many it stands for, when it is due to land, only to catch up]
@@ -120,7 +121,7 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
     const lastN = tries.length ? tries[tries.length - 1][0] : f.n;
     const key = rental.name + '|' + rental.since;
     if (f.key !== key) {                                 // another rental, or the first look: as it stands
-      f.key = key; f.q = []; f.say = []; f.pay = []; f.n = lastN; f.blocks = blocks.length; f.vault = rental.vault; f.showing = f.opened = false;
+      f.key = key; f.q = []; f.say = []; f.pay = []; f.n = lastN; f.blocks = blocks.length; f.vault = rental.vault; f.showing = f.opened = f.held = false;
       V.setNet(net); V.load({ best, cracked: blocks.length, deep, tries }); setShowing(null); wake.current();
       return;
     }
@@ -161,7 +162,7 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
   }, [rental, net]);
 
   // the full-screen celebration is gone: now the card's own
-  useEffect(() => { if (!hold && feed.current.pay.length) wake.current(); }, [hold]);
+  useEffect(() => { if (hold) feed.current.held = true; else if (feed.current.pay.length) wake.current(); }, [hold]);
   return { showing, scene, wake };
 }
 

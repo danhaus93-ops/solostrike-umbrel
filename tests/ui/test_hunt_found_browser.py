@@ -233,7 +233,7 @@ def main():
                 app.page.wait_for_timeout(1500)
                 check('a block of the week before shows nothing', not app.look()['on'], app.look())
                 app.say(blocks=[block(coin, 0), old])
-                party = app.page.locator('.lscc' if coin == 'bch' else 'text=/BLOCK STRUCK|THE STRIKE|Found just now|Found \\d+s ago/i').first
+                party = app.page.locator('.lscc' if coin == 'bch' else '.ls-bfm').first
                 try:
                     party.wait_for(state='visible', timeout=8000)
                     seen = True

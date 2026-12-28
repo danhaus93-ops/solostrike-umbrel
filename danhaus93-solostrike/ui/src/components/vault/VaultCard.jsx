@@ -1,28 +1,24 @@
-// "Crack the Vault", LoneStrike Cash's card for a hashrate rental (3.9.31),
-// where LoneStrike has Strike Force. It is there only while a rental is mining,
-// ahead of the other cards on a phone and in Strike Velocity's place on a wide
-// screen, and has the whole height of its slot: nothing on it scrolls.
+// LoneStrike Cash's card for a hashrate rental (3.9.31), where LoneStrike has MineCard.jsx. It is there only while a rental is
+// mining, ahead of the other cards on a phone and in Strike Velocity's place on a wide screen, and has the whole height
+// of its slot: nothing on it scrolls.
 //
-// Four of LoneStrike Cash's looks have a scene and words of their own in the vault's
-// place (looks/rental/): the same five steps, the same numbers, the same card.
+// Its picture and its words are the look's own (looks/rental/index.js): Break the Block in the green one (3.9.55; Crack
+// the Vault until then), and five others. They have the same five steps and the same numbers.
 //
-// scene.js draws the vault and stats.js works out the numbers; this feeds both
-// from poolState.rentals (api/src/rentals.js) and lays them out. A share goes to
-// the scene as it comes in; a block opens the vault once the full-screen
-// celebration over it is gone, and the numbers keep the cracked vault's until
-// its door has shut (rental/useRentalScene.js).
+// stats.js works out the numbers; this feeds them and the picture from poolState.rentals (api/src/rentals.js) and lays them
+// out. A share goes to the scene as it comes in; a block opens it once the full-screen celebration over it is gone, and
+// the numbers stay the finished round's until the next one has begun (rental/useRentalScene.js).
 import ShareButton, { ShareIcon } from '../ShareButton.jsx';
 import { drawRental } from '../../share-picture.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createVault } from './scene.js';
 import { vaultStats, money, workerOf } from './stats.js';
 import { oneDecimal } from '../rental/draw.js';
 import { useRentalScene, useReducedMotion } from '../rental/useRentalScene.js';
 import Odds from '../rental/Odds.jsx';
 import { useFitWords } from '../rental/fitWords.js';
 import Amount from '../Amount.jsx';
-import { paintings, withPaintings } from '../rental/paintings.js';
-import { VAULT_WORDS, rentalLook } from '../looks/rental/index.js';
+import { withPaintings } from '../rental/paintings.js';
+import { rentalLook } from '../looks/rental/index.js';
 
 const KINDS = { braiins: 'Braiins rental', nicehash: 'NiceHash rental', mrr: 'MRR rental', rental: 'Rental', preview: 'Preview' };
 const SHORT = { braiins: 'Braiins', nicehash: 'NiceHash', mrr: 'MRR' };     // beside "1/2", where there is less room
@@ -107,6 +103,9 @@ const CSS = `
   .vc-cell{order:var(--o)}
   .vc-cv{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);-webkit-mask-composite:source-over;mask-composite:add}
 }
+/* a picture that fills the card has nothing to fade out into: the numbers lie on it (Break the Block, 3.9.55) */
+.vc.fill .vc-cv{-webkit-mask-image:none;mask-image:none}
+.vc.fill .vc-nums,.vc.fill .vc-cells,.vc.fill .vc-foot,.vc.fill .vc-title{text-shadow:0 1px 2px rgba(2,14,9,.95),0 0 7px rgba(2,14,9,.8)}
 `;
 
 // Where the vault goes in the layout the card is in. The wall fades out into the
@@ -120,9 +119,6 @@ function place({ mode, W, H, top, bottom, right, root }) {
   return { w: W, h: Math.round(bottom + 30), box: { l: 4 + f, t: top - 4 + gap * 2, r: W - 4 - f, b: bottom - (f ? 2 : 6), top: 22 } };
 }
 
-// The paintings (their own address when they change: the browser keeps them)
-const loadPaintings = paintings({ wall: '/vault/wall.webp?v=2861e2b5', inside: '/vault/inside.webp?v=7285145a', wheel: '/vault/wheel.webp?v=783103e6', bolt: '/vault/bolt.webp?v=db967250', cash: '/vault/cash.webp?v=a7539c0b', pin: '/vault/pin.webp?v=9445349d', arm: '/vault/arm.webp?v=aa7cbfe0', leaf: '/vault/leaf.webp?v=e680e563' });
-
 export default function VaultCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, tt = (x) => x }) {
   const [pick, setPick] = useState(null);
   const list = Array.isArray(rentals) ? rentals.filter(Boolean) : [];
@@ -135,10 +131,10 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   const canvas = useRef(null), slot = useRef(null), said = useRef(null);
   const still = useReducedMotion();
   const up = (s) => tt(s).toLocaleUpperCase();
-  const own = rentalLook(), say = own ? own.words : VAULT_WORDS, sum = reward.toFixed(2);   // the page loads again when the theme is changed
+  const own = rentalLook(), say = own.words, sum = reward.toFixed(2);   // the page loads again when the theme is changed
   const text = useMemo(() => ({ open: up(say.open), block: up('Block'), vault: up(say.name), fresh: up(say.fresh), sum }), [tt, sum]);
-  const { showing } = useRentalScene({ create: own ? own.create : createVault, place, mode: '--vc-mode', canvas, slot, said, sound: own ? own.sound : 'latch', rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
-    setup: withPaintings(own ? own.load : loadPaintings) });
+  const { showing } = useRentalScene({ create: own.create, place: own.place || place, mode: '--vc-mode', canvas, slot, said, sound: own.sound, rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
+    setup: withPaintings(own.load) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
   useFitWords(() => canvas.current && canvas.current.parentElement, '.vc-lab,.vc-big,.vc-val,.vc-sub,.vc-foot > :first-child', [tt, rental, showing]);
@@ -155,7 +151,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   );
   const [everyN, everyU] = s.every, need = net > 0 ? oneDecimal(net, true).split(' ') : ['–'];
   return (
-    <div className={own ? 'vc own' : 'vc'} data-rental={rental.kind}>
+    <div className={'vc own' + (own.place ? ' fill' : '')} data-rental={rental.kind}>
       <style>{CSS}</style>
       <canvas ref={canvas} className="vc-cv" role="img" aria-label={`${tt(say.title)}: ${tt('{n} of 5').replace('{n}', locks)} ${tt(say.steps)}, ${tt('Block')} ${need.join(' ')}`} />
       <div className="vc-in">
@@ -168,7 +164,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
         </div>
         <div className="vc-scene" ref={slot}><div className="rent-said" ref={said} aria-hidden="true"/></div>
         <div className="vc-nums">
-          <div className="vc-num"><div className="vc-lab">{tt(say.steps)}</div><div className="vc-big good">{tt('{n} of 5').replace('{n}', locks)}</div><div className="vc-sub">{tt('each 10× harder')}</div></div>
+          <div className="vc-num"><div className="vc-lab">{tt(say.steps)}</div><div className="vc-big good">{tt('{n} of 5').replace('{n}', locks)}</div><div className="vc-sub">{tt(say.each || 'each 10× harder')}</div></div>
           <div className="vc-num"><div className="vc-lab">{tt(say.won)}</div><div className="vc-big">{s.cracked}</div><div className="vc-sub">{s.cracked ? `+${s.won.toFixed(2)} BCH` : tt('so far')}</div></div>
           <div className="vc-num"><div className="vc-lab">{tt(say.prize)}</div><div className="vc-big gold">{reward.toFixed(2)} BCH</div><div className="vc-sub">{money(reward * (Number(fiatPrice) || 0), currency) || '\u00a0'}</div></div>
         </div>

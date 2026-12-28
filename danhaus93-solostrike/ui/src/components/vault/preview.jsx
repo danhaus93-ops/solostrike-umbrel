@@ -1,7 +1,7 @@
-// Settings → Hunt's preview of Crack the Vault (3.9.31), for a pool with no
+// Settings → Hunt's preview of LoneStrike Cash's rental card (3.9.31), for a pool with no
 // rental running: the card itself, for a minute, over a made-up 10 PH/s rental
-// some hours old. One of its tries opens the fourth lock, then it finds a block
-// and starts on the next vault. Its chip says PREVIEW.
+// some hours old. One of its tries takes the fourth step, then it finds a block
+// and starts on the next round. Its chip says PREVIEW.
 import React, { useEffect, useState } from 'react';
 import VaultCard from './VaultCard.jsx';
 

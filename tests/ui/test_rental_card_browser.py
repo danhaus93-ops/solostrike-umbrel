@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The card for a hashrate rental, in a real browser: LoneStrike's Strike Gold
-(3.9.32) and LoneStrike Cash's Crack the Vault (3.9.31). The dashboard built once,
-against a stand-in API, in Chrome.
+"""The card for a hashrate rental, in a real browser: LoneStrike's (3.9.32) and LoneStrike
+Cash's (3.9.31). Both have Break the Block (3.9.55), and other pictures in some of their
+themes (--look). The dashboard built once, against a stand-in API, in Chrome.
 
     python3 tests/ui/test_rental_card_browser.py --card mine --dist /tmp/ls-ui-dist [--chrome PATH]
     python3 tests/ui/test_rental_card_browser.py --card vault --dist /tmp/ls-ui-dist --webkit      (Safari's engine: an iPhone's)
@@ -25,8 +25,8 @@ What it checks:
   - the Stratum card says how to name a rental, and which card that opens
   - Settings' preview: the card over a made-up rental, for a minute, with a
     block in it; then the dashboard is as it was
-  - Strike Gold at Christmas: snow, lights and a candy cane, as the holiday
-    decorations are set; it drills while shares come in, and stops when they do
+  - the block on the holidays: in their colors, and bats and spiders at Halloween, as
+    the decorations are set. The Iron Mole (Steampunk) digs while shares come in, and stops when they do
 """
 import argparse
 import functools
@@ -48,14 +48,17 @@ HOST = 'rental.lonestrike.test'
 # (locks, layers); fall: how long a block's own show takes, at least and at most;
 # parties: the full-screen celebration's element
 CARDS = {
-    'vault': {'x': 'vc', 'coin': 'bch', 'unit': 'BCH', 'title': 'Crack the Vault', 'addr': 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt',
+    'vault': {'x': 'vc', 'coin': 'bch', 'unit': 'BCH', 'title': 'Break the Block', 'addr': 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt',
               'net': 559.11e9, 'price': 184.01, 'pays': 3.1312, 'top': (41.2e9, 18.9e9, 12.0e9), 'steps': 5, 'best': 'Best try', 'party': '.lscc', 'fall': (8.5, 13),
               'low': (8.8e8, 1.1e8), 'low_at': 2, 'far': 7.1e10, 'far_at': 4, 'far_says': '71.0G', 'modes': {'phone': 'short', 'tablet': 'short'}, 'preview': (3, 4)},
-    'mine': {'x': 'mc', 'coin': 'btc', 'unit': 'BTC', 'title': 'Strike Gold', 'addr': 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq',
+    'mine': {'x': 'mc', 'coin': 'btc', 'unit': 'BTC', 'title': 'Break the Block', 'addr': 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq',
              'net': 134.68e12, 'price': 46700.0, 'pays': 3.1584, 'top': (48.7e9, 21.3e9, 14.8e9), 'steps': 7, 'best': 'Best share', 'party': '.ls-bfm', 'fall': (8.3, 13),
              'low': (8.8e8, 1.1e8), 'low_at': 1, 'far': 1.92e12, 'far_at': 5, 'far_says': '1.92T', 'modes': {'phone': 'tall', 'tablet': 'side'}, 'preview': (3, 5)},
 }
-# LoneStrike Cash's looks have a scene and a name of their own in the vault's place (components/looks/rental/)
+# LoneStrike Cash's looks have a scene and a name of their own (components/looks/rental/). Its green one has Break the
+# Block, and so have all of LoneStrike's themes but Steampunk (components/block/scene.js, 3.9.55). Found, that block breaks
+# over the whole screen, so on the card it only stands open for a moment: how long, at least and at most
+BRIEF = (2, 8)
 OWN = {'steampunk': 'Make It Rain', 'greenback': 'Tip the Scales', 'vault': 'Crack the Vault', 'roll': 'Royal Flush', 'jade': 'Break the Seals'}
 # what sits in the corners of their frames: how far its middle is in from the corner, and how far it reaches
 CORNERS = {'greenback': (15.5, 15.5), 'vault': (0, 33.5), 'roll': (0, 31), 'jade': (0, 29)}
@@ -151,6 +154,12 @@ NEEDS = """() => {
     for (const e of card.querySelectorAll('.XX-lab,.XX-val,.XX-big,.XX-sub,.XX-title,.XX-chip')) { if (!e.offsetParent || !e.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(e); const w = g.getBoundingClientRect(), k = (w.bottom - w.top) * 0.18; if (w.left < q.r && w.right > q.l && w.top + k < q.b && w.bottom - k > q.t) out.over.push(e.textContent.slice(0, 24)); }
     const sign = [...said.keys()].find((w) => /to go$/.test(w)); if (sign) { const o = said.get(sign), low = r.top + o.y * s + o.h * 0.62 * o.k * s; out.sign = Math.round(low); if (low > q.t + 0.5 && r.left + o.x * s < q.r) out.over.push('the sign at the drill'); }
   }
+  // Break the Block's: one line, its middle where it is written
+  const one = [...said.keys()].find((w) => /^WORD (134[.]7 T|559 G)$/.test(w)); if (one) {
+    const o = said.get(one), half = wide(one, o) / 2 + 5 * o.k * s, q = {l: r.left + o.x * s - half, r: r.left + o.x * s + half, t: r.top + o.y * s - o.h * 0.72 * o.k * s, b: r.top + o.y * s + o.h * 0.62 * o.k * s}; out.plate = [q.l, q.t, q.r, q.b].map(Math.round);
+    if (q.l < C.left || q.r > C.right || q.t < C.top || q.b > C.bottom) out.over.push('outside the card');
+    for (const e of card.querySelectorAll('.XX-lab,.XX-val,.XX-big,.XX-sub,.XX-title,.XX-chip')) { if (!e.offsetParent || !e.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(e); const w = g.getBoundingClientRect(), k = (w.bottom - w.top) * 0.18; if (w.left < q.r && w.right > q.l && w.top + k < q.b && w.bottom - k > q.t) out.over.push(e.textContent.slice(0, 24)); }
+  }
   return out;
 }"""
 
@@ -172,15 +181,18 @@ def main():
     ap.add_argument('--only', default='', help='run only the parts with one of these in their name (a|b)')
     ap.add_argument('--shots', default='', help='a folder for pictures of what it saw')
     ap.add_argument('--card', choices=sorted(CARDS), required=True)
-    ap.add_argument('--look', default='', help="one of LoneStrike Cash's looks (greenback, vault, roll, jade, steampunk): its own scene, in its frame; for LoneStrike's card, steampunk")
+    ap.add_argument('--look', default='', help="one of LoneStrike Cash's looks (greenback, vault, roll, jade, steampunk): its own scene, in its frame; for LoneStrike's card, steampunk, a color theme (galaxy) or a holiday's (christmas)")
     args = ap.parse_args()
     global C, ADDR, NET, MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS
     C = dict(CARDS[args.card])
     if args.look:
-        C['title'] = OWN[args.look] if args.card == 'vault' else 'The Iron Mole'
+        C['title'] = OWN[args.look] if args.card == 'vault' else 'The Iron Mole' if args.look == 'steampunk' else 'Break the Block'
     ADDR, NET, X, mine = C['addr'], C['net'], C['x'], args.card == 'mine'
-    alive = args.look in ('steampunk', 'greenback') and not mine      # its storm turns all the time; the scales sway, and what is too weak to be a share clinks off
-    least = 5 if args.look else 8           # points of light that make a picture; in a look's frame there is less room for one, and more bare ground beside it
+    block = args.look != 'steampunk' if mine else not args.look      # Break the Block
+    if block:
+        C['fall'] = BRIEF
+    alive = args.look == 'halloween' if mine else args.look in ('steampunk', 'greenback')      # the bats; its storm turns all the time; the scales sway, and what is too weak to be a share clinks off
+    least = 5 if args.look or block else 8           # points of light that make a picture; in a look's frame there is less room for one, and more bare ground beside it
     MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS = (q.replace('XX', X).replace('PARTY', C['party']).replace('LEAST', str(least)).replace('CORNER;', f'{list(CORNERS.get(args.look, (0, 0)))};').replace('= CORNER,', f'= {list(CORNERS.get(args.look, (0, 0)))},') for q in (MEASURE, DRAWN, NUMBERS, PICTURE, NEEDS))
     of = lambda n: f"{n} of {C['steps']}"
 
@@ -355,13 +367,13 @@ def main():
             b = page.evaluate(NEEDS.replace('WORD', word))
             there = ' '.join(b['said'])
             inside = word in there and ('134.7 T' if mine else '559 G') in there
-            cells = mode == 'strip' or (mode == 'short' and bool(args.look))
-            if mine or args.look:
+            cells = mode == 'strip' or (mode == 'short' and (block or bool(args.look))) or (mode == 'side' and block)
+            if mine or args.look or block:
                 check(f"{name}: how hard a block is, {'among the numbers' if cells else 'in the picture'}, once",
                       (b['cell'] == ('Block 134.7T' if mine else 'Block 559.1G')) == cells and inside != cells, (b['cell'], inside))
             else:
                 check(f'{name}: how hard a block is, over the vault', inside and not b['cell'], (b['cell'], inside))
-            if mine and not cells:
+            if (mine or block) and not cells:
                 check(f'{name}: its plate is over nothing else', bool(b.get('plate')) and not b['over'], (b.get('plate'), b['over']))
 
         if part('sizes'):
@@ -382,7 +394,7 @@ def main():
                 check(f'{w}x{h}: no page errors', not page.errors, page.errors[:2])
                 ctx.close()
             print(f'  seconds from the card to the picture in it, {engine}: {times}')
-            if mine:                                         # a best share close to the block: its sign stays clear of the plate
+            if mine and not block:                           # a best share close to the block: its sign stays clear of the plate
                 for (w, h) in ((390, 844), (375, 600), (320, 568), (1440, 900)):
                     ctx, page = open_app(w, h, state([rental(since, top=(120.4e12, 2.1e12, 4e11))]))
                     page.wait_for_timeout(500)
@@ -409,10 +421,10 @@ def main():
             a = page.evaluate(NUMBERS)
             still = page.evaluate(PICTURE)
             page.wait_for_timeout(400)
-            if mine:
+            if mine and not block:
                 check('while shares come in, the drill turns', page.evaluate(PICTURE) != still)
             else:
-                check('between shares nothing on the vault moves' if not alive else 'it moves between shares too', (page.evaluate(PICTURE) == still) != alive)
+                check('between shares nothing in the picture moves' if not alive else 'it moves between shares too', (page.evaluate(PICTURE) == still) != alive)
             check(f"its best share so far: {of(C['low_at'])}", a['steps'] == of(C['low_at']), a['steps'])
             page.push(state([rental(since, top=(C['far'], *C['low']), extra=(2.2e7, C['far']))]))
             moved = False
@@ -426,7 +438,7 @@ def main():
             check('a new share sets it moving', moved)
             check(f"one that gets further than any before: {of(C['far_at'])}", b['steps'] == of(C['far_at']) and b['cells'][C['best']] == C['far_says'], (b['steps'], b['cells']))
             ctx.close()
-            if mine:
+            if mine and not block:
                 # it stopped sending: the API keeps it for ten minutes, the drill doesn't turn for nothing
                 ctx, page = open_app(390, 844, state([rental(since, quiet=120000)]))
                 page.wait_for_timeout(1500)
@@ -465,24 +477,28 @@ def main():
             page.push(after())                       # the state keeps coming while it opens
             n = page.evaluate(NUMBERS)
             check('closed: all the way through', n['steps'] == of(C['steps']) and n['found'] == '0', n)
-            a = page.evaluate(PICTURE)
-            page.wait_for_timeout(4200)
-            page.push(after())
-            n = page.evaluate(NUMBERS)
-            shot(page, 'paying')
-            # the vault counts it as its door shuts, the mine as the gold comes down
-            check('while it pays out the numbers stay the finished round\'s', n['steps'] == of(C['steps']) and n['found'] == ('1' if mine else '0') and n['cells'][C['best']] == '21.0G', n)
-            check('and it is on the move', page.evaluate(PICTURE) != a)
+            if block:
+                shot(page, 'open')
+                check('and the numbers are the finished round\'s', n['cells'][C['best']] == '21.0G', n)
+            else:
+                a = page.evaluate(PICTURE)
+                page.wait_for_timeout(4200)
+                page.push(after())
+                n = page.evaluate(NUMBERS)
+                shot(page, 'paying')
+                # the vault counts it as its door shuts, the mole as the gold comes down
+                check('while it pays out the numbers stay the finished round\'s', n['steps'] == of(C['steps']) and n['found'] == ('1' if mine else '0') and n['cells'][C['best']] == '21.0G', n)
+                check('and it is on the move', page.evaluate(PICTURE) != a)
             page.wait_for_function(over, timeout=12000)
             took = time.time() - t0
             n = page.evaluate(NUMBERS)
-            check('over after about 10 seconds, and the next round starts', C['fall'][0] < took < C['fall'][1] and n['found'] == '1'
+            check(f"over after about {4 if block else 10} seconds, and the next round starts", C['fall'][0] < took < C['fall'][1] and n['found'] == '1'
                   and n['won'] == f"+{C['pays']:.2f} {C['unit']}" and n['cells'][C['best']] == '440M' and n['cells']['2nd best'] == '–', (round(took, 1), n))
             shot(page, 'next')
             page.wait_for_timeout(3600)
             still = page.evaluate(PICTURE)
             page.wait_for_timeout(500)
-            check('then it is still again' if not mine else 'and the drill turns again', (page.evaluate(PICTURE) == still) != (mine or alive))
+            check('and it goes on moving' if (mine and not block) or alive else 'then it is still again', (page.evaluate(PICTURE) == still) != ((mine and not block) or alive))
             check('no page errors', not page.errors, page.errors[:2])
             ctx.close()
 
@@ -493,16 +509,23 @@ def main():
                 page.mouse.click(195, 760)
                 page.wait_for_selector(C['party'], state='detached', timeout=5000)
                 pics, t0 = [], time.time()
-                for _ in range(32):                                  # open, which is another picture, and then the same one for a second
-                    page.wait_for_timeout(200)
-                    pics.append(page.evaluate(PICTURE))
-                    if len(pics) > 5 and pics[-1] != shut and len(set(pics[-6:])) == 1:
-                        break
-                while time.time() - t0 < 6.5:                        # and until shortly before it is over (3.9.51: the lights faded)
-                    page.wait_for_timeout(400)
-                    pics.append(page.evaluate(PICTURE))
-                n = page.evaluate(NUMBERS)
-                check(f'{name}: it pays out, and nothing moves', pics[-1] != shut and len(set(pics[-10:])) == 1 and n['steps'] == of(C['steps']), (n['steps'], len(pics), len(set(pics)), len(set(pics[-10:]))))
+                if block:                                            # it stands there broken for a moment, and is the same picture all the while
+                    while time.time() - t0 < 10 and not page.evaluate(over):
+                        pics.append((page.evaluate(PICTURE), page.evaluate(NUMBERS)['steps']))
+                        page.wait_for_timeout(150)
+                    seen = [q for q, steps in pics if steps == of(C['steps'])][1:-1]
+                    check(f'{name}: it stands there broken, and nothing moves', len(seen) > 2 and seen[-1] != shut and len(set(seen[1:])) == 1, (len(pics), len(seen), len(set(seen))))
+                else:
+                    for _ in range(32):                              # open, which is another picture, and then the same one for a second
+                        page.wait_for_timeout(200)
+                        pics.append(page.evaluate(PICTURE))
+                        if len(pics) > 5 and pics[-1] != shut and len(set(pics[-6:])) == 1:
+                            break
+                    while time.time() - t0 < 6.5:                    # and until shortly before it is over (3.9.51: the lights faded)
+                        page.wait_for_timeout(400)
+                        pics.append(page.evaluate(PICTURE))
+                    n = page.evaluate(NUMBERS)
+                    check(f'{name}: it pays out, and nothing moves', pics[-1] != shut and len(set(pics[-10:])) == 1 and n['steps'] == of(C['steps']), (n['steps'], len(pics), len(set(pics)), len(set(pics[-10:]))))
                 page.wait_for_function(over, timeout=12000)
                 check(f'{name}: then the next round', page.evaluate(NUMBERS)['steps'] == of(1), page.evaluate(NUMBERS)['steps'])
                 page.wait_for_timeout(900)
@@ -538,30 +561,28 @@ def main():
             check('no page errors', not page.errors, page.errors[:2])
             ctx.close()
 
-        if mine and part('christmas'):
-            # green: the lights on the rig, the northern lights. In its own colors the mine has none (the desert is red as it is)
-            GREEN = """() => { const c = document.querySelector('.mc canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height * 0.45)).data; let g = 0;
-              for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 60 && d[i] < d[i + 1] * 0.8 && d[i + 2] < d[i + 1] * 0.9) g++; return Math.round(g * 1e5 / (d.length / 4)); }"""
+        if mine and not args.look and part('holidays'):
+            # Gavin: "Do we really need to dress up the rental cards? Maybe leave the bats and spiders for halloween?"
             look = lambda theme, level: f"localStorage.setItem('ss_theme_v1','{theme}');localStorage.setItem('ss_holiday_decor_v1','{level}');"
-            for theme, level, lit, falls in (('classic', 'full', False, False), ('christmas', 'full', True, True), ('christmas', 'calm', True, True),
-                                             ('christmas', 'lights', True, False), ('christmas', 'off', False, False)):
-                # no share for two minutes: the drill stands still, so what moves is the snow
+            seen = {}
+            for theme, level, flies in (('halloween', 'full', True), ('halloween', 'calm', True), ('halloween', 'off', False), ('christmas', 'full', False), ('fireflies', 'full', False), ('easter', 'full', False)):
                 ctx, page = open_app(390, 844, state([rental(since, quiet=120000)]), settings=look(theme, level))
                 page.wait_for_timeout(1500)
-                g = page.evaluate(GREEN)
                 still = page.evaluate(PICTURE)
                 page.wait_for_timeout(700)
-                moves, name = page.evaluate(PICTURE) != still, f'{theme}, decorations {level}'
-                check(f"{name}: {'red and green' if lit else 'its own colors'}", g > 400 if lit else g < 200, g)
-                check(f"{name}: {'it snows' if falls else 'nothing falls'}", moves == falls)
+                name = f'{theme}, decorations {level}'
+                check(f"{name}: {'the bats fly, share or no share' if flies else 'nothing moves on the card without a share'}", (page.evaluate(PICTURE) != still) == flies)
+                if level != 'calm':
+                    seen[f'{theme} {level}'] = still
                 shot(page, f'{theme}-{level}')
                 check(f'{name}: no page errors', not page.errors, page.errors[:2])
                 ctx.close()
+            check('each in colors of its own', len(set(seen.values())) == len(seen), seen)
             for (w, h) in ((390, 844), (844, 390), (1024, 768), (1440, 900)):
-                ctx, page = open_app(w, h, state([rental(since, blocks=2)]), settings=look('christmas', 'full'))
-                fits(f'Christmas {w}x{h}', page.evaluate(MEASURE))
-                shot(page, f'christmas-{w}x{h}')
-                check(f'Christmas {w}x{h}: no page errors', not page.errors, page.errors[:2])
+                ctx, page = open_app(w, h, state([rental(since, blocks=2)]), settings=look('halloween', 'full'))
+                fits(f'Halloween {w}x{h}', page.evaluate(MEASURE))
+                shot(page, f'halloween-{w}x{h}')
+                check(f'Halloween {w}x{h}: no page errors', not page.errors, page.errors[:2])
                 ctx.close()
 
         if part('how to rent'):

@@ -2176,8 +2176,7 @@ function reportIfDue(st) {
 }
 
 // The hashrate rentals mining now (state.rentals), for the dashboard's rental
-// card: 3.9.31 LoneStrike Cash's "Crack the Vault", 3.9.32 LoneStrike's "Strike
-// Gold". Kept in a file so an update doesn't start their count over.
+// card (3.9.31). Kept in a file so an update doesn't start their count over.
 let rentals = null;
 let minerCare = null, careHistory = [];   // 3.9.51 (miner-care.js)
 let trophies = null, myWeek = null, champions = null;   // 3.9.51 (trophies.js, week-luck.js)

@@ -1,4 +1,4 @@
-// What the rental cards' pictures share (Crack the Vault, Strike Gold): numbers
+// What the rental cards' pictures share, in both apps: numbers
 // on their way somewhere, chance that repeats, and small canvas helpers. No
 // React in here.
 

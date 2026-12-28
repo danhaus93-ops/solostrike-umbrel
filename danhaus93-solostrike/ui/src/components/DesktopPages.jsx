@@ -798,8 +798,8 @@ export default function DesktopPages({
                     <div className="fp-chart"><FireTowers scale={fpScale} n={hrHist.length}/><svg key={`fp-${fpTrend}`} viewBox="0 0 400 70" preserveAspectRatio="none" style={fadeOut(fpScale)||undefined}>{fp&&<><defs><linearGradient id="hrG" x1="0" y1="0" x2="0" y2="1">{FP_FILL_STOPS.map(s=><stop key={s.offset} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity}/>)}</linearGradient></defs><path d={fp.fill} fill="url(#hrG)" style={{transition:'none'}}/><path d={fp.ln} fill="none" stroke="var(--amber)" strokeWidth="1.5" strokeOpacity="0.9" style={{transition:'none'}}/></>}</svg></div>
                   </div>
                 </div>
-                {/* While a hashrate rental mines, its card (Strike Gold, or LoneStrike
-                    Cash's Crack the Vault) takes Strike Velocity's slot; when it
+                {/* While a hashrate rental mines, its card (components/mine, or in
+                    LoneStrike Cash components/vault) takes Strike Velocity's slot; when it
                     ends the registry entry goes null and Strike Velocity returns.
                     Firepower and The Crew are never touched. */}
                 {cardComponents['rental'] ? (

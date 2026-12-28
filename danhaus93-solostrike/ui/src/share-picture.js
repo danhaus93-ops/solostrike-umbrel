@@ -2,7 +2,9 @@
 // in Review's is: your best share, your block, a rental's shot at one, and a trophy. What they say is
 // worked out by whoever asks for one; the words come translated. Shown by components/ShareButton.jsx.
 import { APP_NAME, IS_CASH } from './coin.js';
+import { blockOf } from './components/block/scene.js';
 import { fmtDiff, fmtHr, fmtNum, ltr } from './components/cards/num.js';
+import { createMole, loadMole } from './components/mine/mole.js';
 import { smallPct } from './components/cards/stats.js';
 import { CELL, glassColour, trophyPicture } from './trophy-art.js';
 import { COINS } from './themeCoins.js';
@@ -11,9 +13,10 @@ import { when } from './words.js';
 const W = 1080, H = 1350;
 const ART = {
   strike: IS_CASH ? '/share/strike-cash.webp?v=5ececd81' : '/share/strike.webp?v=0eb53599', block: IS_CASH ? '/share/block-cash.webp?v=f7b0aff3' : '/share/block.webp?v=94d38e93',
-  icon: '/icon-192.png?v=2', bill: '/cash-bill.png', rig: '/mine/rig.webp?v=080e0116', rock: '/mine/rock.webp?v=230c1e1d', sky: '/mine/sky.webp?v=9b722d1c', drill: '/mine/drill.webp?v=2f91e32b', heap: '/mine/heap.webp?v=e553ea1c',
+  icon: '/icon-192.png?v=2', bill: '/cash-bill.png',
 };
 // the paintings are gold in LoneStrike and green in LoneStrike Cash, whatever theme the dashboard wears: so are the words
+// (a rental's Break the Block has its theme's own color, and so have the words with it: o.C)
 const C = IS_CASH ? { a: '#34D399', rgb: '52,211,153', t: '#EFFFF8', s: '#A6DCC4', top: '#D9FFEF', low: '#12996A' } : { a: '#F5A623', rgb: '245,166,35', t: '#FFF3DC', s: '#DCCBAE', top: '#FFF0B8', low: '#D98A1C' };
 
 const got = new Map();
@@ -24,7 +27,7 @@ const seed = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647;
 function begin() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), css = getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
   g.direction = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr'; g.fillStyle = '#060708'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.textBaseline = 'alphabetic';
-  return { c, g, fd: v('--fd', 'sans-serif'), fm: v('--fm', 'monospace') };
+  return { c, g, C, fd: v('--fd', 'sans-serif'), fm: v('--fm', 'monospace') };
 }
 const paint = async (g, url) => { const i = await pic(url); if (i) g.drawImage(i, 0, 0, W, H); };
 // a soft dark patch behind the words
@@ -35,12 +38,12 @@ function shade(g, x, y, rx, ry, a) {
 // a line of words, made smaller until it fits
 function text(g, s, x, y, font, fill, max = 940) { g.font = font; const w = g.measureText(s).width, k = w > max ? max / w : 1; g.save(); g.translate(x, y); g.scale(k, k); g.fillStyle = fill; g.fillText(s, 0, 0); g.restore(); }
 function big(o, s, y, size) {
-  const g = o.g, f = g.createLinearGradient(0, -size * 0.75, 0, 0); f.addColorStop(0, C.top); f.addColorStop(0.5, C.a); f.addColorStop(1, C.low);
+  const { g, C } = o, f = g.createLinearGradient(0, -size * 0.75, 0, 0); f.addColorStop(0, C.top); f.addColorStop(0.5, C.a); f.addColorStop(1, C.low);
   g.save(); g.shadowColor = `rgba(${C.rgb},.55)`; g.shadowBlur = 46; text(g, s, W / 2, y, `700 ${size}px ${o.fd}`, f, 900); g.restore();
 }
 // the frame, and whose it is
 async function sign(o, tt, strip = false) {
-  const g = o.g; g.textAlign = 'center';
+  const { g, C } = o; g.textAlign = 'center';
   if (strip) { const f = g.createLinearGradient(0, H - 230, 0, H); f.addColorStop(0, 'rgba(4,4,5,0)'); f.addColorStop(0.5, 'rgba(4,4,5,.88)'); f.addColorStop(1, 'rgba(4,4,5,.95)'); g.fillStyle = f; g.fillRect(0, H - 230, W, 230); }
   g.strokeStyle = C.a; g.globalAlpha = 0.55; g.lineWidth = 3; g.strokeRect(28, 28, W - 56, H - 56); g.globalAlpha = 1;
   const i = await pic(ART.icon), s = `${APP_NAME} · ${tt('solo mining on my own node')}`; let size = 31; g.font = `600 ${size}px ${o.fd}`; while (g.measureText(s).width > W - 230 && size > 18) g.font = `600 ${--size}px ${o.fd}`;
@@ -69,28 +72,25 @@ export async function drawBlock({ height, paid, who, hr, at }, tt) {
 
 // a rental's shot at one: { hr, where ("Braiins · 3h 12m"), best, need, found, at }
 export async function drawRental({ hr, where, best, need, found = 0, at }, tt) {
-  const o = begin(), g = o.g;
-  if (IS_CASH) {
+  const o = begin(), g = o.g, B = blockOf(); let up = 0;
+  if (B) {
+    // Break the Block as it stands on the card, drawn by its own scene (components/block/scene.js), under the words: cracked as far
+    // as the best share got, or open
+    const rgb = (c, to, f) => `rgb(${c.map((v) => Math.round(v + (to - v) * f)).join(',')})`; o.C = { ...C, a: rgb(B.lamp, 255, 0), rgb: B.lamp.join(','), t: rgb(B.lamp, 255, 0.88), s: rgb(B.lamp, 255, 0.55), top: rgb(B.lamp, 255, 0.8), low: rgb(B.lamp, 0, 0.32) }; up = 432;
+    const c = document.createElement('canvas'), V = B.create({ calm: true, text: { block: '' } }); c.width = W; c.height = H; V.setNet(need); V.resize({ w: W, h: H, dpr: 1, box: { l: 60, t: 478, r: W - 60, b: 1188, labels: false } }); V.setArt(await B.load()); V.load({ best, cracked: 0 }); if (found) V.block(0, ''); V.frame(c.getContext('2d'), 0.1); g.drawImage(c, 0, 0);
+  } else if (IS_CASH) {
     const wall = seed(77); for (let y = -20, j = 0; y < H; y += 150, j++) for (let x = -(j % 2) * 45; x < W; x += 90) { const v = 0.1 + wall() * 0.2 + (wall() < 0.04 ? 0.3 : 0), f = g.createLinearGradient(0, y, 0, y + 150); f.addColorStop(0, `rgb(${18 * v * 1.7},${118 * v * 1.7},${82 * v * 1.7})`); f.addColorStop(1, `rgb(${18 * v},${118 * v},${82 * v})`); g.fillStyle = f; g.fillRect(x + 3, y + 3, 84, 144); }
     const b = await pic(ART.bill), r = seed(19); shade(g, W / 2, 330, 900, 520, 0.55);
     if (b) for (let i = 0; i < 46; i++) { const s = 0.7 + r() * 1.2, y = 40 + r() * 1180; g.save(); g.translate(r() * W, y); g.rotate((r() - 0.5) * 2.4); g.globalAlpha = Math.min(1, 0.35 + s * 0.35); g.drawImage(b, -110 * s, -55 * s, 220 * s, 110 * s); g.restore(); }
     shade(g, W / 2, 700, 720, 520, 0.95); shade(g, W / 2, 700, 620, 430, 0.8);
   } else {
-    // the Strike Gold card's own mine (mine/scene.js, 3.9.55), its drill a hand's breadth from the gold
-    const [rig, rock, heap, sky, drill] = await Promise.all([pic(ART.rig), pic(ART.rock), pic(ART.heap), pic(ART.sky), pic(ART.drill)]), X = W / 2, Y = 455;
-    g.fillStyle = '#140a04'; g.fillRect(0, 0, W, H); if (sky) g.drawImage(sky, 41, 0, 1144, 640, 0, Y - 566, W, 604);
-    const cave = g.createRadialGradient(X, 1190, 20, X, 1160, 620); cave.addColorStop(0, '#ffb43a'); cave.addColorStop(0.4, '#7a3d08'); cave.addColorStop(1, '#140a04'); g.fillStyle = cave; g.fillRect(0, 860, W, H - 860);
-    if (rock) g.drawImage(rock, 284, 0, 925, 530, 0, Y - 43, W, 594);
-    const hole = g.createLinearGradient(X - 66, 0, X + 66, 0); hole.addColorStop(0, 'rgba(8,3,2,.96)'); hole.addColorStop(0.4, 'rgba(8,3,2,.72)'); hole.addColorStop(1, 'rgba(8,3,2,.92)'); g.fillStyle = hole; g.fillRect(X - 66, Y - 2, 132, 516);
-    if (drill) { for (let y = 868; y > 70; y -= 83) g.drawImage(drill, 770, 776, 44, 117, X - 15.5, y - 83, 31, 83.5); }
-    if (rig) g.drawImage(rig, X - 205, 6, 410, 465);
-    if (heap) g.drawImage(heap, 100, 1010, 880, 247); shade(g, X, 745, 700, 330, 0.93); shade(g, X, 745, 600, 260, 0.7);
-    if (drill) { g.drawImage(drill, 0, 0, 160, 212, X - 62, 852, 124, 164); const over = g.createLinearGradient(0, 880, 0, 938); over.addColorStop(0, 'rgba(6,4,3,.93)'); over.addColorStop(1, 'rgba(6,4,3,0)'); g.fillStyle = over; g.fillRect(X - 62, 852, 124, 86); }      // its head clear of the dark, its neck under the words
-    const f = g.createLinearGradient(0, 1210, 0, H); f.addColorStop(0, 'rgba(4,3,2,0)'); f.addColorStop(0.45, 'rgba(4,3,2,.9)'); g.fillStyle = f; g.fillRect(0, 1210, W, H - 1210);
+    // Steampunk: the Iron Mole as it stands on the card (mine/mole.js), at its best share, and the words on the gold under it
+    const c = document.createElement('canvas'), V = createMole({ calm: true }); c.width = W; c.height = H; V.setNet(need); V.resize({ w: W, h: H, dpr: 1, box: { ground: W, sy: 30, cy: 806, under: 60, inset: 40, labels: false, dim: { down: 850 }, words: { x: W / 2, y: 420, k: 2.4 } } }); V.setArt(await loadMole()); V.load({ best: found ? need : best, cracked: 0, deep: {}, tries: [] }); V.frame(c.getContext('2d'), 0.1); g.drawImage(c, 0, 0);
+    up = -296; shade(g, W / 2, 1030, 700, 230, 0.72);
   }
-  g.textAlign = 'center'; text(g, tt(found ? 'I TOOK A SHOT AND HIT' : 'I TOOK A SHOT AT A BLOCK'), W / 2, 600, `600 42px ${o.fd}`, C.s); big(o, fmtHr(hr), 744, 158);
-  text(g, line(where, day(at)), W / 2, 806, `400 34px ${o.fm}`, C.t);
-  const x = need / Math.max(1, best); text(g, found ? tt('BLOCK FOUND') : `${tt('best share')} ${fmtDiff(best)}, ${tt('{n}× short').replace('{n}×', ltr(`${x >= 10 ? fmtNum(x) : x.toFixed(1)}×`))}`, W / 2, 884, `600 44px ${o.fd}`, C.t); return sign(o, tt, true);
+  g.textAlign = 'center'; text(g, tt(found ? 'I TOOK A SHOT AND HIT' : 'I TOOK A SHOT AT A BLOCK'), W / 2, 600 - up, `600 42px ${o.fd}`, o.C.s); big(o, fmtHr(hr), 744 - up, 158);
+  text(g, line(where, day(at)), W / 2, 806 - up, `400 34px ${o.fm}`, o.C.t);
+  const x = need / Math.max(1, best); text(g, found ? tt('BLOCK FOUND') : `${tt('best share')} ${fmtDiff(best)}, ${tt('{n}× short').replace('{n}×', ltr(`${x >= 10 ? fmtNum(x) : x.toFixed(1)}×`))}`, W / 2, 884 - up, `600 44px ${o.fd}`, o.C.t); return sign(o, tt, true);
 }
 
 // a trophy, large on its shelf: { id, name, plate, n, at, who }

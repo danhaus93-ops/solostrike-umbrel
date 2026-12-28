@@ -1,37 +1,21 @@
 // True WebGL nonce field renderer.
 //
-// Used by both Hunt mode (NonceField in-card) and BFM celebration. The
-// renderer owns a WebGL canvas and draws everything via shaders. Mode is
-// set at construction:
-//
-//   createNonceFieldWebGL(canvas, { mode: 'hunt' })  ← in-card Particle Stream
-//   createNonceFieldWebGL(canvas, { mode: 'bfm' })   ← full-screen Convergence Storm
+// Used by The Hunt (NonceField in-card). The renderer owns a WebGL canvas and
+// draws everything via shaders.
 //
 // API (matches lightning-webgl.js for consistency):
 //
 //   step(dt, hashTHS, opts)          — render one frame
-//     - hunt: hashTHS = current hashrate in TH/s
+//             hashTHS = current hashrate in TH/s
 //             opts = { enabled }
-//     - bfm:  hashTHS ignored
-//             opts = { bfmTime: 0..5.5 } seconds since BFM started
-//   triggerStrike(opts)              — block-found event (hunt mode only)
+//   triggerStrike(opts)              — block-found event
 //   resize()                         — re-measure canvas
 //   destroy()                        — free GL resources
 //   failed                           — true if init failed (caller falls back)
 //
-// ─── Hunt mode: PARTICLE STREAM ──────────────────────────────────────────
+// ─── PARTICLE STREAM ─────────────────────────────────────────────────────
 // 12 horizontal lanes of analytic point particles flowing L→R. Density
 // scales with hashrate. Block-found triggers an 8-direction golden burst.
-//
-// ─── BFM mode: CONVERGENCE STORM ─────────────────────────────────────────
-// 5-phase choreographed sequence (5.5s total):
-//   0.0–0.5s : Storm — chaotic flying particles
-//   0.5–1.5s : Convergence — spiral inward with ease-out cubic
-//   1.5–2.5s : Formation — gold ring + bloom rays appear
-//   2.5–4.0s : Hold — pulsing glow (₿ glyph drawn by 2D overlay)
-//   4.0–5.5s : Outburst — radial shockwave + screen flash + fade
-//
-// Both modes share a single full-screen quad and identical resize logic.
 
 const VS_QUAD = `
 attribute vec2 a;
@@ -153,88 +137,6 @@ void main() {
 }
 `;
 
-// ─── BFM mode: Convergence Storm ──────────────────────────────────────────
-const FS_CONVERGENCE = `
-precision highp float;
-varying vec2 uv;
-uniform float uT;
-uniform vec2 uRes;
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-vec2 hash22(vec2 p) {
-  return fract(sin(vec2(dot(p, vec2(127.1, 311.7)),
-                         dot(p, vec2(269.5, 183.3)))) * 43758.5453);
-}
-
-void main() {
-  vec2 p = uv;
-  vec2 c = vec2(0.5, 0.5);
-  vec2 ap = (p - c) * vec2(uRes.x / uRes.y, 1.0);
-  vec3 col = vec3(0.005, 0.008, 0.014);
-
-  float pStorm = smoothstep(0.0, 0.5, uT) * (1.0 - smoothstep(0.5, 1.5, uT));
-  float pHold  = smoothstep(1.5, 2.5, uT) * (1.0 - smoothstep(4.0, 5.0, uT));
-  float pBurst = smoothstep(4.0, 4.3, uT) * (1.0 - smoothstep(4.5, 5.5, uT));
-  float pFade  = 1.0 - smoothstep(5.0, 5.5, uT);
-
-  const int N = 120;
-  for (int i = 0; i < N; i++) {
-    float fi = float(i);
-    vec2 rnd = hash22(vec2(fi, 1.7));
-    vec2 origin = (rnd - 0.5) * 2.0;
-    float stormR = mix(0.5, 1.0, hash(vec2(fi, 3.0)));
-    float stormA = uT * (2.0 + rnd.x * 4.0) + fi * 0.7;
-    vec2 stormPos = origin + vec2(cos(stormA), sin(stormA)) * stormR * pStorm * 0.4;
-    float convT = clamp((uT - 0.5) / 1.5, 0.0, 1.0);
-    convT = 1.0 - pow(1.0 - convT, 3.0);
-    vec2 pos;
-    if (uT < 0.5) {
-      pos = c + stormPos;
-    } else if (uT < 2.5) {
-      pos = mix(c + stormPos, c, convT);
-    } else if (uT < 4.0) {
-      pos = c + (rnd - 0.5) * 0.04;
-    } else {
-      float bT = clamp((uT - 4.0) / 1.5, 0.0, 1.0);
-      bT = 1.0 - pow(1.0 - bT, 2.0);
-      vec2 dir = normalize(rnd - 0.5 + vec2(0.0001));
-      pos = c + dir * bT * 1.4;
-    }
-    float dist = length(p - pos);
-    float intensity = exp(-dist * dist * 1500.0);
-    vec3 hue = mix(vec3(0.96, 0.65, 0.18), vec3(1.0, 0.90, 0.55), pHold + pBurst);
-    col += hue * intensity * 1.3;
-  }
-
-  if (pHold > 0.01) {
-    float ringD = length(ap);
-    float ring = smoothstep(0.18, 0.13, ringD) * (1.0 - smoothstep(0.10, 0.08, ringD));
-    col += vec3(1.0, 0.85, 0.45) * ring * pHold * 1.5;
-    float ang = atan(ap.y, ap.x);
-    float rays = pow(0.5 + 0.5 * cos(ang * 8.0), 12.0) * smoothstep(0.4, 0.0, ringD);
-    col += vec3(1.0, 0.80, 0.30) * rays * pHold * 0.5;
-    float breathe = 0.85 + 0.15 * sin(uT * 4.0);
-    float bloom = exp(-ringD * ringD * 8.0) * pHold * breathe * 0.35;
-    col += vec3(1.0, 0.85, 0.45) * bloom;
-  }
-
-  col += vec3(1.0, 0.85, 0.50) * pBurst * 0.4;
-  if (pBurst > 0.01) {
-    float bR = pBurst * 0.8;
-    float ringD = length(ap);
-    col += vec3(1.0, 0.95, 0.7) * smoothstep(0.04, 0.0, abs(ringD - bR)) * 1.8;
-  }
-
-  col *= pFade;
-  float vig = 1.0 - smoothstep(0.6, 1.0, length(p - 0.5) * 1.4) * 0.5;
-  col *= vig;
-
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
-
 export function createNonceFieldWebGL(canvas, options) {
   // v1.11.47: theme palette state. Defaults reproduce deployed Classic.
   let currentNonce = (options && options.theme && options.theme.nonce) || {
@@ -246,7 +148,6 @@ export function createNonceFieldWebGL(canvas, options) {
   };
 
   const opts = options || {};
-  const mode = opts.mode === 'bfm' ? 'bfm' : 'hunt';
 
   const gl = canvas.getContext('webgl', {
     antialias: false,
@@ -255,9 +156,8 @@ export function createNonceFieldWebGL(canvas, options) {
     alpha: true,
     premultipliedAlpha: false,
     preserveDrawingBuffer: false,
-    // BFM is short and visual-quality matters; hunt runs continuously so
-    // power efficiency wins.
-    powerPreference: mode === 'bfm' ? 'high-performance' : 'low-power',
+    // it runs continuously, so power efficiency wins
+    powerPreference: 'low-power',
   });
 
   // v1.11.31: surface WebGL context loss. iOS Safari (and some Android
@@ -289,8 +189,7 @@ export function createNonceFieldWebGL(canvas, options) {
     return sh;
   }
   const vs = compile(VS_QUAD, gl.VERTEX_SHADER);
-  const fsSrc = mode === 'bfm' ? FS_CONVERGENCE : FS_STREAM;
-  const fs = compile(fsSrc, gl.FRAGMENT_SHADER);
+  const fs = compile(FS_STREAM, gl.FRAGMENT_SHADER);
   if (!vs || !fs) return { failed: true };
 
   const prog = gl.createProgram();
@@ -311,32 +210,32 @@ export function createNonceFieldWebGL(canvas, options) {
     gl.STATIC_DRAW
   );
 
-  // Cache uniform locations (hunt has more uniforms than bfm)
+  // Cache uniform locations
   const uT = gl.getUniformLocation(prog, 'uT');
   const uRes = gl.getUniformLocation(prog, 'uRes');
-  const uHashTHS = mode === 'hunt' ? gl.getUniformLocation(prog, 'uHashTHS') : null;
-  const uStrike = mode === 'hunt' ? gl.getUniformLocation(prog, 'uStrike') : null;
-  const uStrikeGold = mode === 'hunt' ? gl.getUniformLocation(prog, 'uStrikeGold') : null;
-  const uEnabled = mode === 'hunt' ? gl.getUniformLocation(prog, 'uEnabled') : null;
+  const uHashTHS = gl.getUniformLocation(prog, 'uHashTHS');
+  const uStrike = gl.getUniformLocation(prog, 'uStrike');
+  const uStrikeGold = gl.getUniformLocation(prog, 'uStrikeGold');
+  const uEnabled = gl.getUniformLocation(prog, 'uEnabled');
   // rev61: Beveled Blocks shader uniforms
-  const uGrid = mode === 'hunt' ? gl.getUniformLocation(prog, 'uGrid') : null;
-  const uBright = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBright') : null;
-  const uShowScan = mode === 'hunt' ? gl.getUniformLocation(prog, 'uShowScan') : null;
-  const uShowVig = mode === 'hunt' ? gl.getUniformLocation(prog, 'uShowVig') : null;
+  const uGrid = gl.getUniformLocation(prog, 'uGrid');
+  const uBright = gl.getUniformLocation(prog, 'uBright');
+  const uShowScan = gl.getUniformLocation(prog, 'uShowScan');
+  const uShowVig = gl.getUniformLocation(prog, 'uShowVig');
   // v1.11.47: theme palette uniform locations
-  const uBtcBg    = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBtcBg')    : null;
-  const uBtcDim   = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBtcDim')   : null;
-  const uBtcMid   = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBtcMid')   : null;
-  const uBtcDark  = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBtcDark')  : null;
-  const uBtcLight = mode === 'hunt' ? gl.getUniformLocation(prog, 'uBtcLight') : null;
-  const uAltDim   = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltDim')   : null;
-  const uAltMid   = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltMid')   : null;
-  const uAltDark  = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltDark')  : null;
-  const uAltLight = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltLight') : null;
-  const uAltShare = mode === 'hunt' ? gl.getUniformLocation(prog, 'uAltShare') : null;
+  const uBtcBg    = gl.getUniformLocation(prog, 'uBtcBg');
+  const uBtcDim   = gl.getUniformLocation(prog, 'uBtcDim');
+  const uBtcMid   = gl.getUniformLocation(prog, 'uBtcMid');
+  const uBtcDark  = gl.getUniformLocation(prog, 'uBtcDark');
+  const uBtcLight = gl.getUniformLocation(prog, 'uBtcLight');
+  const uAltDim   = gl.getUniformLocation(prog, 'uAltDim');
+  const uAltMid   = gl.getUniformLocation(prog, 'uAltMid');
+  const uAltDark  = gl.getUniformLocation(prog, 'uAltDark');
+  const uAltLight = gl.getUniformLocation(prog, 'uAltLight');
+  const uAltShare = gl.getUniformLocation(prog, 'uAltShare');
   const aLoc = gl.getAttribLocation(prog, 'a');
 
-  // Internal state (hunt mode)
+  // Internal state
   let timeAccum = 0;
   let strike = 0;
   let strikeGold = 0;
@@ -365,58 +264,47 @@ export function createNonceFieldWebGL(canvas, options) {
     gl.enableVertexAttribArray(aLoc);
     gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
 
-    if (mode === 'bfm') {
-      // Caller passes wall-clock t directly via opts.bfmTime.
-      // Phase boundaries must be precise so we don't accumulate dt internally.
-      const t = (stepOpts && typeof stepOpts.bfmTime === 'number')
-        ? stepOpts.bfmTime
-        : (timeAccum += dt, timeAccum);
-      gl.uniform1f(uT, Math.max(0, t));
-      gl.uniform2f(uRes, canvas.width, canvas.height);
-    } else {
-      timeAccum += dt;
-      const targetEnabled = (stepOpts && stepOpts.enabled === false) ? 0 : 1;
-      const lerpRate = Math.min(1, dt * 4);
-      enabled += (targetEnabled - enabled) * lerpRate;
-      const decayRate = strikeGold > 0.5 ? (1 / 1.5) : (1 / 0.7);
-      strike = Math.max(0, strike - dt * decayRate);
-      if (strike <= 0) strikeGold = 0;
+    timeAccum += dt;
+    const targetEnabled = (stepOpts && stepOpts.enabled === false) ? 0 : 1;
+    const lerpRate = Math.min(1, dt * 4);
+    enabled += (targetEnabled - enabled) * lerpRate;
+    const decayRate = strikeGold > 0.5 ? (1 / 1.5) : (1 / 0.7);
+    strike = Math.max(0, strike - dt * decayRate);
+    if (strike <= 0) strikeGold = 0;
 
-      gl.uniform1f(uT, timeAccum);
-      gl.uniform1f(uHashTHS, Math.max(0, hashTHS || 0));
-      gl.uniform1f(uStrike, strike);
-      gl.uniform1f(uStrikeGold, strikeGold);
-      gl.uniform1f(uEnabled, enabled);
-      gl.uniform2f(uRes, canvas.width, canvas.height);
-      // rev61: Beveled Blocks grid + post-processing uniforms.
-      // Block size 72 → 72 cols. Rows derived from aspect so cells stay
-      // roughly square-ish (the user picked 72/100%/scan+vig in preview).
-      const aspect = canvas.width / Math.max(1, canvas.height);
-      const cols = 72;
-      const rows = Math.max(3, Math.round(cols / aspect / 2.5));
-      gl.uniform2f(uGrid, cols, rows);
-      gl.uniform1f(uBright, 1.0);
-      gl.uniform1f(uShowScan, 1.0);
-      gl.uniform1f(uShowVig, 1.0);
-      // v1.11.47: theme palette per-frame
-      gl.uniform3fv(uBtcBg,    currentNonce.bg);
-      gl.uniform3fv(uBtcDim,   currentNonce.dim);
-      gl.uniform3fv(uBtcMid,   currentNonce.mid);
-      gl.uniform3fv(uBtcDark,  currentNonce.dark);
-      gl.uniform3fv(uBtcLight, currentNonce.light);
-      const alt = currentNonce.alt;
-      gl.uniform3fv(uAltDim,   alt ? alt.dim : currentNonce.dim);
-      gl.uniform3fv(uAltMid,   alt ? alt.mid : currentNonce.mid);
-      gl.uniform3fv(uAltDark,  alt ? alt.dark : currentNonce.dark);
-      gl.uniform3fv(uAltLight, alt ? alt.light : currentNonce.light);
-      gl.uniform1f(uAltShare,  alt ? alt.share : 0);
-    }
+    gl.uniform1f(uT, timeAccum);
+    gl.uniform1f(uHashTHS, Math.max(0, hashTHS || 0));
+    gl.uniform1f(uStrike, strike);
+    gl.uniform1f(uStrikeGold, strikeGold);
+    gl.uniform1f(uEnabled, enabled);
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    // rev61: Beveled Blocks grid + post-processing uniforms.
+    // Block size 72 → 72 cols. Rows derived from aspect so cells stay
+    // roughly square-ish (the user picked 72/100%/scan+vig in preview).
+    const aspect = canvas.width / Math.max(1, canvas.height);
+    const cols = 72;
+    const rows = Math.max(3, Math.round(cols / aspect / 2.5));
+    gl.uniform2f(uGrid, cols, rows);
+    gl.uniform1f(uBright, 1.0);
+    gl.uniform1f(uShowScan, 1.0);
+    gl.uniform1f(uShowVig, 1.0);
+    // v1.11.47: theme palette per-frame
+    gl.uniform3fv(uBtcBg,    currentNonce.bg);
+    gl.uniform3fv(uBtcDim,   currentNonce.dim);
+    gl.uniform3fv(uBtcMid,   currentNonce.mid);
+    gl.uniform3fv(uBtcDark,  currentNonce.dark);
+    gl.uniform3fv(uBtcLight, currentNonce.light);
+    const alt = currentNonce.alt;
+    gl.uniform3fv(uAltDim,   alt ? alt.dim : currentNonce.dim);
+    gl.uniform3fv(uAltMid,   alt ? alt.mid : currentNonce.mid);
+    gl.uniform3fv(uAltDark,  alt ? alt.dark : currentNonce.dark);
+    gl.uniform3fv(uAltLight, alt ? alt.light : currentNonce.light);
+    gl.uniform1f(uAltShare,  alt ? alt.share : 0);
 
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
   function triggerStrike(strikeOpts) {
-    if (mode !== 'hunt') return;
     strike = strikeOpts && strikeOpts.power != null ? 0.55 + 0.45 * strikeOpts.power : 1;      // 3.9.54: a share, by how good it is
     strikeGold = (strikeOpts && (strikeOpts.gold || strikeOpts.isBlock)) ? 1 : 0;
   }

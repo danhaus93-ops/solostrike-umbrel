@@ -1,4 +1,4 @@
-// The numbers on LoneStrike Cash's "Crack the Vault" card (3.9.31): the rental
+// The numbers on LoneStrike Cash's card for a rental (3.9.31): the rental
 // cards' own (rental/numbers.js), and how many locks the best try has opened.
 import { locksOpened, LOCK_COUNT } from './scene.js';
 import { rentalStats } from '../rental/numbers.js';

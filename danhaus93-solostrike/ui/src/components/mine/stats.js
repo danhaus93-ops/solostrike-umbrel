@@ -1,4 +1,4 @@
-// The numbers on LoneStrike's "Strike Gold" card (3.9.32): the rental cards' own
+// The numbers on LoneStrike's card for a rental (3.9.32): the rental cards' own
 // (rental/numbers.js), and how many rock layers the best share got through.
 import { layersDown, LAYER_COUNT } from './scene.js';
 import { rentalStats } from '../rental/numbers.js';

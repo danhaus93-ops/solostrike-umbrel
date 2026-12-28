@@ -1,7 +1,7 @@
-// The rental card's own scene in each of LoneStrike Cash's looks (3.9.40): Tip
-// the Scales, The Vault's own Crack the Vault, Royal Flush, Break the Seals, and Steampunk's
-// Make It Rain. They stand in for the green vault, so what a share and a block do there has to be the same here. The
-// card itself, in a browser, is test_rental_card_browser.py's (--look).
+// The rental card's scene in each of LoneStrike Cash's looks (3.9.40): Tip the Scales, Crack the
+// Vault, Royal Flush, Break the Seals, and Steampunk's Make It Rain; and Break the Block (3.9.55), the green
+// look's and that of all of LoneStrike's themes but Steampunk. A share and a block do the same in all of them.
+// The card itself, in a browser, is test_rental_card_browser.py's (--look).
 //
 //   node --test tests/ui/test_look_rentals.mjs
 import { test } from 'node:test';
@@ -18,19 +18,20 @@ const ctx = new Proxy({}, {
     if (NUMS.has(k) && a.some((v) => typeof v === 'number' && !Number.isFinite(v))) bad.push(`${String(k)} ${a.join(' ')}`);
     if (k === 'arc' && a[2] < 0) bad.push(`arc of radius ${a[2]}`);
     if (k === 'ellipse' && (a[2] < 0 || a[3] < 0)) bad.push(`ellipse ${a.slice(2, 4)}`);
-    return k === 'measureText' ? { width: String(a[0]).length * 6 } : gradient;
+    return k === 'measureText' ? { width: String(a[0]).length * 6 } : k === 'getImageData' ? { data: new Uint8ClampedArray(64) } : gradient;
   }),
   set: (o, k, v) => { if (k === 'globalAlpha' && !Number.isFinite(v)) bad.push(`globalAlpha ${v}`); if (keep) calls.push(`${String(k)}=${typeof v === 'object' ? '' : v}`); o[k] = v; return true; },
 });
 globalThis.Path2D = class { addPath() {} moveTo() {} lineTo() {} arc() {} rect() {} closePath() {} bezierCurveTo() {} quadraticCurveTo() {} ellipse() {} };
+globalThis.DOMMatrix = class { scale() { return this; } translate() { return this; } };
 const root = { theme: '', getAttribute: () => root.theme, dataset: {} };
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }), documentElement: root };
 
 const SRC = '../../danhaus93-solostrike/ui/src/', L = `${SRC}components/looks/rental/`;
 const { createScales, aim } = await import(`${L}scales.js`), { createRoundVault } = await import(`${L}roundvault.js`), { createFlush } = await import(`${L}flush.js`), { createSeals } = await import(`${L}seals.js`), { createStorm } = await import(`${L}storm.js`);
-const { CRACK } = await import(`${SRC}components/vault/scene.js`);
+const { CRACK } = await import(`${SRC}components/vault/scene.js`), B = await import(`${SRC}components/block/scene.js`), { makeTT, SUPPORTED } = await import(`${SRC}i18n.js`);
 const { CASH_DICT } = await import(`${SRC}i18n-cash.js`);
-const NET = 559.11e9, SCENES = { 'Tip the Scales': createScales, 'The Vault\'s Crack the Vault': createRoundVault, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Make It Rain': createStorm };
+const NET = 559.11e9, SCENES = { 'Tip the Scales': createScales, 'The Vault\'s Crack the Vault': createRoundVault, 'Royal Flush': createFlush, 'Break the Seals': createSeals, 'Make It Rain': createStorm, 'Break the Block': B.blockOf('cash').create };
 const ALIVE = ['Make It Rain', 'Tip the Scales'];      // the storm turns all the time, and the scales hang in the air; the others rest when nothing happens
 
 const scene = (create, o = {}) => {
@@ -91,20 +92,18 @@ for (const [name, create] of Object.entries(SCENES)) {
   });
 }
 
-test('each look has its own card, and the vault stays the green look\'s', async () => {
-  const src = fs.readFileSync(new URL(`${L}index.js`, import.meta.url), 'utf8'), { VAULT_WORDS, rentalLook, rentalTitle } = await import(`${L}index.js`);
+test('each look has its own card, the green one Break the Block', async () => {
+  const src = fs.readFileSync(new URL(`${L}index.js`, import.meta.url), 'utf8'), { rentalLook, rentalTitle } = await import(`${L}index.js`);
   const looks = fs.readFileSync(new URL(`${SRC}components/looks/look.js`, import.meta.url), 'utf8');
   assert.match(looks, /data-theme/);
-  const titles = {};
-  for (const [theme, title] of [['cash-note', 'Tip the Scales'], ['cash-vault', 'Crack the Vault'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Make It Rain'], ['cash', 'Crack the Vault'], ['', 'Crack the Vault']]) {
-    root.theme = root.dataset.theme = theme; titles[theme] = title;
-    assert.equal(rentalTitle(), title, theme);
-    const own = rentalLook(); assert.equal(own ? own.words.title : VAULT_WORDS.title, title, theme);
-    if (own) assert.deepEqual(Object.keys(own.words).sort(), Object.keys(VAULT_WORDS).sort(), theme);
-    assert.equal(!!own, !!theme && theme !== 'cash', theme);       // The Vault's has the green one's name, but is a scene of its own
+  for (const [theme, title] of [['cash-note', 'Tip the Scales'], ['cash-vault', 'Crack the Vault'], ['cash-roll', 'Royal Flush'], ['cash-jade', 'Break the Seals'], ['cash-steam', 'Make It Rain'], ['cash', 'Break the Block'], ['', 'Break the Block']]) {
+    root.theme = root.dataset.theme = theme; const own = rentalLook();
+    assert.equal(rentalTitle(), title, theme); assert.equal(own.words.title, title, theme); assert.equal(typeof own.create, 'function', theme); assert.ok(own.sound, theme);
+    assert.deepEqual(Object.keys(own.words).filter((k) => k !== 'each').sort(), ['fresh', 'name', 'open', 'prize', 'steps', 'tip', 'title', 'won'], theme);
+    assert.equal(typeof own.place, title === 'Break the Block' ? 'function' : 'undefined', theme);      // only the block fills the card
   }
   // every word of theirs in the eighteen other languages
-  const words = new Set([...src.matchAll(/(?:title|steps|won|prize|open|name|fresh): '([^']+)'/g)].map((m) => m[1]).concat([...src.matchAll(/TIP = '([^']+)'/g)].map((m) => m[1])));
+  const words = new Set([...src.matchAll(/(?:title|steps|won|prize|open|name|fresh): '([^']+)'/g)].map((m) => m[1]).concat([...src.matchAll(/(?:TIP =|tip:) '([^']+)'/g)].map((m) => m[1])));
   assert.ok(words.size > 25, `${words.size}`);
   assert.equal(Object.keys(CASH_DICT).length, 18);
   for (const [lang, dict] of Object.entries(CASH_DICT)) for (const w of words) assert.ok(dict[w] && dict[w].trim(), `${lang}: ${w}`);
@@ -132,4 +131,75 @@ test('Tip the Scales: the weight is off when the pickaxe is there, not before', 
   V.share(NET * 0.9, V.now()); assert.equal(V.run(0.6).open, 3); assert.equal(V.run(2.4).open, 4);
   // nothing flies in Static Mode: they are just off
   const W = scene(createScales, { calm: true }); W.load({ best: 0, cracked: 0 }); W.run(0.1); W.share(6e9, W.now()); assert.equal(W.run(0.05).open, 3); assert.equal(W.busy(W.now()), false);
+});
+
+// ── Break the Block (3.9.55). Gavin: "replace the drill that we just made with this???", and then of the drill: "completely remove"
+const COLORS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire'];
+const DAYS = ['newyear', 'valentines', 'stpatricks', 'easter', 'memorial', 'july4', 'laborday', 'halloween', 'thanksgiving', 'christmas', 'lunarnewyear', 'pizzaday', 'diwali', 'muertos', 'midautumn', 'beach', 'tropical', 'fireflies'];
+test('Break the Block: the green look and all of LoneStrike\'s themes have it, each in its own color; Steampunk and the other looks keep their own', async () => {
+  const { HOLIDAY_THEMES } = await import(`${SRC}holiday-themes.js`); assert.deepEqual(Object.keys(HOLIDAY_THEMES).sort(), [...DAYS].sort(), 'every holiday there is');
+  for (const id of [...COLORS, ...DAYS]) { const q = B.blockOf(id); assert.ok(q && q.coins, id); assert.equal(q, B.blockOf(id), 'made once'); }
+  assert.equal(B.blockOf('cash').coins, false, 'bills, not coins'); assert.deepEqual([...B.BLOCK_THEMES].sort(), ['cash', ...COLORS, ...DAYS].sort());
+  for (const id of ['steampunk', 'cash-steam', 'cash-vault', '', 'constructor']) assert.equal(B.blockOf(id), null, id);
+  assert.equal(new Set(B.BLOCK_THEMES.map((id) => JSON.stringify([B.blockOf(id).light, B.blockOf(id).lamp, B.blockOf(id).dark]))).size, 28, 'no two alike');
+  // what is written on the card in those colors can be read on its ground: 4.5 to 1 and more
+  const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return r * 0.2126 + g * 0.7152 + b * 0.0722; }, of = (s) => s.match(/\d+/g).map(Number);
+  for (const id of [...COLORS, ...DAYS]) { const { css } = B.blockOf(id), back = lum(of(css['--ground'])); for (const k of ['--ink', '--mut', '--a1', '--a2', '--cy']) { const f = (lum(of(css[k])) + 0.05) / (back + 0.05); assert.ok(f > 6, `${id} ${k}: ${f.toFixed(1)}`); } }
+});
+
+// one of LoneStrike's blocks, with pictures of the right size and nothing on them; drew: what was drawn of picture `im`, as [x, y, w, h]
+const pics = (id) => Object.fromEntries(Object.keys(B.blockPictures(true, id)).map((k) => [k, { width: 412, height: 480, is: k }]));
+const block = (id, o = {}) => {
+  const V = scene(B.blockOf(id).create, o); V.setNet(134.68e12); V.setArt(pics(id)); V.load({ best: 1e9, cracked: 0 }); V.run(0.1);
+  return { ...V, drew: (im) => { const all = []; ctx.drawImage = (i, ...a) => { if (i && i.is === im) all.push(a.slice(-4)); }; V.frame(ctx, V.now()); delete ctx.drawImage; return all; } };
+};
+
+// Gavin: "should pick axe change size with the share diff size?"
+test('Break the Block: the harder the share, the larger the pickaxe that brings it', () => {
+  const V = block('classic'); let was = 0;
+  for (const d of [2e7, 3e8, 6e9, 2e11, 9e12, 1.2e14]) { V.share(d, V.now()); V.run(0.1); const [p] = V.drew('pick'); assert.ok(p, `${d}: it is there`); assert.ok(p[3] > was * 1.04, `${d}: ${p[3].toFixed(1)} after ${was.toFixed(1)}`); was = p[3]; V.run(3); assert.equal(V.drew('pick').length, 0, 'and gone again'); }
+  V.share(1.2e14, V.now()); V.run(0.1); const large = V.drew('pick')[0][3]; V.run(3); V.share(2e7, V.now()); V.run(0.1); assert.ok(large > 2 * V.drew('pick')[0][3], 'a great one is more than twice as large as the smallest');
+});
+
+// Gavin: "Do we really need to dress up the rental cards? Maybe leave the bats and spiders for halloween?"
+test('Break the Block: on the holidays it has their colors and nothing else, but at Halloween bats and spiders', () => {
+  for (const id of [...COLORS, ...DAYS]) assert.deepEqual(Object.keys(B.blockPictures(true, id)).filter((k) => !['cavern', 'cube', 'coins', 'stand', 'front', 'chunks', 'pick'].includes(k)), id === 'halloween' ? ['bat', 'spider'] : [], id);
+  const V = block('halloween'); assert.equal(V.drew('bat').length, 7); assert.equal(V.drew('spider').length, 2); const a = V.drew('bat').join(); V.run(1); assert.equal(V.busy(V.now()), true, 'they fly on when no share comes'); assert.ok(V.drew('bat').length === 7 && V.now() > 51, a);
+  V.setLook({ dress: false }); V.run(0.1); assert.equal(V.drew('bat').length + V.drew('spider').length, 0, 'gone with the decorations'); V.run(3); assert.equal(V.busy(V.now()), false);
+  const still = block('halloween', { calm: true }); still.run(1); assert.equal(still.busy(still.now()), false, 'in Static Mode they hang in the air'); assert.equal(still.drew('bat').length, 7);
+  const X = block('christmas'); X.run(3); assert.equal(X.busy(X.now()), false, 'the others rest when nothing happens');
+});
+
+test('Break the Block after the celebration that fills the screen: it has been seen breaking, so the card says what was in it and goes on', () => {
+  const V = block('classic'); V.block(V.now(), '+3.16 BTC', true); let s = V.run(0.2); assert.equal(s.paying, true); s = V.run(CRACK.closed - 7.2); assert.equal(s.paying, false); assert.equal(s.cracked, 1); s = V.run(CRACK.end - CRACK.closed + 1); assert.equal(s.celebrating, false);
+  const C = block('classic', { calm: true }); C.block(C.now(), 'x', true); assert.equal(C.run(1).paying, true); assert.equal(C.run(2.2).cracked, 1, 'in Static Mode, too');
+});
+
+test('Break the Block over the whole screen: it opens and stays open until it is closed', () => {
+  const V = block('blood', { party: true }); V.block(V.now(), ''); let s = V.run(CRACK.open + 0.2); assert.equal(s.open, 7); s = V.run(40); assert.equal(s.celebrating, true); assert.equal(s.cracked, 0); assert.equal(V.busy(V.now()), true);
+});
+
+test('Break the Block in LoneStrike: the mine\'s seven steps, and what a share and a block do', () => {
+  const net = 134.68e12, V = (() => { const v = B.blockOf('galaxy').create({ text: { open: 'OPEN', block: 'BLOCK', vault: 'BLOCK', fresh: 'NEW' } }); let t = 50; bad.length = 0; v.resize({ w: 360, h: 300, dpr: 2, box: { l: 4, t: 4, r: 350, b: 280 } }); v.setNet(net); return { ...v, now: () => t, run: (secs) => { for (let i = 0; i < secs * 30; i++) { t += 1 / 30; v.frame(ctx, t); } assert.deepEqual(bad.slice(0, 3), []); return v.state(t); } }; })();
+  V.load({ best: 0, cracked: 0 }); V.run(0.1); V.share(2e7, V.now()); assert.equal(V.run(2).open, 0);
+  V.share(4.87e10, V.now()); assert.equal(V.run(3).open, 3); V.share(1.92e12, V.now()); assert.equal(V.run(3).open, 5); V.share(120.4e12, V.now()); assert.equal(V.run(3).open, 7, 'the seventh is 100 T, a block takes more');
+  assert.equal(V.busy(V.now()), false, 'and then it is still'); V.block(V.now(), '+3.16 BTC'); let s = V.run(1.6); assert.equal(s.paying, true); assert.equal(s.open, 7); s = V.run(CRACK.end + 1); assert.equal(s.cracked, 1); assert.equal(s.open, 0); assert.equal(V.run(3).best, 0);
+});
+
+test('Break the Block: every blow lands with its share, on the block, and says where', () => {
+  const V = scene(B.blockOf('cash').create); V.load({ best: 1e9, cracked: 0 }); V.run(0.2);
+  for (const d of [2e7, 8e7, 3e8, 5e10, 4e11, 1e8, 6e7]) { const at = V.share(d, V.now()), late = V.after(d); assert.ok(late > 0.05 && late < 0.4, `${late}`); assert.ok(at && at.x > 60 && at.x < 300 && at.y > 60 && at.y < 220, JSON.stringify(at)); V.run(0.6); }
+});
+
+test('Break the Block: in every layout of the card it keeps to its room, clear of the numbers', () => {
+  for (const [mode, W, H, top, bottom, right] of [['tall', 369, 640, 40, 358, 354], ['side', 357, 420, 36, 262, 200], ['short', 357, 520, 36, 300, 200], ['wide', 900, 420, 14, 406, 414], ['strip', 740, 190, 5, 185, 176]]) {
+    const { w, h, box: b, fine } = B.placeBlock({ mode, W, H, top, bottom, right }); assert.deepEqual([w, h, fine], [W, H, true], mode); assert.ok(b.l >= 0 && b.t >= 0 && b.r <= W && b.b <= H && b.r - b.l > 100 && b.b - b.t > 100, `${mode} ${JSON.stringify(b)}`);
+    if (mode === 'wide' || mode === 'strip') assert.ok(b.r <= right, mode); if (mode === 'tall' || mode === 'side') assert.ok(b.b <= bottom, mode); assert.equal(b.labels === false, mode === 'side' || mode === 'short' || mode === 'strip', mode);
+  }
+});
+
+test('Break the Block: its words in every language, and the pickaxe, the crystal and what is in it on the disk', () => {
+  for (const l of SUPPORTED) { const tt = makeTT(l); for (const w of Object.values(B.BLOCK_WORDS)) { const v = tt(w); assert.ok(v && (l === 'en' || v !== w || (w === 'Block' && v === 'Block')), `${l}: ${w}`); } }
+  for (const u of [...Object.values(B.blockPictures(false, 'cash')), ...[...COLORS, ...DAYS].flatMap((id) => Object.values(B.blockPictures(true, id)))]) assert.ok(fs.existsSync(new URL(`${SRC}../public${u.split('?')[0]}`, import.meta.url)), u);
+  assert.ok(!('bills' in B.blockPictures(true, 'classic')) && !('coins' in B.blockPictures(false, 'cash')));
 });

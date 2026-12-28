@@ -197,9 +197,9 @@ export const NEWS = [
     v: '3.9.31', on: '2026-12-22',
     coin: 'bch',
     tag: 'New',
-    title: 'Renting hashrate? Crack the Vault',
+    title: 'Renting hashrate? Break the Block',
     lines: [
-      'While a hashrate rental mines here, a new card comes up: a vault with five locks, each 10× harder to open than the last. It shows the best tries, the chance so far, the speed delivered and what the work should earn. A block swings the door open, and the rental starts on the next vault.',
+      'While a hashrate rental mines here, a new card comes up: Break the Block. Every share is a blow of the pickaxe, a better one brings a larger pickaxe, and each crack takes a share 10× harder than the last. A real block breaks it open, and then the next one comes down. No rental? Settings → Hunt shows it for a minute. Some themes have a picture of their own for it.',
       'There is no new port. Rent on the ports you already use and name the worker braiins, nicehash or rental: the pool gives it a difficulty made for big hashrate. Your own miners can keep mining next to it.',
     ],
   },
@@ -234,9 +234,9 @@ export const NEWS = [
     v: '3.9.32', on: '2026-12-22',
     coin: 'btc',
     tag: 'New',
-    title: 'Renting hashrate? Strike Gold',
+    title: 'Renting hashrate? Break the Block',
     lines: [
-      'While a hashrate rental mines here, a new card comes up in place of Strike Force: a drilling rig over a gold mine. Every rock layer is 10× harder than the last, every share is a shot down the shaft, and a block blows the gold out of the top of the rig. Then it starts a new shaft. No rental? Settings → Hunt shows it for a minute.',
+      'While a hashrate rental mines here, a new card comes up: Break the Block. Every share is a blow of the pickaxe, a better one brings a larger pickaxe, and each crack takes a share 10× harder than the last. A real block breaks it open, and then the next one comes down. No rental? Settings → Hunt shows it for a minute. Some themes have a picture of their own for it.',
       'There is no special port any more. Rent on the ports you already use and name the worker braiins, nicehash or rental: the pool gives it a difficulty made for big hashrate. Your own miners can keep mining next to it. A rental on the NiceHash port keeps working as it is.',
     ],
   },

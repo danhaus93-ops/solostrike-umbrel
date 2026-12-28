@@ -54,6 +54,7 @@ import DesktopPages from './components/DesktopPages.jsx';
 import CashSplash from './components/CashSplash.jsx';
 import SteamSplash from './components/steam/SteamSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
+import BlockBreaks from './components/block/BlockBreaks.jsx';
 import YearReviewCard from './components/YearReview.jsx';
 import MinerArt from './components/MinerArt.jsx';
 import Amount from './components/Amount.jsx';
@@ -271,55 +272,6 @@ if (__pickaxeImg) {
   __pickaxeImg.onerror = () => { __pickaxeReady = false; };
   __pickaxeImg.src = '/pickaxe-icon.png';
 
-// v1.11.x BFM: splash-pickaxe.png has the correct orientation (head top, grip
-// bottom-right) needed for the new Variant-25 BFM celebration animation.
-// pickaxe-icon.png is square/cartoonish and used elsewhere — kept separate.
-}
-const __splashPickaxeImg = (typeof window !== 'undefined') ? new Image() : null;
-let __splashPickaxeReady = false;
-if (__splashPickaxeImg) {
-  __splashPickaxeImg.decoding = 'async';
-  __splashPickaxeImg.onload = () => { __splashPickaxeReady = true; };
-  __splashPickaxeImg.onerror = () => { __splashPickaxeReady = false; };
-  __splashPickaxeImg.src = '/splash-pickaxe.png';
-}
-
-// ── BTC celebrate glyph (the user's exact icon, transparent bg) ──────────────
-// Used by the BlockFoundModal celebrations — bigger, gradient, with soft glow
-// halo around the B. PNG (not SVG) so the color/glow render exactly as drawn.
-const __btcCelebrateImg = (typeof window !== 'undefined') ? new Image() : null;
-let __btcCelebrateReady = false;
-if (__btcCelebrateImg) {
-  __btcCelebrateImg.decoding = 'async';
-  __btcCelebrateImg.onload = () => { __btcCelebrateReady = true; };
-  __btcCelebrateImg.onerror = () => { __btcCelebrateReady = false; };
-  __btcCelebrateImg.src = IS_CASH ? '/cash-glyph-celebrate.png' : '/btc-glyph-celebrate.png';
-}
-// Draw the celebrate glyph at (cx, cy) at the given size. brightness > 1 adds
-// a 'lighter'-composite re-stamp on top to brighten the B (used during the
-// lightning-strike ignition).
-function drawBtcCelebrate(ctx, cx, cy, size, brightness) {
-  if (!__btcCelebrateReady) {
-    // Fallback to vector glyph
-    const prevAlign = ctx.textAlign, prevBaseline = ctx.textBaseline;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `bold ${size}px ${'-apple-system, sans-serif'}`;
-    ctx.fillStyle = '#F7931A';
-    ctx.fillText('\u20BF', cx, cy);
-    ctx.textAlign = prevAlign; ctx.textBaseline = prevBaseline;
-    return;
-  }
-  const dx = cx - size / 2, dy = cy - size / 2;
-  ctx.drawImage(__btcCelebrateImg, dx, dy, size, size);
-  if (brightness && brightness > 1) {
-    const prevComp = ctx.globalCompositeOperation;
-    const prevAlpha = ctx.globalAlpha;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = (brightness - 1) * 0.7;
-    ctx.drawImage(__btcCelebrateImg, dx, dy, size, size);
-    ctx.globalAlpha = prevAlpha;
-    ctx.globalCompositeOperation = prevComp;
-  }
 }
 
 // ── Style tokens ──────────────────────────────────────────────────────────────
@@ -3240,9 +3192,8 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
   const tickerColumnsRef = useRef(null);
   const tickerWinnerAccumRef = useRef(0);
   const rainRef = useRef(null), rainGLCanvasRef = useRef(null);      // draws them (hash-rain.js)
-  // v1.11.x: Block-found celebration moved to a proper full-screen BFM
-  // celebration (drawBFMTicker) matching the format of the other animations.
-  // The in-card overlay was dropped — it duplicated the BFM modal's purpose
+  // v1.11.x: Block-found celebration moved to a full-screen one (BlockFoundModal).
+  // The in-card overlay was dropped — it duplicated that one's purpose
   // and didn't match the established celebration format.
   const lastFrameRef = useRef(performance.now());
   const saidRef = useRef(null);      // 3.9.54: what each share was worth, in words over the picture (hunt-said.js)
@@ -3838,9 +3789,8 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
     // v1.11.x: ported from PulsePanel. Hashrate-driven hex/BTC-glyph rain
     // with periodic gold "winner" highlights. State held on tickerColumnsRef
     // (per-column drop arrays) and tickerWinnerAccumRef (accumulator for
-    // periodic winner spawns). Block-found events fire the full-screen
-    // BFM modal (drawBFMTicker) — the in-card surface stays as the
-    // running hash rain only.
+    // periodic winner spawns). A found block has its full-screen celebration;
+    // the in-card surface stays as the running hash rain only.
     const HEX_CHARS = '0123456789abcdef';
     const drawTicker = (dt, W, H, quiet = false, still = false) => {      // quiet: a step on, with nothing drawn
       // v1.11.x: BTC symbols are hardcoded ON (no toggle). Winner drops
@@ -3946,7 +3896,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       if (a === 'ticker') { for (let i = 0; i < 70; i++) drawTicker(0.1, W, H, i < 69, true); return; }      // the last step alone is drawn: Safari stood still for seconds over all seventy
       const cv = document.createElement('canvas'); cv.style.cssText = `position:absolute;left:-9999px;top:0;width:${W}px;height:${H}px`; container.appendChild(cv);
       try {
-        const r = a === 'lightning' ? createLightningWebGL(cv, { scale: 'hunt', theme: _ssCurrentTheme() }) : createNonceFieldWebGL(cv, { mode: 'hunt', theme: _ssCurrentTheme() });
+        const r = a === 'lightning' ? createLightningWebGL(cv, { theme: _ssCurrentTheme() }) : createNonceFieldWebGL(cv, { theme: _ssCurrentTheme() });
         if (r && !r.failed) {
           r.resize();
           if (a === 'lightning') { for (const [x, type, to] of foundUp.current ? [[0.17, 'gold'], [0.5, 'mega', foundBox.current ? (foundBox.current.y + 8) / H : 0.5], [0.84, 'gold']] : [[0.24], [0.52, 'gold'], [0.79]]) r.spawnBolt({ x: W * x, type, ...(to ? { targetY: H * to } : {}) }); r.step(0.05, ths, false); } else r.step(6.4, ths, {});
@@ -4025,7 +3975,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       // If init fails, fall through to 2D drawLightning (keeps old behavior).
       if (a === 'lightning') {
         if (!lightningGLRef.current && lightningGLCanvasRef.current) {
-          const r = createLightningWebGL(lightningGLCanvasRef.current, { scale: 'hunt', theme: _ssCurrentTheme() });
+          const r = createLightningWebGL(lightningGLCanvasRef.current, { theme: _ssCurrentTheme() });
           if (r && !r.failed) {
             lightningGLRef.current = r;
             window.__ssLightningGL = r;  // v1.11.47: expose for onThemeChange
@@ -4054,7 +4004,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       // fails. Block-found spikes are forwarded to the renderer's strike fn.
       if (a === 'noncefield') {
         if (!nonceFieldGLRef.current && nonceFieldGLCanvasRef.current) {
-          const r = createNonceFieldWebGL(nonceFieldGLCanvasRef.current, { mode: 'hunt', theme: _ssCurrentTheme() });
+          const r = createNonceFieldWebGL(nonceFieldGLCanvasRef.current, { theme: _ssCurrentTheme() });
           if (r && !r.failed) {
             nonceFieldGLRef.current = r;
             window.__ssNonceFieldGL = r;  // v1.11.47: expose for onThemeChange
@@ -4066,7 +4016,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           // doesn't exist in NonceField scope (it lives on the main app
           // component), so the for-of threw ReferenceError every frame and
           // crashed the rAF loop. Block-found events visually escalate via
-          // the full-screen BFM Convergence Storm anyway, so the in-card
+          // the full-screen celebration anyway, so the in-card
           // strike trigger isn't needed for the user-facing experience.
           //
           // rev59 fix: opts={} — the previous { enabled: enabled } also
@@ -4374,1043 +4324,17 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
 // ─────────────────────────────────────────────────────────────────────────────
 // BLOCK FOUND CELEBRATION MODAL
 // ─────────────────────────────────────────────────────────────────────────────
-// Fullscreen takeover that fires when poolState.blocks.length grows. Plays
-// the user's selected Hunt animation theme (lightning / noncefield /
-// pickaxe) at full screen size with phase progression:
-//   0.0 – 0.5s  buildup begin
-//   0.5 – 1.2s  target appears
-//   1.2 – 1.8s  CLIMAX (strike, sweep, ripple, shatter)
-//   1.8 – 3.0s  B holds bright at center
-//   3.0 – 4.5s  themed text fades in
-//   4.5 – 5.5s  fade out
-// Then 10s detail-hold so user can read block info, then auto-dismiss.
-// Tap-anywhere or Continue button dismisses earlier.
-//
-// ─── BFM constellation pattern (32×6 grid that spells B) ───
-const BFM_COLS = 32, BFM_ROWS = 6, BFM_TOTAL = BFM_COLS * BFM_ROWS;
-const BFM_B_CELLS = (() => {
-  const set = new Set();
-  const startCol = 14;
-  // 4-col-wide × 6-row B pattern
-  const pat = [
-    [1,1,1,1],
-    [1,0,0,1],
-    [1,1,1,1],
-    [1,0,0,1],
-    [1,0,0,1],
-    [1,1,1,1],
-  ];
-  for (let r = 0; r < BFM_ROWS; r++)
-    for (let c = 0; c < 4; c++)
-      if (pat[r][c]) set.add((startCol + c) + r * BFM_COLS);
-  return set;
-})();
+// It takes the whole screen when poolState.blocks grows: the block breaks open and its coins come out
+// (components/block/BlockBreaks.jsx, 3.9.55; until then each Hunt animation had a celebration of its own,
+// lightning, a pickaxe, the nonce field or the ticker, round a plain coin), in Steampunk the coin is struck
+// in the machine hall. It closes after 15 seconds, by a tap, or with Continue.
 const BFM_DURATION = 5.5; // seconds
-
-// ─── Lightning celebration ───
-function drawBFMLightning(ctx, W, H, t, state) {
-  ctx.fillStyle = 'rgba(8,8,10,1)';
-  ctx.fillRect(0, 0, W, H);
-  const cx = W / 2, cy = H / 2;
-  const iconSize = Math.min(H * 0.55, W * 0.7);
-  const iconTopY = cy - iconSize / 2;
-
-  // Buildup bolts at ramping rate
-  const spawnRate = t < 1.2 ? (3 + t * 30) : (t < 1.8 ? 60 : 5);
-  if (Math.random() < spawnRate * (1 / 60)) {
-    const sx = 8 + Math.random() * (W - 16);
-    const pts = [{ x: sx, y: 0 }];
-    let x = sx, y = 0;
-    while (y < H + 4) {
-      const dy = 8 + Math.random() * 14;
-      y += dy;
-      x += (Math.random() - 0.5) * dy * 0.6;
-      pts.push({ x, y });
-    }
-    state.bolts.push({ pts, life: 0, maxLife: 0.32 });
-  }
-  for (let i = state.bolts.length - 1; i >= 0; i--) {
-    const b = state.bolts[i];
-    b.life += 1 / 60;
-    if (b.life >= b.maxLife) { state.bolts.splice(i, 1); continue; }
-    const p = b.life / b.maxLife;
-    const alpha = p < 0.25 ? 1 : Math.pow(1 - (p - 0.25) / 0.75, 0.7);
-    ctx.strokeStyle = `rgba(245, 200, 110, ${alpha * 0.7})`;
-    ctx.shadowColor = 'rgba(245, 166, 35, 0.6)';
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 2.0;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(b.pts[0].x, b.pts[0].y);
-    for (let j = 1; j < b.pts.length; j++) ctx.lineTo(b.pts[j].x, b.pts[j].y);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-  }
-
-  let iconAlpha = 0, iconBrightness = 1, haloR = 0, haloAlpha = 0, iconScale = 1;
-  // Target phase — ghostly icon
-  if (t >= 0.5 && t < 1.4) iconAlpha = (t - 0.5) / 0.9 * 0.40;
-
-  // Mega-bolt + ignition (1.4 – 1.9s)
-  if (t >= 1.4 && t < 1.9) {
-    const sp = (t - 1.4) / 0.5;
-    if (!state.megaBolt) {
-      const startX = cx + (Math.random() - 0.5) * 60;
-      const targetY = iconTopY - 4;
-      const pts = [{ x: startX, y: 0 }];
-      let x = startX, y = 0;
-      while (y < targetY) {
-        const dy = 9 + Math.random() * 14;
-        y += dy;
-        if (y > targetY) y = targetY;
-        x += (Math.random() - 0.5) * dy * 0.5;
-        x += (cx - x) * 0.10;
-        pts.push({ x, y });
-      }
-      pts[pts.length - 1] = { x: cx, y: targetY };
-      const forks = [];
-      for (let f = 0; f < 4; f++) {
-        const fi = Math.floor(2 + Math.random() * (pts.length - 4));
-        const fp = pts[fi];
-        const fpts = [{ x: fp.x, y: fp.y }];
-        let fx = fp.x, fy = fp.y;
-        const dir = Math.random() < 0.5 ? -1 : 1;
-        for (let k = 0; k < 5; k++) {
-          fy += 8 + Math.random() * 12;
-          fx += dir * (4 + Math.random() * 6);
-          fpts.push({ x: fx, y: fy });
-          if (fy > targetY) break;
-        }
-        forks.push(fpts);
-      }
-      state.megaBolt = { pts, forks };
-    }
-    const mb = state.megaBolt;
-    const alpha = sp < 0.1 ? sp / 0.1 : (sp < 0.7 ? 1 : (1 - sp) / 0.3);
-    ctx.strokeStyle = `rgba(255, 240, 180, ${alpha * 0.4})`;
-    ctx.shadowColor = 'rgba(255, 220, 130, 1.0)';
-    ctx.shadowBlur = 50;
-    ctx.lineWidth = 16;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(mb.pts[0].x, mb.pts[0].y);
-    for (let j = 1; j < mb.pts.length; j++) ctx.lineTo(mb.pts[j].x, mb.pts[j].y);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(255, 250, 220, ${alpha})`;
-    ctx.shadowBlur = 28;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(mb.pts[0].x, mb.pts[0].y);
-    for (let j = 1; j < mb.pts.length; j++) ctx.lineTo(mb.pts[j].x, mb.pts[j].y);
-    ctx.stroke();
-    ctx.lineWidth = 3;
-    for (const fk of mb.forks) {
-      ctx.beginPath();
-      ctx.moveTo(fk[0].x, fk[0].y);
-      for (let j = 1; j < fk.length; j++) ctx.lineTo(fk[j].x, fk[j].y);
-      ctx.stroke();
-    }
-    ctx.shadowBlur = 0;
-    if (sp < 0.3) {
-      ctx.fillStyle = `rgba(255, 240, 180, ${(0.3 - sp) * 1.5})`;
-      ctx.fillRect(0, 0, W, H);
-    }
-    iconAlpha = 0.40 + sp * 0.60;
-    iconBrightness = 1 + sp * 0.8;
-    haloR = iconSize * 0.6 + sp * iconSize * 1.4;
-    haloAlpha = (1 - sp) * 0.55;
-    iconScale = 1 + sp * 0.10 - Math.max(0, sp - 0.4) * 0.05;
-  } else {
-    state.megaBolt = null;
-  }
-
-  // Blazing phase — sparks + fade
-  if (t >= 1.9 && t < 4.5) {
-    iconAlpha = 1;
-    const dt2 = t - 1.9;
-    iconBrightness = 1 + Math.max(0, 0.6 - dt2 * 0.4);
-    haloR = iconSize * (1.4 - Math.min(0.4, dt2 * 0.2));
-    haloAlpha = Math.max(0, 0.55 - dt2 * 0.30);
-    if (t > 4.0) {
-      const fadeAlpha = (4.5 - t) / 0.5;
-      iconAlpha = fadeAlpha;
-      haloAlpha *= fadeAlpha;
-    }
-    if (Math.random() < 0.4) {
-      const ang = Math.random() * Math.PI * 2;
-      const dist = iconSize * 0.55 + Math.random() * 40;
-      state.sparks.push({
-        x: cx + Math.cos(ang) * dist,
-        y: cy + Math.sin(ang) * dist,
-        life: 0, maxLife: 0.4 + Math.random() * 0.3,
-      });
-    }
-    for (let i = state.sparks.length - 1; i >= 0; i--) {
-      const s = state.sparks[i];
-      s.life += 1 / 60;
-      if (s.life >= s.maxLife) { state.sparks.splice(i, 1); continue; }
-      const sa = (1 - s.life / s.maxLife);
-      ctx.fillStyle = `rgba(255, 240, 180, ${sa})`;
-      ctx.shadowColor = 'rgba(255, 220, 140, 0.95)';
-      ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-  }
-
-  if (haloAlpha > 0.01 && haloR > 0) {
-    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, haloR);
-    halo.addColorStop(0, `rgba(255, 220, 130, ${haloAlpha})`);
-    halo.addColorStop(0.4, `rgba(255, 165, 60, ${haloAlpha * 0.7})`);
-    halo.addColorStop(1, 'rgba(247, 147, 26, 0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(cx, cy, haloR, 0, Math.PI * 2); ctx.fill();
-  }
-  if (iconAlpha > 0.02) {
-    ctx.save();
-    ctx.globalAlpha = iconAlpha;
-    drawBtcCelebrate(ctx, cx, cy, iconSize * iconScale, iconBrightness);
-    ctx.restore();
-  }
-  drawBFMText(ctx, W, H, t, 'The Strike', cy, iconSize);
-}
-
-// rev54: Overlay-only version of the BFM lightning. Used when the WebGL
-// renderer is driving the bolts/clouds/flash on a separate canvas behind
-// this 2D canvas. This function only draws the icon, halo, sparks around
-// the icon during blazing phase, and the title text. Bolts and screen
-// flash are drawn by the WebGL canvas behind. The 2D canvas should be
-// cleared (clearRect) before calling this so the WebGL canvas shows
-// through.
-function drawBFMLightningOverlay(ctx, W, H, t, state) {
-  const cx = W / 2, cy = H / 2;
-  const iconSize = Math.min(H * 0.55, W * 0.7);
-
-  let iconAlpha = 0, iconBrightness = 1, haloR = 0, haloAlpha = 0, iconScale = 1;
-
-  // Target phase — ghostly icon
-  if (t >= 0.5 && t < 1.4) iconAlpha = (t - 0.5) / 0.9 * 0.40;
-
-  // Ignition phase (1.4–1.9): icon brightens, halo grows
-  if (t >= 1.4 && t < 1.9) {
-    const sp = (t - 1.4) / 0.5;
-    iconAlpha = 0.40 + sp * 0.60;
-    iconBrightness = 1 + sp * 0.8;
-    haloR = iconSize * 0.6 + sp * iconSize * 1.4;
-    haloAlpha = (1 - sp) * 0.55;
-    iconScale = 1 + sp * 0.10 - Math.max(0, sp - 0.4) * 0.05;
-  }
-
-  // Blazing phase (1.9–4.5): sparks + fade
-  if (t >= 1.9 && t < 4.5) {
-    iconAlpha = 1;
-    const dt2 = t - 1.9;
-    iconBrightness = 1 + Math.max(0, 0.6 - dt2 * 0.4);
-    haloR = iconSize * (1.4 - Math.min(0.4, dt2 * 0.2));
-    haloAlpha = Math.max(0, 0.55 - dt2 * 0.30);
-    if (t > 4.0) {
-      const fadeAlpha = (4.5 - t) / 0.5;
-      iconAlpha = fadeAlpha;
-      haloAlpha *= fadeAlpha;
-    }
-    if (Math.random() < 0.4) {
-      const ang = Math.random() * Math.PI * 2;
-      const dist = iconSize * 0.55 + Math.random() * 40;
-      state.sparks.push({
-        x: cx + Math.cos(ang) * dist,
-        y: cy + Math.sin(ang) * dist,
-        life: 0, maxLife: 0.4 + Math.random() * 0.3,
-      });
-    }
-    for (let i = state.sparks.length - 1; i >= 0; i--) {
-      const s = state.sparks[i];
-      s.life += 1 / 60;
-      if (s.life >= s.maxLife) { state.sparks.splice(i, 1); continue; }
-      const sa = (1 - s.life / s.maxLife);
-      ctx.fillStyle = `rgba(255, 240, 180, ${sa})`;
-      ctx.shadowColor = 'rgba(255, 220, 140, 0.95)';
-      ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-  }
-
-  // Halo
-  if (haloAlpha > 0.01 && haloR > 0) {
-    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, haloR);
-    halo.addColorStop(0, `rgba(255, 220, 130, ${haloAlpha})`);
-    halo.addColorStop(0.4, `rgba(255, 165, 60, ${haloAlpha * 0.7})`);
-    halo.addColorStop(1, 'rgba(247, 147, 26, 0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(cx, cy, haloR, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // Icon
-  if (iconAlpha > 0.02) {
-    ctx.save();
-    ctx.globalAlpha = iconAlpha;
-    drawBtcCelebrate(ctx, cx, cy, iconSize * iconScale, iconBrightness);
-    ctx.restore();
-  }
-
-  drawBFMText(ctx, W, H, t, 'The Strike', cy, iconSize);
-}
-
-// ─── Nonce Field celebration ───
-function drawBFMNonce(ctx, W, H, t, state) {
-  ctx.fillStyle = 'rgba(8,8,10,1)';
-  ctx.fillRect(0, 0, W, H);
-  const cx = W / 2, cy = H / 2;
-  const cw = W / BFM_COLS, ch = H / BFM_ROWS;
-  const iconSize = Math.min(H * 0.6, W * 0.85);
-
-  if (t < 0.5) {
-    for (let i = 0; i < BFM_TOTAL; i++) if (Math.random() < 0.25) state.cells[i] = 1;
-  }
-  if (t >= 0.5 && t < 1.2) {
-    for (let i = 0; i < BFM_TOTAL; i++) {
-      if (BFM_B_CELLS.has(i)) state.cells[i] = Math.min(1, state.cells[i] + 0.04);
-      else state.cells[i] = Math.max(0, state.cells[i] - 0.05);
-    }
-  }
-  if (t >= 1.2 && t < 1.8) {
-    for (let i = 0; i < BFM_TOTAL; i++) {
-      if (BFM_B_CELLS.has(i))
-        state.cells[i] = Math.max(0.5 + Math.sin(t * 8 + i) * 0.15, state.cells[i] * 0.97);
-      else state.cells[i] *= 0.85;
-    }
-  }
-  if (t >= 1.8) {
-    for (let i = 0; i < BFM_TOTAL; i++) {
-      const target = BFM_B_CELLS.has(i) ? Math.max(0, 0.4 - (t - 1.8) * 0.35) : 0;
-      state.cells[i] = state.cells[i] * 0.96 + target * 0.04;
-    }
-  }
-
-  const dotR = Math.min(cw, ch) * 0.34;
-  for (let r = 0; r < BFM_ROWS; r++) for (let c = 0; c < BFM_COLS; c++) {
-    const idx = r * BFM_COLS + c;
-    const x = c * cw + cw / 2, y = r * ch + ch / 2;
-    const v = state.cells[idx];
-    if (v < 0.05) {
-      ctx.fillStyle = 'rgba(120,90,30,0.18)';
-      ctx.beginPath(); ctx.arc(x, y, dotR * 0.35, 0, Math.PI * 2); ctx.fill();
-    } else {
-      const alpha = 0.35 + v * 0.65;
-      // v1.11.48: canvas-safe theme amber (var() doesn't work in canvas)
-      const _ar = _ssAmberRgb();
-      ctx.fillStyle = `rgba(${_ar},${alpha})`;
-      ctx.shadowColor = `rgba(${_ar},0.7)`;
-      ctx.shadowBlur = v > 0.7 ? 12 : 6;
-      ctx.beginPath(); ctx.arc(x, y, dotR * (0.5 + v * 0.5), 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-  }
-
-  let bAlpha = 0;
-  if (t >= 1.2 && t < 4.5) {
-    if (t < 1.8) bAlpha = (t - 1.2) / 0.6 * 0.95;
-    else if (t < 4.0) bAlpha = 1;
-    else bAlpha = (4.5 - t) / 0.5;
-  }
-  if (bAlpha > 0.05) {
-    ctx.save();
-    ctx.globalAlpha = bAlpha;
-    drawBtcCelebrate(ctx, cx, cy, iconSize, 1);
-    ctx.restore();
-  }
-  drawBFMText(ctx, W, H, t, 'NONCE FOUND', cy, iconSize);
-}
-
-// ─── Pickaxe celebration ───
-function drawBFMPickaxe(ctx, W, H, t, state) {
-  // ─────────────────────────────────────────────────────────────────────
-  // v1.11.x — VARIANT 25: "THE EVERYTHING" — max drama strike
-  //   - Wide wind-up (pickaxe pulls back tilted right, upper-right)
-  //   - Brief shake during hold (charging energy)
-  //   - Fast violent swing into block top, straightens at impact
-  //   - Heavy recoil bounce
-  //   - Block shakes hard, then fades away
-  //   - 45 explosive polygon shards + 25 sparkles fly in wide spread
-  //   - Intense full-screen flash + large shockwave ring
-  //   - BTC ₿ glyph rises from the rubble at 1.4s, halos, holds, fades
-  //   - "BLOCK STRUCK" text rendered by drawBFMText
-  //
-  // Phase timeline (impact at t=1.0):
-  //   0.0–0.2s : wind-up hold with shake
-  //   0.2–1.0s : fast swing (easeInQuint) + rotation straightens (easeOutCubic)
-  //   1.0–1.15s: impact + recoil bounce (30px rise, sin curve)
-  //   1.0+     : block shakes 0.25s, then fades 0.55s
-  //   1.0+     : 45 shards + 25 sparkles fly, gravity, fade over 2.5s
-  //   1.3–4.5s : ₿ glyph emerges, halos, holds, fades
-  // ─────────────────────────────────────────────────────────────────────
-
-  ctx.fillStyle = 'rgba(8,8,10,1)';
-  ctx.fillRect(0, 0, W, H);
-  const cx = W / 2, cy = H / 2;
-  const iconSize = Math.min(H * 0.55, W * 0.7);
-
-  // ── Block growth + shake + fade ──────────────────────────────────────
-  // Block grows at start (0.0–0.5), holds, then at impact (1.0) shakes
-  // hard for 0.25s and starts a 0.55s fade.
-  let blockSize = 0, blockAlpha = 0;
-  let blockOffsetX = 0, blockOffsetY = 0;
-  if (t < 1.0) {
-    const growT = Math.min(1, t / 0.5);
-    const eased = 1 - Math.pow(1 - growT, 3);
-    blockSize = Math.min(H * 0.45, W * 0.6) * eased;
-    blockAlpha = eased;
-    if (t > 1.0 && t < 1.2) {
-      const sq = (t - 1.0) / 0.2;
-      blockSize *= 1 + Math.sin(sq * Math.PI) * 0.25;
-    }
-  } else {
-    blockSize = Math.min(H * 0.45, W * 0.6);
-    // Fade after impact over 0.55s
-    blockAlpha = Math.max(0, 1 - (t - 1.0) / 0.55);
-    // Hard shake for 0.25s after impact
-    if (t < 1.25) {
-      const sp = (t - 1.0) / 0.25;
-      const shakeAmp = (1 - sp) * 8;
-      blockOffsetX = Math.sin(t * 80) * shakeAmp;
-      blockOffsetY = Math.cos(t * 75) * shakeAmp * 0.7;
-    }
-  }
-  if (blockAlpha > 0.05 && blockSize > 2) {
-    const bx = cx + blockOffsetX - blockSize / 2;
-    const by = cy + blockOffsetY - blockSize / 2;
-    const r = Math.max(3, blockSize * 0.12);
-    ctx.save();
-    ctx.globalAlpha = blockAlpha;
-    const haloR = blockSize * 1.5;
-    const halo = ctx.createRadialGradient(cx + blockOffsetX, cy + blockOffsetY, 0, cx + blockOffsetX, cy + blockOffsetY, haloR);
-    halo.addColorStop(0, 'rgba(255, 165, 60, 0.5)');
-    halo.addColorStop(0.5, 'rgba(247, 147, 26, 0.2)');
-    halo.addColorStop(1, 'rgba(247, 147, 26, 0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(cx + blockOffsetX, cy + blockOffsetY, haloR, 0, Math.PI * 2); ctx.fill();
-    ctx.save();
-    ctx.translate(cx + blockOffsetX, cy + blockOffsetY);
-    const ore = paintOre(ctx, blockSize * 1.04, 0.5);      // 3.9.34: Gavin's rock with its veins of gold
-    ctx.restore();
-    const g = ctx.createLinearGradient(bx, by, bx + blockSize, by + blockSize);
-    g.addColorStop(0, '#FFB347');
-    g.addColorStop(0.45, '#FF8C1A');
-    g.addColorStop(1, '#C95800');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(bx + r, by);
-    ctx.lineTo(bx + blockSize - r, by);
-    ctx.quadraticCurveTo(bx + blockSize, by, bx + blockSize, by + r);
-    ctx.lineTo(bx + blockSize, by + blockSize - r);
-    ctx.quadraticCurveTo(bx + blockSize, by + blockSize, bx + blockSize - r, by + blockSize);
-    ctx.lineTo(bx + r, by + blockSize);
-    ctx.quadraticCurveTo(bx, by + blockSize, bx, by + blockSize - r);
-    ctx.lineTo(bx, by + r);
-    ctx.quadraticCurveTo(bx, by, bx + r, by);
-    ctx.closePath();
-    if (!ore) ctx.fill();
-    if (t > 1.0) {
-      // Crack pattern overlay
-      ctx.strokeStyle = `rgba(80, 30, 0, ${blockAlpha * 0.85})`;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(cx + blockOffsetX - blockSize * 0.3, cy + blockOffsetY - blockSize * 0.1);
-      ctx.lineTo(cx + blockOffsetX + blockSize * 0.05, cy + blockOffsetY + blockSize * 0.18);
-      ctx.lineTo(cx + blockOffsetX + blockSize * 0.25, cy + blockOffsetY - blockSize * 0.05);
-      ctx.lineTo(cx + blockOffsetX + blockSize * 0.4, cy + blockOffsetY + blockSize * 0.25);
-      ctx.stroke();
-      // Secondary crack
-      ctx.beginPath();
-      ctx.moveTo(cx + blockOffsetX - blockSize * 0.15, cy + blockOffsetY + blockSize * 0.3);
-      ctx.lineTo(cx + blockOffsetX + blockSize * 0.1, cy + blockOffsetY - blockSize * 0.2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // ── Variant 25 pickaxe: wide wind-up + shake + fast violent swing ────
-  // Block top is at: cy - blockSize/2 (when fully grown ≈ cy - H*0.225)
-  // Strike contact target = (cx, cy - blockSize*0.45) ≈ block top center
-  const targetBlockSize = Math.min(H * 0.45, W * 0.6);
-  const impactX = cx;
-  const impactY = cy - targetBlockSize / 2;
-  const pickSize = Math.min(H * 0.5, W * 0.6);
-
-  // V25 params (matching the preview):
-  //   windOffsetX: 110, windOffsetY: -135, windRot: 1.3
-  //   windHoldEnd: 0.2 (in absolute time, t<0.2)
-  //   impactAt: 0.55 in normalized [0,1] cycle — but our cycle is t=0..1.0
-  //   So scale: windHoldEnd = 0.2 of 1.0 = 0.2, impactAt = 0.55 of 1.0 = 0.55
-  //   We'll use t=0.55 as impact instead of t=1.0. But the rest of the
-  //   celebration (shards, BTC reveal, text) was timed around impact=1.0.
-  //   To preserve that, treat the "impact" of the whole celebration as t=1.0
-  //   and have the pickaxe land at t=1.0. Compress the V25 motion accordingly:
-  //   Map V25 timeline (0..0.55 wind+swing, 0.55..0.67 recoil, 0.67..fade)
-  //   to absolute (0..1.0 wind+swing, 1.0..1.15 recoil, 1.15..fade).
-  const WIND_HOLD_END = 0.2;       // pickaxe holds wind-up until t=0.2
-  const IMPACT_TIME = 1.0;         // pickaxe impacts at t=1.0
-  const RECOIL_END = 1.15;         // recoil bounce ends
-  const PICKAXE_FADE_END = 1.45;   // fully faded
-  const windX = impactX + pickSize * 0.8;  // pickaxe wound back right (scaled for big pickaxe)
-  const windY = impactY - pickSize * 1.0;  // pickaxe wound back up
-  const windRot = 1.3;
-  const shakeAmp = 3;
-
-  // Compute pickaxe position+rotation at current t
-  let pCx = impactX, pCy = impactY, pRot = 0, pAlpha = 0;
-  if (t < WIND_HOLD_END) {
-    // Wind-up hold with shake
-    const sk = t * 30;
-    pCx = windX + Math.sin(sk) * shakeAmp;
-    pCy = windY + Math.cos(sk * 0.9) * shakeAmp * 0.5;
-    pRot = windRot;
-    pAlpha = 1;
-  } else if (t < IMPACT_TIME) {
-    // Fast swing: easeInQuint on position, easeOutCubic on rotation
-    const phase = (t - WIND_HOLD_END) / (IMPACT_TIME - WIND_HOLD_END);
-    const pPos = phase * phase * phase * phase * phase;  // easeInQuint
-    const pRotEase = 1 - Math.pow(1 - phase, 3);          // easeOutCubic
-    pCx = windX + (impactX - windX) * pPos;
-    pCy = windY + (impactY - windY) * pPos;
-    pRot = windRot + (0 - windRot) * pRotEase;
-    pAlpha = 1;
-  } else if (t < RECOIL_END) {
-    // Recoil bounce upward
-    const rp = (t - IMPACT_TIME) / (RECOIL_END - IMPACT_TIME);
-    pCx = impactX;
-    pCy = impactY - 30 * Math.sin(rp * Math.PI);
-    pRot = 0;
-    pAlpha = 1;
-  } else if (t < PICKAXE_FADE_END) {
-    pCx = impactX;
-    pCy = impactY;
-    pRot = 0;
-    pAlpha = Math.max(0, 1 - (t - RECOIL_END) / (PICKAXE_FADE_END - RECOIL_END));
-  }
-
-  if (pAlpha > 0.05 && __splashPickaxeReady) {
-    // Draw splash-pickaxe.png with head-tip at (pCx, pCy), rotated by pRot.
-    // The PNG has aspect ~0.75 (W/H). Head contact point is at roughly
-    // (28%, 22%) of image dimensions. To position the head tip at (pCx, pCy),
-    // we translate to (pCx, pCy), rotate, then draw the image with offset
-    // so its contact point sits at (0,0) in local frame.
-    const pickH = pickSize;
-    const pickW = pickH * 0.75;
-    const HEAD_X_FRAC = 0.28;
-    const HEAD_Y_FRAC = 0.22;
-    ctx.save();
-    ctx.translate(pCx, pCy);
-    ctx.rotate(pRot);
-    ctx.globalAlpha = pAlpha;
-    ctx.shadowColor = 'rgba(255, 220, 140, 0.9)';
-    ctx.shadowBlur = 20;
-    ctx.drawImage(__splashPickaxeImg, -HEAD_X_FRAC * pickW, -HEAD_Y_FRAC * pickH, pickW, pickH);
-    ctx.shadowBlur = 0;
-    ctx.restore();
-  }
-
-  // ── Intense flash at impact (V25 flashIntensity = 1.7) ──────────────
-  if (Math.abs(t - IMPACT_TIME) < 0.15) {
-    const fs = 1 - Math.abs(t - IMPACT_TIME) / 0.15;
-    ctx.fillStyle = `rgba(255, 230, 180, ${fs * 0.55 * 1.7})`;
-    ctx.fillRect(0, 0, W, H);
-  }
-
-  // ── Shockwave ring (expanding circle at impact point) ───────────────
-  if (t >= IMPACT_TIME && t < IMPACT_TIME + 0.5) {
-    const ringT = (t - IMPACT_TIME) / 0.5;
-    ctx.save();
-    ctx.strokeStyle = `rgba(255, 220, 140, ${0.7 * (1 - ringT) * 1.5})`;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(impactX, impactY, 30 + ringT * 120, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // ── 45 polygon shards + 25 sparkles (V25 debris config) ─────────────
-  if (t >= IMPACT_TIME && t < IMPACT_TIME + 3.0) {
-    if (!state.shards) {
-      state.shards = [];
-      state.sparkles = [];
-      const numShards = 45;
-      for (let i = 0; i < numShards; i++) {
-        const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.9;
-        const speed = 140 + Math.random() * 220;
-        const sz = 4 + Math.random() * 7;
-        const numVerts = 3 + Math.floor(Math.random() * 3);
-        const verts = [];
-        for (let v = 0; v < numVerts; v++) {
-          const vAng = (v / numVerts) * Math.PI * 2 + (Math.random() - 0.5) * 0.7;
-          const vR = sz * (0.6 + Math.random() * 0.7);
-          verts.push({ x: Math.cos(vAng) * vR, y: Math.sin(vAng) * vR });
-        }
-        state.shards.push({
-          vx: Math.cos(ang) * speed,
-          vy: Math.sin(ang) * speed,
-          verts,
-          rot: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 12,
-          shade: Math.random(),
-          u: Math.random(), v: Math.random(),       // where in the block it was
-        });
-      }
-      // 25 sparkles
-      for (let i = 0; i < 25; i++) {
-        const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.6;
-        const speed = 120 + Math.random() * 220;
-        state.sparkles.push({
-          vx: Math.cos(ang) * speed,
-          vy: Math.sin(ang) * speed,
-          size: 1 + Math.random() * 2,
-          life: 0.5 + Math.random() * 0.3,
-        });
-      }
-    }
-    const shardT = t - IMPACT_TIME;
-    const shardLife = 2.5;
-    // Draw sparkles first (behind shards)
-    for (const sp of state.sparkles) {
-      if (shardT > sp.life) continue;
-      const px = impactX + sp.vx * shardT;
-      const py = impactY + sp.vy * shardT + 0.5 * 200 * shardT * shardT;
-      const a = Math.max(0, 1 - shardT / sp.life);
-      if (a < 0.05) continue;
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.shadowColor = '#FFE6A0';
-      ctx.shadowBlur = 6;
-      ctx.fillStyle = '#FFF5C2';
-      ctx.beginPath();
-      ctx.arc(px, py, sp.size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    // Shards
-    for (const sh of state.shards) {
-      const px = impactX + sh.vx * shardT;
-      const py = impactY + sh.vy * shardT + 0.5 * 280 * shardT * shardT;
-      const alpha = Math.max(0, 1 - shardT / shardLife);
-      if (alpha < 0.05) continue;
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(sh.rot + sh.spin * shardT);
-      ctx.globalAlpha = alpha;
-      if (paintOrePiece(ctx, sh.verts, targetBlockSize, 0.5, sh.u, sh.v)) { ctx.restore(); continue; }
-      ctx.fillStyle = sh.shade < 0.33 ? '#FFC25A' : sh.shade < 0.66 ? '#FF8C1A' : '#C9500F';
-      ctx.beginPath();
-      ctx.moveTo(sh.verts[0].x, sh.verts[0].y);
-      for (let v = 1; v < sh.verts.length; v++) ctx.lineTo(sh.verts[v].x, sh.verts[v].y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = `rgba(40,15,0,${alpha * 0.85})`;
-      ctx.lineWidth = 0.7;
-      ctx.stroke();
-      ctx.restore();
-    }
-  } else if (t < IMPACT_TIME) {
-    state.shards = null;
-    state.sparkles = null;
-  }
-
-  // ── BTC ₿ glyph emerges from rubble (same timing as before) ─────────
-  let bAlpha = 0, bScale = 1;
-  if (t >= 1.3 && t < 4.5) {
-    if (t < 1.7) {
-      const ep = (t - 1.3) / 0.4;
-      bAlpha = ep; bScale = 0.5 + ep * 0.55;
-    } else if (t < 1.9) {
-      bAlpha = 1; bScale = 1.05 - (t - 1.7) / 0.2 * 0.05;
-    } else if (t < 4.0) {
-      bAlpha = 1; bScale = 1;
-    } else {
-      bAlpha = (4.5 - t) / 0.5; bScale = 1;
-    }
-  }
-  if (bAlpha > 0.05) {
-    if (t >= 1.3 && t < 2.5) {
-      const haloR = iconSize * (0.7 + (t - 1.3) * 0.5);
-      const haloAlpha = bAlpha * Math.max(0, 0.55 - (t - 1.3) * 0.3);
-      const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, haloR);
-      halo.addColorStop(0, `rgba(255, 220, 130, ${haloAlpha})`);
-      halo.addColorStop(0.5, `rgba(255, 165, 60, ${haloAlpha * 0.5})`);
-      halo.addColorStop(1, 'rgba(247, 147, 26, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(cx, cy, haloR, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.save();
-    ctx.globalAlpha = bAlpha;
-    drawBtcCelebrate(ctx, cx, cy, iconSize * bScale, 1);
-    ctx.restore();
-  }
-
-  drawBFMText(ctx, W, H, t, 'BLOCK STRUCK', cy, iconSize);
-}
-// v1.11.x: drawBFMTicker — Hash Ticker block-found celebration in BFM modal.
-// Visual concept: VOLCANO ERUPTION. Bottom-center fountain of ₿ glyphs
-// erupts upward, gravity arcs them down, central icon ignites at 1.4s,
-// blazing phase shows crackling sparks + halo, fades by 4.5s, "BLOCK
-// STRUCK" letter-spaced text via drawBFMText. Format mirrors
-// drawBFMLightning/drawBFMPickaxe exactly: same phase timing, same
-// iconAlpha/Brightness/Scale/haloR/haloAlpha vocabulary, same drawBtcCelebrate
-// + drawBFMText calls. State.particles holds active ₿ glyph particles.
-function drawBFMTicker(ctx, W, H, t, state) {
-  // Background — match other BFM celebrations
-  ctx.fillStyle = 'rgba(8,8,10,1)';
-  ctx.fillRect(0, 0, W, H);
-  const cx = W / 2, cy = H / 2;
-  const iconSize = Math.min(H * 0.55, W * 0.7);
-
-  // Lazy-init particle arrays on the per-celebration state
-  if (!state.particles) state.particles = [];
-  if (!state.embers) state.embers = [];
-
-  // ── Buildup (0.0 – 1.4s): ramping eruption ───────────────────────────
-  // Particle spawn rate ramps from low → very high during buildup, then
-  // slows to a baseline trickle for the rest of the celebration. Mirrors
-  // drawBFMLightning's bolt spawn ramp.
-  const spawnRate = t < 1.2 ? (8 + t * 90) : (t < 1.8 ? 140 : 22);
-  const spawnExpected = spawnRate * (1 / 60);
-  let spawnCount = Math.floor(spawnExpected);
-  if (Math.random() < (spawnExpected - spawnCount)) spawnCount++;
-  for (let k = 0; k < spawnCount; k++) {
-    const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.1;
-    const speed = 320 + Math.random() * 360;
-    state.particles.push({
-      x: cx + (Math.random() - 0.5) * 100,
-      y: H + 6,
-      vx: Math.cos(ang) * speed,
-      vy: Math.sin(ang) * speed,
-      size: 12 + Math.random() * 8,
-      life: 0,
-      maxLife: 1.5 + Math.random() * 0.8,
-    });
-  }
-
-  // Update + draw particles. Gravity arcs them back down so the fountain
-  // visually loops. Render with bitcoin orange glow, fade as life
-  // approaches maxLife.
-  for (let i = state.particles.length - 1; i >= 0; i--) {
-    const p = state.particles[i];
-    p.x += p.vx * (1 / 60);
-    p.y += p.vy * (1 / 60);
-    p.vy += 700 * (1 / 60);
-    p.life += 1 / 60;
-    if (p.y > H + 30 || p.life >= p.maxLife) {
-      state.particles.splice(i, 1);
-      continue;
-    }
-    const a = Math.max(0, 1 - p.life / p.maxLife);
-    ctx.shadowColor = 'rgba(255, 165, 60, 0.9)';
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = `rgba(245, 200, 110, ${a})`;
-    drawBtcGlyph(ctx, p.x, p.y, p.size);
-  }
-  ctx.shadowBlur = 0;
-
-  let iconAlpha = 0, iconBrightness = 1, haloR = 0, haloAlpha = 0, iconScale = 1;
-
-  // ── Target phase (0.5 – 1.4s): ghostly icon fades in ──────────────────
-  if (t >= 0.5 && t < 1.4) iconAlpha = (t - 0.5) / 0.9 * 0.40;
-
-  // ── Mega eruption (1.4 – 1.9s): icon ignites, halo blooms ─────────────
-  if (t >= 1.4 && t < 1.9) {
-    const sp = (t - 1.4) / 0.5;
-    // Bright flash on first frame of mega phase — like drawBFMLightning
-    if (sp < 0.3) {
-      ctx.fillStyle = `rgba(255, 240, 180, ${(0.3 - sp) * 1.5})`;
-      ctx.fillRect(0, 0, W, H);
-    }
-    iconAlpha = 0.40 + sp * 0.60;
-    iconBrightness = 1 + sp * 0.8;
-    haloR = iconSize * 0.6 + sp * iconSize * 1.4;
-    haloAlpha = (1 - sp) * 0.55;
-    iconScale = 1 + sp * 0.10 - Math.max(0, sp - 0.4) * 0.05;
-  }
-
-  // ── Blazing phase (1.9 – 4.5s): sparks + slow fade ────────────────────
-  if (t >= 1.9 && t < 4.5) {
-    iconAlpha = 1;
-    const dt2 = t - 1.9;
-    iconBrightness = 1 + Math.max(0, 0.6 - dt2 * 0.4);
-    haloR = iconSize * (1.4 - Math.min(0.4, dt2 * 0.2));
-    haloAlpha = Math.max(0, 0.55 - dt2 * 0.30);
-    if (t > 4.0) {
-      const fadeAlpha = (4.5 - t) / 0.5;
-      iconAlpha = fadeAlpha;
-      haloAlpha *= fadeAlpha;
-    }
-    // Crackling embers around the icon — visually echoes the eruption
-    if (Math.random() < 0.5) {
-      const ang = Math.random() * Math.PI * 2;
-      const dist = iconSize * 0.55 + Math.random() * 50;
-      state.embers.push({
-        x: cx + Math.cos(ang) * dist,
-        y: cy + Math.sin(ang) * dist,
-        life: 0,
-        maxLife: 0.4 + Math.random() * 0.35,
-      });
-    }
-    for (let i = state.embers.length - 1; i >= 0; i--) {
-      const e = state.embers[i];
-      e.life += 1 / 60;
-      if (e.life >= e.maxLife) { state.embers.splice(i, 1); continue; }
-      const ea = (1 - e.life / e.maxLife);
-      ctx.fillStyle = `rgba(255, 220, 130, ${ea})`;
-      ctx.shadowColor = 'rgba(255, 200, 100, 0.95)';
-      ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.arc(e.x, e.y, 2.5, 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-  }
-
-  // ── Halo behind icon ──────────────────────────────────────────────────
-  if (haloAlpha > 0.01 && haloR > 0) {
-    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, haloR);
-    halo.addColorStop(0, `rgba(255, 220, 130, ${haloAlpha})`);
-    halo.addColorStop(0.4, `rgba(255, 165, 60, ${haloAlpha * 0.7})`);
-    halo.addColorStop(1, 'rgba(247, 147, 26, 0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath(); ctx.arc(cx, cy, haloR, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // ── Icon (BTC celebrate glyph) ────────────────────────────────────────
-  if (iconAlpha > 0.02) {
-    ctx.save();
-    ctx.globalAlpha = iconAlpha;
-    drawBtcCelebrate(ctx, cx, cy, iconSize * iconScale, iconBrightness);
-    ctx.restore();
-  }
-
-  // ── Title text (3.0 – 5.5s) ───────────────────────────────────────────
-  drawBFMText(ctx, W, H, t, 'BLOCK STRUCK', cy, iconSize);
-}
-
-// rev57: Overlay-only version of the BFM Nonce celebration. Used when the
-// WebGL Convergence Storm renderer (nonce-field-webgl in BFM mode) is
-// active. The 2D canvas only draws the ₿ glyph + halo + title text;
-// particles, gold ring, bloom rays, and shockwave are all rendered on the
-// WebGL canvas behind.
-function drawBFMNonceOverlay(ctx, W, H, t) {
-  const cx = W / 2, cy = H / 2;
-  const iconSize = Math.min(H * 0.55, W * 0.7);
-
-  // Glyph fade — visible 1.5..4.5s, fade in/out at the edges.
-  // Matches the WebGL formation-phase ring (1.5–2.5s) and outburst (4.0–5.5s).
-  let glyphAlpha = 0;
-  if (t >= 1.5 && t < 4.5) {
-    if (t < 2.2) glyphAlpha = (t - 1.5) / 0.7;
-    else if (t < 4.0) glyphAlpha = 1;
-    else glyphAlpha = (4.5 - t) / 0.5;
-  }
-
-  // Halo around glyph during hold (2.5..4.0s)
-  if (t >= 2.5 && t < 4.0) {
-    const haloT = (t - 2.5) / 1.5;
-    const haloR = iconSize * (0.65 + Math.sin(t * 4) * 0.04);
-    const haloAlpha = (1 - haloT) * 0.45;
-    if (haloAlpha > 0.02) {
-      const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, haloR);
-      halo.addColorStop(0, `rgba(255, 220, 130, ${haloAlpha})`);
-      halo.addColorStop(0.5, `rgba(255, 165, 60, ${haloAlpha * 0.5})`);
-      halo.addColorStop(1, 'rgba(247, 147, 26, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(cx, cy, haloR, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  // ₿ glyph — scale up briefly during outburst for impact
-  if (glyphAlpha > 0.02) {
-    let scale = 1;
-    if (t > 4.0 && t < 4.5) scale = 1 + (t - 4.0) / 0.5 * 0.15;
-    ctx.save();
-    ctx.globalAlpha = glyphAlpha;
-    drawBtcCelebrate(ctx, cx, cy, iconSize * scale, 1);
-    ctx.restore();
-  }
-
-  // Themed title — 'NONCE FOUND' (drawBFMText handles 3.0–5.5s reveal)
-  drawBFMText(ctx, W, H, t, 'NONCE FOUND', cy, iconSize);
-}
-
-// ─── Shared themed text reveal (3.0 → 5.5s) ───
-function drawBFMText(ctx, W, H, t, text, cy, iconSize) {
-  if (t < 3.0) return;
-  let alpha;
-  if (t < 3.5) alpha = (t - 3.0) / 0.5;
-  else if (t < 4.5) alpha = 1;
-  else alpha = Math.max(0, (5.5 - t) / 1.0);
-  if (alpha < 0.05) return;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  const fontSize = Math.min(H * 0.05, 22);
-  ctx.font = `bold ${fontSize}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillStyle = '#F7931A';
-  ctx.shadowColor = 'rgba(255, 165, 60, 0.9)';
-  ctx.shadowBlur = 16;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  // the letters stand apart, but not where they join up (Arabic, Hindi, Thai); a long word gets smaller ones
-  const said = word(text).toLocaleUpperCase(localeOf()), wide = /[\u0600-\u0e7f]/.test(said) ? said : said.split('').join(' '), room = W * 0.9, w = ctx.measureText(wide).width;
-  if (w > room) ctx.font = `bold ${(fontSize * room) / w}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillText(wide, W / 2, cy + iconSize * 0.6);
-  ctx.shadowBlur = 0;
-  ctx.restore();
-}
-
-// ─── Modal component ───
 const BFM_HOLD_MS = 10000; // Keep details visible 10s after celebration
 const LS_LAST_CELEBRATED_BLOCK = 'ss_last_celebrated_block_height_v1';
 
-function BlockFoundModal({ animType, block, prices, currency, onDismiss, tt = (x) => x }) {
-  const canvasRef = useRef(null);
-  const lightningGLCanvasRef = useRef(null);  // rev54: WebGL canvas for lightning
-  const lightningGLRef = useRef(null);         // rev54: WebGL renderer instance
-  const bfmNonceGLCanvasRef = useRef(null);    // rev57: WebGL canvas for noncefield BFM
-  const bfmNonceGLRef = useRef(null);           // rev57: WebGL renderer instance
-  const containerRef = useRef(null);
-  const animRef = useRef(0);
-  const startedAtRef = useRef(performance.now());
-  const stateRef = useRef(null);
+function BlockFoundModal({ block, prices, currency, onDismiss, dress = true, tt = (x) => x }) {
   const [closing, setClosing] = useState(false);
   const [secondsAgo, setSecondsAgo] = useState(0);
-
-  // Reset state on (re)mount
-  useEffect(() => {
-    stateRef.current = {
-      lightning: { bolts: [], megaBolt: null, sparks: [], megaBoltFired: false },
-      noncefield:{ cells: new Float32Array(BFM_TOTAL) },
-      pickaxe:   { shards: null },
-      ticker:    { particles: [], embers: [] },
-    };
-    startedAtRef.current = performance.now();
-  }, [animType]);
-
-  // Animation loop
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const resize = () => {
-      const r = container.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = r.width * dpr;
-      canvas.height = r.height * dpr;
-      canvas.style.width = r.width + 'px';
-      canvas.style.height = r.height + 'px';
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(container);
-
-    const draw = () => {
-      const r = container.getBoundingClientRect();
-      const W = r.width, H = r.height;
-      const since = (performance.now() - startedAtRef.current) / 1000;
-      // 3.9.35: the coin and its words stay for as long as the screen does (it went
-      // black after 5.5 s, with ten more to go): back and forth over its calm moment
-      const t = since < 3.95 ? since : 3.75 + 0.2 * Math.cos((since - 3.95) * 1.6);
-
-      if (since < BFM_DURATION + BFM_HOLD_MS / 1000 + 1) {
-        const st = stateRef.current;
-
-        // rev54: WebGL path for lightning. Drives bolts/clouds/flash on a
-        // dedicated WebGL canvas behind this 2D canvas; the 2D canvas
-        // renders only the BTC icon, halo, sparks, and title text.
-        if (animType === 'lightning') {
-          if (!lightningGLRef.current && lightningGLCanvasRef.current) {
-            const r2 = createLightningWebGL(lightningGLCanvasRef.current, { scale: 'bfm', theme: _ssCurrentTheme() });
-            if (r2 && !r2.failed) lightningGLRef.current = r2;
-            else lightningGLRef.current = { failed: true };
-          }
-          const glr = lightningGLRef.current;
-          if (glr && !glr.failed) {
-            // Phase-aware spawn rate, matching original BFM cadence
-            let spawnRate;
-            if (t < 1.2) spawnRate = 3 + t * 30;
-            else if (t < 1.8) spawnRate = 60;
-            else spawnRate = 5;
-            // Mega-bolt at t=1.4, fired once, aimed at icon top-center
-            if (t >= 1.4 && !st.lightning.megaBoltFired) {
-              const cx = W / 2, cy = H / 2;
-              const iconSize = Math.min(H * 0.55, W * 0.7);
-              const iconTopY = cy - iconSize / 2;
-              glr.spawnBolt({ type: 'mega', x: cx, targetY: iconTopY - 4 });
-              st.lightning.megaBoltFired = true;
-            }
-            const glDt = 1 / 60;
-            glr.step(glDt, 0, true, { spawnRateOverride: spawnRate });
-            // Now overlay on 2D canvas: clear (transparent) + draw icon/halo/text
-            ctx.clearRect(0, 0, W, H);
-            drawBFMLightningOverlay(ctx, W, H, t, st.lightning);
-            animRef.current = requestAnimationFrame(draw);
-            return;
-          }
-          // Fallback: 2D path
-        }
-
-        // rev57: WebGL path for noncefield BFM (Convergence Storm). Drives
-        // particles, gold ring, bloom rays, and burst shockwave on the
-        // dedicated WebGL canvas. The 2D canvas overlays only the ₿ glyph
-        // + halo + title text via drawBFMNonceOverlay. Uses the same
-        // nonce-field-webgl module as the in-card animation, just with
-        // mode='bfm' to switch shader programs (matches lightning pattern).
-        if (animType === 'noncefield') {
-          if (!bfmNonceGLRef.current && bfmNonceGLCanvasRef.current) {
-            const r3 = createNonceFieldWebGL(bfmNonceGLCanvasRef.current, { mode: 'bfm', theme: _ssCurrentTheme() });
-            if (r3 && !r3.failed) bfmNonceGLRef.current = r3;
-            else bfmNonceGLRef.current = { failed: true };
-          }
-          const glr2 = bfmNonceGLRef.current;
-          if (glr2 && !glr2.failed) {
-            // Pass BFM time directly so phase boundaries are precise.
-            glr2.step(1 / 60, 0, { bfmTime: t });
-            ctx.clearRect(0, 0, W, H);
-            drawBFMNonceOverlay(ctx, W, H, t);
-            animRef.current = requestAnimationFrame(draw);
-            return;
-          }
-          // Fallback: 2D path (existing drawBFMNonce)
-        }
-
-        const fn = animType === 'lightning' ? drawBFMLightning
-                 : animType === 'pickaxe'   ? drawBFMPickaxe
-                 : animType === 'ticker'    ? drawBFMTicker
-                 :                            drawBFMNonce;
-        const stateKey = animType === 'lightning' ? 'lightning'
-                       : animType === 'pickaxe' ? 'pickaxe'
-                       : animType === 'ticker'  ? 'ticker'
-                       : 'noncefield';
-        fn(ctx, W, H, t, st[stateKey]);
-      } else {
-        // After the celebration, render a simple dark canvas (block details remain visible)
-        ctx.fillStyle = 'rgba(8,8,10,1)';
-        ctx.fillRect(0, 0, W, H);
-      }
-      animRef.current = requestAnimationFrame(draw);
-    };
-    animRef.current = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(animRef.current);
-      ro.disconnect();
-      // rev54: tear down WebGL on unmount
-      if (lightningGLRef.current && !lightningGLRef.current.failed) {
-        try { lightningGLRef.current.destroy(); } catch {}
-        if (window.__ssLightningGL === lightningGLRef.current) window.__ssLightningGL = null;
-        lightningGLRef.current = null;
-      }
-      // rev57: same for noncefield BFM WebGL
-      if (bfmNonceGLRef.current && !bfmNonceGLRef.current.failed) {
-        try { bfmNonceGLRef.current.destroy(); } catch {}
-        bfmNonceGLRef.current = null;
-      }
-    };
-  }, [animType]);
 
   // Auto-dismiss timer (5.5s celebration + 10s hold)
   useEffect(() => {
@@ -5482,34 +4406,8 @@ function BlockFoundModal({ animType, block, prices, currency, onDismiss, tt = (x
 
       {isSteam() && <SteamFound/>}
       {isSteam() && <div className="ls-bfm-head" style={{ fontSize: headSize(tt('BLOCK FOUND'), 10.2) }}>{tt('BLOCK FOUND')}</div>}
-      <div ref={containerRef} style={{
-        flex: 1, minHeight: 0, position: 'relative', opacity: isSteam() ? 0 : 1,
-        // v1.11.51: Paper Light + lightning gets a gray-blue bg so WebGL
-        // additive-blend bolts brighten visibly (white-on-white is invisible).
-        // v1.11.52: darkened from #C9D4E2 → #8FB1D1 for crisper bolts.
-        background: (animType === 'lightning' && _ssCurrentThemeId() === 'paper') ? '#8FB1D1' : undefined,
-      }}>
-        {/* rev54: WebGL canvas behind the 2D canvas. Visible only during
-            lightning animType. Renders bolts/clouds/flash; 2D canvas on
-            top renders BTC icon + halo + sparks + title text. */}
-        <canvas ref={lightningGLCanvasRef} style={{
-          display: animType === 'lightning' ? 'block' : 'none',
-          position: 'absolute', inset: 0,
-          width: '100%', height: '100%',
-        }} />
-        {/* rev57: WebGL canvas for noncefield BFM (Convergence Storm).
-            Same layering rationale as lightning above. Renders particles,
-            gold ring, bloom rays, shockwave; 2D canvas overlays the ₿
-            glyph + halo + title text. */}
-        <canvas ref={bfmNonceGLCanvasRef} style={{
-          display: animType === 'noncefield' ? 'block' : 'none',
-          position: 'absolute', inset: 0,
-          width: '100%', height: '100%',
-        }} />
-        <canvas ref={canvasRef} style={{
-          display: 'block', width: '100%', height: '100%',
-          position: 'relative',
-        }} />
+      <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+        {!isSteam() && <BlockBreaks head={tt('BLOCK FOUND')} pay={reward > 0 ? `+${btcStr} BTC` : ''} dress={dress}/>}
       </div>
 
       <div style={{
@@ -16995,9 +15893,8 @@ export default function App() {
       if (Number.isFinite(last) && last >= height) return;
       localStorage.setItem(LS_LAST_CELEBRATED_BLOCK, String(height));
     } catch {}
-    // Open modal with current Hunt animation theme
-    setBlockFoundCelebration({ animType: huntAnim, block: newest });
-  }, [poolState?.blocks, poolState?._loaded, huntAnim]);
+    setBlockFoundCelebration({ block: newest });
+  }, [poolState?.blocks, poolState?._loaded]);
   // 3.9.41: when the party is closed, the Hunt card goes on with it for a day (huntFound.js);
   // after Settings' preview for a minute, and there you are taken to it
   const [foundPreview, setFoundPreview] = useState(null), partyRef = useRef(null);
@@ -17065,8 +15962,8 @@ export default function App() {
       ...(IS_CASH ? { shareDiff: 88416, protocol: 'sv1' } : {}),
     };
     setShowSettings(false); setSettingsTab(null);
-    setBlockFoundCelebration({ animType: huntAnim, block: mock, preview: true });
-  }, [poolState, huntAnim]);
+    setBlockFoundCelebration({ block: mock, preview: true });
+  }, [poolState]);
   // 3.9.31: Settings → Hunt's preview of the rental card: its start time while it runs
   const [rentalPreview, setRentalPreview] = useState(0);
   const endRentalPreview = useCallback(() => setRentalPreview(0), []);
@@ -17083,7 +15980,7 @@ export default function App() {
   const footerRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // 3.9.31: a rental's card (Strike Gold, or LoneStrike Cash's Crack the Vault)
+  // 3.9.31: a rental's card (components/mine, or LoneStrike Cash's in components/vault)
   // comes in ahead of the others, and Safari then keeps in view the one that was:
   // the new card came up out of sight, to the left. Someone on the first card, or
   // who asked for the preview, is taken to it; anyone further along stays where
@@ -17575,7 +16472,7 @@ export default function App() {
   // 3.9.23: the Year in Review leads the cards from Dec 26 to Jan 15, with Holidays on.
   // 3.9.33: and with the New Year look tried in Settings → Themes, once the API has
   // the year's numbers (from Dec 15)
-  const _yrActive = !IS_CASH && !!poolState?.yearReview && (holPreview ? holPreview === 'newyear' : themeId === HOLIDAYS_ID && yearReviewShows(new Date()));
+  const _yrActive = !IS_CASH && !!poolState?.yearReview && (holPreview ? holPreview === 'newyear' || holPreview === 'christmas' : themeId === HOLIDAYS_ID && yearReviewShows(new Date()));
 
   const nameOf = (n) => displayName(n, aliases);
   // 3.9.37: what a kWh costs, kept by the API so that every browser has it
@@ -17588,8 +16485,8 @@ export default function App() {
 
   const cardComponents = {
     yearreview: _yrActive ? <YearReviewCard review={poolState.yearReview} netDiff={Number(poolState?.network?.difficulty) || 0} tt={tt} lang={lang} cardStyle={card}/> : null,
-    // A hashrate rental's card: LoneStrike's Strike Gold (3.9.32, Strike Force
-    // before it), LoneStrike Cash's Crack the Vault (3.9.31). null when none is
+    // A hashrate rental's card: LoneStrike's (3.9.32, Strike Force before it) or
+    // LoneStrike Cash's (3.9.31). null when none is
     // mining: DesktopPages then gives its place back to Strike Velocity.
     rental: !rentalCard ? null : (() => {
       const Card = rentalPreview ? (IS_CASH ? VaultPreview : MinePreview) : IS_CASH ? VaultCard : MineCard;
@@ -17597,7 +16494,7 @@ export default function App() {
       return <Card key={rentalPreview ? 'preview' : 'card'} {...(rentalPreview ? { t0: rentalPreview, onEnd: endRentalPreview } : { rentals })}
         network={poolState?.network} blockReward={poolState?.blockReward} fiatPrice={fiatPrice} currency={money}
         aliases={aliases} hold={!!blockFoundCelebration} calm={!!performanceMode} tt={tt}
-        {...(IS_CASH ? null : { xmas: holidayDecor?.decor === 'christmas' ? decorLevel : false })}/>;
+        {...(IS_CASH ? null : { dress: !!holidayDecor })}/>;
     })(),
     // ── ERROR BOUNDARY TEST ────────────────────────────────────────────────
     // Always throws when rendered. Only inserted into renderableOrder when
@@ -17682,8 +16579,8 @@ export default function App() {
 
   const party = blockFoundCelebration && (IS_CASH
     ? <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
-    : <BlockFoundModal tt={tt} animType={blockFoundCelebration.animType} block={blockFoundCelebration.block} prices={poolState?.prices} currency={currency} onDismiss={dismissBlockFound}/>);
-  const sounds = <Sounds key="sounds" state={poolState} connected={connected} party={blockFoundCelebration}/>;
+    : <BlockFoundModal tt={tt} block={blockFoundCelebration.block} prices={poolState?.prices} currency={currency} dress={!!holidayDecor} onDismiss={dismissBlockFound}/>);
+  const sounds = <Sounds key="sounds" state={poolState} connected={connected} party={blockFoundCelebration} tt={tt}/>;
   // 3.9.51: wall mode (components/WallMode.jsx) stands in place of everything else. The decorations keep their canvas
   if (wall) return (
     <>
