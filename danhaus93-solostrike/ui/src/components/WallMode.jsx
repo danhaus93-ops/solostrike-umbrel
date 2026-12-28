@@ -94,7 +94,7 @@ function Pulse({ ns, R, loadMap, tt }) {
   return (<>
     <div className="wl-map" ref={box} data-wall-pools={all.reduce((n, p) => n + p.n, 0)}>{map && <img src={map} alt="" draggable={false}/>}{all.map((p, i) => <React.Fragment key={p.key}><u className={p.own ? 'me' : p.told ? '' : 'some'} data-n={p.n > 1 ? p.n : undefined} style={{ left: `${(p.x * 100).toFixed(2)}%`, top: `${(p.y * 100).toFixed(2)}%`, '--px': `${(px * (p.n > 1 ? 1.22 : 1)).toFixed(1)}px`, animationDelay: `${(i * 0.37) % 3}s` }}/>{p.n > 1 && <s dir="ltr" data-side={p.side} className={p.own ? 'me' : ''} style={{ left: `${(p.x * 100).toFixed(2)}%`, top: `${(p.y * 100).toFixed(2)}%`, '--px': `${px.toFixed(1)}px` }}>×{p.n}</s>}</React.Fragment>)}</div>
     <h2>Pulse</h2>
-    <Facts items={[[fmtNum(peers.length), tt('pools')], [fmtHr(total), tt('together')], lead && [lead.own ? tt('YOU') : lead.name, tt('luckiest this week')]]}/>
+    <Facts items={[[fmtNum(peers.length), tt(peers.length === 1 ? 'solo pool' : 'solo pools')], [fmtHr(total), tt('together')], lead && [lead.own ? tt('YOU') : lead.name, tt('luckiest this week')]]}/>
   </>);
 }
 const Flag = ({ rf }) => { const c = rf ? normalizeCode(rf) : null; return c && c !== 'auto' ? <span className="wl-flag"><FlagNode code={c} size={26}/></span> : null; };

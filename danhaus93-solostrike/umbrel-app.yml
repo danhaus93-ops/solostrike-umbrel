@@ -109,6 +109,9 @@ releaseNotes: >-
   🔎 Why a share was refused is said in plain words in the pool's window and in each miner's, too. "Above target" is a share just under the difficulty, normal right after that has changed.
 
 
+  🌍 Pulse and wall mode say "Solo pools" now, because that is what all of them are.
+
+
   v3.9.55 — Break the Block
 
 
