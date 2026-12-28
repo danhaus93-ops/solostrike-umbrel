@@ -24,6 +24,7 @@ const crypto = require('crypto');
 const { COIN } = require('./coin');
 const { say: tell, inARow, numIn } = require('./say');
 const { issueText } = require('./block-watcher');
+const { ownName } = require('./worker-name');
 
 const MAX_WORKERS = 64;
 const RECENT_BLOCK_MS = 24 * 60 * 60 * 1000;   // "found block N!" for a day
@@ -31,9 +32,9 @@ const RECENT_BLOCK_MS = 24 * 60 * 60 * 1000;   // "found block N!" for a day
 // bc1q….rig1 → rig1; an address alone → bc1qex…7k2f
 function shortName(name) {
   const n = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
-  const i = n.indexOf('.');
-  if (i > 0 && i < n.length - 1) return n.slice(i + 1).slice(0, 48);
-  return n.length > 14 ? `${n.slice(0, 6)}…${n.slice(-4)}` : n;
+  const own = ownName(n);
+  if (!n.startsWith(own)) return own.slice(0, 48);
+  return own.length > 14 ? `${own.slice(0, 6)}…${own.slice(-4)}` : own;      // it has none
 }
 
 const UNITS = [[1e18, 'EH/s', 'exahash'], [1e15, 'PH/s', 'petahash'], [1e12, 'TH/s', 'terahash'],

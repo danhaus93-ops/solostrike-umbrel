@@ -5,6 +5,7 @@
 
 const { detectFromUserAgent } = require('./ua-patterns');
 const { RENTAL_NAME } = require('./rentals');
+const { ownName } = require('./worker-name');
 
 // Legacy workername-suffix patterns (kept as fallback).
 const WORKERNAME_PATTERNS = [
@@ -48,8 +49,9 @@ function detectFromWorkername(workername) {
   if (!workername || typeof workername !== 'string') {
     return { type: null, icon: null, vendor: null };
   }
+  const own = '.' + ownName(workername);      // however the name stands after the address (3.9.57)
   for (const p of WORKERNAME_PATTERNS) {
-    if (p.match.test(workername)) {
+    if (p.match.test(own)) {
       return { type: p.type, icon: p.icon, vendor: p.vendor };
     }
   }

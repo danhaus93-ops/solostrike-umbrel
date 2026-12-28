@@ -55,8 +55,13 @@ def main():
             if size:
                 pg.set_viewport_size({'width': size[0], 'height': size[1]})
                 pg.wait_for_timeout(120)
-            pg.evaluate("() => document.fonts.ready.then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))))")
-            return pg.evaluate(LOOK)
+            for _ in range(12):      # a look's own letters may still be on their way, and the line looks again when they come
+                pg.evaluate("() => document.fonts.ready.then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))))")
+                x = pg.evaluate(LOOK)
+                if not x['out']:
+                    break
+                pg.wait_for_timeout(150)
+            return x
 
         def fine(x, coin):
             return not x['out'] and len(x['ports']) == (2 if coin == 'bch' else 4) and x['high'] < 45

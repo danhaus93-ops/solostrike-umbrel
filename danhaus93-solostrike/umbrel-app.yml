@@ -100,6 +100,9 @@ releaseNotes: >-
   ⛏ The mining engine is new: ckpool 1.9.2, from December 22, with LoneStrike's own changes on top. About 50 changes came with it, most of them for connections, for changes of difficulty and for a clean stop. You don't have to do anything: ports, settings, statistics and records stay, and your miners connect again by themselves after the update.
 
 
+  🏷 Any name will do. Call a miner what you like, with blanks, emoji, a slash or in any alphabet: the engine takes it, and the app shows it as you wrote it. A pasted address with a stray blank before or after it works, too. Only the address itself has to be right, as that is who gets paid.
+
+
   🔤 The line at the bottom names the mining engine again, now with its version: CKPOOL-SOLO 1.9.2. The engine reports it when it starts, so it is always the one that is really running. On every phone it all fits, in every language.
 
 

@@ -206,12 +206,13 @@ services:
   # 3.9.48: r11 takes ckpool 1.9.1's fix for worker names that are not valid
   # text: one share from such a miner over SV2 crashed the pool, and emptied
   # the stats file of its address. Names in any alphabet still work.
-  # 3.9.57: r12 is ckpool 1.9.2 (c7f288b, December 22) with the same patches on
-  # top. Its own fix for broken worker names lets SV2 miners use plain letters
-  # only, so a patch keeps names in any alphabet. When it starts, it writes its
+  # 3.9.57: r13 is ckpool 1.9.2 (c7f288b, December 22) with the same patches on
+  # top, and one more: any name will do, a worker's and a miner's own. 1.9.2 by
+  # itself gives an SV2 miner no answer if its model has a letter that is not
+  # plain ASCII in it, as the NerdOCTAXE-γ has. When it starts, it writes its
   # name and version to logs/engine.json, for the line at the bottom.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.9.2-c7f288b-r12@sha256:537a796a993038547b10a097a4786bef6aab314c617358b6aa48700812cd03e4
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.9.2-c7f288b-r13@sha256:3c54689bab802eca677ff2d86f00ed346f1631fcef8c1098f51a2dd8549b91c5
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog

@@ -23,11 +23,12 @@ export default function FootLine({ of, says, children, ...rest }) {
     const whole = (x) => x.scrollWidth <= x.clientWidth + 0.5;
     // between the margins, too: scrollWidth only grows once something stands past them
     const inside = () => { const r = e.getBoundingClientRect(), c = getComputedStyle(e), L = r.left + parseFloat(c.paddingLeft) - 1, R = r.right - parseFloat(c.paddingRight) + 1; return [...e.children].every((x) => { const b = x.getBoundingClientRect(); return !b.width || (b.left >= L && b.right <= R); }); };
-    const fit = () => { for (const step of STEPS) { e.dataset.fit = step.join(' '); if (whole(e) && inside() && [...e.querySelectorAll('[data-foot]')].every(whole)) return; } };
-    // (once more when letters have come in: a theme's own can be wider, and are fetched only when something is written in them)
-    let was = e.clientWidth; fit(); const F = document.fonts; if (F && F.addEventListener) F.addEventListener('loadingdone', fit);
-    const see = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (e.clientWidth !== was) { was = e.clientWidth; requestAnimationFrame(fit); } }); if (see) see.observe(e);
-    return () => { if (F && F.removeEventListener) F.removeEventListener('loadingdone', fit); if (see) see.disconnect(); };
+    // once more when anything in it gets another width: the letters of a theme come in after the line is there, and a phone is turned
+    const widths = () => [e, ...e.children].map((x) => Math.round(2 * x.getBoundingClientRect().width)).join(); let was = '';
+    const fit = () => { for (const step of STEPS) { e.dataset.fit = step.join(' '); if (whole(e) && inside() && [...e.querySelectorAll('[data-foot]')].every(whole)) break; } was = widths(); };
+    fit(); if (typeof ResizeObserver === 'undefined') return undefined;
+    let next = 0; const see = new ResizeObserver(() => { if (widths() !== was) { cancelAnimationFrame(next); next = requestAnimationFrame(fit); } }); for (const x of [e, ...e.children]) see.observe(x);
+    return () => { cancelAnimationFrame(next); see.disconnect(); };
   }, [says]);      // eslint-disable-line react-hooks/exhaustive-deps
   return <footer ref={ref} {...rest}>{children}</footer>;
 }

@@ -8,9 +8,10 @@ import { calm } from '../steam/calm.js';
 import { look } from './look.js';
 import { word, when, localeOf } from '../../words.js';
 import { JACKPOT, Jackpot } from './Roll.jsx';
+import { ownName } from '../../workerName.js';
 const INK = '#123a2b', PAPER = '#eff4e6', RED = '#a5341f';
 
-const lastPart = (s) => { const t = String(s || '').replace(/ \(SV2\)$/, ''); return t.slice(t.lastIndexOf('.') + 1); };
+const lastPart = (s) => ownName(String(s || '').replace(/ \(SV2\)$/, ''));
 // a line of the note's small print: in a language that needs more room its letters get
 // smaller, and where letters join up (Arabic, Hindi, Thai) they are not spaced apart
 let ruler = null;

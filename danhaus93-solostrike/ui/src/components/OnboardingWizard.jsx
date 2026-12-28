@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { emo } from './steam/Icon.jsx';
 import { QRCodeSVG } from 'qrcode.react';
 import { isValidBtcAddress } from '../utils.js';
+import { ownName } from '../workerName.js';
 import { IS_CASH, APP_NAME } from '../coin.js';
 import { lsCopyOrShow } from '../clipboard.js';
 import { SUPPORTED, LANG_META } from '../i18n.js';
@@ -404,7 +405,7 @@ function StepWaiting({ tt = (x)=>x, onNext, onBack, onSkip }) {
               {tt('Got it!')}
             </div>
             <div style={{fontFamily:'var(--fm)', fontSize:'0.85rem', color:'var(--text-1)'}}>
-              <div style={{color:'var(--amber)', fontWeight:600}}>{firstWorker.name.split('.').pop() || firstWorker.name}</div>
+              <div style={{color:'var(--amber)', fontWeight:600}}>{ownName(firstWorker.name)}</div>
               <div style={{fontSize:'0.7rem', color:'var(--text-2)', marginTop:4}}>{tt('is submitting shares')}</div>
             </div>
           </>

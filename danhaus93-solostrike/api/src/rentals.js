@@ -23,6 +23,7 @@
 // round is `vault` in here and in what the dashboard gets, in both apps.
 
 const fs = require('fs');
+const { ownName } = require('./worker-name');
 
 const TAGS = [
   [/\.(?:braiins|hashpower)/i, 'braiins'],
@@ -49,9 +50,7 @@ function kindByName(name) {
 // The same tags in one pattern, for miner-detect.js
 const RENTAL_NAME = new RegExp(TAGS.map(([re]) => re.source).join('|'), 'i');
 const shortName = (key) => {
-  const s = String(key || '').replace(/ \(SV2\)$/, '');
-  const dot = s.indexOf('.');
-  return dot >= 0 ? s.slice(dot + 1) : s;
+  return ownName(String(key || '').replace(/ \(SV2\)$/, ''));
 };
 
 // highPort: on a port above this one, a worker is a rental whatever its name

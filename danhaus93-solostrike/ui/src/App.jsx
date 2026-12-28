@@ -62,6 +62,7 @@ import MinerArt from './components/MinerArt.jsx';
 import Amount from './components/Amount.jsx';
 import FitLine from './components/FitLine.jsx';
 import FootLine, { EngineName, engineOf } from './components/FootLine.jsx';
+import { ownName } from './workerName.js';
 import ThemeCoin from './components/ThemeCoin.jsx';
 import { COINS } from './themeCoins.js';
 import MinerPicker, { MinerPictureButton } from './components/MinerPicker.jsx';
@@ -1028,12 +1029,7 @@ if (typeof window !== 'undefined' && !window._ssDebugHooksInstalled) {
   } catch (_) {}
 }
 
-function stripAddr(fullName) {
-  if (!fullName || typeof fullName !== 'string') return fullName || '';
-  const dot = fullName.indexOf('.');
-  if (dot === -1) return fullName;
-  return fullName.slice(dot + 1);
-}
+const stripAddr = (fullName) => (typeof fullName === 'string' ? ownName(fullName) : fullName || '');
 // A translated text with its numbers in it, {like} this, each one highlighted: a
 // sentence keeps its own word order in every language (3.9.35)
 function fillWords(text, values, color = 'var(--amber)') {

@@ -7,8 +7,9 @@ const { writeJsonAtomic } = require('./json-file');
 // ckpool-solo logs don't include user-agent strings, but they DO include IPs
 // on "Authorised client" lines, which is exactly what we need for the
 // "click IP to open miner web UI" feature.
-const AUTH_PATTERN = /Authorised\s+client\s+(\S+)\s+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+worker\s+(\S+)\s+as\s+user/i;
-const DROP_PATTERN = /Dropped\s+client\s+(\S+)\s+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+user\s+\S+\s+worker\s+(\S+)/i;
+// 3.9.57: a worker's name can have blanks in it ("Living Room"), so it goes on until the user that ends the line
+const AUTH_PATTERN = /Authorised\s+client\s+(\S+)\s+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+worker\s(.+)\sas\s+user\s+\S+\s*$/i;
+const DROP_PATTERN = /Dropped\s+client\s+(\S+)\s+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+user\s+\S+\s+worker\s(.+?)(?:\s+lazily)?\s*$/i;
 // Some ckpool builds emit useragent strings on subscribe lines — capture if present
 const UA_PATTERN   = /client\s+(\d+)\s+.*useragent[=:\s]+"?([^"\n\r]+)"?/i;
 
@@ -172,7 +173,8 @@ async function startUaTailer({ configDir, logDir }) {
   // straddle a read boundary silently failed to register the worker's IP.
   // Fix: hold the trailing partial line in `carry` and prepend it to the
   // next read. Only whole, newline-terminated lines are parsed each pass.
-  let carry = '';
+  // (3.9.57: as bytes, or a letter of more than one that is cut in two would be lost)
+  let carry = Buffer.alloc(0);
 
   // On boot, seek to end of current log so we don't re-parse history
   try {
@@ -212,7 +214,7 @@ async function startUaTailer({ configDir, logDir }) {
     try {
       const stat = await fs.stat(logFile).catch(() => null);
       if (!stat) return;
-      if (stat.size < fileSize) { fileSize = 0; carry = ''; } // rotation: reset carry too
+      if (stat.size < fileSize) { fileSize = 0; carry = Buffer.alloc(0); } // rotation: reset carry too
       if (stat.size <= fileSize) return;
       const buf = Buffer.alloc(stat.size - fileSize);
       const fd = await fs.open(logFile, 'r');
@@ -220,20 +222,18 @@ async function startUaTailer({ configDir, logDir }) {
       finally { await fs.close(fd); }
       fileSize = stat.size;
       // Prepend any partial line carried over from the previous read.
-      const chunk = carry + buf.toString('utf8');
-      const parts = chunk.split('\n');
-      // The last element is either '' (chunk ended on a newline → nothing to
-      // carry) or a partial line with no terminating newline yet → carry it
-      // to the next read instead of parsing it incomplete.
-      carry = parts.pop();
-      for (const l of parts) {
+      const chunk = Buffer.concat([carry, buf]), end = chunk.lastIndexOf(10) + 1;
+      // What follows the last newline is a line that is still being written
+      // → carry it to the next read instead of parsing it incomplete.
+      carry = Buffer.from(chunk.subarray(end));
+      for (const l of chunk.toString('utf8', 0, end).split('\n')) {
         if (l.trim()) parseLine(l, configDir);
       }
       // Safety valve: if a single line somehow never terminates (corrupt log,
       // no newline for a very long time), don't let `carry` grow unbounded.
       if (carry.length > 64 * 1024) {
-        if (carry.trim()) parseLine(carry, configDir);
-        carry = '';
+        const l = carry.toString('utf8'); if (l.trim()) parseLine(l, configDir);
+        carry = Buffer.alloc(0);
       }
     } catch (e) { console.error('[UA-Tailer]', e.message); }
   };

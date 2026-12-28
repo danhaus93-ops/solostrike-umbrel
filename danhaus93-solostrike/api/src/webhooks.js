@@ -26,6 +26,7 @@ const { COIN, isCash } = require('./coin');
 const { say, inARow, numIn } = require('./say');
 const { issueText } = require('./block-watcher');
 const { weekChart } = require('./week-chart');
+const { ownName } = require('./worker-name');
 
 const APP = COIN.app;
 const EVENTS = ['block_found', 'block_rejected', 'worker_offline', 'worker_online', 'best_share', 'miner_restart', 'miner_hot', 'miner_half', 'miner_fan', 'trophy', 'weekly'];
@@ -49,9 +50,7 @@ function clean(s, max = 64) {
 
 // "bc1q….rig1" → "rig1"; a bare name stays as it is.
 function shortWorker(name) {
-  const n = clean(name, 200);
-  const i = n.indexOf('.');
-  return clean(i > 0 && i < n.length - 1 ? n.slice(i + 1) : n);
+  return clean(ownName(clean(name, 400)));
 }
 
 function fmtDiff(d) {

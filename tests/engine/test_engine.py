@@ -283,6 +283,9 @@ def start_engine(image, label, startdiff=1, emulate=True, restart=None, healthy=
         # on itself, which a namespace's PID 1 would ignore).
         run += ['--init', '-v', f'{QEMU}:/qemu:ro', '--entrypoint', '/qemu']
         cmd = ['-cpu', args.cpu, engine_binary(image), *ENGINE_CMD]
+        # That takes the place of the image's own start script, which leaves engine.json beside the logs
+        # (3.9.57), so the script runs here first, with an engine that only prints its options.
+        docker('run', '--rm', '--user', '1000:1000', '-v', f'{d}/logs:/var/log/ckpool', image, '--help', check=False)
     docker(*run, image, *cmd)
     if healthy:
         wait(lambda: docker('exec', name, *HC, check=False).returncode == 0, 120, f'the {label} engine\'s healthcheck')
@@ -408,6 +411,11 @@ API_FIELDS = {
     'share': ['workername', 'result', 'diff', 'sdiff', 'createinet'],
 }
 
+# 3.9.57, Gavin: "Make sure any name will be accepted?" What stands after the address may be anything, and what a phone's
+# keyboard or an old encoding does to it is put right by the engine. (as it is sent, as the engine writes it down)
+ODD_NAMES = [(f'{ADDR}.{x}', f'{ADDR}.{x}') for x in ('Living Room', 'two  blanks', '1/2, left', 'Büro', '矿工🔥', 'NerdOCTAXE-γ', "it's \"mine\"", '<b>100%</b>', 'rig.1_a', '__proto__', 'x' * 200)] + [
+    (f'{ADDR} ', ADDR), (f' {ADDR}.pasted\n', f'{ADDR}.pasted'), (f'{ADDR} .blank', f'{ADDR}.blank'), (f'{ADDR}.a\tb', f'{ADDR}.a b'), (f'{ADDR}_line', f'{ADDR}_line'), (f'{ADDR}.', f'{ADDR}.')]
+
 def probe(image, label, emulate=True):
     """Start the engine, mine nothing, submit three bad shares, read what it writes,
     then try the crafted username. Returns what the engine did."""
@@ -442,7 +450,22 @@ def probe(image, label, emulate=True):
             out['crash_auth'] = c.auth.get('result')
         except Exception as e:
             out['crash_auth'] = f'no answer ({e})'
+        # odd names, each on a connection of its own, and a share from each (too easy a one: only the name is asked here)
+        out['names'] = {}
+        for n, (sent, _) in enumerate(ODD_NAMES):
+            try:
+                o = Stratum(sent)
+                ok, said = o.auth.get('result') is True, o.auth.get('error')
+                if ok:
+                    j = o.job()
+                    o.send(20, 'mining.submit', [sent, j[0], f'{n:0{2 * o.sub[2]}x}', j[7], secrets.token_hex(4)])
+                    said = o.answer(20, 30).get('error')
+                out['names'][sent] = (ok, said)
+                o.close()
+            except Exception as e:
+                out['names'][sent] = (False, f'no answer ({e})')
         time.sleep(8)
+        out['name_log'] = {json.loads(l).get('workername') for p in find_files(f'{d}/logs', '*.sharelog') for l in read_root(p).splitlines() if l.strip()}
         out['alive'], out['exit'] = running(name)
         out['serves_after'] = False
         if out['alive']:
@@ -658,6 +681,10 @@ try:
     check('old engine: the crafted username gets through or takes the engine down (the bug)',
           old['crash_auth'] is True or not old['alive'], {k: old[k] for k in ('crash_auth', 'alive', 'exit')})
     check('new engine: refuses the crafted username', new['crash_auth'] is not True, new['crash_auth'])
+    turned = {k: v for k, v in new['names'].items() if not v[0] or 'bove target' not in str(v[1])}
+    check(f'new engine: takes any name, {len(ODD_NAMES)} odd ones, and shares under it', not turned, turned)
+    lost = [w for _, w in ODD_NAMES if w not in new['name_log']]
+    check('  and writes each down as it is meant', not lost, (lost, sorted(new['name_log'], key=str)[:30]))
     check('new engine: keeps running and serving work after it', new['alive'] and new['serves_after'] is True,
           {k: new[k] for k in ('alive', 'exit', 'serves_after')})
 
@@ -691,8 +718,8 @@ try:
           '  rental-difficulty.patch' in src and '  one-sender.patch' in src, src)
     # 3.9.48 (r11): an SV2 worker name that is not valid UTF-8 crashed the pool at the next stats write
     # and emptied that address's stats file. The image build runs the cases (names over SV2, stats files);
-    # from ckpool 1.9.1 on the fix is upstream's, and sv2-names.patch keeps accents working.
-    check('and a broken worker name cannot take it down', '  bad-names.patch' in src or '  sv2-names.patch' in src, src)
+    # from ckpool 1.9.1 on the fix is upstream's, and any-names.patch takes every name.
+    check('and a broken worker name cannot take it down', '  any-names.patch' in src, src)
     # 3.9.57 (r12): it says itself which version it is, out of the source it was built from; the footer shows that
     version = docker('run', '--rm', '--entrypoint', 'cat', NEW_ENGINE, '/usr/share/doc/ckpool/VERSION', check=False).stdout.strip()
     tag = re.search(r':v(\d+(?:\.\d+)+)-', NEW_ENGINE)

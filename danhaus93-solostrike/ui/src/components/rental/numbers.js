@@ -4,6 +4,7 @@
 // on its own.
 
 import { fmtFiat } from '../../money.js';
+import { ownName } from '../../workerName.js';
 
 const T232 = 4294967296;
 const HOUR = 3600, DAY = 86400;
@@ -103,4 +104,4 @@ export function rentalStats({ rental, net, reward, price, years, now = Date.now(
 
 export const money = (v, currency) => (v > 0 ? fmtFiat(v, currency || 'USD', { whole: v >= 10 }) : null);
 // the worker's own name, without the payout address before it
-export const workerOf = (name) => { const s = String(name || '').replace(/ \(SV2\)$/, ''), i = s.indexOf('.'); return i >= 0 ? s.slice(i + 1) : s; };
+export const workerOf = (name) => ownName(String(name || '').replace(/ \(SV2\)$/, ''));

@@ -96,7 +96,9 @@ def main():
         # one louder, and none of them a ping: no note in it that stands out from everything else and goes on
         ping = pg.evaluate(RENDER, ['hit', 'btc', .36, 0])['loud']
         for k in pg.evaluate("async () => (await import('/sound-box.js')).CARD_SOUNDS"):
-            weak, good, great = (pg.evaluate(RENDER, [k, 'cash', .36 + .5 * q, q]) for q in (.05, .4, .9))
+            # an electric crackle is another one each time, some louder than others: the middle one of seven
+            tries = [sorted((pg.evaluate(RENDER, [k, 'cash', .36 + .5 * q, q]) for _ in range(7)), key=lambda x: x['loud']) for q in (.05, .4, .9)]
+            weak, good, great = ({**t[3], **{f: max(x[f] for x in t) for f in ('peak', 'tail', 'bad', 'first')}} for t in tries)
             check(f"a rental's {k}: {weak['loud']:.1f}, {good['loud']:.1f}, {great['loud']:.1f} dB", all(x['bad'] == 0 and x['peak'] < .98 and x['tail'] < -48 and 0 <= x['first'] < .1 for x in (weak, good, great)) and weak['loud'] < ping + 1.5 and weak['loud'] < good['loud'] < great['loud'] < -8 and weak['loud'] > -32, (ping, weak, good, great))
         pg.close()
 

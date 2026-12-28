@@ -4,6 +4,7 @@ import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtPct, fmtBtc, fmtFiat, fmtUptime, ti
 import { IS_CASH, TICKER } from './coin.js';
 import { priceIn } from './money.js';
 import { word, localeOf } from './words.js';
+import { ownName } from './workerName.js';
 
 // Helpers used by some metrics
 // 3.9.30: the pool's own share rate (ckpool's sps1m), as the Shares card and
@@ -134,7 +135,7 @@ const ALL_METRICS = [
     render: (s, aliases) => {
       const w = topWorker(s.workers);
       if (!w) return { prefix: 'TOP', value: '—' };
-      const name = (aliases && aliases[w.name]) || (w.name || '').split('.').pop();
+      const name = (aliases && aliases[w.name]) || ownName(w.name);
       return { prefix: 'TOP', value: `${name} ${fmtHr(w.hashrate)}` };
     } },
 

@@ -137,6 +137,7 @@ export const CATALOG = [
 ];
 // its other colors and builds, by the id they are picked and kept by: "lucky-miner--blue". A version
 // that doesn't know one shows what it makes of the miner by itself
+import { ownName } from './workerName.js';
 const looks = (m) => (m.also || []).map(([key, look, art]) => ({ id: `${m.id}--${key}`, name: m.name, look, art }));
 const BY_ID = Object.fromEntries(CATALOG.flatMap((m) => [m, ...looks(m)]).map((m) => [m.id, m]));
 // the same, in the order to pick from: the common ones first
@@ -172,7 +173,7 @@ export const pickedModel = (w) => (w && w.name && Object.prototype.hasOwnPropert
 // what the app makes of a miner by itself
 export function guessModel(w) {
   if (!w) return BY_ID.unknown;
-  const full = String(w.name || ''), dot = full.indexOf('.'), own = (dot >= 0 ? full.slice(dot + 1) : full).replace(/ \(SV2\)$/, '');
+  const full = String(w.name || ''), dot = full.indexOf('.'), own = ownName(full).replace(/ \(SV2\)$/, '');
   if (w.minerVendor === 'Rented' || RENTED.test(dot >= 0 ? full.slice(dot) : full)) return BY_ID.rental;
   for (const said of [w.live && w.live.model, w.minerType]) {
     const s = String(said || '').toLowerCase(), m = s && CATALOG.find((x) => x.says && x.says.test(s));
