@@ -970,6 +970,14 @@ try:
     check('the engine logs the block the way the dashboard reads it: height, worker, protocol',
           'BLOCK ACCEPTED!' in elog and f'Solved and confirmed block 1 by {USER} on SV1' in elog, elog[-1500:])
     check('and its effort for the round', re.search(r'Block solved after \d+ shares at [\d.]+% diff', elog), elog[-1500:])
+    # 3.9.58: one malloc arena, and freed memory goes back. Without that, nearly every one of the engine's threads
+    # keeps what it freed in an arena of its own: 29 of them on a 6-core machine, and more memory every hour.
+    check('the app gives the engine one malloc arena, and has freed memory handed back',
+          sorted(kv.split('=')[0] for kv in ENGINE_ENV) == ['MALLOC_ARENA_MAX', 'MALLOC_MMAP_THRESHOLD_', 'MALLOC_TRIM_THRESHOLD_'], ENGINE_ENV)
+    if not QEMU:                 # there the engine is a guest of qemu's, with qemu's memory
+        maps = docker('exec', name, 'cat', '/proc/1/maps', check=False).stdout
+        check('and the engine keeps to that one arena, after miners and a block', '[heap]' in maps and not ARENA.findall(maps),
+              (len(maps), len(ARENA.findall(maps))))
     solves = [json.loads(l) for p in find_files(f'{d}/logs', '*.sharelog') for l in read_root(p).splitlines() if l.strip()]
     check('the share log records the winning share', any(l.get('result') is True and l.get('nonce') == found[1] for l in solves),
           [(l.get('result'), l.get('nonce')) for l in solves])
@@ -1233,14 +1241,6 @@ try:
               blocks)
         print('    ---- API log ----\n      ' + '\n      '.join(alog.splitlines()[-25:]), flush=True)
     s.close()
-
-    # 3.9.58: one malloc arena, and freed memory goes back. Without that, nearly every one of the engine's threads
-    # keeps what it freed in an arena of its own: 29 of them on a 6-core machine, and more memory every hour.
-    check('the app gives the engine one malloc arena, and has freed memory handed back',
-          sorted(kv.split('=')[0] for kv in ENGINE_ENV) == ['MALLOC_ARENA_MAX', 'MALLOC_MMAP_THRESHOLD_', 'MALLOC_TRIM_THRESHOLD_'], ENGINE_ENV)
-    if not QEMU:
-        extra = ARENA.findall(docker('exec', 'ck-block', 'cat', '/proc/1/maps').stdout)
-        check('the engine still has just that one after a block and all these miners', not extra, len(extra))
 
     # ---- the update path: the new engine on the old engine's data ------------------
     print('update path: the old engine finds a block, then the new engine starts on its data', flush=True)
