@@ -783,6 +783,26 @@ def main():
                     check('  the miners\' models are whole, or without their maker', len(said) >= 4 and all(not shown or t == full or full.endswith(' ' + t) for full, t, shown in said) and any(shown for _, _, shown in said), said)
                 pg.context.close()
 
+        # the strip measured the page sixty times a second to know when the next item may come in; since 3.9.55 it
+        # does when one is due. Gavin: "I hope you didnt break it or cause issues!!!"
+        print('[19a] The moving strip at the top: one item after the other')
+        STRIP = """() => { window.__gaps = {}; window.__room = []; let n = 0; const m = document.querySelector('.ss-marquee'); window.__watch = setInterval(() => { const b = m.getBoundingClientRect(), k = [...m.children].map((e) => { e.__n = e.__n || ++n; const r = e.getBoundingClientRect(); return [e.__n, r.left - b.left, r.right - b.left]; });
+          for (let i = 1; i < k.length; i++) if (k[i][1] < b.width - 2) (window.__gaps[k[i][0]] = window.__gaps[k[i][0]] || []).push(k[i][1] - k[i - 1][2]); window.__room.push([performance.now(), k.length ? b.width - k[k.length - 1][2] : b.width]); }, 100); }"""
+        for coin, theme in (('btc', 'classic'), ('bch', 'steampunk')):
+            pg = visit(coin, state(coin), (390, 760), theme=theme, store={'ss_performance_mode_v1': 'false'}, wait='.ss-marquee-pill')
+            pg.wait_for_timeout(1500)
+            pg.evaluate(STRIP)
+            pg.wait_for_timeout(24000)
+            gaps, room = pg.evaluate('[Object.values(window.__gaps).filter((v) => v.length > 2), window.__room.splice(0)]')
+            each = [sorted(v)[len(v) // 2] for v in gaps]
+            check(f'{coin} {theme}: {len(each)} came in, each close behind the one before it and never over it', len(each) >= 3 and all(-1.6 <= x <= 14 for x in each), [round(x, 1) for x in each])
+            check('  and the right edge is never left empty', max(x[1] for x in room) <= 40, max(x[1] for x in room))
+            pg.set_viewport_size({'width': 760, 'height': 390})      # the phone is turned
+            pg.wait_for_timeout(2600)
+            late = pg.evaluate("() => { const m = document.querySelector('.ss-marquee'), b = m && m.getBoundingClientRect(), l = m && m.lastElementChild; return m ? (l ? b.right - l.getBoundingClientRect().right : b.width) : 0; }")
+            check('  nor for long when the phone is turned', late <= 40 and not pg.errs, (late, pg.errs[:2]))
+            pg.context.close()
+
         print('[19] Escape closes a window, and of two the upper one')
         for coin, size, wait in (('btc', (375, 699), '[data-lc]'), ('bch', (375, 699), '[data-lc]')):
             pg = visit(coin, {**state(coin, found=True, price=.12), 'networkStats': pulse()}, size, wait=wait, store={'ss_pulse_onboard_seen_v1': ''})

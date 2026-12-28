@@ -1691,8 +1691,9 @@ const Ticker = React.memo(function Ticker({ pillsSource, enabled, speedSec, lang
       }
     };
 
-    // 3.9.55: the last one's right edge can't be in before `due`: until then nothing is measured. It was sixty times a
-    // second, and each time the browser had to work out where everything on the page is
+    // 3.9.55: the last one's right edge can't be in before `due`: until then nothing is measured, but for a look every
+    // 400 ms, for the phone may have been turned. It was sixty times a second, and each time the browser had to work out
+    // where everything on the page is
     let due = 0;
     const tick = (now) => {
       if (cancelled) return;
@@ -1704,7 +1705,7 @@ const Ticker = React.memo(function Ticker({ pillsSource, enabled, speedSec, lang
         const elRect = marquee.getBoundingClientRect();
         const rightInContainer = pillRect.right - elRect.left;
         const over = rightInContainer - (elRect.width - SAFETY_GAP_PX);
-        if (over <= 0) { spawn(); due = 0; } else due = lastPill.__pps ? now + (over / lastPill.__pps) * 1000 - 20 : 0;
+        if (over <= 0) { spawn(); due = 0; } else due = lastPill.__pps ? now + Math.min(400, (over / lastPill.__pps) * 1000 - 20) : 0;
       }
       rafId = requestAnimationFrame(tick);
     };
