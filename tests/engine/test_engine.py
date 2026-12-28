@@ -693,6 +693,10 @@ try:
     # and emptied that address's stats file. The image build runs the cases (names over SV2, stats files);
     # from ckpool 1.9.1 on the fix is upstream's, and sv2-names.patch keeps accents working.
     check('and a broken worker name cannot take it down', '  bad-names.patch' in src or '  sv2-names.patch' in src, src)
+    # 3.9.57 (r12): it says itself which version it is, out of the source it was built from; the footer shows that
+    version = docker('run', '--rm', '--entrypoint', 'cat', NEW_ENGINE, '/usr/share/doc/ckpool/VERSION', check=False).stdout.strip()
+    tag = re.search(r':v(\d+(?:\.\d+)+)-', NEW_ENGINE)
+    check('new engine image knows its version', re.fullmatch(r'\d+(\.\d+)+', version) and (not tag or tag.group(1) == version), (version, NEW_ENGINE))
     # 3.9.0: the dashboard tells a found block from a lost one by these messages
     # (api/src/block-watcher.js); they must be in the engine it ships with.
     eng = engine_bytes(NEW_ENGINE)
@@ -782,6 +786,11 @@ try:
         check('API: the app password returns the API key', code == 200 and re.fullmatch(r'[0-9a-f]{64}', key), (code, body))
         check('API: no key, no state', http(pw_port, 'GET', '/api/state')[0] == 401)
         check('API: the key opens the state', http(pw_port, 'GET', '/api/state', key=key)[0] == 200)
+        says = json.loads(open(f'{d}/logs/engine.json').read())
+        shown = wait(lambda: (http(pw_port, 'GET', '/api/state', key=key)[1] or {}).get('engine'), 30, 'the engine in the state')
+        check('the running engine says its name, version and source beside its logs, and the footer gets them (3.9.57)',
+              says.get('name') == 'ckpool-solo' and says.get('version') == version and says.get('commit', '').startswith(CKPOOL)
+              and shown == {'name': 'ckpool-solo', 'version': version}, (says, shown))
         code, body = http(pw_port, 'POST', '/api/setup', {'payoutAddress': ADDR}, key=key)
         check('API: setup takes the payout address', code == 200 and body.get('ok') is True, (code, body))
 

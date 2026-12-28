@@ -40,6 +40,7 @@ const { startMinerPoller, setEnabled: setMinerPollerEnabled,
 const { createSpeed } = require('./speed');      // 3.9.55
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState, computeBlockReward } = require('./state-transform');
+const { createEngineName } = require('./engine-name');
 const { createNetworkHashrate } = require('./odds');
 const { forecast, WINDOW } = require('./retarget');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
@@ -106,6 +107,7 @@ const state = {
   status: 'starting',
   payoutAddress: null,
   coin: COIN.id,   // 'btc' or 'bch' (LoneStrike Cash), fixed per install
+  engine: null,    // 3.9.57: { name, version } of the engine that runs (engine-name.js)
   poolName: 'SoloStrike',
   privateMode: false,
   tempOverrides: {}, // v3.1.1: per-miner temp alert thresholds { name: { amber, red } }
@@ -151,7 +153,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.56',
+  version: '3.9.57',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -2495,7 +2497,9 @@ async function main() {
   const workerAlerts = webhooks.createWorkerAlerts({ fire: fireHooks, quiet: minerCare.quiet });
   startRentals();
   if (isCash) startCashEngineBridge();
+  const engineName = createEngineName(CKPOOL_LOG_DIR, isCash ? 'asicseer-pool' : 'ckpool-solo', process.env.LS_ENGINE_VERSION);
   startStatusPoller(state, broadcast, CKPOOL_LOG_DIR, (st) => {
+    st.engine = engineName();
     // Cash: SV2 workers, the round's work and the engine's settings, on top of
     // what the engine's own files gave this poll
     if (cashBridge) {

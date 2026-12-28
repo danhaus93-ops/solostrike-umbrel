@@ -1713,3 +1713,14 @@ body.ss-in-iframe .ss-app-header {
 .ls-mute { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom, 0px) + 84px); transform:translateX(-50%); z-index:9990;  max-width:calc(100vw - 40px); box-sizing:border-box; display:flex; align-items:center; gap:.35rem; padding:.3rem .35rem .3rem .95rem; border:1px solid rgba(var(--amber-rgb),.55); border-radius:999px; background:rgba(8,8,10,.9); color:#f4f1ea; font-family:var(--fd); font-size:.72rem; font-weight:600; letter-spacing:.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 6px 22px rgba(0,0,0,.6); animation:ls-mute-in .3s ease-out; }
 .ls-mute button { flex:none; min-height:34px; margin-left:.35rem; padding:0 .85rem; border:0; border-radius:999px; background:var(--amber); color:var(--on-hot, #000); font:inherit; font-weight:700; cursor:pointer; }
 @keyframes ls-mute-in { from { opacity:0; transform:translate(-50%, 8px); } }
+
+/* The line at the bottom (FootLine.jsx, 3.9.57). data-fit: what it had to do for everything to have room */
+.ls-foot i { font-style:normal; }
+.ls-foot[data-fit~="close"] { gap:.3rem !important; letter-spacing:.03em !important; }
+.ls-foot[data-fit~="closer"] { gap:.25rem !important; letter-spacing:.01em !important; }
+.ls-foot:is([data-fit~="close"], [data-fit~="closer"]) :is(.ls-foot-code, .ff-gh) { padding:2px !important; }
+.ls-foot[data-fit~="plain"] .ls-foot-word { display:none; }
+.ls-foot[data-fit~="edge"] { padding-left:.4rem !important; padding-right:.4rem !important; letter-spacing:0 !important; }
+.ls-foot[data-fit~="short"] .ls-foot-engine i { display:none; }
+.ls-foot[data-fit~="dots"] .ls-foot-dot { display:inline-block; width:.3em; overflow:hidden; visibility:hidden; }
+.ls-foot[data-fit~="alone"] .ls-foot-by { display:none; }

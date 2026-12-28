@@ -34,6 +34,7 @@ import { hope } from './cards/LuckCard.jsx';
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import { fitCrew } from './crew-fit.js';
 import FitLine from './FitLine.jsx';
+import FootLine, { EngineName, engineOf } from './FootLine.jsx';
 import { makeTT } from '../i18n.js';
 import { when, word } from '../words.js';
 import { lsCopyOrShow } from '../clipboard.js';
@@ -1002,9 +1003,9 @@ export default function DesktopPages({
         </div>
       </div></div>
 
-      <footer className="ss-foot">
+      <FootLine says={[lang, engineOf(poolState).name, engineOf(poolState).version, poolState?.privateMode, JSON.stringify(LS_PORTS)].join()} className="ss-foot ls-foot">
         {/* v3.9.3: the version first, as in the phone footer ("LoneStrike" is in the header) */}
-        <span className="ff-l"><span className="ff-brand"><span className="ls-footer-version">v{SHOWN_VERSION}</span>{IS_CASH ? ' · asicseer-pool' : ' · ckpool-solo'}{poolState?.privateMode?` · 🔒 ${_tt('PRIVATE')}`:''}</span>
+        <span className="ff-l"><span className="ff-brand" data-foot><span className="ls-footer-version">v{SHOWN_VERSION}</span><span className="ls-foot-by"> · <EngineName engine={engineOf(poolState)}/></span>{poolState?.privateMode?` · 🔒 ${_tt('PRIVATE')}`:''}</span>
         <a className="ff-gh" href="https://github.com/danhaus93-ops/solostrike-umbrel" target="_blank" rel="noopener noreferrer" title={_tt('The code on GitHub')}>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
         </a>
@@ -1016,12 +1017,12 @@ export default function DesktopPages({
           {Array.from({length:NP},(_,i)=><i key={i} className={i===page?'on':''} onClick={()=>go(i)}/>)}
           <button type="button" className="nav r" disabled={page===NP-1} aria-label={`${_tt('Page')} ${page+2}`} onClick={()=>go(page+1)}>❯</button>
         </span>
-        <span className="ff-r">{_tt('Ports')}
+        <span className="ff-r"><span className="ls-foot-word">{_tt('Ports')}</span>
           {/* 3.9.21: each port with its own tag. The tags went by position (the third was TLS), so Cash, with no hobby
               or TLS port, showed an empty port and a TLS tag before SV2 (and two React keys of undefined). */}
-          {[[LS_PORTS.main,null],...(IS_CASH?[]:[[LS_PORTS.hobby,null],[LS_PORTS.tls,'TLS']]),...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,'SV2']]:[])].filter(([p])=>p).map(([p,tag],i)=>{const lbl=p;const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--amber)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(tag==='TLS'?<span className="tls">{_tt('TLS')}</span>:tag==='SV2'?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(245,166,35,0.45)'}}>{_tt('SV2')}</span>:<span style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${window.location.hostname}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${window.location.hostname}:${p}`);}} title={word(st==='healthy'?'Port {n}: answers':st==='degraded'?'Port {n}: answers slowly':st==='down'?'Port {n}: no answer':'Port {n}: checking…',{n:p})}>{lbl}</b></React.Fragment>;})}
+          {[[LS_PORTS.main,null],...(IS_CASH?[]:[[LS_PORTS.hobby,null],[LS_PORTS.tls,'TLS']]),...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,'SV2']]:[])].filter(([p])=>p).map(([p,tag],i)=>{const lbl=p;const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--amber)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(tag==='TLS'?<span className="tls">{_tt('TLS')}</span>:tag==='SV2'?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(var(--amber-rgb),0.45)'}}>{_tt('SV2')}</span>:<span className="ls-foot-dot" style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${window.location.hostname}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${window.location.hostname}:${p}`);}} title={word(st==='healthy'?'Port {n}: answers':st==='degraded'?'Port {n}: answers slowly':st==='down'?'Port {n}: no answer':'Port {n}: checking…',{n:p})}>{lbl}</b></React.Fragment>;})}
         </span>
-      </footer>
+      </FootLine>
 
 
       {fsCard && (

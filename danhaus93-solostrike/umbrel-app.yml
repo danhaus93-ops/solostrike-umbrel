@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.56"
+version: "3.9.57"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.57 — A new engine
+
+
+  ⛏ The mining engine is new: ckpool 1.9.2, from December 22, with LoneStrike's own changes on top. About 50 changes came with it, most of them for connections, for changes of difficulty and for a clean stop. You don't have to do anything: ports, settings, statistics and records stay, and your miners connect again by themselves after the update.
+
+
+  🔤 The line at the bottom names the mining engine again, now with its version: CKPOOL-SOLO 1.9.2. The engine reports it when it starts, so it is always the one that is really running. On every phone it all fits, in every language.
+
+
   v3.9.56 — Sounds that stay, and themes that change at once
 
 

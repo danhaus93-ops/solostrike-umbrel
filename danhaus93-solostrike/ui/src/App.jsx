@@ -61,6 +61,7 @@ import YearReviewCard from './components/YearReview.jsx';
 import MinerArt from './components/MinerArt.jsx';
 import Amount from './components/Amount.jsx';
 import FitLine from './components/FitLine.jsx';
+import FootLine, { EngineName, engineOf } from './components/FootLine.jsx';
 import ThemeCoin from './components/ThemeCoin.jsx';
 import { COINS } from './themeCoins.js';
 import MinerPicker, { MinerPictureButton } from './components/MinerPicker.jsx';
@@ -519,7 +520,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.56'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.57'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -16571,26 +16572,20 @@ export default function App() {
         )}
       </main>
         {showChrome && (
-        <footer ref={footerRef} style={{borderTop:'1px solid var(--border)',padding:'0.35rem 0.75rem',paddingBottom:'calc(0.35rem + env(safe-area-inset-bottom))',display:'flex',justifyContent:'space-between',alignItems:'center',fontFamily:'var(--fd)',fontSize:'0.5rem',color:'var(--text-3)',letterSpacing:'0.06em',textTransform:'uppercase',gap:'0.5rem',flexWrap:'nowrap',width:'100%',maxWidth:'100%',boxSizing:'border-box',whiteSpace:'nowrap',position:'fixed',left:0,right:0,bottom:0,background:'rgba(6,7,8,0.92)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',zIndex:50}}>
+        <FootLine of={footerRef} says={[lang, engineOf(poolState).name, engineOf(poolState).version, poolState?.privateMode, minimalMode, JSON.stringify(LS_PORTS)].join()} className="ls-foot" style={{borderTop:'1px solid var(--border)',padding:'0.35rem 0.75rem',paddingBottom:'calc(0.35rem + env(safe-area-inset-bottom))',display:'flex',justifyContent:'space-between',alignItems:'center',fontFamily:'var(--fd)',fontSize:'0.5rem',color:'var(--text-3)',letterSpacing:'0.06em',textTransform:'uppercase',gap:'0.5rem',flexWrap:'nowrap',width:'100%',maxWidth:'100%',boxSizing:'border-box',whiteSpace:'nowrap',position:'fixed',left:0,right:0,bottom:0,background:'rgba(6,7,8,0.92)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',zIndex:50}}>
         {/* v3.9.3: the version stays whole. "LoneStrike" is already in the header,
             and on a phone it pushed the version out ("LONESTRIKE V3.8.…").
-            ckpool-solo shows where there's room; Private and MIN always. */}
-        <span className="ls-footer-left" style={{display:'flex',alignItems:'baseline',gap:'0.45em',minWidth:0,flexShrink:1}}>
-          <span className="ls-footer-version" style={{flexShrink:0}}>v{SHOWN_VERSION}</span>
-          {(() => {
-            const rest = [!isMobile && 'ckpool-solo', poolState?.privateMode && `🔒 ${tt('PRIVATE')}`, minimalMode && tt('MIN')].filter(Boolean);
-            return rest.length > 0 && (
-              <span className="ls-footer-rest" style={{overflow:'hidden',textOverflow:'ellipsis',minWidth:0}}>{'· ' + rest.join(' · ')}</span>
-            );
-          })()}
+            3.9.57: the engine is back beside it, with its own version (FootLine.jsx) */}
+        <span className="ls-footer-left" style={{flexShrink:0, position:'relative', top:1}}>
+          <span className="ls-footer-version">v{SHOWN_VERSION}</span><span className="ls-foot-by"> · <EngineName engine={engineOf(poolState)}/></span>{poolState?.privateMode && <span className="ls-footer-rest"> · 🔒 {tt('PRIVATE')}</span>}{minimalMode && <span className="ls-footer-rest"> · {tt('MIN')}</span>}
         </span>
-        <a href="https://github.com/danhaus93-ops/solostrike-umbrel" target="_blank" rel="noopener noreferrer" title={tt('The code on GitHub')} style={{display:'inline-flex', alignItems:'center', justifyContent:'center', color:'var(--text-2)', textDecoration:'none', padding:'2px 6px', lineHeight:1, flexShrink:0}}>
+        <a href="https://github.com/danhaus93-ops/solostrike-umbrel" target="_blank" rel="noopener noreferrer" className="ls-foot-code" title={tt('The code on GitHub')} style={{display:'inline-flex', alignItems:'center', justifyContent:'center', color:'var(--text-2)', textDecoration:'none', padding:'2px 6px', lineHeight:1, flexShrink:0}}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
           </svg>
         </a>
-        {IS_CASH ? (<span style={{flexShrink:0}}>{tt('Ports')} <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/>{LS_PORTS.sv2 && (<span> · <span title="Stratum V2" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(52,211,153,0.45)', background:'rgba(52,211,153,0.06)', verticalAlign:'1px', marginRight:4}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>) : (<span style={{flexShrink:0}}>{tt('Ports')} <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/> · <CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.hobby}/> · <span title={tt('Encrypted with TLS, through stunnel')} style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.tls} ssl/>{LS_PORTS.sv2Pubkey && (<span> · <span title={tt('Connected over Stratum V2 (encrypted)')} style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(245,166,35,0.45)', background:'rgba(245,166,35,0.05)', verticalAlign:'1px'}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>)}
-      </footer>
+        {IS_CASH ? (<span className="ls-foot-ports" style={{flexShrink:0}}><span className="ls-foot-word">{tt('Ports')} </span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/>{LS_PORTS.sv2 && (<span><i className="ls-foot-dot"> · </i><span title="Stratum V2" style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(52,211,153,0.45)', background:'rgba(52,211,153,0.06)', verticalAlign:'1px', marginInlineEnd:4}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>) : (<span className="ls-foot-ports" style={{flexShrink:0}}><span className="ls-foot-word">{tt('Ports')} </span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.main}/><i className="ls-foot-dot"> · </i><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.hobby}/><i className="ls-foot-dot"> · </i><span title={tt('Encrypted with TLS, through stunnel')} style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginInlineEnd:4}}>TLS</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.tls} ssl/>{LS_PORTS.sv2Pubkey && (<span><i className="ls-foot-dot"> · </i><span title={tt('Connected over Stratum V2 (encrypted)')} style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.5rem', letterSpacing:'0.14em', color:'var(--amber)', border:'1px solid rgba(245,166,35,0.45)', background:'rgba(245,166,35,0.05)', verticalAlign:'1px', marginInlineEnd:4}}>SV2</span><CopyablePort tt={tt} health={stratumHealth} port={LS_PORTS.sv2}/></span>)}</span>)}
+      </FootLine>
       )}
 
       <OfflineToasts workers={workers} aliases={aliases} tt={tt}/>
