@@ -106,8 +106,22 @@ CKPOOL = (args.ckpool or re.search(r'-([0-9a-f]{7,40})-r\d+@', PINNED).group(1))
 ENGINE_CMD = json.loads(re.search(r'^  ckpool:.*?^\s+command:\s*(\[.*?\])\s*$', COMPOSE_TXT, re.M | re.S).group(1))
 # what the app sets for it: one malloc arena, and freed memory goes back (3.9.58)
 ENGINE_ENV = re.findall(r'^\s+- (MALLOC_\w+=\d+)$', re.search(r'^  ckpool:.*?^  janitor:', COMPOSE_TXT, re.M | re.S).group(0), re.M)
-# an extra arena in /proc/<pid>/maps: glibc gives each a 64 MB window of its own, at a multiple of 64 MB
-ARENA = re.compile(r'^[0-9a-f]+[048c]000000-[0-9a-f]+ rw-p 00000000 00:00 0', re.M)
+def arenas(maps):
+    """glibc's extra malloc arenas in a /proc/<pid>/maps. Each one reserves 64 MB on a 64 MB boundary: what it uses of it is
+    rw-p, the rest ---p. The boundary alone doesn't make one (3.9.60): the kernel puts any large block on a round address,
+    and a small program with one arena had a block of its own on such a boundary in 7 of 400 runs."""
+    size, at, found = 1 << 26, {}, []
+    for a, b, how in re.findall(r'^([0-9a-f]+)-([0-9a-f]+) (\S+) 00000000 00:00 0 *$', maps, re.M):
+        at[int(a, 16)] = (int(b, 16), how)
+    for a, (b, how) in at.items():
+        if a % size == 0 and how == 'rw-p':
+            while b < a + size and b in at:
+                b = at[b][0]
+            if b >= a + size:
+                found.append(hex(a))
+    return found
+
+
 HEALTH = json.loads(re.search(r'^  ckpool:.*?^\s+test:\s*(\[.*?\])\s*$', COMPOSE_TXT, re.M | re.S).group(1))
 TEMPLATE = re.search(r"printf '(\{.*?\}\\n)' > \"\$\$TPL\"", COMPOSE_TXT).group(1).replace('\\n', '\n')
 print(f'old engine: {OLD_ENGINE}\nnew engine: {NEW_ENGINE}\ncommand:    {ENGINE_CMD}\nhealth:     {HEALTH}', flush=True)
@@ -978,8 +992,8 @@ try:
           sorted(kv.split('=')[0] for kv in ENGINE_ENV) == ['MALLOC_ARENA_MAX', 'MALLOC_MMAP_THRESHOLD_', 'MALLOC_TRIM_THRESHOLD_'], ENGINE_ENV)
     if not QEMU:                 # there the engine is a guest of qemu's, with qemu's memory
         maps = docker('exec', name, 'cat', '/proc/1/maps', check=False).stdout
-        check('and the engine keeps to that one arena, after miners and a block', '[heap]' in maps and not ARENA.findall(maps),
-              (len(maps), len(ARENA.findall(maps))))
+        check('and the engine keeps to that one arena, after miners and a block', '[heap]' in maps and not arenas(maps),
+              (len(maps), arenas(maps)))
     solves = [json.loads(l) for p in find_files(f'{d}/logs', '*.sharelog') for l in read_root(p).splitlines() if l.strip()]
     check('the share log records the winning share', any(l.get('result') is True and l.get('nonce') == found[1] for l in solves),
           [(l.get('result'), l.get('nonce')) for l in solves])
