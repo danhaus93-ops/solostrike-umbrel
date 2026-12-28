@@ -63,11 +63,11 @@ async function app(coin, names) {
     let key = '';
     for (let i = 0; i < 150 && !key; i++) {
       await sleep(100);
-      try { key = cash ? (await (await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: PASSWORD }) })).json()).key || '' : fs.readFileSync(path.join(cfg, 'api-key'), 'utf8').trim(); if (key && !(await fetch(`${base}/api/health`)).ok) key = ''; } catch (_) { key = ''; }
+      try { key = cash ? (await (await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: PASSWORD }) })).json()).key || '' : fs.readFileSync(path.join(cfg, 'api-key'), 'utf8').trim(); if (key && !(await fetch(`${base}/api/state`, { headers: { 'x-api-key': key } })).ok) key = ''; } catch (_) { key = ''; }
     }
     assert.ok(key, `${coin}: the API started`);
     const get = async (u, text) => { const r = await fetch(base + u, { headers: { 'x-api-key': key } }); assert.ok(r.ok, `${coin} ${u}: ${r.status}`); return text ? r.text() : r.json(); }, state = () => get('/api/state');
-    const until = async (ok, what) => { let s; for (let i = 0; i < 60; i++) { s = await state(); if (ok(s)) return s; await sleep(600); }      /* (it answers 120 times a minute) */ return assert.fail(`${coin}: ${what}: ${JSON.stringify({ shares: { ...s.shares, spsHistory: 0, bestHistory: 0 }, workers: (s.workers || []).map((w) => [w.name, w.shareEvents]), trophies: s.trophies })}`); };
+    const until = async (ok, what, tries = 60) => { let s; for (let i = 0; i < tries; i++) { s = await state(); if (ok(s)) return s; await sleep(600); }      /* (it answers 120 times a minute) */ return assert.fail(`${coin}: ${what}: ${JSON.stringify({ shares: { ...s.shares, spsHistory: 0, bestHistory: 0 }, workers: (s.workers || []).map((w) => [w.name, w.shareEvents]), trophies: s.trophies })}`); };
     await until((s) => (s.workers || []).length === names.length && s.workers.every((w) => w.status === 'online') && s.trophies, 'its miners are on');
     // an open page
     const told = [], beats = [], ws = new WebSocket(`ws://127.0.0.1:${port}/api/ws?key=${encodeURIComponent(key)}`); ws.onmessage = (e) => { const m = JSON.parse(e.data), t0 = Date.now(); if (m.type === 'SHARES') for (const [n, t] of m.data.w) told.push([n.split('.').pop(), t, m.data.now, m.data.lag]); if (m.type === 'BEATS') for (const [due, n, d, , rented] of m.data) beats.push({ at: t0 + due, n, d, rented }); };
@@ -76,19 +76,23 @@ async function app(coin, names) {
     const landed = Date.now(); for (const m of mine) { m.sent = SENT; m.last = Math.floor(landed / 1000); }
     const worth = (m) => Array.from({ length: SENT }, (_, i) => (i === 7 ? m.best : DIFF * (1.01 + i / 10))); for (const m of sv2) { says(worth(m)); m.tries = worth(m).map((d, i) => [i + 1, landed, d]); }
     const v = own.flatMap((m) => [...worth(m).map((d) => line(m, d)), ...Array(STALE).fill(line(m, 10, 'Stale')), ...Array(LOW).fill(line(m, 10, 'Above target'))]);
-    if (v.length) fs.writeFileSync(path.join(logs, '00000001', '0000000000000001.sharelog'), v.map((x) => JSON.stringify(x)).join('\n') + '\n'); files();
+    // (the engine writes its other files a while after its log of shares: up to a minute, for real)
+    if (v.length) { fs.writeFileSync(path.join(logs, '00000001', '0000000000000001.sharelog'), v.map((x) => JSON.stringify(x)).join('\n') + '\n'); await until((s) => s.shares.acceptedCount >= SENT * own.length, 'the log of shares is read'); } files();
     const best = Math.max(...mine.map((m) => m.best)), all = SENT * mine.length;
-    await until((s) => s.shares.acceptedCount === all && s.bestshare === best && s.bestshareLifetime === best && s.trophies && s.trophies.now.best === best && s.weekLuck && Math.round(s.weekLuck.best) === best
-      && s.snapshots.closestCalls.length === mine.length && s.snapshots.bestTrend.length && s.snapshots.bestTrend[s.snapshots.bestTrend.length - 1].best === best, `${all} shares and the best of them, everywhere`);
+    await until((s) => s.shares.acceptedCount === all && s.shares.accepted > 0 && s.bestshare === best && s.bestshareLifetime === best && s.trophies && s.trophies.now.best === best && s.weekLuck && Math.round(s.weekLuck.best) === best
+      && s.snapshots.closestCalls.length === mine.length && s.snapshots.bestTrend.length, `${all} shares and the best of them, everywhere`);
     const s = await state(), tile = (await get('/api/widget/four-stats')).items.map((x) => [x.title, x.text]), csv = (await get('/api/export/workers.csv', true)).trim().split('\n').map((r) => r.split(','));
     const metrics = Object.fromEntries((await get('/metrics', true)).split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split(' ')));
-    for (let i = 0; i < 40 && beats.reduce((a, b) => a + b.n, 0) < all; i++) await sleep(250);
+    for (let i = 0; i < 40 && (beats.reduce((a, b) => a + b.n, 0) < all || !names.every((n) => told.some(([m]) => m === n))); i++) await sleep(250);
     // a rental's next shares: by now both know whose they are, and its card is told of each
     const rented = []; if (names.includes('braiins')) {
       await sleep(cash ? 6000 : 500); const more = [7000, 4.4e6, 8000], t = Date.now(), m = mine.find((x) => x.n === 'braiins'), n0 = beats.length, n1 = told.length; m.sent += more.length; m.last = Math.floor(t / 1000); m.tries = (m.tries || []).concat(more.map((d, i) => [SENT + i + 1, t, d]));
       if (cash) says(more); else { fs.appendFileSync(path.join(logs, '00000001', '0000000000000001.sharelog'), more.map((d) => JSON.stringify(line(m, d))).join('\n') + '\n'); files(); }
       for (let i = 0; i < 40 && beats.slice(n0).reduce((a, b) => a + b.n, 0) < more.length; i++) await sleep(250); for (const b of beats.splice(n0)) rented.push(...(b.rented || [])); told.splice(n1); }
-    ws.close(); return { s, tile, csv, metrics, stop, told, landed, beats, rented };
+    ws.close();
+    // the chart of the best share has a point a minute: where Cash has read the V1 log and its V2 pool answers a moment later, the better one comes with the next point
+    await until((x) => { const t = x.snapshots.bestTrend; return t[t.length - 1].best === best; }, 'the chart of the best share', 130);
+    return { s, tile, csv, metrics, stop, told, landed, beats, rented };
   } catch (e) { stop(); throw e; }
 }
 
