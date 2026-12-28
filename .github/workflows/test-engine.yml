@@ -98,6 +98,10 @@ jobs:
       - name: Engine test
         run: python3 tests/engine/test_engine.py --core-bin "$CORE_BIN" --api-image "$API_IMAGE" ${{ matrix.engine_args }}
 
+      # 3.9.59: templates as big as mainnet's, which the test above has none of
+      - name: The engine keeps every block template once
+        run: python3 tests/engine/test_engine_memory.py
+
   images:
     name: Images (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}

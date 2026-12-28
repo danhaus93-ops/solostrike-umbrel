@@ -211,8 +211,11 @@ services:
   # itself gives an SV2 miner no answer if its model has a letter that is not
   # plain ASCII in it, as the NerdOCTAXE-γ has. When it starts, it writes its
   # name and version to logs/engine.json, for the line at the bottom.
+  # 3.9.59: r14 keeps every block template once in memory. ckpool built its work
+  # from it and then kept the node's whole answer beside that for ten minutes,
+  # some twenty of them at 5 MB each, which nothing reads again.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.9.2-c7f288b-r13@sha256:3c54689bab802eca677ff2d86f00ed346f1631fcef8c1098f51a2dd8549b91c5
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.9.2-c7f288b-r14@sha256:5943bc6acaad97c3ac5e18c06341ec591256a1c13d8c21dd6fc8db71f2e109be
     # v1.11.54: run ckpool as UID 1000 (matches api's `node` user) so sharelog
     # files written by ckpool are readable by the api container. Without this,
     # v1.11.53 broke dashboard stats: api (UID 1000) couldn't read sharelog

@@ -111,6 +111,8 @@ jobs:
           API_IMAGE=$(grep -oE 'ghcr\.io/danhaus93-ops/solostrike-api:[^[:space:]]+' danhaus93-solostrike/docker-compose.yml)
           python3 tests/engine/test_engine.py --core-bin "$CORE_BIN" --api-image "$API_IMAGE" \
             --new-engine lonestrike-ckpool:candidate --ckpool ${{ needs.fit.outputs.commit }} ${{ matrix.engine_args }} | tee engine.log
+      - name: The engine keeps every block template once
+        run: python3 tests/engine/test_engine_memory.py --engine lonestrike-ckpool:candidate
       - name: The result in one line
         if: always()
         run: |

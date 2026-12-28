@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.58"
+version: "3.9.59"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.59 — Every block template once
+
+
+  🧠 Half the memory again. The mining engine kept a second copy of every block template for ten minutes, about 100 MB in all, that nothing ever read. It now lets go of it as soon as your miners have their new job. In our test with blocks as big as Bitcoin's the engine needs 95 MB, where 3.9.57 needed 250 MB and grew.
+
+
+  🔌 The pool restarts once with this update, and your miners connect again by themselves.
+
+
   v3.9.58 — Less memory, less work for your node
 
 

@@ -726,6 +726,8 @@ try:
     # and emptied that address's stats file. The image build runs the cases (names over SV2, stats files);
     # from ckpool 1.9.1 on the fix is upstream's, and any-names.patch takes every name.
     check('and a broken worker name cannot take it down', '  any-names.patch' in src, src)
+    # 3.9.59: and it keeps the node's templates once (tests/engine/test_engine_memory.py)
+    check('and every block template is in memory once', '  one-template.patch' in src, src)
     # 3.9.57 (r12): it says itself which version it is, out of the source it was built from; the footer shows that
     version = docker('run', '--rm', '--entrypoint', 'cat', NEW_ENGINE, '/usr/share/doc/ckpool/VERSION', check=False).stdout.strip()
     tag = re.search(r':v(\d+(?:\.\d+)+)-', NEW_ENGINE)
