@@ -42,4 +42,14 @@ function createReward(dir, askNode) {
   };
 }
 
-module.exports = { createReward, engineJob, fromTemplate, subsidy };
+// LoneStrike Cash also shows how full the next block is, which only a whole template tells: one at every new block and
+// every minute (3.9.59), not every 15 seconds. Between them null: nothing new to show.
+function createNextBlock(askNode, every = 60000) {
+  let tip = null, at = -Infinity;
+  return async (height, now = Date.now()) => {
+    if (height === tip && now - at < every) return null;
+    const t = await askNode(); tip = height; at = now; return t;       // no answer: again at the next look
+  };
+}
+
+module.exports = { createNextBlock, createReward, engineJob, fromTemplate, subsidy };

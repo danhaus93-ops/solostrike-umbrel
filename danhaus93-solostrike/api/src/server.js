@@ -41,7 +41,7 @@ const { createSpeed } = require('./speed');      // 3.9.55
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState, computeBlockReward } = require('./state-transform');
 const { createEngineName } = require('./engine-name');
-const { createReward, fromTemplate } = require('./block-reward');
+const { createNextBlock, createReward, fromTemplate } = require('./block-reward');
 const { createNetworkHashrate } = require('./odds');
 const { forecast, WINDOW } = require('./retarget');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
@@ -491,15 +491,15 @@ const networkHashrate = createNetworkHashrate(rpc);
 
 const askTemplate = () => rpc('getblocktemplate', [{ rules: ['segwit'] }]);
 const nextReward = createReward(CKPOOL_LOG_DIR, askTemplate);
+const nextBlock = createNextBlock(askTemplate);
 
 // ── Pollers ───────────────────────────────────────────────────────────────
 async function pollBitcoind() {
   try {
-    const [info, mining, mempool, blockchain, networkInfo] = await Promise.all([
+    const [info, mining, mempool, networkInfo] = await Promise.all([
       rpc('getblockchaininfo'),
       rpc('getmininginfo'),
       rpc('getmempoolinfo'),
-      rpc('getblockchaininfo'),
       rpc('getnetworkinfo').catch(()=>null),
     ]);
     state.network.height = info.blocks;
@@ -527,9 +527,9 @@ async function pollBitcoind() {
                         count: mempool.size || 0, bytes: mempool.bytes || 0 };
     }
 
-    const headers = blockchain.headers || 0;
-    const blocks = blockchain.blocks || 0;
-    const progress = blockchain.verificationprogress || 0;
+    const headers = info.headers || 0;
+    const blocks = info.blocks || 0;
+    const progress = info.verificationprogress || 0;
     const behind = headers - blocks;
     state.sync = {
       blocks,
@@ -542,17 +542,19 @@ async function pollBitcoind() {
       // 3.9.58: from the engine's own job, not from a whole template of the node's (block-reward.js)
       if (!isCash) state.blockReward = await nextReward(info.chain) || state.blockReward;
       else {
-        const tmpl = await askTemplate();
-        state.blockReward = fromTemplate(tmpl);
+        const tmpl = await nextBlock(blocks);
         // BCH has no fee market and no segwit weight: what says something is
         // how full the next block is against the node's current size limit
         // (adaptive since May 2024, so read it from the template).
-        const txs = tmpl.transactions || [];
-        state.nextBlock = {
-          txs: txs.length,
-          bytes: txs.reduce((s, t) => s + (typeof t.data === 'string' ? t.data.length / 2 : 0), 0),
-          limit: Number(tmpl.sizelimit) || null,
-        };
+        if (tmpl) {
+          const txs = tmpl.transactions || [];
+          state.blockReward = fromTemplate(tmpl);
+          state.nextBlock = {
+            txs: txs.length,
+            bytes: txs.reduce((s, t) => s + (typeof t.data === 'string' ? t.data.length / 2 : 0), 0),
+            limit: Number(tmpl.sizelimit) || null,
+          };
+        }
       }
     } catch (e) {
       // v1.8.3-rev29: was silently swallowed. getblocktemplate fails during

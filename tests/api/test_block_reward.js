@@ -3,8 +3,8 @@
 //   cd danhaus93-solostrike/api && node --test ../../tests/api/test_block_reward.js
 //
 // Until 3.9.57 the dashboard asked the node for a block template every 15 seconds, 3 to 4 MB on mainnet, only to add up
-// its fees. The engine leaves the same figure in the .workinfo of each of its jobs. LoneStrike Cash still asks: its card
-// shows how full the next block is, and a BCH template is small.
+// its fees. The engine leaves the same figure in the .workinfo of each of its jobs. LoneStrike Cash still asks, as its card
+// shows how full the next block is: at every new block and once a minute (3.9.59).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('child_process');
@@ -15,7 +15,7 @@ const os = require('os');
 const path = require('path');
 
 const API = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api');
-const { createReward, engineJob, fromTemplate, subsidy } = require(path.join(API, 'src', 'block-reward.js'));
+const { createNextBlock, createReward, engineJob, fromTemplate, subsidy } = require(path.join(API, 'src', 'block-reward.js'));
 const HEIGHT = 928001, folder = (h) => h.toString(16).padStart(8, '0'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ls-reward-'));
 // as ckpool 1.9.2 writes it: the transactions' hashes first, and the reward after them
@@ -68,6 +68,15 @@ test('without the engine the node is asked, once in ten minutes, and again at on
   fs.rmSync(d, { recursive: true, force: true });
 });
 
+test('LoneStrike Cash: a template at every new block and every minute', async () => {
+  let asked = 0, up = true; const next = createNextBlock(async () => { asked++; if (!up) throw new Error('busy'); return { n: asked }; }), t = 1e12;
+  assert.deepEqual(await next(900000, t), { n: 1 });
+  for (let i = 1; i < 4; i++) assert.equal(await next(900000, t + i * 15000), null);
+  assert.deepEqual(await next(900000, t + 60000), { n: 2 }, 'after a minute');
+  assert.deepEqual(await next(900001, t + 75000), { n: 3 }, 'at once at a new block');
+  up = false; await assert.rejects(next(900002, t + 90000)); up = true; assert.deepEqual(await next(900002, t + 105000), { n: 5 }, 'no answer: at the next look');
+});
+
 // ── the real server, against a node that counts what it is asked ────────────
 function node() {
   const srv = http.createServer((req, res) => {
@@ -110,12 +119,12 @@ test('LoneStrike never asks the node for a template while its engine works', { t
   } finally { await s.close(); }
 });
 
-test('without a job it asks once; LoneStrike Cash asks each time, for how full the next block is', { timeout: 90000 }, async () => {
+test('without a job it asks once, LoneStrike Cash too for this minute, and shows how full the next block is', { timeout: 90000 }, async () => {
   const a = await server({}, tmp()), b = await server({ LS_COIN: 'bch' }, tmp());
   try {
     await Promise.all([polls(a, 2), polls(b, 2)]);
     const [x, y] = [await a.state(), await b.state()];
     assert.equal(a.asked.getblocktemplate, 1, 'once, not at every look'); assert.equal(x.blockReward.totalBtc, 3.15); assert.equal(x.blockReward.fees, 0.025);
-    assert.ok(b.asked.getblocktemplate >= 2); assert.equal(y.blockReward.totalBtc, 3.15); assert.deepEqual(y.nextBlock, { txs: 1, bytes: 250, limit: 32000000 });
+    assert.equal(b.asked.getblocktemplate, 1, 'once a minute, not at every look'); assert.equal(y.blockReward.totalBtc, 3.15); assert.deepEqual(y.nextBlock, { txs: 1, bytes: 250, limit: 32000000 });
   } finally { await a.close(); await b.close(); }
 });
