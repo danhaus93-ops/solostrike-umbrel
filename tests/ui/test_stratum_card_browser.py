@@ -76,6 +76,7 @@ its details and on a desktop; a striker's badges; and the Year in Review over th
 mine, tall or wide as its card is, no number over another.
 """
 import argparse
+import contextlib
 import functools
 import http.server
 import json
@@ -109,6 +110,16 @@ failures = []
 POSTS = []   # (path, body) of every POST the page sends
 DEVICE = {'enabled': False, 'key': None}   # what /api/keys/device holds
 DEVICE_KEYS = iter(['d1' * 32, 'd2' * 32, 'd3' * 32])
+
+
+@contextlib.contextmanager
+def new_look(page):
+    """the page draws itself anew, and it is still the same page: a theme used to load it again (3.9.56)"""
+    page.evaluate("() => { window.__stays = 1; document.querySelector('#root > *').__old = 1; }")
+    yield
+    page.wait_for_function("() => { const e = document.querySelector('#root > *'); return !!e && !e.__old; }", timeout=20000)
+    if not page.evaluate('() => window.__stays === 1'):
+        raise AssertionError('the page was loaded again')
 
 
 def check(name, ok, detail=''):
@@ -592,7 +603,7 @@ def main():
                 check('Settings → Themes lists Emerald, Sapphire and Holidays',
                       all(n in text for n in ('Emerald', 'Sapphire', 'Holidays')), text[:400])
                 check('  Holidays says what this month shows', 'This month:' in text or 'Surprise:' in text)
-                with page.expect_navigation():
+                with new_look(page):
                     page.locator('button', has_text='Holidays').first.click()
                 page.get_by_text('Stratum Connection').first.wait_for()
                 check('picking Holidays saves it', page.evaluate("localStorage.getItem('ss_theme_v1')") == 'holidays')
@@ -632,11 +643,11 @@ def main():
                 n = pg.evaluate(painted)
                 check('  with leaves drawn over the page', n > 200, n)
                 check('  that never catch a tap', pg.evaluate("getComputedStyle(document.getElementById('ss-holiday-decor')).pointerEvents") == 'none')
-                with pg.expect_navigation(timeout=20000):
+                with new_look(pg):
                     pg.clock.fast_forward('06:00')       # past midnight and the next 5-minute check
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 theme = pg.evaluate("document.documentElement.getAttribute('data-theme')")
-                check('at midnight on December 1 it reloads itself into Christmas', theme == 'christmas', theme)
+                check('at midnight on December 1 it goes over to Christmas by itself', theme == 'christmas', theme)
                 pg.wait_for_timeout(1500)
                 n = pg.evaluate(painted)
                 check('  with snow', n > 50, n)
@@ -678,7 +689,7 @@ def main():
                 lst = pg.locator('[data-holiday-preview-list] button')
                 lst.first.wait_for()
                 check('Settings → Themes lists every holiday look to preview', lst.count() == 18, lst.count())
-                with pg.expect_navigation():
+                with new_look(pg):
                     pg.locator('[data-holiday-preview-list] button', has_text='Christmas').first.click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 check('previewing Christmas shows Christmas', theme() == 'christmas', theme())
@@ -701,13 +712,13 @@ def main():
                 check('  the tree and all seven presents drawn, never catching a tap', bool(tree) and tree['loaded'] == 8 and tree['taps'] == 'none', tree)
                 bar.get_by_role('button', name=re.compile('Fast-forward')).click()
                 check('fast-forward turns on', bar.get_by_role('button', name=re.compile('Fast-forward')).get_attribute('aria-pressed') == 'true')
-                with pg.expect_navigation():
+                with new_look(pg):
                     bar.get_by_role('button', name='Next look').click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 check('› goes to the next look (Beach Day)', theme() == 'beach', theme())
                 check('  which has no tree in the Firepower card', pg.locator('[data-card-tree]').count() == 0)
                 check('  and fast-forward stays on', pg.locator('[data-holiday-preview]').get_by_role('button', name=re.compile('Fast-forward')).get_attribute('aria-pressed') == 'true')
-                with pg.expect_navigation():
+                with new_look(pg):
                     pg.locator('[data-holiday-preview]').get_by_role('button', name='Previous look').click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 check('‹ goes back (Christmas)', theme() == 'christmas', theme())
@@ -718,7 +729,7 @@ def main():
                       other.evaluate("document.documentElement.getAttribute('data-theme')") == 'sapphire'
                       and other.locator('[data-holiday-preview]').count() == 0)
                 other.close()
-                with pg.expect_navigation():
+                with new_look(pg):
                     pg.locator('[data-holiday-preview]').get_by_role('button', name=re.compile('Stop')).click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 check('Stop goes back to the saved theme, with no bar',
@@ -728,7 +739,7 @@ def main():
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 pg.locator('button', has_text='⚙').first.click()
                 pg.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
-                with pg.expect_navigation():
+                with new_look(pg):
                     pg.locator('button', has_text='Emerald').first.click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 check('picking a theme ends a preview and saves the theme',
@@ -807,7 +818,7 @@ def main():
                 lv.first.wait_for()
                 check('Settings → Themes: four decoration levels, the full show on',
                       lv.count() == 4 and lv.nth(0).get_attribute('aria-pressed') == 'true', lv.count())
-                with pg.expect_navigation():
+                with new_look(pg):
                     lv.filter(has_text='Off').first.click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 pg.wait_for_timeout(600)
@@ -815,7 +826,7 @@ def main():
                       theme() == 'christmas' and pg.locator('#ss-holiday-decor').count() == 0, theme())
                 pg.locator('button', has_text='⚙').first.click()
                 pg.locator('button', has_text=re.compile(r'^\s*themes\s*$', re.I)).first.click()
-                with pg.expect_navigation():
+                with new_look(pg):
                     pg.locator('[data-holiday-decor-level] button', has_text='Lights only').first.click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 pg.wait_for_timeout(1200)
@@ -830,7 +841,7 @@ def main():
                 check('the holidays the United States has, the summer surprises last',
                       any('Christmas' in n for n in names) and any('Thanksgiving' in n for n in names)
                       and not any('Diwali' in n for n in names) and 'Summer surprises' in names[-1], names)
-                with pg.expect_navigation():
+                with new_look(pg):
                     chips.filter(has_text='Christmas').first.click()
                 pg.get_by_text('Stratum Connection').first.wait_for()
                 check('Christmas turned off: December shows Classic', theme() == 'classic', theme())

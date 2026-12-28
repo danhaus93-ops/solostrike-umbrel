@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.55"
+version: "3.9.56"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.56 — Sounds that stay, and themes that change at once
+
+
+  🔊 The sounds no longer fall silent by themselves. "Quiet at night" was on without anybody having asked for it, so at ten in the evening they simply stopped. Now it is off unless you pick it. If it is on, it stays on, and while it keeps quiet the page says so, with a button to end it.
+
+
+  🎨 A new theme is there at once now, without loading the page again, and the sound goes on through it. After you open the page it still takes one tap, anywhere: no phone lets a page be heard before that. Until then there is a small crossed-out speaker beside the clock. If a call or another app takes the sound away, your next tap brings it back.
+
+
+  👑 Luckiest Striker shows for every pool what its work lets expect, next to its best share. One divided by the other is its luck, so a larger share can be the less lucky one. As long as fewer than three pools are in it, nobody wears the crown.
+
+
+  🔎 Why a share was refused is said in plain words in the pool's window and in each miner's, too. "Above target" is a share just under the difficulty, normal right after that has changed.
+
+
   v3.9.55 — Break the Block
 
 
