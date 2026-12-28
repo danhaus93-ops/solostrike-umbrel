@@ -32,7 +32,8 @@ STILL = """(() => { let s = 7; Math.random = () => { s = (s * 16807) % 214748364
   document.addEventListener('DOMContentLoaded', () => { const e = document.createElement('style'); e.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }'; document.head.appendChild(e); }); })()"""
 TO = "(i) => { const c = document.querySelector('.ss-carousel'); c.scrollTo({ left: i * c.clientWidth, behavior: 'instant' }); return c.children[i].getAttribute('data-card') || (c.children[i].querySelector('[data-lc]') || { getAttribute: () => '' }).getAttribute('data-lc') || ''; }"
 # every word's and every box's colors, letters and pictures: what CSS and the components made of the theme
-DRESS = """() => [...document.querySelectorAll('.ss-carousel *, header *')].filter((e) => !e.closest('.ls-pop, canvas')).map((e) => { const s = getComputedStyle(e); return [e.tagName, String(e.className.baseVal ?? e.className).slice(0, 60), s.color, s.backgroundColor, s.backgroundImage.slice(0, 200), s.borderTopColor, s.fontFamily.slice(0, 40), s.fill, s.stroke].join('|').replace(/url\\("#[^)]*\\)/g, 'url(#)'); })"""
+# (a chart's line under the mouse isn't the theme's: on a slow computer the mouse was still above one of the two)
+DRESS = """() => [...document.querySelectorAll('.ss-carousel *, header *')].filter((e) => !e.closest('.ls-pop, canvas, .recharts-tooltip-cursor, .recharts-tooltip-wrapper, .recharts-active-dot')).map((e) => { const s = getComputedStyle(e); return [e.tagName, String(e.className.baseVal ?? e.className).slice(0, 60), s.color, s.backgroundColor, s.backgroundImage.slice(0, 200), s.borderTopColor, s.fontFamily.slice(0, 40), s.fill, s.stroke].join('|').replace(/url\\("#[^)]*\\)/g, 'url(#)'); })"""
 
 
 def main():
