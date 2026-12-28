@@ -24,6 +24,7 @@ from test_new_look_browser import THEMES  # noqa: E402
 
 check = T.check
 LANGS = 'en es zh hi ar pt fr de ja ru it ko id vi tr th pl nl uk'.split()
+LONG = 'vi ru ja es tr'.split()      # the ones that need the most room there: with the shorter ports they are enough
 PORTS = {     # LoneStrike Labs' and the App Store's: the Umbrel's ports, as each compose file names them
     'btc': {'Labs': {}, 'App Store': {'main': '32222', 'hobby': '32223', 'tls': '32224', 'nicehash': '32225', 'sv2': '32227'}},
     'bch': {'Labs': {'main': '3335', 'sv2': '33335'}, 'App Store': {'main': '3383', 'sv2': '33333'}},
@@ -81,9 +82,9 @@ def main():
                 check(f'{theme}: {whole}, whole, and every port, from 320 pixels on', not bad, bad)
 
             for shop, ports in PORTS[coin].items():
-                print(f"[{coin}] Every language, and what else can stand there, with {shop} ports")
-                bad = {'as it is': [], 'Private': [], 'Private and MIN': []}
-                for lang in LANGS:
+                print(f"[{coin}] {'Every language' if shop == 'App Store' else 'The longest languages'}, and what else can stand there, with {shop} ports")
+                bad, langs = {'as it is': [], 'Private': [], 'Private and MIN': []}, LANGS if shop == 'App Store' else LONG
+                for lang in langs:
                     for name, more, store in (('as it is', {}, {}), ('Private', {'privateMode': True}, {}), ('Private and MIN', {'privateMode': True}, {'ss_minimal_mode_v1': 'true'})):
                         if store or not more:      # Private comes while the page is open
                             pg, x = foot(coin, (375, 700), more, store={'ss_lang_v1': lang, **store}, ports=ports)
@@ -98,7 +99,7 @@ def main():
                         if name != 'as it is':
                             pg.context.close()
                 for name, b in bad.items():
-                    check(f'{name}: nothing is cut off, in {len(LANGS)} languages, at 375 and 320 pixels', not b, b[:4])
+                    check(f'{name}: nothing is cut off, in {len(langs)} languages, at 375 and 320 pixels', not b, b[:4])
 
             print(f'[{coin}] On a computer, a tablet, a phone on its side')
             bad = []
