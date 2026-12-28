@@ -93,9 +93,14 @@ def main():
             check('the new best is gold, and has its own sound', len(said) == 3 and 'best' in said[2][3].split() and 'best' not in said[0][3].split() and any(x[2] == 'best' for x in heard), (said, heard))
             if (coin, theme, anim) in (('btc', 'classic', 'lightning'), ('btc', 'steampunk', 'pickaxe'), ('bch', 'vault', 'pickaxe'), ('bch', 'greenback', 'lightning')):
                 log = land(pg, [[600 + i * 345, 30, 5e7 * (1 + i), 0] for i in range(12)], 600 + 12 * 345 + LATE)
-                said = [x for x in log if x[0] == 'said']
-                # (a slow machine may miss one of them, and says its shares with the next)
-                check('a rental: every share is on one of the strikes', 9 <= len(said) <= 12 and sum(1 + int((x[2].split(' +') + ['0'])[1]) for x in said) == 360, said)
+                said, more = [x for x in log if x[0] == 'said'], 0
+                told = lambda: sum(1 + int((x[2].split(' +') + ['0'])[1]) for x in said)      # noqa: B023, E731
+                # (a slow machine may miss one of them, and says its shares with the next. If it was the last one, there
+                # has to be a next one: 3.9.60)
+                while told() < 360 + more and more < 4:
+                    more += 1
+                    said += [x for x in land(pg, [[700, 1, 9100, 0]], 700 + LATE) if x[0] == 'said']
+                check('a rental: every share is on one of the strikes', 9 <= len(said) - more <= 12 and told() == 360 + more, (more, said))
             check('without an error', not pg.errs, pg.errs[:3])
             pg.context.close()
 
