@@ -9069,7 +9069,7 @@ function StaticPulseMesh({ peers, ownPin, tt = (x) => x }) {
     const list = meshPeers(peers, 1), counts = list.length ? list.map((p) => Math.max(0, p.workers | 0)) : [1];
     return (
       <StillDeck counts={counts}>
-        <span className="ls-mesh-count" style={{ position:'absolute', left:0, right:0, bottom:8, textAlign:'center', fontFamily:'var(--fm)', fontSize:'0.55rem', letterSpacing:'0.06em', color:'var(--text-2)', opacity:0.75 }}>{counts.length} {counts.length === 1 ? tt('NODE') : tt('NODES')}</span>
+        <span className="ls-mesh-count" style={{ position:'absolute', left:0, right:0, bottom:8, textAlign:'center', fontFamily:'var(--fm)', fontSize:'0.55rem', letterSpacing:'0.06em', textTransform:'uppercase', color:'var(--text-2)', opacity:0.75 }}>{counts.length} {tt(counts.length === 1 ? 'solo pool' : 'solo pools')}</span>
       </StillDeck>
     );
   }
@@ -9148,7 +9148,7 @@ function StaticPulseMesh({ peers, ownPin, tt = (x) => x }) {
       {['ss-mesh-own-glow', 'ss-mesh-own-cube'].map((k) => <svg {...view} key={k} className={k} style={{ ...view.style, transformOrigin: `${own.screenX / 2}% ${own.screenY}%` }}>{drawn(own)}</svg>)}
       {ownAt < cubeRenders.length - 1 && <svg {...view}>{cubeRenders.slice(ownAt + 1).map(drawn)}</svg>}
       {/* 3.9.53: as a part of the picture it got as small as that: letters of four pixels on a phone, and in Arabic, where a drawing's "end" is its left, it stood outside of it */}
-      <span className="ls-mesh-count" style={{ position:'absolute', right:'1%', bottom:'2%', fontFamily:'var(--fm)', fontSize:'0.55rem', letterSpacing:'0.06em', color:'var(--text-2)', opacity:0.75 }}>{N} {N === 1 ? tt('NODE') : tt('NODES')}</span>
+      <span className="ls-mesh-count" style={{ position:'absolute', right:'1%', bottom:'2%', fontFamily:'var(--fm)', fontSize:'0.55rem', letterSpacing:'0.06em', textTransform:'uppercase', color:'var(--text-2)', opacity:0.75 }}>{N} {tt(N === 1 ? 'solo pool' : 'solo pools')}</span>
       </div>
     </div>
   );

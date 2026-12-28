@@ -143,7 +143,7 @@ export default function BestDiffTab({ tt, networkStats, netDifficulty = null }) 
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 3 }}>
             <span style={{ fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '1.7rem', color: 'var(--amber)', lineHeight: 1, textShadow: '0 0 14px rgba(var(--amber-rgb),0.45)' }}>{fmtDiff(champ.d)}</span>
             <span style={{ fontFamily: 'var(--fd)', fontSize: '0.58rem', color: 'var(--text-3)' }}>{tt('DIFF')}</span>
-            <span style={{ marginLeft: 'auto', fontFamily: 'var(--fm)', fontSize: '0.5rem', color: 'var(--text-3)' }}>{ranked.length + ' ' + tt('pools ranked')}</span>
+            <span style={{ marginLeft: 'auto', fontFamily: 'var(--fm)', fontSize: '0.5rem', color: 'var(--text-3)' }}>{ranked.length + ' ' + tt('solo pools ranked')}</span>
           </div>
           {pctOfNet(champ.d) != null && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginTop: 8 }}>

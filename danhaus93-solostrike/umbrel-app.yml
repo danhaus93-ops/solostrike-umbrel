@@ -29,7 +29,7 @@ description: >-
 
   • 🔒 Private Mode — fully local operation, zero external API calls when enabled
 
-  • 🌐 SoloStrike Pulse (v1.6.0+) — opt-in anonymous community counter over nostr, with per-peer Strikers roster (v1.7.5)
+  • 🌐 LoneStrike Pulse — an opt-in, anonymous census of solo pools over nostr, with a list of everyone in it, the Strikers. It is not a shared pool: your blocks stay 100% yours
 
   • 🛡️ Tor routing for Pulse (v1.7.3) — broadcasts and subscriptions optionally route through Umbrel's tor_proxy
 
@@ -1052,7 +1052,7 @@ submission: https://github.com/danhaus93-ops/solostrike-umbrel
 widgets:
   - id: "stats"
     type: "four-stats"
-    name: "SoloStrike Stats"
+    name: "LoneStrike Stats"
     refresh: "10s"
     endpoint: "ui:8080/api/widget/four-stats"
     items:
