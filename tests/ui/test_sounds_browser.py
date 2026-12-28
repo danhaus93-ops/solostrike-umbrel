@@ -43,9 +43,12 @@ LISTEN = """(() => { window.__heard = []; window.addEventListener('ls-sound', (e
   window.__made = 0; for (const k of ['AudioContext', 'webkitAudioContext']) { const C = window[k]; if (C) window[k] = class extends C { constructor(...a) { super(...a); window.__made++; (window.__all = window.__all || []).push(this); } }; } })()"""
 
 
-# Safari's engine on a computer without a loudspeaker never gets a context to run: there one that works in memory
-SILENT = """(() => { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; window.AudioContext = window.webkitAudioContext = class { constructor() { const o = new O(2, 44100 * 12, 44100); let s = 'suspended';
-  const tapped = () => !navigator.userActivation || navigator.userActivation.hasBeenActive; return new Proxy(o, { get: (t, k) => k === 'state' ? s : k === 'resume' ? () => (tapped() ? ((s = 'running'), Promise.resolve()) : new Promise(() => {})) : k === 'suspend' ? () => ((s = 'suspended'), Promise.resolve()) : typeof t[k] === 'function' ? t[k].bind(t) : t[k] }); } }; })();"""
+# Safari's engine on a computer without a loudspeaker never gets a context to run: there one that works in memory, and
+# whose clock moves while it runs. What the test puts on it (a phone that took the sound away) goes first
+SILENT = """(() => { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; window.AudioContext = window.webkitAudioContext = class { constructor() { const o = new O(2, 44100 * 12, 44100); let s = 'suspended', ran = 0, since = 0;
+  const tapped = () => !navigator.userActivation || navigator.userActivation.hasBeenActive, now = () => ran + (s === 'running' ? (performance.now() - since) / 1000 : 0), to = (x) => { ran = now(); since = performance.now(); s = x; return Promise.resolve(); };
+  const own = { state: () => s, currentTime: now, resume: () => () => (tapped() ? to('running') : new Promise(() => {})), suspend: () => () => to('suspended'), close: () => () => to('closed') };
+  return new Proxy(o, { get: (t, k) => Object.prototype.hasOwnProperty.call(t, k) ? t[k] : own[k] ? own[k]() : typeof t[k] === 'function' ? t[k].bind(t) : t[k] }); } }; })();"""
 
 
 def main():
@@ -252,7 +255,7 @@ def main():
         pg.context.close()
 
         print('[5] Before the first tap, and a phone that took the sound away')
-        for coin, extra in (('btc', {'size': (390, 844)}), ('bch', {'size': (390, 844)}), ('btc', {'size': (1366, 900)}), ('btc', {'size': (1024, 768), 'store': {'ls_wall_v1': json.dumps({'on': True, 'every': 60})}, 'wait': '[data-wall]'})):
+        for coin, extra in (('btc', {'size': (390, 844)}), ('bch', {'size': (390, 844)}), ('btc', {'size': (1366, 900), 'wait': '.ssdesk .viewport'}), ('btc', {'size': (1024, 768), 'store': {'ls_wall_v1': json.dumps({'on': True, 'every': 60})}, 'wait': '[data-wall]'})):
             pg = visit(coin, full(coin), init=listen, **{**extra, 'store': {**on, **extra.get('store', {})}})
             pg.wait_for_function("() => document.documentElement.hasAttribute('data-hushed')", timeout=5000)
             before = speaker(pg), note(pg)

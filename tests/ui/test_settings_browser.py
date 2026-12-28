@@ -121,14 +121,14 @@ def main():
             check('a tile for every look', len(ids) == len(want), ids)
             # from the last to the first, so each of them is a change
             for i in reversed(range(len(ids))):
-                was = page.evaluate("() => { window.__was = 1; return document.documentElement.dataset.theme; }")
+                was = page.evaluate("() => { window.__stays = 1; window.__was = document.querySelector('.ss-card'); return document.documentElement.dataset.theme; }")
                 tiles(page).nth(i).tap()
-                try:                                    # it comes on with a page of its own
-                    page.wait_for_function('() => !window.__was && document.querySelector(".ss-card")', timeout=30000)
+                try:                                    # everything is drawn anew, in the same page (3.9.56)
+                    page.wait_for_function('() => !(window.__was && window.__was.isConnected) && document.querySelector(".ss-card")', timeout=30000)
                 except Exception:                       # noqa: BLE001
                     pass
-                now = page.evaluate("() => window.__was ? null : document.documentElement.dataset.theme")
-                check(f'{ids[i]}: a tap puts it on', now is not None and (now == want[i] if want[i] else now not in LOOKS[coin]), {'before': was, 'after': now})
+                now = page.evaluate("() => !window.__stays || (window.__was && window.__was.isConnected) ? null : document.documentElement.dataset.theme")
+                check(f'{ids[i]}: a tap puts it on, and the page stays', now is not None and (now == want[i] if want[i] else now not in LOOKS[coin]), {'before': was, 'after': now})
                 if now is None:
                     page.reload()
                     page.wait_for_selector('.ss-card', timeout=60000)
