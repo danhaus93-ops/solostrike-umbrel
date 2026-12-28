@@ -21,6 +21,7 @@ import { shelf } from '../trophies.js';
 import { COINS } from '../themeCoins.js';
 import { APP_NAME, COIN, IS_CASH, TICKER } from '../coin.js';
 import { clockTime, fullDate, when } from '../words.js';
+import { Hushed } from './Sounds.jsx';
 import { fmtAgoShort } from '../utils.js';
 import { dayLine, isNight, lastBlock, linePath, loadWall, newerPage, saveWall, scenes, step, strikeAt } from '../wall.js';
 import { calm } from './steam/calm.js';
@@ -107,7 +108,7 @@ function Race({ R, tt }) {
     <h2>{tt('Luckiest Striker')}</h2>
     <div className="wl-race">{rows.map((r) => (
       <div key={r.key} className={`${r.no === 1 ? 'one' : ''}${r.own ? ' me' : ''}`} data-wall-race={r.no}>
-        <i>{r.no}</i><span className="c"><ThemeCoin art={r.coin} size={100}/>{r.no === 1 && <Crown size={100}/>}</span><Name>{r.own ? tt('YOU') : r.name}</Name><Flag rf={r.rf}/><u>{fmtLuck(r.luck)}</u>
+        <i>{r.no}</i><span className="c"><ThemeCoin art={r.coin} size={100}/>{r.no === 1 && R.racing && <Crown size={100}/>}</span><Name>{r.own ? tt('YOU') : r.name}</Name><Flag rf={r.rf}/><u>{fmtLuck(r.luck)}</u>
       </div>
     ))}</div>
     <p><span>{tt('Luck is the best share compared to the work.')}</span></p>
@@ -211,7 +212,7 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
     <div ref={root} className={`wall${night ? ' night' : ''}${bar ? ' bar' : ''}${decor ? ' decor' : ''}`} data-wall={cur ? cur.id : ''} tabIndex={-1} onClick={tap}>
       <video ref={awake} className="wl-awake" src="/wall/awake.mp4?v=b0b77607" playsInline preload="auto" aria-hidden="true" onTimeUpdate={wind} onEnded={wind}/>
       <div className="wl-in" style={{ transform: drift }}>
-        {cur && cur.id !== 'block' && <div className={`wl-top${lost ? ' lost' : ''}`}><span><img src="/icon-192.png?v=2" alt=""/><Name lang="en" beside={`${clock}${day[1]}${lost}`}>{APP_NAME}</Name></span>{lost && <Name as="em" beside={`${clock}${day[1]}`} data-wall-lost="">{tt('RECONNECTING')}</Name>}<div className="wl-when"><small className="long">{day[0]}</small><small className="short">{day[1]}</small><time>{clock}</time></div></div>}
+        {cur && cur.id !== 'block' && <div className={`wl-top${lost ? ' lost' : ''}`}><span><img src="/icon-192.png?v=2" alt=""/><Name lang="en" beside={`${clock}${day[1]}${lost}`}>{APP_NAME}</Name></span>{lost && <Name as="em" beside={`${clock}${day[1]}`} data-wall-lost="">{tt('RECONNECTING')}</Name>}<div className="wl-when"><small className="long">{day[0]}</small><small className="short">{day[1]}</small><time><Hushed tt={tt}/>{clock}</time></div></div>}
         <main key={cur ? cur.key : ''} className={`wl-scene ${cur ? cur.id : ''}`}>{body}</main>
         <div className="wl-dots" aria-hidden="true">{list.map((x) => <i key={x.key} className={cur && x.key === cur.key ? 'on' : ''}/>)}</div>
       </div>

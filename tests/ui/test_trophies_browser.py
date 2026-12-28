@@ -19,6 +19,7 @@ import argparse
 import io
 import json
 import os
+import re
 import sys
 import time
 
@@ -219,6 +220,15 @@ def main():
         few['peers'] = [x for x in few['peers'] if x['pubkey'] in ('a1b2c3', 'own1')]
         pg = visit('btc', full('btc', networkStats=few))
         check('two are no race yet', pg.locator('[data-race-few="2"]').count() == 1 and pg.locator('[data-race-last]').count() == 0)
+        # so nobody wears the crown (3.9.56), and each line says why a larger share can be the less lucky one
+        pg.evaluate(TO, 'luckrace')
+        pg.wait_for_timeout(600)
+        r = rows()
+        check('  and nobody wears the crown yet', len(r) == 2 and not any(x[3] for x in r) and pg.locator('.rc.one').count() == 0, r)
+        says = pg.evaluate("() => [...document.querySelectorAll('[data-race]')].map((e) => { const s = e.querySelector('small'); return [s.textContent, s.scrollWidth <= s.clientWidth + 1, parseFloat(e.querySelector('.rc-x').textContent)]; })")
+        num = lambda t: float(re.search(r'([\d.]+) ?([kKMGTP]?)', t).group(1)) * 1000 ** ' KMGTP'.index((re.search(r'[\d.]+ ?([kKMGTP]?)', t).group(1) or ' ').upper())  # noqa: E731
+        parts = [([num(x) for x in re.findall(r'(?:★|best share|expected) ([\d.]+ ?[KMGTP]?)', t)], whole, luck) for t, whole, luck in says]
+        check('  each says its best share and what to expect of its work: one by the other is its luck', len(parts) == 2 and all(len(n) == 2 and whole and abs(n[0] / n[1] - luck) < 0.06 * luck + 0.05 for n, whole, luck in parts), says)
         pg.context.close()
         pg = visit('btc', full('btc', weekLuck={**T.week_luck(now), 'in': False}))
         check('not in it: your luck, and what is missing', pg.locator('[data-race-out]').count() == 1 and '1.3×' in pg.locator('[data-race-out]').inner_text() and pg.locator('.rc.me').count() == 0)

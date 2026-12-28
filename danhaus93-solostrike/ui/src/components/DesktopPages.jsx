@@ -46,6 +46,7 @@ import { drawnAt, fadeOut, fireScale } from '../fire-scale.js';
 import FireTowers from './FireTowers.jsx';
 import { classifyShareTier } from '../near-strikes.js';
 import { toneOf } from './looks/tones.js';
+import { Hushed } from './Sounds.jsx';
 
 /* ---------- formatters ---------- */
 function hrShort(h){ if(h==null||h<=0)return '—'; const u=['H','K','M','G','T','P','E']; let i=0,v=h; while(v>=1000&&i<u.length-1){v/=1000;i++;} return `${v.toFixed(v<10?2:0)} ${u[i]}`; }
@@ -478,7 +479,7 @@ function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
       </div>
       <div className="ah-mq">{ticker}</div>
       <div className="ah-right">
-        <div className="ah-clock"><span className="lv">{_tt('LIVE')}</span><span className="tm">{now.toLocaleTimeString('en-US',{hourCycle:'h23'})}</span></div>
+        <div className="ah-clock"><span className="lv"><Hushed tt={_tt}/>{_tt('LIVE')}</span><span className="tm">{now.toLocaleTimeString('en-US',{hourCycle:'h23'})}</span></div>
         <button className="ah-gear" title={_tt("Settings")} onClick={onOpenSettings}>⚙</button>
       </div>
     </div>

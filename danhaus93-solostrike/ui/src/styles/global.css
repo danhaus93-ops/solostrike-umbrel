@@ -1707,8 +1707,9 @@ body.ss-in-iframe .ss-app-header {
 @keyframes hunt-tell { from { opacity:0; transform:scale(.8); } to { opacity:1; transform:none; } }
 @keyframes hunt-said { 0% { opacity:0; transform:translate(-50%,-30%) scale(.55); } 10% { opacity:1; transform:translate(-50%,-55%) scale(1.14); } 20% { transform:translate(-50%,-70%) scale(1); } 66% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-190%) scale(.96); } }
 
-/* 3.9.55: until the first tap a browser lets no page be heard; 3.9.56: at night, and how to end that (Sounds.jsx) */
-.ls-mute { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom, 0px) + 84px); transform:translateX(-50%); z-index:9990; pointer-events:none; max-width:calc(100vw - 40px); box-sizing:border-box; padding:.5rem .95rem; border:1px solid rgba(var(--amber-rgb),.55); border-radius:999px; background:rgba(8,8,10,.9); color:#f4f1ea; font-family:var(--fd); font-size:.72rem; font-weight:600; letter-spacing:.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 6px 22px rgba(0,0,0,.6); animation:ls-mute-in .3s ease-out; }
-.ls-mute.ask { pointer-events:auto; display:flex; align-items:center; gap:.35rem; padding:.3rem .35rem .3rem .95rem; }
+/* 3.9.56: until the next tap nothing can be heard, a small speaker beside the clock; and the note at night (Sounds.jsx) */
+.ls-hushed { display:none; width:1.1em; height:.95em; margin-inline-end:.5em; vertical-align:-.1em; color:var(--text-2); filter:none; }
+:root[data-hushed] .ls-hushed { display:inline-block; }
+.ls-mute { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom, 0px) + 84px); transform:translateX(-50%); z-index:9990;  max-width:calc(100vw - 40px); box-sizing:border-box; display:flex; align-items:center; gap:.35rem; padding:.3rem .35rem .3rem .95rem; border:1px solid rgba(var(--amber-rgb),.55); border-radius:999px; background:rgba(8,8,10,.9); color:#f4f1ea; font-family:var(--fd); font-size:.72rem; font-weight:600; letter-spacing:.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 6px 22px rgba(0,0,0,.6); animation:ls-mute-in .3s ease-out; }
 .ls-mute button { flex:none; min-height:34px; margin-left:.35rem; padding:0 .85rem; border:0; border-radius:999px; background:var(--amber); color:var(--on-hot, #000); font:inherit; font-weight:700; cursor:pointer; }
 @keyframes ls-mute-in { from { opacity:0; transform:translate(-50%, 8px); } }

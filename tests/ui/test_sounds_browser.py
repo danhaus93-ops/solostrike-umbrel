@@ -9,7 +9,7 @@ dashboard with a stand-in API, as LoneStrike and as LoneStrike Cash.
   - what happens is heard: a best share, a miner that drops out and comes back, a block on Pulse, your own
   - after the page has loaded, only once it was tapped; on the wall, too
   - at night unless the quiet was picked; then your own block only, and the page says why, with a button (3.9.56)
-  - again after one tap, where a phone took the sound away for good (3.9.56)
+  - again after any tap, where a phone took the sound away for good: a small speaker beside the clock until then (3.9.56)
 """
 import argparse
 import copy
@@ -180,6 +180,8 @@ def main():
         print('[4] At night')
         note, words = lambda pg: pg.evaluate("() => { const e = document.querySelector('.ls-mute'); return e ? e.innerText.replace(/\\s+/g, ' ').trim() : ''; }"), 'Quiet until 7 am'  # noqa: E731
         late = datetime.datetime(2026, 12, 26, 23, 30, 0)
+        # the crossed-out speaker beside the clock: there while nothing can be heard, and no words over the cards
+        speaker = lambda pg: pg.evaluate("() => [...document.querySelectorAll('.ls-hushed')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.right <= innerWidth && getComputedStyle(e).display !== 'none'; }).length")  # noqa: E731
 
         def best(pg, a=5e10, b=9.6e12):
             pg.live({'bestshare': a})
@@ -249,7 +251,19 @@ def main():
         check('Settings say so where the switch is, until it is off', there and pg.locator('[data-quiet]').count() == 0, there)
         pg.context.close()
 
-        print('[5] A phone that took the sound away')
+        print('[5] Before the first tap, and a phone that took the sound away')
+        for coin, extra in (('btc', {'size': (390, 844)}), ('bch', {'size': (390, 844)}), ('btc', {'size': (1366, 900)}), ('btc', {'size': (1024, 768), 'store': {'ls_wall_v1': json.dumps({'on': True, 'every': 60})}, 'wait': '[data-wall]'})):
+            pg = visit(coin, full(coin), init=listen, **{**extra, 'store': {**on, **extra.get('store', {})}})
+            pg.wait_for_function("() => document.documentElement.hasAttribute('data-hushed')", timeout=5000)
+            before = speaker(pg), note(pg)
+            pg.mouse.click(extra['size'][0] // 2, extra['size'][1] // 2)
+            pg.wait_for_function("() => !document.documentElement.hasAttribute('data-hushed')", timeout=5000)
+            check(f"{coin} {extra['size'][0]} px: a speaker beside the clock, no note; any tap, and it is gone", before == (1, '') and speaker(pg) == 0 and pg.evaluate('() => window.__made') == 1, (before, speaker(pg)))
+            pg.context.close()
+        pg = visit('btc', full('btc'), init=listen, size=(390, 844))
+        pg.wait_for_timeout(1500)
+        check('without sounds there is none', speaker(pg) == 0)
+        pg.context.close()
         # how: the context can't be woken any more, or it says that it runs and its clock stands still
         for how, spoil in (('it can’t be woken', "Object.defineProperty(c, 'state', { get: () => 'interrupted' }); c.resume = () => new Promise(() => {});"), ('its clock stands still', "const at = c.currentTime; Object.defineProperty(c, 'currentTime', { get: () => at }); Object.defineProperty(c, 'state', { get: () => 'running' }); c.suspend = () => Promise.resolve();")):
             pg = visit('btc', full('btc'), init=listen, size=(390, 844), store=on)
@@ -262,13 +276,12 @@ def main():
             first = beat()
             pg.evaluate(f'() => {{ const c = window.__all.at(-1); {spoil} }}')
             silent = beat()
-            pg.locator('.ls-mute').wait_for(timeout=6000)
-            said = note(pg)
-            check('  heard before; then the page says that it needs a tap', first == ['btc hit'] and 'Tap anywhere for sound' in said and (silent == [] or 'clock' in how), (first, silent, said))
-            pg.mouse.click(200, 5)
+            pg.wait_for_function("() => document.documentElement.hasAttribute('data-hushed')", timeout=6000)
+            check('  heard before; then there is a speaker beside the clock, and no note', first == ['btc hit'] and speaker(pg) == 1 and note(pg) == '' and (silent == [] or 'clock' in how), (first, silent, speaker(pg), note(pg)))
+            pg.locator('.ss-carousel, [data-wall]').first.click(position={'x': 60, 'y': 200})
             pg.wait_for_timeout(1200)
             again = beat()
-            check('  one tap, and it is heard again', again == ['btc hit'] and pg.evaluate('() => window.__made') == 2 and note(pg) == '', (again, pg.evaluate('() => window.__made'), note(pg)))
+            check('  one tap, and it is heard again', again == ['btc hit'] and pg.evaluate('() => window.__made') == 2 and speaker(pg) == 0, (again, pg.evaluate('() => window.__made'), speaker(pg)))
             check('  no error', not pg.errs, pg.errs)
             pg.context.close()
         browser.close()

@@ -1,8 +1,9 @@
 // Listens to the pool and lets it be heard (3.9.51, sounds.js, sound-box.js). App draws it in the dashboard and on the
-// wall alike. It shows nothing but a note, where nothing can be heard: until the first tap no browser lets a page be heard,
-// and each change of theme loads a new page (3.9.55). Gavin: "When swiping pages or changing themes it takes a minute to
-// play again!" The same where a phone has taken the sound away, and at night, if they keep quiet then: "what the fuck is
-// going on with the sound on both apps?", at half past ten (3.9.56)
+// wall alike. It shows nothing but a note at night, if they were told to keep quiet then: "what the fuck is going on with
+// the sound on both apps?", at half past ten (3.9.56).
+// Until its first tap no browser lets a page be heard, and a phone can take the sound away (a call, another app). A note
+// said so in 3.9.55. Gavin: "Can we remove the tap anywhere for sound and still make the sound work without having to do
+// that?" Any tap will do, and one comes by itself; until then there is a small crossed-out speaker beside the clock (Hushed)
 import { useEffect, useRef, useState } from 'react';
 import { createEar, heard, loadSounds, quiet, saveSounds, setOf } from '../sounds.js';
 import { awake, ready, sound, tapped } from '../sound-box.js';
@@ -35,18 +36,19 @@ export default function Sounds({ state, connected, party = null, tt = (x) => x }
   }, [state, connected, set.on]);
   useEffect(() => () => late.current.forEach(clearTimeout), []);
   useEffect(() => { if (party) letHear('block', { good: blockOf() ? 1 : 0 }); }, [party]);      // where the block breaks open on the screen, it is heard, too
-  // why nothing is heard: 'tap' or 'night'. Looked at when the page comes, when it comes back, when the night begins and
-  // when a sound was lost, for a quarter of a minute each time
-  const [mute, setMute] = useState('');
+  // the night's note: when the page comes, when it comes back and when the night begins, for a quarter of a minute each
+  // time. The speaker: for as long as nothing can be heard
+  const [night, setNight] = useState(false);
   useEffect(() => {
-    if (!set.on) { setMute(''); return undefined; } let from = 0, id = 0, gone = 0, told = 0, still = quiet(set);
-    const look = () => { const past = Date.now() - from, why = quiet(now.current) ? 'night' : awake() ? '' : 'tap'; setMute(past > 900 && past < 14000 ? why : ''); clearTimeout(id); if (why && past < 14000) id = setTimeout(look, 250); };
-    const again = () => { from = Date.now(); look(); }, lost = () => { if (Date.now() - told > 60e3) { told = Date.now(); again(); } };
-    const seen = () => { if (document.visibilityState === 'hidden') gone = Date.now(); else if (gone && Date.now() - gone > 20e3) { gone = 0; again(); } }, clock = setInterval(() => { const q = quiet(now.current); if (q && !still) again(); still = q; }, 30e3);
-    window.addEventListener('ls-mute', lost); document.addEventListener('visibilitychange', seen); again();
-    return () => { clearTimeout(id); clearInterval(clock); window.removeEventListener('ls-mute', lost); document.removeEventListener('visibilitychange', seen); };
+    const root = document.documentElement; if (!set.on) return undefined; let from = 0, id = 0, gone = 0, still = quiet(set);
+    const look = () => { const past = Date.now() - from, q = quiet(now.current), off = !q && !awake(); setNight(q && past > 900 && past < 14000); root.toggleAttribute('data-hushed', off && past > 900); clearTimeout(id); if (off || (q && past < 14000)) id = setTimeout(look, 300); };
+    const again = () => { from = Date.now(); look(); };
+    const seen = () => { if (document.visibilityState === 'hidden') gone = Date.now(); else if (gone && Date.now() - gone > 20e3) { gone = 0; again(); } else look(); }, clock = setInterval(() => { const q = quiet(now.current); if (q !== still) again(); still = q; }, 30e3);
+    window.addEventListener('ls-mute', look); document.addEventListener('visibilitychange', seen); again();
+    return () => { clearTimeout(id); clearInterval(clock); window.removeEventListener('ls-mute', look); document.removeEventListener('visibilitychange', seen); setNight(false); root.removeAttribute('data-hushed'); };
   }, [set.on, set.night]);
   const loud = () => { const s = saveSounds({ night: false }); ready(); sound('back', setOf(document.documentElement.getAttribute('data-theme'), IS_CASH), { vol: s.vol }); };
-  if (mute === 'night') return <div className="ls-mute ask" role="status">🔈 {tt('Quiet until 7 am')}<button type="button" data-loud="" onClick={loud}>{tt('Turn on')}</button></div>;
-  return mute ? <div className="ls-mute" role="status">🔈 {tt('Tap anywhere for sound')}</div> : null;
+  return night ? <div className="ls-mute" role="status">🔈 {tt('Quiet until 7 am')}<button type="button" data-loud="" onClick={loud}>{tt('Turn on')}</button></div> : null;
 }
+// beside the clock, where nothing can be heard until the next tap
+export const Hushed = ({ tt = (x) => x }) => <svg className="ls-hushed" role="img" aria-label={tt('Tap anywhere for sound')} viewBox="3 4 19 16"><title>{tt('Tap anywhere for sound')}</title><path d="M4 9.5v5h3.2L12 18.6V5.4L7.2 9.5ZM15.6 9.4l5.2 5.2M20.8 9.4l-5.2 5.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;

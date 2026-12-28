@@ -94,7 +94,7 @@ import TrophyCard from './components/cards/TrophyCard.jsx';
 import RaceCard, { Crown } from './components/cards/RaceCard.jsx';
 import WallMode from './components/WallMode.jsx';
 import WallSection from './components/WallSection.jsx';
-import Sounds from './components/Sounds.jsx';
+import Sounds, { Hushed } from './components/Sounds.jsx';
 import SoundsSection from './components/SoundsSection.jsx';
 import { saveWall, startsOnWall } from './wall.js';
 import { calendarWeek, fmtLuck, wonLast } from './race.js';
@@ -1529,7 +1529,7 @@ function Header({ connected, status, onSettings, privateMode, minimalMode, perfo
       <div style={{ display:'flex', alignItems:'center', gap:'0.4rem', flexShrink:0 }}>
         <div style={{ display:'flex', flexDirection:'column', alignItems:'flex-end', gap:2, fontFamily:'var(--fd)' }}>
          <span style={{ fontSize:'0.58rem', letterSpacing:'0.12em', color: connected?'var(--cyan)':'var(--text-2)', textShadow: connected?'0 0 6px var(--cyan)':'none', fontFamily:'var(--fd)', textTransform:'uppercase' }}>
-            {connected ? word('LIVE') : word('RECONNECTING')}
+            <Hushed tt={word}/>{connected ? word('LIVE') : word('RECONNECTING')}
           </span>
           <span style={{ fontSize:'0.52rem', letterSpacing:'0.04em', color:'var(--amber)', fontFamily:'var(--fm)', whiteSpace:'nowrap' }}>
             {clockTime(now)}
