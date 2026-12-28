@@ -7,7 +7,9 @@ dashboard with a stand-in API, as LoneStrike and as LoneStrike Cash.
   - all eighteen: heard, none much louder than the others, none that crackles, each over when it should be
   - off at first: nothing is even made ready; Settings, Display switches them on, and lets you hear each
   - what happens is heard: a best share, a miner that drops out and comes back, a block on Pulse, your own
-  - after the page has loaded, only once it was tapped; not at night, but for your own block; on the wall, too
+  - after the page has loaded, only once it was tapped; on the wall, too
+  - at night unless the quiet was picked; then your own block only, and the page says why, with a button (3.9.56)
+  - again after one tap, where a phone took the sound away for good (3.9.56)
 """
 import argparse
 import copy
@@ -38,7 +40,7 @@ RENDER = """async ([kind, set, k = 1, good = 0]) => {
   for (let i = 0; i + n <= l.length; i += n) { let s = 0; for (let j = i; j < i + n; j++) { const v = (l[j] * l[j] + r[j] * r[j]) / 2; if (!(v >= 0)) bad++; s += v; peak = Math.max(peak, Math.abs(l[j]), Math.abs(r[j])); } means.push(Math.sqrt(s / n)); }
   loud = Math.max(...means); const db = (x) => 20 * Math.log10(Math.max(x, 1e-6)), tail = Math.max(...means.slice(-10)); return { loud: db(loud), peak, tail: db(tail), bad, first: means.findIndex((x) => db(x) > -40) * .05 }; }"""
 LISTEN = """(() => { window.__heard = []; window.addEventListener('ls-sound', (e) => window.__heard.push(e.detail.set + ' ' + e.detail.kind));
-  window.__made = 0; for (const k of ['AudioContext', 'webkitAudioContext']) { const C = window[k]; if (C) window[k] = class extends C { constructor(...a) { super(...a); window.__made++; } }; } })()"""
+  window.__made = 0; for (const k of ['AudioContext', 'webkitAudioContext']) { const C = window[k]; if (C) window[k] = class extends C { constructor(...a) { super(...a); window.__made++; (window.__all = window.__all || []).push(this); } }; } })()"""
 
 
 # Safari's engine on a computer without a loudspeaker never gets a context to run: there one that works in memory
@@ -130,7 +132,7 @@ def main():
             pg.click('[data-sound=lost]')
             pg.evaluate("() => { const e = document.querySelector('[data-volume]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '35'); e.dispatchEvent(new Event('input', { bubbles: true })); }")
             kept = json.loads(pg.evaluate("() => localStorage.getItem('ls_sounds_v1')"))
-            check('  what is picked is kept', kept == {'on': True, 'vol': 35, 'night': True, 'hit': False, 'best': True, 'back': True, 'lost': False, 'pulse': True, 'block': True}, kept)
+            check('  what is picked is kept', kept == {'on': True, 'vol': 35, 'night': False, 'hit': False, 'best': True, 'back': True, 'lost': False, 'pulse': True, 'block': True}, kept)
             check('  no error', not pg.errs, pg.errs)
             pg.context.close()
 
@@ -176,19 +178,99 @@ def main():
             pg.context.close()
 
         print('[4] At night')
-        pg = visit('btc', full('btc'), init=listen, clock=datetime.datetime(2026, 12, 26, 23, 30, 0), size=(390, 844), store=on)
+        note, words = lambda pg: pg.evaluate("() => { const e = document.querySelector('.ls-mute'); return e ? e.innerText.replace(/\\s+/g, ' ').trim() : ''; }"), 'Quiet until 7 am'  # noqa: E731
+        late = datetime.datetime(2026, 12, 26, 23, 30, 0)
+
+        def best(pg, a=5e10, b=9.6e12):
+            pg.live({'bestshare': a})
+            pg.wait_for_timeout(300)
+            pg.live({'bestshare': b})
+            pg.wait_for_timeout(300)
+            pg.clock.fast_forward(2700)
+            return after(pg, 500)
+        # nobody has asked for it: they are heard at any hour (3.9.56). At half past ten both apps had gone silent by themselves
+        pg = visit('btc', full('btc'), init=listen, clock=late, size=(390, 844), store=on)
         pg.mouse.click(200, 5)
         pg.wait_for_timeout(300)
-        pg.live({'bestshare': 5e10})
-        pg.wait_for_timeout(300)
-        pg.live({'bestshare': 9.6e12})
-        quiet = after(pg, 500)
-        pg.tell('BLOCK_FOUND', {'height': 952401, 'hash': '0' * 20 + 'ab' * 22, 'ts': pg.evaluate('() => Date.now()'), 'reward': 3.1561, 'worker': 'x'})
-        pg.wait_for_timeout(400)
-        pg.clock.fast_forward(100)
-        got = after(pg, 500)
-        check('a best share is not heard, your own block is', quiet == [] and got == ['btc block'], (quiet, got))
+        got = best(pg)
+        check('they are heard, unless the quiet was picked', got == ['btc best'] and note(pg) == '', (got, note(pg)))
         pg.context.close()
+        # picked: only your own block is heard, and the page says why, with a button that ends it
+        for size, extra in (((390, 844), {}), ((1024, 768), {'store': {'ls_wall_v1': json.dumps({'on': True, 'every': 60})}, 'wait': '[data-wall]'})):
+            night = {'ls_sounds_v1': json.dumps({'on': True, 'hit': True, 'night': True})}
+            pg = visit('btc', full('btc'), init=listen, clock=late, size=size, **{**extra, 'store': {**night, **extra.get('store', {})}})
+            pg.mouse.click(200, 5)
+            pg.clock.fast_forward(1200)
+            pg.wait_for_timeout(200)
+            pg.clock.fast_forward(300)
+            pg.wait_for_timeout(200)
+            said, box = note(pg), pg.evaluate("() => { const r = document.querySelector('.ls-mute').getBoundingClientRect(), b = document.querySelector('[data-loud]').getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return [r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, b.height >= 34, !!e && e.hasAttribute('data-loud')]; }")
+            check(f'{size[0]} px: the page says that it keeps quiet, and offers to end that', words in said and 'Turn on' in said and box == [True, True, True], (said, box))
+            quiet = best(pg)
+            pg.tell('BLOCK_FOUND', {'height': 952401, 'hash': '0' * 20 + 'ab' * 22, 'ts': pg.evaluate('() => Date.now()'), 'reward': 3.1561, 'worker': 'x'})
+            pg.wait_for_timeout(400)
+            pg.clock.fast_forward(100)
+            got = after(pg, 500)
+            check('  a best share is not heard, your own block is', quiet == [] and got == ['btc block'], (quiet, got))
+            pg.clock.fast_forward(20000)
+            pg.wait_for_timeout(300)
+            check('  the note goes by itself', note(pg) == '', note(pg))
+            check('  no error', not pg.errs, pg.errs)
+            pg.context.close()
+        pg = visit('bch', full('bch'), init=listen, clock=late, size=(390, 844), store=night)
+        pg.mouse.click(200, 5)
+        pg.clock.fast_forward(1200)
+        pg.wait_for_timeout(200)
+        pg.clock.fast_forward(300)
+        pg.locator('[data-loud]').click()
+        pg.wait_for_timeout(500)
+        pg.clock.fast_forward(300)
+        got, kept = after(pg, 300), json.loads(pg.evaluate("() => localStorage.getItem('ls_sounds_v1')"))
+        check('one tap on it: a sound at once, the switch is off, the note is gone', got == ['cash back'] and kept['night'] is False and kept['on'] is True and note(pg) == '', (got, kept, note(pg)))
+        got = best(pg)
+        check('  and what happens is heard again', got == ['cash best'], got)
+        pg.context.close()
+        # it can be read in every look: Paper's words are dark, and so is the note
+        for coin, theme in (('btc', 'paper'), ('btc', 'steampunk'), ('bch', 'greenback'), ('bch', 'jade')):
+            pg = visit(coin, full(coin), init=listen, clock=late, size=(320, 640), theme=theme, store=night)
+            pg.clock.fast_forward(1200)
+            pg.wait_for_timeout(200)
+            pg.clock.fast_forward(300)
+            pg.locator('[data-loud]').wait_for()
+            ink = pg.evaluate("() => { const lum = (c) => { const v = c.match(/[\\d.]+/g).slice(0, 3).map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, e = getComputedStyle(document.querySelector('.ls-mute')), b = getComputedStyle(document.querySelector('[data-loud]')), r = (x, y) => (Math.max(x, y) + .05) / (Math.min(x, y) + .05), w = document.querySelector('.ls-mute'); return [r(lum(e.color), lum(e.backgroundColor)), r(lum(b.color), lum(b.backgroundColor)), w.scrollWidth <= w.clientWidth]; }")
+            check(f'{coin} {theme}: it can be read, on a small phone too', ink[0] > 7 and ink[1] > 4.5 and ink[2], ink)
+            pg.context.close()
+        # Settings say it where the switch is
+        pg = visit('btc', full('btc'), init=listen, clock=late, size=(390, 844), store=night)
+        pg.mouse.click(5, 5)
+        settings(pg)
+        there = pg.locator('[data-quiet]').count() == 1 and words in pg.locator('[data-quiet]').inner_text()
+        pg.click('[data-sounds-night]')
+        check('Settings say so where the switch is, until it is off', there and pg.locator('[data-quiet]').count() == 0, there)
+        pg.context.close()
+
+        print('[5] A phone that took the sound away')
+        # how: the context can't be woken any more, or it says that it runs and its clock stands still
+        for how, spoil in (('it can’t be woken', "Object.defineProperty(c, 'state', { get: () => 'interrupted' }); c.resume = () => new Promise(() => {});"), ('its clock stands still', "const at = c.currentTime; Object.defineProperty(c, 'currentTime', { get: () => at }); Object.defineProperty(c, 'state', { get: () => 'running' }); c.suspend = () => Promise.resolve();")):
+            pg = visit('btc', full('btc'), init=listen, size=(390, 844), store=on)
+            beat = lambda: (pg.tell('BEATS', [[500, 1, 5e6, 0]]), after(pg, 900))[1]  # noqa: E731, B023
+            # the end of a swipe is no tap
+            pg.evaluate("() => { Object.defineProperty(navigator, 'userActivation', { value: { isActive: false, hasBeenActive: false }, configurable: true }); document.body.dispatchEvent(new Event('touchend', { bubbles: true })); delete navigator.userActivation; }")
+            check(f'{how}: the end of a swipe makes nothing ready', pg.evaluate('() => window.__made') == 0)
+            pg.mouse.click(200, 5)
+            pg.wait_for_timeout(600)
+            first = beat()
+            pg.evaluate(f'() => {{ const c = window.__all.at(-1); {spoil} }}')
+            silent = beat()
+            pg.locator('.ls-mute').wait_for(timeout=6000)
+            said = note(pg)
+            check('  heard before; then the page says that it needs a tap', first == ['btc hit'] and 'Tap anywhere for sound' in said and (silent == [] or 'clock' in how), (first, silent, said))
+            pg.mouse.click(200, 5)
+            pg.wait_for_timeout(1200)
+            again = beat()
+            check('  one tap, and it is heard again', again == ['btc hit'] and pg.evaluate('() => window.__made') == 2 and note(pg) == '', (again, pg.evaluate('() => window.__made'), note(pg)))
+            check('  no error', not pg.errs, pg.errs)
+            pg.context.close()
         browser.close()
     if T.failures:
         print(f'\n{len(T.failures)} failed')

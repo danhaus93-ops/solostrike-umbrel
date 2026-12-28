@@ -1,9 +1,10 @@
 // Sounds (3.9.51): what is heard, and when. How each sounds is sound-box.js's. Off until they are switched on in
 // Settings, Display; heard only where the dashboard is open. Gavin, having tried them: "probably all of them."
 const KEY = 'ls_sounds_v1', MIN = 60e3, HOUR = 60 * MIN;
-// in the order Settings has them; a share every few seconds is much, so that one has to be picked
+// in the order Settings has them; a share every few seconds is much, so that one has to be picked. So has the quiet at
+// night (3.9.56): it was on by itself, and at ten in the evening both apps fell silent. Gavin: "It's not working again!!!!!"
 export const KINDS = ['hit', 'best', 'back', 'lost', 'pulse', 'block'];
-const DEFAULT = { on: false, vol: 70, night: true, hit: false, best: true, back: true, lost: true, pulse: true, block: true };
+const DEFAULT = { on: false, vol: 70, night: false, hit: false, best: true, back: true, lost: true, pulse: true, block: true };
 
 export function loadSounds() {
   let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch (_) { /* none yet, or broken */ }
@@ -17,10 +18,9 @@ export function saveSounds(patch) {
 // Each look has its own set: rock and thunder, brass and steam, coins and a till
 export const setOf = (theme, cash) => (/steam/.test(String(theme || '')) ? 'steam' : cash ? 'cash' : 'btc');
 
-// Is it heard now? At night only your own block is
-export function heard(kind, s, at = new Date()) {
-  if (!s.on || !s[kind]) return false; const h = at.getHours(); return !(s.night && kind !== 'block' && (h >= 22 || h < 7));
-}
+// Do they keep quiet now, as they were told to? From ten to seven only your own block is heard
+export const quiet = (s, at = new Date()) => { const h = at.getHours(); return !!(s.on && s.night && (h >= 22 || h < 7)); };
+export const heard = (kind, s, at = new Date()) => !!(s.on && s[kind] && (kind === 'block' || !quiet(s, at)));
 
 // What happened between one state of the pool and the next: a list of [which, after how many ms]. What was there when
 // the page came is no news. For a while after that (or after the connection was gone) miners only come and go because

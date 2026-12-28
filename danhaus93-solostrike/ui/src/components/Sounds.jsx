@@ -1,9 +1,11 @@
 // Listens to the pool and lets it be heard (3.9.51, sounds.js, sound-box.js). App draws it in the dashboard and on the
-// wall alike. It shows nothing but a note, until the first tap: before that no browser lets a page be heard, and each change
-// of theme loads a new page (3.9.55). Gavin: "When swiping pages or changing themes it takes a minute to play again!"
+// wall alike. It shows nothing but a note, where nothing can be heard: until the first tap no browser lets a page be heard,
+// and each change of theme loads a new page (3.9.55). Gavin: "When swiping pages or changing themes it takes a minute to
+// play again!" The same where a phone has taken the sound away, and at night, if they keep quiet then: "what the fuck is
+// going on with the sound on both apps?", at half past ten (3.9.56)
 import { useEffect, useRef, useState } from 'react';
-import { createEar, heard, loadSounds, setOf } from '../sounds.js';
-import { awake, sound, tapped } from '../sound-box.js';
+import { createEar, heard, loadSounds, quiet, saveSounds, setOf } from '../sounds.js';
+import { awake, ready, sound, tapped } from '../sound-box.js';
 import { onBeatSoon, onCardShare, rentalOnScreen, strength, struckWith } from '../share-beat.js';
 import { IS_CASH } from '../coin.js';
 import { blockOf } from './block/scene.js';
@@ -33,10 +35,18 @@ export default function Sounds({ state, connected, party = null, tt = (x) => x }
   }, [state, connected, set.on]);
   useEffect(() => () => late.current.forEach(clearTimeout), []);
   useEffect(() => { if (party) letHear('block', { good: blockOf() ? 1 : 0 }); }, [party]);      // where the block breaks open on the screen, it is heard, too
-  const [mute, setMute] = useState(false);
+  // why nothing is heard: 'tap' or 'night'. Looked at when the page comes, when it comes back, when the night begins and
+  // when a sound was lost, for a quarter of a minute each time
+  const [mute, setMute] = useState('');
   useEffect(() => {
-    if (!set.on) { setMute(false); return undefined; } const from = Date.now(); let id = 0;
-    const look = () => { const past = Date.now() - from, off = !awake(); setMute(off && past > 900 && past < 14000); if (off && past < 14000) id = setTimeout(look, 250); }; look(); return () => clearTimeout(id);
-  }, [set.on]);
+    if (!set.on) { setMute(''); return undefined; } let from = 0, id = 0, gone = 0, told = 0, still = quiet(set);
+    const look = () => { const past = Date.now() - from, why = quiet(now.current) ? 'night' : awake() ? '' : 'tap'; setMute(past > 900 && past < 14000 ? why : ''); clearTimeout(id); if (why && past < 14000) id = setTimeout(look, 250); };
+    const again = () => { from = Date.now(); look(); }, lost = () => { if (Date.now() - told > 60e3) { told = Date.now(); again(); } };
+    const seen = () => { if (document.visibilityState === 'hidden') gone = Date.now(); else if (gone && Date.now() - gone > 20e3) { gone = 0; again(); } }, clock = setInterval(() => { const q = quiet(now.current); if (q && !still) again(); still = q; }, 30e3);
+    window.addEventListener('ls-mute', lost); document.addEventListener('visibilitychange', seen); again();
+    return () => { clearTimeout(id); clearInterval(clock); window.removeEventListener('ls-mute', lost); document.removeEventListener('visibilitychange', seen); };
+  }, [set.on, set.night]);
+  const loud = () => { const s = saveSounds({ night: false }); ready(); sound('back', setOf(document.documentElement.getAttribute('data-theme'), IS_CASH), { vol: s.vol }); };
+  if (mute === 'night') return <div className="ls-mute ask" role="status">🔈 {tt('Quiet until 7 am')}<button type="button" data-loud="" onClick={loud}>{tt('Turn on')}</button></div>;
   return mute ? <div className="ls-mute" role="status">🔈 {tt('Tap anywhere for sound')}</div> : null;
 }

@@ -1,11 +1,12 @@
 // Settings, Display: the sounds (3.9.51, sounds.js). A tap on each lets you hear it, on or off
 import React, { useState } from 'react';
-import { KINDS, loadSounds, saveSounds, setOf } from '../sounds.js';
+import { KINDS, loadSounds, quiet, saveSounds, setOf } from '../sounds.js';
 import { ready, sound } from '../sound-box.js';
 import { IS_CASH } from '../coin.js';
 
 const NAMES = { hit: 'A share lands', best: 'New best share', back: 'A miner is back', lost: 'A miner dropped out', pulse: 'A Striker finds a block', block: 'Your own block' };
 const SETS = { btc: 'rock and thunder', steam: 'brass and steam', cash: 'coins and a till' };
+const IPHONE = /iPhone|iPod|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);      // an iPad says it is a Mac
 const BOX = { padding: '0.75rem 0.8rem', background: 'var(--bg-raised)', border: '1px solid var(--border)', marginBottom: '0.9rem', fontFamily: 'var(--fm)', fontSize: '0.7rem', lineHeight: 1.55, color: 'var(--text-2)' };
 const ROW = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }, TICK = { width: 18, height: 18, accentColor: 'var(--amber)', flex: 'none' };
 export default function SoundsSection({ tt = (x) => x }) {
@@ -37,10 +38,10 @@ export default function SoundsSection({ tt = (x) => x }) {
           <input type="range" min="5" max="100" step="5" value={s.vol} data-volume="" onChange={(e) => change({ vol: Number(e.target.value) })} onPointerUp={() => tryIt('back')} onKeyUp={() => tryIt('back')} style={{ flex: 1, maxWidth: 220, accentColor: 'var(--amber)' }}/>
         </label>
         <label style={{ ...ROW, padding: '4px 0', cursor: 'pointer' }}>
-          <span>{tt('Quiet at night, from 10 pm to 7 am. Your own block is still heard.')}</span>
+          <span>{tt('Quiet at night, from 10 pm to 7 am. Your own block is still heard.')}{quiet(s) && <b data-quiet="" style={{ display: 'block', color: 'var(--amber)' }}>{tt('Quiet until 7 am')}</b>}</span>
           <input type="checkbox" checked={s.night} data-sounds-night="" onChange={(e) => change({ night: e.target.checked })} style={TICK}/>
         </label>
-        <div style={{ marginTop: 6, fontSize: '0.64rem' }}>{tt('Heard while this page is open. After it has loaded, tap it once: no browser lets a page be heard before that.')}</div>
+        <div style={{ marginTop: 6, fontSize: '0.64rem' }}>{tt('Heard while this page is open. After it has loaded, tap it once: no browser lets a page be heard before that.')}{IPHONE && ` ${tt('An iPhone on silent keeps them quiet, too.')}`}</div>
       </div>
     </>
   );

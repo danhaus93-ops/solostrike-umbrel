@@ -6,14 +6,14 @@ import { fileURLToPath } from 'node:url';
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'danhaus93-solostrike', 'ui');
 const kept = {}; globalThis.localStorage = { getItem: (k) => (k in kept ? kept[k] : null), setItem: (k, v) => { kept[k] = String(v); } };
-const { KINDS, createEar, heard, loadSounds, saveSounds, setOf } = await import(path.join(UI, 'src', 'sounds.js'));
+const { KINDS, createEar, heard, loadSounds, quiet, saveSounds, setOf } = await import(path.join(UI, 'src', 'sounds.js'));
 
 const MIN = 60e3, T = Date.UTC(2026, 11, 26, 18), TH = 1e12;
 const state = (o = {}) => ({ _loaded: true, shares: { acceptedCount: 100 }, bestshare: 4e10, hashrate: { current: 140 * TH }, workers: [{ name: 'a.s19', status: 'online' }, { name: 'a.axe', status: 'online' }], blocks: [], ...o });
 const kinds = (l) => l.map((x) => x[0]);
 
 test('off until they are switched on, and a share only when it is picked', () => {
-  const s = loadSounds(); assert.equal(s.on, false); assert.equal(s.hit, false); for (const k of KINDS.filter((x) => x !== 'hit')) assert.equal(s[k], true, k); assert.equal(s.night, true);
+  const s = loadSounds(); assert.equal(s.on, false); assert.equal(s.hit, false); for (const k of KINDS.filter((x) => x !== 'hit')) assert.equal(s[k], true, k);
   saveSounds({ on: true, vol: 30, lost: false }); assert.deepEqual([loadSounds().on, loadSounds().vol, loadSounds().lost, loadSounds().best], [true, 30, false, true]);
   for (const bad of ['', '{', 'null', '[]', '7', '{"on":"yes","vol":"loud","best":1}']) { kept.ls_sounds_v1 = bad; const b = loadSounds(); assert.deepEqual([b.on, b.vol, b.best], [false, 70, true], bad); }
   kept.ls_sounds_v1 = '{"vol":900}'; assert.equal(loadSounds().vol, 100); kept.ls_sounds_v1 = '{"vol":-4}'; assert.equal(loadSounds().vol, 0);
@@ -23,9 +23,15 @@ test('each look has its own set', () => {
   assert.equal(setOf('classic', false), 'btc'); assert.equal(setOf('steampunk', false), 'steam'); assert.equal(setOf('cash-steam', true), 'steam'); assert.equal(setOf('cash-vault', true), 'cash'); assert.equal(setOf(null, false), 'btc'); assert.equal(setOf(null, true), 'cash');
 });
 
+test('nothing goes silent by itself: the quiet at night has to be picked (3.9.56), and who has it keeps it', () => {
+  delete kept.ls_sounds_v1; assert.equal(loadSounds().night, false); const s = saveSounds({ on: true }), late = new Date(2026, 11, 27, 22, 33); assert.equal(s.night, false); assert.equal(quiet(s, late), false); assert.equal(heard('best', s, late), true);
+  kept.ls_sounds_v1 = '{"on":true,"night":true}'; assert.equal(loadSounds().night, true); assert.equal(quiet(loadSounds(), late), true); assert.equal(quiet({ ...loadSounds(), on: false }, late), false); assert.equal(saveSounds({ night: false }).night, false); assert.equal(heard('best', loadSounds(), late), true);
+});
+
 test('at night only your own block', () => {
   const s = { on: true, night: true, hit: true, best: true, block: true, lost: false }, at = (h) => new Date(2026, 11, 26, h, 30);
   assert.equal(heard('best', s, at(12)), true); assert.equal(heard('best', s, at(22)), false); assert.equal(heard('best', s, at(6)), false); assert.equal(heard('best', s, at(7)), true);
+  assert.deepEqual([21, 22, 0, 6, 7].map((h) => quiet(s, at(h))), [false, true, true, true, false]);
   assert.equal(heard('block', s, at(3)), true); assert.equal(heard('best', { ...s, night: false }, at(3)), true); assert.equal(heard('lost', s, at(12)), false); assert.equal(heard('block', { ...s, on: false }, at(12)), false);
 });
 

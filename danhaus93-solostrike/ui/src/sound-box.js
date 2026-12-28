@@ -167,17 +167,27 @@ export const gainOf = (vol) => (Math.max(0, Math.min(100, vol)) / 100) ** 1.5 * 
 
 // ── The page's own context ─────────────────────────────────────────────────────
 // A browser lets a page be heard only once somebody has tapped it: ready() is called from a tap. In between it rests,
-// or the phone's audio would stay awake for a share now and then
-let ac = null, out = null, ring = null, rest = 0, rested = false, last = {};
+// or the phone's audio would stay awake for a share now and then.
+// A phone can take the sound away for good (a call, another app, the page a while in the background): then the context
+// can't be woken, or it says that it runs and its clock stands still. That is asked twice, as a loudspeaker on Bluetooth
+// takes its time. Then the page says that it needs a tap ("ls-mute", Sounds.jsx), and the tap makes a new one (3.9.56)
+let ac = null, out = null, ring = null, rest = 0, rested = false, last = {}, dead = false, eye = 0;
+const lost = () => { if (document.visibilityState === 'hidden') return; dead = true; try { window.dispatchEvent(new Event('ls-mute')); } catch (_) { /* nobody listens */ } };
+const watch = (ms, more = 1) => {
+  if (eye || !ac) return; const mine = ac, was = mine.currentTime;
+  eye = setTimeout(() => { eye = 0; if (ac !== mine || rested || (mine.state === 'running' && mine.currentTime !== was)) return; if (more) watch(ms, more - 1); else lost(); }, ms);
+};
 const Ctx = () => (typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null);
 export function ready() {
+  if (dead && ac) { const p = ac.close(); if (p && p.catch) p.catch(() => {}); ac = null; } dead = false;
   if (!ac) { const C = Ctx(); if (!C) return false; try { ac = new C(); out = desk(ac, ac.destination); ring = voices(ac, out); } catch (_) { ac = null; return false; } }
-  if (ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } rested = false; nap(2); return true;
+  if (ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } rested = false; nap(2); watch(900); return true;
 }
-// a tap anywhere, while the sounds are on: needed the first time, and after a call or another app took the sound away
-export function tapped() { if (!ac || (ac.state !== 'running' && !rested)) ready(); }
+// a tap anywhere, while the sounds are on: needed the first time, and after a call or another app took the sound away. The
+// end of a swipe is none: no browser takes it for one
+export function tapped() { const u = navigator.userActivation; if ((!u || u.isActive) && (!ac || dead || (ac.state !== 'running' && !rested))) ready(); }
 // can it be heard? Not before the first tap (or after a call, until the next one)
-export const awake = () => !!ac && (ac.state === 'running' || rested);
+export const awake = () => !!ac && !dead && (ac.state === 'running' || rested);
 const nap = (secs) => { clearTimeout(rest); rest = setTimeout(() => { if (ac && ac.state === 'running') { rested = true; const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } }, secs * 1000 + 1500); };
 // at: when it is due (performance.now()), if that is still to come: a share's, which has to be heard as it strikes. The
 // audio is woken now and the sound put to that moment, less the time it takes to the ear. k: how loud, of 1; how:
@@ -185,7 +195,7 @@ const nap = (secs) => { clearTimeout(rest); rest = setTimeout(() => { if (ac && 
 export async function sound(kind, set, { vol = 70, k = 1, at = 0, how = '', good = 0 } = {}) {
   const clock = () => performance.now(); if (!ac || !ring) return false; if (kind === 'hit' && at && at - (last.hit ?? -1e9) < 300) return false; last[kind] = at || clock();
   try { if (ac.state !== 'running') await Promise.race([ac.resume(), new Promise((ok) => setTimeout(ok, 700))]); } catch (_) { /* seen below */ }
-  rested = false; if (ac.state !== 'running') return false;      // the next tap wakes it
+  rested = false; if (!ac || ac.state !== 'running') { nap(3); watch(900); return false; } dead = false; watch(400);
   const wait = at ? Math.max(0, at - clock()) / 1000 : 0, way = Math.min(0.3, Number(ac.outputLatency) || Number(ac.baseLatency) || 0);
   const made = kind === 'hit' && (how === 'bolt' || OF_CARDS[how]) ? how : kind; out.gain.value = gainOf(vol); ring(made, set, wait > 0 ? ac.currentTime + Math.max(0.005, wait - way) : undefined, k, good); nap(LASTS[made] + wait);
   const told = () => { try { window.dispatchEvent(new CustomEvent('ls-sound', { detail: { kind, set, how, k } })); } catch (_) { /* nobody listens */ } }; if (wait > 0) setTimeout(told, wait * 1000); else told(); return true;
