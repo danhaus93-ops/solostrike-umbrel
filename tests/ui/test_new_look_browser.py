@@ -118,6 +118,7 @@ def main():
             beat = lambda: (pg.evaluate('() => window.__heard.splice(0)'), pg.tell('BEATS', [[500, 1, 5e6, 0]]), pg.wait_for_timeout(1000), pg.evaluate('() => window.__heard.splice(0)'))[3]  # noqa: E731, B023
             pg.mouse.click(180, 300)
             pg.wait_for_timeout(500)
+            pg.evaluate("() => { const W = window.WebSocket; window.__lines = []; window.WebSocket = class extends W { constructor(...a) { super(...a); window.__lines.push(this); } }; }")
             first = beat()
             pick(pg, 'steampunk')
             then = beat()
@@ -130,6 +131,11 @@ def main():
             pick(pg, 'steampunk')
             n1 = pg.evaluate("() => document.querySelectorAll('canvas, video, iframe, body > *').length")
             check(f'{3 * len(list_)} changes in a row: nothing piles up, and it is still heard', n1 == n0 and beat() == ['steam hit'] and not pg.errs, (n0, n1, pg.errs[:3]))
+            # a line to the pool that ends is made anew after some seconds: not one that a new look has let go of, or
+            # every share would strike as often as there were looks
+            pg.wait_for_timeout(4000)
+            lines = pg.evaluate("() => window.__lines.filter((w) => w.readyState < 2).length")
+            check('  one line to the pool, however many there were', lines == 1, lines)
             pg.context.close()
         browser.close()
     if T.failures:

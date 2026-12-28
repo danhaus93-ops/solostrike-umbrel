@@ -31,6 +31,9 @@ const DEF = {
   _loaded: false,
 };
 
+// a connection that is over for this page: nothing it still says is heard, and its end doesn't bring the next one
+const letGo = (ws) => { if (!ws) return; ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch {} };
+
 // again(): run before the page shows anything, if the pool wasn't up at first: what was asked for
 // once, as the page loaded (the ports), got no answer then
 let kept = null;      // 3.9.56: a new look draws everything anew in the same page (main.jsx), with what was known already
@@ -369,14 +372,7 @@ export function usePool(again) {
       // Fix: detach the OLD socket's onclose/onerror handlers BEFORE closing
       // it. Without the onclose handler, the old socket can die in peace
       // and won't queue a competing reconnect.
-      const old = wsRef.current;
-      if (old) {
-        old.onopen = null;
-        old.onmessage = null;
-        old.onclose = null;
-        old.onerror = null;
-        try { old.close(); } catch {}
-      }
+      letGo(wsRef.current);
       // v1.11.39: tag the spawn reason so wsSpawnLog explains each event
       if (typeof window !== 'undefined' && window._ssDebug) {
         window._ssDebug.__lastSpawnReason = 'visibilitychange';
@@ -387,7 +383,7 @@ export function usePool(again) {
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       clearTimeout(retryRef.current);
-      wsRef.current?.close();
+      letGo(wsRef.current);      // 3.9.56: a new look takes this page's place. The end of its line must not bring another
     };
   }, [connect]);
 
