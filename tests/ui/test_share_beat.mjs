@@ -55,5 +55,5 @@ test('"Last share" starts over on the beat, not before it', async () => {
 test('nothing strikes in The Hunt by chance any more, and in every one of its animations a share does', () => {
   const app = fs.readFileSync(path.join(SRC, 'App.jsx'), 'utf8'), hunt = app.slice(app.indexOf('function NonceField('), app.indexOf('function HuntPanel(')), looks = fs.readFileSync(path.join(SRC, 'components', 'looks', 'strikes.js'), 'utf8');
   for (const gone of ['spawnRate', 'winnerRate', 'strikeRate']) assert.ok(!hunt.includes(gone), `${gone} is back`); assert.ok(!/while \(t >= next\)/.test(looks));
-  assert.equal((hunt.match(/landing\(/g) || []).length >= 7, true, 'the nonce field twice, the lightning twice and the looks’ own, the pickaxe twice, the ticker'); assert.ok(/step\(dt, 0, false, \{ flicker: true \}\)/.test(hunt));
+  assert.equal((hunt.match(/landing\(/g) || []).length >= 7, true, 'the nonce field (landInField), the lightning twice and the looks’ own, the pickaxe twice, the ticker'); assert.ok(/step\(dt, 0, false, \{ flicker: true \}\)/.test(hunt));
 });

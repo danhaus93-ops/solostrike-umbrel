@@ -61,6 +61,20 @@ export const NEWS = [
       "Happy testing? Nothing to do. Want the reviewed version too? Install LoneStrike Cash from the Umbrel App Store: it runs next to this one, and umbrelOS offers it this store's Bitcoin Cash Node (29.1.49 or newer), so nothing downloads the chain again. To bring your history over, save it first in Settings → Main → Backup & Migrate.",
     ],
   },
+  // 3.9.55: "Everything needs to be accurate, real and functional!" (LoneStrike Cash has neither of the two)
+  {
+    id: 'real-hunt-btc-2026-12',
+    v: '3.9.55', on: '2026-12-27',
+    coin: 'btc',
+    tag: 'New',
+    title: 'The Hunt shows your real shares',
+    picture: { src: '/news/hunt.webp?v=8118b470', alt: 'The Nonce Field with its lights, and the Hash Ticker with its strands' },
+    lines: [
+      'In the Nonce Field, every light is one of your shares, where its nonce lies among all 4.29 billion. In the Hash Ticker, every strand is the hash of one. Tap any of them to see which miner it came from.',
+      'Below the Hash Ticker stand your last share, your best share and what a block takes, digit under digit. So you can see how many zeros are still missing.',
+      'Pick one in Settings → Hunt.',
+    ],
+  },
   // 3.9.52 (LoneStrike Cash Dev 1.5.34): Gavin's and his friends' photos of their miners
   {
     id: 'miner-photos-btc-2026-12',

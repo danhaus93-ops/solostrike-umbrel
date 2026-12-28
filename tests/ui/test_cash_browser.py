@@ -480,8 +480,7 @@ def main():
         def celebration_preview():
             page.locator('button', has_text=re.compile(r'^\s*hunt\s*$', re.I)).first.click()
             page.locator('button', has_text='Preview Celebration').first.click()
-            page.wait_for_selector('.lscc', timeout=5000)
-            page.wait_for_timeout(1200)
+            page.wait_for_selector('.lscc.struck', timeout=12000)      # it is open after a good second, on a busy machine later
             check('Cash\'s own celebration plays', page.locator('.lscc.struck').count() == 1)
             text = page.locator('.lscc').inner_text()
             check('BLOCK FOUND, with the height and the solve difficulty', 'BLOCK FOUND' in text and 'solve diff' in text, text)

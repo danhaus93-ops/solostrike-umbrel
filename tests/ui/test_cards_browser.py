@@ -200,6 +200,22 @@ def faint(page, root, least=2.6):
     return sorted(out)
 
 
+
+def start_of(d):
+    """What the hash begins with that a difficulty comes from, 28 of its 64 digits: 0xffff · 2^208 / d"""
+    return format(int(65535 / d * 2 ** 64), '028x')
+
+
+def hunt_shares(st, n=90, seed=5):
+    """The pool's latest shares with their nonces and hashes, as /api/hunt-shares has them (3.9.55)"""
+    rnd, at, names = random.Random(seed), int(time.time() * 1000), [w['name'] for w in st['workers'][:3]] or [st['payoutAddress'] + '.rig']
+    out = []
+    for i in range(n):
+        d = 4096 / max(1e-6, rnd.random())
+        out.append([at - (n - i) * 5500, d, rnd.getrandbits(32), start_of(d)[:22] + format(rnd.getrandbits(24), '06x'), i % len(names), min(1, max(0, round(math.log(d / 3e4) / 9, 3))), 0])
+    return {'now': at, 'names': names, 'shares': out}
+
+
 def dashboard(p, args):
     """→ browser, visit(): the built dashboard with a stand-in API. args: dist, chrome, webkit"""
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -230,9 +246,9 @@ def dashboard(p, args):
     browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
         f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
-    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None, clock=None, at=''):
+    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None, clock=None, at='', shares=None):
         """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast, .tell(type, dict):
-        another message, .hang_up(): its connections closed. clock: a time to stand at (page.clock moves it on); at: the end of the address"""
+        another message, .hang_up(): its connections closed. shares: what /api/hunt-shares says. clock: a time to stand at (page.clock moves it on); at: the end of the address"""
         # no service worker: in Safari's engine what the page asks through one passes by the answers below
         ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block')
         keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': 'en',
@@ -250,7 +266,8 @@ def dashboard(p, args):
             page.clock.install(time=clock)
         answers = {'/api/state': st, '/api/config': {'payoutAddress': st['payoutAddress'], 'ok': True}, '/api/health/detailed': HEALTH,
                    '/api/ports': {'main': '3335' if coin == 'bch' else '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336', 'sv2Pubkey': 'x', 'platform': 'umbrel', 'coin': coin},
-                   '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}}
+                   '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}, '/api/hunt-shares': shares or (hunt_shares(st) if coin == 'btc' else {'now': 0, 'names': [], 'shares': []})}
+        page.answers = answers
 
         def api(route):
             q = route.request
@@ -653,24 +670,29 @@ def main():
         check('and where the graphics card is taken away, the plain canvas goes on with it', not d['card'] and d['drawn'] - c['drawn'] > 1500, [c, d])
         check('without an error', not pg.errs, pg.errs)
         pg.context.close()
-        # the same drops, as text the way it was, from the sheet, and by the graphics card
-        SAME = r"""async () => { const R = window.__rain, W = 340, H = 240, pal = R.RAIN_PLAIN, out = {}; await document.fonts.load(R.RAIN.font); await document.fonts.ready;
+        # the same strands and new shares, as plain text, from the sheet, and by the graphics card
+        SAME = r"""async () => { const R = window.__rain, W = 340, H = 240, pal = R.RAIN_PLAIN, out = {}, bold = (s) => `700 ${s}px "JetBrains Mono", monospace`; await Promise.all([document.fonts.load(R.RAIN.font), document.fonts.load(bold(14))]); await document.fonts.ready;
           let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, coin = (g, x, y, s) => { g.save(); g.fillStyle = '#F7931A'; g.fillRect(x - s / 2, y, s, s); g.restore(); };
           for (const dpr of [1, 2, 3, 1.5]) {
-            const columns = Array.from({ length: 34 }, (_, c) => ({ x: Math.round((5 + c * 10) * dpr) / dpr, drops: [0, 1].map((k) => { const n = 6 + Math.floor(rnd() * 13); return { y: Math.round((rnd() * 150 - 60 + k * 120) * dpr) / dpr, chars: Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(rnd() * 16)]), goldIdx: rnd() < .3 ? Math.floor(rnd() * n) : -1, ...(rnd() < .12 ? { isWinner: true, winnerLife: rnd() } : {}) }; }) }));
+            const whole = (v) => Math.round(v * dpr) / dpr, hash = (n) => '0'.repeat(7) + Array.from({ length: n - 7 }, () => '0123456789abcdef'[Math.floor(rnd() * 16)]).join('');
+            const columns = Array.from({ length: 17 }, (_, c) => ({ x: whole(10 + c * 20), drops: [0, 1].map((k) => ({ y: whole(rnd() * 90 - 60 + k * 170), chars: hash(10 + Math.floor(rnd() * 5)) })) })), fresh = R.LARGE.map((s, k) => ({ x: whole(60 + k * 110), y: whole(-40 + k * 25), chars: hash(12), zeros: 7, size: k, shown: 1, a: 1 }));
             const pic = () => { const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, g]; };
-            const [, was] = pic(); was.fillStyle = pal.bg; was.fillRect(0, 0, W, H); was.font = R.RAIN.font; was.textBaseline = 'top'; was.textAlign = 'center';
-            for (const col of columns) for (const d of col.drops) for (let i = 0, n = d.chars.length; i < n; i++) { const y = d.y + i * 11; if (y < -11 || y > H + 11) continue; const from = (n - 1 - i) / n, one = !d.isWinner && d.goldIdx === i && d.y > 0, gold = d.isWinner || one, c = gold ? pal.gold : i === n - 1 ? pal.head : pal.trail, a = gold ? (i === n - 1 ? 1 : .7 - from * .6) * (d.isWinner ? Math.max(.6, 1 - d.winnerLife / 1.2) : 1) : i === n - 1 ? .9 : (1 - from * .85) * .6;
-              was.shadowBlur = gold ? 6 : 0; if (gold) was.shadowColor = `rgba(${c},0.8)`; was.fillStyle = `rgba(${c},${Math.max(0, Math.min(1, a))})`; if ((d.isWinner && i === n - 1) || one) coin(was, col.x, y, 11); else was.fillText(d.chars[i], col.x, y); }
-            const sheet = R.rainSheet(dpr, pal, coin), [, now] = pic(); R.paintRain(now, columns, W, H, sheet, pal.bg);
-            const g = document.createElement('canvas'), gl = R.rainGL(g), [, cp] = pic(); gl.paint(columns, Math.round(W * dpr), Math.round(H * dpr), H, sheet, pal.bg); cp.setTransform(1, 0, 0, 1, 0, 0); cp.drawImage(g, 0, 0);
+            const [, was] = pic(), light = pal.head.map((v) => Math.round(v + (255 - v) * 0.25)); was.fillStyle = pal.bg; was.fillRect(0, 0, W, H); was.font = R.RAIN.font; was.textBaseline = 'top'; was.textAlign = 'center';
+            for (const col of columns) for (const d of col.drops) for (let i = 0, n = d.chars.length; i < n; i++) { const a = i === n - 1 ? 0.9 : (1 - ((n - 1 - i) / n) * 0.85) * 0.6; was.fillStyle = `rgba(${i === n - 1 ? pal.head : pal.trail},${a})`; was.fillText(d.chars[i], col.x, d.y + i * 11); }
+            for (const f of fresh) {
+              const s = R.LARGE[f.size], step = s * 1.02, n = f.chars.length, y = (i) => whole(f.y + i * step), wide = 2 * Math.ceil(s * 0.72 * dpr / 2) / dpr + 7, glow = () => { was.shadowColor = `rgba(${pal.gold},0.8)`; was.shadowBlur = 6 * dpr * (s / 14) * 0.8; };
+              was.shadowBlur = 0; was.fillStyle = pal.bg.replace(/[\d.]+\)$/, '0.84)'); was.fillRect(whole(f.x - wide / 2), y(0) - 4, wide, y(n + 1) - y(0) + 6); was.font = bold(s);
+              for (let i = 0; i < n; i++) { if (i < f.zeros) { glow(); was.fillStyle = `rgb(${pal.gold})`; } else { was.shadowBlur = 0; was.fillStyle = `rgb(${light})`; } was.fillText(f.chars[i], f.x, y(i)); } glow(); coin(was, f.x, y(n), s); was.shadowBlur = 0;
+            }
+            const sheet = R.rainSheet(dpr, pal, coin), [, now] = pic(); R.paintRain(now, columns, fresh, W, H, sheet, pal.bg);
+            const g = document.createElement('canvas'), gl = R.rainGL(g), [, cp] = pic(); gl.paint(columns, fresh, Math.round(W * dpr), Math.round(H * dpr), H, sheet, pal.bg); cp.setTransform(1, 0, 0, 1, 0, 0); cp.drawImage(g, 0, 0);
             const px = (x) => x.getImageData(0, 0, Math.round(W * dpr), Math.round(H * dpr)).data, A = px(was), far = (B) => { let s = 0; for (let i = 0; i < A.length; i++) s += Math.abs(A[i] - B[i]); return Math.round(s / A.length * 100) / 100; }, [, none] = pic(); none.fillStyle = pal.bg; none.fillRect(0, 0, W, H);
             out[dpr] = { ok: gl.ok, sheet: far(px(now)), card: far(px(cp)), nothing: far(px(none)) };
           } return out; }"""
         pg = visit('btc', state('btc'))
         with open(os.path.join(ROOT, 'danhaus93-solostrike/ui/src/hash-rain.js'), encoding='utf-8') as fh:
             source = fh.read()
-        pg.add_script_tag(type='module', content=source + '\nwindow.__rain = { RAIN, RAIN_PLAIN, rainSheet, paintRain, rainGL };')
+        pg.add_script_tag(type='module', content=source + '\nwindow.__rain = { RAIN, RAIN_PLAIN, LARGE, rainSheet, paintRain, rainGL };')
         pg.wait_for_function('window.__rain')
         for dpr, got in pg.evaluate(SAME).items():
             check(f'on a {dpr}x screen: {got["card"]} apart by the graphics card, {got["sheet"]} from the sheet (an empty card: {got["nothing"]})', got['ok'] and max(got['card'], got['sheet']) < got['nothing'] * 0.3, got)

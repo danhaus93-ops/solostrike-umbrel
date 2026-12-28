@@ -61,8 +61,8 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 - **Firepower** — live hashrate chart with 24h history and 7-day trends
 - **Hashrate Averages strip** — seven rolling windows (1M / 5M / 15M / 1H / 6H / 24H / 7D) as horizontal bars; each label doubles as a chart-range button
 - **Strike Velocity** — share submission rate as a vertical-bar histogram, color-coded green/amber/red for normal/anomalous/zero output. 1H / 6H / 24H ranges
-- **The Hunt** — bitcoin-native nonce field visualization. A 32×6 grid of dim points represents the 2³² nonce space. Cells flicker amber as your fleet hashes, a vertical scan line sweeps L→R, strike flashes mark “winner” cells
-- **Lonestrike Pulse** — opt-in network census with 5 ambient animation styles (Sluice Box, Cave Glimmers, Hash Ticker, Conveyor of Ore, Forge Embers) and optional Bitcoin Symbols (₿) mode
+- **The Hunt** — your real shares, in four ways to pick from. In the **Nonce Field** all 2³² nonces lie in order, and each light is one of your shares, where its nonce was. In the **Hash Ticker** each falling strand is the hash of one, and below it your last share, your best share and what a block takes stand digit under digit. Tap a light or a strand to see which miner found it. In **The Strike** and **Pickaxe Strike** each share lands as a hit, the better the bigger
+- **Lonestrike Pulse** — opt-in census of the solo pools out there, as a mesh of blocks around your own pool (Strike Mesh) or on a globe (Solo Strike Map)
 - **The Crew** — every worker individually monitored, online/offline status, hashrate per device, persistent offline banners with auto-recovery flash
 - **Trophy room** — twelve milestones, from the first share to your own block, with the day you reached them
 - **Luckiest Striker** — a race on Pulse that starts over every Monday. Luck is the best share compared to the work, so a Bitaxe has the same chance as a farm
@@ -401,10 +401,10 @@ ckpool reports difficulty-weighted share values, not raw share counts. A BitAxe 
 Yes. Each major card (The Crew, Solo Strikes) has a CSV export button. For automated export, use the Prometheus `/metrics` endpoint.
 
 **Q: Does this work with Braiins rentals?**
-Yes. Point the rental at your stratum URL, on any port, and end its worker name in `.braiins`, `.nicehash` or `.rental` (like `yourpayoutaddress.braiins`): on Stratum V1 it starts at 500,000 difficulty (on V2 the difficulty follows the speed it reports), and the Strike Gold card comes up while it mines: how close it has come, what it delivers, its chances and what it should earn. Port 4334 does the same whatever the name. Rented hashrate counts the same as your own — found blocks pay your address regardless of who supplied the hashpower.
+Yes. Point the rental at your stratum URL, on any port, and end its worker name in `.braiins`, `.nicehash` or `.rental` (like `yourpayoutaddress.braiins`): on Stratum V1 it starts at 500,000 difficulty (on V2 the difficulty follows the speed it reports), and the Break the Block card comes up while it mines: how close it has come, what it delivers, its chances and what it should earn. Port 4334 does the same whatever the name. Rented hashrate counts the same as your own — found blocks pay your address regardless of who supplied the hashpower.
 
-**Q: What are the 5 Pulse animations?**
-Sluice Box (flowing water + gold flakes), Cave Glimmers (gold glints flashing on dark cave wall), Hash Ticker (Matrix-style hex character rain with gold winners), Conveyor of Ore (chunks scrolling on a mining belt), Forge Embers (sparks rising from a smelter). All scale visually with network hashrate. Optional toggle replaces gold particles with Bitcoin (₿) symbols.
+**Q: What are the two Pulse views?**
+Strike Mesh shows each pool as a block of its own, linked to yours in the middle; tap one to see its hashrate, miners and best share. Solo Strike Map shows roughly where in the world they are, on a globe you can turn. Pick one in Settings → Pulse.
 
 -----
 

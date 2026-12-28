@@ -103,6 +103,9 @@ releaseNotes: >-
   🎉 When you find a block, it breaks open over your whole screen, in your theme's color, whatever animation The Hunt shows. That replaces the lightning and the three other old parties. Steampunk keeps its own.
 
 
+  🔢 The Hunt's Nonce Field and Hash Ticker are made of your real shares now. Every light in the field is a share, in the place its nonce has among all 4.29 billion, and the better it is, the longer it stays, up to a day. Every strand that falls is the hash of one. Tap any of them to see which miner found it, how good it was and when. Below the Hash Ticker are your last share, your best share and what a block takes, digit under digit, so you can see how many zeros are missing. Settings → Hunt says what each animation shows.
+
+
   📊 The big hashrate is far more accurate. A pool only sees the shares that arrive, and those come by chance, so the number was often 15% off. Now it is what your miner says itself, as long as its shares bear it out: usually within 1%. The same goes for The Crew. For a rental, or a miner that doesn't say how fast it is, it is what arrived in the last half hour. The charts still show what arrived, minute by minute.
 
 
@@ -116,6 +119,9 @@ releaseNotes: >-
 
 
   🖼 Wall mode's hashrate line no longer sinks to the bottom edge after a large miner starts or stops, and in Steampunk the big hashrate has its TH/s on a phone held sideways, too.
+
+
+  ⚡ The dashboard asks less of your phone: it works out where things are, and how dates and numbers are written, only when it has to. The Hunt in full screen fits a phone held sideways.
 
 
   🔧 The rental card shows a share that landed in the very moment it opened. Before, its picture could miss it. The picture of a rental that you can share has the new look.

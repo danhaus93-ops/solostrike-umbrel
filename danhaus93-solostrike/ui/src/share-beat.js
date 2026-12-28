@@ -4,16 +4,18 @@
 // include the shares difficulty? Like you did for the Greenbacks rental card tip the scale?"
 //
 // A beat: { id, at: when it is due (performance.now()), n: how many shares it is, d: the best one's difficulty or 0,
+// nonce, hash, who: the best one's nonce, what its hash begins with and whose it is (null or '' where nobody says; 3.9.55),
 // best: is that the pool's new best, rented: [[a rental's name, how many of them are its, the best one's difficulty], …] }.
 // It is told about a second ahead: a pickaxe has to come first.
 const list = [], ears = new Set(), early = new Set(); let id = 0;
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-// what the pool sends: [[due in ms, how many, difficulty, 1 for a new best, the rentals' of them], …]
+// what the pool sends: [[due in ms, how many, difficulty, 1 for a new best, the rentals' of them, [nonce, hash, whose]], …]
 export function heardBeats(from, now = clock()) {
   for (const x of Array.isArray(from) ? from : []) {
     if (!Array.isArray(x) || !(x[1] > 0)) continue;
-    const b = { id: ++id, at: now + Math.max(0, Math.min(5000, Number(x[0]) || 0)), n: Math.round(x[1]), d: Math.max(0, Number(x[2]) || 0), best: !!x[3], rented: (Array.isArray(x[4]) ? x[4] : []).filter((r) => Array.isArray(r) && r[0] && r[1] > 0) };
+    const [nonce, hash, who] = Array.isArray(x[5]) ? x[5] : [];
+    const b = { id: ++id, at: now + Math.max(0, Math.min(5000, Number(x[0]) || 0)), n: Math.round(x[1]), d: Math.max(0, Number(x[2]) || 0), best: !!x[3], nonce: nonce >>> 0 === nonce ? nonce : null, hash: /^[0-9a-f]{12,64}$/.test(hash || '') ? hash : '', who: typeof who === 'string' ? who : '', rented: (Array.isArray(x[4]) ? x[4] : []).filter((r) => Array.isArray(r) && r[0] && r[1] > 0) };
     list.push(b); for (const f of early) f(b); if (ears.size) setTimeout(() => { for (const f of ears) f(b); }, b.at - now);
   }
   while (list.length && list[0].at < now - 5000) list.shift();

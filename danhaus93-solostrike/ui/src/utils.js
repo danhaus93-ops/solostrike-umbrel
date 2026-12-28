@@ -17,7 +17,8 @@ export function fmtDiff(d){
   return d.toFixed(0);
 }
 
-export function fmtNum(n){return new Intl.NumberFormat().format(Math.round(n||0));}
+let inFigures=null;      // made once (3.9.55): it was made anew for every number on every card, each second
+export function fmtNum(n){return (inFigures=inFigures||new Intl.NumberFormat()).format(Math.round(n||0));}
 
 export function fmtUptime(ts){
   const s=Math.max(0,Math.floor((Date.now()-ts)/1000)),d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);

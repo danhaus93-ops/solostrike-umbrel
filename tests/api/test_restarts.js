@@ -123,12 +123,12 @@ async function install({ persist = null, hashrate = null, conf = null } = {}) {
   const self = {
     cfg, logs, ck, sharelog, node,
     log: (t, msg) => fs.appendFileSync(path.join(logs, 'ckpool.log'), stamp(t) + msg + '\n'),
-    shares: (n, sdiff = 12000) => {
+    shares: (n, sdiff = 12000, more = {}) => {
       const t = Date.now() / 1000;
       fs.appendFileSync(sharelog, Array.from({ length: n }, (_, i) => JSON.stringify({ workinfoid: 1, clientid: 1, enonce1: '00000001',
         nonce2: String(i).padStart(16, '0'), nonce: '00000000', ntime: '6765f000', diff: 10000, sdiff, hash: 'ab'.repeat(32),
         result: true, error: 'Valid', errn: 0, createdate: `${Math.floor(t)},0`, createby: 'code', createcode: 'parse_submit',
-        createinet: '0.0.0.0:3333', workername: RIG, username: ADDR, address: '192.168.1.50', agent: 'bitaxe/BM1370/v2.9.0' }) + '\n').join(''));
+        createinet: '0.0.0.0:3333', workername: RIG, username: ADDR, address: '192.168.1.50', agent: 'bitaxe/BM1370/v2.9.0', ...more }) + '\n').join(''));
     },
     persisted: () => JSON.parse(fs.readFileSync(path.join(cfg, 'persist.json'), 'utf8')),
     async start(extraEnv = {}) {
@@ -197,6 +197,22 @@ function savedHistory(now) {
     },
   };
 }
+
+// 3.9.55: The Hunt's Nonce Field and Hash Ticker are made of real shares, and still are after an update
+test('the shares of the Nonce Field and the Hash Ticker are those of the log, with their nonces and hashes, and come back after a restart', async () => {
+  const box = await install(), hash = '00000000000000001e8d6829a8a21adc5d38d0a473b144b6765798e61f98bd1d', sdiff = Number(((0xffffn << 208n) * 1000000n) / BigInt(`0x${hash}`)) / 1e6;
+  const its = async () => (await box.get('/api/hunt-shares')).shares.map(([at, d, nonce, h, who]) => ({ at, d, nonce, h, who }));
+  try {
+    await box.start(); assert.deepEqual(await its(), []); await sleep(1500);
+    box.shares(1, sdiff, { nonce: '9546a142', hash }); const [a] = await until('the share is there', async () => { const l = await its(); return l.length ? l : null; }, 15000);
+    assert.deepEqual([a.nonce, a.h, a.who], [0x9546a142, hash.slice(0, 28), 0]); assert.ok(Math.abs(a.d / sdiff - 1) < 1e-4 && Math.abs(a.at - Date.now()) < 15000, JSON.stringify(a));
+    assert.deepEqual((await box.get('/api/hunt-shares')).names, [RIG]);
+    box.shares(1, 1000, { result: false, nonce: '00000001' }); box.shares(1, 1e4, { nonce: 'ffffffff', hash: 'cd'.repeat(32) }); const l = await until('the next one', async () => { const x = await its(); return x.length > 1 ? x : null; }, 15000);
+    assert.deepEqual(l.map((s) => s.nonce), [0x9546a142, 0xffffffff], 'one that was not accepted is not among them'); assert.ok(/^0{11}[0-9a-f]{1,6}$/.test(l[1].h), `a hash that can't be its own: ${l[1].h}`);
+    await box.stop(); await box.start(); const back = await its(); assert.deepEqual(back.map((s) => [s.nonce, s.h, s.who]), l.map((s) => [s.nonce, s.h, s.who])); assert.ok(back.every((s, i) => s.at === l[i].at));
+    assert.equal((await box.raw('/api/hunt-shares', {}, false)).status, 401, 'like everything else, for those who are let in');
+  } finally { await box.close(); }
+});
 
 test('saved history, Near Strikes, block effort, best-share trend and the Pulse Best Diff record come back after a restart', async () => {
   const now = Date.now();

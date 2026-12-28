@@ -30,11 +30,13 @@ import { pulseArt, floorsOf } from './components/looks/pulse.js';
 import StillDeck from './components/steam/StillDeck.jsx';
 import { createLightningWebGL } from './lightning-webgl.js';
 import { GOLD, MEGA, beatFeed, strength, strikesWith } from './share-beat.js';
-import { sayShare } from './hunt-said.js';
+import { sayShare, short as shortDiff, tellOf } from './hunt-said.js';
 import { bill as billChip, createStrikes, ownStrikes } from './components/looks/strikes.js';
 import HuntFound from './components/HuntFound.jsx';
 import { huntFound, inTheWay } from './huntFound.js';
-import { RAIN, RAIN_PLAIN, rainPainter } from './hash-rain.js';
+import { RAIN_PLAIN, createRain, rainPainter } from './hash-rain.js';
+import { fieldOf, hashOf, huntRate, knownShares, lightMap, noteShare, passesOf, shareAt, sharesTaken, spotOf } from './hunt-shares.js';
+import { FieldLines, HashLines } from './components/hunt/HuntLines.jsx';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
 import { THEMES, PICKER_IDS, HOLIDAYS_ID, LS_THEME_KEY, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
@@ -1689,18 +1691,20 @@ const Ticker = React.memo(function Ticker({ pillsSource, enabled, speedSec, lang
       }
     };
 
+    // 3.9.55: the last one's right edge can't be in before `due`: until then nothing is measured. It was sixty times a
+    // second, and each time the browser had to work out where everything on the page is
+    let due = 0;
     const tick = (now) => {
       if (cancelled) return;
       if (now - looked > 400) { looked = now; apart(); }
       if (!lastPill || !lastPill.isConnected) {
-        spawn();
-      } else {
+        spawn(); due = 0;
+      } else if (now >= due) {
         const pillRect = lastPill.getBoundingClientRect();
         const elRect = marquee.getBoundingClientRect();
         const rightInContainer = pillRect.right - elRect.left;
-        if (rightInContainer <= elRect.width - SAFETY_GAP_PX) {
-          spawn();
-        }
+        const over = rightInContainer - (elRect.width - SAFETY_GAP_PX);
+        if (over <= 0) { spawn(); due = 0; } else due = lastPill.__pps ? now + (over / lastPill.__pps) * 1000 - 20 : 0;
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -3169,7 +3173,7 @@ function BitcoinNodePanel({ nodeInfo, sync = null, zmq = null, tt = (x) => x }) 
 const NF_RGB = IS_CASH ? '52, 211, 153' : '245, 166, 35';
 const NF_HOT = IS_CASH ? '167, 243, 208' : '245, 200, 110';
 const NF_DIM = IS_CASH ? 'rgba(20, 90, 60, 0.18)' : 'rgba(120, 90, 30, 0.18)';
-function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
+function NonceField({ hashrate, huntAnim, performanceMode, found = null, best = 0, need = 0, netBlocks = null, aliases = null, tt }) {
   const canvasRef = useRef(null);
   const lightningGLCanvasRef = useRef(null);   // rev54: WebGL canvas for lightning mode
   const lightningGLRef = useRef(null);          // rev54: WebGL renderer instance
@@ -3179,9 +3183,9 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
   const animRef = useRef(0);
   const dimsRef = useRef({ w: 600, h: 130, dpr: 1 });
   // Per-animation state refs (each only initialized when its animation runs)
-  const cellsRef = useRef(null);             // nonce field cells
-  const strikeRef = useRef({ active: false, t: 0, x: 0, y: 0 });
-  const scanXRef = useRef(0);
+  // 3.9.55: what the two that are made of real shares need: the field's picture, when it was made, what a finger finds, and
+  // the hashes of the network's latest blocks, which come down until the first share is there
+  const fieldRef = useRef({ map: null, at: 0, line: 0 }), hitRef = useRef(null), lastBlocks = useRef([]); lastBlocks.current = (netBlocks || []).filter((b) => b && /^0{8}[0-9a-f]{56}$/.test(String(b.hash || b.id || ''))).slice(0, 12).map((b) => ({ block: b, hash: String(b.hash || b.id).slice(0, 28) }));
   const lightningRef = useRef({ bolts: null, megaBolt: null });
   // 3.9.40: in some themes The Strike hits something of their own (components/looks/strikes.js), drawn on the plain canvas
   const ownStrike = useMemo(ownStrikes, []), strikesRef = useRef(null);
@@ -3189,8 +3193,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
   // v1.11.x: ticker state. Same pattern as constellation-2d.js — persists
   // canvas-local arrays under refs so the animation useEffect doesn't need
   // to rebuild on every prop change.
-  const tickerColumnsRef = useRef(null);
-  const tickerWinnerAccumRef = useRef(0);
+  const tickerRef = useRef(null);
   const rainRef = useRef(null), rainGLCanvasRef = useRef(null);      // draws them (hash-rain.js)
   // v1.11.x: Block-found celebration moved to a full-screen one (BlockFoundModal).
   // The in-card overlay was dropped — it duplicated that one's purpose
@@ -3202,7 +3205,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
 
   // Keep latest props accessible inside the rAF loop without triggering re-mount
   useEffect(() => {
-    hrRef.current = hashrate || 0;
+    hrRef.current = hashrate || 0; huntRate(hashrate);
   }, [hashrate]);
   // 3.9.41: a block you found (huntFound.js). It comes up once the card is looked at, with one
   // great strike, and stands there for as long as `found` says; foundBox is where, for the strikes
@@ -3250,14 +3253,6 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       intersectionObserver.observe(container);
     }
 
-    // Nonce-field grid params (only used by 'noncefield' draw fn)
-    const COLS = 32;
-    const ROWS = 6;
-    const TOTAL_CELLS = COLS * ROWS;
-    if (!cellsRef.current || cellsRef.current.length !== TOTAL_CELLS) {
-      cellsRef.current = new Float32Array(TOTAL_CELLS);
-    }
-
     const resize = () => {
       // v1.8.5: read actual container height (mirrors Pulse pattern at line ~5499).
       // Previously hardcoded 130, which kept the canvas backing-store fixed even
@@ -3287,95 +3282,25 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
     // found says nothing
     const feed = beatFeed(); let coming = [], frameAt = 0; const lastX = [];
     const landing = (lead = 8, only = null) => { const out = []; coming = coming.filter((b) => { const now = b.at <= frameAt + lead && (!only || only(b)); if (now) out.push(b); return !now; }); return out; };
-    const say = (x, y, b) => {
+    const say = (x, y, b, side = 0) => {
       const F = foundUp.current && (foundBox.current || { x: -1e4, y: -1e4, w: 2e4, h: 2e4 }), { w: W, h: H } = dimsRef.current;
-      if (!(F && x > F.x - 24 && x < F.x + F.w + 24 && y > F.y - 16)) sayShare(saidRef.current, b, x, y, W, H);
+      if (!(F && x > F.x - 24 && x < F.x + F.w + 24 && y > F.y - 16)) sayShare(saidRef.current, b, x, y, W, H, side);
     };
     // somewhere from a to b, well away from where the last two came down: their words stand there still
     const clearOf = (a, b) => { let x = a + Math.random() * (b - a); const far = (v) => Math.min(...lastX.map((o) => Math.abs(o - v)), b - a); for (let k = 0; k < 5; k++) { const v = a + Math.random() * (b - a); if (far(v) > far(x)) x = v; } lastX.push(x); if (lastX.length > 2) lastX.shift(); return x; };
 
-    // ─── Nonce Field (original) ───────────────────────────────────────────
+    // ─── Nonce Field ──────────────────────────────────────────────────────
+    // Every light is a share, in the block its nonce lies in (hunt-shares.js; nonce-field-webgl.js draws it). The picture of
+    // the lights is made again when one comes and ten times a second otherwise, for they fade slowly.
+    const fieldHigh = (H) => Math.max(60, H - (window.innerWidth >= 1700 ? 46 : 36));      // over its two lines of words (HuntLines.jsx)
+    const lightsNow = (W, H, now = Date.now()) => { const f = fieldRef.current, field = fieldOf(W, H), shares = knownShares(now); if (!f.map || f.map.length !== field[0] * field[1] * 4) f.map = new Uint8Array(field[0] * field[1] * 4); lightMap(shares, field, now, GOLD, f.map); f.at = now; return { field, map: f.map }; };
+    // those that land now: → where each is, 0 to 1
+    const landInField = (W, H) => landing().map((b) => { const s = noteShare(b), at = s && s.nonce != null ? spotOf(s.nonce, W, H) : null; if (at) say(at.x, at.y, b); return at && { x: at.x / W, y: at.y / H, power: b.f, gold: b.f >= GOLD }; }).filter(Boolean);
+    // without a graphics card: the same lights in plain rectangles
     const drawNonceField = (dt, W, H) => {
-      const cells = cellsRef.current;
-      // Decay all cells slowly
-      const decay = Math.min(1, dt * 1.4);
-      for (let i = 0; i < cells.length; i++) {
-        if (cells[i] > 0) cells[i] = Math.max(0, cells[i] - decay * cells[i]);
-      }
-      const ths = (hrRef.current || 0) / 1e12;
-      const cellsPerSec = ths > 0 ? Math.min(160, 18 + ths * 1.2) : 4;
-      const expectedSpawns = cellsPerSec * dt;
-      let spawns = Math.floor(expectedSpawns);
-      if (Math.random() < (expectedSpawns - spawns)) spawns += 1;
-      for (let i = 0; i < spawns; i++) {
-        const idx = Math.floor(Math.random() * TOTAL_CELLS);
-        cells[idx] = Math.min(1, cells[idx] + 0.6 + Math.random() * 0.4);
-      }
-      scanXRef.current = (scanXRef.current + dt / 6) % 1;
-      const scanX = scanXRef.current * W;
-      const cellW = W / COLS;
-      const cellH = H / ROWS;
-      const dotMaxR = Math.min(cellW, cellH) * 0.32;
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const idx = r * COLS + c;
-          const x = c * cellW + cellW / 2;
-          const y = r * cellH + cellH / 2;
-          const v = cells[idx];
-          const distToScan = Math.abs(x - scanX);
-          const scanBoost = distToScan < cellW * 1.5 ? (1 - distToScan / (cellW * 1.5)) * 0.25 : 0;
-          const lit = Math.min(1, v + scanBoost);
-          if (lit < 0.05) {
-            ctx.fillStyle = NF_DIM;
-            ctx.beginPath(); ctx.arc(x, y, dotMaxR * 0.35, 0, Math.PI * 2); ctx.fill();
-          } else {
-            const alpha = 0.25 + lit * 0.75;
-            ctx.fillStyle = `rgba(${NF_RGB}, ${alpha})`;
-            ctx.shadowColor = `rgba(${NF_RGB}, 0.6)`;
-            ctx.shadowBlur = lit > 0.7 ? 8 : 4;
-            ctx.beginPath(); ctx.arc(x, y, dotMaxR * (0.45 + lit * 0.55), 0, Math.PI * 2); ctx.fill();
-            ctx.shadowBlur = 0;
-          }
-        }
-      }
-      // Strike: a bright burst for a share that lands (3.9.54; it came by chance before)
-      for (const b of landing()) {
-        const idx = Math.floor(Math.random() * TOTAL_CELLS);
-        const r = Math.floor(idx / COLS);
-        const c = idx % COLS;
-        strikeRef.current = { active: true, t: 0, x: c * cellW + cellW / 2, y: r * cellH + cellH / 2 };
-        cells[idx] = 1; say(strikeRef.current.x, strikeRef.current.y, b);
-      }
-      if (strikeRef.current.active) {
-        const s = strikeRef.current;
-        s.t += dt;
-        const life = 0.55;
-        if (s.t > life) { s.active = false; }
-        else {
-          const p = s.t / life;
-          const ringR = 3 + p * 30;
-          const ringAlpha = (1 - p) * 0.85;
-          ctx.strokeStyle = `rgba(255, 220, 140, ${ringAlpha})`;
-          ctx.lineWidth = 1.4;
-          ctx.shadowColor = 'rgba(255, 210, 122, 0.75)';
-          ctx.shadowBlur = 10;
-          ctx.beginPath(); ctx.arc(s.x, s.y, ringR, 0, Math.PI * 2); ctx.stroke();
-          ctx.shadowBlur = 0;
-          const burstAlpha = (1 - p) * 0.95;
-          ctx.fillStyle = `rgba(255, 240, 200, ${burstAlpha})`;
-          ctx.shadowColor = 'rgba(255, 240, 200, 0.9)';
-          ctx.shadowBlur = 16;
-          ctx.beginPath(); ctx.arc(s.x, s.y, 2.5 + (1 - p) * 2, 0, Math.PI * 2); ctx.fill();
-          ctx.shadowBlur = 0;
-        }
-      }
-      // Scan line itself
-      const scanGrad = ctx.createLinearGradient(scanX - 4, 0, scanX + 4, 0);
-      scanGrad.addColorStop(0, `rgba(${NF_RGB}, 0)`);
-      scanGrad.addColorStop(0.5, `rgba(${NF_RGB}, 0.18)`);
-      scanGrad.addColorStop(1, `rgba(${NF_RGB}, 0)`);
-      ctx.fillStyle = scanGrad;
-      ctx.fillRect(scanX - 4, 0, 8, H);
+      const pal = (_ssCurrentTheme() || {}).nonce || {}, to = (c, d) => (c || d).map((v) => Math.round(v * 255)), mid = to(pal.mid, [0.98, 0.58, 0.05]), dim = to(pal.dim, [0.14, 0.085, 0.022]); landInField(W, H);
+      const { field: [cols, rows], map } = lightsNow(W, H), w = W / cols, h = H / rows; ctx.fillStyle = `rgba(${dim.join()},.5)`; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) ctx.fillRect(x * w + 0.4, y * h + 0.4, w - 0.8, h - 0.8);
+      for (let i = 0; i < cols * rows; i++) { const v = map[i * 4 + 2]; if (v < 24) continue; ctx.fillStyle = map[i * 4] ? (map[i * 4 + 1] ? `rgba(255,214,102,${map[i * 4] / 255})` : `rgba(${mid.join()},${map[i * 4] / 255})`) : `rgba(${mid.join()},${v / 900})`; ctx.fillRect((i % cols) * w + 0.4, Math.floor(i / cols) * h + 0.4, w - 0.8, h - 0.8); }
     };
 
     // ─── Lightning Strike Field ───────────────────────────────────────────
@@ -3785,92 +3710,18 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       }
     };
 
-    // ─── Hash Ticker (Matrix Rain) ──────────────────────────
-    // v1.11.x: ported from PulsePanel. Hashrate-driven hex/BTC-glyph rain
-    // with periodic gold "winner" highlights. State held on tickerColumnsRef
-    // (per-column drop arrays) and tickerWinnerAccumRef (accumulator for
-    // periodic winner spawns). A found block has its full-screen celebration;
-    // the in-card surface stays as the running hash rain only.
-    const HEX_CHARS = '0123456789abcdef';
-    const drawTicker = (dt, W, H, quiet = false, still = false) => {      // quiet: a step on, with nothing drawn
-      // v1.11.x: BTC symbols are hardcoded ON (no toggle). Winner drops
-      // and gold-idx positions render as Bitcoin (₿) glyph; other positions
-      // render as hex characters. Decided to drop the toggle entirely —
-      // one less knob, and the BTC glyphs make the ticker feel like
-      // "Bitcoin streaming through your fleet" which is the point.
-      if (!tickerColumnsRef.current) tickerColumnsRef.current = [];
-      const columns = tickerColumnsRef.current;
-
-      const CHAR_W = RAIN.w;
-      const CHAR_H = RAIN.h;
-
-      // Hunt animations don't have an "enabled" flag like Pulse did
-      // (Pulse's enabled=false dimmed everything when network broadcasting
-      // was off). Hunt's ticker is always-on — it visualizes your hashrate
-      // which always exists. Hardcoding enabled=true.
-      const ths = (hrRef.current || 0) / 1e12;
-      const maxColumns = Math.floor(W / CHAR_W);
-      const columnCount = Math.min(maxColumns, 10 + Math.floor(ths * 0.4));
-      const fallSpeed = 35 + Math.min(120, ths * 0.8);
-
-      while (columns.length < columnCount) {
-        columns.push({ drops: [], spawnAccum: Math.random() });
-      }
-      while (columns.length > columnCount) columns.pop();
-      const spacing = columnCount > 0 ? W / columnCount : W;
-      for (let i = 0; i < columns.length; i++) {
-        columns[i].x = spacing * i + spacing / 2;
-      }
-
-      // 3.9.54: a golden one for each share that lands (they came by the hashrate before); one that is in sight, and not low down
-      if (quiet || still) { tickerWinnerAccumRef.current += dt * 1.2; while (tickerWinnerAccumRef.current >= 1) { tickerWinnerAccumRef.current -= 1; const col = columns[Math.floor(Math.random() * columns.length)]; if (col && col.drops.length) { col.drops[0].isWinner = true; col.drops[0].winnerLife = 0; } } }
-      else for (const b of landing()) {
-        const seen = columns.flatMap((col) => col.drops.filter((d) => d.isWinner === undefined).map((d) => [col, d, d.y + CHAR_H * (d.chars.length - 1)])).filter(([, , y]) => y > H * 0.15 && y < H * 0.7);
-        const all = seen.length ? seen : columns.flatMap((col) => col.drops.slice(0, 1).map((d) => [col, d, d.y + CHAR_H * (d.chars.length - 1)])), one = all[Math.floor(Math.random() * all.length)]; if (!one) continue;
-        one[1].isWinner = true; one[1].winnerLife = 0; say(one[0].x, Math.max(20, Math.min(H, one[2])), b);
-      }
-
-      const rowsOnScreen = Math.max(8, Math.floor(H / CHAR_H));
-      const maxDropsPerCol = Math.max(3, Math.ceil(rowsOnScreen / 2.5));
-      const spawnGap = Math.max(0.25, 1.6 / (rowsOnScreen / 8));
-
-      for (const col of columns) {
-        col.spawnAccum -= dt * (fallSpeed / 60);
-        if (col.spawnAccum <= 0 && col.drops.length < maxDropsPerCol) {
-          const len = 6 + Math.floor(Math.random() * 14);
-          const chars = [];
-          for (let i = 0; i < len; i++) chars.push(HEX_CHARS[Math.floor(Math.random() * 16)]);
-          col.drops.push({
-            y: -CHAR_H * len, chars,
-            speedMul: 0.85 + Math.random() * 0.4,
-            nextChange: 0.05 + Math.random() * 0.15,
-            sinceChange: 0,
-            goldIdx: Math.random() < 0.25 ? Math.floor(Math.random() * len) : -1,
-          });
-          col.spawnAccum = (spawnGap * 0.4) + Math.random() * spawnGap;
-        }
-        for (let i = col.drops.length - 1; i >= 0; i--) {
-          const d = col.drops[i];
-          d.y += fallSpeed * d.speedMul * dt;
-          d.sinceChange += dt;
-          if (d.sinceChange >= d.nextChange) {
-            d.chars[Math.floor(Math.random() * d.chars.length)] = HEX_CHARS[Math.floor(Math.random() * 16)];
-            d.sinceChange = 0;
-            d.nextChange = 0.05 + Math.random() * 0.15;
-          }
-          if (d.isWinner !== undefined) d.winnerLife += dt;
-          if (d.y > H + CHAR_H * d.chars.length) col.drops.splice(i, 1);
-        }
-      }
-      if (quiet) return;
-
-      // v1.11.47: themed ticker bg + colors. Read from document attribute
-      // each frame — accommodates theme switches without component remount.
-      // Leading letters are bright, those above them fade, and a winner's are gold with the
-      // coin in front (v1.11.x). 3.9.51: by the graphics card, from letters made once (hash-rain.js)
+    // ─── Hash Ticker ────────────────────────────────────────
+    // Every strand is the hash of one of the latest shares, and how many there are and how fast they fall is the pool's
+    // hashrate (hash-rain.js). A share that lands comes in gold. While there are none at all, the network's latest blocks come down.
+    const drawTicker = (dt, W, H, still = false) => {
+      const rain = still ? createRain() : tickerRef.current || (tickerRef.current = createRain()), shares = knownShares(), high = H - (H > 150 ? 40 : 34);
+      rain.step(dt, W, H, (hrRef.current || 0) / 1e12, shares.length ? shares : lastBlocks.current);
+      if (still) shares.slice(-3).forEach((s, i) => rain.land({ hash: hashOf(s), f: s.f, share: s }, W, high, { at: W * [0.24, 0.52, 0.79][i], shown: 1 }));
+      else for (const b of landing()) { const s = noteShare(b), at = rain.land({ hash: hashOf(s || b), f: b.f, share: s }, W, high); if (at || b.n > 1) { const to = at && (at.x < W * 0.55 ? 1 : -1); say(at ? at.x + to * at.half : W / 2, at ? at.y + 8 : high * 0.5, b, to || 0); } }
+      if (!still) hitRef.current = (x, y) => { const s = rain.at(x, y); return s && s.of ? { share: s.of, x: s.x, y: Math.min(high, y), hash: true } : null; };
       const look = THEMES[_ssCurrentThemeId() || 'classic'] || THEMES.classic, glCanvas = still ? null : rainGLCanvasRef.current;
       if (!rainRef.current) rainRef.current = rainPainter(drawBtcGlyph, () => __btcGlyphReady, () => IS_CASH ? 1.05 * (__btcGlyphImg.naturalWidth || 2) / (__btcGlyphImg.naturalHeight || 1) : 1);
-      const withCard = rainRef.current(ctx, glCanvas, columns, W, H, dimsRef.current.dpr || 1, look.ticker || RAIN_PLAIN);
+      const withCard = rainRef.current(ctx, glCanvas, rain.columns, rain.fresh, W, H, dimsRef.current.dpr || 1, look.ticker || RAIN_PLAIN);
       if (glCanvas) { const v = withCard ? 'visible' : 'hidden'; if (glCanvas.style.visibility !== v) glCanvas.style.visibility = v; }
       return withCard;
     };
@@ -3893,23 +3744,26 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       if (a === 'lightning' && ownStrike) { ctx.clearRect(0, 0, W, H); (strikesRef.current || (strikesRef.current = createStrikes())).pose(ctx, W, H, dimsRef.current.dpr || 1); return; }      // its paintings come in late, too
       if (still.more !== STILL_AGAIN) return;
       ctx.clearRect(0, 0, W, H);
-      if (a === 'ticker') { for (let i = 0; i < 70; i++) drawTicker(0.1, W, H, i < 69, true); return; }      // the last step alone is drawn: Safari stood still for seconds over all seventy
+      if (a === 'ticker') { drawTicker(0, W, H, true); return; }
+      if (a === 'noncefield') H = fieldHigh(H);
       const cv = document.createElement('canvas'); cv.style.cssText = `position:absolute;left:-9999px;top:0;width:${W}px;height:${H}px`; container.appendChild(cv);
       try {
         const r = a === 'lightning' ? createLightningWebGL(cv, { theme: _ssCurrentTheme() }) : createNonceFieldWebGL(cv, { theme: _ssCurrentTheme() });
         if (r && !r.failed) {
           r.resize();
-          if (a === 'lightning') { for (const [x, type, to] of foundUp.current ? [[0.17, 'gold'], [0.5, 'mega', foundBox.current ? (foundBox.current.y + 8) / H : 0.5], [0.84, 'gold']] : [[0.24], [0.52, 'gold'], [0.79]]) r.spawnBolt({ x: W * x, type, ...(to ? { targetY: H * to } : {}) }); r.step(0.05, ths, false); } else r.step(6.4, ths, {});
+          if (a === 'lightning') { for (const [x, type, to] of foundUp.current ? [[0.17, 'gold'], [0.5, 'mega', foundBox.current ? (foundBox.current.y + 8) / H : 0.5], [0.84, 'gold']] : [[0.24], [0.52, 'gold'], [0.79]]) r.spawnBolt({ x: W * x, type, ...(to ? { targetY: H * to } : {}) }); r.step(0.05, ths, false); } else { const { field, map } = lightsNow(W, H); r.step(0, { field, map }); }
           ctx.drawImage(cv, 0, 0, W, H); r.destroy();
           const g = cv.getContext('webgl2') || cv.getContext('webgl'), off = g && g.getExtension('WEBGL_lose_context'); if (off) off.loseContext();
           return;
         }
       } catch (_) { /* drawn without the graphics card, then */ } finally { cv.remove(); }
-      for (let i = 0; i < 14; i++) { ctx.clearRect(0, 0, W, H); if (a === 'lightning') drawLightning(0.03, W, H); else drawNonceField(0.05, W, H); }
+      if (a === 'noncefield') { ctx.clearRect(0, 0, W, H); drawNonceField(0, W, H); return; }
+      for (let i = 0; i < 14; i++) { ctx.clearRect(0, 0, W, H); drawLightning(0.03, W, H); }
     };
     let bare = false;      // nothing is drawn on the plain canvas
     let nap = 0; const later = () => { clearTimeout(nap); nap = setTimeout(() => { animRef.current = requestAnimationFrame(draw); }, 450); };
 
+    let sized = -1e9;
     const draw = (now) => {
       const dt = Math.min(0.1, (now - lastFrameRef.current) / 1000);
       lastFrameRef.current = now;
@@ -3924,9 +3778,10 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       // Self-heal stale dims. v1.8.8-rev15: in vertical-scroll (non-carousel)
       // mode the parent flex chain occasionally finishes laying out AFTER the
       // initial ResizeObserver callback fires, leaving dimsRef pointing at the
-      // 600×130 default. Detect mismatch and re-measure inline.
-      const live = container.getBoundingClientRect();
-      if (live.width >= 60 && live.height >= 60
+      // 600×130 default. Detect mismatch and re-measure inline (now and then, 3.9.55: in every frame it cost the browser
+      // a layout of the whole page).
+      const live = now - sized > 400 ? container.getBoundingClientRect() : null; if (live) sized = now;
+      if (live && live.width >= 60 && live.height >= 60
           && (Math.abs(live.width  - dimsRef.current.w) > 2
            || Math.abs(live.height - dimsRef.current.h) > 2)) {
         resize();
@@ -3946,6 +3801,8 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         const key = `${a} ${Math.round(W)}x${Math.round(H)}`;
         if (still.key !== key) { still.key = key; still.more = STILL_AGAIN; }
         const min = a === 'lightning' && ownStrike ? Math.floor(Date.now() / 60000) : 0; if (still.min !== min) { still.min = min; still.more = Math.max(still.more, 1); }      // Steampunk's clock tower is right by the minute
+        const real = a === 'ticker' || a === 'noncefield' ? `${Math.floor(Date.now() / 60000)} ${sharesTaken()}` : ''; if (still.real !== real) { still.real = real; still.more = STILL_AGAIN; }      // and so are the shares
+        if (a === 'noncefield') hitRef.current = (x, y) => shareAt(knownShares(), x, y, W, fieldHigh(H), Date.now()); else if (a !== 'ticker') hitRef.current = null;
         if (still.more > 0) { drawStill(a, W, H); still.more--; } bare = false;
         later();
         return;
@@ -4012,18 +3869,11 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
           else nonceFieldGLRef.current = { failed: true };
         }
         if (nonceFieldGLRef.current && !nonceFieldGLRef.current.failed) {
-          // rev60 fix: removed broken spikesRef.current loop — that ref
-          // doesn't exist in NonceField scope (it lives on the main app
-          // component), so the for-of threw ReferenceError every frame and
-          // crashed the rAF loop. Block-found events visually escalate via
-          // the full-screen celebration anyway, so the in-card
-          // strike trigger isn't needed for the user-facing experience.
-          //
-          // rev59 fix: opts={} — the previous { enabled: enabled } also
-          // referenced an undefined variable. Renderer dims itself when
-          // hashrate hits 0.
-          for (const b of landing()) { nonceFieldGLRef.current.triggerStrike({ power: b.f, gold: b.f >= GOLD }); say(W / 2 + (Math.random() - 0.5) * W * 0.3, H * 0.6, b); }      // 3.9.54: a wave through the field for each share
-          nonceFieldGLRef.current.step(dt, (hrRef.current || 0) / 1e12, {});
+          const high = fieldHigh(H), now = Date.now(), f = fieldRef.current, new_ = landInField(W, high); for (const q of new_) nonceFieldGLRef.current.strike(q);
+          const lights = new_.length || now - f.at > 100 || !f.map || f.wide !== `${W} ${high}` ? lightsNow(W, high, now) : null; if (lights) { f.field = lights.field; f.wide = `${W} ${high}`; }
+          // the line runs over it as the miners do, only that they do it hundreds or thousands of times a second: a little faster with every tenfold
+          const passes = passesOf(hrRef.current); nonceFieldGLRef.current.step(dt, { field: f.field, map: lights ? lights.map : null, pace: hrRef.current > 0 ? 0.16 + 0.045 * Math.max(0, Math.min(7, Math.log10(Math.max(1e-3, passes)) + 1)) : 0 });
+          hitRef.current = (x, y) => shareAt(knownShares(), x, y, W, high, Date.now());
           bare = true; animRef.current = requestAnimationFrame(draw);
           return;
         }
@@ -4037,7 +3887,7 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       if (a === 'lightning') drawLightning(dt, W, H);
       else if (a === 'pickaxe') drawPickaxe(dt, W, H);
       else if (a === 'ticker') bare = drawTicker(dt, W, H);
-      else drawNonceField(dt, W, H);
+      else { drawNonceField(dt, W, fieldHigh(H)); hitRef.current = (x, y) => shareAt(knownShares(), x, y, W, fieldHigh(H), Date.now()); }
 
       animRef.current = requestAnimationFrame(draw);
     };
@@ -4063,8 +3913,15 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
     };
   }, []); // mount-once; reads vary via refs
 
+  // 3.9.55: a finger on a light or on a strand: whose share it is, how good, when it came, and its nonce or its hash (or which
+  // of the network's blocks, while there are no shares). Anywhere else the tap is the card's own
+  const tapped = (e) => {
+    const box = containerRef.current, r = box && box.getBoundingClientRect(), hit = r && hitRef.current && (huntAnim === 'ticker' || huntAnim === 'noncefield') && hitRef.current((e.clientX - r.left) * (box.offsetWidth / r.width), (e.clientY - r.top) * (box.offsetHeight / r.height)); if (!hit) return;
+    e.stopPropagation(); const s = hit.share, k = s.block; tellOf(saidRef.current, { x: hit.x, y: hit.y, head: k ? `${tt('Block')} ${fmtNum(k.height)}` : shortDiff(s.d), great: !!s.best || s.f >= GOLD, who: k ? k.pool : displayName(s.who, aliases), ago: timeAgo(k ? k.timestamp * 1000 : s.at), code: hit.hash ? `${hashOf(s)}…` : `nonce ${s.nonce.toString(16).padStart(8, '0')}` }, box.offsetWidth, box.offsetHeight);
+  };
+
   return (
-    <div data-hunt-view={huntAnim} ref={containerRef} style={{
+    <div data-hunt-view={huntAnim} ref={containerRef} onClick={tapped} style={{
       // v1.8.5: container fills its parent slot. HuntPanel wraps this in a
       // flex:1 div, so the canvas now grows into whatever vertical space is
       // left in the card after the header / reward / fees / stats rows have
@@ -4113,10 +3970,10 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
       }}/>
       {/* rev55+: dedicated WebGL canvas for noncefield (Particle Stream).
           Same separation rationale as lightning above. */}
-      <canvas ref={nonceFieldGLCanvasRef} style={{
+      <canvas ref={nonceFieldGLCanvasRef} data-hunt-field="" style={{
         display: huntAnim === 'noncefield' && !performanceMode ? 'block' : 'none',
-        position: 'absolute', inset: 0,
-        width: '100%', height: '100%',
+        position: 'absolute', left: 0, top: 0,
+        width: '100%', height: 'calc(100% - var(--hunt-foot, 36px))',
       }}/>
       {/* 3.9.51: the Hash Ticker's, for the same reason */}
       <canvas ref={rainGLCanvasRef} data-hunt-rain="" style={{
@@ -4124,13 +3981,15 @@ function NonceField({ hashrate, huntAnim, performanceMode, found = null, tt }) {
         position: 'absolute', inset: 0,
         width: '100%', height: '100%',
       }}/>
+      {huntAnim === 'ticker' && <HashLines best={best} need={need} still={!!performanceMode} bg={((THEMES[_ssCurrentThemeId() || 'classic'] || THEMES.classic).ticker || RAIN_PLAIN).bg} tt={tt}/>}
+      {huntAnim === 'noncefield' && <FieldLines hashrate={hashrate} still={!!performanceMode} nameOf={(n) => displayName(n, aliases)} tt={tt}/>}
       <div ref={saidRef} aria-hidden="true" data-hunt-said="" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 2 }}/>
       {shownFound && <HuntFound found={shownFound} storm={huntAnim === 'lightning' && ownStrike} pick={huntAnim === 'pickaxe'} still={!!performanceMode} box={foundBox} tt={tt}/>}
     </div>
   );
 }
 
-function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, huntAnim, performanceMode, found = null, onOpen, lang = 'en' }) {
+function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, huntAnim, performanceMode, found = null, best = 0, need = 0, netBlocks = null, aliases = null, onOpen, lang = 'en' }) {
   const L = part();
   const tt = useMemo(() => makeTT(lang), [lang]);
   const { perBlock=0, expectedDays=null, perDay=0, perWeek=0, perMonth=0, perYear=0 } = odds||{};
@@ -4202,7 +4061,7 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
             </span>
           </div>
           <div style={{flex:1, minHeight:0, display:'flex'}}>
-            <NonceField hashrate={hashrate} huntAnim={huntAnim} performanceMode={performanceMode} found={found} tt={tt}/>
+            <NonceField hashrate={hashrate} huntAnim={huntAnim} performanceMode={performanceMode} found={found} best={best} need={need} netBlocks={netBlocks} aliases={aliases} tt={tt}/>
           </div>
         </div>
 
@@ -4618,6 +4477,12 @@ function loadHuntAnim() {
     return HUNT_ANIM_OPTIONS.some(o => o.id === v) ? v : HUNT_ANIM_DEFAULT;
   } catch { return HUNT_ANIM_DEFAULT; }
 }
+// what each of them shows (3.9.55). Gavin: "So explain how the nonce field and hash ticker show shares or work?"
+const HUNT_SAYS = {
+  noncefield: 'Every light is one of your shares, where its nonce lies among all 4.29 billion. Good ones stay longer. Tap a light to see whose it is.',
+  ticker: 'Every strand is the hash of one of your shares. New ones shine, and the better the share, the larger they are. Tap one to see whose it is.',
+  lands: 'Every hit is one of your shares, the moment it lands. The better the share, the bigger the hit.',
+};
 function saveHuntAnim(v) { try { localStorage.setItem(LS_HUNT_ANIM, String(v)); } catch {} }
 
 // Detects whether the user is on a "mobile" viewport. Returns true for
@@ -7648,7 +7513,7 @@ function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, 
         fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',
         marginTop: 6, lineHeight: 1.5,
       }}>
-        {tt('Choose how the nonce-search visualization on the Hunt card is rendered.')}
+        {tt(HUNT_SAYS[huntAnim] || HUNT_SAYS.lands)}
       </div>
 
       {/* v1.11.x: Bitcoin Symbols toggle removed entirely. The Hash Ticker
@@ -7680,7 +7545,7 @@ function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, 
             fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',
             marginTop: 6, lineHeight: 1.5,
           }}>
-            {IS_CASH ? tt('Replays the fullscreen celebration that fires on a real block discovery.') : tt('Replays the fullscreen celebration that fires on a real block discovery, using the animation theme selected above.')}
+            {tt('Replays the fullscreen celebration that fires on a real block discovery.')}
           </div>
         </>
       )}
@@ -16543,7 +16408,7 @@ export default function App() {
     network: <NetworkCard tt={tt} network={poolState?.network} blockReward={poolState?.blockReward} mempool={poolState?.mempool} nodeInfo={poolState?.nodeInfo} prices={poolState?.prices} currency={currency} privateMode={!!poolState?.privateMode} latestBlock={IS_CASH ? poolState?.netBlocks?.[0] : poolState?.latestBlock} netBlocks={poolState?.netBlocks}/>,
     node: <BitcoinNodePanel tt={tt} nodeInfo={poolState?.nodeInfo} sync={poolState?.sync} zmq={poolState?.zmq}/>,
     stratum: <StratumPanel tt={tt} payoutAddress={poolState?.payoutAddress} stratumHealth={stratumHealth} startedAt={poolState?.shareStatsStartedAt} sv2Key={LS_PORTS.sv2Pubkey}/>,
-    hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} found={foundOnHunt} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
+    hunt: <HuntPanel odds={poolState?.odds} hashrate={poolState?.hashrate?.current} blockReward={poolState?.blockReward} mempool={poolState?.mempool} prices={poolState?.prices} currency={currency} huntAnim={huntAnim} performanceMode={performanceMode} found={foundOnHunt} best={Number(poolState?.bestshare) || 0} need={Number(poolState?.network?.difficulty) || 0} netBlocks={poolState?.netBlocks} aliases={aliases} onOpen={()=>setShowReckoning(true)} lang={lang}/>,
     luck: <LuckCard tt={tt} luck={poolState?.luck} odds={poolState?.odds} effort={poolState?.snapshots?.blockEffort} sharesThisRound={Math.max(0,(poolState?.shares?.accepted||0)-(poolState?._sharesAtLastBlock||0))} netDiff={Number(poolState?.network?.difficulty) || 0}/>,
     retarget: IS_CASH ? null : <RetargetCard tt={tt} lang={lang} retarget={poolState?.retarget}/>,
     shares: <ShareCard tt={tt} lang={lang} shares={poolState?.shares} pool={poolState?.pool} bestshare={poolState?.bestshare} bestshareLifetime={poolState?.bestshareLifetime} since={poolState?.shareStatsStartedAt} onOpen={()=>setShowShareStats(true)}/>,

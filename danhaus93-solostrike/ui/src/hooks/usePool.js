@@ -1,5 +1,6 @@
 import { heardShares } from '../share-clock.js';
 import { heardBeats } from '../share-beat.js';
+import { sharesStale } from '../hunt-shares.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { tidy } from '../tidy.js';
 // v3.3.0: the WebSocket carries the API key as a query param (headers aren't
@@ -103,7 +104,7 @@ export function usePool(again) {
       window._ssDebug.__lastSpawnReason = null;
     }
     ws.onopen = () => {
-      setConnected(true);
+      setConnected(true); sharesStale();      // 3.9.55: the shares that came while the line was down (hunt-shares.js)
       retryCount.current = 0;
       clearTimeout(retryRef.current);
     };

@@ -24,10 +24,12 @@ export function localeOf(l = lang) {
   try { new Intl.DateTimeFormat(out); } catch (_) { out = l === 'en' ? 'en' : HOME[l] || l; }
   return (kept[l] = out);
 }
+const dates = {};
 // when(ts, { month: 'short', day: 'numeric' }) -> 'Dec 25', '25 dic', '12月25日'
 export function when(at, how, l = lang) {
   const d = at instanceof Date ? at : new Date(at);
-  try { return new Intl.DateTimeFormat(localeOf(l), how).format(d); } catch (_) { return d.toLocaleString('en', how); }
+  const key = `${localeOf(l)} ${JSON.stringify(how)}`;      // each made once (3.9.55): some hundred of them were made a second
+  try { return (dates[key] = dates[key] || new Intl.DateTimeFormat(localeOf(l), how)).format(d); } catch (_) { return d.toLocaleString('en', how); }
 }
 // The header's clock: '9:53 AM' over 'FRI DEC 25 2026' in English, its own order elsewhere
 export function clockTime(d, l = lang) {

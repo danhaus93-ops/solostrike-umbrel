@@ -33,3 +33,15 @@ export function sayShare(box, b, x, y, W, H, side = 0) {
   e.saidAt = { x: px, y: py, w: w * 2, h, t: now, great }; e.style.left = `${px.toFixed(1)}px`; e.style.top = `${py.toFixed(1)}px`;
   while (box.childElementCount > MOST) box.firstElementChild.remove(); setTimeout(() => e.remove(), LASTS); return e;
 }
+
+// A share that was tapped, in the Nonce Field or the Hash Ticker (3.9.55): whose it is, how good, when it came, and its nonce
+// or its hash. It stays for a few seconds, beside a ring round the spot; the next one takes its place
+export function tellOf(box, { x, y, head = '', great = false, who = '', ago = '', code = '' }, W, H) {
+  if (!box) return null; for (const o of box.querySelectorAll('.hunt-tell, .hunt-ring')) o.remove();
+  const ring = document.createElement('span'), e = document.createElement('span'), bit = (tag, text) => { const n = document.createElement(tag); n.textContent = text; n.dir = 'auto'; return n; };
+  ring.className = `hunt-ring${great ? ' gold' : ''}`; ring.style.left = `${x.toFixed(1)}px`; ring.style.top = `${y.toFixed(1)}px`;
+  e.className = `hunt-tell${great ? ' gold' : ''}`; e.append(bit('b', head), bit('i', [who, ago].filter(Boolean).join(' · ')), bit('code', code)); box.append(ring, e);
+  // over it, or under it where there is no room; and inside
+  const w = e.offsetWidth, h = e.offsetHeight, top = y - h - 13 >= 2 ? y - h - 13 : Math.min(H - h - 2, y + 13); e.style.left = `${Math.max(3, Math.min(W - w - 3, x - w / 2)).toFixed(1)}px`; e.style.top = `${Math.max(2, top).toFixed(1)}px`;
+  setTimeout(() => { ring.remove(); e.remove(); }, 6500); return e;
+}

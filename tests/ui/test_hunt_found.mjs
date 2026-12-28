@@ -49,7 +49,7 @@ test('strikes land beside what stands there', () => {
 
 test('its words are there in every language, and the Hunt is given the block', () => {
   const words = src('i18n-cards.js').split('\n').find((l) => l.trim().startsWith("'BLOCK FOUND':")); assert.equal((words.match(/'[^']+'/g) || []).length, 19, 'eighteen languages and the English');
-  const app = src('App.jsx'); assert.ok(app.includes('found={foundOnHunt}') && app.includes('found={found} tt={tt}')); assert.ok(/party: !!blockFoundCelebration/.test(app));
+  const app = src('App.jsx'); assert.ok(app.includes('found={foundOnHunt}') && /<NonceField [^>]*found=\{found\}/.test(app)); assert.ok(/party: !!blockFoundCelebration/.test(app));
 });
 
 // The storms of the themes that have one of their own

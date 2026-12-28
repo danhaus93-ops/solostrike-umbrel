@@ -66,6 +66,7 @@ const { startStratumHealthPoller, getStratumHealth } = require('./stratum-health
 const { startBlockWatcher, makeLookupBlock } = require('./block-watcher');
 const { startShareWatcher, findShareByDiff, landedAt } = require('./share-watcher');
 const { createBeats, LAG: BEAT_LAG } = require('./share-beat');
+const { createHuntShares, detailOf } = require('./hunt-shares');      // 3.9.55
 const { noteNodeTip, zmqStatus } = require('./zmq-status');
 const { startNetworkStats, ownCensusCounts } = require('./network-stats');
 const { lsPlatform } = require('./platform');
@@ -207,7 +208,9 @@ function shareLanded(worker, at) {
   }, Math.max(100, landedTold + 1000 - Date.now()));
 }
 // and of the beat each one has: the moment its sound is heard, it strikes in The Hunt and "Last share" starts over
-const beats = createBeats({ tell: (list) => { if (wss.clients.size) broadcast({ type: 'BEATS', data: list }); } });
+// 3.9.55: the latest are kept with their nonces and hashes, for LoneStrike's Nonce Field and Hash Ticker (LoneStrike Cash has neither)
+const huntShares = isCash ? null : createHuntShares({ hashrate: () => state.hashrate && state.hashrate.current });
+const beats = createBeats({ tell: (list) => { if (huntShares) huntShares.told(list); if (wss.clients.size) broadcast({ type: 'BEATS', data: list }); } });
 const rentalOf = (k) => (k && rentals && rentals.is(k) ? k : '');      // for its own card
 const newBest = (d) => { const was = poolBestSinceReset(state); return was > 0 && d > was; };
 
@@ -1282,6 +1285,7 @@ app.get('/api/health/detailed', (req, res) => {
 });
 app.get('/api/state',  (req, res) => res.json(transformState(state)));
 app.get('/api/config', (req, res) => res.json(cfgPrivate()));
+app.get('/api/hunt-shares', (req, res) => res.json(huntShares ? huntShares.all() : { now: Date.now(), names: [], shares: [] }));      // 3.9.55
 // Wizard alias for /api/config — accepts {payoutAddress} only
 app.post('/api/setup', async (req, res) => {
   try {
@@ -2264,6 +2268,7 @@ async function main() {
   await fs.ensureDir(CONFIG_DIR);
   cfg = await loadConfig();
   const persist = await loadPersist();
+  if (huntShares) huntShares.load(persist.huntShares);
   if (persist.closestCalls) state.closestCalls = persist.closestCalls;
   if (persist.blocks) state.blocks = persist.blocks;
   if (Array.isArray(persist.blockIssues)) state.blockIssues = persist.blockIssues;
@@ -2533,7 +2538,8 @@ async function main() {
       rentals.share(worker, line);
       if (line.result !== true) return;
       const at = landedAt(line), d = Number(line.sdiff) || 0;
-      myWeek.share(Number(line.diff) || 0, d, at, worker); shareLanded(worker, at); beats.share(at, d, { best: newBest(d), who: rentalOf(worker) });
+      myWeek.share(Number(line.diff) || 0, d, at, worker); shareLanded(worker, at);
+      const x = huntShares && detailOf(line); beats.share(at, d, { best: newBest(d), who: rentalOf(worker), x: x ? [...x, worker] : null });
     } });
   // 3.9.24: made here, with savePersist, once the share watcher has loaded the
   // workers' counts it may start from (it reads shares only from its first
@@ -2566,6 +2572,7 @@ async function main() {
         ...(trophies ? { trophies: trophies.save() } : {}),
         ...(myWeek ? { weekLuck: myWeek.save(), champions: champions.save() } : {}),
         ...(reports && reports.last ? { weekReport: reports.last } : {}),
+        ...(huntShares ? { huntShares: huntShares.save() } : {}),
         soloSeen: Array.isArray(state.soloSeen) ? state.soloSeen : [],
         // 3.9.24: the Pulse Best Diff record (best-diff.js only ever called
         // savePersist() with nothing to save) and how far the block watcher

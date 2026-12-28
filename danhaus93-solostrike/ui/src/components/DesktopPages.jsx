@@ -322,6 +322,7 @@ const CSS = `
    PER-BLOCK ODDS header + BLOCK REWARD strip duplicate (and clip against) the
    desktop hunt-face readout below. Force the canvas to fill the slot. */
 .ssdesk .slot-hunt canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover}
+.ssdesk .slot-hunt canvas[data-hunt-field]{bottom:auto!important;height:calc(100% - var(--hunt-foot,36px))!important}   /* 3.9.55: over its two lines of words */
 /* hide the HuntPanel's text rows inside the slot so only the canvas shows.
    The panel content is: [odds-header row][nonce canvas][block-reward strip].
    We keep the wrapper that contains the canvas; hide the odds-header text row.
@@ -457,6 +458,9 @@ const CSS = `
 .ssdesk .fs-close{background:none;border:none;color:var(--text-2);cursor:pointer;font-size:1.3rem;line-height:1}
 .ssdesk .fs-stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:14px;overflow:hidden}
 .ssdesk .fs-stage>*{position:relative!important;width:100%!important;height:100%!important;background:transparent!important;border:none!important;box-shadow:none!important;padding:0!important;margin:0!important}
+/* 3.9.55: on a phone held sideways it takes the whole screen, and the Hunt's numbers, which had the picture lying over them, can be scrolled to */
+@media (max-height:560px){.ssdesk .fs-overlay{padding:6px}.ssdesk .fs-inner{width:100%;height:100%;border-radius:12px}.ssdesk .fs-head{padding:7px 14px}.ssdesk .fs-stage{padding:8px 12px}
+.ssdesk .fs-stage.fs-hunt{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}.ssdesk .fs-stage.fs-hunt>*{height:auto!important}.ssdesk .fs-stage.fs-hunt [data-hunt-view]{height:clamp(150px,46vh,240px)!important;max-height:240px!important}}
 `;
 
 /* ---------- AppHead (real ticker in marquee slot) ---------- */
@@ -1023,7 +1027,7 @@ export default function DesktopPages({
         <div className="fs-overlay" onClick={e=>{if(e.target===e.currentTarget)setFsCard(null);}}>
           <div className="fs-inner">
             <div className="fs-head"><span>{fsCard==='pulse'?_tt('Pulse'):_tt('The Hunt')}</span><button className="fs-close" onClick={()=>setFsCard(null)}>✕</button></div>
-            <div className="fs-stage">{cardComponents[fsCard]||null}</div>
+            <div className={`fs-stage fs-${fsCard}`}>{cardComponents[fsCard]||null}</div>
           </div>
         </div>
       )}

@@ -924,6 +924,10 @@ try:
     solves = [json.loads(l) for p in find_files(f'{d}/logs', '*.sharelog') for l in read_root(p).splitlines() if l.strip()]
     check('the share log records the winning share', any(l.get('result') is True and l.get('nonce') == found[1] for l in solves),
           [(l.get('result'), l.get('nonce')) for l in solves])
+    # 3.9.55: The Hunt shows each share by its nonce and its hash: they have to be the header's own
+    win = next((l for l in solves if l.get('result') is True and l.get('nonce') == found[1]), {})
+    check('with the hash that the block has on the chain, and the nonce that its header has',
+          win.get('hash') in (bh, bytes.fromhex(bh)[::-1].hex()) and int(win.get('nonce', '0'), 16) == rpc(A_RPC, 'getblockheader', [bh])['nonce'], (win.get('hash'), bh, win.get('nonce')))
     try:
         uf = json.loads(wait(lambda: read_root(f'{d}/logs/users/{ADDR}').strip(), 150, 'the user stats file'))
     except Exception as e:
@@ -967,6 +971,15 @@ try:
         check("API: and ckpool's own effort for the round", b0.get('effortSource') == 'ckpool'
               and isinstance(b0.get('effortPct'), (int, float)), b0)
         sh_ = st.get('shares') or {}
+        def hunt():
+            code, hs = http(apis['pass'], 'GET', '/api/hunt-shares', key=key)
+            return [x for x in (hs or {}).get('shares', []) if x[2] == int(found[1], 16) and x[3] == bh[:28]] if code == 200 else None
+        try:
+            its = wait(hunt, 40, 'the share in The Hunt')
+        except Exception as e:
+            print(f'    {e}', flush=True)
+            its = None
+        check("API: The Hunt has this share, by its nonce and the beginning of its hash", bool(its), http(apis['pass'], 'GET', '/api/hunt-shares', key=key))
         check('API: counts the accepted share', (sh_.get('acceptedCount') or sh_.get('accepted') or 0) >= 1, sh_)
         # 3.9.50: what the Year in Review goes by where the daily records begin too late
         life = (st.get('pool') or {}).get('sinceStart') or {}
@@ -1337,6 +1350,9 @@ try:
         check('SV2: with every field the dashboard reads, the SV2 worker and the SV2 port',
               not [k for k in API_FIELDS['share'] if k not in line] and line.get('workername') == SV2_USER
               and str(line.get('createinet', '')).endswith(':3336') and line.get('error') == 'Valid', line)
+        tip = rpc(A_RPC, 'getbestblockhash')
+        check('SV2: its hash is that of the block on the chain, and its nonce that of its header (3.9.55, The Hunt)',
+              line.get('hash') in (tip, bytes.fromhex(tip)[::-1].hex()) and int(line.get('nonce', '0'), 16) == rpc(A_RPC, 'getblockheader', [tip])['nonce'], (line.get('hash'), tip, line.get('nonce')))
     sp.close()
     if sv2_port:
         code, ports = http(sv2_port, 'GET', '/api/ports')
