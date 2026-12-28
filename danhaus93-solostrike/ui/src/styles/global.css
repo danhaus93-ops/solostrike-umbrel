@@ -1723,4 +1723,5 @@ body.ss-in-iframe .ss-app-header {
 .ls-foot[data-fit~="edge"] { padding-left:.4rem !important; padding-right:.4rem !important; letter-spacing:0 !important; }
 .ls-foot[data-fit~="short"] .ls-foot-engine i { display:none; }
 .ls-foot[data-fit~="dots"] .ls-foot-dot { display:inline-block; width:.3em; overflow:hidden; visibility:hidden; }
+.ls-foot[data-fit~="dots"] .ls-foot-tag { padding:1px 3px !important; letter-spacing:.02em !important; }
 .ls-foot[data-fit~="alone"] .ls-foot-by { display:none; }

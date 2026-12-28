@@ -42,6 +42,7 @@ def main():
     ap.add_argument('--dist', default='/tmp/ls-ui-dist')
     ap.add_argument('--chrome', default='/usr/bin/google-chrome')
     ap.add_argument('--webkit', action='store_true', help="Safari's engine, as Playwright installs it")
+    ap.add_argument('--coin', choices=('btc', 'bch'), help='one of the two apps; both without it')
     args = ap.parse_args()
     with sync_playwright() as p:
         browser, visit = T.dashboard(p, args)
@@ -60,7 +61,7 @@ def main():
         def fine(x, coin):
             return not x['out'] and len(x['ports']) == (2 if coin == 'bch' else 4) and x['high'] < 45
 
-        for coin in ('btc', 'bch'):
+        for coin in (args.coin,) if args.coin else ('btc', 'bch'):
             whole = f'{ENGINE[coin]["name"]} {ENGINE[coin]["version"]}'.upper()
             short = whole.split('-')[0] + ' ' + whole.split(' ')[1]
             print(f'[{coin}] Every theme, on phones')
@@ -122,7 +123,7 @@ def main():
             pg.set_viewport_size({'width': 430, 'height': 900})
             pg.wait_for_timeout(500)
             c = pg.evaluate(LOOK)
-            check('it comes with the next news of the pool, and fits when the page gets narrower and wider again', all(fine(y, coin) and y['engine'].upper() == whole for y in (a, b, c)) and c['fit'] == '' and c['word'] and not pg.errs, [(y['fit'], y['engine'], y['out'][:2]) for y in (a, b, c)] + pg.errs[:2])
+            check('it comes with the next news of the pool, and fits when the page gets narrower and wider again', all(fine(y, coin) and y['engine'].upper() in may for y, may in ((a, (whole,)), (b, (whole, short)), (c, (whole,)))) and c['fit'] == '' and c['word'] and not pg.errs, [(y['fit'], y['engine'], y['out'][:2]) for y in (a, b, c)] + pg.errs[:2])
             pg.context.close()
         browser.close()
     if T.failures:

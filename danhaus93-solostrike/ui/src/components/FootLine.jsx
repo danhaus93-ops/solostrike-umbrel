@@ -12,7 +12,7 @@ const STEPS = [
   ['closer', 'plain'],
   ['closer', 'plain', 'edge'],                        // narrower margins at both ends
   ['closer', 'plain', 'edge', 'short'],               // the engine by its short name: ckpool
-  ['closer', 'plain', 'edge', 'short', 'dots'],       // no dots between the ports
+  ['closer', 'plain', 'edge', 'short', 'dots'],       // no dots between the ports, and narrower tags
   ['closer', 'plain', 'edge', 'short', 'dots', 'alone'],      // and at last without the engine
 ];
 // of: a ref to the line, for whoever measures it, too. says: what stands in it that can change; it looks again then
