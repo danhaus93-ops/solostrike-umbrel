@@ -279,10 +279,15 @@ def main():
             # frames. And with one small miner: the fewer figures, the larger Steampunk's bulbs, and their plate with TH/s was
             # under the frame ("missing the firepower label"); with the 244.80 TH/s of the ones above it wasn't
             plan += [(c, t, z, 'en', 'moving') for c, t in (('btc', 'classic'), ('btc', 'steampunk'), ('btc', 'holidays'), ('bch', 'cash'), ('bch', 'steampunk'), ('bch', 'greenback'), ('bch', 'vault'), ('bch', 'roll'), ('bch', 'jade')) for z in ((667, 331), (812, 375), (932, 430), (1280, 600))]
+            # Hashrate Stability with the longest numbers (3.9.59: "237.5 / 252.0 T" pushed "Penurunan 24j" under Steampunk's
+            # frame; with the numbers of the ones above it depended on the hour they were tested at)
+            plan += [('btc', 'steampunk', (812, 375), l, 'long') for l in ('en', 'id', 'uk', 'de')]
             for coin, theme, size, lang, *full in plan:
-                if args.only and not re.search(args.only, f'{coin} {theme} {size[0]}x{size[1]} {lang}{" moving" if full else ""}'):
+                if args.only and not re.search(args.only, f'{coin} {theme} {size[0]}x{size[1]} {lang}{" " + full[0] if full else ""}'):
                     continue
-                more = {'store': {'ss_performance_mode_v1': 'false'}, 'hashrate': {**T.state(coin)['hashrate'], 'current': 3.12e12}} if full else {}
+                hr = T.state(coin)['hashrate']
+                more = {} if not full else {'store': {'ss_performance_mode_v1': 'false'}, 'hashrate': {**hr, 'current': 3.12e12}} if full[0] == 'moving' else {
+                    'hashrate': {**hr, 'history': [{**h, 'hr': 933.8e12 + 45e12 * math.sin(k / 40)} for k, h in enumerate(hr['history'])]}}
                 app, bad = App(coin, theme, size, lang, **more), []
                 for k in range(6):
                     app.to(k)
@@ -292,7 +297,7 @@ def main():
                 small = app.page.evaluate("() => { const e = document.querySelector('.ssdesk .shrink'), r = e.getBoundingClientRect(); return [+(e.dataset.shrink || 1), Math.round(e.offsetWidth), Math.round(r.width), Math.round(r.left)]; }")
                 if abs(small[0] - min(1, size[0] / 800)) > .002 or small[1] != max(800, size[0]) or abs(small[2] - size[0]) > 1 or abs(small[3]) > 1:
                     bad.append(('its size', small))
-                check(f'{coin} {theme} at {size[0]}x{size[1]}{"" if lang == "en" else " in " + lang}{", with everything that moves" if full else ""}: all six pages', not bad and not app.errors, (bad[:3], app.errors[:1]))
+                check(f'{coin} {theme} at {size[0]}x{size[1]}{"" if lang == "en" else " in " + lang}{"" if not full else ", with everything that moves" if full[0] == "moving" else ", with the longest numbers"}: all six pages', not bad and not app.errors, (bad[:3], app.errors[:1]))
                 app.close()
 
             # where scroll bars take room, one that comes up makes the columns narrower after their words were measured

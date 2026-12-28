@@ -100,6 +100,9 @@ releaseNotes: >-
   🧠 Half the memory again. The mining engine kept a second copy of every block template for ten minutes, about 100 MB in all, that nothing ever read. It now lets go of it as soon as your miners have their new job. In our test with blocks as big as Bitcoin's the engine needs 95 MB, where 3.9.57 needed 250 MB and grew.
 
 
+  📐 Hashrate Stability on a phone held sideways: a long number no longer pushes the word beside it under the frame.
+
+
   🔌 The pool restarts once with this update, and your miners connect again by themselves.
 
 

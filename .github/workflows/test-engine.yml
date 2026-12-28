@@ -634,6 +634,47 @@ jobs:
         if: ${{ !cancelled() && matrix.engine != 'Safari' }}
         run: python3 -u tests/ui/test_globe_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome /usr/bin/google-chrome
 
+  computer:
+    # The pages a computer shows, a tablet, and a phone on its side. In three parts next to each
+    # other (3.9.59): in one it took 21 minutes, and everything else waited for it.
+    name: The computer version, ${{ matrix.part.name }} (${{ matrix.engine.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        engine:
+          - { name: Chrome, args: --chrome /usr/bin/google-chrome }
+          - { name: Safari, args: --webkit }
+        part:
+          - { name: numbers and taps, args: "--part 'numbers|taps|fit'" }
+          - { name: room in LoneStrike, args: "--part room --only '^btc'" }
+          - { name: room in LoneStrike Cash, args: "--part room --only '^bch'" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow numpy
+      # as in the rental cards' job: give up on a stalled try, and try again
+      - name: Safari's engine
+        if: matrix.engine.name == 'Safari'
+        run: |
+          for i in 1 2 3; do
+            if timeout 300 python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1; then exit 0; fi
+            tail -20 "$RUNNER_TEMP/webkit-install.log"
+            sudo pkill -9 apt-get || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
+      - name: The computer version
+        run: python3 -u tests/ui/test_computer_pages_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.engine.args }} ${{ matrix.part.args }}
+
   settings:
     # Settings, used by tapping (3.9.42): every theme of both apps goes on with a tap on its
     # tile. LoneStrike Cash's four new looks didn't, and no test had ever tapped one. And the
@@ -679,10 +720,6 @@ jobs:
       - name: The banners at the top
         if: ${{ !cancelled() }}
         run: python3 -u tests/ui/test_banners_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
-      # and the pages a computer shows, a tablet, and a phone on its side
-      - name: The computer version
-        if: ${{ !cancelled() }}
-        run: python3 -u tests/ui/test_computer_pages_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
 
   hunt-found:
     # A block you found, on the Hunt card for a day (3.9.41): in every theme and with every
