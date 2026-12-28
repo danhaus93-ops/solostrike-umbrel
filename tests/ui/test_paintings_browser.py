@@ -7,8 +7,8 @@
   - that list in every language, on the smallest phone
   - the stones of the Near Strikes, one for each kind, in the Steampunk theme; bars in every other
   - the blocks the Hunt card's pickaxe strikes: plain ones (the painted ore is Steampunk's)
-  - the vault, every part of it
-  - a found block's coin, which stays until the screen closes
+  - the rental's block, every part of it, in both apps
+  - a found block, broken open over the whole screen: what is in it stays until the screen closes
 
 and that with every picture missing nothing breaks: plain shapes are drawn instead.
 
@@ -34,7 +34,7 @@ BCH = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt'
 INIT = ("localStorage.setItem('ls_news_seen_v1','all');localStorage.setItem('ss_wizard_completed_v1','true');"
         "localStorage.setItem('ss_lang_v1','en');localStorage.setItem('ss_api_key_v1','k');"
         "localStorage.setItem('ss_pulse_onboard_seen_v1','1');localStorage.setItem('ss_hunt_anim_v1','pickaxe');")
-PICTURES = re.compile(r'/(?:crew|gems|ore|vault|mine|badges|year)/')
+PICTURES = re.compile(r'/(?:crew|gems|ore|block|vault|mine|badges|year)/')
 CAME = "(k) => { const l = [...document.querySelectorAll(k)]; return l.length > 0 && l.every((i) => i.complete && i.naturalWidth > 0); }"
 # what in the list of miners is cut off or sticks out of it
 CUT = """() => {
@@ -262,28 +262,29 @@ def main():
                 check('  no page errors', app.errors == [], app.errors[:3])
                 app.close()
 
-        def vault():
-            print('--- the vault', flush=True)
-            net, hr, secs = 559.11e9, 10.2e15, 22320
-            rental = {'name': f'{BCH}.braiins', 'kind': 'braiins', 'proto': 'sv2', 'since': now - secs * 1000, 'last': now - 1000, 'hashrate': hr, 'average': hr, 'accepted': 4810, 'rejected': 4,
-                      'work': hr * secs / 4294967296, 'share': 0.986, 'vault': {'since': now - secs * 1000, 'work': hr * secs / 4294967296, 'top': [48.7e9, 21e9, 14e9], 'deep': {}}, 'blocks': [], 'tries': []}
-            parts = ('wall', 'inside', 'wheel', 'bolt', 'cash', 'pin', 'arm', 'leaf')
-            for pictures in (True, False):
-                app = App('bch', state(BCH, net, rentals=[rental], workers=[worker(BCH, 'braiins', hr, 'Braiins Rental', 'Rented')]), pictures=pictures)
-                app.page.locator('.vc-cells').first.wait_for(state='attached')
-                app.page.wait_for_timeout(2500)
-                if pictures:
-                    files = {u.split('?')[0]: s for u, s in app.came.items() if '/vault/' in u}
-                    check('every part of it is loaded', files == {f'/vault/{n}.webp': 200 for n in parts}, files)
-                colours = len(np.unique(np.asarray(app.shot(app.page.locator('.vc canvas').first).resize((64, 64))).reshape(-1, 3), axis=0))
-                check(f'{"painted" if pictures else "in plain shapes"}: it is drawn', colours > 200, colours)
-                check('  no page errors', app.errors == [], app.errors[:3])
-                app.close()
+        def block():
+            print("--- the rental's block", flush=True)
+            hr, secs = 10.2e15, 22320
+            for coin, addr, net, holds, x in (('bch', BCH, 559.11e9, 'bills', 'vc'), ('btc', BTC, 134.68e12, 'coins', 'mc')):
+                rental = {'name': f'{addr}.braiins', 'kind': 'braiins', 'proto': 'sv2', 'since': now - secs * 1000, 'last': now - 1000, 'hashrate': hr, 'average': hr, 'accepted': 4810, 'rejected': 4,
+                          'work': hr * secs / 4294967296, 'share': 0.986, 'vault': {'since': now - secs * 1000, 'work': hr * secs / 4294967296, 'top': [48.7e9, 21e9, 14e9], 'deep': {}}, 'blocks': [], 'tries': []}
+                for pictures in (True, False):
+                    app = App(coin, state(addr, net, rentals=[rental], workers=[worker(addr, 'braiins', hr, 'Braiins Rental', 'Rented')]), pictures=pictures)
+                    app.page.locator(f'.{x}-cells').first.wait_for(state='attached')
+                    app.page.wait_for_timeout(2500)
+                    if pictures:
+                        files = {u.split('?')[0]: s for u, s in app.came.items() if '/block/' in u}
+                        check(f'{coin}: every part of it is loaded, and only what it holds here', files == {f'/block/{n}.webp': 200 for n in ('cavern', 'cube', holds, 'stand', 'front', 'chunks', 'pick')}, files)
+                    colours = len(np.unique(np.asarray(app.shot(app.page.locator(f'.{x} canvas').first).resize((64, 64))).reshape(-1, 3), axis=0))
+                    check(f'{coin}, {"painted" if pictures else "in plain shapes"}: it is drawn', colours > 200, colours)
+                    check('  no page errors', app.errors == [], app.errors[:3])
+                    app.close()
 
         def found():
-            # 3.9.35: the coin stays for as long as the screen does; it went black after 5.5 s
+            # 3.9.35: the coin stayed for as long as the screen did; it had gone black after 5.5 s. 3.9.55: the block breaks open there,
+            # whatever the Hunt shows, and coins go on coming out of it
             print('--- a found block', flush=True)
-            for hunt in ('pickaxe', 'noncefield'):
+            for hunt in ('lightning', 'noncefield'):
                 app = App('btc', state(BTC, 134.68e12), still=False)
                 app.page.evaluate(f"localStorage.setItem('ss_hunt_anim_v1','{hunt}')")
                 app.page.reload()
@@ -291,15 +292,19 @@ def main():
                 app.page.wait_for_timeout(1500)
                 app.say(blocks=[{'height': 929001, 'hash': 'ab' * 32, 'ts': int(time.time() * 1000), 'worker': f'{BTC}.S19XP', 'reward': 3.13, 'amount': 3.13}])
                 app.page.locator('.ls-bfm').wait_for(timeout=8000)
-                app.page.wait_for_timeout(8500)
-                im = np.asarray(app.shot(app.page.locator('.ls-bfm canvas').last)).astype(np.float32)
-                r, g, b = im.reshape(-1, 3).T
-                coin = int(((r > 200) & (g > 90) & (g < 215) & (b < 90)).sum()) / len(r)
-                check(f'{hunt}: nine seconds in, the coin is still there', coin > 0.02, f'{coin:.3f}')
+                wide = app.page.evaluate("() => { const r = document.querySelector('.ls-bfm .bb canvas').getBoundingClientRect(); return r.width >= innerWidth - 1 && r.height > innerHeight * .6; }")      # it closes by itself after 15 s
+                gold = []
+                for wait in (8500, 700):
+                    app.page.wait_for_timeout(wait)
+                    r, g, b = np.asarray(app.shot(app.page.locator('.ls-bfm canvas').last)).astype(np.float32).reshape(-1, 3).T
+                    gold.append(int(((r > 200) & (g > 90) & (g < 215) & (b < 90)).sum()) / len(r))
+                check(f'{hunt}: nine seconds in, the gold is still there', min(gold) > 0.02, gold)
+                check('  and on the move', gold[0] != gold[1], gold)
+                check('  over the whole screen', wide)
                 check('  no page errors', app.errors == [], app.errors[:3])
                 app.close()
 
-        for part in (picking, standing, languages, stones, ore, vault, found):
+        for part in (picking, standing, languages, stones, ore, block, found):
             try:
                 part()
             except Exception as e:      # a missing element ends that part, not the run

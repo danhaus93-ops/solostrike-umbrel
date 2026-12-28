@@ -85,8 +85,8 @@ export async function drawRental({ hr, where, best, need, found = 0, at }, tt) {
     shade(g, W / 2, 700, 720, 520, 0.95); shade(g, W / 2, 700, 620, 430, 0.8);
   } else {
     // Steampunk: the Iron Mole as it stands on the card (mine/mole.js), at its best share, and the words on the gold under it
-    const c = document.createElement('canvas'), V = createMole({ calm: true }); c.width = W; c.height = H; V.setNet(need); V.resize({ w: W, h: H, dpr: 1, box: { ground: W, sy: 30, cy: 806, under: 60, inset: 40, labels: false, dim: { down: 850 }, words: { x: W / 2, y: 420, k: 2.4 } } }); V.setArt(await loadMole()); V.load({ best: found ? need : best, cracked: 0, deep: {}, tries: [] }); V.frame(c.getContext('2d'), 0.1); g.drawImage(c, 0, 0);
-    up = -296; shade(g, W / 2, 1030, 700, 230, 0.72);
+    const c = document.createElement('canvas'), V = createMole({ calm: true }); c.width = W; c.height = H; V.setNet(need); V.resize({ w: W, h: H, dpr: 1, box: { ground: W, sy: 30, cy: 752, under: 60, inset: 40, labels: false, dim: { down: 796 }, words: { x: W / 2, y: 420, k: 2.4 } } }); V.setArt(await loadMole()); V.load({ best: found ? need : best, cracked: 0, deep: {}, tries: [] }); V.frame(c.getContext('2d'), 0.1); g.drawImage(c, 0, 0);
+    up = -240; shade(g, W / 2, 976, 700, 230, 0.72);
   }
   g.textAlign = 'center'; text(g, tt(found ? 'I TOOK A SHOT AND HIT' : 'I TOOK A SHOT AT A BLOCK'), W / 2, 600 - up, `600 42px ${o.fd}`, o.C.s); big(o, fmtHr(hr), 744 - up, 158);
   text(g, line(where, day(at)), W / 2, 806 - up, `400 34px ${o.fm}`, o.C.t);

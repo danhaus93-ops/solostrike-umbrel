@@ -4328,21 +4328,19 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
 // (components/block/BlockBreaks.jsx, 3.9.55; until then each Hunt animation had a celebration of its own,
 // lightning, a pickaxe, the nonce field or the ticker, round a plain coin), in Steampunk the coin is struck
 // in the machine hall. It closes after 15 seconds, by a tap, or with Continue.
-const BFM_DURATION = 5.5; // seconds
-const BFM_HOLD_MS = 10000; // Keep details visible 10s after celebration
+const FOUND_MS = 15500; // it closes by itself after this long
 const LS_LAST_CELEBRATED_BLOCK = 'ss_last_celebrated_block_height_v1';
 
 function BlockFoundModal({ block, prices, currency, onDismiss, dress = true, tt = (x) => x }) {
   const [closing, setClosing] = useState(false);
   const [secondsAgo, setSecondsAgo] = useState(0);
 
-  // Auto-dismiss timer (5.5s celebration + 10s hold)
+  // it closes by itself
   useEffect(() => {
-    const totalMs = BFM_DURATION * 1000 + BFM_HOLD_MS;
     const id = setTimeout(() => {
       setClosing(true);
       setTimeout(() => onDismiss && onDismiss(), 240);
-    }, totalMs);
+    }, FOUND_MS);
     return () => clearTimeout(id);
   }, [onDismiss]);
 
@@ -4373,8 +4371,7 @@ function BlockFoundModal({ block, prices, currency, onDismiss, dress = true, tt 
   const heightStr = height != null ? '#' + Number(height).toLocaleString() : '#—';
   const btcStr = reward > 0 ? Number(reward).toFixed(8).replace(/0+$/, '').replace(/\.$/, '') : '—';
   const fiatStr = fiat > 0 ? fmtFiat(fiat, money, { whole: fiat >= 1000 }) : '';
-  const totalSec = Math.floor(BFM_DURATION + BFM_HOLD_MS / 1000);
-  const remaining = Math.max(0, totalSec - secondsAgo);
+  const remaining = Math.max(0, Math.floor(FOUND_MS / 1000) - secondsAgo);
 
   return (
     <div

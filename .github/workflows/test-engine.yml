@@ -194,7 +194,7 @@ jobs:
       # 3.9.25: the News pop-up's items, and the presents the Hunt card's pickaxe
       # strikes at Christmas.
       # 3.9.31: Crack the Vault's numbers, and what a share and a block do to it;
-      # 3.9.32: Strike Gold's. 3.9.33: the picture each miner gets.
+      # 3.9.32: LoneStrike's rental card. 3.9.33: the picture each miner gets.
       # 3.9.40: LoneStrike Cash's own looks: their globes, their Strike Mesh, what their
       # lightning strikes, and the scene of each one's rental card.
       # 3.9.41: a block you found, on the Hunt card for a day.
@@ -377,8 +377,8 @@ jobs:
           retention-days: 7
 
   rental-card:
-    # The card for a hashrate rental, LoneStrike's Strike Gold (3.9.32) and
-    # LoneStrike Cash's Crack the Vault (3.9.31): there only while one mines and in
+    # The card for a hashrate rental, LoneStrike's (3.9.32) and LoneStrike Cash's
+    # (3.9.31), with Break the Block on it (3.9.55): there only while one mines and in
     # view when it comes, fitting 20 screen sizes and every language, and a block
     # found mid-rental, from the celebration to the next round. In Chrome, and in
     # Safari's engine: an iPhone's, where most of these cards is new CSS.
@@ -391,10 +391,10 @@ jobs:
         card: [mine, vault]
         engine: [Chrome, Safari]
         include:
-          - { card: mine, title: Strike Gold }
-          - { card: vault, title: Crack the Vault }
+          - { card: mine, title: Rental card LoneStrike }
+          - { card: vault, title: Rental card LoneStrike Cash }
           - { engine: Chrome, args: --chrome /usr/bin/google-chrome }
-          - { engine: Safari, args: --webkit --only "comes and goes|sizes|shares|a block|static mode|two rentals|settings preview|christmas" }
+          - { engine: Safari, args: --webkit --only "comes and goes|sizes|shares|a block|static mode|two rentals|settings preview|holidays" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -432,7 +432,7 @@ jobs:
   rental-scenes:
     # The rental card's other scenes (3.9.40): the Iron Mole in LoneStrike's Steampunk,
     # and in LoneStrike Cash one for each of its looks: Make It Rain, Tip the Scales,
-    # The Vault's Crack the Vault, Royal Flush and Break the Seals. What the two above are asked,
+    # Crack the Vault, Royal Flush and Break the Seals. What the two above are asked,
     # without the parts that are the same in every theme.
     name: Rental scenes ${{ matrix.part }} (${{ matrix.engine }})
     runs-on: ubuntu-24.04
