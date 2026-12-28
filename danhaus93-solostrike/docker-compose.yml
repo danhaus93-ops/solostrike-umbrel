@@ -267,6 +267,17 @@ services:
       - MAX_DIFFICULTY=0
       - BLOCKPOLL=50
       - UPDATE_INTERVAL=30
+      # 3.9.58: the engine gives memory back. A block template is 4 to 5 MB,
+      # twice a minute, and the C library kept what the engine freed: in an
+      # arena of its own for nearly every thread (up to 8 per core), and in
+      # ever bigger pieces it no longer returned. On a 6-core Umbrel that was
+      # 346 MB after an hour and a half, and 499 MB after a few days. In a
+      # test with mainnet-sized blocks it is 210 MB and climbing after 90
+      # minutes; with one arena, and big pieces always handed back, 135 MB,
+      # and flat. A new block's first job goes out as fast as before (0.19 s).
+      - MALLOC_ARENA_MAX=1
+      - MALLOC_MMAP_THRESHOLD_=131072
+      - MALLOC_TRIM_THRESHOLD_=131072
 
   # 3.8.0: share-log cleanup. ckpool writes a .workinfo for every block
   # template and a .sharelog for every template that gets shares, one folder
@@ -293,6 +304,9 @@ services:
   # untouched for 2 hours and not the newest one: ckpool makes a block's
   # folder once, when the block starts, so removing the current one would
   # stop share logging until the next block.
+  # 3.9.58: 6 hours of share logs instead of 24. Ten miners write about 150 MB
+  # a day, and umbrelOS counts what the system keeps of them in memory as the
+  # app's own.
   janitor:
     image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     user: "1000:1000"
@@ -303,7 +317,7 @@ services:
       init-permissions:
         condition: service_completed_successfully
     environment:
-      - KEEP_HOURS=24
+      - KEEP_HOURS=6
       - WORKINFO_MINUTES=15
       - LOG_MAX_MB=50
     volumes:

@@ -41,6 +41,7 @@ const { createSpeed } = require('./speed');      // 3.9.55
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState, computeBlockReward } = require('./state-transform');
 const { createEngineName } = require('./engine-name');
+const { createReward, fromTemplate } = require('./block-reward');
 const { createNetworkHashrate } = require('./odds');
 const { forecast, WINDOW } = require('./retarget');
 const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
@@ -153,7 +154,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.57',
+  version: '3.9.58',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -488,6 +489,9 @@ async function tryFetchJson(url, ms = 6000) {
 
 const networkHashrate = createNetworkHashrate(rpc);
 
+const askTemplate = () => rpc('getblocktemplate', [{ rules: ['segwit'] }]);
+const nextReward = createReward(CKPOOL_LOG_DIR, askTemplate);
+
 // ── Pollers ───────────────────────────────────────────────────────────────
 async function pollBitcoind() {
   try {
@@ -535,15 +539,11 @@ async function pollBitcoind() {
     };
 
     try {
-      const tmpl = await rpc('getblocktemplate', [{ rules: ['segwit'] }]);
-      const totalFees = (tmpl.transactions || []).reduce((s, t) => s + (t.fee || 0), 0);
-      const blockSubsidy = tmpl.coinbasevalue - totalFees;
-      state.blockReward = {
-        totalBtc: tmpl.coinbasevalue / 1e8,
-        base: blockSubsidy / 1e8,
-        fees: totalFees / 1e8,
-      };
-      if (isCash) {
+      // 3.9.58: from the engine's own job, not from a whole template of the node's (block-reward.js)
+      if (!isCash) state.blockReward = await nextReward(info.chain) || state.blockReward;
+      else {
+        const tmpl = await askTemplate();
+        state.blockReward = fromTemplate(tmpl);
         // BCH has no fee market and no segwit weight: what says something is
         // how full the next block is against the node's current size limit
         // (adaptive since May 2024, so read it from the template).

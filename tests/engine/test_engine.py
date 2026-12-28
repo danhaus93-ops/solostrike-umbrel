@@ -104,6 +104,10 @@ NEW_ENGINE = args.new_engine or PINNED
 # the ckpool commit it is built from: in the image's tag, or given for one that isn't released
 CKPOOL = (args.ckpool or re.search(r'-([0-9a-f]{7,40})-r\d+@', PINNED).group(1))[:7]
 ENGINE_CMD = json.loads(re.search(r'^  ckpool:.*?^\s+command:\s*(\[.*?\])\s*$', COMPOSE_TXT, re.M | re.S).group(1))
+# what the app sets for it: one malloc arena, and freed memory goes back (3.9.58)
+ENGINE_ENV = re.findall(r'^\s+- (MALLOC_\w+=\d+)$', re.search(r'^  ckpool:.*?^  janitor:', COMPOSE_TXT, re.M | re.S).group(0), re.M)
+# an extra arena in /proc/<pid>/maps: glibc gives each a 64 MB window of its own, at a multiple of 64 MB
+ARENA = re.compile(r'^[0-9a-f]+[048c]000000-[0-9a-f]+ rw-p 00000000 00:00 0', re.M)
 HEALTH = json.loads(re.search(r'^  ckpool:.*?^\s+test:\s*(\[.*?\])\s*$', COMPOSE_TXT, re.M | re.S).group(1))
 TEMPLATE = re.search(r"printf '(\{.*?\}\\n)' > \"\$\$TPL\"", COMPOSE_TXT).group(1).replace('\\n', '\n')
 print(f'old engine: {OLD_ENGINE}\nnew engine: {NEW_ENGINE}\ncommand:    {ENGINE_CMD}\nhealth:     {HEALTH}', flush=True)
@@ -273,6 +277,8 @@ def start_engine(image, label, startdiff=1, emulate=True, restart=None, healthy=
     docker('rm', '-f', name, check=False)
     run = ['run', '-d', '--name', name, '--network', 'host', '--user', '1000:1000',
            '--security-opt', 'no-new-privileges:true', '-v', f'{d}/conf:/etc/ckpool', '-v', f'{d}/logs:/var/log/ckpool']
+    for kv in ENGINE_ENV:
+        run += ['-e', kv]
     if restart:
         run += ['--restart', restart]
     cmd = list(ENGINE_CMD)
@@ -818,6 +824,13 @@ try:
         check('the running engine says its name, version and source beside its logs, and the footer gets them (3.9.57)',
               says.get('name') == 'ckpool-solo' and says.get('version') == version and says.get('commit', '').startswith(CKPOOL)
               and shown == {'name': 'ckpool-solo', 'version': version}, (says, shown))
+        # 3.9.58: what the next block pays, from this engine's own job and not from a whole template of the node's
+        job = json.loads(docker('exec', 'api-pass', 'node', '-e',
+                                "require('/app/src/block-reward').engineJob('/var/log/ckpool').then((j) => console.log(JSON.stringify(j)))").stdout)
+        pays = wait(lambda: (lambda r: r.get('totalSats') and r)((http(pw_port, 'GET', '/api/state', key=key)[1] or {}).get('blockReward') or {}), 30,
+                    'the reward in the state')
+        check('the next block pays what the engine\'s own job says (3.9.58)', job == {'sats': gbt['coinbasevalue'], 'height': gbt['height']}
+              and pays['totalSats'] == gbt['coinbasevalue'] and pays['fees'] == 0, (job, pays, gbt['height']))
         code, body = http(pw_port, 'POST', '/api/setup', {'payoutAddress': ADDR}, key=key)
         check('API: setup takes the payout address', code == 200 and body.get('ok') is True, (code, body))
 
@@ -1220,6 +1233,14 @@ try:
               blocks)
         print('    ---- API log ----\n      ' + '\n      '.join(alog.splitlines()[-25:]), flush=True)
     s.close()
+
+    # 3.9.58: one malloc arena, and freed memory goes back. Without that, nearly every one of the engine's threads
+    # keeps what it freed in an arena of its own: 29 of them on a 6-core machine, and more memory every hour.
+    check('the app gives the engine one malloc arena, and has freed memory handed back',
+          sorted(kv.split('=')[0] for kv in ENGINE_ENV) == ['MALLOC_ARENA_MAX', 'MALLOC_MMAP_THRESHOLD_', 'MALLOC_TRIM_THRESHOLD_'], ENGINE_ENV)
+    if not QEMU:
+        extra = ARENA.findall(docker('exec', 'ck-block', 'cat', '/proc/1/maps').stdout)
+        check('the engine still has just that one after a block and all these miners', not extra, len(extra))
 
     # ---- the update path: the new engine on the old engine's data ------------------
     print('update path: the old engine finds a block, then the new engine starts on its data', flush=True)

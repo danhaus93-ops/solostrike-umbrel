@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.57"
+version: "3.9.58"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.58 — Less memory, less work for your node
+
+
+  🧠 Less memory. The mining engine held on to memory it no longer needed, more with every hour: about 350 MB after an hour and a half on one Umbrel, and 500 MB after a few days. It now gives it back as soon as it is done with it. In our tests with blocks as big as Bitcoin's it needs a good third less, and it stays there.
+
+
+  🪶 Less work for your Bitcoin node. To show what the next block pays, the dashboard asked your node for a complete block template every 15 seconds, several megabytes each time. It now reads that from the job the engine gives your miners. That also halves what the dashboard's own server needs.
+
+
+  🗂 Share logs are kept for 6 hours instead of a day, since nothing reads them after two. With ten miners that is about 100 MB less on your disk. Your records, statistics and charts are not affected.
+
+
+  📸 More miners in the database: NerdHaxe, NerdEKO, Q1370 and Q1373 are recognized by themselves, with a picture.
+
+
   v3.9.57 — A new engine
 
 
