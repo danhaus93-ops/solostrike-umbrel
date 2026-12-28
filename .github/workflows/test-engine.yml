@@ -578,12 +578,45 @@ jobs:
           exit 1
       - name: Each theme, picked and loaded
         run: python3 -u tests/ui/test_new_look_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
-      - name: The line at the bottom
-        if: ${{ !cancelled() }}
-        run: python3 -u tests/ui/test_foot_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
       - name: Any name, as it is written
         if: ${{ !cancelled() }}
         run: python3 -u tests/ui/test_names_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+
+  foot:
+    # (3.9.57: ports, engine and version, in every look, language and width)
+    name: The line at the bottom (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: Chrome, args: --chrome /usr/bin/google-chrome }
+          - { engine: Safari, args: --webkit }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow
+      # as in the rental cards' job: give up on a stalled try, and try again
+      - name: Safari's engine
+        if: matrix.engine == 'Safari'
+        run: |
+          for i in 1 2 3; do
+            if timeout 300 python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1; then exit 0; fi
+            tail -20 "$RUNNER_TEMP/webkit-install.log"
+            sudo pkill -9 apt-get || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
+      - name: The line at the bottom
+        run: python3 -u tests/ui/test_foot_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
 
   wall:
     # Wall mode (3.9.51): an old tablet as the pool's screen. Started and closed, every picture
@@ -626,12 +659,28 @@ jobs:
       - name: The sounds
         if: ${{ !cancelled() }}
         run: python3 -u tests/ui/test_sounds_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+
+  hunt-shares:
+    # (a job of its own since 3.9.60: with the wall it took 24 minutes, and one slow moment of the machine cost them again)
+    name: The Hunt's shares and the globe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow
       # one strike, one share, and Pulse's globe under two fingers (3.9.54): both steer Chrome's own tools
       - name: The Hunt's shares
-        if: ${{ !cancelled() && matrix.engine != 'Safari' }}
         run: python3 -u tests/ui/test_hunt_shares_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome /usr/bin/google-chrome
       - name: The globe up close
-        if: ${{ !cancelled() && matrix.engine != 'Safari' }}
+        if: ${{ !cancelled() }}
         run: python3 -u tests/ui/test_globe_browser.py --dist "$RUNNER_TEMP/ui-dist" --chrome /usr/bin/google-chrome
 
   computer:
