@@ -3,7 +3,7 @@
 // Cash's pool (asicseer-pool in solo mode) only takes a miner whose username
 // starts with a BCH address, and it pays a found block to that address: a
 // username without one is turned away, so the miner never shows up. LoneStrike
-// (BTC) takes any username, so none of this applies there.
+// (BTC) wants a Bitcoin address there in the same way; this is Cash's part.
 
 import { ownName } from './workerName.js';
 

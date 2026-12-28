@@ -226,8 +226,8 @@ Within 30-60 seconds workers appear on the dashboard and shares start flowing.
 ┌─────────▼───────────▼────────┐    ┌──────────────────────┐
 │       ckpool-solo            │    │       stunnel        │
 │    (mining engine)           │◄───│   (TLS terminator)   │
-│  ghcr.io/getumbrel/...       │    │  decrypts → ckpool   │
-│  pinned: 590fb2a             │    │                      │
+│  ghcr.io/danhaus93-ops/...   │    │  decrypts → ckpool   │
+│  ckpool 1.9.2, pinned        │    │                      │
 └────┬───────────────┬─────────┘    └──────────────────────┘
      │ status files  │ RPC + ZMQ
      ▼               ▼
@@ -253,7 +253,7 @@ Within 30-60 seconds workers appear on the dashboard and shares start flowing.
 
 Four containers + Umbrel-injected `app_proxy`:
 
-- **`ckpool`** — Umbrel’s multi-arch ckpool-solo image (`ghcr.io/getumbrel/docker-ckpool-solo:590fb2a`). Handles stratum connections, writes live stats to `/var/log/ckpool/`, submits blocks via Bitcoin Core RPC.
+- **`ckpool`** — the mining engine: [our build](https://github.com/danhaus93-ops/lonestrike-ckpool) of ckpool-solo 1.9.2 for x86-64 and ARM (`ghcr.io/danhaus93-ops/lonestrike-ckpool`), with a few patches that its README explains. Handles stratum connections, writes live stats to `/var/log/ckpool/`, submits blocks via Bitcoin Core RPC.
 - **`stunnel`** — TLS terminator sidecar. Accepts `stratum+ssl://` connections on `:4333`, decrypts, forwards to `ckpool:3333`. Self-signed cert auto-generated on first run.
 - **`api`** — Node.js status poller + REST API on `:3001`. Reads ckpool’s status files, exposes `/api/state`, `/api/public/summary`, `/metrics`, webhook delivery.
 - **`ui`** — React SPA served by nginx, reverse-proxied through Umbrel’s `app_proxy`. Also serves the home-screen widget endpoint at `/api/widget/four-stats`.

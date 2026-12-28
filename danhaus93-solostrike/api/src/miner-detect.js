@@ -28,6 +28,8 @@ const WORKERNAME_PATTERNS = [
   { match: /\.jingle/i,                                       type: 'Jingle Miner',      icon: '◈',  vendor: 'Jingle Miner' },
   { match: /\.nerd[\s_.-]*oct|\.octaxe/i,                    type: 'NerdOctaxe',           icon: '◈',  vendor: 'Shufps' },
   { match: /\.nerd[\s_.-]*qx/i,                              type: 'NerdQX',               icon: '◈',  vendor: 'OSS' },
+  { match: /\.nerd[\s_.-]*haxe/i,                            type: 'NerdHaxe',             icon: '◈',  vendor: 'Shufps' },
+  { match: /\.nerd[\s_.-]*eko/i,                             type: 'NerdEKO',              icon: '◈',  vendor: 'Shufps' },
   { match: /\.nerdqaxe/i,                                      type: 'NerdQaxe++',           icon: '◈',  vendor: 'Shufps' },
   { match: /\.nerd[\s_.-]*axe/i,                             type: 'NerdAxe',              icon: '◈',  vendor: 'OSS' },         // it was taken for a NerdMiner
   { match: /\.nerdminer|\.nerd/i,                              type: 'NerdMiner',            icon: '◈',  vendor: 'OSS' },

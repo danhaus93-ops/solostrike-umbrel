@@ -19,7 +19,7 @@ test('every type the API can name has its picture', () => {
   const src = fs.readFileSync(path.join(APP, 'api/src/miner-detect.js'), 'utf8');
   const types = [...src.matchAll(/type:\s*'([^']+)'(?:[^}]*?vendor:\s*'([^']*)')?/g)].map((m) => [m[1], m[2]]);
   assert.ok(types.length >= 25, 'read the list: ' + types.length);
-  const PHOTO = [[/nerdqx/i, 'nerdqx'], [/nerdq/i, 'nerdqaxe'], [/nerdminer/i, 'pocket'], [/octaxe/i, 'octaxe'], [/nerdaxe/i, 'nerdaxe'], [/hex/i, 'quad'], [/bc08/i, 'bc08'], [/bc04/i, 'bc04'], [/bc01/i, 'bc01'], [/thor/i, 'thor'], [/jingle/i, 'btcsolo'], [/lucky/i, 'lucky'],
+  const PHOTO = [[/nerdqx/i, 'nerdqx'], [/nerdhaxe|q1370/i, 'nerdqaxe'], [/nerdeko/i, 'octaxe'], [/nerdq/i, 'nerdqaxe'], [/nerdminer/i, 'pocket'], [/octaxe/i, 'octaxe'], [/nerdaxe/i, 'nerdaxe'], [/hex/i, 'quad'], [/bc08/i, 'bc08'], [/bc04/i, 'bc04'], [/bc01/i, 'bc01'], [/thor/i, 'thor'], [/jingle/i, 'btcsolo'], [/lucky/i, 'lucky'],
     [/gekko/i, 'board'], [/axe/i, 'bitaxe'], [/nano/i, 'nano3s'], [/avalon q/i, 'avalonq'], [/cgminer/i, 'crate'], [/antminer s21/i, 's21'], [/antminer/i, 's19'], [/whatsminer/i, 'whatsminer']];
   const want = (type, vendor) => vendor === 'Rented' ? 'rack' : (PHOTO.find(([re]) => re.test(type)) || [0, 'box'])[1];
   for (const [type, vendor] of types) assert.equal(minerKind({ name: ADDR + 'one', minerType: type, minerVendor: vendor }), want(type, vendor), type);
@@ -75,7 +75,7 @@ test('a miner in more than one color: each can be picked, right after its own, a
 test('told apart by model, not only by kind', () => {
   const of = (o) => minerModel({ name: ADDR + 'x', ...o }).id;
   for (const [type, id] of Object.entries({ 'Antminer S19 XP': 'antminer-s19', 'Antminer S21': 'antminer-s21', 'Antminer T21': 'antminer-s21', 'Antminer S9': 'antminer-s9', 'Avalon Nano 3S': 'avalon-nano', 'Avalon Q': 'avalon-q', Avalon: 'avalon',
-    'NerdQaxe++': 'nerdqaxe', 'BitAxe Gamma': 'bitaxe', 'BitAxe Hex': 'bitaxe-hex', GekkoAxe: 'gekko-axe', NerdMiner: 'nerdminer', Whatsminer: 'whatsminer' })) assert.equal(of({ minerType: type }), id, type);
+    'NerdQaxe++': 'nerdqaxe', NerdHaxe: 'nerdhaxe', NerdEKO: 'nerdeko', Q1370: 'q1370', 'BitAxe Gamma': 'bitaxe', 'BitAxe Hex': 'bitaxe-hex', GekkoAxe: 'gekko-axe', NerdMiner: 'nerdminer', Whatsminer: 'whatsminer' })) assert.equal(of({ minerType: type }), id, type);
   // the ones of 3.9.52, by what they say or by their name; a name that may mean anything stays what it is
   for (const [type, id] of Object.entries({ NerdAxe: 'nerdaxe', NerdQX: 'nerdqx', NerdOctaxe: 'nerdoctaxe', 'Hammer BC01': 'hammer-bc01', 'Hammer BC04': 'hammer-bc04', 'Hammer BC08': 'hammer-bc08', 'Hammer Thor': 'hammer-thor', 'Lucky Miner': 'lucky-miner', 'Jingle Miner': 'jingle-solo' })) assert.equal(of({ minerType: type }), id, type);
   for (const [name, id] of Object.entries({ nerdaxe1: 'nerdaxe', 'nerd-qx': 'nerdqx', nerdqaxe: 'nerdqaxe', 'hammer-bc04': 'hammer-bc04', bc08: 'hammer-bc08', 'thor-x1': 'hammer-thor', lv07: 'lucky-miner', thor: 'unknown', loki: 'unknown', hammer: 'unknown' })) assert.equal(minerModel({ name: ADDR + name }).id, id, name);

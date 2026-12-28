@@ -14,6 +14,8 @@
 // The first line that fits is the one, so the more particular come first. No React in
 // here: tests/ui/test_miner_art.mjs runs it on its own.
 
+import { ownName } from './workerName.js';
+
 // Each picture under its own address when it changes: the browser keeps them
 export const CREW_ART = {
   // photos of the real thing: Gavin's own miners, and since 3.9.52 his and his friends'
@@ -101,6 +103,10 @@ export const CATALOG = [
   { id: 'nerdoctaxe', name: 'NerdOctaxe', art: 'octaxe', look: 'Two fans', also: [['pipes', 'Heat pipes', 'octaxepipes']], says: /octaxe/, named: /octaxe|nerd[\s_-]*oct/ },
   { id: 'nerdqx', name: 'NerdQX', art: 'nerdqx', says: /nerd\s*qx/, named: /nerd[\s_-]*qx/ },
   { id: 'nerdqaxe', name: 'NerdQAxe', art: 'nerdqaxe', look: 'Green', also: [['black', 'Black', 'nerdqblack'], ['white', 'White', 'nerdqwhite']], says: /nerd\s*q/, named: /nerd[\s_-]*q/ },
+  // 3.9.58: the rest of the family, as its firmware names them: six chips, twelve, and four on Q boards
+  { id: 'nerdhaxe', name: 'NerdHaxe', art: 'nerdqaxe', says: /nerd\s*haxe/, named: /nerd[\s_-]*haxe/ },
+  { id: 'nerdeko', name: 'NerdEKO', art: 'octaxe', says: /nerd\s*eko/, named: /nerd[\s_-]*eko/ },
+  { id: 'q1370', name: 'Q1370', art: 'nerdqaxe', says: /\bq137[03]/, named: /\bq137[03]/ },
   { id: 'nerdaxe', name: 'NerdAxe', art: 'nerdaxe', says: /nerd\s*axe/, named: /nerd[\s_-]*axe/ },
   // what their own software calls them isn't known: by their names, or picked by hand
   { id: 'hammer-bc08', name: 'Hammer BC08', art: 'bc08', says: /hammer.*bc\s*08|\bbc08\b/, named: /\bbc[\s_-]*08\b/ },
@@ -137,7 +143,6 @@ export const CATALOG = [
 ];
 // its other colors and builds, by the id they are picked and kept by: "lucky-miner--blue". A version
 // that doesn't know one shows what it makes of the miner by itself
-import { ownName } from './workerName.js';
 const looks = (m) => (m.also || []).map(([key, look, art]) => ({ id: `${m.id}--${key}`, name: m.name, look, art }));
 const BY_ID = Object.fromEntries(CATALOG.flatMap((m) => [m, ...looks(m)]).map((m) => [m.id, m]));
 // the same, in the order to pick from: the common ones first
