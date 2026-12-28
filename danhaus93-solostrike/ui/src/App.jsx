@@ -11694,7 +11694,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
               </span>
             ) : (
               <>
-                {tt('Pulse is a census, not a pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
+                {tt('Pulse is a census, not a shared pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
               </>
             )}
           </div>
@@ -11729,7 +11729,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           </span>
         ) : (
           <>
-            {tt('Pulse is a census, not a pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
+            {tt('Pulse is a census, not a shared pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
           </>
         )}
         {onOpenStrikers && (ns.peers && ns.peers.length > 0) && (
@@ -12931,7 +12931,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
               fontFamily:'var(--fm)', fontSize:'0.75rem', color:'var(--text-1)',
               lineHeight:1.5,
             }}>
-              {tt('Pulse is a census, not a pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
+              {tt('Pulse is a census, not a shared pool.')} <span style={{color:'var(--amber)', fontWeight:600}}>{tt('Your blocks stay 100% yours.')}</span>
               <div style={{marginTop:8, fontSize:'0.68rem', color:'var(--text-2)', lineHeight:1.5}}>
                 {tt('Strikers are anonymous LoneStrike operators. Their hashrate and their best shares go out over nostr: no addresses, no IPs, and a name or a place only if they choose one.')}
               </div>
