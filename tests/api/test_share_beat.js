@@ -55,8 +55,20 @@ test('Cash: each Stratum V2 share, with its difficulty, from the pool’s own lo
   s.whose('bch.white1', Math.floor(t / 1000)); s.whose('bch.white1', 1); t += 3000; add(line(t, 700, '9, channel_id: 9')); s.whose('bch.avalon', Math.floor(t / 1000)); t += 3000; add(line(t, 800, '9, channel_id: 9')); assert.equal(seen.at(-1)[2], 'bch.avalon');
   // the engine cuts the log short in place: what is left in it was heard before
   const kept = fs.readFileSync(file, 'utf8').split('\n').slice(-3).join('\n'), n = seen.length; fs.writeFileSync(file, kept); s.look(); assert.equal(seen.length, n); t += 1000; add(line(t, 900)); assert.deepEqual(seen.at(-1).slice(0, 2), [t, 900]);
-  assert.ok(s.heard(t - 1000) && !s.heard(t + 1)); assert.equal(difficulty('zz'), 0); assert.equal(Math.round(difficulty(hash(1))), 1);
-  const gone = createSv2Shares({ file: path.join(dir, 'none.log'), onShare() { throw new Error('no'); } }); gone.look(); gone.look(); assert.ok(!gone.heard(0) || true);
+  assert.equal(difficulty('zz'), 0); assert.equal(Math.round(difficulty(hash(1))), 1);
+});
+test('Cash: no share has two beats, also when the engine has counted it before its line was read; without a log the count has to do', () => {
+  const file = path.join(dir, 'pause.log'), beats = []; let t = Date.now(), soon = []; fs.writeFileSync(file, '');
+  const make = (file_) => createSv2Shares({ file: file_, now: () => t, later: (f, ms) => soon.push([t + ms, f]), onShare: (at, d) => beats.push(Math.round(d)) }), wait = (ms) => { t += ms; const due = soon.filter(([at]) => at <= t); soon = soon.filter(([at]) => at > t); for (const [, f] of due) f(); };
+  const s = make(file), count = (s_, from) => s_.counted(from, () => beats.push('counted')); s.look();
+  // a slow miner: a share after two minutes. Its line is there, and nobody has looked yet
+  t += 120e3; fs.appendFileSync(file, line(t, 500)); count(s, t - 5000); wait(2000); assert.deepEqual(beats, [500]);
+  // the count is here, and the line comes half a second after it
+  t += 120e3; count(s, t - 5000); wait(500); fs.appendFileSync(file, line(t, 600)); wait(500); wait(5000); s.look(); assert.deepEqual(beats, [500, 600]);
+  // the engine's count is up to a quarter of a minute behind the log
+  t += 15000; count(s, t - 5000); wait(2000); assert.deepEqual(beats, [500, 600]); assert.equal(soon.length, 0);
+  // the log falls silent, or there is none: the count has to do, once for each time it is told
+  t += 300e3; count(s, t - 5000); wait(2000); assert.deepEqual(beats, [500, 600, 'counted']); const gone = make(path.join(dir, 'none.log')); gone.look(); count(gone, t - 5000); wait(2000); count(gone, t - 5000); wait(2000); assert.deepEqual(beats.slice(3), ['counted', 'counted']);
 });
 test('Cash: if that log says nothing, the engine’s count has to do', async () => {
   let a = 100; const counted = [], last = [];

@@ -16,7 +16,7 @@ const D1 = 0xffffn << 208n, MOST = 512 * 1024, KEEP = 60e3;
 const difficulty = (hash) => { try { return Number((D1 * 1000n) / BigInt('0x' + hash)) / 1000; } catch (_) { return 0; } };
 
 // onShare(at, difficulty, name): name is the worker's, once it is known whose connection that is (whose())
-function createSv2Shares({ file = path.join(process.env.CASH_SV2_DIR || '/sv2', 'pool_sv2.log'), onShare, now = Date.now } = {}) {
+function createSv2Shares({ file = path.join(process.env.CASH_SV2_DIR || '/sv2', 'pool_sv2.log'), onShare, now = Date.now, later = setTimeout } = {}) {
   let from = -1, newest = '', seen = 0, late = []; const names = new Map();      // late: the last minute's, [second, connection]
   function look() {
     let size; try { size = fs.statSync(file).size; } catch (_) { return; }
@@ -42,8 +42,10 @@ function createSv2Shares({ file = path.join(process.env.CASH_SV2_DIR || '/sv2', 
     look,
     // the engine says this worker's latest share came in that second: if one connection alone had one then, it is its
     whose(name, second) { const c = new Set(late.filter(([s]) => s === second).map(([, id]) => id)); if (name && c.size === 1) names.set([...c][0], name); if (names.size > 500) names.delete(names.keys().next().value); },
-    // does the log say what the engine counts? If not (it can't be read, or it was turned off), the count has to do
-    heard: (since) => seen >= since,
+    // The engine has counted shares since `from`. Does the log say them? If not (it can't be read, or it was turned off),
+    // the count has to do. After a pause the count can be here before the share's line is read, and then the share had
+    // two beats, one of them without its difficulty (3.9.56): so the log is read once more, a second later, before that
+    counted(from, silent) { const mute = () => { look(); return seen < from - KEEP; }; if (mute()) later(() => { if (mute()) silent(); }, 1000); },
   };
 }
 

@@ -2205,7 +2205,7 @@ function startCashEngineBridge() {
     onShare: (worker, at) => shareLanded(worker, at),
     onLast: (worker, second) => sv2Shares.whose(worker, second),
     // if the log says nothing: as many beats as the engine counted, spread over the time since it was asked before
-    onCount: (n, from, at) => { if (!sv2Shares.heard(from - 15000)) beats.share(at, 0, { n, from }); },
+    onCount: (n, from, at) => sv2Shares.counted(from, () => beats.share(at, 0, { n, from })),
     port: Number(STRATUM_PORTS.sv2) || null,
   });
   const announce = createBlockAnnouncer();
