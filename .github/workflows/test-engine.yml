@@ -74,8 +74,8 @@ jobs:
           V=32.1
           F=bitcoin-$V-${{ matrix.arch }}-linux-gnu.tar.gz
           cd /tmp
-          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/SHA256SUMS"
-          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/$F"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "https://bitcoincore.org/bin/bitcoin-core-$V/SHA256SUMS"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "https://bitcoincore.org/bin/bitcoin-core-$V/$F"
           grep " $F\$" SHA256SUMS | sha256sum -c -
           tar xzf "$F"
           echo "CORE_BIN=/tmp/bitcoin-$V/bin" >> "$GITHUB_ENV"
@@ -140,9 +140,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/umbrel"
           base=https://raw.githubusercontent.com/getumbrel/umbrel
-          curl -fsSL "$base/1.7.4/containers/app-proxy/utils/auth.js" -o "$RUNNER_TEMP/umbrel/auth-1.7.4.js"
-          curl -fsSL "$base/1.4.2/containers/app-proxy/utils/const.js" -o "$RUNNER_TEMP/umbrel/const-1.4.2.js"
-          curl -fsSL "$base/2.1.0-beta.4/packages/umbreld/source/modules/app-gateway/app-gateway.ts" -o "$RUNNER_TEMP/umbrel/app-gateway-2.1.0-beta.4.ts"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "$base/1.7.4/containers/app-proxy/utils/auth.js" -o "$RUNNER_TEMP/umbrel/auth-1.7.4.js"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "$base/1.4.2/containers/app-proxy/utils/const.js" -o "$RUNNER_TEMP/umbrel/const-1.4.2.js"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "$base/2.1.0-beta.4/packages/umbreld/source/modules/app-gateway/app-gateway.ts" -o "$RUNNER_TEMP/umbrel/app-gateway-2.1.0-beta.4.ts"
           echo "UMBREL_SRC=$RUNNER_TEMP/umbrel" >> "$GITHUB_ENV"
       # 3.9.0: found and lost blocks, from every block message the engine writes.
       # 3.9.1: Pulse's real state, against relays and a Tor on the runner.

@@ -40,8 +40,8 @@ jobs:
           V=32.1
           F=bitcoin-$V-${{ matrix.arch }}-linux-gnu.tar.gz
           cd /tmp
-          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/SHA256SUMS"
-          curl -fsSLO "https://bitcoincore.org/bin/bitcoin-core-$V/$F"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "https://bitcoincore.org/bin/bitcoin-core-$V/SHA256SUMS"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "https://bitcoincore.org/bin/bitcoin-core-$V/$F"
           grep " $F\$" SHA256SUMS | sha256sum -c -
           tar xzf "$F"
           echo "CORE_BIN=/tmp/bitcoin-$V/bin" >> "$GITHUB_ENV"
