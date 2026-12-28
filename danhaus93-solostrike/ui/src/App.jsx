@@ -78,6 +78,7 @@ import { ALL_CARDS, MINIMAL_PRESET, DEFAULT_PRESET, EVERYTHING_PRESET, DEFAULT_O
 import HashWeek from './components/cards/HashWeek.jsx';
 import { barScale, usualHr } from './components/cards/stats.js';
 import ShareCard from './components/cards/ShareCard.jsx';
+import { WHY, toneOf } from './reject-reasons.js';
 import Connections from './components/cards/Connections.jsx';
 import LuckCard from './components/cards/LuckCard.jsx';
 import NearStrikes from './components/cards/NearStrikes.jsx';
@@ -5796,11 +5797,6 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
 
   const reasonRows = Object.entries(reasons).sort((a,b) => b[1] - a[1]);
 
-  const classifyReason = (reason) => {
-    if (/stale|invalid.?jobid|old.?job|expired/i.test(reason)) return 'var(--amber)';
-    if (/duplicate|bad.?nonce|coinbase/i.test(reason)) return 'var(--text-2)';
-    return 'var(--red)';
-  };
 
   const workerRows = wl
     .filter(w => w.shareEvents)
@@ -5939,9 +5935,12 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
               </div>
             ) : (
               reasonRows.map(([reason, count]) => (
-                <div key={reason} style={kvRow}>
-                  <span style={{...kvLabel,textTransform:'none',letterSpacing:'0.02em',color:classifyReason(reason)}}>{tt(reason)}</span>
-                  <span style={{...kvVal,color:'var(--text-1)',fontWeight:600}}>{fmtNum(count)}</span>
+                <div key={reason} data-refused={reason}>
+                  <div style={kvRow}>
+                    <span style={{...kvLabel,textTransform:'none',letterSpacing:'0.02em',color:toneOf(reason)}}>{tt(reason)}</span>
+                    <span style={{...kvVal,color:'var(--text-1)',fontWeight:600}}>{fmtNum(count)}</span>
+                  </div>
+                  {WHY[reason] && <div style={whyRow}>{tt(WHY[reason])}</div>}
                 </div>
               ))
             )}
@@ -7482,6 +7481,8 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
   );
 }
 
+// under a reason for refused shares: what it means (reject-reasons.js)
+const whyRow = { fontFamily: 'var(--fm)', fontSize: '0.6rem', color: 'var(--text-2)', lineHeight: 1.45, margin: '0.25rem 0.2rem 0.6rem' };
 function HuntTab({ tt=(x)=>x, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewRental }) {
   return (
     <>
@@ -14939,11 +14940,6 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
   const seAcceptRate = seTot > 0 ? ((seAcc / seTot) * 100).toFixed(3) : null;
   const seReasons = se?.rejectReasons || {};
   const seReasonRows = Object.entries(seReasons).sort((a,b) => b[1] - a[1]);
-  const classifySeReason = (reason) => {
-    if (/stale|invalid.?jobid|old.?job|expired/i.test(reason)) return 'var(--amber)';
-    if (/duplicate|bad.?nonce|coinbase/i.test(reason)) return 'var(--text-2)';
-    return 'var(--red)';
-  };
   // v3.8.3: shares a minute the miner really submits at its current difficulty.
   // Before, this was hashrate / 2^32 x 60 -- difficulty-1 shares, ~70,000 a
   // minute for a 5 TH/s miner whose real rate is ~15.
@@ -15124,9 +15120,12 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
             <div style={section}>
               <div style={secTitle}>{tt('▸ Reject Reasons')}</div>
               {seReasonRows.map(([reason, count]) => (
-                <div key={reason} style={kvRow}>
-                  <span style={{...kvLabel,textTransform:'none',letterSpacing:'0.02em',color:classifySeReason(reason)}}>{tt(reason)}</span>
-                  <span style={{...kvVal,color:'var(--text-1)',fontWeight:600}}>{fmtNum(count)}</span>
+                <div key={reason} data-refused={reason}>
+                  <div style={kvRow}>
+                    <span style={{...kvLabel,textTransform:'none',letterSpacing:'0.02em',color:toneOf(reason)}}>{tt(reason)}</span>
+                    <span style={{...kvVal,color:'var(--text-1)',fontWeight:600}}>{fmtNum(count)}</span>
+                  </div>
+                  {WHY[reason] && <div style={whyRow}>{tt(WHY[reason])}</div>}
                 </div>
               ))}
               {se && se.lastRejectAt && (

@@ -7,15 +7,8 @@ import { fmtDiff, fmtNum } from './num.js';
 import { Card, Csv, Part, Stats } from './kit.jsx';
 import { refused, shareBars, smallPct } from './stats.js';
 import FitLine from '../FitLine.jsx';
+import { WHY } from '../../reject-reasons.js';
 
-const WHY = {
-  'Above target': 'Just under the difficulty the pool asked for. Normal right after it changes.',
-  Stale: 'It came in after a new block. Lots of these: a slow connection.',
-  Duplicate: 'The miner sent the same share twice. Often too much overclock.',
-  'Invalid JobID': 'For work that is over, usually after a reconnect.',
-  'Ntime out of range': 'The miner’s clock is off.',
-  'Invalid version mask': 'The miner changed bits it may not. Its firmware may need an update.',
-};
 const TONE = ['var(--amber)', 'var(--cyan)', 'var(--text-2)', 'var(--red)'];
 
 export default function ShareCard({ shares, pool, bestshare = 0, bestshareLifetime = 0, since = 0, onOpen, lang = 'en', tt = (x) => x }) {
