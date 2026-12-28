@@ -181,7 +181,7 @@ jobs:
       # the Pulse record and the Year in Review, and no test had looked.
       - name: LoneStrike Cash knows of its miners what LoneStrike knows of its own
         working-directory: danhaus93-solostrike/api
-        run: node --test ../../tests/api/test_both_apps.js ../../tests/api/test_last_share.js ../../tests/api/test_share_beat.js
+        run: node --test ../../tests/api/test_both_apps.js ../../tests/api/test_last_share.js ../../tests/api/test_share_beat.js ../../tests/api/test_speed.js
       # 3.8.6: the API's port checks feed the Stratum card's lights, the
       # copy buttons work over plain http and only say COPIED when they did,
       # and the Pulse mesh puts your own pool in the gold spot. 3.8.9: the ZMQ

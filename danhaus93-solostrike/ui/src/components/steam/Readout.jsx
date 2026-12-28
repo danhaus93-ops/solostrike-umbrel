@@ -29,15 +29,18 @@ const INK = IS_CASH ? '#04211a' : '#2b1a08', EDGE = '#130b05';
 // all sizes below are for a bench 306 wide and 121 high, bulbs and all
 const HIGH = 121, TOP = 92, FIRE = 113, BW = 50.3, BH = 96.1, STEP = 48.4, DOT = 17;
 
-// how wide it may be, and how high the card is that it is on
+// how wide it may be, how high the card is that it is on, and on the computer's page how high it may be: a phone on its
+// side has little room there, and the fewer the figures, the larger the bulbs. With "3.12" the plate with TH/s was under
+// the frame (3.9.55; Gavin: "BCH steam punk theme is missing the firepower label in desktop mode!")
 function useRoom() {
-  const ref = useRef(null), [r, set] = useState([0, 0]);
+  const ref = useRef(null), [r, set] = useState([0, 0, 0]);
   useEffect(() => {
     const el = ref.current, card = el && (el.closest('.ss-card-chrome, .panel') || el); if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const read = () => set((o) => { const w = el.clientWidth, h = card.clientHeight; return o[0] === w && o[1] === h ? o : [w, h]; });
-    const ro = new ResizeObserver(read); ro.observe(el); if (card !== el) ro.observe(card); read(); return () => ro.disconnect();
+    const box = el.closest('.fp'), chart = box && box.querySelector('.fp-chart');
+    const read = () => set((o) => { const w = el.clientWidth, h = card.clientHeight, up = !box ? 0 : getComputedStyle(box).display === 'grid' ? box.clientHeight : box.clientHeight - 6 - (chart ? parseFloat(getComputedStyle(chart).minHeight) || 0 : 0); return o[0] === w && o[1] === h && o[2] === up ? o : [w, h, up]; });
+    const ro = new ResizeObserver(read); ro.observe(el); if (card !== el) ro.observe(card); if (box) ro.observe(box); read(); return () => ro.disconnect();
   }, []);
-  return [ref, r[0], r[1]];
+  return [ref, r[0], r[1], r[2]];
 }
 
 const Lead = ({ d }) => (
@@ -102,9 +105,10 @@ function Bulbs({ chars, id, end }) {
 // wide: as large as its width lets it be (LoneStrike Cash shows the whole card smaller, to fit);
 // size: at most this large, whatever the card (the desktop's panel)
 export default function Readout({ text, unit, level = 1, note = '', noteColor, wide = false, size = 0 }) {
-  const id = useId().replace(/:/g, ''), [ref, W, card] = useRoom(), still = useMemo(() => calm(), []);
+  const id = useId().replace(/:/g, ''), [ref, W, card, up] = useRoom(), still = useMemo(() => calm(), []);
   const chars = String(text).replace(/[^\d.]/g, '').split(''), need = Math.max(306, chars.reduce((n, c) => n + (c === '.' ? DOT : STEP), 4) + FIRE + 8);
-  const k = wide ? W / need * Math.max(.62, Math.min(1, (card || 534) / 534)) : size ? Math.min(W / need, size) : Math.max(.56, Math.min(W / need, ((card || 534) - 210) / 310, 1.34));
+  const k = wide ? W / need * Math.max(.62, Math.min(1, (card || 534) / 534)) : size ? Math.min(W / need, size, up > 0 ? Math.max(0.34, up / HIGH) : 9) : Math.max(.56, Math.min(W / need, ((card || 534) - 210) / 310, 1.34));
+  const small = k < 0.72;                                // the unit stays large enough to read
   const L = W / k || 306, view = { viewBox: `0 0 ${L} ${HIGH}`, width: W, height: HIGH * k, style: { position: 'absolute', left: 0, top: 0, overflow: 'visible', display: 'block' } };
   return (
     <div ref={ref} className="ls-read" data-still={still ? '' : undefined} role="img" aria-label={`${text} ${unit}${note ? `, ${note}` : ''}`} style={{ position: 'relative', height: HIGH * (W ? k : 1), direction: 'ltr' }}>
@@ -140,9 +144,9 @@ export default function Readout({ text, unit, level = 1, note = '', noteColor, w
               <filter id={`${id}e`} filterUnits="userSpaceOnUse" x="-4" y="-5" width="28" height="44"><feGaussianBlur stdDeviation=".9"/></filter>
             </defs>
             <Bulbs chars={chars} id={id} end={L - FIRE + 3}/>
-            <image href={ART.plate} x="17" y={TOP + 7.6} width="66" height="17.4" preserveAspectRatio="none"/>
-            <text x="50" y={TOP + 19.9} textAnchor="middle" fontSize="10.4" fontWeight="700" letterSpacing=".07em" fontFamily="var(--fd)" fill={INK}>{unit}</text>
-            {note && <text x="92" y={TOP + 20.2} fontSize="11" fontWeight="700" letterSpacing=".04em" fontFamily="var(--fd)" fill={noteColor}>{note}</text>}
+            <image href={ART.plate} x="17" y={TOP + (small ? 6.4 : 7.6)} width={small ? 84 : 66} height={small ? 20.4 : 17.4} preserveAspectRatio="none"/>
+            <text x={small ? 59 : 50} y={TOP + (small ? 21.3 : 19.9)} textAnchor="middle" fontSize={small ? 13.6 : 10.4} fontWeight="700" letterSpacing=".07em" fontFamily="var(--fd)" fill={INK}>{unit}</text>
+            {note && <text x={small ? 110 : 92} y={TOP + 20.2} fontSize="11" fontWeight="700" letterSpacing=".04em" fontFamily="var(--fd)" fill={noteColor}>{note}</text>}
           </svg>
         </>
       )}

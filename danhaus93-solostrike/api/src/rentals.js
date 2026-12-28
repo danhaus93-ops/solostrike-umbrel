@@ -238,7 +238,7 @@ function createRentals({ file = null, now = Date.now, highPort = 0 } = {}) {
         // what it delivered, on average: not worth stating in its first minutes
         average: secs >= 120 && s.acc > 1 ? (s.work * ((s.acc - 1) / s.acc) * T232) / secs : null,
         accepted: s.acc, rejected: s.rej, work: s.work,
-        share: hr > 0 ? hr / (hr + Math.max(pool - listed, 0)) : null,
+        share: hr > 0 ? hr / (hr + Math.max(pool - (on ? Number(w.hashrate) || listed : 0), 0)) : null,      // what of the pool's it is there (speed.js)
         vault: { since: s.vault.since, work: s.vault.work, top: s.vault.top.slice(), deep: { ...s.vault.deep } },
         blocks: s.blocks.slice(),
         tries: s.tries.slice(-SENT).map(([n, d]) => [n, d]),

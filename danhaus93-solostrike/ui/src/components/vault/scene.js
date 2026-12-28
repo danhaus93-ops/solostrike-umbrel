@@ -308,7 +308,7 @@ export function createVault(options = {}) {
     runs.push({ t0: t, f, run, best: isBest && f > 0.12 });
     if (runs.length > 7) runs.shift();
     if (isBest) earn(t, run);
-    return { x: view.cx + turn * (26 + 22 * f) * view.s, y: view.cy - 34 * view.s };      // 3.9.54: over the wheel, to the side it was turned: how good it was (useRentalScene.js)
+    return view && { x: view.cx + turn * (26 + 22 * f) * view.s, y: view.cy - 34 * view.s };      // 3.9.54: over the wheel, to the side it was turned: how good it was (useRentalScene.js)
   }
   const after = (sd) => 0.1 + 0.3 * Math.max(nearBlock(sd, net), 0.05);
   // A block: the vault opens, pays out, shuts and sets a new combination

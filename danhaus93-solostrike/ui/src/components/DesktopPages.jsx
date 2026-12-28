@@ -249,8 +249,8 @@ const CSS = `
 .ssdesk .fp,.ssdesk .sv{display:flex;flex-direction:column;gap:6px;height:100%}
 .ssdesk .fp-top,.ssdesk .sv-top{display:flex;align-items:baseline;justify-content:space-between}
 .ssdesk .fp-num,.ssdesk .sv-num{font-family:var(--fd);font-weight:700;font-size:1.5rem;line-height:.95}.ssdesk .sv-num{color:var(--text-1)}
-.ssdesk .fp-art .fp-chart{min-height:44px}
-@media (max-height:560px){.ssdesk .fp-art{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto minmax(34px,1fr);gap:2px 12px}.ssdesk .fp-art .fp-top{display:contents}.ssdesk .fp-art .fp-top>:first-child{grid-row:1/3;align-self:center;max-width:100%}.ssdesk .fp-art .fp-peak{grid-column:2;grid-row:1;justify-self:end;max-width:100%;margin:0}.ssdesk .fp-art .fp-chart{grid-column:2;grid-row:2}}
+.ssdesk .fp-art{flex:1 1 0;height:auto;min-height:0}.ssdesk .fp-art .fp-chart{min-height:44px}
+@media (max-height:560px){.ssdesk .fp-art{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto minmax(34px,1fr);gap:2px 12px}.ssdesk .fp-art .fp-top{display:contents}.ssdesk .fp-art .fp-top>:first-child{grid-row:1/3;align-self:center;max-width:100%}.ssdesk .fp-art .fp-peak{grid-column:2;grid-row:1;justify-self:end;max-width:100%;margin:0}.ssdesk .fp-art .fp-chart{grid-column:2;grid-row:2}.ssdesk .panel:has(>.fp-art){padding-bottom:4px}}
 .ssdesk .fp-peak{font-family:var(--fm);font-size:.52rem;color:var(--unit,var(--amber-dim))}
 .ssdesk .fp-chart{position:relative;flex:1;min-height:40px}.ssdesk .fp-chart svg{position:absolute;inset:0;width:100%;height:100%}
 .ssdesk .fp-chart svg path{transition:none!important;animation:none!important}

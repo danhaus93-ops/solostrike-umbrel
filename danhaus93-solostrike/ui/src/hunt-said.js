@@ -21,13 +21,14 @@ export function clearOfOthers(all, x, y, half, h, W, H, great = false) {
   return { x: best[0], y: best[1], over: all.flatMap((q, k) => (on(q, ...best) > 0 && (great || !q.great) ? [k] : [])) };
 }
 
-export function sayShare(box, b, x, y, W, H) {
+// side: the words stand beside x, to its right (1) or left (-1); without it, over it
+export function sayShare(box, b, x, y, W, H, side = 0) {
   const [big, more] = wordsFor(b); if (!box || !big) return null;
   const e = document.createElement('span'), a = document.createElement('b'); a.textContent = big; e.append(a);
   if (more) { const i = document.createElement('i'); i.textContent = more; e.append(i); }
   e.className = 'hunt-said' + (b.best ? ' best' : b.f >= GOLD ? ' gold' : ''); e.dir = 'ltr'; e.style.fontSize = `${(Math.min(1.25, Math.max(1, W / 420)) * (14 + 12 * b.f)).toFixed(1)}px`;
   box.append(e); const w = e.offsetWidth / 2 + 3, h = e.offsetHeight, up = h * 1.7;      // it rises that far, and stays inside
-  const now = performance.now(), great = !!b.best || b.f >= GOLD, there = [...box.children].filter((c) => c.saidAt && !c.saidAt.gone), { x: px, y: py, over } = clearOfOthers(there.map((c) => ({ ...c.saidAt, age: now - c.saidAt.t })), x, Math.max(up + h * 0.6, Math.min(H - h * 0.6, y)), w, h, W, H, great);
+  const now = performance.now(), great = !!b.best || b.f >= GOLD, there = [...box.children].filter((c) => c.saidAt && !c.saidAt.gone), { x: px, y: py, over } = clearOfOthers(there.map((c) => ({ ...c.saidAt, age: now - c.saidAt.t })), x + side * w, Math.max(up + h * 0.6, Math.min(H - h * 0.6, y)), w, h, W, H, great);
   for (const i of over) { const c = there[i]; c.saidAt.gone = true; if (c.animate) c.animate([{ opacity: getComputedStyle(c).opacity }, { opacity: 0 }], { duration: 130, fill: 'forwards' }).onfinish = () => c.remove(); else c.remove(); }
   e.saidAt = { x: px, y: py, w: w * 2, h, t: now, great }; e.style.left = `${px.toFixed(1)}px`; e.style.top = `${py.toFixed(1)}px`;
   while (box.childElementCount > MOST) box.firstElementChild.remove(); setTimeout(() => e.remove(), LASTS); return e;

@@ -5,6 +5,7 @@ const { transformState } = require('./state-transform');
 const { detectMinerBest, workerHealth } = require('./miner-detect');
 const { getMetaForWorker } = require('./ua-tailer');
 const { poolBestSinceReset } = require('./snapshots');
+const { plain } = require('./speed');
 
 function parseHashrate(s) {
   if (!s) return 0;
@@ -36,7 +37,7 @@ function applyMinerDetection(wk, workername) {
   wk.ip          = meta?.ip || null;
 }
 
-function computeAverage(history, windowMs) {
+function computeAverage(history, windowMs, of = (p) => p.hr) {
   if (!Array.isArray(history) || !history.length) return 0;
   const now = Date.now();
   const cutoff = now - windowMs;
@@ -44,7 +45,7 @@ function computeAverage(history, windowMs) {
   for (let i = history.length - 1; i >= 0; i--) {
     const p = history[i];
     if (!p || p.ts < cutoff) break;
-    sum += (p.hr || 0);
+    sum += (of(p) || 0);
     count++;
   }
   return count > 0 ? sum / count : 0;
@@ -63,9 +64,11 @@ function parseRuntimeSeconds(summary) {
 // since 3.9.19 its shares a second, added to the engine's own SPS (the Strike
 // Velocity card): { sps1m, sps5m, sps15m, sps1h }; and since 3.9.54 its miners
 // and its best share: { workers, idle, users, best }. null: they aren't known (yet).
+// opts.speed: how fast each miner and the pool are now, set when a look is complete (speed.js, 3.9.55).
 function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
   const more = typeof opts.extraHashrate === 'function', born = Date.now(); let heard = !more;
   const extra = () => { try { const x = more ? opts.extraHashrate() : null; if (x) heard = true; return x || {}; } catch (_) { return {}; } };
+  const speed = typeof opts.speed === 'function' ? opts.speed : plain;
   const poolStatus = path.join(logDir, 'pool/pool.status');
   const usersDir   = path.join(logDir, 'users');
   const STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
@@ -161,13 +164,15 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
     }
   }
 
+  const best = (p) => (Number.isFinite(p.now) ? p.now : p.hr);
   function refreshAverages() {
     const shortHist = state.hashrate.history || [];
     const longHist  = state.hashrate.week    || [];
     state.hashrate.averages = {
-      hr1m:  computeAverage(shortHist,      60 * 1000),
-      hr5m:  computeAverage(shortHist,  5 * 60 * 1000),
-      hr15m: computeAverage(shortHist, 15 * 60 * 1000),
+      // 3.9.55: the short ones from what is known best of each minute. An hour's shares are as good, and it is what arrived
+      hr1m:  computeAverage(shortHist,      60 * 1000, best),
+      hr5m:  computeAverage(shortHist,  5 * 60 * 1000, best),
+      hr15m: computeAverage(shortHist, 15 * 60 * 1000, best),
       hr1h:  computeAverage(shortHist, 60 * 60 * 1000),
       hr6h:  computeAverage(shortHist,  6 * 60 * 60 * 1000),
       hr24h: computeAverage(shortHist, 24 * 60 * 60 * 1000),
@@ -202,7 +207,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             const rates = engineStale ? {} : parsed.rates;
             const ex      = extra();
             const hr      = parseHashrate(rates.hashrate1m) + (ex.hr1m || 0);
-            state.hashrate.current = hr;
+            state.hashrate.measured = hr;      // what is shown comes when the miners have been read, too (speed, below)
 
             const now = Date.now();
             // 3.9.54: the charts wait for that, a minute at most: at each start of LoneStrike Cash they had a point
@@ -210,7 +215,8 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             const whole = heard || now - born > 60000;
 
             if (whole && now - lastHistoryPush >= HISTORY_INTERVAL_MS) {
-              state.hashrate.history.push({ ts: now, hr });
+              const list = state.hashrate.history, known = !engineStale && state.hashrate.current > 0 && hr > 0;
+              list.push({ ts: now, hr, ...(known ? { now: state.hashrate.current } : null) }); if (list.length > 20) delete list[list.length - 21].now;
               if (state.hashrate.history.length > HISTORY_MAX_POINTS) {
                 state.hashrate.history.shift();
               }
@@ -384,7 +390,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
               // went over to V1: until now it was off, for the hour in which the engine still lists it on SV2
               if (wk.protocol === 'sv2') { if (!((w.lastshare || 0) * 1000 > (wk.lastSeen || 0))) continue; delete wk.protocol; wk.fromSv2 = w.lastshare * 1000; }
               const live = engineStale ? {} : w;
-              wk.hashrate       = parseHashrate(live.hashrate1m);
+              wk.hashrate1m     = parseHashrate(live.hashrate1m);      // hashrate, which is shown: speed, below
               wk.hashrate5m     = parseHashrate(live.hashrate5m);
               wk.hashrate1h     = parseHashrate(live.hashrate1hr);
               wk.hashrate24h    = parseHashrate(live.hashrate1d);
@@ -443,6 +449,7 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
       cleanupStaleWorkers();
       // v3.7.10: worker webhooks (online/offline/best share) read the fresh workers
       if (typeof onPoll === 'function') onPoll(state);
+      speed(state);
       // v1.11.8: throttle WS broadcasts to 3s minimum even though we poll
       // every 2s. Internal state stays fresh for HTTP /api/state callers
       // and for the next eligible broadcast cycle; this keeps perceived

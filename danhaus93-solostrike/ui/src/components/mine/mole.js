@@ -142,7 +142,7 @@ export function createMole(options = {}) {
     if (calm) { count(sd); mark(sd); if (isBest) { depth.a = depth.b = f; depth.t0 = -1e9; } return; }
     const run = 0.13 + 0.46 * f; runs.push({ t0: t, sd, f: Math.max(f, 0.012), run, a: dice() * TAU, r: dice(), best: isBest && f > 0.3, n: shot++, landed: false }); if (runs.length > 9) runs.shift();
     if (isBest) go(depth, f, t + run + 0.12, mix(0.7, 1.7, clamp(f - at(depth, t), 0, 0.5) / 0.5), EASE.io, t);
-    return { x: (SX + (runs[runs.length - 1].a > Math.PI && !isBest && Math.abs(yOf(f) - yOf(at(depth, t))) * view.s > 44 ? 1 : -1) * (half() + 34)) * view.s, y: yOf(f) * view.s };      // 3.9.54: where it lands (useRentalScene.js)
+    return view && { x: (SX + (runs[runs.length - 1].a > Math.PI && !isBest && Math.abs(yOf(f) - yOf(at(depth, t))) * view.s > 44 ? 1 : -1) * (half() + 34)) * view.s, y: yOf(f) * view.s };      // 3.9.54: where it lands (useRentalScene.js)
   }
   const after = (sd) => 0.13 + 0.46 * depthOf(sd, net);
   function block(t, amount) {

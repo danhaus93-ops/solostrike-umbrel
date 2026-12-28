@@ -55,15 +55,18 @@ def check(name, ok, detail=''):
 ROOM = r"""(k) => {
   const V = document.querySelectorAll('.ssdesk .viewport')[k], out = [], R = (e) => e.getBoundingClientRect(), say = (s) => '"' + s.trim().replace(/\s+/g, ' ').slice(0, 26) + '"';
   const seen = (e) => { let o = 1; for (let p = e; p && p !== V.parentElement; p = p.parentElement) { const c = getComputedStyle(p); if (c.visibility === 'hidden' || c.display === 'none') return false; o *= +c.opacity; } return o >= .1; };
-  // what cuts it: every box around it that doesn't scroll
+  // what cuts it: every box around it that doesn't scroll, at the inner side of its frame (3.9.55: Steampunk's frame is
+  // 9 pixels wide, and the plate with TH/s was behind it on a phone on its side: "missing the firepower label")
+  const IN = (p, c) => { const q = R(p), k = q.width / (p.offsetWidth || q.width) || 1, b = (x) => parseFloat(c[`border${x}Width`]) * k || 0; return { left: q.left + b('Left'), right: q.right - b('Right'), top: q.top + b('Top'), bottom: q.bottom - b('Bottom') }; };
   const cut = (e, r, name, slack) => { if (e.closest('.lc-h.fit > :not(:first-child)')) return;      // a heading's second half goes where there is no room for it
-    for (let p = e; p && p !== V; p = p.parentElement) { const c = getComputedStyle(p), q = R(p); if (!/auto|scroll/.test(c.overflowX) && /hidden|clip/.test(c.overflowX) && (r.right > q.right + slack || r.left < q.left - slack)) { out.push(`${name} is cut at the side by ${Math.round(Math.max(r.right - q.right, q.left - r.left))} px (${p.className || p.tagName})`); return; } if (/auto|scroll/.test(c.overflowY)) return; if (/hidden|clip/.test(c.overflowY) && (r.bottom > q.bottom + slack + 3 || r.top < q.top - slack - 3)) { out.push(`${name} is cut below or above by ${Math.round(Math.max(r.bottom - q.bottom, q.top - r.top))} px (${p.className || p.tagName})`); return; } } };
+    for (let p = e; p && p !== V; p = p.parentElement) { const c = getComputedStyle(p), q = IN(p, c); if (!/auto|scroll/.test(c.overflowX) && /hidden|clip/.test(c.overflowX) && (r.right > q.right + slack || r.left < q.left - slack)) { out.push(`${name} is cut at the side by ${Math.round(Math.max(r.right - q.right, q.left - r.left))} px (${p.className || p.tagName})`); return; } if (/auto|scroll/.test(c.overflowY)) return; if (/hidden|clip/.test(c.overflowY) && (r.bottom > q.bottom + slack + 3 || r.top < q.top - slack - 3)) { out.push(`${name} is cut below or above by ${Math.round(Math.max(r.bottom - q.bottom, q.top - r.top))} px (${p.className || p.tagName})`); return; } } };
   const seenOf = (e, r) => { let o = { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; for (let p = e; p && p !== V.parentElement; p = p.parentElement) { const c = getComputedStyle(p), q = R(p); if (c.overflowX !== 'visible') o = { ...o, left: Math.max(o.left, q.left), right: Math.min(o.right, q.right) }; if (c.overflowY !== 'visible') o = { ...o, top: Math.max(o.top, q.top), bottom: Math.min(o.bottom, q.bottom) }; } return o; };
   const words = [], w = document.createTreeWalker(V, NodeFilter.SHOW_TEXT);
   while (w.nextNode()) { const t = w.currentNode, e = t.parentElement; if (!t.data.trim() || e.closest('svg,.ah-mq,canvas') || !seen(e)) continue; const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     const c = getComputedStyle(e); if (c.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) { const nm = e.closest('.nm, .wl-cut, [data-name]'); if (!nm) { const now = parseFloat(c.fontSize), own = e.style.fontSize; e.style.fontSize = ''; const full = parseFloat(getComputedStyle(e).fontSize); e.style.fontSize = own; out.push(`${say(t.data)} ends in dots (${e.className}), ${e.scrollWidth} in ${e.clientWidth} px, its letters at ${(now / full).toFixed(2)}`); } words.push([t.data, R(e), e]); continue; }
     cut(e, r, say(t.data), 1.5); const q = seenOf(e, r); if (q.right - q.left > 1 && q.bottom - q.top > 1) words.push([t.data, q, e]); }
   for (const e of V.querySelectorAll('.donut-ring, .gauge, .panel svg, .panel img, .sv-hist, .sps, .col, .panel canvas')) { if (!seen(e) || e.closest('.slot-globe, .slot-hunt')) continue; const r = R(e); if (r.width < 4 || r.height < 4) continue; cut(e.parentElement, r, `<${e.className.baseVal ?? e.className ?? ''} ${e.tagName}>`, 2.5); }
+  for (const e of V.querySelectorAll('.panel svg text')) { if (!seen(e) || !e.textContent.trim() || e.closest('.slot-globe, .slot-hunt, [clip-path], clipPath, mask, defs')) continue; const r = R(e); if (r.width > 1 && r.height > 1) cut(e.closest('svg').parentElement, r, `${say(e.textContent)}, drawn,`, 0); }
   for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) { const [s, a, e] = words[i], [z, b, f] = words[j]; if (e.contains(f) || f.contains(e)) continue; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) out.push(`${say(s)} lies over ${say(z)}`); }
   const VB = R(V).bottom; for (const n of document.querySelectorAll('.ssdesk .nav:not(.hidden)')) { if (+getComputedStyle(n).opacity < .1) continue; const g = document.createRange(); g.selectNodeContents(n); const a = g.getBoundingClientRect();
     for (const [s, b] of words) if (b.top < VB - 2 && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom, VB) - Math.max(a.top, b.top) > 3) out.push(`the arrow ${n.textContent} lies over ${say(s)}`);
@@ -272,10 +275,15 @@ def main():
             plan = [(c, t, z, 'en') for c, t in (('btc', 'classic'), ('btc', 'steampunk'), ('bch', 'cash'), ('bch', 'vault')) for z in phones + others]
             plan += [(c, t, z, 'en') for c, t in (('btc', 'holidays'), ('bch', 'steampunk'), ('bch', 'greenback'), ('bch', 'roll'), ('bch', 'jade')) for z in ((667, 331), (812, 375))]
             plan += [(*(('btc', 'classic'), ('bch', 'greenback'), ('btc', 'steampunk'), ('bch', 'jade'))[i % 4], (812, 375), l) for i, l in enumerate('de es fr it pt ru uk pl nl tr id vi th hi ar ja ko zh'.split())]
-            for coin, theme, size, lang in plan:
-                if args.only and not re.search(args.only, f'{coin} {theme} {size[0]}x{size[1]} {lang}'):
+            # as most people have it, too (3.9.55): Performance Mode, which the ones above are in, leaves out the looks' thick
+            # frames. And with one small miner: the fewer figures, the larger Steampunk's bulbs, and their plate with TH/s was
+            # under the frame ("missing the firepower label"); with the 244.80 TH/s of the ones above it wasn't
+            plan += [(c, t, z, 'en', 'moving') for c, t in (('btc', 'classic'), ('btc', 'steampunk'), ('btc', 'holidays'), ('bch', 'cash'), ('bch', 'steampunk'), ('bch', 'greenback'), ('bch', 'vault'), ('bch', 'roll'), ('bch', 'jade')) for z in ((667, 331), (812, 375), (932, 430), (1280, 600))]
+            for coin, theme, size, lang, *full in plan:
+                if args.only and not re.search(args.only, f'{coin} {theme} {size[0]}x{size[1]} {lang}{" moving" if full else ""}'):
                     continue
-                app, bad = App(coin, theme, size, lang), []
+                more = {'store': {'ss_performance_mode_v1': 'false'}, 'hashrate': {**T.state(coin)['hashrate'], 'current': 3.12e12}} if full else {}
+                app, bad = App(coin, theme, size, lang, **more), []
                 for k in range(6):
                     app.to(k)
                     q = app.page.evaluate(ROOM, k)
@@ -284,7 +292,7 @@ def main():
                 small = app.page.evaluate("() => { const e = document.querySelector('.ssdesk .shrink'), r = e.getBoundingClientRect(); return [+(e.dataset.shrink || 1), Math.round(e.offsetWidth), Math.round(r.width), Math.round(r.left)]; }")
                 if abs(small[0] - min(1, size[0] / 800)) > .002 or small[1] != max(800, size[0]) or abs(small[2] - size[0]) > 1 or abs(small[3]) > 1:
                     bad.append(('its size', small))
-                check(f'{coin} {theme} at {size[0]}x{size[1]}{"" if lang == "en" else " in " + lang}: all six pages', not bad and not app.errors, (bad[:3], app.errors[:1]))
+                check(f'{coin} {theme} at {size[0]}x{size[1]}{"" if lang == "en" else " in " + lang}{", with everything that moves" if full else ""}: all six pages', not bad and not app.errors, (bad[:3], app.errors[:1]))
                 app.close()
 
             # where scroll bars take room, one that comes up makes the columns narrower after their words were measured

@@ -128,7 +128,7 @@ describe('LoneStrike and LoneStrike Cash with the same miners', { concurrency: t
         // and every share has its beat, for its sound and its strike: none is missing, none is there twice, and how good the best one was is known
         const b = app_.beats; assert.equal(b.reduce((a, x_) => a + x_.n, 0), SENT * n, `${who}: a beat for every share: ${JSON.stringify(b)}`); assert.ok(Math.abs(Math.max(...b.map((x_) => x_.d)) / best - 1) < 1e-4, `${who}: with its difficulty: ${JSON.stringify(b)}`);
         assert.ok(b.every((x_, i) => x_.at - app_.landed > 500 && x_.at - app_.landed < 8000 && (!i || x_.at - b[i - 1].at > 250)), `${who}: when they are due: ${JSON.stringify(b.map((x_) => x_.at - app_.landed))}`); assert.ok(app_.told.every(([, , , lag]) => lag === 1800));
-        assert.deepEqual(app_.tile, [['Pool Hashrate', (n * 6.5).toFixed(2)], ['Workers', String(n)], ['Blocks Found', '0'], ['Best Diff', `${(best / 1e12).toFixed(2)} T`]], `${who}: Umbrel's tile`);
+        assert.ok(Math.abs(Number(app_.tile[0][1]) / (n * 6.5) - 1) < 0.03, `${who}: ${app_.tile[0][1]} TH/s`); assert.deepEqual(app_.tile, [['Pool Hashrate', app_.tile[0][1]], ['Workers', String(n)], ['Blocks Found', '0'], ['Best Diff', `${(best / 1e12).toFixed(2)} T`]], `${who}: Umbrel's tile`);
         assert.deepEqual(['shares_accepted', 'shares_rejected', 'shares_stale', 'workers_online', 'best_share'].map((k) => Number(app_.metrics[`solostrike_${k}`])), [SENT * n, LOW * n, STALE * n, n, best], `${who}: /metrics`);
         assert.equal(app_.csv.length, n + 1, `${who}: the table of miners`);
       }

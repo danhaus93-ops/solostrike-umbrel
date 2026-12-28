@@ -215,7 +215,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       if (lastMs > (prev.lastSeen || 0) && typeof onShare === 'function') { try { onShare(key, Math.min(lastMs, nowMs)); } catch (_) {} }
       state.workers[key] = Object.assign(prev, {
         name: key, protocol: 'sv2',
-        hashrate: Number(hs['1m']) || parseRate(r.hashrate),
+        hashrate1m: Number(hs['1m']) || parseRate(r.hashrate), hashrate: prev.protocol === 'sv2' && Number.isFinite(prev.hashrate) ? prev.hashrate : Number(hs['1m']) || parseRate(r.hashrate),      // the one shown is speed.js's (3.9.55)
         hashrate5m: Number(hs['5m']) || parseRate(r.hashrate),
         hashrate1h: Number(hs['1h']) || 0,
         hashrate24h: Number(hs['1d']) || 0,

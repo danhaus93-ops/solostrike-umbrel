@@ -34,7 +34,7 @@ export default function Furnace({ level = 1, glow = true }) {
       sg.putImageData(px, 0, 0);
     };
     const paint = () => {
-      const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1); if (!w || !h) return; if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); if (h < 62) return;   // too low for a fire
+      const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1); if (!w || !h) return; if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); if (h < 40) return;   // too low for a fire
       const R = Math.min(w, h) / 2, cx = w / 2, cy = h / 2, r = R * .505; flames();
       const flick = .84 + .10 * noise(t * 5, 3) + .10 * noise(t * 11, 8) - .06;
       const amb = g.createRadialGradient(cx, cy, r * .6, cx, cy, R * 1.25); amb.addColorStop(0, `rgba(${lamp},${.42 * flick})`); amb.addColorStop(1, `rgba(${lamp},0)`); g.fillStyle = amb; if (glow) g.fillRect(0, 0, w, h);

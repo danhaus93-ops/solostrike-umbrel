@@ -38,7 +38,7 @@ LOOKS = [('btc', t, a) for t, a in (('classic', 'lightning'), ('classic', 'picka
     + [('bch', t, a) for t, a in (('cash', 'lightning'), ('cash', 'pickaxe'), ('greenback', 'lightning'), ('vault', 'pickaxe'), ('roll', 'lightning'), ('jade', 'lightning'))]
 RENTALS = [('btc', 'classic', (375, 812), 0), ('btc', 'steampunk', (375, 812), 0), ('btc', 'paper', (1280, 720), 0), ('btc', 'classic', (1280, 720), 1), ('bch', 'cash', (375, 812), 0), ('bch', 'steampunk', (375, 812), 0),
            ('bch', 'greenback', (375, 812), 0), ('bch', 'vault', (375, 812), 0), ('bch', 'roll', (390, 660), 0), ('bch', 'jade', (375, 812), 0), ('bch', 'greenback', (1280, 720), 0), ('bch', 'roll', (1280, 720), 1)]
-CARD = {'btc classic': 'drill', 'btc paper': 'drill', 'btc steampunk': 'mole', 'bch cash': 'dial', 'bch steampunk': 'zap', 'bch greenback': 'iron', 'bch vault': 'tumbler', 'bch roll': 'chips', 'bch jade': 'stone'}      # what is heard with it
+CARD = {'btc classic': 'drill', 'btc paper': 'drill', 'btc steampunk': 'mole', 'bch cash': 'latch', 'bch steampunk': 'zap', 'bch greenback': 'iron', 'bch vault': 'tumbler', 'bch roll': 'chips', 'bch jade': 'stone'}      # what is heard with it
 LATE = 1100      # ms a strike may be late on a computer without a graphics chip
 
 

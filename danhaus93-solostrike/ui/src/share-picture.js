@@ -11,7 +11,7 @@ import { when } from './words.js';
 const W = 1080, H = 1350;
 const ART = {
   strike: IS_CASH ? '/share/strike-cash.webp?v=5ececd81' : '/share/strike.webp?v=0eb53599', block: IS_CASH ? '/share/block-cash.webp?v=f7b0aff3' : '/share/block.webp?v=94d38e93',
-  icon: '/icon-192.png?v=2', bill: '/cash-bill.png', rig: '/mine/rig.webp?v=080e0116', ground: '/mine/ground.webp?v=9e8e4dc8', heap: '/mine/heap.webp?v=e553ea1c',
+  icon: '/icon-192.png?v=2', bill: '/cash-bill.png', rig: '/mine/rig.webp?v=080e0116', rock: '/mine/rock.webp?v=230c1e1d', sky: '/mine/sky.webp?v=9b722d1c', drill: '/mine/drill.webp?v=2f91e32b', heap: '/mine/heap.webp?v=e553ea1c',
 };
 // the paintings are gold in LoneStrike and green in LoneStrike Cash, whatever theme the dashboard wears: so are the words
 const C = IS_CASH ? { a: '#34D399', rgb: '52,211,153', t: '#EFFFF8', s: '#A6DCC4', top: '#D9FFEF', low: '#12996A' } : { a: '#F5A623', rgb: '245,166,35', t: '#FFF3DC', s: '#DCCBAE', top: '#FFF0B8', low: '#D98A1C' };
@@ -76,12 +76,16 @@ export async function drawRental({ hr, where, best, need, found = 0, at }, tt) {
     if (b) for (let i = 0; i < 46; i++) { const s = 0.7 + r() * 1.2, y = 40 + r() * 1180; g.save(); g.translate(r() * W, y); g.rotate((r() - 0.5) * 2.4); g.globalAlpha = Math.min(1, 0.35 + s * 0.35); g.drawImage(b, -110 * s, -55 * s, 220 * s, 110 * s); g.restore(); }
     shade(g, W / 2, 700, 720, 520, 0.95); shade(g, W / 2, 700, 620, 430, 0.8);
   } else {
-    const sky = g.createLinearGradient(0, 0, 0, 470), r = seed(5); sky.addColorStop(0, '#0a0d16'); sky.addColorStop(1, '#3a2413'); g.fillStyle = sky; g.fillRect(0, 0, W, 470); g.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { g.globalAlpha = r() * 0.8; g.fillRect(r() * W, r() * 330, 2.4, 2.4); } g.globalAlpha = 1;
-    const [rig, ground, heap] = await Promise.all([pic(ART.rig), pic(ART.ground), pic(ART.heap)]); g.fillStyle = '#140a04'; g.fillRect(0, 440, W, H);
-    const cave = g.createRadialGradient(W / 2, 1190, 20, W / 2, 1160, 620); cave.addColorStop(0, '#ffb43a'); cave.addColorStop(0.4, '#7a3d08'); cave.addColorStop(1, '#140a04'); g.fillStyle = cave; g.fillRect(0, 860, W, H - 860);
-    if (ground) g.drawImage(ground, -30, 440, W + 60, 700); if (rig) g.drawImage(rig, W / 2 - 205, 6, 410, 465);
-    for (const [c, w, x] of [['#5c4632', 13, 0], ['#c9a06a', 4, -3]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(W / 2 + x, 455); g.lineTo(W / 2 + x, 1010); g.stroke(); }
-    if (heap) g.drawImage(heap, 100, 1010, 880, 247); shade(g, W / 2, 745, 700, 330, 0.93); shade(g, W / 2, 745, 600, 260, 0.7);
+    // the Strike Gold card's own mine (mine/scene.js, 3.9.55), its drill a hand's breadth from the gold
+    const [rig, rock, heap, sky, drill] = await Promise.all([pic(ART.rig), pic(ART.rock), pic(ART.heap), pic(ART.sky), pic(ART.drill)]), X = W / 2, Y = 455;
+    g.fillStyle = '#140a04'; g.fillRect(0, 0, W, H); if (sky) g.drawImage(sky, 41, 0, 1144, 640, 0, Y - 566, W, 604);
+    const cave = g.createRadialGradient(X, 1190, 20, X, 1160, 620); cave.addColorStop(0, '#ffb43a'); cave.addColorStop(0.4, '#7a3d08'); cave.addColorStop(1, '#140a04'); g.fillStyle = cave; g.fillRect(0, 860, W, H - 860);
+    if (rock) g.drawImage(rock, 284, 0, 925, 530, 0, Y - 43, W, 594);
+    const hole = g.createLinearGradient(X - 66, 0, X + 66, 0); hole.addColorStop(0, 'rgba(8,3,2,.96)'); hole.addColorStop(0.4, 'rgba(8,3,2,.72)'); hole.addColorStop(1, 'rgba(8,3,2,.92)'); g.fillStyle = hole; g.fillRect(X - 66, Y - 2, 132, 516);
+    if (drill) { for (let y = 868; y > 70; y -= 83) g.drawImage(drill, 770, 776, 44, 117, X - 15.5, y - 83, 31, 83.5); }
+    if (rig) g.drawImage(rig, X - 205, 6, 410, 465);
+    if (heap) g.drawImage(heap, 100, 1010, 880, 247); shade(g, X, 745, 700, 330, 0.93); shade(g, X, 745, 600, 260, 0.7);
+    if (drill) { g.drawImage(drill, 0, 0, 160, 212, X - 62, 852, 124, 164); const over = g.createLinearGradient(0, 880, 0, 938); over.addColorStop(0, 'rgba(6,4,3,.93)'); over.addColorStop(1, 'rgba(6,4,3,0)'); g.fillStyle = over; g.fillRect(X - 62, 852, 124, 86); }      // its head clear of the dark, its neck under the words
     const f = g.createLinearGradient(0, 1210, 0, H); f.addColorStop(0, 'rgba(4,3,2,0)'); f.addColorStop(0.45, 'rgba(4,3,2,.9)'); g.fillStyle = f; g.fillRect(0, 1210, W, H - 1210);
   }
   g.textAlign = 'center'; text(g, tt(found ? 'I TOOK A SHOT AND HIT' : 'I TOOK A SHOT AT A BLOCK'), W / 2, 600, `600 42px ${o.fd}`, C.s); big(o, fmtHr(hr), 744, 158);

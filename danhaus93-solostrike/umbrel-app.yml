@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.54"
+version: "3.9.55"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.55 — Strike Gold, painted from top to bottom
+
+
+  ⛏ Strike Gold, the card for hashrate rentals, is painted from top to bottom now: a desert at dusk, seven layers of rock, and the gold under them. Its drill really turns, with three cones that roll over the rock. On the way down to a new best share it throws dust, sparks and pieces of the layer it is in. At Christmas its pipe is a candy cane. In Steampunk the card stays The Iron Mole.
+
+
+  🖼 The picture of a rental that you can share has the new look, too. On a phone, the card is drawn as sharp as the screen can show it.
+
+
+  🔧 A share that landed in the very moment a rental card opened is shown now. Before, the card's picture could miss it.
+
+
   v3.9.54 — Every strike is a real share
 
 

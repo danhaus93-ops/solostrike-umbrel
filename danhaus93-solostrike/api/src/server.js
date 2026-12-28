@@ -36,7 +36,8 @@ const { pollSv2Telemetry }              = require('./sv2-telemetry');
 const { getSv2Pubkey }                  = require('./sv2-pubkey');
 const { startMinerPoller, setEnabled: setMinerPollerEnabled,
         isEnabled: isMinerPollerEnabled, getAllAlignments, getAllLive,
-        getAllRecords, pollOne: pollOneMiner, getLiveForWorker } = require('./miner-poller');
+        getAllRecords, getRecordForWorker, pollOne: pollOneMiner, getLiveForWorker } = require('./miner-poller');
+const { createSpeed } = require('./speed');      // 3.9.55
 const { buildDeviceSummary, createDeviceKeys } = require('./device-api');
 const { transformState, computeBlockReward } = require('./state-transform');
 const { createNetworkHashrate } = require('./odds');
@@ -149,7 +150,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.54',
+  version: '3.9.55',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -2521,7 +2522,8 @@ async function main() {
       st.outages = outageLog.list;
       st.soloSeen = noteSolo(st.soloSeen, st.netBlocks);
     } catch (e) { console.warn('[records]', e.message); }
-  }, isCash ? { extraHashrate: () => (cashBridge.health().ok ? { ...cashBridge.sv2Hashrate(), ...cashBridge.sv2Sps(), ...cashBridge.sv2Crew() } : null) } : {});
+  }, { speed: createSpeed({ recordOf: getRecordForWorker }).look,
+       ...(isCash ? { extraHashrate: () => (cashBridge.health().ok ? { ...cashBridge.sv2Hashrate(), ...cashBridge.sv2Sps(), ...cashBridge.sv2Crew() } : null) } : null) });
   startSnapshotScheduler();
   startStratumHealthPoller();
   if (!isCash) startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,

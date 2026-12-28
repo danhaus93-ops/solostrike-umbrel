@@ -19,7 +19,7 @@ const LOUD = {      // bolt: a share's sound while The Hunt shows it as lightnin
 // A rental's card has a picture of its own, and its shares sound like what is seen there (3.9.54). Gavin: "Shouldnt the
 // make it rain rental card sound like an actual tesla coil or electrical of some kind? Not pings!" and "Make each themes
 // rental share sound match?" Which card has which: components/mine/MineCard.jsx, components/vault/VaultCard.jsx
-const OF_CARDS = { zap: 1.55, drill: 4.4, mole: 3.1, dial: 4.8, tumbler: 3.5, iron: 1.75, chips: 4.6, stone: 6.2 };      // by how much each is raised
+const OF_CARDS = { zap: 1.55, drill: 2.8, mole: 3.1, latch: 2, tumbler: 3.5, iron: 1.75, chips: 4.6, stone: 6.2 };      // by how much each is raised
 export const CARD_SOUNDS = Object.keys(OF_CARDS);
 // how long each is heard, in seconds, with the room it rings in
 export const LASTS = { bolt: 3.5, hit: 3.5, best: 5, back: 4, lost: 4.5, pulse: 6, block: 10, ...Object.fromEntries(CARD_SOUNDS.map((k) => [k, 3.8])) };
@@ -95,11 +95,12 @@ export function voices(ac, out) {
       crack(t, 1); tone(t, 128, .13, .24, { to: 50 }); run(t + .004, d, .8, { pan: -.3 }); run(t + .012, d * .92, .55, { pan: .4, rate: 1.23 });
       if (p > .5) { crack(t + d * .36, .7); crack(t + d * .66, .85); run(t + d * .66, d * .4, .7, { rate: .86 }); noise(t + .02, 1.1, .5 * p, 700, { type: 'lowpass', q: .3, to: 80, a: .012, send: .7 }); }
     },
-    // Strike Gold: the bit hammers into the rock, the pipe rings, the rubble comes down
+    // Strike Gold: a blast deep down in the rock, and the rubble that comes after it; a great one rolls on. Until 3.9.54 the
+    // bit hammered, eight blows in a third of a second. Gavin: "dont quite like the sound for the rental on classic btc!"
+    // Of four he took this one, "3 Blast"
     drill(set, t, p) {
-      const n = 3 + Math.round(5 * p), gap = .036; for (let i = 0; i < n; i++) { const x = t + (i ? i * gap + rnd(-.004, .004) : 0), k = i ? rnd(.5, .8) : 1; noise(x, .005, .7 * k, rnd(2300, 3500), { q: .8, a: .0005 }); noise(x, .016, .5 * k, rnd(720, 1150), { q: .9, a: .0008 }); tone(x, rnd(1480, 1900), .028, .1 * k, { a: .0008, send: .2 }); }
-      tone(t, 170, .05, .32, { to: 84 }); bell(t + .004, rnd(590, 640), .26 + .3 * p, .05, [[1, 1], [2.32, .7], [4.25, .45], [6.6, .25]], { send: .3 }); bits(t, 5 + Math.round(13 * p), .06, .26 + .4 * p, .015, .2, 900, 3400);
-      if (p > .5) { const x = t + n * gap; noise(x, .02, .6 * p, 1500, { q: .5, a: .0008 }); noise(x, .5, .4 * p, 1400, { type: 'lowpass', q: .3, to: 150, a: .004, send: .5 }); }
+      noise(t, .02, .55, 1700, { q: .5, a: .001 }); noise(t + .004, .42 + .9 * p, .75, 1900, { type: 'lowpass', q: .3, to: 130, a: .004, send: .7 }); tone(t, 104, .3 + .3 * p, .5, { to: 38, send: .4 }); tone(t, 260, .1, .3, { to: 92 });
+      bits(t, 7 + Math.round(22 * p), .12, .5 + .8 * p, .03, .24, 500, 2300); if (p > .5) { noise(t + .5, 1.4, .4 * p, 900, { type: 'lowpass', q: .3, to: 80, a: .14, send: .9 }); noise(t + .34, .02, .4 * p, 1500, { q: .5, send: .6 }); }
     },
     // The Iron Mole: slower and heavier, iron on rock, and a puff of steam
     mole(set, t, p) {
@@ -107,11 +108,11 @@ export function voices(ac, out) {
       for (let i = 0; i < n; i++) { const x = t + (i ? i * .082 + rnd(-.006, .006) : 0), k = i ? rnd(.55, .8) : 1; noise(x, .007, .5 * k, 1900, { q: .8, a: .0006 }); noise(x, .034, .6 * k, rnd(420, 640), { q: .9, a: .001 }); tone(x, 150, .045, .34 * k, { to: 76 }); tone(x, rnd(820, 960), .05, .08 * k, { a: .001 }); }
       bits(t, 4 + Math.round(9 * p), .08, .3 + .3 * p, .022, .2, 420, 1700); steam(t + .05, .2 + .42 * p, .13 + .09 * p); if (p > .5) noise(t + n * .082, .55, .4 * p, 760, { type: 'lowpass', q: .3, to: 100, a: .006, send: .5 });
     },
-    // Crack the Vault, the green one: the dial runs through its clicks, and stops
-    dial(set, t, p) {
-      const n = 4 + Math.round(7 * p), click = (x, k) => { noise(x, .0035, .62 * k, rnd(3600, 4600), { q: 1.1, a: .0006, send: .12 }); tone(x, rnd(1850, 2350), .013, .24 * k, { a: .0008, send: .14 }); tone(x, 430, .016, .16 * k, { a: .001, send: .1 }); };
-      let x = t; for (let i = 0; i < n; i++) { click(x, i ? .55 + .35 * Math.random() : 1); x += .024 + .02 * (i / n) ** 2 + rnd(0, .006); } x += .02; noise(x, .02, .5, 1000, { q: .8, a: .001 }); tone(x, 250, .06, .42, { to: 118 }); click(x, .8);
-      if (p > .5) { noise(x + .07, .1, .28 * p, 1500, { type: 'lowpass', q: .6, to: 420 }); noise(x + .18, .03, .6 * p, 620, { q: .7, send: .5 }); tone(x + .18, 130, .16, .5 * p, { to: 58, send: .5 }); bell(x + .18, 392, .7, .07 * p, [[1, 1], [1.58, .6], [2.24, .4], [3.7, .25]]); }
+    // Crack the Vault, the green one: a bolt of the door is thrown; a great one throws two, and the door gives. Until 3.9.54 its
+    // dial ran through its clicks, which he didn't like, either
+    latch(set, t, p) {
+      const clunk = (x, k, f) => { noise(x, .009, .6 * k, 2900, { q: .7, a: .0008 }); noise(x, .05, .6 * k, 900, { q: .8, a: .001, to: 480, send: .3 }); tone(x, f * .55, .12, .5 * k, { to: f * .2, send: .3 }); bell(x, f, .55, .14 * k, [[1, 1], [1.58, .8], [2.24, .65], [3.16, .5], [4.3, .34], [6.1, .18]], { send: .55, a: .001 }); };
+      clunk(t, .5, 560); clunk(t + .09, 1, 345); if (p > .5) { clunk(t + .3, .7, 390); clunk(t + .39, 1, 300); noise(t + .5, .9, .4 * p, 1000, { type: 'lowpass', q: .4, to: 170, a: .05, send: .7 }); bell(t + .5, 146.8, 1.6, .12 * p, [[1, 1], [2.01, .7], [2.98, .5], [4.2, .35], [5.9, .2]], { send: .8, a: .01 }); }
     },
     // the round one of steel: tumblers as big as fists, and the wheel
     tumbler(set, t, p) {

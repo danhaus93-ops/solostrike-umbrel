@@ -45,7 +45,7 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
       }
       if (f.say.length) {
         const now = f.say.filter((x) => x[0] <= t); f.say = f.say.filter((x) => x[0] > t); const box = said && said.current, r = latest.current.rental, A = f.at;
-        if (box && A && r) for (const [, d, n, to] of now) sayShare(box, { d, n, f: strength({ d }, r.hashrate) }, to.x - A.x, to.y - A.y, A.w, A.h);
+        if (box && A && r) for (const [, d, n, to] of now) sayShare(box, { d, n, f: strength({ d }, r.hashrate) }, to.x - A.x, to.y - A.y, A.w, A.h, to.side);
       }
       const busy = V.frame(cv.getContext('2d'), t), paying = V.state(t).paying;
       // it is over: on to the next round's numbers
@@ -88,8 +88,9 @@ export function useRentalScene({ create, place, mode, canvas, slot, rental, net,
       if (!(W > 0) || !(H > 0) || bottom - top < 40) return;
       const at = (e) => { const r = e.getBoundingClientRect(); return { l: (r.left - R.left) / k, r: (r.right - R.left) / k, t: (r.top - R.top) / k, b: (r.bottom - R.top) / k }; };
       feed.current.at = { x: (S.left - R.left) / k, y: top, w: S.width / k, h: bottom - top };
-      const { w, h, box } = latest.current.place({ mode: getComputedStyle(el).getPropertyValue(mode).trim(), W, H, top, bottom, right: (S.right - R.left) / k, root, at });
-      const dpr = Math.min((window.devicePixelRatio || 1) * Math.max(1, k), 2), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      const { w, h, box, fine } = latest.current.place({ mode: getComputedStyle(el).getPropertyValue(mode).trim(), W, H, top, bottom, right: (S.right - R.left) / k, root, at });
+      // two pixels to one are plenty for most pictures; a painted one on a phone (fine) gets all the phone has
+      const dpr = Math.min((window.devicePixelRatio || 1) * Math.max(1, k), fine ? Math.max(2, Math.min(3, Math.sqrt(2.5e6 / (w * h)))) : 2), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
       V.resize({ w, h, dpr, box });                      // draws its parts, which takes a moment: the old picture stays up
       if (cv.width !== pw || cv.height !== ph) {
         cv.width = pw; cv.height = ph;                   // which blanks it: a new picture at once, not at the next frame

@@ -17,7 +17,8 @@ globalThis.Path2D = class { addPath() {} };
 globalThis.DOMMatrix = class { scale() { return this; } translate() { return this; } };
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 
-const { createMine, STRIKE, LAYER_COUNT, surfaceOf, depthOf, goalPlate, layerAt, layersDown, throughLayers, timesToGo } = await import('../../danhaus93-solostrike/ui/src/components/mine/scene.js');
+const { createMine, STRIKE, LAYER_COUNT, surfaceOf, depthOf, goalPlate, layerAt, layersDown, throughLayers, timesToGo, ART: GROUND } = await import('../../danhaus93-solostrike/ui/src/components/mine/scene.js');
+const { SHEET } = await import('../../danhaus93-solostrike/ui/src/components/mine/drill.js');
 const { oneDecimal } = await import('../../danhaus93-solostrike/ui/src/components/rental/draw.js');
 const { createMole, mineTitle, isMole, ART } = await import('../../danhaus93-solostrike/ui/src/components/mine/mole.js');
 const { mineStats, short1in } = await import('../../danhaus93-solostrike/ui/src/components/mine/stats.js');
@@ -165,6 +166,28 @@ test('at Christmas it snows, unless the decorations say not to; a quiet mine sti
   V.setLook({ xmas: true, snow: 1 }); V.setCalm(true); V.run(0.5); assert.equal(V.busy(V.now()), false);
 });
 
+for (const [name, make] of Object.entries(SCENES)) test(`${name}: a share that lands before the card has been measured`, () => {
+  const V = make(); V.setNet(NET); V.load({ best: 2e10 }); assert.equal(V.share(3e9, 1), null, 'nowhere to say how good it was yet'); assert.equal(V.share(4e11, 1.2), null);
+  V.resize({ w: 369, h: 682, dpr: 1, box: BOX }); assert.ok(V.share(5e9, 1.4).x > 0); for (let t = 1.4; t < 6; t += 0.05) V.frame(ctx, t); assert.equal(V.state(6).best, 4e11);
+});
+
+test('Strike Gold: the bit gets to its speed and comes to rest like something heavy, and digs faster', () => {
+  const V = mine(createMine); V.load({ best: 2e10 }); V.run(2); const a = V.state(V.now()).drill, b = V.run(3).drill;
+  assert.ok(Math.abs(b.pace - 0.95) < 0.01, String(b.pace)); assert.ok(Math.abs(b.turned - a.turned - 3 * 0.95) < 0.1, 'a turn in a little over three seconds');
+  let was = b.pace; V.share(4e12, V.now()); let top = 0; for (let i = 0; i < 90; i++) { const p = V.run(1 / 30).drill.pace; assert.ok(Math.abs(p - was) < 0.35, 'no jerk'); was = p; top = Math.max(top, p); } assert.ok(top > 2.1, String(top));
+  V.run(2); V.setActive(false); was = 9; for (let i = 0; i < 60; i++) { const p = V.run(1 / 30).drill.pace; assert.ok(p <= was); was = p; } assert.equal(was, 0);
+  const still = mine(createMine, { calm: true }); still.load({ best: 2e10 }); assert.equal(still.run(3).drill.turned, 0);
+});
+
+test('Strike Gold: how good a share was stands beside the shaft, not in it; the bit is as big as the ground is deep', () => {
+  for (const [cy, wide] of [[344, 37.1], [250, 26], [600, 42]]) {
+    const V = createMine(); V.setNet(NET); V.resize({ w: 369, h: 682, dpr: 1, box: { ...BOX, cy } }); V.load({ best: 48.7e9 }); V.frame(ctx, 1); assert.ok(Math.abs(V.state(1).drill.wide - wide) < 0.1, String(V.state(1).drill.wide));
+    const sides = new Set(); for (let i = 0; i < 24; i++) { const to = V.share(1.2e8 + i, 2 + i); sides.add(to.side); assert.ok(Math.abs(Math.abs(to.x - 184.5) - (wide / 2 + 7.6)) < 0.2, String(to.x)); assert.equal(Math.sign(to.x - 184.5), to.side); V.frame(ctx, 2.5 + i); } assert.deepEqual([...sides].sort(), cy > 300 ? [-1, 1] : [-1], 'on the right only where it is clear of the best one\'s sign');
+    assert.equal(V.share(6e11, 40).side, -1, 'a new best has its sign on the right');
+    V.load({ best: 0 }); assert.equal(V.share(1.4e7, 50).side, 1, 'near the top the sign is on the left'); V.frame(ctx, 53); assert.equal(V.share(1.2e7, 54).side, 1);
+  }
+});
+
 for (const [name, make] of Object.entries(SCENES)) test(`${name}: another rental: as it stands, with no animation`, () => {
   const V = mine(make); V.load({ best: 2e10, cracked: 2 }); V.run(0.1); V.block(V.now(), 'x'); V.run(3);
   V.load({ best: 1e8, cracked: 0 }); const s = V.run(0.1);
@@ -175,7 +198,7 @@ for (const [name, make] of Object.entries(SCENES)) test(`${name}: before the pai
   const V = make(); assert.equal(V.frame(ctx, 1), false, 'nothing to draw on yet');
   V.resize({ w: 200, h: 140, dpr: 2, box: { ground: 138, sy: 60, cy: 125, top: 5, labels: false, dim: { right: 110 }, words: { x: 69, y: 90, k: 0.42 } } });
   V.load({ best: 0, cracked: 9, deep: {}, tries: [] }); V.frame(ctx, 2);          // no network difficulty known either
-  V.setArt({ rig: null, heap: null, ground: null, rock: null, mole: null }); V.frame(ctx, 3);
+  V.setArt({ rig: null, heap: null, sky: null, drill: null, rock: null, mole: null }); V.frame(ctx, 3);
   V.setNet(NET); V.share(1e9, 4); V.frame(ctx, 5); V.block(6, '+3.16 BTC'); for (let t = 6; t < 20; t += 0.2) V.frame(ctx, t);
   assert.equal(V.state(20).cracked, 10);
 });
@@ -185,7 +208,18 @@ const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../dan
 // how large a WebP picture is, from its first bytes
 const size = (f) => { const b = fs.readFileSync(path.join(UI, 'public', f)), k = b.toString('latin1', 12, 16); return k === 'VP8X' ? [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)] : k === 'VP8 ' ? [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff] : null; };
 
-test('its pictures are there, and measure what the scene thinks they do', () => {
+test('Strike Gold\'s pictures are there, and measure what the scene thinks they do', () => {
+  const card = fs.readFileSync(path.join(UI, 'src/components/mine/MineCard.jsx'), 'utf8'), files = [...card.matchAll(/(\w+): '(\/mine\/(?!mole)[a-z]+\.webp)\?v=([0-9a-f]{8})'/g)]; assert.deepEqual(files.map((m) => m[1]).sort(), ['drill', 'heap', 'rig', 'rock', 'sky', 'snow']);
+  let bytes = 0; for (const [, , f] of files) bytes += fs.statSync(path.join(UI, 'public', f)).size; assert.ok(bytes < 800e3, `${bytes} bytes`);
+  const share = fs.readFileSync(path.join(UI, 'src/share-picture.js'), 'utf8'); for (const [, , f, v] of files) if (share.includes(f)) assert.ok(share.includes(`${f}?v=${v}`), `${f}: the picture to share has the same one`);
+  const rock = size('/mine/rock.webp'), sky = size('/mine/sky.webp'), snow = size('/mine/snow.webp'), drill = size('/mine/drill.webp'), R = GROUND.rock, K = GROUND.sky;
+  assert.equal(R.ends.length, LAYER_COUNT + 1); assert.equal(rock[1], R.h); assert.ok(R.sand < R.ends[0] && R.roof > R.ends[7] && R.roof < R.h); for (let i = 1; i <= LAYER_COUNT; i++) assert.ok(Math.abs(R.ends[i] - R.ends[i - 1] - R.thick) < 6, 'seven layers alike');
+  assert.equal(sky[1], K.h); assert.deepEqual(snow, [sky[0], K.h - K.mesas], 'the snow lies on the sky from the mesas down');
+  const rows = (S) => S.y + Math.ceil(SHEET.steps / S.cols) * S.h; assert.ok(SHEET.head.w * SHEET.head.cols <= drill[0] && rows(SHEET.head) <= SHEET.sleeve.y && SHEET.sleeve.w * SHEET.sleeve.cols <= drill[0]);
+  for (const [x, y, w, h] of [SHEET.pipe, SHEET.joint, SHEET.dust]) assert.ok(x >= (SHEET.steps - SHEET.sleeve.cols) * SHEET.sleeve.w && y >= SHEET.sleeve.y + SHEET.sleeve.h && x + w <= drill[0] && y + h <= SHEET.chips[1]); assert.equal(SHEET.chips[0] + SHEET.chips[1], drill[1]); assert.ok(drill[0] <= 4096 && drill[1] <= 4096);
+});
+
+test('the Iron Mole\'s pictures are there, and measure what the scene thinks they do', () => {
   const card = fs.readFileSync(path.join(UI, 'src/components/mine/MineCard.jsx'), 'utf8'), files = [...card.matchAll(/'(\/mine\/mole-[a-z]+\.webp)\?v=[0-9a-f]{8}'/g)].map((m) => m[1]); assert.equal(files.length, 7); let bytes = 0; for (const f of files) bytes += fs.statSync(path.join(UI, 'public', f)).size; assert.ok(bytes < 600000, `${bytes} bytes`);
   const [w, h] = size('/mine/mole-rock.webp'); assert.equal(ART.rock.length, LAYER_COUNT + 1); for (let i = 1; i < ART.rock.length; i++) assert.ok(ART.rock[i] > ART.rock[i - 1] + 90, 'a layer has room to be seen'); assert.ok(ART.rock[7] < h && h / w > 1.7, `${w}x${h}`);
   const screw = size('/mine/mole-screw.webp'); assert.equal(screw[0] % ART.turns, 0, 'as many turns as it takes'); assert.ok(screw[0] <= 4096, 'an iPhone can hold it'); assert.ok(Math.abs(screw[0] / ART.turns / screw[1] - ART.screw.w / ART.screw.h) < 0.02);

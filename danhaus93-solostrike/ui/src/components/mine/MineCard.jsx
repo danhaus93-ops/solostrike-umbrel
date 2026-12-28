@@ -119,19 +119,19 @@ function place({ mode, W, H, top, bottom, right, root, at }) {
   if (mode === 'wide' || mode === 'strip') {
     const g = Math.round(right + (mode === 'wide' ? 2 : 4)), s = g / 369, tall = mode === 'wide';
     const sy = H * 0.413, cy = H - Math.min(45 * s, H * 0.14);
-    return { w: W, h: H, box: { ground: g, sy, cy, under: H - cy - 8, top: H * 0.04, rig: g * 0.4, labels: tall, dim: { right: g - (tall ? 52 * s : 26) }, words: { x: g / 2, y: sy + (cy - sy) * 0.52, k: Math.max(s, 0.42) } } };
+    return { w: W, h: H, fine: true, box: { ground: g, sy, cy, under: H - cy - 8, top: H * 0.04, rig: g * 0.4, labels: tall, dim: { right: g - (tall ? 52 * s : 26) }, words: { x: g / 2, y: sy + (cy - sy) * 0.52, k: Math.max(s, 0.42) } } };
   }
   const h = bottom - top;
   if (mode === 'side') {
     const g = Math.round(right + 6), sy = top + h * 0.36, cy = bottom - Math.min(18, h * 0.09);
-    return { w: W, h: H, box: { ground: g, sy, cy, under: bottom - cy, top: top + 2, rig: g * 0.6, dim: { down: bottom - 14, right: at(root.querySelector('.mc-nums')).r - Math.min(W * 0.36, 190), much: 0.82 }, words: { x: W / 2, y: sy + (cy - sy) * 0.45, k: Math.min(W / 369, 1.2) * 0.86 } } };
+    return { w: W, h: H, fine: true, box: { ground: g, sy, cy, under: bottom - cy, top: top + 2, rig: g * 0.6, dim: { down: bottom - 14, right: at(root.querySelector('.mc-nums')).r - Math.min(W * 0.36, 190), much: 0.82 }, words: { x: W / 2, y: sy + (cy - sy) * 0.45, k: Math.min(W / 369, 1.2) * 0.86 } } };
   }
   // The rig may stand up between the title and the chip, if they leave it the room
   const s = W / 369, head = root.querySelector('.mc-head'), title = root.querySelector('.mc-title'), chip = root.querySelector('.mc-chip');
   const sy = top + h * 0.426, cy = bottom - Math.min(36 * s, h * 0.107);
   let up = top + 3;
   if (head && title && chip) { const c = W / 2, half = 15 * s; if (at(title).r < c - half - 3 && at(chip).l > c + half + 3) up = at(head).t + Math.min(14, h * 0.04); }
-  return { w: W, h: H, box: { ground: W, sy, cy, under: bottom - cy, top: up, rig: W * 0.44, dim: { down: bottom - Math.min(28 * s, h * 0.083) }, words: { x: W / 2, y: sy + (cy - sy) * 0.52, k: Math.min(s, 1.5, Math.max((cy - sy) / 105, 0.62)) } } };
+  return { w: W, h: H, fine: true, box: { ground: W, sy, cy, under: bottom - cy, top: up, rig: W * 0.44, dim: { down: bottom - Math.min(28 * s, h * 0.083) }, words: { x: W / 2, y: sy + (cy - sy) * 0.52, k: Math.min(s, 1.5, Math.max((cy - sy) / 105, 0.62)) } } };
 }
 
 // In Steampunk it is the Iron Mole (mole.js, 3.9.40): the same ground, dug from the top of the card down
@@ -143,7 +143,7 @@ function placeMole(on) {
 }
 
 // The paintings (their own address when they change: the browser keeps them)
-const loadPaintings = paintings({ rig: '/mine/rig.webp?v=080e0116', heap: '/mine/heap.webp?v=e553ea1c', ground: '/mine/ground.webp?v=9e8e4dc8' });
+const loadPaintings = paintings({ rig: '/mine/rig.webp?v=080e0116', heap: '/mine/heap.webp?v=e553ea1c', rock: '/mine/rock.webp?v=230c1e1d', sky: '/mine/sky.webp?v=9b722d1c', snow: '/mine/snow.webp?v=7879d2c6', drill: '/mine/drill.webp?v=2f91e32b' });
 const loadMole = paintings({ rock: '/mine/mole-rock.webp?v=a61bfdbe', mole: '/mine/mole-engine.webp?v=8a52d1f3', screw: '/mine/mole-screw.webp?v=c9569622', frame: '/mine/mole-frame.webp?v=1bea0f2a', lamp: '/mine/mole-lamp.webp?v=274ce384', pail: '/mine/mole-pail.webp?v=eb83f59b', chunks: '/mine/mole-chunks.webp?v=9f73626c' });
 
 export default function MineCard({ rentals, network, blockReward, fiatPrice, currency, aliases, hold = false, calm = false, xmas = false, tt = (x) => x }) {

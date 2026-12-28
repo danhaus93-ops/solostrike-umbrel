@@ -9,10 +9,11 @@
 // running and the next block is a new one. A bar of gold stays beside the rig
 // for every block this rental has found.
 //
-// The rig and the gold are paintings of Gavin's, the rock is painted too
-// (public/mine/). At Christmas the rig wears lights and a star, the drill is a
-// candy cane and it snows.
+// All of it is painted, from Gavin's pictures (public/mine/): the rig and the gold
+// (3.9.32), the rock, the desert behind and the drill, which turns (3.9.55, drill.js).
+// At Christmas the rig wears lights and a star, the pipe is a candy cane and it snows.
 import { TAU, clamp, mix, EASE, rng, rgba, MARK_D, rr, glow, tween, at, go, moving, shortDiff, oneDecimal, FD, FM } from '../rental/draw.js';
+import { createDrill } from './drill.js';
 
 export const LAYER_COUNT = 7;
 
@@ -66,7 +67,12 @@ export const STRIKE = { drive: 0.1, hit: 0.78, gush: 1.08, title: 2.2, fade: 7.3
 
 const CYAN = [0, 255, 209], AMBER = [245, 166, 35], GOLD = [255, 209, 92], RED = [255, 59, 59], GREEN = [43, 227, 107];
 const W = 369, SX = W / 2;                               // one stretch of ground, and the shaft in the middle of it
-const ROCK = { top: 10, step: 24, cave: 17 + 24 * 7.13, h: 17 + 24 * 7.13 + 62 };   // public/mine/ground.webp: the grass, a layer, the cave's roof
+// public/mine/rock.webp, in its own pixels: where the sand begins under the grass, where that and each
+// of the seven layers ends, the middle of the cave's roof, and all of it
+const ROCK = { sand: 38.7, ends: [71.4, 127.7, 182.1, 240.1, 294.3, 348, 407.8, 461.9], roof: 493.4, h: 530, thick: 56 };
+// public/mine/sky.webp: where the rig stands in it, the mesas' own part of it, the sun; snow.webp lies on it from the mesas down
+const SKY = { ground: 600, mesas: 470, h: 640, sun: 925 };
+export const ART = { rock: ROCK, sky: SKY };
 const ABOVE = -0.045;                                    // where the bit waits for the first share
 
 let bitcoin = null;                                      // the Bitcoin sign, centered on 0,0 in a box 1 high
@@ -76,7 +82,7 @@ export function createMine(options = {}) {
   const text = { deep: 'SHARES THIS DEEP', togo: '{n}× to go', block: 'BLOCK', strike: 'GOLD STRIKE!', ...(options.text || {}) };
   let calm = !!options.calm;                             // reduced motion: nothing turns, falls or slides
   let look = { xmas: false, snow: 1 }, active = true;    // active: shares keep coming
-  let view = null, art = null, parts = null;
+  let view = null, art = null, parts = null; const drill = createDrill(); let dig = null;
   let net = 0, best = 0, found = 0, waiting = 0, turned = false;   // turned: this stretch of ground is the mirror image
   const depth = tween(ABOVE), bars = tween(0);
   const runs = [], queue = []; let live = false;      // live: the pool's own count has each share already before it is seen (3.9.54)
@@ -93,6 +99,7 @@ export function createMine(options = {}) {
     const s = box.ground / W, u = (v) => v / s;
     const v = { w, h, dpr, s, W0: u(w), H: u(h), SY: u(box.sy), CY: u(box.cy), labels: box.labels !== false, dim: box.dim || null, under: u(box.under || 0), px: 1 / s };
     v.RW = Math.min((v.SY + 3 - u(box.top)) / 1.134, box.rig ? u(box.rig) : 1e9); v.TOP = v.SY + 3 - v.RW * 1.134;
+    v.DRILL = clamp((v.CY - v.SY) * 0.235, 26, 42); v.HW = v.DRILL / 2 + 2.6;      // how wide the bit is, and half the shaft
     v.words = { x: u(box.words.x), y: u(box.words.y), k: box.words.k / s };
     const old = view;
     if (old && parts && ['w', 'h', 'dpr', 'labels'].every((k) => old[k] === v[k]) && ['s', 'SY', 'CY', 'RW'].every((k) => Math.abs(old[k] - v[k]) < 0.01)
@@ -113,7 +120,23 @@ export function createMine(options = {}) {
   const put = (x, L) => x.drawImage(L.c, L.x0, L.y0, L.w, L.h);
   // a wavy line that is the same every time
   const wave = (() => { const g = rng(77), P = Array.from({ length: 512 }, () => g()); return (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return mix(P[i & 511], P[(i + 1) & 511], u); }; })();
-  const surface = (px) => view.SY + 1.8 * Math.sin((px / W) * TAU) * (turned ? -1 : 1);
+  const surface = () => view.SY + 0.8;
+  const signSide = (y) => (y < edge(0) + 8 ? -1 : 1);     // which side of the shaft the best one's sign is on: near the top the right side has the counts' heading
+
+  // the northern lights at Christmas, over the sky and down to y
+  function lightsOf(x, f, down) {
+    x.save(); x.beginPath(); x.rect(0, 0, view.W0, down); x.clip();
+    for (const [l, w, c, a] of [[-20, 120, GREEN, 0.20], [70, 90, RED, 0.17], [150, 130, GREEN, 0.22], [255, 100, RED, 0.17], [330, 120, GREEN, 0.18], [440, 110, RED, 0.15], [540, 140, GREEN, 0.17], [680, 110, RED, 0.14]]) {   // the northern lights
+      if (l > view.W0) continue;
+      x.save(); x.globalCompositeOperation = 'lighter';
+      for (let q = 0; q < w; q += 1.5) {                 // in thin rays, each as high and as bright as it happens to be
+        const y0 = (6 + 22 * wave(q * 0.045 + l)) * f, y1 = (78 + 26 * wave(q * 0.05 + l + 40)) * f, b = a * Math.sin((q / w) * Math.PI) * (0.55 + 0.75 * wave(q * 0.32 + l * 3));
+        const cv = x.createLinearGradient(0, y0, 0, y1); cv.addColorStop(0, rgba(c, 0)); cv.addColorStop(0.62, rgba(c, b)); cv.addColorStop(1, rgba(c, 0)); x.fillStyle = cv; x.fillRect(l + q, y0, 1.6, y1 - y0);
+      }
+      x.restore();
+    }
+    x.restore();
+  }
 
   // ---- drawing, once per size ----------------------------------------------------
   function paint() {
@@ -136,35 +159,24 @@ export function createMine(options = {}) {
 
     // the sky: the sun has just gone behind the mesas
     const sky = layer(0, 0, W0, SY + 9, (x) => {
-      const g = rng(7), f = clamp(SY / 186, 0.45, 1.15);
-      let gr = x.createLinearGradient(0, 0, 0, SY + 6);
-      gr.addColorStop(0, '#0a0a10'); gr.addColorStop(0.36, '#1d1218'); gr.addColorStop(0.62, '#5a2714'); gr.addColorStop(0.84, '#c9641a'); gr.addColorStop(1, '#ffbe62');
-      x.fillStyle = gr; x.fillRect(0, 0, W0, SY + 9);
-      glow(x, 268, SY + 2, 150 * f, [255, 214, 130], 0.55); glow(x, 268, SY + 2, 60 * f, [255, 244, 206], 0.6);
-      for (let i = 0; i < 70 * (W0 / W); i++) { const y = Math.pow(g(), 1.7) * 72 * f, a = (1 - y / (78 * f)) * (0.3 + g() * 0.7), s = (g() < 0.12 ? 1.5 : 0.9) * Math.min(view.px, 1.4); x.fillStyle = `rgba(255,240,220,${a})`; x.fillRect(g() * W0, y, s, s); }
-      for (let l0 = 0; l0 < W0; l0 += W) for (const [y, l, w, a] of [[74, 210, 130, 0.5], [82, 20, 96, 0.4], [90, 250, 110, 0.55], [98, 60, 150, 0.4]]) { const lg = x.createLinearGradient(l0 + l, 0, l0 + l + w, 0); lg.addColorStop(0, 'rgba(255,150,70,0)'); lg.addColorStop(0.5, `rgba(255,176,96,${a * 0.55})`); lg.addColorStop(1, 'rgba(255,150,70,0)'); x.fillStyle = lg; x.fillRect(l0 + l, y * f, w, 1.6); }
-      if (look.xmas) for (const [l, w, c, a] of [[-20, 120, GREEN, 0.20], [70, 90, RED, 0.17], [150, 130, GREEN, 0.22], [255, 100, RED, 0.17], [330, 120, GREEN, 0.18], [440, 110, RED, 0.15], [540, 140, GREEN, 0.17], [680, 110, RED, 0.14]]) {   // the northern lights
-        if (l > W0) continue;
-        x.save(); x.globalCompositeOperation = 'lighter';
-        for (let q = 0; q < w; q += 1.5) {                 // in thin rays, each as high and as bright as it happens to be
-          const y0 = (6 + 22 * wave(q * 0.045 + l)) * f, y1 = (78 + 26 * wave(q * 0.05 + l + 40)) * f, b = a * Math.sin((q / w) * Math.PI) * (0.55 + 0.75 * wave(q * 0.32 + l * 3));
-          const cv = x.createLinearGradient(0, y0, 0, y1); cv.addColorStop(0, rgba(c, 0)); cv.addColorStop(0.62, rgba(c, b)); cv.addColorStop(1, rgba(c, 0)); x.fillStyle = cv; x.fillRect(l + q, y0, 1.6, y1 - y0);
-        }
-        x.restore();
-      }
-      for (const [y0, amp, c, sd] of [[SY - 24 * f, 24 * f, 'rgba(112,46,18,.86)', 3], [SY - 13 * f, 17 * f, 'rgba(66,28,14,.95)', 91], [SY - 5 * f, 8 * f, '#2a150c', 170]]) {
-        const top = (px) => y0 + amp * 0.4 - amp * clamp((wave(px * 0.018 + sd) - 0.42) * 6, 0, 1) - 3 * wave(px * 0.12 + sd);
-        x.beginPath(); x.moveTo(0, SY + 9); for (let px = 0; px <= W0 + 3; px += 3) x.lineTo(px, top(px)); x.lineTo(W0 + 3, SY + 9); x.closePath(); x.fillStyle = c; x.fill();
-        if (look.xmas) {                                   // snow on the mesas, where it is flat enough to lie
-          x.beginPath(); let on = false;
-          for (let px = 0; px <= W0 + 3; px += 1.5) { const y = top(px); if (Math.abs(top(px + 1.5) - y) < 0.55) { if (on) x.lineTo(px, y + 0.5); else x.moveTo(px, y + 0.5); on = true; } else on = false; }
-          x.strokeStyle = 'rgba(226,236,255,.62)'; x.lineWidth = 1.5; x.lineCap = 'round'; x.stroke();
-        }
+      const f = clamp(SY / 186, 0.45, 1.15), A = art && art.sky;
+      if (A) {
+        // the painting as wide as it takes, the sun to the right of the rig; past its end it goes on as its own mirror image.
+        // The mesas keep their shape; the sky over them gets the height there is
+        const u = Math.min(3.1, A.width / W0), off = clamp(SKY.sun - 285 * u, 0, A.width * 0.5), low = (SKY.ground - SKY.mesas) / u, high = Math.max(SY - low, 1), from = Math.max(0, SKY.mesas - high * u * 2.2), w = A.width / u;
+        const across = (draw) => { for (let i = 0; i * w - off / u < W0; i++) { x.save(); x.translate(i * w - off / u, 0); if (i % 2) { x.translate(w, 0); x.scale(-1, 1); } draw(); x.restore(); } };
+        x.imageSmoothingQuality = 'high';
+        across(() => { x.drawImage(A, 0, from, A.width, SKY.mesas - from, 0, 0, w, high + 0.4); x.drawImage(A, 0, SKY.mesas, A.width, SKY.h - SKY.mesas, 0, high, w, (SKY.h - SKY.mesas) / u); });
+        if (look.xmas) { lightsOf(x, f, SY - 104 / u); if (art.snow) across(() => x.drawImage(art.snow, 0, high, w, (SKY.h - SKY.mesas) / u)); }
+      } else {
+        const gr = x.createLinearGradient(0, 0, 0, SY + 6);
+        gr.addColorStop(0, '#0a0a10'); gr.addColorStop(0.36, '#1d1218'); gr.addColorStop(0.62, '#5a2714'); gr.addColorStop(0.84, '#c9641a'); gr.addColorStop(1, '#ffbe62');
+        x.fillStyle = gr; x.fillRect(0, 0, W0, SY + 9); if (look.xmas) lightsOf(x, f, SY);
       }
     });
 
     // one stretch of ground with the cave under it, from just over the grass down
-    const land = layer(0, SY - 12, W, H - SY + 12, (x) => {
+    const land = layer(0, SY - 17, W, H - SY + 17, (x) => {
       const deep = H - CY > 90, gy = deep ? CY + 44 : H - 4;
       let gr = x.createRadialGradient(SX, gy, 6, SX, gy, deep ? 230 : 190);
       gr.addColorStop(0, '#fffbe6'); gr.addColorStop(0.2, '#ffe08a'); gr.addColorStop(0.46, '#e2941c'); gr.addColorStop(0.75, '#6d3606'); gr.addColorStop(1, '#241003');
@@ -185,20 +197,20 @@ export function createMine(options = {}) {
           if (i % 2) heap(SX + (i % 4 === 1 ? 22 : -26), y, 400, i % 4 === 1, 0.4); else { heap(SX - 142, y, 330, i % 4 === 0, 0.44); heap(SX + 146, y + 5, 330, i % 4 !== 0, 0.44); }
         }
       }
-      if (art && art.ground) {
-        // the painted rock, stretched layer by layer to where each one ends now
-        const q = art.ground.width / W, r = Math.min((CY - SY - 7) / (ROCK.cave - 17), 1.5);
-        const from = [0, ROCK.top, 17], to = [SY - 10, SY, SY + 7];
-        for (let i = 0; i < LAYER_COUNT; i++) { from.push(17 + ROCK.step * (i + 1)); to.push(edge(i)); }
-        from.push(ROCK.cave, ROCK.h); to.push(CY, CY + 62 * r);
-        for (let i = 0; i + 1 < from.length; i++) { const h = to[i + 1] - to[i]; if (h > 0.05) x.drawImage(art.ground, 0, from[i] * q, W * q, (from[i + 1] - from[i]) * q, 0, to[i], W, h + (i + 2 < from.length ? 0.4 : 0)); }
+      if (art && art.rock) {
+        // the painted rock, stretched layer by layer to where each one ends now; where the layers are thick, less of its width, so that its stones keep their shape
+        const A = art.rock, thick = (CY - SY - 7) / span(), c = clamp((ROCK.thick * 1.2 * W) / (A.width * Math.max(thick, 1)), 0.62, 1), q = A.width * c, l = (A.width - q) / 2, r = W / q;
+        const from = [0, ROCK.sand, ...ROCK.ends, ROCK.roof, ROCK.h], to = [SY - ROCK.sand * r, SY, SY + 7];
+        for (let i = 0; i < LAYER_COUNT; i++) to.push(edge(i));
+        to.push(CY, CY + (ROCK.h - ROCK.roof) * r); x.imageSmoothingQuality = 'high';
+        for (let i = 0; i + 1 < from.length; i++) { const h = to[i + 1] - to[i]; if (h > 0.05) x.drawImage(A, l, from[i], q, from[i + 1] - from[i], 0, to[i], W, h + (i + 2 < from.length ? 0.4 : 0)); }
       } else {
         const flat = ['#5c3c22', '#8a3e20', '#ac703a', '#684c2e', '#423432', '#584c4a', '#282022'];
         for (let i = 0; i < LAYER_COUNT; i++) { const t = i ? edge(i - 1) : SY; x.fillStyle = flat[i]; x.fillRect(0, t, W, edge(i) - t + 0.5); }
       }
       if (look.xmas) {                                     // snow on the desert
-        x.beginPath(); x.moveTo(0, SY + 3.4); for (let px = 0; px <= W; px += 3) x.lineTo(px, SY + 1.8 * Math.sin((px / W) * TAU) - 1.9 - 2.6 * wave(px * 0.11 + 9) * Math.sin((px / W) * Math.PI));
-        for (let px = W; px >= 0; px -= 3) x.lineTo(px, SY + 1.8 * Math.sin((px / W) * TAU) + 1.6 + 2.4 * wave(px * 0.2 + 60));
+        x.beginPath(); x.moveTo(0, SY + 3.4); for (let px = 0; px <= W; px += 3) x.lineTo(px, SY - 1.7 - 2.6 * wave(px * 0.11 + 9) * Math.sin((px / W) * Math.PI));
+        for (let px = W; px >= 0; px -= 3) x.lineTo(px, SY + 1.8 + 2.4 * wave(px * 0.2 + 60));
         x.closePath(); gr = x.createLinearGradient(0, SY - 5, 0, SY + 5); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#b9cbe6'); x.fillStyle = gr; x.fill();
       }
     });
@@ -218,7 +230,17 @@ export function createMine(options = {}) {
       }
     });
     // what the shares have done to the shaft's walls
-    const scars = layer(SX - 32, SY, 64, CY - SY + 6, () => {});
+    const HW = view.HW, scars = layer(SX - HW - 26, SY, (HW + 26) * 2, CY - SY + 6, () => {});
+    // the shaft, all of it: broken walls, and the same rock behind it in the dark. A frame shows it as deep as the bit is
+    const shaft = layer(SX - HW - 4, SY - 3, HW * 2 + 8, CY - SY + 16, (x) => {
+      const end = CY + 13, wall = (side, y) => SX + side * (HW + 2.6 * (wave(y * 0.3 + (side > 0 ? 11 : 140)) - 0.5) + 1.1 * (wave(y * 1.1 + (side > 0 ? 300 : 50)) - 0.5));
+      const outline = () => { x.beginPath(); for (let y = SY - 0.4; y <= end; y += 1.5) x.lineTo(wall(-1, y), y); for (let y = end; y >= SY - 0.4; y -= 1.5) x.lineTo(wall(1, y), y); x.closePath(); };
+      x.save(); outline(); x.clip(); x.fillStyle = '#160a06'; x.fillRect(SX - HW - 4, SY - 3, HW * 2 + 8, end - SY + 3); put(x, land); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#a08478'; x.fillRect(SX - HW - 4, SY - 3, HW * 2 + 8, end - SY + 3); x.globalCompositeOperation = 'source-over';
+      const g = x.createLinearGradient(SX - HW, 0, SX + HW, 0); g.addColorStop(0, 'rgba(10,4,3,.86)'); g.addColorStop(0.26, 'rgba(10,4,3,.42)'); g.addColorStop(0.64, 'rgba(10,4,3,.30)'); g.addColorStop(1, 'rgba(10,4,3,.74)'); x.fillStyle = g; x.fillRect(SX - HW - 4, SY - 3, HW * 2 + 8, end - SY + 3); x.restore();
+      outline(); x.strokeStyle = 'rgba(18,8,5,.95)'; x.lineWidth = 1.5; x.stroke();
+      x.beginPath(); for (let y = SY; y <= end; y += 1.5) x.lineTo(wall(1, y) + 1.1, y); x.strokeStyle = 'rgba(255,206,140,.30)'; x.lineWidth = 0.8; x.stroke();
+    });
+    drill.fit(art && art.drill, view.DRILL, k);
     // one bar of gold, end on
     const bar = layer(0, 0, 17, 9, (x) => {
       x.fillStyle = 'rgba(0,0,0,.4)'; rr(x, 0.6, 6.6, 15.8, 2.2, 1); x.fill();
@@ -228,7 +250,7 @@ export function createMine(options = {}) {
       x.beginPath(); x.moveTo(3, 0.6); x.lineTo(1.6, 8); x.lineTo(4, 3); x.closePath(); x.fillStyle = '#c47a16'; x.fill();
       x.save(); x.translate(8.5, 5.5); x.scale(3.4, 3.4); x.fillStyle = 'rgba(110,52,2,.7)'; x.fill(sign()); x.restore();
     }, Math.min(k * 1.5, 6));
-    parts = { coin, sky, land, rig, scars, bar, base: null, labels: null };
+    parts = { coin, sky, land, rig, scars, shaft, bar, base: null, labels: null };
     for (const m of marks) scar(m);
     stale = true; labelled = ''; dirty = true;
   }
@@ -275,7 +297,7 @@ export function createMine(options = {}) {
   // ---- what the shares do to the shaft -------------------------------------------
   let marks = [];                                        // { f, a, r }: how deep, which way, how far
   function crack(x, m, style, width) {
-    const y = yOf(m.f), side = m.a > Math.PI ? 1 : -1, len = 5 + m.r * 15; let px = SX + side * 7, py = y;
+    const y = yOf(m.f), side = m.a > Math.PI ? 1 : -1, len = 5 + m.r * 15; let px = SX + side * (view.HW - 0.6), py = y;
     const q = rng(Math.floor(m.a * 1e5)); x.beginPath(); x.moveTo(px, py);
     for (let i = 0; i < 4; i++) { px += (side * len) / 4; py += (q() - 0.5) * 6; x.lineTo(px, py); }
     x.strokeStyle = style; x.lineWidth = width; x.stroke();
@@ -299,7 +321,7 @@ export function createMine(options = {}) {
   }
   // First sight of a rental, or a different one: as it stands
   function load({ best: b = 0, cracked: c = 0, deep = {}, tries = [] } = {}) {
-    best = b; found = c; waiting = 0; strike = null; steps = []; queue.length = 0; runs.length = 0; later = null;
+    best = b; found = c; waiting = 0; dig = null; strike = null; steps = []; queue.length = 0; runs.length = 0; later = null;
     bars.a = bars.b = c; bars.t0 = -1e9; depth.a = depth.b = b > 0 ? depthOf(b, net) : ABOVE; depth.t0 = -1e9;
     counts = throughLayers(deep, net); smooth(); tries.slice(-160).forEach((x) => mark(x[1])); dirty = true;
   }
@@ -322,14 +344,20 @@ export function createMine(options = {}) {
     const run = 0.13 + 0.46 * f;
     runs.push({ t0: t, sd, f: Math.max(f, 0.012), run, a: dice() * TAU, r: dice(), best: isBest && f > 0.3, n: shot++, landed: false });
     if (runs.length > 9) runs.shift();
-    if (isBest) go(depth, f, t + run + 0.12, mix(0.45, 0.8, clamp(f - at(depth, t), 0, 0.4) / 0.4), EASE.io, t);
-    return { x: (SX + (runs[runs.length - 1].a > Math.PI && !isBest && Math.abs(yOf(f) - yOf(at(depth, t))) * view.s > 44 ? 1 : -1) * 47) * view.s, y: yOf(f) * view.s };      // 3.9.54: beside the shaft, as deep as it got, clear of the best one's sign: how good it was (useRentalScene.js)
+    if (isBest) {
+      const d = mix(0.6, 1.15, clamp(f - at(depth, t), 0, 0.4) / 0.4);
+      go(depth, f, t + run + 0.12, d, EASE.io, t); if (f > 0) dig = { t0: t + run + 0.12, d, n: shot };
+    }
+    if (!view) return null;                                  // (it isn't measured yet)
+    // 3.9.54: beside the shaft, as deep as it got, clear of the best one's sign: how good it was (useRentalScene.js)
+    const bit = isBest ? f : at(depth, t), sign = signSide(yOf(bit)), side = runs[runs.length - 1].a > Math.PI && !isBest && Math.abs(yOf(f) - yOf(bit)) * view.s > 44 ? sign : -sign;
+    return { x: (SX + side * (view.HW + 5)) * view.s, y: yOf(f) * view.s, side };
   }
   const after = (sd) => 0.13 + 0.46 * depthOf(sd, net);      // until it is there
   // A block: the drill breaks through, the gold blows out, and a new shaft begins
   function block(t, amount) {
     if (strike) { queue.push(amount); return; }
-    strike = { t0: t, amount: amount || '', from: at(depth, t), fresh: false }; dirty = true;
+    strike = { t0: t, amount: amount || '', from: at(depth, t), fresh: false }; dirty = true; dig = calm ? null : { t0: t + STRIKE.drive, d: STRIKE.hit - STRIKE.drive, n: 900 + found };
     const T = (s) => t + s;
     const renew = () => {
       best = 0; found++; turned = !turned; stale = true; smooth(); strike.fresh = true;
@@ -379,7 +407,7 @@ export function createMine(options = {}) {
       for (let i = 0; i < LAYER_COUNT; i++) {
         const y = edge(i), on = down >= i + 1, n = counts[i];
         x.shadowBlur = 0; x.setLineDash([2, 4]); x.strokeStyle = on ? 'rgba(255,220,160,.55)' : 'rgba(255,220,160,.28)'; x.lineWidth = 0.9;
-        x.beginPath(); x.moveTo(14 + fs * 3.7, y); x.lineTo(SX - 24, y); x.moveTo(SX + 24, y); x.lineTo(W - 14, y); x.stroke(); x.setLineDash([]);
+        x.beginPath(); x.moveTo(14 + fs * 3.7, y); x.lineTo(SX - v.HW - 5, y); x.moveTo(SX + v.HW + 5, y); x.lineTo(W - 14, y); x.stroke(); x.setLineDash([]);
         x.shadowBlur = blur;
         if (!tight || i % 2 === 0) { x.textAlign = 'left'; x.font = `700 ${fs}px ${FM}`; x.fillStyle = on ? '#FFE2B0' : '#d6b68a'; x.fillText(shortDiff(layerAt(i, net)).replace('.0', ''), 14, y); }
         if (n && (!tight || i % 2 === 0)) { x.textAlign = 'right'; x.font = `500 ${fc}px ${FM}`; x.fillStyle = n === 1 ? '#FFC94D' : '#EAD9C0'; x.fillText(n.toLocaleString('en-US'), W - 14, y - (tight ? 0 : fc * 0.8)); }
@@ -429,44 +457,31 @@ export function createMine(options = {}) {
     x.save(); x.translate(shake * 0.6, shake); scene();
     if (parts.scars && slide < 1) { x.save(); x.translate(-W * slide, 0); put(x, parts.scars); x.restore(); }
 
-    // the shaft
-    const hole = (l, y) => {
-      if (y < SY) return;
-      const sh = x.createLinearGradient(l - 7.5, 0, l + 7.5, 0); sh.addColorStop(0, '#0c0502'); sh.addColorStop(0.5, '#25140a'); sh.addColorStop(1, '#080301'); x.fillStyle = sh; x.fillRect(l - 7.5, SY - 4, 15, y + 7 - SY);
-      x.fillStyle = 'rgba(255,206,140,.4)'; const e = Math.max(y + 3 - SY, 0); x.fillRect(l - 8.2, SY - 2, 0.8, e); x.fillRect(l + 7.4, SY - 2, 0.8, e);
+    // the shaft, as deep as the bit is, round at its bottom; dx: how far the ground has moved on
+    const { HW } = view, hole = (dx, y) => {
+      if (y < SY + 1) return;
+      const l = SX + dx, w = HW + 4, yb = Math.max(y - HW * 0.62, SY - 2), S = parts.shaft; x.save();
+      const bottom = () => { x.lineTo(l - w, yb); x.bezierCurveTo(l - w * 0.94, y + 0.5, l - HW * 0.5, y + 3.2, l, y + 3.2); x.bezierCurveTo(l + HW * 0.5, y + 3.2, l + w * 0.94, y + 0.5, l + w, yb); };
+      x.save(); x.beginPath(); x.moveTo(l - w, SY - 3); bottom(); x.lineTo(l + w, SY - 3); x.closePath(); x.clip(); x.translate(dx, 0); if (turned) { x.translate(2 * SX, 0); x.scale(-1, 1); } put(x, S); x.restore();
+      x.beginPath(); x.moveTo(l - HW + 0.4, yb - 1); x.bezierCurveTo(l - HW * 0.9, y + 0.5, l - HW * 0.5, y + 3.2, l, y + 3.2); x.bezierCurveTo(l + HW * 0.5, y + 3.2, l + HW * 0.9, y + 0.5, l + HW - 0.4, yb - 1); x.strokeStyle = 'rgba(18,8,5,.9)'; x.lineWidth = 1.6; x.stroke(); x.restore();
     };
-    hole(SX - W * slide, strike && !moved && blk > STRIKE.hit ? yOf(1) : by);
+    hole(-W * slide, strike && !moved && blk > STRIKE.hit ? yOf(1) : by);
 
     // light coming up the shaft
     if (paying && fade > 0) {
       const y1 = still ? TOP + 4 : mix(CY + 6, TOP + 4, EASE.out(hit / 0.34)); x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = fade;
-      for (const [w, a] of [[46, 0.14], [22, 0.32], [11, 0.9]]) { const lg = x.createLinearGradient(SX - w / 2, 0, SX + w / 2, 0); lg.addColorStop(0, 'rgba(255,170,60,0)'); lg.addColorStop(0.5, `rgba(255,232,168,${a})`); lg.addColorStop(1, 'rgba(255,170,60,0)'); x.fillStyle = lg; x.fillRect(SX - w / 2, y1, w, CY + 10 - y1); }
+      for (const [w, a] of [[HW * 3.4, 0.14], [HW * 1.9, 0.32], [HW * 1.05, 0.9]]) { const lg = x.createLinearGradient(SX - w / 2, 0, SX + w / 2, 0); lg.addColorStop(0, 'rgba(255,170,60,0)'); lg.addColorStop(0.5, `rgba(255,232,168,${a})`); lg.addColorStop(1, 'rgba(255,170,60,0)'); x.fillStyle = lg; x.fillRect(SX - w / 2, y1, w, CY + 10 - y1); }
       x.restore();
     }
 
-    // the string: turning pipe (a candy cane at Christmas), and the bit
-    const spin = still || (!active && !drive) ? 0 : t;
+    // the drill: it turns while shares come in, and faster on its way down
+    drill.run(t, still || (!active && !drive) ? 0 : drive ? 2.4 : 0.95);
     const seen = again && !moved ? clamp((blk - STRIKE.move + 0.5) / 0.4, 0, 1) : hit > 0 && !moved ? (still ? 0 : 1 - hit / 0.25) : 1;
     if (seen > 0) {
-      const y0 = TOP + (63.5 * RW) / 560, pw = 2.7, len = Math.max(by - y0 - 8, 0);
-      x.save(); x.globalAlpha = Math.min(seen, 1);
-      const pg = x.createLinearGradient(SX - pw, 0, SX + pw, 0); pg.addColorStop(0, '#4a3320'); pg.addColorStop(0.35, '#fff4e0'); pg.addColorStop(0.6, '#c9a57c'); pg.addColorStop(1, '#2c1a0d');
-      const cane = look.xmas ? x.createLinearGradient(SX - pw, 0, SX + pw, 0) : null;
-      if (cane) { cane.addColorStop(0, '#c9ccd6'); cane.addColorStop(0.35, '#ffffff'); cane.addColorStop(0.7, '#f1eef0'); cane.addColorStop(1, '#a9adba'); }
-      x.fillStyle = cane || pg; x.fillRect(SX - pw, y0, pw * 2, len);
-      x.save(); x.beginPath(); x.rect(SX - pw, y0, pw * 2, len); x.clip(); x.strokeStyle = cane ? '#d8232f' : 'rgba(48,24,6,.55)'; x.lineWidth = cane ? 3.7 : 1.5;
-      for (let y = y0 - 9 + ((spin * (drive ? 70 : 24)) % 9); y < by; y += 9) { x.beginPath(); x.moveTo(SX - 4, y + 3.4); x.lineTo(SX + 4, y - 3.4); x.stroke(); }
-      x.restore();
-      if (cane) { const sh = x.createLinearGradient(SX - pw, 0, SX + pw, 0); sh.addColorStop(0, 'rgba(40,0,10,.45)'); sh.addColorStop(0.35, 'rgba(255,255,255,.18)'); sh.addColorStop(1, 'rgba(40,0,10,.5)'); x.fillStyle = sh; x.fillRect(SX - pw, y0, pw * 2, len); }
-      for (let y = SY + 24; y < by - 14; y += 40) { rr(x, SX - 3.9, y, 7.8, 5, 1.3); x.fillStyle = pg; x.fill(); }
-      const jy = by + (spin ? Math.sin(t * 38) * 0.5 : 0); glow(x, SX, jy + 3, drive ? 36 : 20, drive ? [255, 196, 90] : AMBER, drive ? 0.9 : 0.45);
-      x.beginPath(); x.moveTo(SX - 3.6, jy - 13); x.lineTo(SX + 3.6, jy - 13); x.lineTo(SX + 6.4, jy - 4); x.lineTo(SX - 6.4, jy - 4); x.closePath(); x.fillStyle = pg; x.fill();
-      for (const [dx, q] of [[-3.9, 0], [3.9, 1.6], [0, 3]]) {
-        x.save(); x.translate(SX + dx, jy); const cr = x.createRadialGradient(-1, -1.6, 0.4, 0, 0, 4.4); cr.addColorStop(0, '#fffbe8'); cr.addColorStop(0.4, '#d8b98a'); cr.addColorStop(1, '#4a3018');
-        x.beginPath(); x.arc(0, 0, 3.9, 0, TAU); x.fillStyle = cr; x.fill(); x.rotate(spin * 9 + q); x.fillStyle = '#fff3d6'; for (let i = 0; i < 6; i++) { x.rotate(TAU / 6); x.fillRect(3, -0.7, 2, 1.4); } x.restore();
-      }
-      if (drive) for (let i = 0; i < 14; i++) { const q = rng(i * 77 + Math.floor(t * 24)), an = Math.PI + q() * Math.PI, r = 5 + q() * 18; x.fillStyle = `rgba(255,${180 + Math.floor(q() * 70)},90,${0.95 - r / 28})`; x.fillRect(SX + Math.cos(an) * r, jy + 2 + Math.sin(an) * r * 0.8, 1.6, 1.6); }
-      x.restore();
+      const since = dig ? t - dig.t0 : -1, hot = dig && !still ? clamp(since / 0.2, 0, 1) * clamp((dig.d + 0.9 - since) / 0.9, 0, 1) : 0;
+      x.save(); x.globalAlpha = Math.min(seen, 1); drill.shine(x, SX, by, 0.36 + 0.5 * hot, hot); if (hot > 0) drill.dust(x, SX, by + 1.4, since, dig.d);
+      drill.draw(x, SX, by + 1.4, TOP + (63.5 * RW) / 560, { cane: look.xmas, hot, shiver: drive ? Math.sin(t * 71) * 0.55 : 0 }); x.restore();
+      if (hot > 0 || (dig && since >= 0 && since < dig.d + 1.6)) drill.dig(x, SX, by + 1.4, since, dig.d, Math.min(Math.floor(Math.max(bf, 0) * span() + 0.0001), LAYER_COUNT - 1), dig.n);
     }
 
     // each share: a shot of light down the pipe, as deep as it was hard
@@ -475,7 +490,7 @@ export function createMine(options = {}) {
       const y1 = yOf(s.f), c = s.best ? GOLD : look.xmas ? (s.n % 2 ? RED : GREEN) : CYAN;
       if (d < s.run) {
         const q = d / s.run, y = mix(SY - 10, y1, Math.pow(q, 3) * 0.5 + q * 0.5); x.save(); x.globalCompositeOperation = 'lighter';
-        const lg = x.createLinearGradient(0, y - 34, 0, y + 3); lg.addColorStop(0, rgba(c, 0)); lg.addColorStop(1, rgba(c, 0.95)); x.fillStyle = lg; x.fillRect(SX - 3, y - 34, 6, 37); glow(x, SX, y, 14, c, 0.9); x.restore();
+x.save(); x.translate(SX, y - 10); x.scale(1, 2.1); glow(x, 0, 0, HW * 0.62, c, 0.85); x.restore(); glow(x, SX, y, HW * 1.2, c, 0.8); x.restore();
       } else {
         if (!s.landed) { s.landed = true; if (!live) count(s.sd); marks.push({ f: s.f, a: s.a, r: s.r }); scar(marks[marks.length - 1]); }
         const q = Math.exp(-(d - s.run) / (s.best ? 0.9 : 0.38)); if (q < 0.02) continue;
@@ -508,7 +523,11 @@ export function createMine(options = {}) {
     // the block and hook ride up and down the derrick, inside it
     const hy = TOP + 0.31 * (SY - TOP) + (still || !active || strike ? 0 : (RW / 140) * 9 * Math.sin(t * 1.3)), hz = clamp(RW / 140, 0.55, 1.2);
     x.strokeStyle = 'rgba(255,232,196,.85)'; x.lineWidth = 0.7; x.beginPath(); x.moveTo(SX - 3 * hz, TOP + 5); x.lineTo(SX - 2 * hz, hy); x.moveTo(SX + 3 * hz, TOP + 5); x.lineTo(SX + 2 * hz, hy); x.stroke();
-    rr(x, SX - 4.5 * hz, hy, 9 * hz, 11 * hz, 2.4 * hz); x.fillStyle = '#F5A623'; x.fill(); x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(SX - 4.5 * hz, hy + 4.6 * hz, 9 * hz, 1.4 * hz);
+    {
+      const g = x.createLinearGradient(SX - 5 * hz, 0, SX + 5 * hz, 0); g.addColorStop(0, '#6b3510'); g.addColorStop(0.32, '#ffd98c'); g.addColorStop(0.6, '#d98a24'); g.addColorStop(1, '#5a2a0c');
+      rr(x, SX - 5 * hz, hy, 10 * hz, 12.5 * hz, 2.6 * hz); x.fillStyle = g; x.fill(); x.strokeStyle = '#2a110a'; x.lineWidth = 1.1 * hz; x.stroke();
+      x.fillStyle = 'rgba(42,17,10,.8)'; x.fillRect(SX - 5 * hz, hy + 3.4 * hz, 10 * hz, 0.8 * hz); x.fillRect(SX - 5 * hz, hy + 8.4 * hz, 10 * hz, 0.8 * hz);
+    }
     put(x, parts.rig);
     if (look.xmas) lights(x, t, still);
     else {                                                 // the light on the crown
@@ -530,10 +549,10 @@ export function createMine(options = {}) {
       // the flag on the best share
       if (best > 0 && (!strike || (blk < 0.3 && !still))) {
         const f1 = Math.max(12.5, 10.4 * view.px), f2 = Math.max(9.6, 8.3 * view.px), y = Math.min(Math.max(by, SY + 22), goal.top - 2 - (f1 + f2) * 0.68), go2 = text.togo.replace('{n}', timesToGo(Math.max(net / best, 1)));
-        const side = by < edge(0) + 8 ? -1 : 1, hh = (f1 + f2) * 1.36;     // near the top the right side has the counts' heading
+        const side = signSide(by), hh = (f1 + f2) * 1.36;
         x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `500 ${f2}px ${FM}`;
-        const ww = Math.min(Math.max(x.measureText(go2).width + 16, 60), SX - 40), fx = side > 0 ? SX + 26 : SX - 26 - ww;
-        x.strokeStyle = '#F5A623'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(SX + side * 10, by); x.lineTo(SX + side * 26, y); x.stroke();
+        const ww = Math.min(Math.max(x.measureText(go2).width + 16, 60), SX - view.HW - 20), fx = side > 0 ? SX + view.HW + 8 : SX - view.HW - 8 - ww;
+        x.strokeStyle = '#F5A623'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(SX + side * (view.HW - 3), by - 1.5); x.lineTo(SX + side * (view.HW + 8), y); x.stroke();
         rr(x, fx, y - hh / 2, ww, hh, 5); x.fillStyle = 'rgba(14,9,5,.9)'; x.fill(); x.strokeStyle = 'rgba(245,166,35,.8)'; x.lineWidth = 1; x.stroke();
         x.fillStyle = '#F3E3CC'; x.fillText(go2, fx + 8, y + hh * 0.24, ww - 14); x.font = `700 ${f1}px ${FM}`; x.fillStyle = '#FFC94D'; x.fillText(oneDecimal(best), fx + 8, y - hh * 0.18, ww - 14);
       }
@@ -594,7 +613,7 @@ export function createMine(options = {}) {
   function busy(t) {
     if (dirty || stale) return true;
     if (calm) return false;
-    return active || !!strike || steps.length > 0 || runs.length > 0 || moving(depth, t) || moving(bars, t) || (look.xmas && look.snow > 0);
+    return active || !drill.still() || !!strike || steps.length > 0 || runs.length > 0 || moving(depth, t) || (!!dig && t < dig.t0 + dig.d + 1.6) || moving(bars, t) || (look.xmas && look.snow > 0);
   }
   return {
     resize, setNet, load, share, after, block, frame, busy, setDeep, setLive: (v) => { live = !!v; },
@@ -604,6 +623,6 @@ export function createMine(options = {}) {
     setCalm: (v) => { calm = !!v; dirty = true; },
     setText: (o) => { Object.assign(text, o || {}); labelled = ''; dirty = true; },
     // paying: from a block until the new ground is there
-    state: (t) => ({ best, cracked: found, celebrating: !!strike, paying: !!strike && !strike.fresh, down: layersDown(best, net), counts: counts.slice(), depth: at(depth, t), have: at(bars, t), mirror: turned }),
+    state: (t) => ({ best, cracked: found, celebrating: !!strike, paying: !!strike && !strike.fresh, down: layersDown(best, net), counts: counts.slice(), depth: at(depth, t), have: at(bars, t), mirror: turned, drill: drill.state() }),
   };
 }

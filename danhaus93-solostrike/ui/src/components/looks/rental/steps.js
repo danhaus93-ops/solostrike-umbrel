@@ -70,7 +70,7 @@ export const stepScene = (look) => function createSteps(options = {}) {
   function share(sd, t) {
     if (!(sd > 0)) return; if (crack) { waiting = Math.max(waiting, sd); return; }
     const isBest = sd > best; if (isBest) best = sd; dirty = true; count++; if (calm) { if (isBest) settle(); return; }
-    const f = Math.max(nearBlock(sd, net), 0.05); go(spin, spin.b + 0.35 + f * 1.5, t, 0.42, EASE.back); runs.push({ t0: t, f, sd, best: isBest && f > 0.12, seed: count }); if (runs.length > (look.keep || 8)) runs.shift(); if (isBest) earn(t, look.hit || 0.14 + 0.36 * f); if (!look.spot) return null; const [px, py] = look.spot(runs[runs.length - 1]); return { x: view.cx + px * view.s, y: view.cy + py * view.s };
+    const f = Math.max(nearBlock(sd, net), 0.05); go(spin, spin.b + 0.35 + f * 1.5, t, 0.42, EASE.back); runs.push({ t0: t, f, sd, best: isBest && f > 0.12, seed: count }); if (runs.length > (look.keep || 8)) runs.shift(); if (isBest) earn(t, look.hit || 0.14 + 0.36 * f); if (!look.spot || !view) return null; const [px, py] = look.spot(runs[runs.length - 1]); return { x: view.cx + px * view.s, y: view.cy + py * view.s };
   }
   function block(t, amount) {
     if (crack) { queue.push(amount); return; } dirty = true; crack = { t0: t, amount: amount || '' }; noteT0 = -1e9; const T = (s) => t + s;

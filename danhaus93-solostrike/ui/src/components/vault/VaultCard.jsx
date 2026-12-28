@@ -137,7 +137,7 @@ export default function VaultCard({ rentals, network, blockReward, fiatPrice, cu
   const up = (s) => tt(s).toLocaleUpperCase();
   const own = rentalLook(), say = own ? own.words : VAULT_WORDS, sum = reward.toFixed(2);   // the page loads again when the theme is changed
   const text = useMemo(() => ({ open: up(say.open), block: up('Block'), vault: up(say.name), fresh: up(say.fresh), sum }), [tt, sum]);
-  const { showing } = useRentalScene({ create: own ? own.create : createVault, place, mode: '--vc-mode', canvas, slot, said, sound: own ? own.sound : 'dial', rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
+  const { showing } = useRentalScene({ create: own ? own.create : createVault, place, mode: '--vc-mode', canvas, slot, said, sound: own ? own.sound : 'latch', rental, net, reward, unit: 'BCH', hold, calm: calm || still, text,
     setup: withPaintings(own ? own.load : loadPaintings) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
