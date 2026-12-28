@@ -47,9 +47,13 @@ import { IS_CASH, APP_NAME } from './coin.js'
   window.__ssCurrentThemeId = themeId;
 })();
 
-// rev63 premium pass — animated WebGL background mounted behind #root.
-;(() => {
+// Behind the cards: the moving blocks (rev63), or a look's own hall. A new look takes the old one down (3.9.56)
+let hung = 0;
+function backdrop() {
   if (typeof document === 'undefined') return;
+  const mine = ++hung, old = window.__ssAnimatedBg; window.__ssAnimatedBg = null;
+  if (old && old.destroy) try { old.destroy(); } catch (e) { /* it is gone */ }
+  for (const id of ['ss-animated-bg', 'ls-hall']) { const e = document.getElementById(id); if (e) e.remove(); }
   // the Steampunk theme has a painted hall instead (global.css), with its own machinery (hall.js)
   const look = document.documentElement.getAttribute('data-theme') || '';
   if (/steam/.test(look)) { mountHall(); return; }
@@ -61,27 +65,33 @@ import { IS_CASH, APP_NAME } from './coin.js'
   document.body.insertBefore(bgCanvas, document.body.firstChild);
   // v1.11.47: pass theme to bg renderer (handles Paper Light's blueprint branch)
   setTimeout(() => {
+    if (mine !== hung) return;
     const theme = getThemeById(window.__ssCurrentThemeId || 'classic');
     let still = false; try { still = localStorage.getItem('ss_performance_mode_v1') === 'true'; } catch (e) {}
-    const bgInstance = createAnimatedBackground(bgCanvas, { theme, hex: IS_CASH, still });      // one picture in Performance Mode
-    // Expose bg instance so App.jsx can call setTheme() on theme switch.
-    // For Paper Light <-> dark theme transitions the bg needs full rebuild
-    // (one is WebGL, the other is canvas 2D); App.jsx handles that via a
-    // page-level reload trigger if special flag differs.
-    window.__ssAnimatedBg = bgInstance;
+    window.__ssAnimatedBg = createAnimatedBackground(bgCanvas, { theme, hex: IS_CASH, still });      // one picture in Performance Mode
   }, 0);
-})();
+}
+backdrop();
 
 // v3.3.0: claim the API key (TOFU) BEFORE first render so the initial /api
 // burst and the WebSocket carry it. finally() not then(): render even if the
 // claim fails (already claimed elsewhere / offline) — App then prompts for a
 // paste, the intended additional-device flow, rather than hard-failing.
-Promise.allSettled([ensureApiKey(), loadPorts()]).then(() => {
-ReactDOM.createRoot(document.getElementById('root')).render(
+let root = null, look = 0;
+const show = () => root.render(
   <React.StrictMode>
-    <ErrorBoundary fullscreen>
+    <ErrorBoundary fullscreen key={look}>
       <App />
     </ErrorBoundary>
   </React.StrictMode>
-)
-})
+);
+Promise.allSettled([ensureApiKey(), loadPorts()]).then(() => { root = ReactDOM.createRoot(document.getElementById('root')); show(); });
+
+// A new look: everything is drawn anew, and the page stays (3.9.56). Until then the page was loaded again, and with it the
+// sound was gone until the next tap, which no browser lets a page do without. Gavin: "still make the sound work without
+// having to do that?" What a picture was made of for one look is kept under that look's name, never just once.
+window.addEventListener('ls-look', () => {
+  if (!root) { window.location.reload(); return; }
+  const id = shownThemeId(); applyThemeCSS(id); applyThemeColorMeta(id); window.__ssCurrentThemeId = id;
+  backdrop(); look++; show(); window.scrollTo(0, 0);
+});

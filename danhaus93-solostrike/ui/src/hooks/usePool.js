@@ -33,9 +33,11 @@ const DEF = {
 
 // again(): run before the page shows anything, if the pool wasn't up at first: what was asked for
 // once, as the page loaded (the ports), got no answer then
+let kept = null;      // 3.9.56: a new look draws everything anew in the same page (main.jsx), with what was known already
 export function usePool(again) {
-  const [state, setState]           = useState(DEF);
-  const [connected, setConnected]   = useState(false);
+  const [state, setState]           = useState(() => kept || DEF);
+  const [connected, setConnected]   = useState(() => !!kept);
+  useEffect(() => { if (state._loaded) kept = state; }, [state]);
   const [blockAlert, setBlockAlert] = useState(null);
   const wsRef       = useRef(null);
   const retryRef    = useRef(null);

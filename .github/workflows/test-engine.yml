@@ -537,6 +537,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  newlook:
+    # A new theme in the same page (3.9.56): each one picked in Settings looks, card by card, like a
+    # page that was loaded with it. The page stays, its sound goes on, and many changes in a row leave
+    # nothing behind.
+    name: A new theme in place (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: Chrome, args: --chrome /usr/bin/google-chrome }
+          - { engine: Safari, args: --webkit }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow
+      # as in the rental cards' job: give up on a stalled try, and try again
+      - name: Safari's engine
+        if: matrix.engine == 'Safari'
+        run: |
+          for i in 1 2 3; do
+            if timeout 300 python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1; then exit 0; fi
+            tail -20 "$RUNNER_TEMP/webkit-install.log"
+            sudo pkill -9 apt-get || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
+      - name: Each theme, picked and loaded
+        run: python3 -u tests/ui/test_new_look_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+
   wall:
     # Wall mode (3.9.51): an old tablet as the pool's screen. Started and closed, every picture
     # in its turn, the night, a found block, the pool gone and back as a newer version. In

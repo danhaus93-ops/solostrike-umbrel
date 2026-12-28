@@ -38,7 +38,7 @@ import { RAIN_PLAIN, createRain, rainPainter } from './hash-rain.js';
 import { fieldOf, hashOf, huntRate, knownShares, lightMap, noteShare, passesOf, shareAt, sharesTaken, spotOf } from './hunt-shares.js';
 import { FieldLines, HashLines } from './components/hunt/HuntLines.jsx';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
-import { THEMES, PICKER_IDS, HOLIDAYS_ID, LS_THEME_KEY, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme, applyThemeCSS, applyThemeColorMeta } from './themes.js';
+import { THEMES, PICKER_IDS, HOLIDAYS_ID, LS_THEME_KEY, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
          HOLIDAY_PREVIEW_ORDER, HOLIDAY_FF_SPEED, loadHolidayPreview, saveHolidayPreview, stepHolidayPreview,
          loadHolidayFastForward, saveHolidayFastForward, holidayCountdown, bitcoinDay, halvingAt,
@@ -147,8 +147,7 @@ function _ssGoldEcho() {
 // sweep accidentally replaced amber in canvas drawing contexts too,
 // which is why the globe halo, coastlines, pool dots, and pin-placement
 // overlay all rendered invisible. Resolve to a real 'R,G,B' string via
-// getComputedStyle. Page reload on theme change keeps this fresh
-// (see onThemeChange) so no cache invalidation needed.
+// getComputedStyle, each time.
 function _ssAmberRgb() {
   try {
     const val = getComputedStyle(document.documentElement)
@@ -7222,6 +7221,8 @@ function HolidayPreviewBar({ tt=(x)=>x, id, ff, onFF, onGo, onStop, decorOff }) 
 }
 
 // ── Themes tab — v1.11.47 theme picker ────────────────────────────────────────
+// everything drawn anew for the theme that is saved now, in the same page (main.jsx)
+const newLook = () => setTimeout(() => window.dispatchEvent(new Event('ls-look')), 40);
 function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPreview=()=>{} }) {
   // 3.9.11: which calendar Holidays follows. Picking another one while Holidays
   // is on reloads into its look, the same way picking a theme does.
@@ -7463,12 +7464,6 @@ function ThemesTab({ tt=(x)=>x, themeId, onThemeChange, holPreview=null, onHolPr
             ✕ {tt('Stop')}
           </button>
         )}
-      </div>
-      <div style={{
-        fontFamily: 'var(--fm)', fontSize: '0.62rem', color: 'var(--text-3)',
-        marginTop: '1rem', lineHeight: 1.5,
-      }}>
-        {tt('Theme changes apply instantly on app reload.')}
       </div>
       <div style={{
         fontFamily: 'var(--fm)', fontSize: '0.65rem', color: 'var(--text-3)',
@@ -15304,7 +15299,7 @@ export default function App() {
   // the splash unmounts in <1s, often before the pickaxe completes a full
   // strike cycle. 1500ms guarantees the user sees at least one impact-hold
   // (the strike lands at ~420ms, holds through ~910ms in the new keyframe).
-  const [minSplashElapsed, setMinSplashElapsed] = useState(false);
+  const [minSplashElapsed, setMinSplashElapsed] = useState(() => !!poolState?._loaded);      // (a new look in the same page has no loading screen, 3.9.56)
   useEffect(() => {
     const t = setTimeout(() => setMinSplashElapsed(true), 1500);
     return () => clearTimeout(t);
@@ -15538,7 +15533,7 @@ export default function App() {
   // themeId persisted in localStorage 'ss_theme_v1'; default 'classic'.
   // themeRef lets non-React render loops (drawTicker, etc.) read current theme
   // without re-creating closures.
-  const [themeId, setThemeId] = useState(() => loadTheme());
+  const [themeId] = useState(() => loadTheme());
   // 3.9.17: a holiday's look tried from Settings → Themes, in this tab only.
   // themeId stays the saved choice (the picker's tick); shownId is on screen.
   const [holPreview] = useState(() => (IS_CASH ? null : loadHolidayPreview()));
@@ -15567,18 +15562,7 @@ export default function App() {
     if (!PICKER_IDS.includes(id)) return;
     saveHolidayPreview(null);   // 3.9.17: picking a theme ends a preview
     saveTheme(id);
-    setThemeId(id);
-    applyThemeCSS(id);
-    applyThemeColorMeta(id);
-    // v1.11.48: ALWAYS reload page on theme change. Previously only
-    // reloaded on dark↔Paper Light transitions, but that left stale
-    // bakes in the WebGL globe texture (baked at boot with previous
-    // theme's palette), stale canvas color caches, and constellation
-    // cube state. A full reload re-resolves all CSS vars, re-bakes the
-    // globe with the new --amber-rgb / theme.globe, and rebuilds every
-    // WebGL renderer cleanly. localStorage still holds the new theme id
-    // (saveTheme above) so main.jsx applies it before any renderer runs.
-    setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 80);
+    newLook();
   }, []);
 
   // 3.9.47: the pool learns which theme this dashboard wears, for its coin in the Strikers
@@ -15625,14 +15609,14 @@ export default function App() {
   }, [poolState?._loaded, authBlocked, poolIsAt, currency, saveConfig]);
 
   // 3.9.7: Holidays changes its look on the 1st of the month. A dashboard left
-  // open across the change reloads into the new look, the same way picking a
+  // open across the change goes over to the new look, the same way picking a
   // theme does (every renderer is rebuilt for the new colours).
   useEffect(() => {
     if (themeId !== HOLIDAYS_ID || holPreview) return undefined;
     const iv = setInterval(() => {
       const want = getThemeById(HOLIDAYS_ID).id;
       if (document.documentElement.getAttribute('data-theme') !== want) {
-        try { window.location.reload(); } catch (e) {}
+        newLook();
       }
     }, 5 * 60 * 1000);
     return () => clearInterval(iv);
@@ -15696,10 +15680,10 @@ export default function App() {
     if (el && holidayDecor) decorStopRef.current = createHolidayDecor(el, holidayDecor, { speed: decorSpeedRef.current, level: decorLevel });
   }, [holidayDecor, decorLevel]);
   useEffect(() => { if (decorStopRef.current) decorStopRef.current.setSpeed(decorSpeed); }, [decorSpeed]);
-  // 3.9.17: the preview's own controls. A new look reloads, as picking a theme does.
+  // 3.9.17: the preview's own controls. A new look, as if a theme was picked.
   const onHolPreview = useCallback((id) => {
     saveHolidayPreview(id);
-    setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 80);
+    newLook();
   }, []);
   const onHolFF = useCallback(() => {
     setHolFF((v) => { saveHolidayFastForward(!v); return !v; });

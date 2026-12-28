@@ -240,6 +240,7 @@ ${hex ? `      // LoneStrike Cash: hexagon tiles drifting the same way
       window.removeEventListener('resize', onResize);
       gl.deleteProgram(prog);
       gl.deleteBuffer(quad);
+      const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();      // a phone allows few of them (3.9.56)
     },
     pause, resume, setStill,
     // v1.11.47: live theme update without rebuilding the WebGL context
