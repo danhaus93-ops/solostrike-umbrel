@@ -922,14 +922,21 @@ def main():
                     words.forEach((a, n) => words.slice(n + 1).forEach((b) => { if (a.l < b.r - 1 && b.l < a.r - 1 && a.a < b.z && b.a < a.z) bad.push(a.t + ' over ' + b.t); }));
                     return { file: url.replace(/.*\\/year\\/|\\?.*/g, ''), status: r.status, type: r.headers.get('content-type'), w: i.naturalWidth, n: words.length, bad };
                 }"""
-                for (w, h), file in (((390, 844), 'tall.webp'), ((320, 568), 'tall.webp'), ((768, 1024), 'tall.webp'),
-                                     ((1440, 900), 'wide.webp'), ((1280, 640), 'wide.webp'), ((844, 390), 'wide.webp')):
-                    yr.set_viewport_size({'width': w, 'height': h})
-                    yr.locator('[data-year-review]').first.wait_for(state='attached', timeout=15000)
-                    yr.wait_for_timeout(700)
-                    d = yr.evaluate(look)
-                    check(f'Year in Review at {w}×{h}: over the {file.split(".")[0]} painting, every number clear of the others',
-                          d['file'] == file and d['status'] == 200 and d['w'] > 700 and d['n'] >= 18 and not d['bad'], d)
+                # 3.9.55: a painting of its own while the look is Christmas, and the other from New Year's look on
+                for day, more in ((datetime.datetime(2026, 12, 28, 12, 0, 0), '-christmas'), (datetime.datetime(2027, 1, 2, 12, 0, 0), '')):
+                    if not more:
+                        yr.clock.set_fixed_time(day)
+                        yr.reload()
+                    for (w, h), file in (((390, 844), 'tall'), ((320, 568), 'tall'), ((768, 1024), 'tall'), ((1440, 900), 'wide'), ((1280, 640), 'wide'), ((844, 390), 'wide')):
+                        yr.set_viewport_size({'width': w, 'height': h})
+                        yr.locator('[data-year-review]').first.wait_for(state='attached', timeout=15000)
+                        yr.wait_for_timeout(700)
+                        d = yr.evaluate(look)
+                        check(f'Year in Review at {w}×{h}: over the {file}{more} painting, every number clear of the others',
+                              d['file'] == f'{file}{more}.webp' and d['status'] == 200 and d['w'] > 700 and d['n'] >= 18 and not d['bad'], d)
+                yr.clock.set_fixed_time(datetime.datetime(2026, 12, 28, 12, 0, 0))
+                yr.clock.resume()
+                yr.reload()
 
                 # a desktop: the crew's tiles and the fleet's table
                 yr.set_viewport_size({'width': 1440, 'height': 900})
