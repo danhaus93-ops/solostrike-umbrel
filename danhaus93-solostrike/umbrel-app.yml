@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.59"
+version: "3.9.60"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.60 — One line per miner
+
+
+  🎯 Near Strikes keeps one line for each miner, and each line says when its share really came in. A miner that got room on the list later was shown as "just now", however old its share was.
+
+
   v3.9.59 — Every block template once
 
 

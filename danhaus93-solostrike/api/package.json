@@ -1,6 +1,6 @@
 {
   "name": "solostrike-api",
-  "version": "3.9.59",
+  "version": "3.9.60",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js"
