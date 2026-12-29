@@ -181,16 +181,28 @@ def main():
                 page.get_by_text(SV2_KEY).first.wait_for(timeout=15000)
             except Exception:                    # noqa: BLE001  (the check below says it)
                 pass
-            check('and shows the SV2 address as soon as the pool has made its key', f'stratum2+tcp://{"127.0.0.1" if args.webkit else HOST}:{"33333" if coin == "bch" else "32227"}/{SV2_KEY}' in said(page), said(page)[:400])
+            check('and shows the SV2 address as soon as the pool has made its key', f'stratum2+tcp://umbrel.local:{"33333" if coin == "bch" else "32227"}/{SV2_KEY}' in said(page), said(page)[:400])
+            # 3.9.62: umbrel.local is a name many miners can't find; the address can be typed here
+            note, host = page.locator('[data-wiz-host-note]'), page.locator('[data-wiz-host]')
+            check('it says that many miners can’t find umbrel.local', note.count() == 1 and 'umbrel.local' in note.inner_text() and '192.168.1.50' in note.inner_text(), note.all_inner_texts())
+            host.fill('192.168.1.77')
+            page.wait_for_timeout(300)
+            check('an address typed there is in every one shown, and the warning is gone', 'umbrel.local' not in said(page) and note.count() == 0
+                  and all(f'://192.168.1.77:{p}' in said(page) for p in (('3383', '33333') if coin == 'bch' else ('32222', '32223', '32225', '32227'))), said(page)[:500])
+            check('and the Stratum card has it from then on', page.evaluate("() => localStorage.getItem('ss_stratum_host_v1')") == '192.168.1.77')
             # 3.9.61: it said "anything.worker_name" in LoneStrike, and the engine turns that away
             check('and a username that the engine takes: the address, a dot, a name', f'{ADDR[coin]}.worker_name' in said(page) and 'anything' not in said(page).lower(), said(page)[-900:])
+            manual = None
             for _ in range(5):                   # the ports, the first miner, the tour
+                if page.locator('.ls-pop [data-manual]').count():
+                    manual = page.locator('.ls-pop [data-manual]').get_attribute('href')
                 if page.get_by_text(TONGUE).count() or not page.locator('.ls-pop').count():
                     break
                 nxt = page.locator('.ls-pop button').filter(has_text=re.compile('→'))
                 if nxt.count():
                     nxt.last.tap()
                 page.wait_for_timeout(900)
+            check('the tour has the manual, the phones’ edition', manual == f'https://github.com/danhaus93-ops/solostrike-umbrel/releases/download/manual/LoneStrike{"-Cash" if coin == "bch" else ""}-Manual-Phone.pdf', manual)
             page.reload()
             check('and then the dashboard, for good', dashboard(page), said(page)[:200])
             page.wait_for_timeout(700)

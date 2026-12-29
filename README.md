@@ -377,7 +377,7 @@ Your Bitcoin Core must be fully synced before ckpool can issue valid work to min
 ## FAQ
 
 **Q: What’s the catch?**
-No catch. Solo mining is a variance game. With 1 TH/s you statistically find a block every ~700 years at current network difficulty. With 100 TH/s it’s every ~7 years. Could happen tomorrow, could happen never. That’s why it’s called a lottery ticket.
+No catch. Solo mining is a variance game. At the difficulty of late December 2026 (126.67 T), 1 TH/s finds a block every 17,000 years on average, and 100 TH/s every 170 years. Could happen tomorrow, could happen never. That’s why it’s called a lottery ticket.
 
 **Q: Is this Stratum V2?**
 Both. Ports 3333, 3334 and 4334 speak Stratum V1, which every ASIC and hobby miner speaks out of the box. Since v3.8.0, port 3336 speaks encrypted Stratum V2 for miners with SV2 firmware: Bitaxe on AxeOS 2.14 or newer, the NerdQAxe family on NerdQ firmware 1.0.37 or newer, and Braiins OS. In the miner, set the pool protocol to Stratum V2 and enter the host, port 3336 and the pool key from the dashboard's Stratum card. Miners without SV2 firmware stay on the V1 ports: an SV2 translator only helps when the miners are at a different location from the pool.

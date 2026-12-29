@@ -133,7 +133,7 @@ test('every text the translator is asked for has its 18 translations', () => {
 
 // ── what is written straight into the page ────────────────────────────────────
 // units, names and protocols, examples of what to type, and Gavin's list
-const PLAIN = /(?:https?|wss?|stratum(?:2)?\+(?:tcp|ssl)):\/\/\S*|\b(?:[KMGTPEZ]?H\/s|[KMGT]B|[kMG]?Hz|m?V|k?Wh?|rpm|sat\/v?B|MWU|dBm|min|sec|ms|px|USD|EUR|GBP|CAD|CHF|AUD|JPY|BTC|BCH|sats?|SV[12]|TLS|SSL|TCP|ASICs?|API|JSON|URL|HTTP|SOLO|OK|LoneStrike(?: Cash| Labs)?|Bitcoin(?: Cash| Core)?|Umbrel|StartOS|Pulse|Hunt|Strikers?|STRIKERS?|Strikes?|STRIKES?|[Hh]ashrate|ckpool|asicseer|nostr|stunnel|ZMQ|RPC|J\/TH|NiceHash|Braiins|Hobby|worker_?name|anything|bitaxe|umbrel\.local|my-rig\.local|api-key|solo|preview|TX)\b|\b[0-9a-f]{8,}\b|\bbc1\S*|\bbitcoincash:\S*/g;
+const PLAIN = /(?:https?|wss?|stratum(?:2)?\+(?:tcp|ssl)):\/\/\S*|\b(?:[KMGTPEZ]?H\/s|[KMGT]B|[kMG]?Hz|m?V|k?Wh?|rpm|sat\/v?B|MWU|dBm|min|sec|ms|px|USD|EUR|GBP|CAD|CHF|AUD|JPY|BTC|BCH|sats?|SV[12]|TLS|SSL|TCP|ASICs?|API|JSON|PDF|URL|HTTP|SOLO|OK|LoneStrike(?: Cash| Labs)?|Bitcoin(?: Cash| Core)?|Umbrel|StartOS|Pulse|Hunt|Strikers?|STRIKERS?|Strikes?|STRIKES?|[Hh]ashrate|ckpool|asicseer|nostr|stunnel|ZMQ|RPC|J\/TH|NiceHash|Braiins|Hobby|worker_?name|anything|bitaxe|umbrel\.local|my-rig\.local|api-key|solo|preview|TX)\b|\b[0-9a-f]{8,}\b|\bbc1\S*|\bbitcoincash:\S*/g;
 const NAMES = /\b(?:LONESTRIKE(?: CASH)?|BITCOIN CASH|Stratum V[12]|asicseer-pool|s19xp|nano3s_1)\b|cat ~\/umbrel\/app-data\/|7ms|^@keyframes .*/g;
 const NOT_THE_PAGE = /^(?:DebugOverlay|ErrorBoundary)$/;          // the debug overlay names what it measures the way the code does
 

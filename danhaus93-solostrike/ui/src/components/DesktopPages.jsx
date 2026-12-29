@@ -497,7 +497,9 @@ function Crew({ workers, care, aliases, displayName, onWorkerClick }){
     fit();
     if(typeof ResizeObserver==='undefined') return undefined;
     const ro=new ResizeObserver(()=>{ if(size()!==seen) fit(); }); ro.observe(el);
-    return ()=>ro.disconnect();
+    // the letters came late (a first visit): the tiles are higher with them
+    const fonts=document.fonts; if(fonts&&fonts.addEventListener) fonts.addEventListener('loadingdone',fit);
+    return ()=>{ ro.disconnect(); if(fonts&&fonts.removeEventListener) fonts.removeEventListener('loadingdone',fit); };
   },[n]);
   return (
     <div className="crew" ref={box}>
@@ -912,7 +914,7 @@ export default function DesktopPages({
               <FleetTable workers={workers} aliases={aliases} displayName={displayName} onWorkerClick={onWorkerClick}/>
             </div>
             <div className="band b-data" style={{gridTemplateColumns:'1fr 1fr 1fr 1fr',minHeight:0,alignSelf:'end'}}>
-              <div className="col" style={{paddingLeft:0,borderLeft:0}}><FitLine as="div" className="ch" least={0.7}>{tt('General Info')}</FitLine>{DL(_tt('Pool runtime'),pool.runtimeSec?fmtUptime(pool.runtimeSec):'—')}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Accept'),acc,accCls)}{IS_CASH?DL(_tt('Pool'),'asicseer-pool'):DL(_tt('ckpool'),'solo 2.x')}</div>
+              <div className="col" style={{paddingLeft:0,borderLeft:0}}><FitLine as="div" className="ch" least={0.7}>{tt('General Info')}</FitLine>{DL(_tt('Pool runtime'),pool.runtimeSec?fmtUptime(pool.runtimeSec):'—')}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Accept'),acc,accCls)}{IS_CASH?DL(_tt('Pool'),[engineOf(poolState).name,engineOf(poolState).version].filter(Boolean).join(' ')):DL(_tt('ckpool'),engineOf(poolState).version||'solo')}</div>
               <div className="col"><FitLine as="div" className="ch" least={0.7} or={[tt('Share Stats'),tt('Shares')]}>{`${tt('Share Stats')}${since?` · ${since}`:''}`}</FitLine>{DL(_tt('Accepted'),fmtCount(shares.acceptedCount),'green')}{DL(_tt('Rejected'),fmtNum(shares.rejectedCount))}{DL(_tt('Accept'),acc,accCls)}{DL(_tt('Reject'),rej,rejCls)}</div>
               <div className="col"><FitLine as="div" className="ch" least={0.7}>{tt('Best Share — Trend')}</FitLine><TsLine data={(()=>{const a=Array.isArray(shares.bestHistory)?shares.bestHistory:(Array.isArray(shares.bestHistoryTail)?shares.bestHistoryTail:[]);return a.map(b=>b.best).filter(Number.isFinite);})()} color="var(--chart1)" fmt={v=>hrShort(v)}/></div>
               <div className="col"><FitLine as="div" className="ch" least={0.7} or={[tt('Workers')]}>{tt('Users + Workers History')}</FitLine><TsLine data={(()=>{const a=Array.isArray(pool.workersHistory)?pool.workersHistory:(Array.isArray(pool.workersHistoryTail)?pool.workersHistoryTail:[]);return a.map(p=>p.workers).filter(Number.isFinite);})()} color="var(--chart2)" fmt={v=>Math.round(v)} unit="wkrs"/></div>

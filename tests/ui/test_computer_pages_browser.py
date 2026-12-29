@@ -121,6 +121,7 @@ def main():
                 self.page.route_web_socket(re.compile(r'.*/api/ws.*'), lambda s: (self.socks.append(s), s.send(json.dumps({'type': 'STATE_UPDATE', 'data': self.st}))))
                 self.page.goto(base)
                 self.page.wait_for_selector(wait, timeout=30000, state='attached')
+                self.page.evaluate('() => document.fonts.ready.then(() => 1)')      # the first page of a fresh browser: its letters come late
                 self.page.wait_for_timeout(1800)
                 self.at = 0
 

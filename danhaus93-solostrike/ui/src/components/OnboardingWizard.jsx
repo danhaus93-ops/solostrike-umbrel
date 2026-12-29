@@ -1,4 +1,6 @@
-import { LS_PORTS } from '../App';
+import { LS_PORTS, defaultStratumHost, isStartOS, loadStratumHost, saveStratumHost } from '../App';
+import { hardToFind } from '../miner-host.js';
+import ManualLink from './ManualLink.jsx';
 import { rentalTitle } from './looks/rental/index.js';
 import { mineTitle } from './mine/mole.js';
 import React, { useState, useEffect, useRef } from 'react';
@@ -240,7 +242,10 @@ function StepAddress({ tt = (x)=>x, addr, setAddr, onNext, onBack, onSkip, loadi
 
 // ── STEP 4: Connect Your Miners ───────────────────────────────────────────
 function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }) {
-  const host = typeof window !== 'undefined' ? window.location.hostname : 'umbrel.local';
+  // 3.9.62: the address can be typed here, and the Stratum card has it from then on. It was the name this page was opened with:
+  // umbrel.local for most, which many miners can't find
+  const [typed, setTyped] = useState(() => loadStratumHost());
+  const host = typed.trim() || defaultStratumHost();
   const urlAsic  = `stratum+tcp://${host}:${LS_PORTS.main}`;
   const urlHobby = `stratum+tcp://${host}:${LS_PORTS.hobby}`;
   const urlNicehash = `stratum+tcp://${host}:${LS_PORTS.nicehash}`;
@@ -294,6 +299,14 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
           ? tt('Point your miners at this URL. Difficulty adjusts to each miner automatically, within the range set in Settings → Pool.')
           : tt('Point your miners at one of these URLs. Ports 3333 and 3334 work the same way: difficulty starts at 10,000 and adjusts to each miner automatically. A Bitaxe asks for its own starting difficulty (Suggested Difficulty in AxeOS).').replace(/3333/g,LS_PORTS.main).replace(/3334/g,LS_PORTS.hobby)}
       </div>
+      <label style={{display:'block', marginBottom:'1.25rem'}}>
+        <span style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--text-2)', marginBottom:6}}>{tt('Host')}</span>
+        <input data-wiz-host type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={typed} placeholder={defaultStratumHost()}
+          onChange={(e) => { setTyped(e.target.value); saveStratumHost(e.target.value.trim()); }}
+          style={{width:'100%', boxSizing:'border-box', padding:'0.7rem 0.8rem', background:'var(--bg-deep)', border:`1px solid ${hardToFind(host) ? 'var(--amber)' : 'var(--border)'}`, color:'var(--text-1)', fontFamily:'var(--fm)', fontSize:'16px', outline:'none'}}/>
+        {hardToFind(host) && <span data-wiz-host-note style={{display:'block', marginTop:6, fontFamily:'var(--fm)', fontSize:'0.68rem', lineHeight:1.5, color:'var(--amber)'}}>
+          ⚠ {tt('Many miners can’t find {host}. Type the IP address of your server here, such as 192.168.1.50.').split('{host}').map((part, i) => <React.Fragment key={i}>{i > 0 && <bdi>{host}</bdi>}{part}</React.Fragment>)}{!isStartOS() && ` ${tt('Umbrel shows it under Settings.')}`}</span>}
+      </label>
       <div style={{display:'grid', gridTemplateColumns:'repeat(2, minmax(0, 1fr))', gap:'0.75rem', marginBottom:'1.25rem'}}>
         {minerCard(IS_CASH ? tt('Stratum V1, any miner') : tt('ASIC Port'), urlAsic, LS_PORTS.main, 'asic')}
         {!IS_CASH && minerCard(tt('Hobby Port'), urlHobby, LS_PORTS.hobby, 'hobby')}
@@ -471,6 +484,10 @@ function StepTour({ tt = (x)=>x, onDone, onBack }) {
             </div>
           </div>
         ))}
+      </div>
+      <div style={{marginBottom:'1.75rem', textAlign:'center'}}>
+        <div style={{display:'flex'}}><ManualLink tt={tt} wide/></div>
+        <div style={{fontFamily:'var(--fm)', fontSize:'0.68rem', color:'var(--text-2)', lineHeight:1.5, marginTop:6}}>{tt('Every card and every setting, explained with pictures.')}</div>
       </div>
       <div style={{display:'flex', gap:8}}>
         <button style={btnSecondary} onClick={onBack}>← {tt('Back')}</button>

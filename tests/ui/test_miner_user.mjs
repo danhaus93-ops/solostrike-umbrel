@@ -46,3 +46,17 @@ test("a long worker name that isn't an address stays a worker name", () => {
   assert.equal(workerPart('nerdqaxeplusplusinthegarage01'), 'nerdqaxeplusplusinthegarage01');
   assert.equal(workerPart('NERDQAXE-plus-plus-garage-01'), 'NERDQAXE-plus-plus-garage-01');
 });
+
+// ── the address a miner can find (3.9.62) ─────────────────────────────────────
+const { homeAddress, hardToFind } = await import(pathToFileURL(path.join(APP, 'ui', 'src', 'miner-host.js')).href);
+
+test('an address of the home network is what a miner needs', () => {
+  for (const ip of ['192.168.1.50', '10.0.0.7', '172.16.4.2', '172.31.255.1']) assert.equal(homeAddress(ip), ip);
+  // names, the internet, this computer itself, Tailscale
+  for (const no of ['umbrel.local', 'umbrel', '8.8.8.8', '127.0.0.1', '100.101.102.103', '172.32.0.1', '192.169.1.1', '10.0.0', '', null, undefined]) assert.equal(homeAddress(no), '');
+});
+
+test('and a name that many miners can’t look up is one to warn of', () => {
+  for (const h of ['umbrel.local', 'Umbrel.LOCAL', 'umbrel', 'umbrel.local.', '']) assert.equal(hardToFind(h), true, h);
+  for (const h of ['192.168.1.50', 'mine.example.com', 'fd00::1']) assert.equal(hardToFind(h), false, h);
+});

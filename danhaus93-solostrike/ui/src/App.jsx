@@ -58,6 +58,8 @@ import SteamSplash from './components/steam/SteamSplash.jsx';
 import CashCelebration from './components/CashCelebration.jsx';
 import BlockBreaks from './components/block/BlockBreaks.jsx';
 import YearReviewCard from './components/YearReview.jsx';
+import ManualLink from './components/ManualLink.jsx';
+import { homeAddress } from './miner-host.js';
 import MinerArt from './components/MinerArt.jsx';
 import Amount from './components/Amount.jsx';
 import FitLine from './components/FitLine.jsx';
@@ -527,7 +529,8 @@ export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '433
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
 // server's own .local name or LAN IP, which the package passes in.
 export const isStartOS = () => LS_PORTS.platform === 'startos';
-export const defaultStratumHost = () => LS_PORTS.host || 'umbrel.local';
+// 3.9.62: the address of the home network that this page was opened with, before a name few miners can find
+export const defaultStratumHost = () => LS_PORTS.host || homeAddress(typeof window !== 'undefined' ? window.location.hostname : '') || 'umbrel.local';
 // LoneStrike Cash shows its own release's version (coin.js) when it has one.
 // Kept away from the APP_VERSION line, which every release rewrites.
 export const SHOWN_VERSION = CASH_APP_VERSION || APP_VERSION;
@@ -4310,8 +4313,8 @@ function BlockFoundModal({ block, prices, currency, onDismiss, dress = true, tt 
 const LS_STRATUM_HOST       = 'ss_stratum_host_v1';
 const LS_STRATUM_WORKERNAME = 'ss_stratum_workername_v1';
 const LS_STRATUM_PASS       = 'ss_stratum_pass_v1';
-function loadStratumHost()       { try { return localStorage.getItem(LS_STRATUM_HOST) || ''; } catch { return ''; } }
-function saveStratumHost(v)      { try { localStorage.setItem(LS_STRATUM_HOST, v || ''); } catch {} }
+export function loadStratumHost() { try { return localStorage.getItem(LS_STRATUM_HOST) || ''; } catch { return ''; } }
+export function saveStratumHost(v) { try { localStorage.setItem(LS_STRATUM_HOST, v || ''); } catch {} }
 function loadStratumWorkername() { try { return localStorage.getItem(LS_STRATUM_WORKERNAME) || ''; } catch { return ''; } }
 function saveStratumWorkername(v){ try { localStorage.setItem(LS_STRATUM_WORKERNAME, v || ''); } catch {} }
 function loadStratumPass()       { try { return localStorage.getItem(LS_STRATUM_PASS) || ''; } catch { return ''; } }
@@ -5969,7 +5972,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
                     </span>
                     <span>
                       {se.port && <>:{portOutside(se.port)}</>}
-                      {se.lastRejectReason && <> · {se.lastRejectReason}</>}
+                      {se.lastRejectReason && <> · {tt(se.lastRejectReason)}</>}
                     </span>
                   </div>
                 </div>
@@ -6392,7 +6395,10 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
             <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1rem', height:'1rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
             {tt('Settings')}
           </h3>
-          <button onClick={onClose} style={{background:'none',border:'none',color:'var(--text-2)',cursor:'pointer',fontSize:'1.2rem',lineHeight:1,padding:0}}>✕</button>
+          <span style={{display:'flex',alignItems:'center',gap:16}}>
+            <ManualLink tt={tt}/>
+            <button onClick={onClose} style={{background:'none',border:'none',color:'var(--text-2)',cursor:'pointer',fontSize:'1.2rem',lineHeight:1,padding:0}}>✕</button>
+          </span>
         </div>
 
         <div style={{display:'flex',gap:0,borderBottom:'1px solid var(--border)',marginBottom:14, flexWrap:'wrap'}}>
@@ -14564,7 +14570,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const [fan, setFan] = useState(70);
   const [auto, setAuto] = useState(true);
   const [level, setLevel] = useState(1);            // avalon power mode 0/1/2
-  const [pool, setPool] = useState({ url: defaultStratumHost(), port: LS_PORTS.main, user: name || '', pass: 'x', tls: false });
+  const [pool, setPool] = useState({ url: loadStratumHost() || defaultStratumHost(), port: LS_PORTS.main, user: name || '', pass: 'x', tls: false });
   const [checks, setChecks] = useState([false, false, false]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -14780,7 +14786,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
           ) : (
             <div style={{ padding: '4px 0' }}>
               <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                <button onClick={() => setPool(p => ({ ...p, url: defaultStratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x',
+                <button onClick={() => setPool(p => ({ ...p, url: loadStratumHost() || defaultStratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x',
                   // v3.9.15: on Cash the username has to start with the payout address
                   ...(IS_CASH && payoutAddress ? { user: cashMinerUser(payoutAddress, p.user, name) } : {}) }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>{emo('⚡')} {tt('Point at LoneStrike')}</button>
                 <button onClick={() => setPool(p => ({ ...p, tls: !p.tls, port: !p.tls ? LS_PORTS.tls : LS_PORTS.main }))} style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 11px', borderRadius: 8, border: `1px solid ${pool.tls ? 'var(--cyan)' : 'var(--border)'}`, background: pool.tls ? 'rgba(0,255,209,0.1)' : 'var(--bg-raised)', color: pool.tls ? 'var(--cyan)' : 'var(--text-2)', cursor: 'pointer' }}>{pool.tls ? 'TLS · ' + LS_PORTS.tls : tt('TLS off')}</button>

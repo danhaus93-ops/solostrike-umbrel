@@ -145,6 +145,8 @@ def main():
             st['workers'][1].update(name=f'{far}.garage', pays=far)
             ctx, page = visit(coin, has={'workers': st['workers']})
             settings(page, 'Main')
+            book = page.locator('.ls-pop [data-manual]')
+            check('the manual is one tap away', book.count() == 1 and re.fullmatch(rf'https://github\.com/danhaus93-ops/solostrike-umbrel/releases/download/manual/LoneStrike{"-Cash" if coin == "bch" else ""}-Manual(-Phone)?\.pdf', book.get_attribute('href')) and book.get_attribute('target') == '_blank', book.all_inner_texts())
             note = page.locator('.ls-pop [data-pays-note]')
             check('Settings say that the username counts', 'username of the miner' in note.inner_text() and ('SV2 payout address' in note.inner_text()) == (coin == 'bch'), note.inner_text())
             page.wait_for_timeout(300)
