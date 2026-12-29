@@ -186,10 +186,8 @@ dsha = lambda b: hashlib.sha256(hashlib.sha256(b).digest()).digest()
 
 
 class Stratum:
-    def __init__(self, user, port, tls=False, agent='store-update-test/1.0'):
+    def __init__(self, user, port, agent='store-update-test/1.0'):
         s = socket.create_connection(('127.0.0.1', port), timeout=20)
-        if tls:
-            c = ssl.create_default_context(); c.check_hostname = False; c.verify_mode = ssl.CERT_NONE; s = c.wrap_socket(s)
         s.settimeout(None); self.sock, self.f, self.msgs, self.lock, self.n = s, s.makefile('rwb'), [], threading.Lock(), 2
         threading.Thread(target=self._read, daemon=True).start()
         self.send(1, 'mining.subscribe', [agent]); self.sub = self.answer(1)['result']
@@ -267,13 +265,33 @@ def opens(port):
         return False
 
 
-def every_port(app, tag):
-    for k in ('main', 'hobby', 'rental', 'tls'):
+def over_tls(n):
+    """n miners in a row on the encrypted port: how many get work. In one thread, for with one that reads and another that
+    writes, Python's TLS sockets lose a message in one of five connections by themselves, to any server"""
+    c = ssl.create_default_context(); c.check_hostname = False; c.verify_mode = ssl.CERT_NONE; good, said = 0, []
+    for i in range(n):
         try:
-            m = Stratum(f'{ADDR}.{k}', PORTS[k], tls=k == 'tls'); ok = m.auth.get('result') is True and bool(m.job()); m.close()
+            with c.wrap_socket(socket.create_connection(('127.0.0.1', PORTS['tls']), timeout=20)) as s, s.makefile('rwb') as f:
+                got = {}
+                def until(what):
+                    while what not in got:
+                        m = json.loads(f.readline()); got[m.get('method') or m.get('id')] = m
+                for mid, method, params in ((1, 'mining.subscribe', ['store-update-test/1.0']), (2, 'mining.authorize', [f'{ADDR}.tls{i}', 'x'])):
+                    f.write((json.dumps({'id': mid, 'method': method, 'params': params}) + '\n').encode()); f.flush(); until(mid)
+                until('mining.notify'); good += got[2].get('result') is True
+        except Exception as e:  # noqa: BLE001 -- counted as what it is
+            said.append(repr(e)[:120])
+    return good, said
+
+
+def every_port(app, tag):
+    for k in ('main', 'hobby', 'rental'):
+        try:
+            m = Stratum(f'{ADDR}.{k}', PORTS[k]); ok = m.auth.get('result') is True and bool(m.job()); m.close()
         except Exception as e:  # noqa: BLE001
             ok = repr(e)
         check(f'{tag}: a miner gets work on port {PORTS[k]} ({k})', ok is True, ok)
+    good, said = over_tls(40); check(f'{tag}: 40 miners in a row get work on the encrypted port {PORTS["tls"]}', good == 40, (good, said[:4]))
     check(f'{tag}: the Stratum V2 port {PORTS["sv2"]} answers', opens(PORTS['sv2']))
     lights = lambda: (lambda p: p if p and all(x.get('status') == 'healthy' for x in p.values()) else None)((app.get('/api/stratum-health') or {}).get('ports'))
     got = settle(lights, 150, 'the port lights')
