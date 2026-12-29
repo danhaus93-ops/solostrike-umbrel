@@ -6,7 +6,7 @@
 import { word } from './words.js';
 
 const GREEN = 'var(--green)';
-const AMBER = 'var(--amber)';
+const AMBER = 'var(--warm)';
 const RED = 'var(--red)';
 const GREY = 'var(--text-3)';
 

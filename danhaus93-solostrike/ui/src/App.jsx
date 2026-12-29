@@ -382,7 +382,9 @@ const cardTitle = {
 };
 const statRow = { display:'flex', justifyContent:'space-between', alignItems:'center', padding:'0.55rem 0.8rem', background:'transparent', border:'1px solid transparent', borderBottom:'1px solid rgba(var(--amber-rgb),0.07)', marginBottom:'0.3rem', borderRadius:'4px' };
 const label = { fontFamily:'var(--fd)', fontSize:'0.7rem', letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--text-2)' };
-const HEALTH_COLOR = { green:'var(--green)', amber:'var(--amber)', red:'var(--red)' };
+// 3.9.62: a warning has a yellow of its own, --warm, as a warm miner's temperature has (heat.js). Each look calls its main color
+// --amber: in LoneStrike Cash and in Matrix that is the very green of "all is well", so a miner in trouble had a green lamp
+const HEALTH_COLOR = { green:'var(--green)', amber:'var(--warm)', red:'var(--red)' };
 
 // ── Modal section styles (v1.9.0 hoist) ──────────────────────────────────────
 // These were originally local consts inside ShareStatsModal and
@@ -425,7 +427,7 @@ const POOL_ALIGN_META = {
   // clear "yes this miner is on SoloStrike" message, not just an abstract
   // "OK". shortLabels stay terse for the tiny inline worker-row badges.
   aligned:     { color:'var(--green)', glyph:'✓',  label:'Aligned with LoneStrike', shortLabel:'OK' },
-  backup:      { color:'var(--amber)', glyph:'⚠',  label:'LoneStrike is backup',    shortLabel:'BACKUP' },
+  backup:      { color:'var(--warm)', glyph:'⚠',  label:'LoneStrike is backup',    shortLabel:'BACKUP' },
   misaligned:  { color:'var(--red)',   glyph:'✗',  label:'Not on LoneStrike',       shortLabel:'WRONG' },
   unreachable: { color:'var(--text-3)',glyph:'⊘',  label:'Can\u2019t reach miner',shortLabel:'NO API' },
   disabled:    { color:'var(--text-3)',glyph:'⊘',  label:'Miner API disabled',   shortLabel:'NO API' },
@@ -1198,7 +1200,7 @@ function PortLight({ health, port }) {
     glow  = color;
     title = word('Port {n}: answers', { n: port }) + (portData.latencyMs ? ` (${portData.latencyMs}ms)` : '');
   } else if (status === 'degraded') {
-    color = 'var(--amber)';
+    color = 'var(--warm)';
     glow  = color;
     title = word('Port {n}: answers slowly', { n: port }) + (portData.error ? ` (${portData.error})` : '');
   } else if (status === 'down') {
@@ -1476,7 +1478,7 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
 // ── Header ────────────────────────────────────────────────────────────────────
 function Header({ connected, status, onSettings, privateMode, minimalMode, performanceMode, zmq, blocksFound }) {
   const now = useNow(30000);
-  const statusMap = { running:{c:'var(--green)',t:'Mining'}, mining:{c:'var(--green)',t:'Mining'}, no_address:{c:'var(--amber)',t:'Setup'}, setup:{c:'var(--amber)',t:'Setup'}, starting:{c:'var(--amber)',t:'Starting'}, error:{c:'var(--red)',t:'Error'}, loading:{c:'var(--text-2)',t:'...'} };
+  const statusMap = { running:{c:'var(--green)',t:'Mining'}, mining:{c:'var(--green)',t:'Mining'}, no_address:{c:'var(--warm)',t:'Setup'}, setup:{c:'var(--warm)',t:'Setup'}, starting:{c:'var(--warm)',t:'Starting'}, error:{c:'var(--red)',t:'Error'}, loading:{c:'var(--text-2)',t:'...'} };
   const st = statusMap[status] || statusMap.loading;
   // Retarget direction colors
   // v1.11.9: Retarget color semantics fixed to match RetargetPanel card.
@@ -1937,7 +1939,7 @@ function BlockIssueBanner({ tt = (x) => x, poolState, aliases }) {
                   note.more > 0 && `+${note.more} ${tt('more in Solo Strikes')}`].filter(Boolean).join(' · ')}
               </div>
             )}
-            {err && <div style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--amber)', marginTop:4}}>⚠ {err}</div>}
+            {err && <div style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--warm)', marginTop:4}}>⚠ {err}</div>}
           </div>
           {note.id && (
             <button onClick={dismiss} className="ls-block-alert-dismiss"
@@ -2053,8 +2055,8 @@ function OfflineToasts({ workers, aliases, tt = (x) => x }) {
           background:'rgba(28, 18, 4, 0.96)',
           backdropFilter:'blur(8px)',
           WebkitBackdropFilter:'blur(8px)',
-          border:'1px solid rgba(var(--amber-rgb),0.55)',
-          boxShadow:'0 4px 18px rgba(0,0,0,0.6), 0 0 14px rgba(var(--amber-rgb),0.18)',
+          border:'1px solid rgba(255,181,46,0.55)',
+          boxShadow:'0 4px 18px rgba(0,0,0,0.6), 0 0 14px rgba(255,181,46,0.18)',
           borderRadius:6,
           animation:'slideUp 0.3s ease both',
         }}>
@@ -2063,30 +2065,30 @@ function OfflineToasts({ workers, aliases, tt = (x) => x }) {
             padding:'0.5rem 0.75rem', cursor: offlineCount > 1 ? 'pointer' : 'default',
             WebkitTapHighlightColor:'transparent',
           }}>
-            <span style={{color:'var(--amber)', fontFamily:'var(--fd)', fontSize:'1rem', filter:'drop-shadow(0 0 4px rgba(var(--amber-rgb),0.5))'}}>⚠</span>
-            <span style={{flex:1, minWidth:0, fontFamily:'var(--fd)', fontSize:'0.62rem', color:'var(--amber)', letterSpacing:'0.1em', textTransform:'uppercase', fontWeight:700, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>
+            <span style={{color:'#FFB52E', fontFamily:'var(--fd)', fontSize:'1rem', filter:'drop-shadow(0 0 4px rgba(255,181,46,0.5))'}}>⚠</span>
+            <span style={{flex:1, minWidth:0, fontFamily:'var(--fd)', fontSize:'0.62rem', color:'#FFB52E', letterSpacing:'0.1em', textTransform:'uppercase', fontWeight:700, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}}>
               {offlineCount === 1
                 ? tt('{name} OFFLINE').replace('{name}', () => offlineBanners[0].displayName)
                 : tt('{n} WORKERS OFFLINE').replace('{n}', offlineCount)}
             </span>
             {offlineCount > 1 && (
-              <span style={{color:'var(--amber)', fontSize:'0.85rem', lineHeight:1, transform: collapsed ? 'rotate(0deg)' : 'rotate(180deg)', transition:'transform 0.2s ease', flexShrink:0, opacity:0.85}}>▾</span>
+              <span style={{color:'#FFB52E', fontSize:'0.85rem', lineHeight:1, transform: collapsed ? 'rotate(0deg)' : 'rotate(180deg)', transition:'transform 0.2s ease', flexShrink:0, opacity:0.85}}>▾</span>
             )}
             <button onClick={(e)=>{e.stopPropagation(); dismissAll();}} style={{
-              background:'transparent', border:'none', color:'var(--amber)',
+              background:'transparent', border:'none', color:'#FFB52E',
               padding:'0.15rem 0.35rem', cursor:'pointer', fontSize:'0.85rem',
-              lineHeight:1, flexShrink:0, opacity:0.6,
+              lineHeight:1, flexShrink:0, opacity:0.75,
             }} aria-label={tt('Dismiss all')} title={tt('Dismiss all')}>×</button>
           </div>
           {offlineCount > 1 && !collapsed && (
             <div style={{
-              borderTop:'1px solid rgba(var(--amber-rgb),0.3)', background:'rgba(0,0,0,0.25)',
-              maxHeight:'40vh', overflowY:'auto',
+              borderTop:'1px solid rgba(255,181,46,0.3)', background:'rgba(0,0,0,0.25)',
+              maxHeight:'40vh', overflowY:'auto', '--text-1':'#F6EBD8', '--text-2':'#CDBFA8', '--text-3':'#A39883',
             }}>
               {offlineBanners.map(b => (
                 <div key={b.name} style={{
                   display:'flex', alignItems:'center', gap:'0.5rem',
-                  padding:'0.4rem 0.75rem', borderBottom:'1px dashed rgba(var(--amber-rgb),0.15)',
+                  padding:'0.4rem 0.75rem', borderBottom:'1px dashed rgba(255,181,46,0.15)',
                   fontFamily:'var(--fm)', fontSize:'0.62rem',
                 }}>
                   <span style={{flex:1, color:'var(--text-1)', fontWeight:600}}>
@@ -3010,7 +3012,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                 {/* v3.1.3: drag grip — only the handle initiates a drag so the row still scrolls/clicks normally on touch. Mirrors the card-corner handle. */}<span draggable onDragStart={e=>{_dragCrewName=w.name; try{e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', w.name);}catch(_){}}} onClick={e=>e.stopPropagation()} title={tt('Drag to reorder')} style={{cursor:'grab',color:'var(--text-3)',fontSize:13,lineHeight:1,flexShrink:0,padding:'2px 4px',userSelect:'none',WebkitUserSelect:'none',touchAction:'none'}}>≡</span><span title={tt({ green: 'GREEN · fresh shares', amber: 'AMBER · stale or rejects', red: 'RED · offline or failing' }[w.health] || 'Unknown')}
                       className={
                         !on ? 'ss-status-dot ss-status-dot-red'
-                        : healthC === 'var(--amber)' ? 'ss-status-dot ss-status-dot-amber'
+                        : healthC === 'var(--warm)' ? 'ss-status-dot ss-status-dot-amber'
                         : healthC === 'var(--red)'   ? 'ss-status-dot ss-status-dot-red'
                         : 'ss-status-dot ss-status-dot-green'
                       }/>
@@ -5807,7 +5809,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
     .filter(r => r.tot > 0)
     .sort((a, b) => a.ar - b.ar);
 
-  const health = (ar) => ar >= 99.9 ? 'var(--green)' : ar >= 99 ? 'var(--amber)' : 'var(--red)';
+  const health = (ar) => ar >= 99.9 ? 'var(--green)' : ar >= 99 ? 'var(--warm)' : 'var(--red)';
 
   const section = { marginBottom:'1rem' };
   const secTitle = { fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.2em', textTransform:'uppercase', color:'var(--amber)', marginBottom:'0.5rem' };
@@ -5887,7 +5889,7 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
                 ? `${fmtHr(impliedHr)}${liveHr > 0 ? (matchOk ? ' ✓' : ' ⚠') : ''}`
                 : '—';
               const matchColor = impliedHr > 0
-                ? (liveHr === 0 ? 'var(--text-1)' : matchOk ? 'var(--green)' : 'var(--amber)')
+                ? (liveHr === 0 ? 'var(--text-1)' : matchOk ? 'var(--green)' : 'var(--warm)')
                 : 'var(--text-2)';
 
               return (
@@ -5943,7 +5945,8 @@ function ShareStatsModal({ tt = (x) => x, shares, workers, aliases, onClose, onW
               ))
             )}
             <div style={{fontFamily:'var(--fm)',fontSize:'0.58rem',color:'var(--text-3)',marginTop:'0.4rem',lineHeight:1.4}}>
-              <span style={{color:'var(--amber)'}}>{tt('amber')}</span> = {tt('stale/latency')} · <span style={{color:'var(--red)'}}>{tt('red')}</span> = {tt('hardware/config')} · <span style={{color:'var(--text-2)'}}>{tt('grey')}</span> = {tt('rare')}
+              {/* 3.9.62: "amber" was the word, in a color that is amber in one theme only */}
+              <span style={{color:'var(--warm)'}}>●</span> {tt('stale/latency')} · <span style={{color:'var(--red)'}}>●</span> {tt('hardware/config')} · <span style={{color:'var(--text-2)'}}>●</span> {tt('rare')}
             </div>
           </div>
 
@@ -6065,7 +6068,7 @@ function SetupForm({ tt = (x) => x, saveConfig }) {
     <div style={{display:'flex',alignItems:'center',justifyContent:'center',padding:'1.5rem'}}>
       <div style={{width:'min(500px, 100%)', boxSizing:'border-box', background:'var(--bg-surface)', border:'1px solid var(--amber)', padding:'1.8rem'}}>
         <h2 style={{fontFamily:'var(--fd)', color:'var(--amber)', letterSpacing:'0.1em', fontSize:'1.1rem', display:'flex', alignItems:'center', gap:'0.5rem'}}>
-          <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1.2rem', height:'1.2rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
+          <img src={IS_CASH ? '/cash-logo.svg' : '/pickaxe-icon.png'} alt="" draggable={false} style={{width:IS_CASH ? '1.6rem' : '1.2rem', height:IS_CASH ? '1.6rem' : '1.2rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
           {tt('{app} Setup').replace('{app}', APP_NAME)}
         </h2>
         <p style={{color:'var(--text-2)', fontSize:'0.78rem', marginTop:8, lineHeight:1.5}}>{tt("Set your Bitcoin payout address to begin mining. You're 100% solo — if you find a block, you keep all of it.")}</p>
@@ -6215,7 +6218,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
 
   const headlineMap = {
     green: { text: 'ALL SYSTEMS GO', color: 'var(--green)' },
-    amber: { text: 'MINOR ISSUES',    color: 'var(--amber)' },
+    amber: { text: 'MINOR ISSUES',    color: 'var(--warm)' },
     red:   { text: 'DEGRADED',        color: 'var(--red)' },
   };
   const headline = headlineMap[health?.overall] || headlineMap.amber;
@@ -6392,7 +6395,7 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
       <div className="ls-pop" onClick={e=>e.stopPropagation()} style={{background:'var(--bg-elevated, #15161a)',border:'1px solid var(--border)',width:'min(720px, 100%)',boxSizing:'border-box',padding:'1.4rem',marginTop:'2rem',marginBottom:'2rem'}}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
           <h3 style={{margin:0,fontFamily:'var(--fd)',fontSize:'0.85rem',letterSpacing:'0.18em',color:'var(--amber)', display:'flex', alignItems:'center', gap:'0.5rem'}}>
-            <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1rem', height:'1rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
+            <img src={IS_CASH ? '/cash-logo.svg' : '/pickaxe-icon.png'} alt="" draggable={false} style={{width:IS_CASH ? '1.3rem' : '1rem', height:IS_CASH ? '1.3rem' : '1rem', objectFit:'contain', filter:'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))', flexShrink:0}}/>
             {tt('Settings')}
           </h3>
           <span style={{display:'flex',alignItems:'center',gap:16}}>
@@ -6634,7 +6637,7 @@ function MainTab({tt=(x)=>x,addr,setAddr,elsewhere=[],currency,onCurrencyChange,
         <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-3)', marginTop:5}}>{tt('Where block rewards go. Use a fresh, dedicated address from your own wallet.')}</div>
         {/* 3.9.61: in solo mode a block pays the username's address, not this one: who changes it here alone is still paid at the old one */}
         <div data-pays-note="" style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:6, lineHeight:1.5}}>{tt('A found block pays the address in the username of the miner that found it. If you change this one, change it in your miners, too.')}{IS_CASH && ` ${tt('Stratum V2: the SV2 payout address in the Pool tab.')}`}</div>
-        {elsewhere.length > 0 && <div data-pays-elsewhere={elsewhere.length} style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--amber)', marginTop:6, lineHeight:1.5, overflowWrap:'anywhere'}}>⚠ {tt('These miners pay another address: {names}').replace('{names}', () => elsewhere.slice(0, 6).join(', ') + (elsewhere.length > 6 ? ` +${elsewhere.length - 6}` : ''))}</div>}
+        {elsewhere.length > 0 && <div data-pays-elsewhere={elsewhere.length} style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--warm)', marginTop:6, lineHeight:1.5, overflowWrap:'anywhere'}}>⚠ {tt('These miners pay another address: {names}').replace('{names}', () => elsewhere.slice(0, 6).join(', ') + (elsewhere.length > 6 ? ` +${elsewhere.length - 6}` : ''))}</div>}
       </div>
       <div style={{marginBottom:14}}>
         <label htmlFor="ls-currency" style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Currency')}</label>
@@ -8052,7 +8055,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
               {Object.entries(ns.relayStatus || {}).map(([url, status]) => (
                 <div key={url} style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'var(--fm)', fontSize: '0.6rem' }}>
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: (status==='connected'||status==='connected-tor'||status==='connected-direct') ? 'var(--green)' : status === 'connecting' ? 'var(--amber)' : 'var(--red)' }} />
+                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: (status==='connected'||status==='connected-tor'||status==='connected-direct') ? 'var(--green)' : status === 'connecting' ? 'var(--warm)' : 'var(--red)' }} />
                   <span style={{ color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {url.replace('wss://', '').replace('relay.', '')}
                   </span>
@@ -8189,7 +8192,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
                 </span>{' · '}{tt('snapped to a 5° grid (~500km cells). Country/region only — no city or GPS.')}
               </>
             ) : (
-              <>{tt('Pin shows other Strikers where your pool is. Resolution is fuzzy to ~500km — country / region only, never a city or address. Switch the Pulse animation to')} <span style={{ color: 'var(--text-1)' }}>{tt('Solo Strike Map')}</span>{tt(', then tap "Pin My Pool" below the globe.')}</>
+              <>{tt('Pin shows other Strikers where your pool is. Resolution is fuzzy to ~500km — country / region only, never a city or address. Switch the Pulse animation to')} <span style={{ color: 'var(--text-1)' }}>{tt('Solo Strike Map')}</span>{tt(', then tap 📍 below the globe.')}</>
             )}
           </div>
           {poolPin && (
@@ -11951,8 +11954,9 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
         </div>
         {/* set-vs-measured legend (replaces SET/TARGET + MEASURED labels & per-tile captions) */}
         <div style={{ display:'flex', gap:14, margin:'2px 0 10px', fontFamily:'var(--fm)', fontSize:'0.5rem', color:'var(--text-3)' }}>
-          <span><span style={{ display:'inline-block', width:7, height:7, borderRadius:2, background:'var(--amber)', marginRight:4, verticalAlign:'middle' }} />{tt('amber = enter in your miner')}</span>
-          <span><span style={{ display:'inline-block', width:7, height:7, borderRadius:2, background:'var(--cyan)', marginRight:4, verticalAlign:'middle' }} />{tt('cyan = measured result')}</span>
+          {/* 3.9.62: without the color's name in front, the main color is amber in few looks */}
+          <span><span style={{ display:'inline-block', width:7, height:7, borderRadius:2, background:'var(--amber)', marginRight:4, verticalAlign:'middle' }} />{tt('amber = enter in your miner').split('=').pop().trim()}</span>
+          <span><span style={{ display:'inline-block', width:7, height:7, borderRadius:2, background:'var(--cyan)', marginRight:4, verticalAlign:'middle' }} />{tt('cyan = measured result').split('=').pop().trim()}</span>
         </div>
         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:6, marginBottom:11 }}>
           <div style={{ background:(IS_CASH ? 'rgba(var(--amber-rgb),0.06)' : 'rgba(245,166,35,0.06)'), border:'1px solid var(--border-hot)', borderRadius:7, padding:'6px 8px' }}>
@@ -12011,7 +12015,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
           <div style={{ padding:'0 11px 11px' }}>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.6, color:'var(--text-2)', marginTop:8 }}>{tt('These are sustained ~10-min averages from each miner\u2019s reported telemetry \u2014 they won\u2019t match the live, instant numbers in your miner\u2019s UI, which fluctuate constantly. Settings (freq, voltage) are the values to enter in your miner. Outcomes (hashrate, J/TH, temp) are measured results. Power is as the miner reports it (chip + board), not wall draw \u2014 a plug meter reads higher.')}</p>
             <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.6, color:'var(--text-1)', marginTop:8 }}>{tt('This shares only your hardware model and these performance numbers \u2014 frequency, voltage, hashrate, J/TH, temp, and reject rate. Not your wallet address, IP, hostname, or worker names. You appear only as a random handle unless you set an alias.')}</p>
-            <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.6, color:'var(--amber)', marginTop:8 }}>{tt('⚠ Settings are crowdsourced & unverified — applied at your own risk')}</p>
+            <p style={{ fontFamily:'var(--fm)', fontSize:'0.55rem', lineHeight:1.6, color:'var(--warm)', marginTop:8 }}>{tt('⚠ Settings are crowdsourced & unverified — applied at your own risk')}</p>
           </div>
         )}
       </div>
@@ -12021,7 +12025,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
         border:'1px solid ' + (copied ? 'var(--green)' : 'var(--border-hot)'),
         background:'transparent', display:'flex', flexDirection:'column', alignItems:'center', gap:3 }}>
         <span style={{ fontFamily:'var(--fd)', fontWeight:700, fontSize:'0.6rem', letterSpacing:'0.1em', textTransform:'uppercase', color: copied ? 'var(--green)' : 'var(--amber)' }}>{copied ? tt('✓ Copied to clipboard') : tt('⬇ Copy champion\u2019s settings')}</span>
-        <span style={{ fontFamily:'var(--fm)', fontSize:'0.45rem', color:'var(--amber)', opacity:0.7 }}>{tt('⚠ apply at your own risk')}</span>
+        <span style={{ fontFamily:'var(--fm)', fontSize:'0.45rem', color:'var(--warm)', opacity:0.7 }}>{tt('⚠ apply at your own risk')}</span>
       </button>
 
       {/* registry-backed name claim control (Option 2: reserved uniqueness) */}
@@ -12045,7 +12049,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
           </button>
         )}
         {claiming && <div style={{ marginTop:4, color:'var(--text-3)', fontSize:'0.46rem' }}>{tt('Mining proof-of-work to reserve the name \u2014 a few seconds\u2026')}</div>}
-        {claimMsg && <div style={{ marginTop:4, color: claimMsg.ok ? 'var(--green)' : 'var(--amber)', fontSize:'0.48rem' }}>{claimMsg.text}</div>}
+        {claimMsg && <div style={{ marginTop:4, color: claimMsg.ok ? 'var(--green)' : 'var(--warm)', fontSize:'0.48rem' }}>{claimMsg.text}</div>}
       </div>
 
       {/* disclaimer gate (one-time) */}
@@ -13528,7 +13532,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       <span style={{fontFamily:'var(--fd)', fontSize:'0.78rem', fontWeight:700, color:'var(--text-1)', letterSpacing:'0.05em'}}>
                         {tt('Of the global Bitcoin network')}
                       </span>
-                      <span style={{fontFamily:'var(--fd)', fontSize:'1rem', fontWeight:700, color:'var(--amber)'}}>
+                      <span style={{fontFamily:'var(--fd)', fontSize:'1rem', fontWeight:700, color:'var(--amber)', whiteSpace:'nowrap', marginInlineStart:10}}>
                         {oneIn((netHash / baseHash).toLocaleString(undefined, {maximumFractionDigits:0}))}
                       </span>
                     </div>
@@ -13893,7 +13897,7 @@ function WebhooksTab({tt=(x)=>x}) {
             </div>
             <div style={{fontFamily:'var(--fm)', fontSize:'0.6rem', color:'var(--text-2)', lineHeight:1.5}}>
               {tt('Required for self-hosted services on your local network — Home Assistant on 192.168.x.x, self-hosted ntfy on a Pi, etc. Leave OFF for public services like Discord, Slack, or hosted ntfy.sh.')}
-              <span style={{color:'var(--amber)', display:'block', marginTop:3}}>
+              <span style={{color:'var(--warm)', display:'block', marginTop:3}}>
                 {tt('⚠ Only enable if you trust the URL. Internal URLs can be abused to probe services on your home network.')}
               </span>
             </div>
@@ -14396,7 +14400,7 @@ function LiveStatsBlock({ tt = (x) => x, worker }) {
       {live.expectedHashrate != null && live.hashrateReported != null && (
         <div style={kvRow}>
           <span style={kvLabel}>{tt('Actual vs Expected')}</span>
-          <span style={{...kvVal, color: live.hashrateReported >= live.expectedHashrate ? 'var(--green)' : 'var(--amber)'}}>
+          <span style={{...kvVal, color: live.hashrateReported >= live.expectedHashrate ? 'var(--green)' : 'var(--warm)'}}>
             {Math.round((live.hashrateReported / live.expectedHashrate) * 100)}%
           </span>
         </div>
@@ -14404,7 +14408,7 @@ function LiveStatsBlock({ tt = (x) => x, worker }) {
       {live.rejectPct != null && (
         <div style={kvRow}>
           <span style={kvLabel}>{tt('Reject %')}</span>
-          <span style={{...kvVal, color: live.rejectPct > 2 ? 'var(--red)' : live.rejectPct > 0.5 ? 'var(--amber)' : 'var(--green)'}}>
+          <span style={{...kvVal, color: live.rejectPct > 2 ? 'var(--red)' : live.rejectPct > 0.5 ? 'var(--warm)' : 'var(--green)'}}>
             {live.rejectPct.toFixed(2)}%
           </span>
         </div>
@@ -14714,7 +14718,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
       {showGate ? (
         <div style={gate}>
           <div style={{ fontFamily: 'var(--fd)', fontSize: '0.5rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-3)', textAlign: 'right', marginBottom: 6 }}>{tt('acknowledged')} {seen} / 3</div>
-          <h3 style={{ margin: '0 0 11px', fontFamily: 'var(--fd)', fontSize: '0.82rem', color: 'var(--amber)' }}>⚠ {tt('Before you tune — read this')}</h3>
+          <h3 style={{ margin: '0 0 11px', fontFamily: 'var(--fd)', fontSize: '0.82rem', color: 'var(--warm)' }}>⚠ {tt('Before you tune — read this')}</h3>
           <p style={{ margin: '0 0 11px', fontSize: '0.78rem', color: 'var(--text-1)', lineHeight: 1.5 }}>{tt('These controls write frequency, voltage, fan, and pool settings directly to your miner. LoneStrike only relays the values — it can\u2019t verify they\u2019re safe for your hardware.')}</p>
           <div style={warnStrip}><span style={{ color: 'var(--red,#ff5a5a)' }}>{emo('⚡')}</span><span style={{ fontSize: '0.74rem', color: 'var(--text-1)', lineHeight: 1.5 }}>{tt('This is overclocking / undervolting. It can crash the miner, corrupt shares, shorten chip lifespan, and may void your warranty. Custom firmware and some hardware respond differently — not every setting applies.')}</span></div>
           <p style={{ margin: '0 0 11px', fontSize: '0.78rem', color: 'var(--text-1)', lineHeight: 1.5, borderLeft: '2px solid var(--cyan)', paddingLeft: 11 }}><b style={{ color: 'var(--cyan)' }}>{tt('Cooling is on you.')}</b> {tt('More frequency/voltage means more heat. Make sure your cooling can handle it and watch your temps — sustained overtemperature can permanently damage a chip. Never apply settings you can\u2019t cool.')}</p>
@@ -15101,7 +15105,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
             {workRej > 0 && (
               <>
                 <div style={kvRow}><span style={kvLabel}>{tt('Work Rejected')}</span><span style={{...kvVal,color:'var(--red)'}}>{fmtDiff(workRej)}</span></div>
-                <div style={kvRow}><span style={kvLabel}>{tt('Accept Rate')}</span><span style={{...kvVal,color:parseFloat(acceptRate)>99.9?'var(--green)':'var(--amber)'}}>{acceptRate}%</span></div>
+                <div style={kvRow}><span style={kvLabel}>{tt('Accept Rate')}</span><span style={{...kvVal,color:parseFloat(acceptRate)>99.9?'var(--green)':'var(--warm)'}}>{acceptRate}%</span></div>
               </>
             )}
             {se && seTot > 0 && (
@@ -15109,7 +15113,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
                 <div style={kvRow}><span style={kvLabel}>{tt('Accepted (session)')}</span><span style={{...kvVal,color:'var(--green)'}}>{fmtNum(seAcc)}</span></div>
                 <div style={kvRow}><span style={kvLabel}>{tt('Rejected (session)')}</span><span style={{...kvVal,color:seRej > 0 ? 'var(--red)' : 'var(--text-2)'}}>{fmtNum(seRej)}</span></div>
                 <div style={kvRow}><span style={kvLabel}>{tt('Stale (session)')}</span><span style={{...kvVal,color:seStale > 0 ? 'var(--amber)' : 'var(--text-2)'}}>{fmtNum(seStale)}</span></div>
-                {seAcceptRate != null && <div style={kvRow}><span style={kvLabel}>{tt('Accept Rate (session)')}</span><span style={{...kvVal,color:parseFloat(seAcceptRate)>=99.9?'var(--green)':parseFloat(seAcceptRate)>=99?'var(--amber)':'var(--red)'}}>{seAcceptRate}%</span></div>}
+                {seAcceptRate != null && <div style={kvRow}><span style={kvLabel}>{tt('Accept Rate (session)')}</span><span style={{...kvVal,color:parseFloat(seAcceptRate)>=99.9?'var(--green)':parseFloat(seAcceptRate)>=99?'var(--warm)':'var(--red)'}}>{seAcceptRate}%</span></div>}
                 {se.bestSdiff > 0 && <div style={kvRow}><span style={kvLabel}>{tt('Best Share (session)')}</span><span style={{...kvVal,color:'var(--amber)'}}>{fmtDiff(se.bestSdiff)}</span></div>}
               </>
             )}
@@ -15157,14 +15161,14 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
             </div>
             <div style={kvRow}><span style={kvLabel}>{tt('Worker User')}</span><span style={{...kvVal,fontSize:'0.62rem'}} title={w.name}>{w.name.length>32?w.name.slice(0,12)+'…'+w.name.slice(-16):w.name}</span></div>
             {/* 3.9.61: whom a block of this miner pays. Cash's Stratum V2 pays an address of its own (Settings, Pool) */}
-            {paid && <div style={kvRow}><span style={kvLabel}>{tt('A block pays')}</span><span data-pays={w.pays ? 'other' : 'own'} title={paid} style={{...kvVal,fontSize:'0.62rem',color:w.pays?'var(--amber)':'var(--green)'}}>{paid.length>30?paid.slice(0,12)+'…'+paid.slice(-8):paid}</span></div>}
-            {paid && w.pays && <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--amber)',textAlign:'end',margin:'-2px 0 6px'}}>⚠ {tt('This is not the address in Settings.')}</div>}
+            {paid && <div style={kvRow}><span style={kvLabel}>{tt('A block pays')}</span><span data-pays={w.pays ? 'other' : 'own'} title={paid} style={{...kvVal,fontSize:'0.62rem',color:w.pays?'var(--warm)':'var(--green)'}}>{paid.length>30?paid.slice(0,12)+'…'+paid.slice(-8):paid}</span></div>}
+            {paid && w.pays && <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--warm)',textAlign:'end',margin:'-2px 0 6px'}}>⚠ {tt('This is not the address in Settings.')}</div>}
           </div>
 
           <div style={section}>
             <div style={secTitle}>{tt('▸ Health')}</div>
             <div style={kvRow}><span style={kvLabel}>{tt('Status')}</span><span style={kvVal}>{healthMap[w.health] || '—'}</span></div>
-            {workRej > 0 && <div style={kvRow}><span style={kvLabel}>{tt('Reject Ratio')}</span><span style={{...kvVal,color:parseFloat(rejectRatio)<1?'var(--green)':'var(--amber)'}}>{rejectRatio}%</span></div>}
+            {workRej > 0 && <div style={kvRow}><span style={kvLabel}>{tt('Reject Ratio')}</span><span style={{...kvVal,color:parseFloat(rejectRatio)<1?'var(--green)':'var(--warm)'}}>{rejectRatio}%</span></div>}
             <div style={kvRow}><span style={kvLabel}>{tt('Share Freshness')}</span><span style={kvVal}>{freshness}</span></div>
           </div>
 

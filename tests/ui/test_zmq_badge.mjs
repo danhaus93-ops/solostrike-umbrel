@@ -15,7 +15,7 @@ const base = { enabled: true, endpoint: 'tcp://10.21.21.8:28334', connectedAt: T
 test('each state has its own text and colour', () => {
   const cases = [
     [{ ...base, status: 'live', lastBlockHeardAt: T - 3 * 60000 }, 'ZMQ', 'var(--green)'],
-    [{ ...base, status: 'waiting' }, 'ZMQ WAITING', 'var(--amber)'],
+    [{ ...base, status: 'waiting' }, 'ZMQ WAITING', 'var(--warm)'],
     [{ ...base, status: 'missed', missedHeight: 979728 }, 'ZMQ MISSED', 'var(--red)'],
     [{ ...base, enabled: false, status: 'error', error: 'EADDRNOTAVAIL' }, 'ZMQ ERROR', 'var(--red)'],
     [{ enabled: false, endpoint: null, status: 'off' }, 'ZMQ OFF', 'var(--text-3)'],

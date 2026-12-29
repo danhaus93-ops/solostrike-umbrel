@@ -9,4 +9,4 @@ export const WHY = {
   'Invalid version mask': 'The miner changed bits it may not. Its firmware may need an update.',
 };
 // a matter of time, a rare one, or something to look at
-export const toneOf = (reason) => (/stale|invalid.?jobid|old.?job|expired|above.?target/i.test(reason) ? 'var(--amber)' : /duplicate|bad.?nonce|coinbase/i.test(reason) ? 'var(--text-2)' : 'var(--red)');
+export const toneOf = (reason) => (/stale|invalid.?jobid|old.?job|expired|above.?target/i.test(reason) ? 'var(--warm)' : /duplicate|bad.?nonce|coinbase/i.test(reason) ? 'var(--text-2)' : 'var(--red)');

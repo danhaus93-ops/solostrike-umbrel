@@ -12,8 +12,8 @@ import { Lamp } from './art.jsx';
 import FitLine from '../FitLine.jsx';
 
 const ROWS = [['containers', 'CONTAINERS'], ['api', 'API'], ['persistence', 'PERSISTENCE'], ['ckpool', IS_CASH ? 'POOL' : 'CKPOOL'], ['zmq', 'ZMQ'], ['disk', 'DISK']];
-const HEAD = { green: ['ALL SYSTEMS GO', 'var(--green)'], amber: ['MINOR ISSUES', 'var(--amber)'], red: ['DEGRADED', 'var(--red)'] };
-const COL = { green: 'var(--green)', amber: 'var(--amber)', red: 'var(--red)' };
+const HEAD = { green: ['ALL SYSTEMS GO', 'var(--green)'], amber: ['MINOR ISSUES', 'var(--warm)'], red: ['DEGRADED', 'var(--red)'] };
+const COL = { green: 'var(--green)', amber: 'var(--warm)', red: 'var(--red)' };
 const ago = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`; };
 
 export default function HealthCard({ health, errored = false, onOpen, lastShareAt = null, lastBlockAt = null, tt = (x) => x }) {
@@ -22,9 +22,9 @@ export default function HealthCard({ health, errored = false, onOpen, lastShareA
   const [head, col] = HEAD[health.overall] || HEAD.amber, D = health.details || {}, mem = D.memoryUsage && D.memoryUsage.rss, free = Number.isFinite(D.diskFreePct) ? D.diskFreePct : parseInt((/(\d+)% free/.exec((health.checks && health.checks.disk && health.checks.disk.value) || '') || [])[1], 10);
   const share = lastShareAt ? Math.max(0, now - lastShareAt) : null, block = lastBlockAt ? Math.max(0, now - lastBlockAt) : null, look = !!lookId(), size = look ? 'var(--hg)' : 'min(46cqw, 31cqh - 22px, 176px)', mb = mem ? mem / 1048576 : null, top = mb > 1000 ? 4 : mb > 480 ? 1 : 0.5;
   const G = [
-    Number.isFinite(free) && { k: 'disk', v: (100 - free) / 100, marks: [[0, '0'], [0.5, '50'], [1, '100']], warm: [0.8, 1], tone: free > 20 ? 'var(--green)' : free > 10 ? 'var(--amber)' : 'var(--red)', big: `${100 - free}%`, small: tt('disk used') },
+    Number.isFinite(free) && { k: 'disk', v: (100 - free) / 100, marks: [[0, '0'], [0.5, '50'], [1, '100']], warm: [0.8, 1], tone: free > 20 ? 'var(--green)' : free > 10 ? 'var(--warm)' : 'var(--red)', big: `${100 - free}%`, small: tt('disk used') },
     mb && { k: 'memory', v: mb / 1024 / top, marks: [[0, '0'], [0.5, top === 0.5 ? '256' : top === 1 ? '512' : '2 GB'], [1, top === 0.5 ? '512' : `${top} GB`]], warm: [0.85, 1], tone: 'var(--cyan)', big: mb >= 1000 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`, small: tt('memory') },
-    share != null && { k: 'share', v: share / 120e3, marks: [[0, '0'], [0.5, '1'], [1, '2 min']], warm: [0.75, 1], tone: share < 6e4 ? 'var(--green)' : share < 6e5 ? 'var(--amber)' : 'var(--red)', big: ago(share), small: tt('since a share') },
+    share != null && { k: 'share', v: share / 120e3, marks: [[0, '0'], [0.5, '1'], [1, '2 min']], warm: [0.75, 1], tone: share < 6e4 ? 'var(--green)' : share < 6e5 ? 'var(--warm)' : 'var(--red)', big: ago(share), small: tt('since a share') },
     block != null && { k: 'block', v: block / 3600e3, marks: [[0, '0'], [0.5, '30'], [1, '60']], warm: [0.85, 1], tone: block < 36e5 ? 'var(--amber)' : 'var(--red)', big: ago(block), small: tt('since a block') },
   ].filter(Boolean);
   return (

@@ -872,11 +872,11 @@ body.ss-in-iframe .ss-app-header {
   will-change: transform, opacity;
 }
 .ss-status-dot-amber {
-  color: var(--amber);
+  color: var(--warm);
 }
 .ss-status-dot-amber::before {
-  background: var(--amber);
-  box-shadow: 0 0 6px var(--amber);
+  background: var(--warm);
+  box-shadow: 0 0 6px var(--warm);
   animation: ssDotBreath 4s ease-in-out infinite;
   /* v1.11.41: same compositor promotion as green dot. */
   will-change: transform, opacity;

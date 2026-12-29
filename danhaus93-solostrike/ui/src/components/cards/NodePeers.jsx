@@ -15,7 +15,7 @@ export default function NodePeers({ connected, peersIn = 0, peersOut = 0, sync, 
   const IN = 'var(--peer-in, var(--cyan))', OUT = 'var(--peer-out, var(--amber))', open = (c) => IS_CASH && c === IN;
   ring(Math.min(28, peersIn), 1, IN, 0.14);
   ring(Math.min(14, peersOut), flat ? 0.58 : 0.64, OUT, flat ? 0.12 : 0, flat ? 0.76 : 0.64);
-  const lamps = [[tt('Node'), connected ? 'var(--green)' : 'var(--red)'], [tt('Sync'), !connected ? 'var(--text-3)' : sync && sync.warn ? 'var(--amber)' : 'var(--green)'], ['ZMQ', { live: 'var(--green)', waiting: 'var(--amber)', off: 'var(--text-3)' }[zmq && zmq.status] || (zmq && zmq.status ? 'var(--red)' : 'var(--text-3)')]];
+  const lamps = [[tt('Node'), connected ? 'var(--green)' : 'var(--red)'], [tt('Sync'), !connected ? 'var(--text-3)' : sync && sync.warn ? 'var(--warm)' : 'var(--green)'], ['ZMQ', { live: 'var(--green)', waiting: 'var(--warm)', off: 'var(--text-3)' }[zmq && zmq.status] || (zmq && zmq.status ? 'var(--red)' : 'var(--text-3)')]];
   return (
     <div ref={eye} style={{ flex: '1 1 0', minHeight: 0, direction: 'ltr' }}><div ref={ref} style={{ height: '100%', position: 'relative' }}>
       {show && <>

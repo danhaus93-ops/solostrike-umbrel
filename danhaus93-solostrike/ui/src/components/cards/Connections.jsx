@@ -4,12 +4,11 @@
 import { when } from '../../words.js';
 import React, { useMemo } from 'react';
 import { fmtDurationMs } from './num.js';
-import { IS_CASH } from '../../coin.js';
 import MinerArt from '../MinerArt.jsx';
 import { Card, List, Part, useTick } from './kit.jsx';
 import { crewOnline, minerDay } from './stats.js';
 
-const IDLE = IS_CASH ? 'var(--gold)' : 'var(--amber)';       // Cash's amber is its green, the same as Active's
+const IDLE = 'var(--warm)';
 const clock = (t, lang) => when(t, { hour: 'numeric', minute: '2-digit' }, lang);
 
 export default function Connections({ workers, outages, pool, nameOf = (x) => x, onWorkerClick, lang = 'en', tt = (x) => x }) {

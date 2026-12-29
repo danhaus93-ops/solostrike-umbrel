@@ -580,15 +580,28 @@ def main():
         looks = [('btc', t, None) for t in ('classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk')] + [('bch', t, None) for t in ('cash', 'steampunk', 'greenback', 'vault', 'roll', 'jade')]
         if not args.webkit:
             looks += [('btc', 'holidays', h) for h in ('newyear', 'valentines', 'stpatricks', 'easter', 'memorial', 'july4', 'laborday', 'halloween', 'thanksgiving', 'christmas', 'lunarnewyear', 'pizzaday', 'diwali', 'muertos', 'midautumn', 'beach', 'tropical', 'fireflies')]
-        close, twice, digits = [], [], []
+        close, twice, digits, alike = [], [], [], []
+        # 3.9.62: what is fine, what is a warning, and what is wrong. A warning was in the look's main color, which in
+        # LoneStrike Cash and in Matrix is the very green of "all is well"
+        LAMPS = """() => { const e = document.body.appendChild(document.createElement('i')), c = ['green', 'warm', 'red'].map((k) => { e.style.color = `var(--${k})`; return getComputedStyle(e).color; }); e.remove();
+          const l = document.querySelector('.ss-status-dot-amber'); return { c, lamp: l && getComputedStyle(l, '::before').backgroundColor }; }"""
         for app, theme, holiday in looks:
             st = {**state(app), 'hashrate': {**state(app)['hashrate'], 'current': 238.05e12}}
+            st['workers'] = [{**w, 'health': 'amber' if i == 1 else 'green'} for i, w in enumerate(st['workers'])]
             pg = visit(app, st, theme=theme, holiday=holiday)
             more, dip, spike = [lab([float(x) for x in re.findall(r'[\d.]+', c)[:3]]) for c in pg.evaluate(KEY)['squares'][4:]]
             for a, b, what in ((more, dip, 'more and dip'), (more, spike, 'more and spike'), (dip, spike, 'dip and spike')):
                 far = sum((x - y) ** 2 for x, y in zip(a, b)) ** .5
                 if far < 26:
                     close.append((app, holiday or theme, what, round(far)))
+            its = pg.evaluate(LAMPS)
+            fine, warn, bad = [lab([float(x) for x in re.findall(r'[\d.]+', c)[:3]]) for c in its['c']]
+            for a, b, what in ((fine, warn, 'fine and warning'), (warn, bad, 'warning and wrong'), (fine, bad, 'fine and wrong')):
+                far = sum((x - y) ** 2 for x, y in zip(a, b)) ** .5
+                if far < 26:
+                    alike.append((app, holiday or theme, what, round(far)))
+            if its['lamp'] != its['c'][1]:
+                alike.append((app, holiday or theme, 'the lamp of a miner in trouble', its['lamp'], its['c'][1]))
             fire_card = "() => document.querySelector('[data-fire-chart]').closest('.ss-card-chrome')"
             if theme not in ('steampunk', 'greenback', 'vault', 'roll', 'jade'):
                 pg.wait_for_timeout(900)
@@ -601,6 +614,7 @@ def main():
                     twice.append((theme, says.count('41.2G'), says.count('7.37%')))
             pg.context.close()
         check(f'in all {len(looks)} looks the colours of the key can be told apart', not close, close)
+        check('  and so can a miner that is fine, one with a warning and one in trouble', not alike, alike)
         check('two numbers after the point in the plain ones, too', not digits, digits)
         check('Closest Strike says its number and its part of a block once', not twice, twice)
         pg = visit('btc', {**colour, 'hashrate': {**colour['hashrate'], 'current': 22.81e15}}, (1440, 900), wait='.fp-num')

@@ -7,7 +7,7 @@ import { AnyGauge, Card, Part, Stats } from './kit.jsx';
 import { smallPct } from './stats.js';
 
 const N = 7;
-const tone = (p) => (p < 100 ? 'var(--green)' : p <= 200 ? 'var(--amber)' : 'var(--red)');
+const tone = (p) => (p < 100 ? 'var(--green)' : p <= 200 ? 'var(--warm)' : 'var(--red)');
 // how many blocks this much work finds on average: "<0.01" long before the first one, never 1.5e-10 (3.9.47)
 export const hope = (n) => (n >= 0.01 ? n.toFixed(2) : n > 0 ? '<0.01' : '0');
 const chance = (p) => (p > 0.1 ? `${(p * 100).toFixed(0)}%` : fmtOddsInverse(p));

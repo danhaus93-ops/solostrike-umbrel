@@ -46,6 +46,8 @@ import { barScale, fleetPower, refused, smallPct, steadiness, usualHr, windowsOf
 import { drawnAt, fadeOut, fireScale } from '../fire-scale.js';
 import FireTowers from './FireTowers.jsx';
 import { classifyShareTier } from '../near-strikes.js';
+import { onBeat } from '../share-beat.js';
+import { knownShares, sharesTaken } from '../hunt-shares.js';
 import { toneOf } from './looks/tones.js';
 import { Hushed } from './Sounds.jsx';
 
@@ -112,27 +114,35 @@ function TsLine({ data, color='var(--chart1)', H=80, fmt, unit, fill=true }){
   );
 }
 
-/* ---------- Share Proximity to Target (NiceHash-style) ----------
-   Each recent best-share is a bar whose height = how close it came to the
-   network difficulty. Shares are a tiny fraction of a block, so we map on a
-   log scale: proximity% = log10(shareDiff/netDiff) normalized. A real block
-   would hit 100% (the target line). Bars animate up on mount + a fresh hottest
-   share pulses. Pure CSS transitions, no libs. */
-function ShareProximity({ series, calls, netDifficulty, tt=(x)=>x }){
-  const netDiff = netDifficulty>0 ? netDifficulty : null;
-  // Prefer the time-series of best shares (one sample/min) — gives a real bar
-  // chart. Each entry: {ts, best}. Fall back to closestCalls {diff} if no series.
-  const fromSeries = Array.isArray(series) ? series.filter(e=>e&&Number.isFinite(e.best)).map(e=>({sd:e.best,ts:e.ts,workerName:e.workerName})) : [];
-  const fromCalls  = Array.isArray(calls)  ? calls.filter(c=>c&&(c.diff||c.sdiff)).map(c=>({sd:c.diff||c.sdiff,ts:c.ts,workerName:c.workerName})) : [];
-  const src = fromSeries.length>=2 ? fromSeries : (fromCalls.length ? fromCalls : fromSeries);
-  // newest on the right; cap to the most recent 24 samples
-  const ordered = src.slice(-24);
-  const [mounted,setMounted] = useState(false);
-  useEffect(()=>{ const id=requestAnimationFrame(()=>setMounted(true)); return ()=>cancelAnimationFrame(id); },[]);
+/* ---------- Share Proximity to Target ----------
+   The shares that landed last, one bar each: its height is how close it came to
+   the network's difficulty. Shares are a tiny fraction of a block, so on a log
+   scale: a real block would reach the target line.
+   3.9.62: until then the bars were the pool's best share, asked for once a
+   minute, so all of them were the same. */
+const LANDED = 24;
+// oldest first. LoneStrike's server still knows those from before the page was open (hunt-shares.js); each new one comes with its beat
+function useLanded(){
+  const [list,set]=useState([]);
+  useEffect(()=>{
+    let left=20,id=0;
+    const before=()=>{
+      const had=knownShares();
+      if(sharesTaken()){ const l=had.filter(s=>s.d>0).slice(-LANDED).map(s=>({id:`s${s.at}-${s.d}`,sd:s.d,ts:s.at,workerName:s.who})); set(now=>[...l.filter(s=>!now.length||s.ts<now[0].ts-400),...now].slice(-LANDED)); }
+      else if(--left) id=setTimeout(before,500);
+    };
+    if(!IS_CASH) before();
+    const stop=onBeat(b=>{ if(b.d>0) set(l=>[...l,{id:b.id,sd:b.d,ts:Date.now(),workerName:b.who||((b.rented||[])[0]||[])[0]}].slice(-LANDED)); });
+    return ()=>{ stop(); clearTimeout(id); };
+  },[]);
+  return list;
+}
+function ShareProximity({ netDifficulty, tt=(x)=>x }){
+  const landed=useLanded(), netDiff = netDifficulty>0 ? netDifficulty : null;
   // VISUAL height only (log scale) so bars are comparable to each other. This is
   // NOT "percent to a block" — that would be wildly misleading (a routine share
   // is one-in-billions). True proximity is shown as "1 in X" in the labels.
-  const FLOOR = -15;
+  const FLOOR = -12;
   const visH = c => {
     const sd = c.sd||0;
     if(!netDiff||sd<=0) return 0;
@@ -140,22 +150,23 @@ function ShareProximity({ series, calls, netDifficulty, tt=(x)=>x }){
     return Math.max(3, Math.min(100, ((lr - FLOOR) / (0 - FLOOR)) * 100));
   };
   const ratioOf = c => { const sd=c.sd||0; return (netDiff&&sd>0)?(sd/netDiff):0; };
-  const colFor = h => h>=92?'var(--red)':h>=75?'var(--amber)':h>=55?'var(--cyan)':'var(--green)';
-  // "closest" = the single best share's TRUE odds vs the target (1 in X)
-  const bestRatio = ordered.reduce((m,c)=>Math.max(m,ratioOf(c)),0);
+  const colFor = h => h>=92?'var(--red)':h>=75?'var(--warm)':h>=55?'var(--cyan)':'var(--green)';
+  // "closest": the best of these, and its TRUE odds vs the target (1 in X)
+  const bestRatio = landed.reduce((m,c)=>Math.max(m,ratioOf(c)),0);
   return (
     <div className="sproximity">
-      {ordered.length===0
+      {landed.length===0
         ? <div className="sp-empty">{tt('No shares yet — bars fill in as your rigs submit work toward the target.')}</div>
         : <>
           <div className="sp-target"><span>{tt('TARGET (block)')}</span><span className="sp-tline"/></div>
           <div className="sp-bars">
-            {ordered.map((c,i)=>{const h=visH(c);const ratio=ratioOf(c);const isHot=h>=92;
-              return <div className="sp-col" key={(c.ts||i)+'_'+i} title={`${(c.workerName||'—')} · ${ratio>0?tt('{o} of target').replace('{o}', fmtOddsInverse(ratio)):'—'}`}>
-                <i className={isHot?'hot':''} style={{height:mounted?`${h}%`:'0%',background:colFor(h),transitionDelay:`${Math.min(i*22,500)}ms`}}/>
+            {Array.from({length:LANDED-landed.length},(_,i)=><div className="sp-col" key={'e'+i}/>)}
+            {landed.map(c=>{const h=visH(c);const ratio=ratioOf(c);
+              return <div className="sp-col" data-share={c.sd} key={c.id} title={`${(c.workerName||'—')} · ${ratio>0?tt('{o} of target').replace('{o}', fmtOddsInverse(ratio)):'—'}`}>
+                <i className={h>=92?'hot':''} style={{height:`${h}%`,background:colFor(h)}}/>
               </div>;})}
           </div>
-          <div className="sp-cap"><span>{tt('oldest')}</span><span className="sp-best" style={{color:colFor(visH(ordered.reduce((b,c)=>ratioOf(c)>ratioOf(b)?c:b,ordered[0])))}}>{tt('closest')} {bestRatio>0?fmtOddsInverse(bestRatio):'—'}</span><span>{tt('newest')}</span></div>
+          <div className="sp-cap"><span>{tt('oldest')}</span><span className="sp-best" style={{color:colFor(visH(landed.reduce((b,c)=>ratioOf(c)>ratioOf(b)?c:b,landed[0])))}}>{tt('closest')} {bestRatio>0?fmtOddsInverse(bestRatio):'—'}</span><span>{tt('newest')}</span></div>
         </>}
     </div>
   );
@@ -246,7 +257,7 @@ const CSS = `
 .ssdesk .clk:hover{background:rgba(var(--amber-rgb),0.06);box-shadow:inset 0 0 0 1px rgba(var(--amber-rgb),0.2)}
 .ssdesk .clk::after{content:"⤢";position:absolute;top:4px;right:6px;font-size:.56rem;color:var(--amber);opacity:.35}.ssdesk .clk:hover::after{opacity:1}
 .ssdesk .goldnum{background:linear-gradient(180deg,var(--amber-hot),var(--amber) 50%,var(--amber-dim));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px rgba(var(--amber-rgb),0.35))}
-.ssdesk .unit{color:var(--text-3);font-weight:400}.ssdesk .amber{color:var(--amber)}.ssdesk .cyan{color:var(--cyan)}.ssdesk .green{color:var(--green)}.ssdesk .red{color:var(--red)}
+.ssdesk .unit{color:var(--text-3);font-weight:400}.ssdesk .amber{color:var(--amber)}.ssdesk .dl .v.warm{color:var(--warm)}.ssdesk .cyan{color:var(--cyan)}.ssdesk .green{color:var(--green)}.ssdesk .red{color:var(--red)}
 
 .ssdesk .fp,.ssdesk .sv{display:flex;flex-direction:column;gap:6px;height:100%}
 .ssdesk .fp-top,.ssdesk .sv-top{display:flex;align-items:baseline;justify-content:space-between}
@@ -264,13 +275,16 @@ const CSS = `
 .ssdesk .dist-lbl{font-family:var(--fd);font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);margin-top:3px}
 .ssdesk .sv-rng{display:flex;gap:4px}.ssdesk .sv-rng span{font-family:var(--fd);font-size:.48rem;font-weight:700;padding:2px 6px;border-radius:5px;border:1px solid var(--border-hot);color:var(--text-2)}.ssdesk .sv-rng span.on{color:var(--amber);background:rgba(var(--amber-rgb),.08)}
 .ssdesk .sv-hist{flex:1;min-height:40px;display:flex;align-items:flex-end;gap:2px}@media (max-height:560px){.ssdesk .sv-hist{min-height:24px}}.ssdesk .sv-hist i{flex:1;border-radius:1px 1px 0 0;background:var(--green)}.ssdesk .sv-hist i.out{background:var(--amber)}.ssdesk .sv-hist i.down{background:var(--red)}
+.ssdesk .netbar{height:4px;background:var(--bg-deep);border-radius:2px;overflow:hidden;direction:ltr}.ssdesk .netbar i{display:block;height:100%;background:var(--cyan);box-shadow:0 0 8px rgba(0,255,209,.5)}
+.ssdesk .netmarks{position:relative;height:1.1em;margin-top:2px;direction:ltr;font-family:var(--fd);font-size:.48rem;letter-spacing:.04em;color:var(--text-2)}.ssdesk .netmarks span{position:absolute;top:3px;transform:translateX(-50%);white-space:nowrap}.ssdesk .netmarks span::before{content:'';position:absolute;left:50%;top:-5px;width:1px;height:4px;background:currentColor;opacity:.6}
 .ssdesk .sproximity{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;padding-top:4px}
 .ssdesk .sp-target{display:flex;align-items:center;gap:6px;font-family:var(--fd);font-size:.46rem;letter-spacing:.14em;text-transform:uppercase;color:var(--red);flex:0 0 auto}
 .ssdesk .sp-target .sp-tline{flex:1;height:0;border-top:1px dashed rgba(255,59,59,.5)}
 .ssdesk .sp-bars{flex:1;min-height:48px;display:flex;align-items:flex-end;gap:2px}
 .ssdesk .sp-bars .sp-col{flex:1;height:100%;display:flex;align-items:flex-end;min-width:0}
-.ssdesk .sp-bars i{display:block;width:100%;border-radius:2px 2px 0 0;height:0;transition:height .9s cubic-bezier(.22,1,.36,1);will-change:height}
-.ssdesk .sp-bars i.hot{animation:spPulse 1.1s ease-in-out infinite}
+.ssdesk .sp-bars i{display:block;width:100%;border-radius:2px 2px 0 0;animation:spIn .7s cubic-bezier(.22,1,.36,1)}
+@keyframes spIn{from{height:0}}
+.ssdesk .sp-bars i.hot{animation:spIn .7s cubic-bezier(.22,1,.36,1),spPulse 1.1s ease-in-out infinite}
 @keyframes spPulse{0%,100%{box-shadow:0 0 4px var(--red)}50%{box-shadow:0 0 14px var(--red)}}
 .ssdesk .sp-cap{display:flex;justify-content:space-between;font-family:var(--fd);font-size:.46rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);flex:0 0 auto}
 .ssdesk .sp-cap .sp-best{font-weight:700}
@@ -370,7 +384,7 @@ const CSS = `
 .ssdesk .dl{display:flex;justify-content:space-between;align-items:baseline;padding:3px 0;font-size:.62rem;gap:4px}.ssdesk .dl+.dl{border-top:1px solid rgba(var(--amber-rgb),0.06)}
 .ssdesk .dl .k{color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ssdesk .dl .v{color:var(--text-1);font-weight:500;font-family:var(--fd);white-space:nowrap;flex-shrink:0}
 .ssdesk .status{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px 16px}.ssdesk .st{display:flex;align-items:center;gap:6px;font-size:.56rem;color:var(--text-2)}
-.ssdesk .st .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex:none}.ssdesk .st.warn .dot{background:var(--amber);box-shadow:0 0 6px var(--amber)}.ssdesk .st.bad .dot{background:var(--red);box-shadow:0 0 6px var(--red)}
+.ssdesk .st .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex:none}.ssdesk .st.warn .dot{background:var(--warm);box-shadow:0 0 6px var(--warm)}.ssdesk .st.bad .dot{background:var(--red);box-shadow:0 0 6px var(--red)}
 .ssdesk .barrow{display:flex;align-items:center;gap:5px;padding:2px 0;font-size:.56rem}.ssdesk .barrow .nm{color:var(--text-1);font-family:var(--fd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}.ssdesk .barrow .ct{color:var(--amber);font-family:var(--fd);font-weight:700;flex-shrink:0}
 .ssdesk .solo{font-size:.42rem;color:var(--amber);border:1px solid var(--amber);padding:0 3px;margin-left:4px}
 /* v1.12.x Vitals visuals */
@@ -472,7 +486,7 @@ function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
   return (
     <div className="apphead">
       <div className="ah-left">
-        <img className="ah-pick" src="/pickaxe-icon.png" alt="⛏" draggable={false}/>
+        <img className="ah-pick" src={IS_CASH?'/cash-logo.svg':'/pickaxe-icon.png'} alt="" draggable={false}/>
         <span className="ah-wordmark" lang="en">{_tt('LoneStrike')}</span><span className="ah-div"/>
         <span className="ah-status">{statusTxt}</span>
         <span className="ah-zmq">{zmqTxt}</span>
@@ -607,7 +621,7 @@ function Donut({ pool, workers }){
   const active=(workers||[]).filter(w=>w&&w.status!=='offline').length;
   const idle=pool?.idle||0, disc=pool?.disconnected||0; const real=active+idle+disc;
   const total=real||1;
-  const segs=[[_tt('Active'),active,'var(--green)'],[_tt('Idle'),idle,IS_CASH?'var(--gold)':'var(--amber)'],[_tt('Disconnected'),disc,'var(--red)']];
+  const segs=[[_tt('Active'),active,'var(--green)'],[_tt('Idle'),idle,'var(--warm)'],[_tt('Disconnected'),disc,'var(--red)']];
   let acc=0; const stops=real>0?segs.map(([,n,c])=>{const s=(acc/total)*100;acc+=n;const e=(acc/total)*100;return `${c} ${s}% ${e}%`;}).join(', '):`var(--bg-deep) 0% 100%`;
   return (
     <div className="donutwrap"><div className="donutin">
@@ -617,7 +631,7 @@ function Donut({ pool, workers }){
       </div>
       <div className="donutlegend">
         <div className="dlg"><span className="sw" style={{background:'var(--green)'}}/><FitLine least={0.6} beside={String(active).length}>{_tt('Active')}</FitLine><b>{active}</b></div>
-        <div className="dlg"><span className="sw" style={{background:IS_CASH?'var(--gold)':'var(--amber)'}}/><FitLine least={0.6} beside={String(idle).length}>{_tt('Idle')}</FitLine><b>{idle}</b></div>
+        <div className="dlg"><span className="sw" style={{background:'var(--warm)'}}/><FitLine least={0.6} beside={String(idle).length}>{_tt('Idle')}</FitLine><b>{idle}</b></div>
         <div className="dlg"><span className="sw" style={{background:'var(--red)'}}/><FitLine least={0.6} beside={String(disc).length}>{_tt('Disconnected')}</FitLine><b>{disc}</b></div>
       </div>
     </div></div>
@@ -759,8 +773,8 @@ export default function DesktopPages({
   // match mobile card thresholds: accept green only if >99.9% else amber; reject green<0.5, amber<2, red>=2
   const _accPct=_gt>0?(_ta/_gt)*100:100;
   const _rejPct=_gt>0?(_tr/_gt)*100:0;
-  const accCls=_accPct>99.9?'green':'amber';
-  const rejCls=_rejPct<0.5?'green':_rejPct<2?'amber':'red';
+  const accCls=_accPct>99.9?'green':'warm';
+  const rejCls=_rejPct<0.5?'green':_rejPct<2?'warm':'red';
 
   // health flags
   const H=stratumHealth||{};
@@ -930,14 +944,14 @@ export default function DesktopPages({
                   // what each block you found took, the oldest first, and the round that is open (3.9.43: only the last was ever drawn)
                   const now=net.difficulty>0&&round>0?(round/net.difficulty)*100:null;
                   const arr=[...Array(6-efforts.length).fill(null),...efforts,{effortPct:now}];
-                  const col=p=>p==null?'var(--bg-raised)':p<100?'var(--green)':p<=200?'var(--amber)':'var(--red)';
+                  const col=p=>p==null?'var(--bg-raised)':p<100?'var(--green)':p<=200?'var(--warm)':'var(--red)';
                   return arr.map((e,i)=>{const p=e?e.effortPct:null;const h=p==null?14:Math.max(4,Math.min(100,(p/250)*100));
                     return <div className="ebar" key={i} data-effort={p??''}><div className="pct" style={{color:col(p)}}>{p==null?'':p<1?smallPct(p):Math.round(p)+'%'}</div><div className="col2" style={{height:`${h}%`,background:col(p)}}/><div className="lab">{i===6?_tt('NOW'):e?.height?`#${String(e.height).slice(-4)}`:'—'}</div></div>;});
                 })()}</div>
                 {efforts.length===0&&<div className="effort-note">{_tt('No blocks found yet — history fills in as you strike. The NOW bar shows the current open round\u2019s effort.')}</div>}
               </div>
               <div className="panel"><Title sub={`(${tt('how close each share came to a block')})`}>{tt('Share Proximity to Target')}</Title>
-                <ShareProximity series={Array.isArray(shares.bestHistory)?shares.bestHistory:(Array.isArray(shares.bestHistoryTail)?shares.bestHistoryTail:[])} calls={cc} netDifficulty={net.difficulty} tt={_tt}/>
+                <ShareProximity netDifficulty={net.difficulty} tt={_tt}/>
               </div>
               <div className="panel"><Title>{tt('Hashrate Stability')}</Title>
                 <div style={{display:'flex',flexDirection:'column',justifyContent:'center',gap:10,flex:1}}>
@@ -960,8 +974,8 @@ export default function DesktopPages({
               <div className="panel"><Title>{tt('Your Edge — Network Position')}</Title>
                 <div style={{display:'flex',flexDirection:'column',justifyContent:'center',gap:11,flex:1}}>
                   <div style={{textAlign:'center'}}><div style={{fontFamily:'var(--fd)',fontSize:'1.5rem',fontWeight:700,color:'var(--amber)',lineHeight:1}}>{odds.perBlock!=null&&odds.perBlock>0?_tt('1 in {n}').replace('{n}',fmtNum(Math.round(1/odds.perBlock))):'—'}</div><div style={{fontSize:'.52rem',letterSpacing:'.15em',textTransform:'uppercase',color:'var(--text-2)',marginTop:3}}>{_tt('per-block odds')}</div></div>
-                  {(()=>{const poolHr=(hr.steady??cur)||0;const netHr=net.hashrate||0; /* 3.9.45: what the odds are worked out from (api/src/odds.js) */const share=netHr>0?(poolHr/netHr)*100:null;return <>
-                    <div><div style={{display:'flex',justifyContent:'space-between',fontFamily:'var(--fd)',fontSize:'.52rem',letterSpacing:'.1em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:3}}><span>{_tt('Your share of network')}</span><span style={{color:'var(--cyan)'}}>{share!=null&&share>0?fmtOddsInverse(share/100):'—'}</span></div><div style={{height:3,background:'var(--bg-deep)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:`${Math.max(0.5,Math.min(100,(share||0)*1e6))}%`,background:'var(--cyan)',boxShadow:'0 0 8px rgba(0,255,209,0.5)'}}/></div></div>
+                  {(()=>{const poolHr=(hr.steady??cur)||0;const netHr=net.hashrate||0; /* 3.9.45: what the odds are worked out from (api/src/odds.js) */const share=netHr>0?(poolHr/netHr)*100:null; /* 3.9.62: each quarter of the bar is a thousand times more; it was full from one in a million on */const far=share>0?Math.max(1,Math.min(100,(12+Math.log10(share/100))/.12)):0;return <>
+                    <div><div style={{display:'flex',justifyContent:'space-between',fontFamily:'var(--fd)',fontSize:'.52rem',letterSpacing:'.1em',textTransform:'uppercase',color:'var(--text-2)',marginBottom:3}}><span>{_tt('Your share of network')}</span><span style={{color:'var(--cyan)'}}>{share!=null&&share>0?fmtOddsInverse(share/100):'—'}</span></div><div className="netbar" data-far={far.toFixed(1)}><i style={{width:`${far}%`}}/></div><div className="netmarks">{['1B','1M','1K'].map((n,i)=><span key={n} style={{left:`${25*(i+1)}%`}}>{_tt('1 in {n}').replace('{n}',n)}</span>)}</div></div>
                     <div style={{display:'flex'}}>
                       <div style={{flex:1,textAlign:'center',borderRight:'1px solid var(--hair)'}}><div style={{fontFamily:'var(--fd)',fontSize:'.5rem',color:'var(--text-2)',textTransform:'uppercase',letterSpacing:'.1em'}}>{_tt('Your power')}</div><div style={{fontFamily:'var(--fd)',fontSize:'.82rem',fontWeight:700,color:'var(--amber)'}}>{hrIn(poolHr)}H/s</div></div>
                       <div style={{flex:1,textAlign:'center'}}><div style={{fontFamily:'var(--fd)',fontSize:'.5rem',color:'var(--text-2)',textTransform:'uppercase',letterSpacing:'.1em'}}>{_tt('Expected')}</div><div style={{fontFamily:'var(--fd)',fontSize:'.82rem',fontWeight:700,color:'var(--text-1)'}}>{odds.expectedDays!=null&&odds.expectedDays>0?(odds.expectedDays>=365?_tt('{n} yrs').replace('{n}',(odds.expectedDays/365).toFixed(1)):Math.round(odds.expectedDays)+' d'):'—'}</div></div>
@@ -1023,7 +1037,7 @@ export default function DesktopPages({
         <span className="ff-r"><span className="ls-foot-word">{_tt('Ports')}</span>
           {/* 3.9.21: each port with its own tag. The tags went by position (the third was TLS), so Cash, with no hobby
               or TLS port, showed an empty port and a TLS tag before SV2 (and two React keys of undefined). */}
-          {[[LS_PORTS.main,null],...(IS_CASH?[]:[[LS_PORTS.hobby,null],[LS_PORTS.tls,'TLS']]),...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,'SV2']]:[])].filter(([p])=>p).map(([p,tag],i)=>{const lbl=p;const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--amber)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(tag==='TLS'?<span className="tls">{_tt('TLS')}</span>:tag==='SV2'?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(var(--amber-rgb),0.45)'}}>{_tt('SV2')}</span>:<span className="ls-foot-dot" style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${window.location.hostname}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${window.location.hostname}:${p}`);}} title={word(st==='healthy'?'Port {n}: answers':st==='degraded'?'Port {n}: answers slowly':st==='down'?'Port {n}: no answer':'Port {n}: checking…',{n:p})}>{lbl}</b></React.Fragment>;})}
+          {[[LS_PORTS.main,null],...(IS_CASH?[]:[[LS_PORTS.hobby,null],[LS_PORTS.tls,'TLS']]),...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,'SV2']]:[])].filter(([p])=>p).map(([p,tag],i)=>{const lbl=p;const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--warm)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(tag==='TLS'?<span className="tls">{_tt('TLS')}</span>:tag==='SV2'?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(var(--amber-rgb),0.45)'}}>{_tt('SV2')}</span>:<span className="ls-foot-dot" style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${window.location.hostname}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${window.location.hostname}:${p}`);}} title={word(st==='healthy'?'Port {n}: answers':st==='degraded'?'Port {n}: answers slowly':st==='down'?'Port {n}: no answer':'Port {n}: checking…',{n:p})}>{lbl}</b></React.Fragment>;})}
         </span>
       </FootLine>
 

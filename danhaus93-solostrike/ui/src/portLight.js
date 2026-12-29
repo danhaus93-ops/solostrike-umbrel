@@ -10,6 +10,6 @@ export function portLight(s) {
   if (s.status === 'healthy' || s.status === 'open' || s.ok === true) {
     return { state: 'up', color: 'var(--green)', dot: '●' };
   }
-  if (s.status === 'degraded') return { state: 'degraded', color: 'var(--amber)', dot: '◐' };
+  if (s.status === 'degraded') return { state: 'degraded', color: 'var(--warm)', dot: '◐' };
   return { state: 'down', color: 'var(--red)', dot: '✕' };
 }

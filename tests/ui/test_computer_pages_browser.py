@@ -8,7 +8,8 @@ never sent and stayed empty; "Strikes" counted other pools' blocks; 24H on Firep
 the moment; the lights of ckpool and TLS were green whatever happened; and in any language but English a
 tap on The Hunt opened nothing. In a window lower than about 660 pixels the rows lay over each other.
 
-  numbers  what the pages say, against what the API sent
+  numbers  what the pages say, against what the API sent; Share Proximity has a bar for each share that
+           landed (3.9.62: until then the pool's best share, 24 times)
   taps     Strikers, the Reckoning, Share Stats and System Health open, in English and in Spanish
   room     on every phone on its side, tablets, small laptops and a big screen: nothing cut off, no word over
            another or under the page's arrows; where the page is higher than the window, it scrolls to its
@@ -102,7 +103,7 @@ def main():
             f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
         class App:
-            def __init__(self, coin='btc', theme=None, size=(1280, 800), lang='en', health=None, store=None, wait='.ssdesk .viewport', **more):
+            def __init__(self, coin='btc', theme=None, size=(1280, 800), lang='en', health=None, store=None, wait='.ssdesk .viewport', hunt=None, **more):
                 self.st = {**copy.deepcopy(T.state(coin)), **more}
                 self.errors = []
                 self.ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, service_workers='block', locale='en-US', timezone_id='America/Chicago')
@@ -112,7 +113,7 @@ def main():
                 self.ctx.route('**/coin.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=f"window.__LS_COIN='{coin}';"))
                 self.ctx.route('https://**', lambda r: r.abort())
                 P = PORTS[coin]
-                answers = {'/api/config': {'payoutAddress': self.st['payoutAddress'], 'ok': True}, '/api/health/detailed': T.HEALTH, '/api/ports': P, '/api/state': self.st, '/api/daily': {'days': []},
+                answers = {'/api/config': {'payoutAddress': self.st['payoutAddress'], 'ok': True}, '/api/health/detailed': T.HEALTH, '/api/ports': P, '/api/state': self.st, '/api/daily': {'days': []}, **({'/api/hunt-shares': hunt} if hunt else {}),
                            '/api/stratum-health': {'ports': {k: {'status': health or 'healthy'} for k in (P['main'], P.get('tls'), P['sv2']) if k}}}
                 self.ctx.route('**/api/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(answers.get(re.sub(r'^https?://[^/]+', '', r.request.url).split('?')[0], {'ok': True}))))
                 self.page = self.ctx.new_page()
@@ -251,6 +252,28 @@ def main():
                 L = app.lights()
                 want = {'asicseer-pool', 'SV2 pool'} if coin == 'bch' else {'ckpool', 'stunnel', 'TLS :32224'}
                 check('and the lights go red when their ports are down', {k for k, v in L.items() if not v and 'ZMQ' not in k} == want, L)
+                app.close()
+
+        if 'numbers' in parts:
+            print('--- how close the last shares came', flush=True)
+            BARS = "() => [...document.querySelectorAll('.ssdesk .sp-col[data-share]')].map((e) => [Number(e.dataset.share), Math.round(e.firstElementChild.getBoundingClientRect().height), e.title])"
+            for coin in ('btc', 'bch'):
+                t0 = int(time.time() * 1000)
+                had = [[t0 - 60000 * (6 - i), d, None, T.start_of(d)[:26], 0, .1, 0] for i, d in enumerate((5e5, 2e6, 7e5))]
+                app = App(coin, hunt={'now': t0, 'names': ['bc1qexampleexampleexampleexampleexample0.bitaxe'], 'shares': had} if coin == 'btc' else None)
+                app.to(4)
+                app.page.wait_for_timeout(1500)
+                # LoneStrike's server knows those from before the page was open; LoneStrike Cash's begins with the next one
+                bars, words = app.page.evaluate(BARS), app.panel(4, 'proximity')
+                check(f'{coin}: ' + ('those from before the page was open' if coin == 'btc' else 'nothing before the first one lands'), [b[0] for b in bars] == ([5e5, 2e6, 7e5] if coin == 'btc' else []) and ('No shares yet' in words) == (coin == 'bch'), (bars, words))
+                for s in app.socks:
+                    s.send(json.dumps({'type': 'BEATS', 'data': [[100, 1, 9e5, 0], [500, 1, 8e9, 0], [900, 4, 0, 0]]}))
+                app.page.wait_for_timeout(2600)
+                bars, words, net = app.page.evaluate(BARS), app.panel(4, 'proximity'), app.st['network']['difficulty']
+                check('  each new one comes last, with its own height; one whose difficulty nobody says has none', [b[0] for b in bars] == ([5e5, 2e6, 7e5] if coin == 'btc' else []) + [9e5, 8e9] and bars[-1][1] == max(b[1] for b in bars) > bars[-2][1] + 9, bars)
+                far, share = app.page.evaluate("() => Number(document.querySelector('.ssdesk .netbar').dataset.far)"), app.st['hashrate']['current'] / app.st['network']['hashrate']
+                check('  your share of the network: on a bar where each quarter is a thousand times more', abs(far - (12 + math.log10(share)) / .12) < 2 and 5 < far < 95, (far, share))
+                check('  and the closest of them in words', (f'1 IN {round(net / 8e9)} ' if net < 8e12 else f'1 IN {net / 8e9 / 1e3:.1f}K ') in words.upper() and not app.errors, (words, net / 8e9, app.errors[:2]))
                 app.close()
 
         if 'taps' in parts:

@@ -24,7 +24,7 @@ export function OffWord({ care, name, tt = word, none = 'offline' }) {
     };
     fit(); window.addEventListener('resize', fit); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); return () => window.removeEventListener('resize', fit);
   }, [k, text]);
-  return <span ref={ref} data-care={k || none} data-sign={k ? (k === 'needs you' ? '⚠' : '↻') : undefined} title={k ? tt(k) : undefined} style={k ? { color: k === 'needs you' ? 'var(--red)' : 'var(--amber)', display: 'inline-block', whiteSpace: 'nowrap' } : undefined}>{text}</span>;
+  return <span ref={ref} data-care={k || none} data-sign={k ? (k === 'needs you' ? '⚠' : '↻') : undefined} title={k ? tt(k) : undefined} style={k ? { color: k === 'needs you' ? 'var(--red)' : 'var(--warm)', display: 'inline-block', whiteSpace: 'nowrap' } : undefined}>{text}</span>;
 }
 export const tookWords = (ms, tt = word) => (!(ms > 0) ? '' : ms < 120e3 ? tt('{n} seconds').replace('{n}', Math.max(1, Math.round(ms / 1000))) : tt('{n} minutes').replace('{n}', Math.round(ms / 60e3)));
 

@@ -48,7 +48,7 @@ test('a port that answers with something other than stratum lights amber', async
   const r = await health.checkPlainPort(portOf(srv), '127.0.0.1');
   await close(srv);
   assert.equal(r.status, 'degraded');
-  assert.deepEqual(portLight(r), { state: 'degraded', color: 'var(--amber)', dot: '◐' });
+  assert.deepEqual(portLight(r), { state: 'degraded', color: 'var(--warm)', dot: '◐' });
 });
 
 test('a closed port shows the red ✕', async () => {

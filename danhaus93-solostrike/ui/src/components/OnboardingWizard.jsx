@@ -143,7 +143,7 @@ function StepWelcome({ tt = (x)=>x, onNext, onBack, onSkip }) {
     <>
       <div style={{textAlign:'center', marginBottom:'1.5rem'}}>
         <div style={{marginBottom:'0.5rem', display:'flex', justifyContent:'center'}}>
-          <img src="/pickaxe-icon.png" alt="⛏" draggable={false} style={{width:56, height:56, objectFit:'contain', filter:(IS_CASH ? 'drop-shadow(0 0 14px rgba(var(--amber-rgb),0.55))' : 'drop-shadow(0 0 14px rgba(245,166,35,0.55))') + ' drop-shadow(0 1px 2px rgba(0,0,0,0.4))'}}/>
+          <img src={IS_CASH ? '/cash-logo.svg' : '/pickaxe-icon.png'} alt="" draggable={false} style={{width:56, height:56, objectFit:'contain', filter:(IS_CASH ? 'drop-shadow(0 0 14px rgba(var(--amber-rgb),0.55))' : 'drop-shadow(0 0 14px rgba(245,166,35,0.55))') + ' drop-shadow(0 1px 2px rgba(0,0,0,0.4))'}}/>
         </div>
         <div style={heading}>{tt('Welcome to LoneStrike')}</div>
         <div style={subheading}>{tt('Your zero-fee solo Bitcoin pool')}</div>
@@ -303,8 +303,8 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
         <span style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--text-2)', marginBottom:6}}>{tt('Host')}</span>
         <input data-wiz-host type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={typed} placeholder={defaultStratumHost()}
           onChange={(e) => { setTyped(e.target.value); saveStratumHost(e.target.value.trim()); }}
-          style={{width:'100%', boxSizing:'border-box', padding:'0.7rem 0.8rem', background:'var(--bg-deep)', border:`1px solid ${hardToFind(host) ? 'var(--amber)' : 'var(--border)'}`, color:'var(--text-1)', fontFamily:'var(--fm)', fontSize:'16px', outline:'none'}}/>
-        {hardToFind(host) && <span data-wiz-host-note style={{display:'block', marginTop:6, fontFamily:'var(--fm)', fontSize:'0.68rem', lineHeight:1.5, color:'var(--amber)'}}>
+          style={{width:'100%', boxSizing:'border-box', padding:'0.7rem 0.8rem', background:'var(--bg-deep)', border:`1px solid ${hardToFind(host) ? 'var(--warm)' : 'var(--border)'}`, color:'var(--text-1)', fontFamily:'var(--fm)', fontSize:'16px', outline:'none'}}/>
+        {hardToFind(host) && <span data-wiz-host-note style={{display:'block', marginTop:6, fontFamily:'var(--fm)', fontSize:'0.68rem', lineHeight:1.5, color:'var(--warm)'}}>
           ⚠ {tt('Many miners can’t find {host}. Type the IP address of your server here, such as 192.168.1.50.').split('{host}').map((part, i) => <React.Fragment key={i}>{i > 0 && <bdi>{host}</bdi>}{part}</React.Fragment>)}{!isStartOS() && ` ${tt('Umbrel shows it under Settings.')}`}</span>}
       </label>
       <div style={{display:'grid', gridTemplateColumns:'repeat(2, minmax(0, 1fr))', gap:'0.75rem', marginBottom:'1.25rem'}}>
@@ -541,7 +541,7 @@ export default function OnboardingWizard({ onComplete, onSkip: onSkipProp, tt = 
           <span style={{fontFamily:'var(--fd)', fontSize:'0.92rem', fontWeight:700,
             letterSpacing:'0.08em', color:'var(--amber)', textTransform:'uppercase',
             display:'inline-flex', alignItems:'center', gap:'0.4rem'}}>
-            <img src="/pickaxe-icon.png" alt="" draggable={false} style={{width:'1rem', height:'1rem', objectFit:'contain', filter: IS_CASH ? 'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))' : 'drop-shadow(0 0 6px rgba(245,166,35,0.5))'}}/>
+            <img src={IS_CASH ? '/cash-logo.svg' : '/pickaxe-icon.png'} alt="" draggable={false} style={{width:IS_CASH ? '1.3rem' : '1rem', height:IS_CASH ? '1.3rem' : '1rem', objectFit:'contain', filter: IS_CASH ? 'drop-shadow(0 0 6px rgba(var(--amber-rgb),0.5))' : 'drop-shadow(0 0 6px rgba(245,166,35,0.5))'}}/>
             {APP_NAME}
           </span>
         </div>
