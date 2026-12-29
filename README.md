@@ -14,6 +14,9 @@ https://github.com/user-attachments/assets/45de22af-e71c-4531-86a3-8ed1bc74a48f
 [![ckpool](https://img.shields.io/badge/powered%20by-ckpool--solo-39FF6A.svg)](https://bitbucket.org/ckolivas/ckpool-solo/)
 [![Arch](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-blue.svg)](#supported-platforms)
 
+📖 **[The manual](https://github.com/danhaus93-ops/solostrike-umbrel/releases/download/manual/LoneStrike-Manual.pdf)** (PDF): every card, every button and every setting, explained with pictures.\
+Reading on a phone? [This one](https://github.com/danhaus93-ops/solostrike-umbrel/releases/download/manual/LoneStrike-Manual-Phone.pdf) has bigger type.
+
 </div>
 
 -----

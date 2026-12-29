@@ -2217,8 +2217,13 @@ function startCashEngineBridge() {
     await cashBridge.poll();
     const list = cashBridge.blocks();
     if (!list) return;
-    const { kept, lost } = keptAndLost(list);
+    const { kept, lost, fresh } = keptAndLost(list, state.blockIssues), same = lost.length === (state.blockIssues || []).length;
     state.blocks = kept; state.blockIssues = lost;
+    if (fresh.length || !same) savePersist({ blockIssues: lost });
+    for (const issue of fresh) {
+      console.warn(`[cash] ⚠ ${issue.title}: ${issue.message}`);
+      try { fireHooks('block_rejected', { issue }); } catch {}
+    }
     let reward = 0;
     try { reward = (computeBlockReward(state) || {}).totalBtc; } catch (_) {}
     rentals.blocks(list, reward);

@@ -7,6 +7,8 @@
 // one writer of that record (pool/config/blocks.json); the shared API only
 // reads it through cash/engine-bridge.js, so two processes never write it.
 
+const { issueText } = require('../block-watcher');
+
 // One Cash block record -> the shared block shape.
 function toSharedBlock(b) {
   const t = (Number(b.time) || 0) * 1000;
@@ -32,17 +34,26 @@ function toSharedBlock(b) {
 }
 
 // 3.9.62: a block of yours that another one beat to its height (the engine calls it orphaned) paid nothing. It was still counted
-// under STRIKES and stood in Solo Strikes as found. Now it stands there as lost, as it does in LoneStrike, and everything that
-// counts your blocks counts the others. ack: it is told quietly, without the red message on top.
-function keptAndLost(list) {
-  const kept = [], lost = [];
+// under STRIKES and stood in Solo Strikes as found. Now it is lost, as in LoneStrike: a message on top until you dismiss it, a
+// webhook, and a line of its own in Solo Strikes; everything that counts your blocks counts the others.
+// before: state.blockIssues, which knows what was dismissed. fresh: those to tell of now; one from days ago is only listed.
+const DAY = 86400000;
+function keptAndLost(list, before, now = Date.now()) {
+  const known = new Map((before || []).filter(Boolean).map((i) => [i.id, i])), kept = [], lost = [], fresh = [];
   for (const b of list) {
-    if (b.state !== 'orphaned') { kept.push(toSharedBlock(b)); continue; }
     const s = toSharedBlock(b);
-    lost.push({ id: `orphaned:${s.hash || s.height}`, ts: s.ts, ack: true, kind: 'orphaned', height: s.height, hash: s.hash, finder: s.finder,
-      reason: '', title: `Block ${Number(s.height).toLocaleString('en-US')} lost the race`, message: '' });
+    if (b.state !== 'orphaned') { kept.push(s); continue; }
+    const id = `orphaned:${s.hash || s.height}`;
+    let issue = known.get(id);
+    if (!issue) {
+      issue = { id, ts: s.ts, ack: s.external || now - s.ts > DAY, kind: 'orphaned', height: s.height, hash: s.hash,
+        reason: null, finder: s.finder, protocol: s.protocol, shareDiff: s.shareDiff };
+      Object.assign(issue, issueText(issue));
+      if (!issue.ack) fresh.push(issue);
+    }
+    lost.push(issue);
   }
-  return { kept, lost };
+  return { kept, lost, fresh };
 }
 
 // New local blocks since the last look: what gets a celebration and a

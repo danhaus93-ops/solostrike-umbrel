@@ -115,6 +115,10 @@ function issueText(i, t = fill, num = numIn('en')) {
       message: inARow(t('LoneStrike found {at}, but your Bitcoin node did not answer for {s} seconds, so it never reached the network.', { at, s: i.noAnswerSecs || 300 }),
         i.savedFile && t('ckpool saved it as {file} in its log folder.', { file: i.savedFile })) };
   }
+  if (i.kind === 'orphaned') {      // LoneStrike Cash: taken into the chain at first, and then another one was (cash/blocks.js)
+    return { title: n ? t('Block {n} lost the race', { n }) : t('A block lost the race'),
+      message: t('LoneStrike found {at}, but the network kept another block at that height, so yours pays nothing.', { at }) };
+  }
   if (i.stale) {
     return { title: n ? t('Block {n} lost the race', { n }) : t('A block lost the race'),
       message: why(t('LoneStrike found {at}, but another block at that height reached your node first, so yours did not make the chain.', { at })) };

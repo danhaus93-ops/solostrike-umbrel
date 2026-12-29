@@ -66,6 +66,7 @@ export const SAID = [
   'LoneStrike found {at}, but your Bitcoin node did not answer for {s} seconds, so it never reached the network.',
   'ckpool saved it as {file} in its log folder.',
   'LoneStrike found {at}, but another block at that height reached your node first, so yours did not make the chain.',
+  'LoneStrike found {at}, but the network kept another block at that height, so yours pays nothing.',
   'LoneStrike found {at}, but your Bitcoin node rejected it.',
   // a setting that was refused
   'Invalid {coin} address', '{field} must be a whole number', 'Max {n} webhooks',

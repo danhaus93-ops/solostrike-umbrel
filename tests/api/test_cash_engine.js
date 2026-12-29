@@ -401,15 +401,26 @@ test('Cash blocks in the shared shape, and which ones get a celebration', () => 
 });
 
 // 3.9.62: it counted under STRIKES and stood in Solo Strikes as found, though it paid nothing
-test('a block that another one beat to its height is not found but lost, and told quietly', () => {
+test('a block that another one beat to its height is not found but lost', () => {
   const { keptAndLost } = require(path.join(SRC, 'cash', 'blocks.js'));
-  const [recent, old, sv2, ext] = cashStatus().blockList, orphan = { ...sv2, state: 'orphaned', finder: 'bitaxe1' };
-  const { kept, lost } = keptAndLost([recent, orphan, old, ext]);
-  assert.deepEqual(kept.map((b) => b.height), [recent.height, old.height, ext.height]);
-  assert.equal(lost.length, 1);
-  assert.deepEqual([lost[0].title, lost[0].finder, lost[0].ack, lost[0].ts], [`Block ${orphan.height.toLocaleString('en-US')} lost the race`, 'bitaxe1', true, orphan.time * 1000]);
-  assert.ok(lost[0].id.includes(orphan.hash));
-  assert.deepEqual(keptAndLost([recent, sv2]).lost, [], 'nothing is lost');
+  const [recent, old, sv2, ext] = cashStatus().blockList, now = Date.now(), at = Math.floor(now / 1000) - 3600;
+  const orphan = { ...sv2, time: at, state: 'orphaned', finder: 'bitaxe1' };
+  const a = keptAndLost([recent, orphan, old, ext], [], now);
+  assert.deepEqual(a.kept.map((b) => b.height), [recent.height, old.height, ext.height]);
+  assert.equal(a.lost.length, 1);
+  const n = orphan.height.toLocaleString('en-US'), i = a.lost[0];
+  assert.deepEqual([i.title, i.finder, i.ack, i.ts, i.kind, i.height], [`Block ${n} lost the race`, 'bitaxe1', false, at * 1000, 'orphaned', orphan.height]);
+  assert.match(i.message, new RegExp(`^LoneStrike found block ${n}, but the network kept another block at that height, so yours pays nothing`));
+  assert.deepEqual(a.fresh, [i], 'it is told once');
+  // the next look: the same one, dismissed or not, and nothing to tell
+  i.ack = true;
+  const b = keptAndLost([recent, orphan, old, ext], a.lost, now + 5000);
+  assert.deepEqual([b.fresh, b.lost[0].ack], [[], true]);
+  // after an update: one from days ago is listed, and nobody is woken for it
+  const c = keptAndLost([{ ...orphan, time: at - 3 * 86400 }], [], now);
+  assert.deepEqual([c.lost.length, c.lost[0].ack, c.fresh], [1, true, []]);
+  assert.deepEqual(keptAndLost([{ ...ext, time: at, state: 'orphaned' }], [], now).fresh, [], 'nor for one solved elsewhere');
+  assert.deepEqual(keptAndLost([recent, sv2], a.lost, now).lost, [], 'back on the chain: nothing is lost');
 });
 
 test('the SV2 pool\'s hashrate is added to every pool window', async () => {
@@ -474,12 +485,15 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
   const got = [];
   const SV2 = { ok: true, enabled: true, address: ADDR, authorityPub: PUB, savedSpm: 6, activeSpm: 6, savedXn: 8, activeXn: 8, workerTtlMin: 30, endpoint: 'umbrel.local:33333' };
   let sent = 0;      // shares nano3s has sent since the test began
+  let lostOne = null; const told = [];      // the height of a block that is lost later on, and what the webhook hears
+  const ear = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { told.push(JSON.parse(b)); res.end('ok'); }); });
+  await new Promise((r) => ear.listen(0, '127.0.0.1', r));
   const engine = http.createServer((req, res) => {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       const url = new URL(req.url, 'http://x');
-      if (req.method === 'GET' && url.pathname === '/api/status') { res.setHeader('content-type', 'application/json'); const j = cashStatus(); j.workerList.find((w) => w.name === 'nano3s').accepted += sent; return res.end(JSON.stringify(j)); }
+      if (req.method === 'GET' && url.pathname === '/api/status') { res.setHeader('content-type', 'application/json'); const j = cashStatus(); j.workerList.find((w) => w.name === 'nano3s').accepted += sent; for (const b of j.blockList) if (b.height === lostOne) { b.state = 'orphaned'; b.time = Math.floor(Date.now() / 1000) - 3600; } return res.end(JSON.stringify(j)); }
       got.push({ method: req.method, path: url.pathname, query: url.search, key: req.headers['x-api-key'] || null, body: body ? JSON.parse(body) : null });
       if (req.method !== 'GET' && req.headers['x-api-key'] !== PASSWORD) { res.statusCode = 401; return res.end('{"ok":false}'); }
       if (url.pathname === '/api/sv2/log') {
@@ -497,6 +511,7 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
   const tmp = (n) => fs.mkdtempSync(path.join(os.tmpdir(), 'ls-cash-e2e-' + n + '-'));
   const cfg = tmp('cfg'), logs = tmp('logs'), poolDir = tmp('pool'), sv2Dir = tmp('sv2');
   fs.writeFileSync(path.join(cfg, 'config.json'), '{"privacy":{"pulse":false,"registry":false}}');
+  fs.writeFileSync(path.join(cfg, 'webhooks.json'), JSON.stringify([{ id: 'h1', name: 'ear', url: `http://127.0.0.1:${ear.address().port}/`, events: ['block_rejected'], allowInternal: true }]));
   fs.mkdirSync(path.join(logs, 'pool'), { recursive: true });
   fs.mkdirSync(path.join(logs, 'users'), { recursive: true });
   fs.writeFileSync(path.join(logs, 'pool', 'pool.status'), ASICSEER_STATUS);
@@ -562,6 +577,17 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
     assert.equal(st.shares.acceptedCount, before + 3);
     assert.match(await (await call('GET', '/metrics')).text(), new RegExp(`^solostrike_shares_accepted ${before + 3}$`, 'm'));
 
+    // 3.9.62: a found block that another one beat to its height is lost, and said so
+    lostOne = 982899;
+    for (let i = 0; i < 80 && !(st.blockIssues || []).length; i++) { await new Promise((r) => setTimeout(r, 150)); st = await (await call('GET', '/api/state')).json(); }
+    assert.deepEqual(st.blocks.map((b) => b.height), [982901, 982897, 954947]);
+    assert.deepEqual(st.blockIssues.map((i) => [i.title, i.ack]), [['Block 982,899 lost the race', false]]);
+    for (let i = 0; i < 40 && !told.length; i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(told.length, 1); assert.equal(told[0].event, 'block_rejected'); assert.match(JSON.stringify(told[0]), /982899/);
+    assert.equal((await (await call('POST', '/api/block-issues/ack', { id: st.blockIssues[0].id })).json()).open, 0);
+    await new Promise((r) => setTimeout(r, 5600)); st = await (await call('GET', '/api/state')).json();
+    assert.deepEqual([st.blockIssues.map((i) => i.ack), told.length], [[true], 1], 'dismissed it stays, and the webhook heard it once');
+
     got.length = 0;
     let r = await (await call('POST', '/api/reset-best-diff', {})).json();
     assert.equal(r.engine, true);
@@ -622,6 +648,7 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
     proc.kill();
     if (btc) btc.proc.kill();
     engine.close();
+    ear.close();
   }
 });
 
