@@ -79,7 +79,7 @@
 .lscc.roll .lscc-kick { color:#f3e3b8; text-shadow:0 1px 4px #000; font-family:'Josefin Sans'; }
 .lscc.roll .lscc-head { font-family:'Limelight'; font-weight:400; letter-spacing:.04em; filter:drop-shadow(0 2px 0 #1c1204) drop-shadow(0 0 18px rgba(0,0,0,.8)); }
 .lscc.roll .lscc-meta { color:#dfe7d6; border:12px solid transparent; border-image:url(/roll/frame.webp?v=13714b57) 144 / 42px / 0 stretch; background:linear-gradient(180deg, rgba(3,20,13,.4), rgba(2,14,9,.66)), url(/roll/felt.webp?v=25c54ea4) 0 0 / 200px 200px; background-clip:border-box; background-origin:border-box; }
-.lscc.roll .lscc-meta b { color:#f6dc9a; } .lscc.roll .lscc-meta .lscc-proto { color:#7fe6b0; }
+.lscc.roll .lscc-meta b { color:#f6dc9a; }
 /* on a computer: smaller frames, and what stands in a panel keeps clear of its corners */
 :root[data-theme="cash-roll"] .ssdesk { background:none; }
 :root[data-theme="cash-roll"] .ssdesk .viewport::before { display:none; }

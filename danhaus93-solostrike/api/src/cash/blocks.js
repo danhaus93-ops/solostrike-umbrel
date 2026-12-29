@@ -31,6 +31,20 @@ function toSharedBlock(b) {
   };
 }
 
+// 3.9.62: a block of yours that another one beat to its height (the engine calls it orphaned) paid nothing. It was still counted
+// under STRIKES and stood in Solo Strikes as found. Now it stands there as lost, as it does in LoneStrike, and everything that
+// counts your blocks counts the others. ack: it is told quietly, without the red message on top.
+function keptAndLost(list) {
+  const kept = [], lost = [];
+  for (const b of list) {
+    if (b.state !== 'orphaned') { kept.push(toSharedBlock(b)); continue; }
+    const s = toSharedBlock(b);
+    lost.push({ id: `orphaned:${s.hash || s.height}`, ts: s.ts, ack: true, kind: 'orphaned', height: s.height, hash: s.hash, finder: s.finder,
+      reason: '', title: `Block ${Number(s.height).toLocaleString('en-US')} lost the race`, message: '' });
+  }
+  return { kept, lost };
+}
+
 // New local blocks since the last look: what gets a celebration and a
 // webhook. The first look after a start only remembers what's there, except
 // a block from the last 90 seconds (an update moments after a solve).
@@ -50,4 +64,4 @@ function createBlockAnnouncer() {
   };
 }
 
-module.exports = { toSharedBlock, createBlockAnnouncer };
+module.exports = { toSharedBlock, keptAndLost, createBlockAnnouncer };

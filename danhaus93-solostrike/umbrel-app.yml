@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.61"
+version: "3.9.62"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.62 — The manual, one tap away
+
+
+  📖 The manual is here: every card, every button and every setting, explained with pictures from the app. Settings → Manual opens it, on a phone in a version made for small screens. The setup assistant has it on its last page.
+
+
+  🟡 A warning is yellow in every theme. It had the theme's main color, so in Matrix the lamp of a miner in trouble was as green as all the others, and in Arctic and Paper Bright it was blue. That goes for the lamps, ZMQ, the ports, System Health, Pulse and the message that a miner is offline.
+
+
+  🎯 On a computer, Share Proximity to Target shows the shares that landed last: a bar for each, how close it came to a block, and new ones as they land. Until now it was your best share, 24 times over. The bar for your share of the network has a scale now.
+
+
+  🧭 The setup assistant fills in the IP address of your Umbrel, for many miners can't find umbrel.local, and you can change it there. Point at LoneStrike, in a miner's window, uses the same one.
+
+
+  🔧 On a computer, Pool Internals names the mining engine and its version as they are.
+
+
   v3.9.61 — The right username for your miners
 
 

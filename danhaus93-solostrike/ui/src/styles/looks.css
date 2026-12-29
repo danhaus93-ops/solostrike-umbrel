@@ -130,11 +130,11 @@
 .lscc.look .lscc-wrap { position:absolute; inset:0; z-index:5; }
 .lscc.look .lscc-kick { position:absolute; left:0; right:0; top:9%; font-family:var(--fd); letter-spacing:.3em; }
 .lscc.look .lscc-head { position:absolute; left:0; right:0; top:11.6%; margin:0; font-family:var(--fd); font-weight:700; letter-spacing:.07em; }
-.lscc.look .lscc-meta { position:absolute; left:0; right:0; bottom:84px; margin:0 auto; width:max-content; max-width:calc(100vw - 28px); box-sizing:border-box; padding:14px 20px; }
+.lscc.look .lscc-meta { position:absolute; left:14px; right:14px; bottom:84px; margin:0 auto; width:fit-content; box-sizing:border-box; padding:14px 20px; }
 .lscc.note .lscc-kick { color:#b9dcc4; }
 .lscc.note .lscc-head { font-family:'Abril Fatface'; font-weight:400; background:linear-gradient(180deg,#ffffff,#d5e6cb 60%,#9cc4a5); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 2px 0 #05180f) drop-shadow(0 0 14px rgba(200,240,210,.35)); }
 .lscc.note .lscc-meta { color:#33614b; border:11px solid transparent; border-image:url(/note/frame.svg?v=87e5399d) 120 / 34px / 0 round; background:url(/note/paper.webp?v=4a3e502c) 0 0 / 300px 300px, #dbe6d1; background-clip:border-box; background-origin:border-box; }
-.lscc.note .lscc-meta b { color:#a5341f; } .lscc.note .lscc-meta .lscc-proto { color:#164a35; font-weight:700; }
+.lscc.note .lscc-meta b { color:#a5341f; }
 .lscc.vault { background:#040806 !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
 .lscc-hall { position:absolute; inset:0; overflow:hidden; }
 .lscc-hall i { position:absolute; left:50%; top:43%; width:max(100vw, 56.25vh); aspect-ratio:756/1344; max-width:none !important; background:url(/vault/hall.webp?v=01761fed) center/100% 100%; transform-origin:47.2% 50.4%; margin-left:calc(max(100vw, 56.25vh) * -.472); margin-top:calc(max(100vw, 56.25vh) * -.896); animation:lsVaultIn 1.5s cubic-bezier(.5,0,.2,1) both; }
@@ -255,7 +255,7 @@
 .lk-word { position:relative; z-index:2; margin-top:10px; font-family:var(--fd); font-weight:700; font-size:min(6.8vw, 32px); letter-spacing:.18em; padding-left:.18em; color:#eef7f2; }
 .lk-splash.vault .lk-word { background:linear-gradient(180deg,#fff6d8 6%,#f0cd84 45%,#a97a30 55%,#f0cd84 94%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
 .lk-sub { position:relative; z-index:2; font-family:var(--fm); font-size:.72rem; letter-spacing:.24em; text-transform:uppercase; color:#b4d3bd; }
-.lscc.look .lscc-meta { font-size:12.4px; white-space:nowrap; }
+.lscc.look .lscc-meta { font-size:var(--one, 12.4px); }
 /* the mesh of blocks (components/looks/mesh.js) ends softly at the edges of its place, not at a line */
 :root .lp[data-cube][data-view="block"] canvas { -webkit-mask-image:linear-gradient(transparent, #000 16px, #000 calc(100% - 16px), transparent), linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); -webkit-mask-composite:source-in; mask-image:linear-gradient(transparent, #000 16px, #000 calc(100% - 16px), transparent), linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); mask-composite:intersect; }
 /* Simulate Mesh: Greenback's is printed on its paper too */

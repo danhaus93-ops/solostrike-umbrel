@@ -400,6 +400,18 @@ test('Cash blocks in the shared shape, and which ones get a celebration', () => 
   assert.deepEqual(announce([next, paid, recent, old]).map((b) => b.height), [982915], 'a block that only paid us gets no party');
 });
 
+// 3.9.62: it counted under STRIKES and stood in Solo Strikes as found, though it paid nothing
+test('a block that another one beat to its height is not found but lost, and told quietly', () => {
+  const { keptAndLost } = require(path.join(SRC, 'cash', 'blocks.js'));
+  const [recent, old, sv2, ext] = cashStatus().blockList, orphan = { ...sv2, state: 'orphaned', finder: 'bitaxe1' };
+  const { kept, lost } = keptAndLost([recent, orphan, old, ext]);
+  assert.deepEqual(kept.map((b) => b.height), [recent.height, old.height, ext.height]);
+  assert.equal(lost.length, 1);
+  assert.deepEqual([lost[0].title, lost[0].finder, lost[0].ack, lost[0].ts], [`Block ${orphan.height.toLocaleString('en-US')} lost the race`, 'bitaxe1', true, orphan.time * 1000]);
+  assert.ok(lost[0].id.includes(orphan.hash));
+  assert.deepEqual(keptAndLost([recent, sv2]).lost, [], 'nothing is lost');
+});
+
 test('the SV2 pool\'s hashrate is added to every pool window', async () => {
   const realSetInterval = global.setInterval;
   global.setInterval = (fn, ms) => { const t = realSetInterval(fn, ms); t.unref(); return t; };

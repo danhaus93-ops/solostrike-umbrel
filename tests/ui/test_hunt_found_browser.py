@@ -246,8 +246,12 @@ def main():
                 q = app.up()
                 check('closed, the Hunt goes on with it', q and q['on'] and ('904,321' in q['words'] or '931,204' in q['words']), q)
                 app.say(blocks=[{**block(coin, 0), 'state': 'orphaned'}, old])
-                app.page.wait_for_timeout(900)
-                check('a block that is lost again takes it down', not app.look()['on'], app.look())
+                for _ in range(20):      # at once; on a busy machine a little later
+                    app.page.wait_for_timeout(300)
+                    q = app.look()
+                    if not q['on']:
+                        break
+                check('a block that is lost again takes it down', not q['on'], q)
                 check('no errors on the page', not app.errors, app.errors[:2])
                 app.close()
             # 3.9.54: on a screen that is wider than high (a tablet on the wall, a phone on its side, a computer) what was
@@ -269,6 +273,18 @@ def main():
                     good = good and not q['row'] and q['button'] == size[0] - 48      # upright as it was
                 check(f'{theme} at {size[0]}x{size[1]}: what was found stands in its place, large enough', good and not app.errors, (q, app.errors[:2]))
                 app.shot(f'party-{theme}-{size[0]}')
+                app.close()
+            # 3.9.62: with the difficulty of a real block in it, LoneStrike Cash's line below the block broke in two, from edge to edge
+            LINE = """() => { const e = document.querySelector('.lscc-meta'), r = e.getBoundingClientRect(), c = document.createRange(); c.selectNodeContents(e); return { text: e.innerText.replace(/\\s+/g, ' '), lines: new Set([...c.getClientRects()].filter((q) => q.width > 1).map((q) => Math.round(q.bottom / 6))).size,
+              sides: Math.round(Math.min(r.left, innerWidth - r.right)), size: parseFloat(getComputedStyle(e).fontSize) }; }"""
+            for theme, size, lang in (('cash', (390, 844), 'en'), ('cash', (320, 568), 'en'), ('cash', (375, 667), 'de'), ('steampunk', (390, 844), 'en'), ('jade', (360, 640), 'en'), ('roll', (320, 568), 'en'), ('greenback', (390, 844), 'ru'), ('vault', (375, 667), 'ja')):
+                app = App('bch', theme, 'pickaxe', blocks=[], size=size, lang=lang)
+                app.page.wait_for_timeout(1200)
+                app.socks[-1].send(json.dumps({'type': 'BLOCK_FOUND', 'data': block('bch', 0, shareDiff=812.4e9)}))
+                app.page.wait_for_selector('.lscc.struck', timeout=15000)
+                app.page.wait_for_timeout(1200)
+                q = app.page.evaluate(LINE)
+                check(f'{theme} at {size[0]}x{size[1]}, {lang}: its height and difficulty on one line', q['lines'] == 1 and q['sides'] >= 10 and q['size'] >= 9.5 and '812.40' in q['text'], q)
                 app.close()
             # 3.9.43: an old box ("BLOCK STRUCK!", tap to dismiss) came up first, under the party, and stayed
             # over the dashboard after it; the party itself waited for the next update, up to 5 seconds away

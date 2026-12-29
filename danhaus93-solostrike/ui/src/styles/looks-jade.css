@@ -93,7 +93,7 @@
 .lscc.jade .lscc-kick { color:#cfeed6; text-shadow:0 1px 4px #000; }
 .lscc.jade .lscc-head { font-family:'Cinzel'; font-weight:700; letter-spacing:.05em; filter:drop-shadow(0 2px 0 #1c1204) drop-shadow(0 0 18px rgba(0,0,0,.85)); }
 .lscc.jade .lscc-meta { color:#dbe3d0; border:12px solid transparent; border-image:url(/jade/frame.webp?v=c162b55a) 144 / 42px / 0 round; background:linear-gradient(180deg, rgba(5,12,8,.3), rgba(3,8,5,.6)), url(/jade/stone.webp?v=f9171bce) 0 0 / 266px 266px; background-clip:border-box; background-origin:border-box; }
-.lscc.jade .lscc-meta b { color:#f3d690; } .lscc.jade .lscc-meta .lscc-proto { color:#7fe89f; }
+.lscc.jade .lscc-meta b { color:#f3d690; }
 /* on a computer: smaller frames, and what stands in a panel keeps clear of its corners */
 :root[data-theme="cash-jade"] .ssdesk { background:none; }
 :root[data-theme="cash-jade"] .ssdesk .viewport::before { display:none; }

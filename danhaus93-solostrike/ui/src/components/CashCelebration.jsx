@@ -1,6 +1,6 @@
 // LoneStrike Cash's block-found celebration: the green block breaks open over the whole screen and bills come out of it
 // (block/BlockBreaks.jsx, 3.9.55; until then the pickaxe knocked a hole into a plain green cube, and the bills shot out of that),
-// under "BLOCK FOUND", with the block's height, solve difficulty and protocol. It stays up for screenshots until tapped
+// under "BLOCK FOUND", with the block's height and solve difficulty. It stays up for screenshots until tapped
 // (or a minute passes).
 // In the Steampunk theme it happens in the painted machine hall instead: the B is struck
 // on its green medal, and the pipes on both sides blow the bills up.
@@ -28,21 +28,22 @@ const CSS = `
 .lscc-head{font-family:var(--fm);font-size:min(13vw,64px);font-weight:800;letter-spacing:-.02em;line-height:1;margin:8px 0 0;background:linear-gradient(180deg,#eafff7,#34D399);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;transform:scale(.7);text-shadow:0 0 60px rgba(52,211,153,.5)}
 .lscc.struck .lscc-head{animation:lsccpop .55s cubic-bezier(.2,1.4,.35,1) forwards}
 @keyframes lsccpop{to{opacity:1;transform:none}}
-.lscc-meta{font-family:var(--fm);font-size:14px;color:var(--text-2);margin-top:12px;opacity:0}
-.lscc-meta b{color:var(--gold,#FCD34D)} .lscc-meta .lscc-proto{color:#34D399}
+/* its size is that of one line (oneLine) */
+.lscc-meta{font-family:var(--fm);font-size:var(--one,14px);color:var(--text-2);margin-top:12px;opacity:0;text-wrap:balance}
+.lscc-meta b{color:var(--gold,#FCD34D)}
 .lscc.struck .lscc-meta{animation:lsccfadem .5s .35s forwards}
 @keyframes lsccfadem{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* the green look: the block fills the screen (BlockBreaks), the numbers on a plate below it */
 .lscc.green{background:#03140f;-webkit-backdrop-filter:none;backdrop-filter:none}
 .lscc.green .lscc-wrap{position:absolute;inset:0;z-index:3}
-.lscc.green .lscc-meta{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 62px);margin:0 auto;width:max-content;max-width:calc(100vw - 28px);box-sizing:border-box;padding:10px 18px;border:1px solid rgba(52,211,153,.4);border-radius:8px;background:rgba(3,20,15,.86);color:#cfeede}
-@media (max-height:479px){.lscc.green .lscc-meta{bottom:34px;padding:6px 14px;font-size:12px}.lscc.green .lscc-dismiss{bottom:12px}}
+.lscc.green .lscc-meta{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 62px);margin:0 auto;width:fit-content;box-sizing:border-box;padding:10px 18px;border:1px solid rgba(52,211,153,.4);border-radius:8px;background:rgba(3,20,15,.86);color:#cfeede}
+@media (max-height:479px){.lscc.green .lscc-meta{bottom:34px;padding:6px 14px;font-size:min(var(--one,12px),12px)}.lscc.green .lscc-dismiss{bottom:12px}}
 /* Steampunk: the hall fills the screen, words above the machine, numbers on a plate below */
 .lscc.steam{background:#07100d;-webkit-backdrop-filter:none;backdrop-filter:none}
 .lscc.steam .lscc-wrap{position:absolute;inset:0;z-index:3}
 .lscc.steam .lscc-kick{position:absolute;left:0;right:0;top:9%;color:#9FF0CF;text-shadow:0 1px 3px #000}
 .lscc.steam .lscc-head{position:absolute;left:0;right:0;top:11.8%;margin:0;font-family:var(--fd);font-size:min(10.2vw,64px);font-weight:700;letter-spacing:.09em;text-shadow:none;background:linear-gradient(180deg,#F2FFF9 8%,#A8F5D5 46%,#2FB98A 54%,#9BEFCB 92%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #04140e) drop-shadow(0 0 16px rgba(52,211,153,.55))}
-.lscc.steam .lscc-meta{position:absolute;left:0;right:0;bottom:70px;margin:0 auto;width:max-content;max-width:calc(100vw - 28px);box-sizing:border-box;padding:12px 18px}
+.lscc.steam .lscc-meta{position:absolute;left:14px;right:14px;bottom:70px;margin:0 auto;width:fit-content;box-sizing:border-box;padding:12px 18px}
 @media (prefers-reduced-motion: reduce){.lscc *{animation-duration:.01s !important;animation-iteration-count:1 !important;transition:none !important}}
 `;
 
@@ -50,6 +51,10 @@ function roundRect(ctx, x, y, w, h, r) {
   if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); return; }
   ctx.rect(x, y, w, h);   // older Safari: square corners
 }
+
+// 3.9.62: with the difficulty of a real block in it, the line with its height broke in two on a phone, from edge to edge. So its
+// letters are as large as one line allows. words: what it says; rim: the plate around it and what is left free beside it, in pixels
+const oneLine = (words, rim, most) => `clamp(9.5px, calc((100vw - ${rim}px) / ${[...words].reduce((n, c) => n + (c.codePointAt(0) > 0x2e80 ? 1.02 : 0.612), 0).toFixed(2)}), ${most}px)`;
 
 export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
   const rootRef = useRef(null);
@@ -59,8 +64,8 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
   const [steam] = useState(isSteam), [look] = useState(lookId), green = !steam && !look;
 
   const sv2 = block && (block.protocol === 'sv2' || block.worker === 'SV2');
-  const proto = sv2 ? 'SV2' : 'SV1';
   const solve = block ? (Number(block.shareDiff) || Number(block.solveDiff) || 0) : 0;
+  const high = block && block.height != null ? Number(block.height).toLocaleString() : '—', hard = solve ? fmtDiff(solve) : '—';
 
   useEffect(() => {
     if (green) { const a = setTimeout(() => setStruck(true), OPENS * 1000), b = setTimeout(() => onDismiss && onDismiss(), 60000); return () => { clearTimeout(a); clearTimeout(b); }; }
@@ -189,10 +194,8 @@ export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
       <div className="lscc-wrap">
         {!green && <><div className="lscc-kick">{sv2 ? 'Stratum V2' : 'Stratum V1'} · {tt('solo')}</div>
         <div className="lscc-head" style={{ fontSize: headSize(tt('BLOCK FOUND'), steam || look ? 10.2 : 13) }}>{tt('BLOCK FOUND')}</div></>}
-        <div className="lscc-meta">
-          {tt('height')} <b>{block && block.height != null ? Number(block.height).toLocaleString() : '—'}</b>
-          {'\u00a0\u00b7\u00a0 '}{tt('solve diff')} <b>{solve ? fmtDiff(solve) : '—'}</b>
-          {'\u00a0\u00b7\u00a0 '}<span className="lscc-proto">{proto}</span>
+        <div className="lscc-meta" style={{ '--one': oneLine(`${tt('height')} ${high} \u00b7 ${tt('solve diff')} ${hard}`, green ? 68 : 96, look ? 12.4 : 14) }}>
+          {tt('height')} <b>{high}</b>{'\u00a0\u00b7 '}{tt('solve diff')} <b style={{ whiteSpace: 'nowrap' }}>{hard}</b>
         </div>
       </div>
       <div className="lscc-dismiss">{tt('tap anywhere to close · stays up for screenshots')}</div>

@@ -154,7 +154,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.61',
+  version: '3.9.62',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -2196,7 +2196,7 @@ function startRentals() {
 }
 function startCashEngineBridge() {
   const { createEngineBridge } = require('./cash/engine-bridge');
-  const { toSharedBlock, createBlockAnnouncer } = require('./cash/blocks');
+  const { toSharedBlock, keptAndLost, createBlockAnnouncer } = require('./cash/blocks');
   // 3.9.54: each Stratum V2 share as it lands, from that pool's own log
   const sv2Shares = require('./cash/sv2-shares').createSv2Shares({ onShare: (at, d, name) => { beats.share(at, d, { best: newBest(d), who: rentalOf(name) }); if (name) shareLanded(name, at); } });
   setInterval(sv2Shares.look, 500);
@@ -2217,7 +2217,8 @@ function startCashEngineBridge() {
     await cashBridge.poll();
     const list = cashBridge.blocks();
     if (!list) return;
-    state.blocks = list.map(toSharedBlock);
+    const { kept, lost } = keptAndLost(list);
+    state.blocks = kept; state.blockIssues = lost;
     let reward = 0;
     try { reward = (computeBlockReward(state) || {}).totalBtc; } catch (_) {}
     rentals.blocks(list, reward);
