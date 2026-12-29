@@ -749,6 +749,54 @@ test("Closest Strike keeps the best of an SV2 miner that has left, until it is r
   assert.equal(transformState({ workers: {}, shareCounters: {} }).bestshareBy, null);
 });
 
+// 3.9.60: Gavin's own list, seven lines with white1 three times and bitaxe602_2 three times: "Are these duplicates?"
+test('Near Strikes: one miner, one line, under whatever names it came', async () => {
+  const { updateClosestCalls } = require(path.join(SRC, 'snapshots.js')), { createEngineBridge } = require(path.join(SRC, 'cash', 'engine-bridge.js'));
+  const bare = 'qqfms97qs68c4aeqsynaakzgv678r9866vcxtjmzsm', A = `bitcoincash:${bare}`, friend = 'bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a', now = Date.now(), DAY = 86400000;
+  const one = (workerName, diff, ago, minerType = null) => ({ workerName, minerType, diff, ts: now - ago * DAY }), on = (name, ago = 0) => ({ name, lastSeen: now - ago * DAY });
+  const lines = (snaps) => snaps.closestCalls.map((c) => [c.workerName, c.diff, Math.abs(Math.round((now - c.ts) / DAY * 10) / 10)]);
+  // as it stands on his Umbrel: white1 is mining, the others left
+  const his = { closestCalls: [one(`${A}.Braiins`, 666.74e9, 8.1), one(`${A}.white1`, 6.83e9, 6), one(`${bare}.white1`, 242.8e6, 8.2), one(`${A}.white1 (SV2)`, 242.8e6, 8.1), one(`${bare}.bitaxe602_2`, 29.17e6, 8.3, 'Bitaxe'), one('bitaxe602_2', 29.17e6, 8.2), one(`${A}.bitaxe602_2`, 29.17e6, 8.1)] };
+  const st = { workers: { [`${A}.white1`]: on(`${A}.white1`) }, shareCounters: { [`${A}.white1`]: { bestSinceReset: 6.83e9, lastShareAt: now } } };
+  assert.equal(updateClosestCalls(his, st), true, 'to be saved');
+  assert.deepEqual(lines(his), [[`${A}.Braiins`, 666.74e9, 8.1], [`${A}.white1`, 6.83e9, 6], [`${A}.bitaxe602_2`, 29.17e6, 8.3]], 'with the day each share came in');
+  assert.equal(his.closestCalls[2].minerType, 'Bitaxe');
+  assert.equal(updateClosestCalls(his, st), false, 'and nothing more to save');
+
+  // the way they came to be: the address in its other spelling, and a miner of the same name on V1
+  const at = Math.floor(now / 1000) - 7200; let bests = [242.8e6, 29.17e6];
+  const row = (name, best) => ({ name, proto: 'SV2', accepted: 10, best, hs: { '1m': 1e12 }, last: Math.floor(now / 1000) - 2, firstSeen: at - 900, idle: false });
+  const bridge = createEngineBridge({ url: 'http://engine.test', fetchImpl: async () => ({ ok: true, json: async () => cashStatus({ workerList: [row('white1', bests[0]), row('bitaxe602_2', bests[1])], sv2: { enabled: true, best: bests[0], bestBy: { name: 'white1', ts: at } } }) }) });
+  const state = { workers: {}, shareCounters: {} }, snaps = {}, look = async (address) => { await bridge.poll(); bridge.apply(state, { address }); updateClosestCalls(snaps, state); return snaps.closestCalls.map((c) => [c.workerName, c.diff, c.ts]); };
+  // (white1's best is the pool's: the engine has its time. bitaxe602_2 had its own before anyone looked: it has none)
+  assert.deepEqual(await look(bare), [[`${bare}.white1`, 242.8e6, at * 1000], [`${bare}.bitaxe602_2`, 29.17e6, null]]);
+  assert.deepEqual(await look(A), [[`${A}.white1`, 242.8e6, at * 1000], [`${A}.bitaxe602_2`, 29.17e6, null]]);
+  state.workers[`${A}.white1`] = on(`${A}.white1`); bests = [242.8e6, 31e6];                     // and a better one, as it is seen
+  assert.deepEqual(await look(A), [[`${A}.white1 (SV2)`, 242.8e6, at * 1000], [`${A}.bitaxe602_2`, 31e6, (Math.floor(now / 1000) - 2) * 1000]]);
+
+  // two of one name that are both around are two: a friend's and yours, one on V1 and one on V2
+  const two = {}, both = { workers: { a: on(`${A}.bitaxe`), b: on(`${friend}.bitaxe`), c: on(`${A}.bitaxe (SV2)`) }, shareCounters: {} };
+  for (const [k, d] of [[`${A}.bitaxe`, 5e9], [`${friend}.bitaxe`, 3e9], [`${A}.bitaxe (SV2)`, 4e9]]) both.shareCounters[k] = { bestSinceReset: d, lastShareAt: now };
+  both.workers = Object.fromEntries(Object.values(both.workers).map((w) => [w.name, w])); updateClosestCalls(two, both);
+  assert.deepEqual(two.closestCalls.map((c) => [c.workerName, c.diff]), [[`${A}.bitaxe`, 5e9], [`${A}.bitaxe (SV2)`, 4e9], [`${friend}.bitaxe`, 3e9]]);
+  // a friend's better share isn't given to your miner once his is gone; your own from before is
+  const gone = { closestCalls: [one(`${friend}.bitaxe`, 7e9, 9), one(`${bare}.nerd`, 2e9, 12)] }, yours = { workers: { [`${A}.bitaxe`]: on(`${A}.bitaxe`), [`${A}.nerd`]: on(`${A}.nerd`) }, shareCounters: { [`${A}.bitaxe`]: { bestSinceReset: 1e9, bestAt: now - 2 * DAY, lastShareAt: now }, [`${A}.nerd`]: { bestSinceReset: 1e8, lastShareAt: now } } };
+  updateClosestCalls(gone, yours);
+  assert.deepEqual(lines(gone), [[`${friend}.bitaxe`, 7e9, 9], [`${A}.nerd`, 2e9, 12], [`${A}.bitaxe`, 1e9, 2]]);
+  // LoneStrike: more miners than lines, and nothing new: nothing to save, as often as it looks
+  const many = {}, crew = { workers: {}, shareCounters: {} }; for (let i = 0; i < 14; i++) { const n = `bc1qexampleexampleexampleexampleexample0.rig${i}`; crew.workers[n] = on(n); crew.shareCounters[n] = { bestSinceReset: (i + 1) * 1e6, lastShareAt: now }; }
+  assert.equal(updateClosestCalls(many, crew), true); assert.equal(many.closestCalls.length, 10); assert.equal(updateClosestCalls(many, crew), false);
+});
+
+test('a payout address in another spelling is the one that is saved', () => {
+  const { asSaved } = require(path.join(SRC, 'validators.js')), q = 'qqfms97qs68c4aeqsynaakzgv678r9866vcxtjmzsm', other = 'qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a';
+  for (const saved of [q, `bitcoincash:${q}`]) for (const typed of [q, `bitcoincash:${q}`, `BITCOINCASH:${q.toUpperCase()}`]) assert.equal(asSaved(typed, saved), saved);
+  assert.equal(asSaved(other, q), other); assert.equal(asSaved(q, null), q); assert.equal(asSaved(q, ''), q);
+  // an old kind of address, and Bitcoin's: capitals tell them apart
+  assert.equal(asSaved('1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2', '1bvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2'), '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2');
+  assert.equal(asSaved('bc1qexampleexampleexampleexampleexample0', 'bc1qexampleexampleexampleexampleexample1'), 'bc1qexampleexampleexampleexampleexample0');
+});
+
 test('server.js saves SV2 workers\' sparklines apart and gives them to the bridge', () => {
   const server = fs.readFileSync(path.join(SRC, 'server.js'), 'utf8');
   assert.ok(server.includes("(w.protocol === 'sv2' ? sv2StatusHistory : workersStatusHistory)[name] = w.statusHistory;"),

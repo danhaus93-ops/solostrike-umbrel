@@ -44,7 +44,7 @@ const { createEngineName } = require('./engine-name');
 const { createNextBlock, createReward, fromTemplate } = require('./block-reward');
 const { createNetworkHashrate } = require('./odds');
 const { forecast, WINDOW } = require('./retarget');
-const { isValidPayoutAddress, isValidBchAddress } = require('./validators');
+const { isValidPayoutAddress, isValidBchAddress, asSaved } = require('./validators');
 const minerControl                      = require('./miner-control');
 const { createTrophies, facts: trophyFacts } = require('./trophies');      // 3.9.51
 const weekLuck = require('./week-luck');
@@ -1295,7 +1295,7 @@ app.post('/api/setup', async (req, res) => {
   try {
     const { payoutAddress } = req.body || {};
     if (!payoutAddress) return res.status(400).json({ error: 'payoutAddress required' });
-    const t = String(payoutAddress).trim();
+    const t = asSaved(String(payoutAddress).trim(), cfg.payoutAddress);
     if (!isValidPayoutAddress(t)) return res.status(400).json({ error: `Invalid ${COIN.ticker} address` });
     cfg.payoutAddress = t;
     await saveConfig();
@@ -1328,7 +1328,7 @@ app.post('/api/config', async (req, res) => {
     let addressChanged = false;
     let pricesNow = false;   // 3.9.47: read again at once, not at the next five minutes
     if (payoutAddress != null) {
-      const t = String(payoutAddress).trim();
+      const t = asSaved(String(payoutAddress).trim(), cfg.payoutAddress);
       if (!isValidPayoutAddress(t)) return res.status(400).json({ error: `Invalid ${COIN.ticker} address` });
       if (t !== cfg.payoutAddress) addressChanged = true;
       cfg.payoutAddress = t;

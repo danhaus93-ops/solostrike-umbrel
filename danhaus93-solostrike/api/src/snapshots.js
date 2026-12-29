@@ -1,6 +1,7 @@
 const fs = require('fs-extra');
 const path = require('path');
 const { writeJsonAtomic } = require('./json-file');
+const { ownName } = require('./worker-name');
 
 // 3.9.23: kept for 400 days (was 90), so a whole year is there for the Year in Review
 const MAX_DAILY_SNAPSHOTS = 400;
@@ -136,45 +137,65 @@ function mergeSnapshots(kept, legacy) {
   return out;
 }
 
+// 3.9.60: one miner, one line in Near Strikes. A miner can come under more than one name: LoneStrike Cash files those on
+// Stratum V2 under the payout address as it was typed, with bitcoincash: or without, and with "(SV2)" behind it next to a V1
+// miner of that name. Under each new name it came in again with the very same share, and the old line stayed. Gavin, with
+// white1 there three times and bitaxe602_2 three times: "Are these duplicates?"
+const AWAY_MS = 7 * 86400000;
+const plainName = (key) => ownName(key).replace(/ \(SV2\)$/, '').replace(/^[a-z]+:(?=[a-z0-9]{40})/i, '');
+const addressIn = (key) => { const s = String(key), own = ownName(s); return own === s ? '' : s.slice(0, s.length - own.length - 1).replace(/^[a-z]+:/i, '').toLowerCase(); };
+function oneLineEach(calls, state, now = Date.now()) {
+  const workers = state.workers || {}, counters = state.shareCounters || {};
+  const here = (key) => now - Math.max(Number((workers[key] || {}).lastSeen) || 0, Number((counters[key] || {}).lastShareAt) || 0) < AWAY_MS;
+  // whose share it is now: the one that has it as its best, that is mining, that was here lately
+  const rank = (c) => ((counters[c.workerName] || {}).bestSinceReset === c.diff ? 4 : 0) + (workers[c.workerName] ? 2 : 0) + (here(c.workerName) ? 1 : 0), out = [];
+  for (const c of calls.slice().sort((a, b) => b.diff - a.diff)) {
+    // the same name with the same share is the same miner. So is one that has been away for a week, when a better share stands
+    // under that name; and one that has a line from the same address, when that one has been away. Two of one name that are
+    // both around (a friend's bitaxe and yours, one on V1 and one on V2) keep a line each.
+    const i = out.findIndex((o) => plainName(o.workerName) === plainName(c.workerName) && (o.diff === c.diff || !here(c.workerName)
+      || (!here(o.workerName) && (!addressIn(o.workerName) || !addressIn(c.workerName) || addressIn(o.workerName) === addressIn(c.workerName)))));
+    if (i < 0) { out.push(c); continue; }
+    // the better share stays, with the time when it first came in, under the name that the miner has now
+    const o = out[i], same = o.diff === c.diff, times = [o.ts, ...(same ? [c.ts] : [])].filter((t) => t > 0);
+    const has = (same ? rank(c) - rank(o) || (c.ts || 0) - (o.ts || 0) : here(c.workerName) - here(o.workerName)) > 0 ? c : o;
+    out[i] = { ...o, workerName: has.workerName, minerType: has.minerType || o.minerType || c.minerType || null, ts: times.length ? Math.min(...times) : null };
+  }
+  return out;
+}
+
 // Update closest-calls leaderboard based on current worker bestshares
 // Returns true if the leaderboard changed (caller should persist)
 function updateClosestCalls(snapshots, state) {
-  if (!Array.isArray(snapshots.closestCalls)) snapshots.closestCalls = [];
-  const workers = Object.values(state.workers || {});
-
-  let changed = false;
+  const before = JSON.stringify(snapshots.closestCalls), workers = Object.values(state.workers || {});
+  snapshots.closestCalls = (Array.isArray(snapshots.closestCalls) ? snapshots.closestCalls : []).filter((c) => c && c.diff > 0);
 
   for (const w of workers) {
     // Use SoloStrike's best-since-reset (share-watcher), not ckpool's cumulative
     // bestshare — so a best-diff reset clears Near Strikes consistently and it
     // doesn't refill from ckpool's lifetime value on the next tick.
-    const diff = (state.shareCounters && state.shareCounters[w.name] && state.shareCounters[w.name].bestSinceReset) || 0;
+    const c = (state.shareCounters && state.shareCounters[w.name]) || {}, diff = c.bestSinceReset || 0;
     if (diff <= 0) continue;
 
     // find if this worker already has an entry with equal or higher diff
-    const existing = snapshots.closestCalls.find(c => c.workerName === w.name);
+    const existing = snapshots.closestCalls.find(x => x.workerName === w.name);
     if (existing && existing.diff >= diff) continue;
 
     // remove any old entry for this worker
-    snapshots.closestCalls = snapshots.closestCalls.filter(c => c.workerName !== w.name);
+    snapshots.closestCalls = snapshots.closestCalls.filter(x => x.workerName !== w.name);
 
     // insert new entry
     snapshots.closestCalls.push({
       workerName: w.name,
       minerType:  w.minerType || null,
       diff,
-      ts:         Date.now(),
+      // 3.9.60: when that share came in, not when its miner got a line here: once others made room, an old one was "just now"
+      ts:         Number(c.bestAt) || null,
     });
-    changed = true;
   }
 
-  if (changed) {
-    snapshots.closestCalls.sort((a, b) => b.diff - a.diff);
-    if (snapshots.closestCalls.length > MAX_CLOSEST_CALLS) {
-      snapshots.closestCalls = snapshots.closestCalls.slice(0, MAX_CLOSEST_CALLS);
-    }
-  }
-  return changed;
+  snapshots.closestCalls = oneLineEach(snapshots.closestCalls, state).slice(0, MAX_CLOSEST_CALLS);
+  return JSON.stringify(snapshots.closestCalls) !== before;
 }
 
 // v1.12.0: mirror state.blockEffortHistory into the persisted snapshot store
@@ -230,7 +251,7 @@ function poolBestBy(state) {
   if (!name) return null;
   const calls = (state.snapshots && state.snapshots.closestCalls) || [];      // Near Strikes: every worker's best, with its time
   const c = Array.isArray(calls) && calls.find((x) => x && x.workerName === name && x.diff === best);
-  return { name, at: (c && Number(c.ts)) || null };
+  return { name, at: (c && Number(c.ts)) || Number(sc[name].bestAt) || null };
 }
 
 // v1.12.0: sample the current pool bestshare into the persisted best-share

@@ -376,7 +376,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
       const sd = typeof obj.sdiff === 'number' ? obj.sdiff : 0;
       const td = typeof obj.diff  === 'number' ? obj.diff  : 0;
       if (sd > c.bestSdiff) c.bestSdiff = sd;
-      if (sd > (c.bestSinceReset || 0)) c.bestSinceReset = sd;
+      if (sd > (c.bestSinceReset || 0)) { c.bestSinceReset = sd; c.bestAt = landedAt(obj); }      // (its time: Near Strikes, 3.9.60)
       // v3.7.0 Best Diff leaderboard: feed the pool-wide tracker (keeps the
       // all-time best WITH a timestamp; counters have only the value).
       try { const t = require('./best-diff').getBestDiffTracker({ state }); if (t) t.record(sd, 0, name); } catch (_) {}

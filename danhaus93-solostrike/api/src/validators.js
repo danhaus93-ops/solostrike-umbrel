@@ -28,6 +28,14 @@ function isValidPayoutAddress(addr) {
   return require('./coin').isCash ? isValidBchAddress(addr) : isValidBtcAddress(addr);
 }
 
+// 3.9.60: a Bitcoin Cash address can be written with bitcoincash: in front or without, and in capitals. Typed again in another
+// spelling it is still the same address, so the one that is saved stays: LoneStrike Cash files its Stratum V2 miners under it as
+// it is written, and with another spelling each one was a new miner, without its nickname, and once more in Near Strikes.
+function asSaved(typed, saved) {
+  const plain = (a) => { const s = String(a || '').trim().replace(/^(bitcoincash|bchtest|bchreg):/i, ''); return /^[qp][0-9a-z]{41}$/i.test(s) ? s.toLowerCase() : s; };
+  return saved && plain(typed) === plain(saved) ? saved : typed;
+}
+
 // CSV-injection guard: if a field starts with =, +, -, @, or tab,
 // Excel/Sheets can interpret it as a formula. Prefix a single quote
 // to neutralize the formula while keeping the value human-readable.
@@ -44,4 +52,4 @@ function rowsToCsv(rows) {
   return rows.map(r => r.map(csvEscape).join(',')).join('\n');
 }
 
-module.exports = { isValidBtcAddress, isValidBchAddress, isValidPayoutAddress, csvEscape, rowsToCsv };
+module.exports = { isValidBtcAddress, isValidBchAddress, isValidPayoutAddress, asSaved, csvEscape, rowsToCsv };

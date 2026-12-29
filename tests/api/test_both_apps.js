@@ -92,6 +92,12 @@ async function app(coin, names) {
     ws.close();
     // the chart of the best share has a point a minute: where Cash has read the V1 log and its V2 pool answers a moment later, the better one comes with the next point
     await until((x) => { const t = x.snapshots.bestTrend; return t[t.length - 1].best === best; }, 'the chart of the best share', 130);
+    // 3.9.60: the payout address in its other spelling is the same address. The one that is saved stays, and with it the names of
+    // the miners on Stratum V2, which begin with it
+    if (cash) for (const [u, typed, ok] of [['/api/setup', addr.replace(/^bitcoincash:/, ''), 200], ['/api/config', addr.toUpperCase(), 200], ['/api/config', addr.slice(0, -1), 400]]) {
+      const r = await fetch(base + u, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key }, body: JSON.stringify({ payoutAddress: typed }) });
+      assert.deepEqual([r.status, (await get('/api/config')).payoutAddress, fs.readFileSync(path.join(poolDir, 'config', 'bch_address'), 'utf8').trim()], [ok, addr, addr], `${u} ${typed}`);
+    }
     return { s, tile, csv, metrics, stop, told, landed, beats, rented };
   } catch (e) { stop(); throw e; }
 }

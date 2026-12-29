@@ -196,7 +196,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       // sparkline from before a restart (server.js keeps SV2 workers' apart)
       const saved = state.sv2StatusHistory && state.sv2StatusHistory[key];
       if (saved) delete state.sv2StatusHistory[key];
-      const prev = state.workers[key] || { statusHistory: [], minerIcon: '▪', minerSource: 'unknown' };
+      const prev = state.workers[key] || { statusHistory: [], minerIcon: '▪', minerSource: 'unknown' }, listed = prev.protocol === 'sv2';
       if (Array.isArray(saved)) prev.statusHistory = saved.slice(-96);
       const online = isOn(r, nowMs);
       // 3.9.21: the pool's last share counts SV2 ones (the diagnostics' pool
@@ -243,9 +243,12 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
         if (sh.length > 96) sh.splice(0, sh.length - 96);
       }
       // the crew card's SV2 tag and counters read these
-      const c = state.shareCounters[key] || {};
+      const c = state.shareCounters[key] || {}, best = Number(r.best) || 0, was = Number(c.bestSinceReset) || 0, top = snap.sv2 && snap.sv2.bestBy;
+      // 3.9.60: when its best came in: as it was seen to rise, or as the engine has it, for the best of all. One that it had
+      // before (it was away, or the app was) has no time: Near Strikes said "just now" of those
+      const bestAt = best === was ? c.bestAt || null : top && top.name === short && top.ts > 0 && Number(snap.sv2.best) === best ? top.ts * 1000 : listed && best > was && lastMs ? Math.min(lastMs, nowMs) : null;
       state.shareCounters[key] = Object.assign(c, {
-        protocol: 'sv2', bestSdiff: Number(r.best) || 0, bestSinceReset: Number(r.best) || 0,
+        protocol: 'sv2', bestSdiff: best, bestSinceReset: best, bestAt,
         lastShareAt: lastMs || c.lastShareAt || 0, lastOkAt: Math.min(lastMs, nowMs) || c.lastOkAt || 0, firstSeen: (Number(r.firstSeen) || 0) * 1000 || c.firstSeen || nowMs,
         accepted: c.accepted || 0, rejected: c.rejected || 0, stale: c.stale || 0, rejectReasons: c.rejectReasons || {}, ...(port ? { port } : null),
       });
