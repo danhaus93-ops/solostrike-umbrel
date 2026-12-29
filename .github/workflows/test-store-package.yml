@@ -1,0 +1,72 @@
+name: Test the App Store package
+
+# The App Store's LoneStrike, from the version that is in the store to the next one, the way umbrelOS updates it, and
+# installed afresh (tests/install/test_store_update.py); and Umbrel's own linter, with its image checks.
+#   by hand:                    for a branch of danhaus93-ops/umbrel-apps (what a pull request against the store holds)
+#   on a branch test-store-…:   for a change that nobody has seen yet: store-next.patch, against the store as it is now
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch of danhaus93-ops/umbrel-apps
+        required: true
+  push:
+    branches: ['test-store-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-store-package-${{ github.ref }}-${{ inputs.branch }}
+  cancel-in-progress: true
+
+env:
+  BRANCH: ${{ inputs.branch }}
+
+jobs:
+  update:
+    name: From the App Store's version to the next (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The store as it is, and as it is to be
+        run: tests/install/store_packages.sh store-next.patch "$BRANCH"
+      - name: Bitcoin Core 32.1 (official release, checked against its SHA256SUMS)
+        run: |
+          set -euo pipefail
+          V=32.1
+          F=bitcoin-$V-${{ matrix.arch }}-linux-gnu.tar.gz
+          cd /tmp
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "https://bitcoincore.org/bin/bitcoin-core-$V/SHA256SUMS"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "https://bitcoincore.org/bin/bitcoin-core-$V/$F"
+          grep " $F\$" SHA256SUMS | sha256sum -c -
+          tar xzf "$F"
+          echo "CORE_BIN=/tmp/bitcoin-$V/bin" >> "$GITHUB_ENV"
+      - name: Miner build dependencies
+        run: |
+          if [ ! -f /usr/include/openssl/sha.h ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libssl-dev
+          fi
+      - name: Update it, and install it afresh
+        run: python3 -u tests/install/test_store_update.py --core-bin "$CORE_BIN" --old /tmp/store/lonestrike --new /tmp/next/lonestrike
+
+  lint:
+    name: Umbrel's linter, with its image checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The store as it is, and as it is to be
+        run: tests/install/store_packages.sh store-next.patch "$BRANCH"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Lint what changes (as Umbrel's check of a pull request does)
+        run: cd /tmp/next && npm ci --silent && node .tools/lint-apps.mjs --changed "origin/master...HEAD" --check-images
