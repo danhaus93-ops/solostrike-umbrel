@@ -7,6 +7,7 @@ const { getAlignmentForWorker, getLiveForWorker } = require('./miner-poller');
 const { detectFromAsicModel, kinOf } = require('./miner-detect');
 const { withZmqStatus } = require('./zmq-status');
 const { oddsFor, steadyHashrate } = require('./odds');
+const { paysOther } = require('./validators');
 
 // v1.12.x: when a worker's live telemetry includes the real chip ID
 // (ESP-Miner ASICModel), upgrade its detected model — the physical chip is
@@ -214,6 +215,7 @@ function transformState(state, opts) {
       // v1.11.37: shares-flowing alignment fallback applied to both paths
       const rawAlignment = getAlignmentForWorker(w.name);
       const alignment = enhanceAlignmentWithShares(rawAlignment, shareCounters, w.name);
+      const pays = paysOther(w.name, payoutAddress);    // 3.9.61: a block of this one pays another address
       if (compact) {
         const { statusHistory, ...wRest } = w;
         const live = getLiveForWorker(w.name);
@@ -223,6 +225,7 @@ function transformState(state, opts) {
           bestshareLifetime: w.bestshare || 0,
           shareEvents:   (shareCounters || {})[w.name] || null,
           poolAlignment: alignment,
+          pays,
           live,
           statusHistoryTail: Array.isArray(statusHistory) ? statusHistory.slice(-10) : [],
         }, live);
@@ -234,6 +237,7 @@ function transformState(state, opts) {
         bestshareLifetime: w.bestshare || 0,
         shareEvents:   (shareCounters || {})[w.name] || null,
         poolAlignment: alignment,
+        pays,
         live,
       }, live);
     }),

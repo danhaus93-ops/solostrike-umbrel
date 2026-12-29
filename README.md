@@ -386,7 +386,7 @@ Both. Ports 3333, 3334 and 4334 speak Stratum V1, which every ASIC and hobby min
 ckpool constructs a coinbase paying 100% of the block subsidy (currently 3.125 BTC) + all fees to your address. The block is submitted to Bitcoin Core, propagates to the network, and appears in your wallet as an unconfirmed incoming transaction within seconds. 100 confirmations to spend. The dashboard shows a full-screen “BLOCK STRUCK!” celebration with confetti and a mempool.space link.
 
 **Q: Can I change my payout address later?**
-Yes — Stratum Connection card → tap WORKERNAME → save. Takes effect within 5 seconds. Any subsequent block pays to the new address. Already-found blocks are locked to whatever address you had at mining time (that’s how coinbase txs work).
+Yes, in two places: in ⚙ Settings → Main, and in the username of each miner (the address before the dot). A found block pays the address in the username of the miner that found it, whatever stands in Settings, so the miners are what counts. A miner whose username has another address than Settings is marked in its window, and named in Settings → Main. Already-found blocks stay with the address they paid.
 
 **Q: Does the dashboard work over Tailscale / WireGuard / Tor?**
 Yes. The dashboard is a standard web app on port 1234 via Umbrel’s app_proxy. Access it over any Umbrel-supported remote access method.

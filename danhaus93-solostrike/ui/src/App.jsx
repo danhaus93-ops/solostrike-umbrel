@@ -521,7 +521,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.60'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.61'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -2982,9 +2982,8 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
       </div>
       {sorted.length === 0 ? (
         <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)',lineHeight:2}}>
-          {tt('No miners connected yet.')}<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/>{/* v3.9.15: Cash's pool only takes a miner whose username starts with
-             the BCH payout address (it pays that address); LoneStrike takes any */}
-          <span style={{color:'var(--text-3)',fontSize:'0.65rem',wordBreak:'break-all'}}>{tt('user')}: {IS_CASH ? `${payoutAddress || 'bitcoincash:q…'}.worker_name` : 'worker_name'} · {tt('Password')}: x</span>
+          {tt('No miners connected yet.')}<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/>{/* both pools only take a miner whose username starts with an address, and a block pays that one */}
+          <span style={{color:'var(--text-3)',fontSize:'0.65rem',wordBreak:'break-all'}}>{tt('user')}: {`${payoutAddress || (IS_CASH ? 'bitcoincash:q…' : 'bc1q…')}.worker_name`} · {tt('Password')}: x</span>
         </div>
       ) : (
         <div ref={more} className="ls-list" style={{display:'flex',flexDirection:'column',gap:'0.4rem',flex:1,minHeight:0,overflowY:'auto'}}>
@@ -6422,7 +6421,7 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
         </div>
 
         {tab==='main' && (
-          <MainTab tt={tt} addr={addr} setAddr={setAddr}
+          <MainTab tt={tt} addr={addr} setAddr={setAddr} elsewhere={(workers || []).filter((w) => w.pays).map((w) => displayName(w.name, aliases))}
             currency={currency} onCurrencyChange={onCurrencyChange} onResetLayout={onResetLayout}
             submit={submit} saved={saved} loading={loading}/>
         )}
@@ -6619,7 +6618,7 @@ function CurrencyPicker({ value, onChange }) {
   );
 }
 
-function MainTab({tt=(x)=>x,addr,setAddr,currency,onCurrencyChange,onResetLayout,submit,saved,loading}) {
+function MainTab({tt=(x)=>x,addr,setAddr,elsewhere=[],currency,onCurrencyChange,onResetLayout,submit,saved,loading}) {
   return (
     <>
       <div style={{marginBottom:14}}>
@@ -6627,6 +6626,9 @@ function MainTab({tt=(x)=>x,addr,setAddr,currency,onCurrencyChange,onResetLayout
         <input type="text" value={addr} onChange={e=>setAddr(e.target.value)} placeholder={IS_CASH ? 'bitcoincash:q…' : tt("bc1q...")}
           style={{width:'100%',padding:'0.55rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.78rem',outline:'none',boxSizing:'border-box'}}/>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-3)', marginTop:5}}>{tt('Where block rewards go. Use a fresh, dedicated address from your own wallet.')}</div>
+        {/* 3.9.61: in solo mode a block pays the username's address, not this one: who changes it here alone is still paid at the old one */}
+        <div data-pays-note="" style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:6, lineHeight:1.5}}>{tt('A found block pays the address in the username of the miner that found it. If you change this one, change it in your miners, too.')}{IS_CASH && ` ${tt('Stratum V2: the SV2 payout address in the Pool tab.')}`}</div>
+        {elsewhere.length > 0 && <div data-pays-elsewhere={elsewhere.length} style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--amber)', marginTop:6, lineHeight:1.5, overflowWrap:'anywhere'}}>⚠ {tt('These miners pay another address: {names}').replace('{names}', () => elsewhere.slice(0, 6).join(', ') + (elsewhere.length > 6 ? ` +${elsewhere.length - 6}` : ''))}</div>}
       </div>
       <div style={{marginBottom:14}}>
         <label htmlFor="ls-currency" style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.1em', color:'var(--text-2)', marginBottom:4, textTransform:'uppercase'}}>{tt('Currency')}</label>
@@ -6998,7 +7000,7 @@ function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSetti
         <div style={{flex:1}}>
           <div style={{fontFamily:'var(--fd)', fontSize:'0.78rem', color: minimalMode?'var(--cyan)':'var(--text-1)', fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase'}}>{tt('Bare Bones UI')}</div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:3, lineHeight:1.4}}>
-            {tt('Hides ticker, block strips, status dot, and shows only Hashrate + Workers + Blocks cards.')}
+            {tt('Hides the ticker and the status, and shows only these cards: {cards}.').replace('{cards}', () => MINIMAL_PRESET.map((id) => tt(ALL_CARDS.find((c) => c.id === id).label)).join(', '))}
           </div>
         </div>
         <button onClick={()=>onMinimalModeChange(!minimalMode)}
@@ -7080,7 +7082,7 @@ function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSetti
       <div style={rowLabel}>{tt('Quick presets')}</div>
       <div style={{display:'flex', gap:6, marginBottom:'0.75rem'}}>
         <button onClick={()=>applyPreset(MINIMAL_PRESET)} style={presetBtnStyle(matchesPreset(MINIMAL_PRESET))}>
-          {tt('Minimal (3)')}
+          {tt('Minimal (3)').replace('3', MINIMAL_PRESET.length)}
         </button>
         <button onClick={()=>applyPreset(DEFAULT_PRESET)} style={presetBtnStyle(matchesPreset(DEFAULT_PRESET))}>
           {tt('Default')} ({DEFAULT_PRESET.length})
@@ -8181,7 +8183,7 @@ function PulseTab({ tt=(x)=>x, networkStats, onRefresh, pulseAnim, onPulseAnimCh
                 </span>{' · '}{tt('snapped to a 5° grid (~500km cells). Country/region only — no city or GPS.')}
               </>
             ) : (
-              <>{tt('Pin shows other Strikers where your pool is. Resolution is fuzzy to ~500km — country / region only, never a city or address. Switch the Pulse animation to')} <span style={{ color: 'var(--text-1)' }}>{tt('Globe')}</span>{tt(', then tap "Pin My Pool" below the globe.')}</>
+              <>{tt('Pin shows other Strikers where your pool is. Resolution is fuzzy to ~500km — country / region only, never a city or address. Switch the Pulse animation to')} <span style={{ color: 'var(--text-1)' }}>{tt('Solo Strike Map')}</span>{tt(', then tap "Pin My Pool" below the globe.')}</>
             )}
           </div>
           {poolPin && (
@@ -14916,6 +14918,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
   }, [worker.name, aliases, notes]);
 
   const w = worker;
+  // whom a found block of this miner pays: in solo mode, the address its username starts with
+  const named = String(w.name || '').split(/[._]/)[0], paid = !(IS_CASH && w.shareEvents && w.shareEvents.protocol === 'sv2') && isValidBtcAddress(named) ? named : null;
   const on = w.status !== 'offline';
   const raw = w.sharesCount || 0;
   const rawRej = w.rejectedCount || 0;
@@ -15146,6 +15150,9 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
               )}
             </div>
             <div style={kvRow}><span style={kvLabel}>{tt('Worker User')}</span><span style={{...kvVal,fontSize:'0.62rem'}} title={w.name}>{w.name.length>32?w.name.slice(0,12)+'…'+w.name.slice(-16):w.name}</span></div>
+            {/* 3.9.61: whom a block of this miner pays. Cash's Stratum V2 pays an address of its own (Settings, Pool) */}
+            {paid && <div style={kvRow}><span style={kvLabel}>{tt('A block pays')}</span><span data-pays={w.pays ? 'other' : 'own'} title={paid} style={{...kvVal,fontSize:'0.62rem',color:w.pays?'var(--amber)':'var(--green)'}}>{paid.length>30?paid.slice(0,12)+'…'+paid.slice(-8):paid}</span></div>}
+            {paid && w.pays && <div style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--amber)',textAlign:'end',margin:'-2px 0 6px'}}>⚠ {tt('This is not the address in Settings.')}</div>}
           </div>
 
           <div style={section}>

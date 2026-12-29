@@ -6,7 +6,7 @@ import { emo } from './steam/Icon.jsx';
 import { QRCodeSVG } from 'qrcode.react';
 import { isValidBtcAddress } from '../utils.js';
 import { ownName } from '../workerName.js';
-import { IS_CASH, APP_NAME } from '../coin.js';
+import { IS_CASH, APP_NAME, TICKER } from '../coin.js';
 import { lsCopyOrShow } from '../clipboard.js';
 import { SUPPORTED, LANG_META } from '../i18n.js';
 
@@ -179,7 +179,7 @@ function StepAddress({ tt = (x)=>x, addr, setAddr, onNext, onBack, onSkip, loadi
       <div style={heading}>{tt('Your Payout Address')}</div>
       <div style={subheading}>{tt('Bitcoin Address')}</div>
       <div style={{...body, marginBottom:'1.25rem'}}>
-        {tt('Enter the Bitcoin address where your block rewards will go. This is the address hardcoded into every mining job your pool creates. When your pool finds a block, the reward goes straight here — no intermediate wallet.')}
+        {tt('Enter the {coin} address where your block rewards will go. The next step puts it into the username for your miners: a found block pays it directly, with no wallet in between.').replace('{coin}', TICKER)}
       </div>
       <div style={{background:'rgba(0,255,209,0.04)', border:'1px solid rgba(0,255,209,0.2)',
         padding:'0.6rem 0.8rem', marginBottom:'1rem'}}>
@@ -339,12 +339,11 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
         <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em',
           textTransform:'uppercase', color:'var(--text-2)', marginBottom:6}}>{tt('Miner Credentials')}</div>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)', lineHeight:1.6}}>
-          <div><span style={{color:'var(--text-3)'}}>{tt('User')}:</span> <span style={{color:'var(--cyan)', wordBreak:'break-all'}}>{IS_CASH ? (payoutAddress || 'bitcoincash:q…') + '.worker_name' : 'anything.worker_name'}</span></div>
+          <div><span style={{color:'var(--text-3)'}}>{tt('User')}:</span> <span style={{color:'var(--cyan)', wordBreak:'break-all'}}>{(payoutAddress || (IS_CASH ? 'bitcoincash:q…' : 'bc1q…')) + '.worker_name'}</span></div>
           <div><span style={{color:'var(--text-3)'}}>{tt('Password')}:</span> <span style={{color:'var(--cyan)'}}>x</span></div>
           <div style={{color:'var(--text-3)', fontSize:'0.62rem', marginTop:6, lineHeight:1.5}}>
-            {IS_CASH
-              ? tt('Use your BCH payout address as the user, then a dot and a worker name. The part after the dot is the worker label shown on your dashboard.')
-              : tt('The "user" field can be anything — LoneStrike doesn\'t check it. The part after the dot is the worker label shown on your dashboard.')}
+            {/* 3.9.61: it said "can be anything" for LoneStrike. The engine turns such a miner away: "Invalid bitcoin address" */}
+            {tt('Use your {coin} address as the user, then a dot and a name for the miner. A found block pays the address in the username.').replace('{coin}', TICKER)}
           </div>
         </div>
       </div>
@@ -425,7 +424,7 @@ function StepWaiting({ tt = (x)=>x, onNext, onBack, onSkip }) {
 
       <div style={{...body, fontSize:'0.75rem', color:'var(--text-2)', marginBottom:'1.25rem'}}>
         {firstWorker
-          ? tt('Your pool is live. You can always come back to the onboarding or check the Workers card for more detail.')
+          ? tt('Your pool is live. You find this miner on the card {card}.').replace('{card}', tt('The Crew'))
           : tt("No rush — miners sometimes take a minute to negotiate and authenticate. If you haven't configured them yet, that's fine too — you can always set them up later.")}
       </div>
 
@@ -446,9 +445,9 @@ function StepWaiting({ tt = (x)=>x, onNext, onBack, onSkip }) {
 function StepTour({ tt = (x)=>x, onDone, onBack }) {
   const features = [
     ['📊', tt('Live Hashrate'), tt('Real-time pool hashrate chart with 1h / 6h / 24h / 7d views.')],
-    ['🎯', tt('Closest Calls'), tt('Top 10 best difficulty shares across your entire fleet — historical leaderboard.')],
-    ['💎', tt('Block Celebration'), tt('If you find a block, the entire UI erupts with confetti. Pure celebration.')],
-    ['⚙️', tt('Deep Settings'), tt('Customize cards, top strip, ticker, webhooks, worker aliases, Private Mode.')],
+    ['🎯', tt('Near Strikes'), tt('Your best shares, and how close each one came to a block.')],
+    ['💎', tt('Block Celebration'), tt('If you find a block, it breaks open over the whole screen.')],
+    ['⚙️', tt('Deep Settings'), [tt('Dashboard Cards'), tt('Themes'), tt('Scrolling Ticker'), tt('Sounds'), tt('Wall mode'), tt('Webhooks'), tt('Privacy')].join(' · ')],
   ];
   return (
     <>

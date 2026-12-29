@@ -36,6 +36,16 @@ function asSaved(typed, saved) {
   return saved && plain(typed) === plain(saved) ? saved : typed;
 }
 
+// 3.9.61: both pools work in solo mode, where a found block pays the address in the username of the miner that found it,
+// whatever stands in Settings. → that address when it is another one than the saved, else null. Seen while writing the
+// manual: the app said nothing of it, and whoever changed the address in Settings alone was still paid at the old one.
+function paysOther(name, saved) {
+  const a = String(name || '').split(/[._]/)[0].trim(), old = (s) => /^[13]/.test(s);
+  if (!saved || !isValidPayoutAddress(a) || asSaved(a, saved) === saved) return null;
+  // the same Bitcoin Cash address also has an old spelling (1…, 3…): one of each may well be the same
+  return require('./coin').isCash && old(a) !== old(saved) ? null : a;
+}
+
 // CSV-injection guard: if a field starts with =, +, -, @, or tab,
 // Excel/Sheets can interpret it as a formula. Prefix a single quote
 // to neutralize the formula while keeping the value human-readable.
@@ -52,4 +62,4 @@ function rowsToCsv(rows) {
   return rows.map(r => r.map(csvEscape).join(',')).join('\n');
 }
 
-module.exports = { isValidBtcAddress, isValidBchAddress, isValidPayoutAddress, asSaved, csvEscape, rowsToCsv };
+module.exports = { isValidBtcAddress, isValidBchAddress, isValidPayoutAddress, asSaved, paysOther, csvEscape, rowsToCsv };

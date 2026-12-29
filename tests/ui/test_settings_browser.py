@@ -138,6 +138,28 @@ def main():
                 check('  beside its name, not on it', page.evaluate(CLEAR), page.evaluate(CLEAR))
             check('no errors on the page', not page.errs, page.errs[:2])
             ctx.close()
+        for coin in LOOKS:
+            print(f"--- {'LoneStrike' if coin == 'btc' else 'LoneStrike Cash'}: whom a block pays", flush=True)
+            st = T.state(coin)
+            far = {'btc': 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4', 'bch': 'bitcoincash:qpm2qsznhks23z7629mms6s7cwef74vcwvy22gdx6a'}[coin]
+            st['workers'][1].update(name=f'{far}.garage', pays=far)
+            ctx, page = visit(coin, has={'workers': st['workers']})
+            settings(page, 'Main')
+            note = page.locator('.ls-pop [data-pays-note]')
+            check('Settings say that the username counts', 'username of the miner' in note.inner_text() and ('SV2 payout address' in note.inner_text()) == (coin == 'bch'), note.inner_text())
+            page.wait_for_timeout(300)
+            there = page.locator('.ls-pop [data-pays-elsewhere]')
+            check('and name the miner that pays another address, alone', there.count() == 1 and there.inner_text().strip().endswith(': garage'), there.all_inner_texts())
+            page.locator('.ls-pop button', has_text='✕').first.tap()
+            for who, want in (('garage', 'other'), (st['workers'][0]['name'].split('.')[-1], 'own')):
+                page.evaluate("(n) => { const e = [...document.querySelectorAll('[title]')].find((x) => x.title.endsWith('.' + n) && x.closest('.ss-card')); e.click(); }", who)
+                row = page.locator('[data-pays]')
+                row.first.wait_for()
+                check(f'{who}: its window says so, too' if want == 'other' else f'{who}: its window shows the address, and no warning', row.get_attribute('data-pays') == want and ('not the address in Settings' in page.locator('.ls-pop').last.inner_text()) == (want == 'other'), (row.get_attribute('data-pays'), row.inner_text()))
+                page.keyboard.press('Escape')
+                page.wait_for_timeout(300)
+            check('no errors on the page', not page.errs, page.errs[:2])
+            ctx.close()
         print('--- My miners', flush=True)
 
         def config(st, answers, body):

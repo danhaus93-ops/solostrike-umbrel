@@ -182,6 +182,8 @@ def main():
             except Exception:                    # noqa: BLE001  (the check below says it)
                 pass
             check('and shows the SV2 address as soon as the pool has made its key', f'stratum2+tcp://{"127.0.0.1" if args.webkit else HOST}:{"33333" if coin == "bch" else "32227"}/{SV2_KEY}' in said(page), said(page)[:400])
+            # 3.9.61: it said "anything.worker_name" in LoneStrike, and the engine turns that away
+            check('and a username that the engine takes: the address, a dot, a name', f'{ADDR[coin]}.worker_name' in said(page) and 'anything' not in said(page).lower(), said(page)[-900:])
             for _ in range(5):                   # the ports, the first miner, the tour
                 if page.get_by_text(TONGUE).count() or not page.locator('.ls-pop').count():
                     break

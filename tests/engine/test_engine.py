@@ -484,6 +484,15 @@ def probe(image, label, emulate=True):
                 o.close()
             except Exception as e:
                 out['names'][sent] = (False, f'no answer ({e})')
+        # a name with no address in front, as the setup assistant said would do until 3.9.61
+        out['no_address'] = {}
+        for sent in ('anything.worker_name', 'bitaxe'):
+            try:
+                o = Stratum(sent)
+                out['no_address'][sent] = (o.auth.get('result'), str(o.auth.get('error')))
+                o.close()
+            except Exception as e:
+                out['no_address'][sent] = (None, f'no answer ({e})')
         time.sleep(8)
         out['name_log'] = {json.loads(l).get('workername') for p in find_files(f'{d}/logs', '*.sharelog') for l in read_root(p).splitlines() if l.strip()}
         out['alive'], out['exit'] = running(name)
@@ -703,6 +712,8 @@ try:
     check('new engine: refuses the crafted username', new['crash_auth'] is not True, new['crash_auth'])
     turned = {k: v for k, v in new['names'].items() if not v[0] or 'bove target' not in str(v[1])}
     check(f'new engine: takes any name, {len(ODD_NAMES)} odd ones, and shares under it', not turned, turned)
+    check('new engine: a username with no address in front is turned away, and it says why',
+          all(ok is not True and 'address' in said for ok, said in new['no_address'].values()), new['no_address'])
     lost = [w for _, w in ODD_NAMES if w not in new['name_log']]
     check('  and writes each down as it is meant', not lost, (lost, sorted(new['name_log'], key=str)[:30]))
     check('new engine: keeps running and serving work after it', new['alive'] and new['serves_after'] is True,

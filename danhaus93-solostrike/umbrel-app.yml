@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.60"
+version: "3.9.61"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.61 — The right username for your miners
+
+
+  🧭 The setup assistant tells you the right username for your miners: your Bitcoin address, a dot and a name. It said that anything would do, but the pool turns away a miner without an address in front.
+
+
+  💰 A found block pays the address in the username of the miner that found it, not the one in Settings. Settings → Main says so now, and names your miners that pay another address. Each miner's window shows which address a block of it pays.
+
+
+  📝 The assistant's last pages, Minimal Mode and the note about the map pin use the names that the cards have today.
+
+
   v3.9.60 — One line per miner
 
 

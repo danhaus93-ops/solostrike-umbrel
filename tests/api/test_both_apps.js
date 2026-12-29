@@ -128,6 +128,7 @@ describe('LoneStrike and LoneStrike Cash with the same miners', { concurrency: t
         assert.deepEqual([s.shares.acceptedCount, s.shares.rejectedCount, s.shares.stale, s.shares.rejectReasons], [SENT * n, LOW * n, STALE * n, { Stale: STALE * n, 'Above target': LOW * n }], `${who}: shares`);
         assert.deepEqual([s.bestshare, s.bestshareLifetime, s.bestDiffPulse.d, s.trophies.now.best], [best, best, best, best], `${who}: the best share`);
         assert.deepEqual([s.totalWorkers, s.pool.workers, s.pool.users, s.pool.idle], [n, n, 1, 0], `${who}: its miners`);
+        assert.deepEqual(s.workers.map((w) => w.pays), names.map(() => null), `${who}: whose blocks pay the address in Settings`);
         assert.ok(['bronze', 'silver', 'gold'].every((k) => s.trophies.got[k]), `${who}: the trophies for a best share of ${best}: ${JSON.stringify(s.trophies.got)}`);
         for (const w of s.workers) assert.deepEqual([w.shareEvents.accepted, w.shareEvents.rejected, w.shareEvents.stale, w.shareEvents.rejectReasons, w.shareEvents.lastRejectReason], [SENT, LOW, STALE, { Stale: STALE, 'Above target': LOW }, 'Above target'], `${who}: ${w.name}`);
         if (s.yearReview) assert.equal(s.yearReview.bestShare, best, `${who}: the year's best share`);

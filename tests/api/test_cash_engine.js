@@ -797,6 +797,18 @@ test('a payout address in another spelling is the one that is saved', () => {
   assert.equal(asSaved('bc1qexampleexampleexampleexampleexample0', 'bc1qexampleexampleexampleexampleexample1'), 'bc1qexampleexampleexampleexampleexample0');
 });
 
+test('a miner whose username has another address than the one in Settings is known by it, in both apps', () => {
+  // in a process of its own: what is an address depends on the app
+  const ask = (coin, list) => JSON.parse(require('child_process').execFileSync(process.execPath, ['-e', `const { paysOther } = require(${JSON.stringify(path.join(SRC, 'validators.js'))}); console.log(JSON.stringify(${JSON.stringify(list)}.map(([n, s]) => paysOther(n, s))))`], { env: { ...process.env, LS_COIN: coin } }).toString());
+  const a = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', b = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4', old = '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2';
+  assert.deepEqual(ask('btc', [[`${a}.rig`, a], [a, a], [`${a}_rig`, a], [`${b}.rig`, a], [`${b}_my.rig`, a], [`${old}.rig`, a], ['rig', a], ['living_room', a], ['', a], [`${b}.rig`, null], [null, a]]),
+    [null, null, null, b, b, old, null, null, null, null, null]);
+  const q = 'qqfms97qs68c4aeqsynaakzgv678r9866vcxtjmzsm', o = 'qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a';
+  assert.deepEqual(ask('bch', [[`bitcoincash:${q}.rig`, q], [`${q}.rig (SV2)`, `bitcoincash:${q}`], [`BITCOINCASH:${q.toUpperCase()}.rig`, q], [`bitcoincash:${o}.rig`, q], [`${o}.rig`, `bitcoincash:${q}`],
+    // an old spelling beside a new one may be the same address: nothing is said. Two old ones can be told apart
+    [`${old}.rig`, q], [`${q}.rig`, old], [`${old}.rig`, '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'], [`${old}.rig`, old]]), [null, null, null, `bitcoincash:${o}`, o, null, null, old, null]);
+});
+
 test('server.js saves SV2 workers\' sparklines apart and gives them to the bridge', () => {
   const server = fs.readFileSync(path.join(SRC, 'server.js'), 'utf8');
   assert.ok(server.includes("(w.protocol === 'sv2' ? sv2StatusHistory : workersStatusHistory)[name] = w.statusHistory;"),
