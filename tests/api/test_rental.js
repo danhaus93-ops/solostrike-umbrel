@@ -119,6 +119,9 @@ test('a block ten minutes in: its reward, and the next one starts from nothing',
   // a block by someone else, one from yesterday, or one with nobody's name on it
   r.blocks([{ ...b, height: 962202, finder: `${ADDR}.bitaxe` }, { ...b, height: 962100, ts: T0 - 864e5 }, { ...b, height: 962203, finder: null }]);
   assert.equal(list()[0].blocks.length, 1);
+  // 3.9.62: the network kept another block in its place (chain-check.js): server.js hands it in like this
+  r.blocks([{ height: 962201, state: 'orphaned' }]);
+  assert.deepEqual(list()[0].blocks, []);
 });
 
 test("Cash's own record gives its reward in satoshis", () => {

@@ -583,8 +583,9 @@ def main():
         close, twice, digits, alike = [], [], [], []
         # 3.9.62: what is fine, what is a warning, and what is wrong. A warning was in the look's main color, which in
         # LoneStrike Cash and in Matrix is the very green of "all is well"
-        LAMPS = """() => { const e = document.body.appendChild(document.createElement('i')), c = ['green', 'warm', 'red'].map((k) => { e.style.color = `var(--${k})`; return getComputedStyle(e).color; }); e.remove();
-          const l = document.querySelector('.ss-status-dot-amber'); return { c, lamp: l && getComputedStyle(l, '::before').backgroundColor }; }"""
+        # measured where the lamp is: Greenback's cards are light, with darker colors than the page around them
+        LAMPS = """() => { const l = document.querySelector('.ss-status-dot-amber'), e = (l ? l.parentElement : document.body).appendChild(document.createElement('i')), c = ['green', 'warm', 'red'].map((k) => { e.style.color = `var(--${k})`; return getComputedStyle(e).color; }); e.remove();
+          return { c, lamp: l && getComputedStyle(l, '::before').backgroundColor }; }"""
         for app, theme, holiday in looks:
             st = {**state(app), 'hashrate': {**state(app)['hashrate'], 'current': 238.05e12}}
             st['workers'] = [{**w, 'health': 'amber' if i == 1 else 'green'} for i, w in enumerate(st['workers'])]

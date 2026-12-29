@@ -109,6 +109,9 @@ releaseNotes: >-
   🧭 The setup assistant fills in the IP address of your Umbrel, for many miners can't find umbrel.local, and you can change it there. Point at LoneStrike, in a miner's window, uses the same one.
 
 
+  🧱 Now and then two miners find a block at the same moment, and the network keeps only one of them. If it is not yours, LoneStrike tells you, with a red message and your webhook, and lists it as lost, for such a block pays nothing. Until now it went on counting as found.
+
+
   🔧 On a computer, Pool Internals names the mining engine and its version as they are.
 
 

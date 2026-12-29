@@ -66,6 +66,7 @@ const { writeJsonAtomic }               = require('./json-file');
 const { initBestDiffTracker, getBestDiffTracker } = require('./best-diff');
 const { startStratumHealthPoller, getStratumHealth } = require('./stratum-health');
 const { startBlockWatcher, makeLookupBlock } = require('./block-watcher');
+const { createChainCheck } = require('./chain-check');
 const { startShareWatcher, findShareByDiff, landedAt } = require('./share-watcher');
 const { createBeats, LAG: BEAT_LAG } = require('./share-beat');
 const { createHuntShares, detailOf } = require('./hunt-shares');      // 3.9.55
@@ -2518,7 +2519,8 @@ async function main() {
       if (record && v2 && v2.best > 0) record.record(v2.best, v2.bestBy && v2.bestBy.ts, v2.bestBy && v2.bestBy.key);
     }
     try {
-      if (!isCash) rentals.blocks((st.blocks || []).slice(0, 20));      // Cash's come from its engine, above
+      // Cash's come from its engine, above; one that lost its place in the chain is taken back
+      if (!isCash) rentals.blocks([...(st.blocks || []).slice(0, 20), ...(st.blockIssues || []).filter((i) => i && i.kind === 'orphaned').map((i) => ({ height: i.height, state: 'orphaned' }))]);
       st.rentals = rentals.list(st);
     } catch (e) { console.warn('[rentals]', e.message); }
     // 3.9.54: in the first seconds of LoneStrike Cash its SV2 miners aren't known yet. One that the V1 pool still
@@ -2545,6 +2547,8 @@ async function main() {
   if (!isCash) startBlockWatcher({ state, broadcast, fireHooks, savePersist, logDir: CKPOOL_LOG_DIR,
     lookupBlock: makeLookupBlock(rpc, process.env.POOL_SIGNATURE || 'LoneStrike on Umbrel/'),
     findFinder: (diff) => findShareByDiff(diff) });
+  // 3.9.62: a found block can still lose its place in the chain (LoneStrike Cash's engine looks after its own)
+  if (!isCash) { const look = createChainCheck({ state, rpc, fireHooks, savePersist }); setTimeout(look, 60 * 1000); setInterval(look, 10 * 60 * 1000); }
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast,
     onShare: (worker, line) => {
       rentals.share(worker, line);
