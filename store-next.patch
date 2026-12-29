@@ -1,0 +1,184 @@
+diff --git a/lonestrike/docker-compose.yml b/lonestrike/docker-compose.yml
+index 6d1ded92..4dda0712 100644
+--- a/lonestrike/docker-compose.yml
++++ b/lonestrike/docker-compose.yml
+@@ -16,7 +16,7 @@ services:
+       PROXY_AUTH_WHITELIST: "/metrics,/api/device,/manifest.webmanifest,/apple-touch-icon.png,/icon-192.png,/icon-512.png,/favicon-32.png"
+ 
+   init-permissions:
+-    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
++    image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+     user: "0:0"
+     restart: on-failure
+     environment:
+@@ -116,16 +116,21 @@ services:
+ 
+         echo "[init-permissions] complete"
+ 
+-  # ckpool built from upstream commit c6650dd (v1.2.0-216) by
++  # ckpool 1.9.2, built from upstream commit c7f288b by
+   # github.com/danhaus93-ops/lonestrike-ckpool, for any x86-64 or ARM64 CPU,
+-  # with LoneStrike's Stratum V2 patches (r6): SV2 shares reach the share log
+-  # like V1 shares; an SV2 share is held to the easier of its job's target and
+-  # the channel's current one (and the one before it for jobs sent before the
+-  # last change), as ckpool already does for V1 shares; and each accepted SV2
+-  # share is confirmed as soon as it is accepted, so miners show their real
+-  # response time.
++  # with LoneStrike's patches for Stratum V2, rentals, stats and memory (r14):
++  # SV2 shares reach the share log like V1 shares; an SV2 share is held to the
++  # easier of its job's target and the channel's current one (and the one before
++  # it for jobs sent before the last change), as ckpool already does for V1
++  # shares; and each accepted SV2 share is confirmed as soon as it is accepted,
++  # so miners show their real response time. A Stratum V1 hashrate rental, known
++  # by its worker's name (braiins, nicehash, rental) or by NiceHash's software,
++  # starts at the high-difficulty port's 500,000 on any port; other miners are
++  # unaffected. The status files give hashrates with five digits instead of
++  # three. Worker names may have any letters in them. A block template is in
++  # memory once, not twice, and freed memory goes back to the system.
+   ckpool:
+-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r6@sha256:1b5d99c9ad80f697f21fcfd89e4222481c02fbcddc55eaf473732be7c3c9de0c
++    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.9.2-c7f288b-r14@sha256:5943bc6acaad97c3ac5e18c06341ec591256a1c13d8c21dd6fc8db71f2e109be
+     user: "1000:1000"
+     depends_on:
+       init-permissions:
+@@ -161,7 +166,7 @@ services:
+   # block height (8 hex digits) are touched, never ckpool's pool/ and users/
+   # stats.
+   janitor:
+-    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
++    image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+     user: "1000:1000"
+     restart: on-failure
+     security_opt:
+@@ -170,7 +175,7 @@ services:
+       init-permissions:
+         condition: service_completed_successfully
+     environment:
+-      - KEEP_HOURS=24
++      - KEEP_HOURS=6
+       - WORKINFO_MINUTES=15
+       - LOG_MAX_MB=50
+     volumes:
+@@ -203,7 +208,7 @@ services:
+         done
+ 
+   stunnel:
+-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.30@sha256:49ca6c50f38177f48624ba888603b7de7c9d57b8255eea855436b8851c284d05
++    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.59@sha256:c80b8cc0b8d94c12f61d122faf05485fe17b9ec0771e9b4a1aa715de563a63bb
+     restart: on-failure
+     security_opt:
+       - no-new-privileges:true
+@@ -218,7 +223,7 @@ services:
+       - ${APP_DATA_DIR}/data/stunnel:/certs
+ 
+   api:
+-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.30@sha256:5510d774ee63f2986957918887034c499d3e5edbadddb0d0d45cee59aa35ec35
++    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.59@sha256:8c667ab5c392117eaef265847946ca887bdd2a3dbbfeb5a52246dcc7675f30d2
+     restart: on-failure
+     security_opt:
+       - no-new-privileges:true
+@@ -263,7 +268,7 @@ services:
+       - STRATUM_PORT_SV2=32227
+ 
+   ui:
+-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.30@sha256:66c57a145a9e430805ee96d7680ec477f551103a5710e60cbe67d58f6c7d35f4
++    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.59@sha256:33d02141b0f60045042650029b203cdfb546da0cbb7729e22532d754d1c581f0
+     restart: on-failure
+     security_opt:
+       - no-new-privileges:true
+diff --git a/lonestrike/umbrel-app.yml b/lonestrike/umbrel-app.yml
+index 6b61cec9..9ac2722b 100644
+--- a/lonestrike/umbrel-app.yml
++++ b/lonestrike/umbrel-app.yml
+@@ -4,7 +4,7 @@ storage:
+   dataRoot: data
+ category: bitcoin
+ name: LoneStrike
+-version: "3.9.30"
++version: "3.9.59"
+ tagline: Zero-fee solo Bitcoin mining pool with a real-time dashboard
+ description: >-
+   LoneStrike is a solo Bitcoin mining pool with a live dashboard. Your miners work on blocks built by your own Bitcoin node, so if one of them ever finds a block, the whole reward goes to your address. There are no pool fees and no middleman.
+@@ -24,7 +24,7 @@ description: >-
+ 
+   - Pool and tuning changes for supported miners, such as Bitaxe and NerdQaxe++, which you confirm first
+ 
+-  - Network blocks, fees, difficulty and power-cost estimates
++  - Network blocks, fees, difficulty and power-cost estimates, with amounts in your own currency
+ 
+   - A full-screen celebration if you ever find a block
+ 
+@@ -53,28 +53,60 @@ description: >-
+   **Network connections**
+ 
+ 
+-  LoneStrike fetches fees, recent blocks and prices from mempool.space. On Umbrel, the Pulse community map and the developer's alias registry start turned off. You can turn them on under Settings > Privacy, which connects to public nostr relays (optionally through Tor) and lets you share your hashrate, worker count, miner models and benchmarks, the height of any block you find, and optionally a rough location, under a random identity. Private Mode stops all of these connections.
++  LoneStrike fetches fees, recent blocks and prices from mempool.space, and prices from Coinbase in currencies mempool.space doesn't have. On Umbrel, the Pulse community map and the developer's alias registry start turned off. You can turn them on under Settings > Privacy, which connects to public nostr relays (optionally through Tor) and lets you share your hashrate, worker count, app version, system and theme, miner models and benchmarks, the height of any block you find, and optionally a rough location, under a random identity. Private Mode stops all of these connections.
+ releaseNotes: >-
+-  This update adds Christmas touches to Strike Force and to Christmas Eve,
+-  lets you join Pulse in one tap, fits Strike Force on laptop screens, shows
+-  your real share rate in the ticker, and draws Strike Velocity and Firepower
+-  the same way on every screen. Your ports, settings, miners and data carry
+-  over unchanged.
++  This update adds Steampunk, a new theme for the whole app, a trophy room, a weekly race on Pulse, a mode for a tablet on the wall, a new card for hashrate rentals, and a celebration on the Hunt card when you find a block. The cards use all of their room, the whole app is translated, and The Crew shows your miners as they really look. It also needs much less memory. Your ports, settings, miners and data carry over unchanged, and your theme stays as it is until you pick another.
+ 
+ 
+-  - Christmas, with the Holidays theme and its decorations on: a hashrate rental's Strike Force card gets snow, a red-and-green aurora, red and green jet trails, candy-cane share bars and a gold best share. Static Mode, Minimal Mode and the decoration settings turn it down with the rest.
++  - Steampunk (Settings → Themes): your hashrate on glowing Edison bulbs, a steam engine that runs while your node answers, a Tesla coil on Pulse for every pool, and a town around a clock tower that The Hunt's lightning lights up. A new theme is there at once, without loading the page again.
+ 
+-  - Christmas Eve's moon shows in full on every screen, and Santa's sleigh crosses it on every pass. Wide screens get the Christmas tree too, under The Crew.
++  - Find a block, and it breaks open over your whole screen, in your theme's color. The Hunt card celebrates it too: everything on it lights up, and for 24 hours it says BLOCK FOUND with the number of your block, in every theme. Settings → Hunt → Preview Celebration shows it.
+ 
+-  - Join Pulse in one tap: the Pulse card's JOIN PULSE turns Pulse on right there (it opened Settings at the first tab), the "What is Pulse?" pop-up offers Join Pulse or Not now, and the news has a Join button. Pulse stays opt-in and anonymous.
++  - Every strike on the Hunt card is a real share now, at the moment it lands, with its difficulty: the better the share, the bigger the strike, and a new best is gold. A rental's card shows its shares the same way. With the sounds on, you hear each one at that very moment.
+ 
+-  - Strike Force fits laptop screens: at 1366×768 and smaller, Top Strikes moves under the chart instead of being cut off, and on bigger screens the chart fills the card.
++  - The Nonce Field and the Hash Ticker are made of your real shares, too: each light stands where a share's nonce was among all 4.29 billion, and each falling strand is the hash of one. Tap any of them to see which miner found it. Below the Hash Ticker, your last share, your best share and what a block takes stand digit under digit.
+ 
+-  - The ticker's SHARES/M is your pool's real share rate. It showed hashrate ÷ 2³², hundreds of thousands a minute; it now matches Strike Velocity.
++  - Break the Block takes Strike Force's place while a hashrate rental mines: a block of crystal in your theme's color. Every share hits it with a pickaxe, the better the share, the larger. Each of its seven cracks takes a share 10x harder than the last, and a real block breaks it open. Next to it: how hard a block is, the rental's chance so far, its three best shares, its speed and what it should earn. In Steampunk it is the Iron Mole, a drill of its own.
+ 
+-  - Strike Velocity on a computer or a tablet now scales to your usual bars like the phone's: one burst of shares no longer flattens every other bar, it gets a capped white top, and Anomaly has its own color.
++  - Rent on the ports you already use, V1 or V2: name the worker braiins, nicehash or rental, and the pool gives it a difficulty made for big hashrate. Your own miners next to it keep theirs, and port 32225 works as it did.
+ 
+-  - The Firepower chart on a phone gets the wide-screen chart's fill under its line, which was so faint it all but disappeared on the busier looks.
++  - New to collect and to win: a trophy room with twelve trophies, from your first share to your own block, and The Luckiest Striker, a race on Pulse that starts every Monday. It goes by luck, so a Bitaxe has the same chance as a farm.
++
++  - Wall mode turns an old tablet into your pool's own screen, one big picture after the other. There are sounds, too, off until you switch them on, and quiet at night if you want. Both are in Settings → Display.
++
++  - Your miners are looked after, in Settings → My miners: the pool tells you when one runs hot, and if you want, it restarts one that hangs. A webhook can bring you a report of your week every Sunday, and a best share, a found block, a rental or a trophy turns into a picture you can save and post.
++
++  - The cards use all of their room. Six that had the same numbers as another card joined it, and there are new ones: your week hour by hour with a color key, when each miner was off, and why shares get refused, in plain words. The big hashrate shows two numbers after the point, exact at any size.
++
++  - Everything is translated now, in all 18 languages: the cards, Settings, the pop-ups, the news and messages to Discord. Only names, units and mining terms like hashrate stay in English.
++
++  - Amounts are in your own currency now. It starts with the time zone your phone or computer is set to, and Settings → Main has 147 to pick from. The switch in Settings → Privacy still turns prices off.
++
++  - Every theme has a coin of its own. On Pulse, the Strikers list shows which theme each pool uses.
++
++  - Pulse's globe comes closer, with two fingers, a double tap or the wheel, and turns with your finger. Pools in one place show how many they are until you are close enough to see each.
++
++  - The Crew shows your miners as they look, with photos of 21 models, from a Bitaxe to an Antminer S21. Shown as the wrong one? Tap its picture and pick yours from the list, or take a photo of your own: the app cuts the miner out of it by itself, and it stays on your node.
++
++  - The Holidays theme has a painted centerpiece for each of its 18 holidays, and a Year in Review from December 26th to January 15th, painted for Christmas and for New Year.
++
++  - Performance Mode holds every big animation still, and its map of the world has its real shape. News comes one story at a time.
++
++  - Much less memory: the mining engine kept every block template twice, and held on to memory it no longer needed, more with every day. On one Umbrel, side by side, the new version used less than half of what the old one did. It also asks your Bitcoin node for far less.
++
++  - A new mining engine: ckpool 1.9.2, from December 22nd, with LoneStrike's own changes on top. The line at the bottom shows the version that is running. Call your miners what you like: names with blanks, emoji or in any alphabet work now. Over Stratum V2, a name with damaged characters in it could stop the pool and wipe what was saved for its address.
++
++  - Easier to read: small print stands out more in the older themes, words that were cut off in other languages are whole, and the Escape key closes every window on a computer.
++
++  - More accurate numbers: the big hashrate is what your miners say themselves, as long as their shares bear it out, usually within 1%. From the shares alone it was often 15% off. Your odds come from the network's difficulty and your steady hashrate, and the network's hashrate is the average of the last 7 days, with the last 24 hours next to it. Both used to jump with luck. The forecast of the next difficulty change matches mempool.space. The slider on The Reckoning stays where you put it.
++
++  - Fixed for new installs and new devices: the app password comes before the setup, so the payout address you enter there is saved, a second phone goes straight to your dashboard, and your Stratum V2 address shows without loading the page again.
++
++  - Fixed: Backup & Migrate loads a backup with some history in it again (it was turned away as too large) and keeps that history, the CSV buttons save your miners and blocks again, and when you find a block the celebration starts at once and leaves nothing on the screen.
++
++  - Fixed on computers, tablets and a phone on its side: a number of values that were empty or wrong, like your strikes and how close your best share came, lights that stayed green when a port was down, and rows that covered each other in a low window. The big pages fit every phone held sideways. The Crew fills its panel, however few miners you have.
++
++  - Fixed: four wrong numbers (Hot Streak, which started over at every update, the trend of your best share, the fleet's efficiency and shares per second), empty 24H and 7D bars for your own miners after a rental, banners at the top that covered each other, and pop-ups as wide as the screen on a computer. The world map on Pulse comes with the app now, so it shows in Private Mode too.
+ 
+ developer: danhaus93-ops
+ website: https://github.com/danhaus93-ops/solostrike-umbrel
