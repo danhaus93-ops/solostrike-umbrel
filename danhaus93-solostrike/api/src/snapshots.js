@@ -1,7 +1,7 @@
 const fs = require('fs-extra');
 const path = require('path');
 const { writeJsonAtomic } = require('./json-file');
-const { ownName } = require('./worker-name');
+const { ownName, plainName, addressIn } = require('./worker-name');
 
 // 3.9.23: kept for 400 days (was 90), so a whole year is there for the Year in Review
 const MAX_DAILY_SNAPSHOTS = 400;
@@ -142,8 +142,6 @@ function mergeSnapshots(kept, legacy) {
 // miner of that name. Under each new name it came in again with the very same share, and the old line stayed. Gavin, with
 // white1 there three times and bitaxe602_2 three times: "Are these duplicates?"
 const AWAY_MS = 7 * 86400000;
-const plainName = (key) => ownName(key).replace(/ \(SV2\)$/, '').replace(/^[a-z]+:(?=[a-z0-9]{40})/i, '');
-const addressIn = (key) => { const s = String(key), own = ownName(s); return own === s ? '' : s.slice(0, s.length - own.length - 1).replace(/^[a-z]+:/i, '').toLowerCase(); };
 function oneLineEach(calls, state, now = Date.now()) {
   const workers = state.workers || {}, counters = state.shareCounters || {};
   const here = (key) => now - Math.max(Number((workers[key] || {}).lastSeen) || 0, Number((counters[key] || {}).lastShareAt) || 0) < AWAY_MS;

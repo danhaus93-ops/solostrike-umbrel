@@ -11,8 +11,8 @@ import { said, when } from '../../words.js';
 import { Case, Ghost, Trophy } from './art.jsx';
 import { Card, Csv, List, Part, fiveTones } from './kit.jsx';
 
-export default function ClaimCard({ topFinders, seen = 0, soloSeen, blocks, issues, blockAlert, workers, nameOf = (x) => x, lang = 'en', tt = (x) => x }) {
-  const F = (topFinders || []).filter(Boolean).slice(0, 5), TONE = fiveTones(), all = F.reduce((a, f) => a + f.count, 0) || 1, solo = (soloSeen || []).filter(Boolean).slice(0, 3), rows = blockFeedRows(blocks, issues), found = rows.filter((r) => r.kind === 'found'), newest = found[0], n = (blocks || []).length;
+export default function ClaimCard({ topFinders, seen = 0, soloSeen, blocks, issues, elsewhere, blockAlert, workers, nameOf = (x) => x, lang = 'en', tt = (x) => x }) {
+  const F = (topFinders || []).filter(Boolean).slice(0, 5), TONE = fiveTones(), all = F.reduce((a, f) => a + f.count, 0) || 1, solo = (soloSeen || []).filter(Boolean).slice(0, 3), rows = blockFeedRows(blocks, issues, elsewhere), found = rows.filter((r) => r.kind === 'found'), newest = found[0], n = (blocks || []).length;
   const day = (t) => when(t, { month: 'short', day: 'numeric', year: 'numeric' }, lang);
   return (
     <Card id="jumpers" title={tt('Claim Jumpers')} right={F.length ? <span className="lc-hr" style={{ color: 'var(--text-2)' }}>{tt('the last {n} blocks').replace('{n}', Math.max(seen, all))}</span> : null}>
@@ -35,7 +35,9 @@ export default function ClaimCard({ topFinders, seen = 0, soloSeen, blocks, issu
         </Case>
         {rows.length > 0 && (
           <List style={{ flex: '0 1 auto', maxHeight: '22cqh', marginTop: 'clamp(3px,1cqh,8px)' }}>
-            {rows.map((r) => (r.kind === 'lost' ? (
+            {rows.map((r) => (r.kind === 'elsewhere' ? (
+              <div key={r.key} className="lc-row lc-line" data-elsewhere={r.block.height} style={{ padding: '4px 0' }}><b className="lc-mono" style={{ fontSize: '.68rem', color: 'var(--text-2)' }}>#{fmtNum(r.block.height)}</b><span className="lc-w lc-note lc-cut">{tt('found on another pool, paid to you')}</span><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{r.ts ? timeAgo(r.ts) : ''}</span>{linkableHash(r.block.hash) && <a href={explorerBlockUrl(r.block.hash)} target="_blank" rel="noopener noreferrer" aria-label={`#${r.block.height}`} style={{ color: 'var(--text-2)', fontSize: 12, padding: '2px 4px' }}>↗</a>}</div>
+            ) : r.kind === 'lost' ? (
               <div key={r.key} className="lc-row lc-line ls-block-lost" style={{ padding: '4px 0' }}><span className="lc-r" style={{ fontSize: 13 }}>✕</span><div className="lc-w"><div className="lc-r lc-cut" style={{ fontSize: '.66rem', fontWeight: 600 }}>{said(r.issue.title)}</div><div className="lc-note lc-cut">{r.issue.finder ? `${nameOf(r.issue.finder)} · ` : ''}{r.issue.reason || (r.issue.kind === 'unsubmitted' ? tt('node did not answer') : tt('lost'))}</div></div><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{r.ts ? timeAgo(r.ts) : ''}</span></div>
             ) : (
               <div key={r.key} className="lc-row lc-line ls-block-found" style={{ padding: '4px 0' }}><b className="lc-g lc-mono" style={{ fontSize: '.68rem' }}>#{fmtNum(r.block.height)}</b><span className="lc-w lc-note lc-cut">{r.block.finder ? nameOf(r.block.finder) : linkableHash(r.block.hash) ? '' : tt('hash unknown')}</span><span className="lc-note" style={{ whiteSpace: 'nowrap' }}>{r.ts ? timeAgo(r.ts) : ''}</span>{linkableHash(r.block.hash) && <a href={explorerBlockUrl(r.block.hash)} target="_blank" rel="noopener noreferrer" aria-label={`#${r.block.height}`} style={{ color: 'var(--text-2)', fontSize: 12, padding: '2px 4px' }}>↗</a>}

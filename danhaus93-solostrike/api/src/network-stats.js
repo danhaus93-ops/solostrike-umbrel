@@ -600,7 +600,7 @@ function validateAndExtractEvent(ev, ourPubkey) {
 
 // ── Main controller factory ─────────────────────────────────────────────────
 // week: this pool's own week (week-luck.js, createWeek); champions: who won the last one (createChampions)
-function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_RELAYS, timings = {}, week = null, champions = null }) {
+function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_RELAYS, timings = {}, week = null, champions = null, strikes = null }) {
   const T = { grace: CONNECT_GRACE_MS, torWatchdog: TOR_WATCHDOG_MS, torRelayProbe: TOR_RELAY_PROBE_MS,
               torRecovery: 5 * 60 * 1000, reconnect: RECONNECT_DELAY_MS, health: 5000, handshake: 30 * 1000,
               reconnectMax: RECONNECT_MAX_MS, steady: RELAY_STEADY_MS,
@@ -723,6 +723,15 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
   };
   // v1.11.6: in-memory dedup set for strike-counting (re-built from persist on restart)
   const strikesSeen = new Set(cfg.networkStatsStrikesSeen || []);
+  // 3.9.63: a strike counts, and is shown, once our own node has said that the block was found with LoneStrike
+  // (strike-check.js). Older versions also tell of blocks that another pool found and that paid their owner
+  const ownStrikes = () => (Array.isArray(state.blocks) ? state.blocks : []).filter((b) => b && !b.external && b.state !== 'orphaned' && Number.isFinite(b.height));
+  const ownStrike = () => { const b = ownStrikes()[0]; return b && Number.isFinite(b.timestamp) ? { height: b.height, ts: Math.floor(b.timestamp / 1000) } : null; };
+  const strikeOf = (e, own) => {
+    if (own) return ownStrike();
+    const at = e.lastStrike && strikes ? strikes.of(e.lastStrike.height) : 0; return at > 0 ? { height: e.lastStrike.height, ts: at } : null;
+  };
+  if (strikes) strikes.tell(() => recomputeAggregates());
   state.networkStats.ownPubkey = pubkey;
 
   // ── Tier 3: Tor support with reachability test + auto-fallback ──────────
@@ -1235,7 +1244,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       isOwn: pk === pubkey,
       // v1.12.x: new fields surfaced for the Strikers modal
       firstSeen: e.firstSeen || e.receivedAt,
-      lastStrike: e.lastStrike || null,
+      lastStrike: strikeOf(e, pk === pubkey),
     })).sort((a, b) => b.hashrate - a.hashrate);
 
     state.networkStats.pools = activeEntries.length;
@@ -1288,29 +1297,24 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       }
     }
 
-    // v1.11.6: total cumulative strikes (block-find events) across all peers.
-    // Dedup by block height in `strikesSeen` so we don't double-count when
-    // peers rebroadcast their lastStrike for hours or multiple peers happen
-    // to broadcast the same height. Persist set to survive restart.
-    let strikeAdded = false;
-    for (const [, e] of activeEntries) {
-      if (e.lastStrike && Number.isFinite(e.lastStrike.height)) {
-        const h = Math.floor(e.lastStrike.height);
-        if (!strikesSeen.has(h)) {
-          strikesSeen.add(h);
-          state.networkStats.totalStrikesEver = (state.networkStats.totalStrikesEver || 0) + 1;
-          strikeAdded = true;
-        }
-      }
+    // v1.11.6: total cumulative strikes (block-find events) across all peers, each height once.
+    // Persisted to survive restart. 3.9.63: of the heights told of, those that were found with
+    // LoneStrike; until the node has said so of each, the number stays as it is
+    const ours = new Set(ownStrikes().map((b) => b.height)), heard = new Set([...strikesSeen, ...ours]), sure = [], rest = [];
+    for (const [, e] of activeEntries) if (e.lastStrike && Number.isFinite(e.lastStrike.height)) heard.add(Math.floor(e.lastStrike.height));
+    let open = false;
+    for (const h of heard) {
+      const at = ours.has(h) ? 1 : strikes ? strikes.of(h) : undefined;
+      if (at > 0) sure.push(h); else if (at !== 0) rest.push(h);
+      if (at === undefined) open = true;
     }
-    if (strikeAdded) {
-      // Cap persist set size — keep last 256 heights (more than enough for dedup)
-      const heights = Array.from(strikesSeen).slice(-256);
+    const heights = [...rest.slice(-64), ...sure.slice(-256)], total = open ? state.networkStats.totalStrikesEver || 0 : sure.length;
+    if (total !== state.networkStats.totalStrikesEver || heights.join() !== [...strikesSeen].join()) {
+      strikesSeen.clear(); for (const h of heights) strikesSeen.add(h);
+      state.networkStats.totalStrikesEver = total;
       cfg.networkStatsStrikesSeen = heights;
-      cfg.networkStatsTotalStrikesEver = state.networkStats.totalStrikesEver;
-      if (typeof savePersist === 'function') {
-        savePersist({ networkStatsStrikesSeen: heights, networkStatsTotalStrikesEver: state.networkStats.totalStrikesEver });
-      }
+      cfg.networkStatsTotalStrikesEver = total;
+      if (typeof savePersist === 'function') savePersist({ networkStatsStrikesSeen: heights, networkStatsTotalStrikesEver: total });
     }
   }
 
@@ -1329,7 +1333,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     if (!counts) return;   // 3.8.6: no miners online, nothing to say (see ownCensusCounts)
     const ourHashrate = counts.hashrate;
     const ourWorkers = counts.workers;
-    const ourBlocks = Array.isArray(state.blocks) ? state.blocks.length : 0;
+    const ourBlocks = ownStrikes().length;      // 3.9.63: not those that another pool found
     const ourVersion = state.version || 'unknown';
 
     const ourHashrateFields = censusHashrate(ourHashrate);   // 3.9.28: in full past 10 PH/s
@@ -1363,14 +1367,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
         : {}),
       // v1.12.x: broadcast our most recent found block so peers can show
       // "Recent Strikes" in their Pulse modal. state.blocks[0] is the latest.
-      ...(Array.isArray(state.blocks) && state.blocks.length > 0
-          && Number.isFinite(state.blocks[0].height)
-          && Number.isFinite(state.blocks[0].timestamp)
-        ? { lastStrike: {
-            height: state.blocks[0].height,
-            ts: Math.floor(state.blocks[0].timestamp / 1000),
-          } }
-        : {}),
+      ...(ownStrike() ? { lastStrike: ownStrike() } : {}),
       // v1.12.x: broadcast when this install joined the network. Lets peers
       // show our "Joined Nd ago" badge in their UI.
       ...(Number.isFinite(cfg.pulseFirstSeen) && cfg.pulseFirstSeen > 0

@@ -48,6 +48,20 @@ test('Solo Strikes: found and lost blocks together, newest first, by their real 
   assert.deepEqual(B.blockFeedRows(null, undefined), []);
 });
 
+test('one that paid you but was found on another pool is there as well, and is no found one (3.9.63)', () => {
+  const rows = B.blockFeedRows([{ height: 3, ts: T - 1000 }], [], [{ height: 983934, hash: HASH, ts: T }, { height: 983900, ts: 0 }]);
+  assert.deepEqual(rows.map((r) => [r.kind, r.block.height]), [['elsewhere', 983934], ['found', 3], ['elsewhere', 983900]]);
+  assert.equal(new Set(rows.map((r) => r.key)).size, 3);
+});
+
+test('an update has all blocks, or the latest 20 of more: one that was taken back goes at once (3.9.63)', () => {
+  const b = (h) => ({ height: h }), run = (from, n) => Array.from({ length: n }, (_, i) => b(from - i)), hs = (l) => l.map((x) => x.height);
+  assert.deepEqual(hs(B.blocksOf([b(9), b(5), b(2)], [b(9), b(2)])), [9, 2]); assert.deepEqual(B.blocksOf([b(9)], []), []); assert.deepEqual(hs(B.blocksOf([b(5)], [b(9), b(5)])), [9, 5]);
+  assert.deepEqual(hs(B.blocksOf(run(100, 50), run(100, 20))), hs(run(100, 50)), 'the older ones stay'); assert.deepEqual(hs(B.blocksOf(run(100, 50), run(101, 20))), hs(run(101, 51)), 'a new one on top');
+  assert.deepEqual(hs(B.blocksOf(run(100, 50), run(100, 21).filter((x) => x.height !== 95))), hs(run(100, 50)).filter((h) => h !== 95), 'one of the latest is taken back');
+  const had = [b(4)]; assert.equal(B.blocksOf(had, undefined), had); assert.deepEqual(hs(B.blocksOf(undefined, [b(1)])), [1]);
+});
+
 test('a block time from either field, and links only for a real hash', () => {
   assert.equal(B.blockTime({ timestamp: 5 }), 5);
   assert.equal(B.blockTime({ ts: 6, timestamp: 5 }), 6);

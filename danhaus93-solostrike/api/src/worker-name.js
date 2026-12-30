@@ -10,4 +10,10 @@ function ownName(full) {
   const own = s.slice(dot + 1); return own.trim() ? own : s.slice(0, dot);
 }
 
-module.exports = { ownName };
+// The name alone, and the address before it, however they were typed: with bitcoincash: or without, and "(SV2)" behind it or
+// not (3.9.60). Two that are the same miner's: one of them may stand without its address
+const plainName = (key) => ownName(key).replace(/ \(SV2\)$/, '').replace(/^[a-z]+:(?=[a-z0-9]{40})/i, '');
+const addressIn = (key) => { const s = String(key), own = ownName(s); return own === s ? '' : s.slice(0, s.length - own.length - 1).replace(/^[a-z]+:/i, '').toLowerCase(); };
+function sameMiner(a, b) { const x = addressIn(a), y = addressIn(b); return plainName(a) === plainName(b) && (!x || !y || x === y); }
+
+module.exports = { ownName, plainName, addressIn, sameMiner };

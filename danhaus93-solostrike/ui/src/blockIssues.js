@@ -33,10 +33,23 @@ export function blockAlertFor(state, now = Date.now()) {
            finder: i.finder || null, ts: Number(i.ts) || 0, more: open.length - 1 };
 }
 
-// Solo Strikes rows, newest first: found blocks and lost ones. Only found
-// blocks count toward the total.
-export function blockFeedRows(blocks, issues) {
+// The blocks after an update: `next` is all of them, or the latest 20 of more (state-transform.js).
+// Of what was there (`had`), only what is older than those is still wanted then.
+const LATEST = 20;
+export function blocksOf(had, next) {
+  if (!Array.isArray(next)) return had;
+  if (!Array.isArray(had) || next.length < LATEST || had.length <= next.length) return next;
+  const oldest = Math.min(...next.map((b) => (b && Number.isFinite(b.height) ? b.height : Infinity)));
+  return [...next, ...had.filter((b) => b && b.height < oldest)];
+}
+
+// Solo Strikes rows, newest first: found blocks and lost ones, and those that paid you but were
+// found on another pool (LoneStrike Cash, 3.9.63). Only found blocks count toward the total.
+export function blockFeedRows(blocks, issues, elsewhere) {
   const rows = [];
+  (Array.isArray(elsewhere) ? elsewhere : []).forEach((b, n) => {
+    if (b) rows.push({ kind: 'elsewhere', key: `e:${b.hash || b.height}:${blockTime(b) || n}`, ts: blockTime(b), block: b });
+  });
   (Array.isArray(blocks) ? blocks : []).forEach((b, n) => {
     if (b) rows.push({ kind: 'found', key: `b:${b.hash || b.height}:${blockTime(b) || n}`, ts: blockTime(b), block: b });
   });

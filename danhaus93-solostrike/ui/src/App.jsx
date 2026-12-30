@@ -12417,7 +12417,7 @@ function StrikersModal({ tt = (x) => x, networkStats, netDiff = null, onClose, o
     // Dedupe by height (one Striker per block — first wins, that's the legit finder)
     const byHeight = new Map();
     for (const s of strikes) {
-      if (!byHeight.has(s.height)) byHeight.set(s.height, s);
+      if (!byHeight.has(s.height) || s.isOwn) byHeight.set(s.height, s);      // 3.9.63: yours says YOU
     }
     return [...byHeight.values()]
       .sort((a, b) => (b.ts || 0) - (a.ts || 0))
@@ -16424,7 +16424,7 @@ export default function App() {
     closestcalls: <NearStrikes tt={tt} closestCalls={poolState?.snapshots?.closestCalls} netDiff={Number(poolState?.network?.difficulty) || 0} workers={workers} trend={poolState?.snapshots?.bestTrend} history={poolState?.shares?.bestHistory} nameOf={nameOf}/>,
     trophies: <TrophyCard tt={tt} state={poolState?.trophies} nameOf={nameOf}/>,
     luckrace: <RaceCard tt={tt} networkStats={poolState?.networkStats} mine={poolState?.weekLuck} ownTheme={ns.ownTheme || themeId} onJoinPulse={poolState?.privateMode ? null : joinPulse}/>,
-    jumpers: <ClaimCard tt={tt} lang={lang} topFinders={poolState?.topFinders} seen={(poolState?.netBlocks || []).length} soloSeen={poolState?.soloSeen} blocks={poolState?.blocks} issues={poolState?.blockIssues} blockAlert={blockAlert} workers={workers} nameOf={nameOf}/>,
+    jumpers: <ClaimCard tt={tt} lang={lang} topFinders={poolState?.topFinders} seen={(poolState?.netBlocks || []).length} soloSeen={poolState?.soloSeen} blocks={poolState?.blocks} issues={poolState?.blockIssues} elsewhere={poolState?.blocksElsewhere} blockAlert={blockAlert} workers={workers} nameOf={nameOf}/>,
     recent: <RecentBlocksPanel tt={tt} netBlocks={poolState?.netBlocks} privateMode={!!poolState?.privateMode}/>,
     health: <HealthStatusCard tt={tt} onOpen={(snap) => setHealthDetailSnapshot(snap)} lastShareAt={poolState?.shares?.lastShareAt} lastBlockAt={poolState?.netBlocks?.[0]?.timestamp ? poolState.netBlocks[0].timestamp * 1000 : null}/>,
     hashwindows: <HashWeek tt={tt} lang={lang} hashrate={poolState?.hashrate} pool={poolState?.pool} outages={poolState?.outages} crew={(workers || []).length} nameOf={nameOf}/>,

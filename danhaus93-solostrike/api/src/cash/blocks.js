@@ -37,23 +37,32 @@ function toSharedBlock(b) {
 // under STRIKES and stood in Solo Strikes as found. Now it is lost, as in LoneStrike: a message on top until you dismiss it, a
 // webhook, and a line of its own in Solo Strikes; everything that counts your blocks counts the others.
 // before: state.blockIssues, which knows what was dismissed. fresh: those to tell of now; one from days ago is only listed.
+//
+// 3.9.63: and a block that paid your address, but was found on another pool (the engine calls it external), is apart as well.
+// It had no party and no trophy, and still counted under STRIKES, stood in Solo Strikes as yours, and went out to Pulse as
+// your strike. signed: whether the block itself says LoneStrike (strike-check.js): then your other LoneStrike found it.
 const DAY = 86400000;
-function keptAndLost(list, before, now = Date.now()) {
-  const known = new Map((before || []).filter(Boolean).map((i) => [i.id, i])), kept = [], lost = [], fresh = [];
+function keptAndLost(list, before, now = Date.now(), signed = () => undefined) {
+  const known = new Map((before || []).filter(Boolean).map((i) => [i.id, i])), kept = [], lost = [], fresh = [], elsewhere = [];
   for (const b of list) {
     const s = toSharedBlock(b);
+    if (s.external) {
+      if (b.state === 'orphaned') continue;      // nobody's by now
+      const at = signed(s.height);
+      if (at > 0) s.external = false; else if (at !== undefined) { elsewhere.push(s); continue; }      // (undefined: the node is being asked)
+    }
     if (b.state !== 'orphaned') { kept.push(s); continue; }
     const id = `orphaned:${s.hash || s.height}`;
     let issue = known.get(id);
     if (!issue) {
-      issue = { id, ts: s.ts, ack: s.external || now - s.ts > DAY, kind: 'orphaned', height: s.height, hash: s.hash,
+      issue = { id, ts: s.ts, ack: now - s.ts > DAY, kind: 'orphaned', height: s.height, hash: s.hash,
         reason: null, finder: s.finder, protocol: s.protocol, shareDiff: s.shareDiff };
       Object.assign(issue, issueText(issue));
       if (!issue.ack) fresh.push(issue);
     }
     lost.push(issue);
   }
-  return { kept, lost, fresh };
+  return { kept, lost, fresh, elsewhere };
 }
 
 // New local blocks since the last look: what gets a celebration and a

@@ -476,6 +476,22 @@ def main():
         check('a lost block is listed in red, with why', 'Block 950,001 lost' in lost and 'stale-prevblk' in lost, lost)
         check('Hot Streak has its bar', pg.locator('[data-effort="61.3"]').count() == 1)
         pg.context.close()
+        # 3.9.63: a block that paid the owner's address and that another pool had found stood there as found, and was counted
+        st = state('bch')
+        st['blocksElsewhere'] = [{'height': 983934, 'hash': 'd1' * 32, 'timestamp': int(time.time() * 1000) - 8 * HOUR, 'external': True}]
+        pg = visit('bch', st)
+        card, row = pg.locator('[data-lc="jumpers"]'), pg.locator('[data-elsewhere="983934"]')
+        check('Cash: one that another pool found is listed as that, and not counted', row.count() == 1 and 'found on another pool, paid to you' in row.inner_text() and '8h' in row.inner_text() and '0 TOTAL' in card.inner_text().upper()
+              and pg.locator('.lc-case').get_attribute('data-case') == '0' and not [x for x in pg.evaluate(LOOK) if x.startswith('jumpers')], (row.count() and row.inner_text(), pg.evaluate(LOOK)))
+        check('  with its link', 'd1' * 32 in (row.locator('a').get_attribute('href') or ''), row.inner_html())
+        one = dict(st, blocks=[{'height': 982646, 'hash': 'a6' * 32, 'timestamp': int(time.time() * 1000) - 9 * DAY, 'ts': int(time.time() * 1000) - 9 * DAY}])
+        pg.live(one)
+        pg.wait_for_timeout(300)
+        had = pg.locator('[data-lc="jumpers"] .ls-block-found').count()
+        pg.live(dict(st, blocks=[]))
+        pg.wait_for_timeout(300)
+        check('  one that is taken back goes while the page is open', had == 1 and pg.locator('[data-lc="jumpers"] .ls-block-found').count() == 0 and not pg.errs, (had, pg.errs))
+        pg.context.close()
 
         print('[9] Nothing yet')
         for coin in ('btc', 'bch'):

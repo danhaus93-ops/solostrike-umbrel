@@ -3,6 +3,7 @@ import { heardBeats } from '../share-beat.js';
 import { sharesStale } from '../hunt-shares.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { tidy } from '../tidy.js';
+import { blocksOf } from '../blockIssues.js';
 // v3.3.0: the WebSocket carries the API key as a query param (headers aren't
 // settable on the browser WebSocket constructor). Read it fresh at connect
 // time from localStorage so a key pasted after page load still applies on the
@@ -290,15 +291,10 @@ export function usePool(again) {
             } else if (p.hashrate) {
               merged.hashrate = p.hashrate;
             }
-            // For blocks: if new data has fewer blocks than we already had,
-            // it's a truncated compact broadcast — keep the longer history.
-            if (Array.isArray(newData.blocks) && Array.isArray(p.blocks)
-                && newData.blocks.length < p.blocks.length) {
-              // Merge: take new top-N (fresh) + old beyond that (historical)
-              const seen = new Set(newData.blocks.map(b => b.height ?? b.hash));
-              const oldExtra = p.blocks.filter(b => !seen.has(b.height ?? b.hash));
-              merged.blocks = [...newData.blocks, ...oldExtra];
-            }
+            // For blocks: a compact broadcast has the latest 20 only — keep the longer history.
+            // 3.9.63: one with fewer has them all, and what it hasn't is no block of yours any more:
+            // it stood there, and was counted, until the page was loaded again
+            merged.blocks = blocksOf(p.blocks, newData.blocks);
             return merged;
           });
         }

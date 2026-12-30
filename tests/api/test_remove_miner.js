@@ -8,7 +8,8 @@ const fs = require('node:fs'), net = require('node:net'), os = require('node:os'
 const { spawn } = require('node:child_process');
 
 const SRC = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api', 'src');
-const { createRemoved } = require(path.join(SRC, 'removed.js'));
+const { createRemoved, createRenamed } = require(path.join(SRC, 'removed.js'));
+const { sameMiner } = require(path.join(SRC, 'worker-name.js'));
 const HOUR = 3600e3, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('what was taken off stays off until its next share, and is forgotten once its 24 hours are long over', () => {
@@ -75,4 +76,59 @@ test("LoneStrike Cash's SV2 pool: the same, for as long as its engine goes on li
     await look([row('old', 1, { accepted: 10 }), row('new', 2)]); assert.deepEqual(on(), ['new', 'old'], 'its next share'); assert.equal(state.workers[`${ADDR}.old`].status, 'online'); assert.equal(state.workers[`${ADDR}.old`].bestever, 13e6);
     assert.deepEqual(state.removed.save(), {});
   } finally { Date.now = real; }
+});
+
+// ── renamed in the app's own Controls: "should the old name leave the list by itself once the new name is mining?" "Yes, add it"
+test('two names of one miner, however they are written', () => {
+  const A = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', C = 'qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt';
+  for (const [a, b] of [[`${A}.BA601`, `${A}.BA601`], [`${A}.BA601`, `${A.toUpperCase()}_BA601`], [`bitcoincash:${C}.x`, `${C}.x`], [`bitcoincash:${C}.x (SV2)`, 'x'], [A, A]]) assert.ok(sameMiner(a, b) && sameMiner(b, a), `${a} and ${b}`);
+  for (const [a, b] of [[`${A}.BA601`, `${A}.BA602`], [`${A}.x`, `bc1qexampleexampleexampleexampleexample0.x`], [`${A}.ba601`, `${A}.BA601`], [A, `${A}.x`]]) assert.ok(!sameMiner(a, b), `${a} and ${b}`);
+});
+
+test('the old name goes when it is off and its miner sends shares under the new one, and not before', () => {
+  let t = 1_800_000_000_000; const A = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', n = (x) => `${A}.${x}`, r = createRenamed(null, () => t);
+  const w = (name, ago, status = ago < 120e3 ? 'online' : 'offline') => ({ name: n(name), lastSeen: t - ago, status }), list = (...l) => Object.fromEntries(l.map((x) => [x.name, x]));
+  r.note(n('bitaxe1'), n('BA601')); t += 60e3;
+  assert.deepEqual(r.gone(list(w('bitaxe1', 70e3), w('BA601', 3e3))), [], 'its last shares are a minute old'); t += 90e3;
+  assert.deepEqual(r.gone(list(w('bitaxe1', 160e3))), [], 'nothing came under the new name yet: it is off, and that is said'); assert.deepEqual(r.gone(list(w('bitaxe1', 160e3), w('BA601', 200e3, 'offline'))), [], 'a miner that had that name before');
+  const again = createRenamed(JSON.parse(JSON.stringify(r.save())), () => t); assert.deepEqual(again.gone(list(w('bitaxe1', 160e3), w('BA601', 3e3))), [n('bitaxe1')], 'over a restart'); assert.deepEqual(again.save(), {}, 'once');
+  assert.deepEqual(r.gone(list(w('bitaxe1', 5e3), w('BA601', 3e3))), [], 'a second miner goes on under the old name');
+  // the same name again (another pool address, say), and there and back
+  const x = createRenamed(null, () => t); x.note(n('BA601'), n('BA601')); assert.deepEqual(x.save(), {}); x.note(n('a'), n('b')); x.note(n('b'), n('a')); assert.deepEqual(x.save(), { [n('b')]: { to: n('a'), at: t } });
+  t += 1e3; assert.deepEqual(x.gone(list(w('a', 0), w('b', 300e3))), [n('b')]); x.note(n('a'), ''); x.note(n('a'), null); assert.deepEqual(x.save(), {});
+  x.note(n('a'), n('c')); t += 49 * HOUR; assert.deepEqual(x.gone(list(w('a', 300e3), w('c', 0))), []); for (const bad of [undefined, 'x', 7, ['a'], { a: 1, b: null, c: { to: 5, at: 1 } }]) assert.deepEqual(createRenamed(bad).save(), {});
+});
+
+test('the whole way: a Bitaxe is told its new name in Controls, and only that one is on the list', async () => {
+  const http = require('node:http'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-rename-')), cfg = path.join(dir, 'cfg'), logs = path.join(dir, 'logs'), user = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
+  // a Bitaxe with the newest firmware: it keeps what it is sent
+  const pools = [{ id: 0, stratumURL: '192.168.1.50', stratumPort: 3333, stratumUser: `${user}.bitaxe1` }], got = [], body = (q) => new Promise((r) => { let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => r(b)); });
+  const axe = http.createServer(async (q, a) => {
+    const b = await body(q); a.setHeader('content-type', 'application/json'); if (q.method !== 'GET') got.push([q.method, q.url]);
+    if (q.method === 'PATCH') for (const p of JSON.parse(b).pools || []) Object.assign(pools[p.id], p);
+    a.end(q.method === 'GET' ? JSON.stringify({ ASICModel: 'BM1370', boardVersion: '601', version: 'v2.15.4', hostname: 'bitaxe', hashRate: 1200, temp: 55, power: 17, fanspeed: 40, uptimeSeconds: 900, frequency: 525, coreVoltage: 1150, primaryPoolIndex: 0, pools, ...pools[0] }) : '{}');
+  });
+  await new Promise((r) => axe.listen(0, '127.0.0.1', r));
+  fs.mkdirSync(cfg); fs.writeFileSync(path.join(cfg, 'config.json'), JSON.stringify({ payoutAddress: user, privacy: { pulse: false, registry: false, fees: false, blocks: false, price: false, mapData: false }, minerPolling: false }));
+  fs.writeFileSync(path.join(cfg, 'worker-meta.json'), JSON.stringify({ byWorker: { [`${user}.bitaxe1`]: { ip: '10.9.8.7', userAgent: 'bitaxe/BM1370/v2.15.4', lastSeen: Date.now() } } }));
+  fs.writeFileSync(path.join(cfg, 'net.js'), "const http = require('http'); for (const f of ['request', 'get']) { const real = http[f]; http[f] = (o, ...r) => real.call(http, o && o.host === '10.9.8.7' ? { ...o, host: '127.0.0.1', port: Number(process.env.AXE_PORT) } : o, ...r); }");
+  const list = (...l) => files(logs, user, [...l, ['S19XP', 4, 5e9]]); list(['bitaxe1', 3, 13e6]);
+  const port = await free(), start = () => spawn(process.execPath, ['-r', path.join(cfg, 'net.js'), path.join(SRC, 'server.js')], { stdio: 'ignore', env: { ...process.env, AXE_PORT: String(axe.address().port), PORT: String(port), CONFIG_DIR: cfg, CKPOOL_LOG_DIR: logs, CKPOOL_CONFIG_DIR: logs, BITCOIN_RPC_HOST: '127.0.0.1', BITCOIN_RPC_PORT: '1', NODE_ENV: 'production', APP_PASSWORD: 'app-password-1', LISTEN_HOST: '127.0.0.1' } });
+  let key = ''; const url = `http://127.0.0.1:${port}`, get = async (u) => (await fetch(url + u, { headers: { 'x-api-key': key } })).json(), post = async (u, b) => { const r = await fetch(url + u, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key }, body: b && JSON.stringify(b) }); return { status: r.status, ...(await r.json()) }; };
+  const crew = async () => Object.fromEntries((await get('/api/state')).workers.map((w) => [w.name.slice(user.length + 1), w.status])), until = async (ok) => { let c; for (let i = 0; i < 60; i++) { c = await crew().catch(() => ({})); if (ok(c)) break; await wait(100); } return c; };
+  const up = async () => { for (let i = 0; i < 150; i++) { await wait(100); try { await get('/api/health'); key = (await post('/api/auth/login', { password: 'app-password-1' })).key; return; } catch { /* not yet */ } } };
+  let proc = start();
+  try {
+    await up(); assert.deepEqual(await until((c) => c.bitaxe1), { bitaxe1: 'online', S19XP: 'online' });
+    await post(`/api/miners/poll/${encodeURIComponent(`${user}.bitaxe1`)}`);
+    for (let i = 0; i < 40 && !((await get('/api/state')).workers.find((w) => w.name.endsWith('.bitaxe1')) || {}).ip; i++) await wait(100);
+    const r = await post(`/api/miners/control/${encodeURIComponent(`${user}.bitaxe1`)}`, { action: 'pool', url: '192.168.1.50', port: 3333, user: `${user}.BA601`, password: 'x', restart: true });
+    assert.deepEqual([r.status, r.ok, pools[0].stratumUser, got.map((g) => g[0])], [200, true, `${user}.BA601`, ['PATCH', 'POST']], JSON.stringify(r));
+    // it mines on under the new name; for two minutes the old one's last share is fresh
+    await wait(1100); list(['bitaxe1', 5, 13e6], ['BA601', 0, 9e3]); assert.deepEqual(await until((c) => c.BA601), { bitaxe1: 'online', BA601: 'online', S19XP: 'online' });
+    // then it would be off: nobody ever sees it so
+    const seen = new Set(); list(['bitaxe1', 125, 13e6], ['BA601', 0, 9e3]); for (let i = 0; i < 40; i++) { const c = await crew(); if (c.bitaxe1) seen.add(c.bitaxe1); await wait(100); }
+    assert.deepEqual([await crew(), [...seen].filter((x) => x !== 'online')], [{ BA601: 'online', S19XP: 'online' }, []]);
+    proc.kill('SIGTERM'); await new Promise((d) => proc.once('exit', d)); list(['bitaxe1', 140, 13e6], ['BA601', 0, 9e3]); proc = start(); await up(); await until((c) => c.BA601); await wait(2500); assert.deepEqual(await crew(), { BA601: 'online', S19XP: 'online' }, 'after a restart');
+  } finally { proc.kill('SIGKILL'); axe.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

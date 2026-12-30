@@ -49,7 +49,8 @@ const minerControl                      = require('./miner-control');
 const { createTrophies, facts: trophyFacts } = require('./trophies');      // 3.9.51
 const weekLuck = require('./week-luck');
 const weekReport = require('./week-report');
-const { createRemoved } = require('./removed');      // 3.9.63: offline miners taken off the list by hand
+const { createRemoved, createRenamed } = require('./removed');      // 3.9.63: offline miners taken off the list
+const { createStrikeCheck } = require('./strike-check');      // 3.9.63: was a block found with LoneStrike?
 const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { mergeMinerModels }              = require('./miner-models');
 const { createMinerPhotos, mergeMinerPhotos, LARGEST: LARGEST_PHOTO } = require('./miner-photos');
@@ -104,10 +105,10 @@ const PUBLIC_FEES_URL    = 'https://mempool.space/api/v1/fees/recommended';
 const PUBLIC_BLOCKS_URL  = 'https://mempool.space/api/v1/blocks';
 
 let networkStatsController = null;
+let renamed = createRenamed(), strikeCheck = null;      // 3.9.63: both with what was kept of them, from main()
 
 // ── State ──────────────────────────────────────────────────────────────────
 const state = {
-  removed: createRemoved(),      // what was saved of it comes with the rest (loadPersist)
   status: 'starting',
   payoutAddress: null,
   coin: COIN.id,   // 'btc' or 'bch' (LoneStrike Cash), fixed per install
@@ -1910,6 +1911,8 @@ app.post('/api/miners/control/:workerName', async (req, res) => {
     const result = await minerControl.dispatch(ip, adapter, action, body, ctx);
     if (!result.ok) return res.status(502).json(result);
     if (minerCare) minerCare.hands(name);      // 3.9.51: its owner is at it
+    // 3.9.63: under another name from now on: the old one goes by itself
+    if (action === 'pool' && result.applied) { renamed.note(name, result.applied.user); savePersist({ renamedMiners: renamed.save() }); }
     res.json(result);
   } catch (e) {
     console.error("[api error]", req.method, req.path, e && (e.stack || e.message));
@@ -2238,8 +2241,8 @@ function startCashEngineBridge() {
     await cashBridge.poll();
     const list = cashBridge.blocks();
     if (!list) return;
-    const { kept, lost, fresh } = keptAndLost(list, state.blockIssues), same = lost.length === (state.blockIssues || []).length;
-    state.blocks = kept; state.blockIssues = lost;
+    const { kept, lost, fresh, elsewhere } = keptAndLost(list, state.blockIssues, Date.now(), strikeCheck.of), same = lost.length === (state.blockIssues || []).length;
+    state.blocks = kept; state.blockIssues = lost; state.blocksElsewhere = elsewhere;      // 3.9.63: paid you, found on another pool
     if (fresh.length || !same) savePersist({ blockIssues: lost });
     for (const issue of fresh) {
       console.warn(`[cash] ⚠ ${issue.title}: ${issue.message}`);
@@ -2365,7 +2368,10 @@ async function main() {
       if (Array.isArray(hist)) state.sv2StatusHistory[name] = hist.filter(p => p && p.ts > cutoff);
     }
   }
-  state.removed = createRemoved(persist.removedMiners);      // 3.9.63, before any miner is put on the list
+  // 3.9.63: before any miner is put on the list
+  Object.defineProperty(state, 'removed', { value: createRemoved(persist.removedMiners), writable: true });      // (not for the pages)
+  renamed = createRenamed(persist.renamedMiners);
+  strikeCheck = createStrikeCheck({ rpc, saved: persist.strikeCheck, save: (o) => savePersist({ strikeCheck: o }) });
   if (persist.workersStatusHistory && typeof persist.workersStatusHistory === 'object') {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     for (const [name, hist] of Object.entries(persist.workersStatusHistory)) {
@@ -2539,6 +2545,9 @@ async function main() {
       const v2 = st.cashEngine && st.cashEngine.sv2, record = getBestDiffTracker();
       if (record && v2 && v2.best > 0) record.record(v2.best, v2.bestBy && v2.bestBy.ts, v2.bestBy && v2.bestBy.key);
     }
+    // 3.9.63: the old name of a miner that sends its shares under a new one, before anything says that it is off
+    const left = renamed.gone(st.workers || {});
+    if (left.length) { for (const n of left) { st.removed.add(n); delete st.workers[n]; } savePersist({ removedMiners: st.removed.save(), renamedMiners: renamed.save() }); }
     try {
       // Cash's come from its engine, above; one that lost its place in the chain is taken back
       if (!isCash) rentals.blocks([...(st.blocks || []).slice(0, 20), ...(st.blockIssues || []).filter((i) => i && i.kind === 'orphaned').map((i) => ({ height: i.height, state: 'orphaned' }))]);
@@ -2583,7 +2592,7 @@ async function main() {
   // tick on). It used to be made by the first accepted share, without
   // savePersist, so the Pulse Best Diff record was never saved.
   initBestDiffTracker({ state, savePersist });
-  networkStatsController = startNetworkStats({ state, cfg, savePersist, getLive: getAllLive, week: myWeek, champions });
+  networkStatsController = startNetworkStats({ state, cfg, savePersist, getLive: getAllLive, week: myWeek, champions, strikes: strikeCheck });
 
   // iter28-fix: persist Strike Velocity ring buffer + per-worker uptime
   // sparklines to disk every 60 seconds so they survive restarts.
