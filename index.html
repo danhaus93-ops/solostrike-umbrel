@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The LoneStrike manuals</title>
+<meta name="description" content="Every card, every button and every setting of LoneStrike and LoneStrike Cash, explained with pictures from the app.">
+<meta property="og:title" content="The LoneStrike manuals">
+<meta property="og:description" content="Every card, every button and every setting of LoneStrike and LoneStrike Cash, explained with pictures from the app.">
+<meta property="og:image" content="https://danhaus93-ops.github.io/solostrike-umbrel/cover-lonestrike.jpg">
+<meta name="theme-color" content="#0c0d10">
+<style>
+@font-face{font-family:Petch;font-weight:700;src:url(petch-700.woff2);font-display:swap}
+@font-face{font-family:Plex;src:url(plex-400.woff2);font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0c0d10;color:#f2efe9;font:17px/1.5 Plex,system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:clamp(28px,6vw,64px) 20px 48px}
+h1,h2{font-family:Petch,system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,6vw,46px)}
+.sub{margin:10px 0 clamp(26px,5vw,44px);color:#b9b5ad;max-width:42em}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:clamp(28px,5vw,44px)}
+section{--c:#f7931a;--on:#1a1200;display:flex;flex-direction:column}
+.cash{--c:#2fcf8e;--on:#04150f}
+.cover{display:block;border-radius:10px;overflow:hidden;border:1px solid #2b2d33;margin-bottom:18px}
+.cover img{display:block;width:100%;height:auto;aspect-ratio:850/1100;object-fit:cover}
+h2{font-size:25px;color:var(--c)}
+section p{margin:6px 0 16px;color:#b9b5ad}
+.go{display:block;text-align:center;background:var(--c);color:var(--on);font:700 18px/1 Petch,system-ui,sans-serif;padding:16px;border-radius:9px;text-decoration:none}
+.or{display:flex;justify-content:center;gap:24px;margin-top:8px}
+.or a{color:var(--c);padding:10px 4px;text-underline-offset:3px}
+a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+footer{margin-top:clamp(32px,6vw,56px);color:#8f8b84;font-size:15px} footer a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+  <h1>The LoneStrike manuals</h1>
+  <p class="sub">Every card, every button and every setting, explained with pictures from the app.</p>
+  <div class="two">
+    <section>
+      <a class="cover" data-book="LoneStrike-Manual" href="LoneStrike-Manual.pdf"><img src="cover-lonestrike.jpg" width="850" height="1100" alt="Cover of the LoneStrike manual"></a>
+      <h2>LoneStrike</h2>
+      <p>Solo Bitcoin mining on your own node.</p>
+      <a class="go" data-book="LoneStrike-Manual" href="LoneStrike-Manual.pdf">Open the manual</a>
+      <div class="or"><a href="LoneStrike-Manual-Phone.pdf">Phone version</a><a href="LoneStrike-Manual.pdf">PC version</a></div>
+    </section>
+    <section class="cash">
+      <a class="cover" data-book="LoneStrike-Cash-Manual" href="LoneStrike-Cash-Manual.pdf"><img src="cover-lonestrike-cash.jpg" width="850" height="1100" alt="Cover of the LoneStrike Cash manual"></a>
+      <h2>LoneStrike Cash</h2>
+      <p>Solo Bitcoin Cash mining on your own node.</p>
+      <a class="go" data-book="LoneStrike-Cash-Manual" href="LoneStrike-Cash-Manual.pdf">Open the manual</a>
+      <div class="or"><a href="LoneStrike-Cash-Manual-Phone.pdf">Phone version</a><a href="LoneStrike-Cash-Manual.pdf">PC version</a></div>
+    </section>
+  </div>
+  <footer>Both are free, in Umbrel’s App Store. The code is on <a href="https://github.com/danhaus93-ops">GitHub</a>.</footer>
+</main>
+<script>
+// the big button opens the phone version on a phone or a tablet, as the Manual button in the app does
+(function () {
+  var n = navigator, hand = /iPhone|iPad|iPod|Android/i.test(n.userAgent) || (n.platform === 'MacIntel' && n.maxTouchPoints > 1) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
+  if (hand) document.querySelectorAll('[data-book]').forEach(function (a) { a.href = a.dataset.book + '-Phone.pdf'; });
+})();
+</script>
+</body>
+</html>
