@@ -92,7 +92,7 @@ export default function NearStrikes({ closestCalls, netDiff = 0, workers, trend,
     return <Card id="near" title={tt('Near Strikes')}><div className="lc-empty">{list.length ? tt('awaiting net diff…') : tt('Building leaderboard…')}<span style={{ color: 'var(--amber)', fontSize: '.65rem' }}>{tt('Shares tracked as they come in')}</span></div></Card>;
   }
   return (
-    <Card id="near" title={tt('Near Strikes')} right={<span className="lc-hr"><ShareButton className="lc-link lc-share" kind="best-share" tt={tt} draw={() => { const c = list[0], w = (workers || []).find((x) => x.name === c.workerName); return drawBest({ best: c.diff, need: netDiff, who: nameOf(c.workerName), hr: w ? w.hashrate1d || w.hashrate1h || w.hashrate || 0 : 0, at: c.ts }, tt); }}>{tt('Share')} <ShareIcon/></ShareButton></span>}>
+    <Card id="near" title={tt('Near Strikes')} right={<span className="lc-hr"><ShareButton className="lc-link lc-share" kind="best-share" tt={tt} draw={() => { const c = list[0], w = (workers || []).find((x) => x.name === c.workerName); return drawBest({ best: c.diff, need: netDiff, who: nameOf(c.workerName), hr: w ? w.hashrate24h || w.hashrate1h || w.hashrate || 0 : 0, at: c.ts }, tt); }}>{tt('Share')} <ShareIcon/></ShareButton></span>}>
       <div className="lc-grow" style={{ position: 'relative' }}><Column list={list} netDiff={netDiff} workers={workers} nameOf={nameOf} tt={tt}/></div>
       <Part title={tt('Best share, 48 hours')} right={steps.rose ? tt('new best {t}').replace('{t}', timeAgo(steps.rose)) : null} className="t3">
         {steps.pts.length > 1 ? <Steps pts={steps.pts} rose={steps.rose}/> : <div className="lc-note">{tt('Collecting data…')}</div>}

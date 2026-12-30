@@ -523,7 +523,7 @@ function Crew({ workers, care, aliases, displayName, onWorkerClick }){
         const lim=tempFor(w.name),tcls=tC==null?'':tC>=lim.red?'hot':tC>=lim.amber?'warm':tC>=lim.amber-5?'cool':'ok';
         const fan=Number.isFinite(live.fanPct)?Math.round(live.fanPct)+'%':(Number.isFinite(live.fanRpm)?fmtNum(live.fanRpm):'—');
         const fw=(live.firmwareVersion||w.minerVendor||'—').toString().split(' ')[0];
-        const acc=Number.isFinite(w.acceptRate)?(w.acceptRate>=0.9995?'100':(w.acceptRate*100).toFixed(1))+'%':'—';
+        const done=(w.shares||0)+(w.rejected||0), rate=done>0?(w.shares||0)/done:null, acc=rate==null?'—':(rate>=0.9995?'100':(rate*100).toFixed(1))+'%';      // 3.9.62: it read w.acceptRate, which the server never sent
         const SLOTS=96; const samples=(Array.isArray(w.statusHistory)?w.statusHistory:[]).filter(Boolean).slice(-SLOTS); const ph=SLOTS-samples.length;
         const name=(displayName?displayName(w.name,aliases):w.name)||'—';
         return (
@@ -552,7 +552,7 @@ function FleetTable({ workers, aliases, displayName, onWorkerClick }){
       vr:Number.isFinite(live.vrTempC)?Math.round(live.vrTempC):null,
       fan:Number.isFinite(live.fanRpm)?live.fanRpm:null,
       boards:Array.isArray(live.tempDetails)&&live.tempDetails.length?live.tempDetails.map(td=>Math.round(td.tempC)).join('·'):'—',
-      best:w.bestshare||0, diff:w.diff||0, lim:tempFor(w.name), fw:live.firmwareVersion||'—', up:live.uptimeSec,
+      best:w.bestshare||0, diff:w.shareEvents?.lastDiff||w.diff||0, lim:tempFor(w.name), fw:live.firmwareVersion||'—', up:live.uptimeSec,
       online:(w.hashrate||0)>0 && w.status!=='offline',
     };
   }),[workers,aliases,displayName]);
@@ -767,7 +767,8 @@ export default function DesktopPages({
   const svFmt=v=>v>0?(v>=1?v.toFixed(1)+'/s':(v*60).toFixed(1)+'/m'):'—';
 
   // share stats
-  const _ta=shares.acceptedCount||0, _tr=shares.rejectedCount||0, _ts=shares.stale||0, _gt=_ta+_tr+_ts;
+  // (3.9.62: the stale ones are refused, too: here they were left out, and page 5 gave another percentage for the same shares)
+  const _ta=shares.acceptedCount||0, _tr=(shares.rejectedCount||0)+(shares.stale||0), _gt=_ta+_tr;
   const acc=_gt>0?((_ta/_gt)*100).toFixed(2)+'%':'—';
   const rej=_gt>0?((_tr/_gt)*100).toFixed(2)+'%':'—';
   // match mobile card thresholds: accept green only if >99.9% else amber; reject green<0.5, amber<2, red>=2
@@ -929,7 +930,7 @@ export default function DesktopPages({
             </div>
             <div className="band b-data" style={{gridTemplateColumns:'1fr 1fr 1fr 1fr',minHeight:0,alignSelf:'end'}}>
               <div className="col" style={{paddingLeft:0,borderLeft:0}}><FitLine as="div" className="ch" least={0.7}>{tt('General Info')}</FitLine>{DL(_tt('Pool runtime'),pool.runtimeSec?fmtUptime(pool.runtimeSec):'—')}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Accept'),acc,accCls)}{IS_CASH?DL(_tt('Pool'),[engineOf(poolState).name,engineOf(poolState).version].filter(Boolean).join(' ')):DL(_tt('ckpool'),engineOf(poolState).version||'solo')}</div>
-              <div className="col"><FitLine as="div" className="ch" least={0.7} or={[tt('Share Stats'),tt('Shares')]}>{`${tt('Share Stats')}${since?` · ${since}`:''}`}</FitLine>{DL(_tt('Accepted'),fmtCount(shares.acceptedCount),'green')}{DL(_tt('Rejected'),fmtNum(shares.rejectedCount))}{DL(_tt('Accept'),acc,accCls)}{DL(_tt('Reject'),rej,rejCls)}</div>
+              <div className="col"><FitLine as="div" className="ch" least={0.7} or={[tt('Share Stats'),tt('Shares')]}>{`${tt('Share Stats')}${since?` · ${since}`:''}`}</FitLine>{DL(_tt('Accepted'),fmtCount(shares.acceptedCount),'green')}{DL(_tt('Rejected'),fmtNum(_tr))}{DL(_tt('Accept'),acc,accCls)}{DL(_tt('Reject'),rej,rejCls)}</div>
               <div className="col"><FitLine as="div" className="ch" least={0.7}>{tt('Best Share — Trend')}</FitLine><TsLine data={(()=>{const a=Array.isArray(shares.bestHistory)?shares.bestHistory:(Array.isArray(shares.bestHistoryTail)?shares.bestHistoryTail:[]);return a.map(b=>b.best).filter(Number.isFinite);})()} color="var(--chart1)" fmt={v=>hrShort(v)}/></div>
               <div className="col"><FitLine as="div" className="ch" least={0.7} or={[tt('Workers')]}>{tt('Users + Workers History')}</FitLine><TsLine data={(()=>{const a=Array.isArray(pool.workersHistory)?pool.workersHistory:(Array.isArray(pool.workersHistoryTail)?pool.workersHistoryTail:[]);return a.map(p=>p.workers).filter(Number.isFinite);})()} color="var(--chart2)" fmt={v=>Math.round(v)} unit="wkrs"/></div>
             </div>
@@ -961,7 +962,7 @@ export default function DesktopPages({
                   <div className="stab3" style={{display:'grid',gridTemplateColumns:'1fr minmax(33.33%,max-content) 1fr'}}>
                     <div style={{textAlign:'center',borderRight:'1px solid var(--hair)'}}><div style={{fontFamily:'var(--fd)',fontSize:'.5rem',color:'var(--text-2)',textTransform:'uppercase',letterSpacing:'.1em'}}>{_tt('Std Dev')}</div><div style={{fontFamily:'var(--fd)',fontSize:'.8rem',fontWeight:700,color:'var(--amber)'}}>{stab.std!=null?'±'+hrIn(stab.std):'—'}</div></div>
                     <div style={{textAlign:'center',borderRight:'1px solid var(--hair)',padding:'0 3px'}}><div style={{fontFamily:'var(--fd)',fontSize:'.5rem',color:'var(--text-2)',textTransform:'uppercase',letterSpacing:'.1em'}}>{_tt('Min / Max')}</div><FitLine as="div" least={0.6} style={{fontFamily:'var(--fd)',fontSize:'.8rem',fontWeight:700,color:'var(--text-1)'}}>{stab.min!=null?hrFromTo(stab.min,stab.max):'—'}</FitLine></div>
-                    <div style={{textAlign:'center'}}><div style={{fontFamily:'var(--fd)',fontSize:'.5rem',color:'var(--text-2)',textTransform:'uppercase',letterSpacing:'.1em'}}>{_tt('Dips 24h')}</div><div style={{fontFamily:'var(--fd)',fontSize:'.8rem',fontWeight:700,color:'var(--red)'}}>{stab.dips??'—'}</div></div>
+                    <div style={{textAlign:'center'}}><div style={{fontFamily:'var(--fd)',fontSize:'.5rem',color:'var(--text-2)',textTransform:'uppercase',letterSpacing:'.1em'}}>{_tt('Dips 24h')}</div><div style={{fontFamily:'var(--fd)',fontSize:'.8rem',fontWeight:700,color:stab.dips>0?'var(--red)':'var(--text-1)'}}>{stab.dips??'—'}</div></div>
                   </div>
                 </div>
               </div>
@@ -969,7 +970,7 @@ export default function DesktopPages({
             <div className="band" style={{gridTemplateColumns:'1fr 1fr 1fr',minHeight:0}}>
               <div className="panel"><Title>{tt('Why shares get refused')}</Title>
                 {/* 3.9.43: since the counting began, which it called the last 24 hours */}
-                <div className="rejtrend">{(()=>{const R=refused(shares),cols=['var(--amber)','var(--cyan)','var(--text-2)'];return R.list.length?<>{R.list.slice(0,3).map((r,i)=><div className="rejrow" key={r.name}><span className="rl">{_tt(r.name)}</span><span className="rbar"><i style={{width:r.pct+'%',background:cols[i]}}/></span><span className="rv">{r.pct<1?'<1':Math.round(r.pct)}%</span></div>)}<div style={{fontSize:'.54rem',color:'var(--text-3)',marginTop:2}}>{_tt('Rejected')}: {fmtNum(shares.rejectedCount||0)} · {smallPct(R.pct)}{since?` · ${since}`:''}</div></>:<div style={{fontSize:'.6rem',color:'var(--text-3)'}}>{_tt('No rejected shares recorded.')}</div>;})()}</div>
+                <div className="rejtrend">{(()=>{const R=refused(shares),cols=['var(--amber)','var(--cyan)','var(--text-2)'];return R.list.length?<>{R.list.slice(0,3).map((r,i)=><div className="rejrow" key={r.name}><span className="rl">{_tt(r.name)}</span><span className="rbar"><i style={{width:r.pct+'%',background:cols[i]}}/></span><span className="rv">{r.pct<1?'<1':Math.round(r.pct)}%</span></div>)}<div style={{fontSize:'.54rem',color:'var(--text-3)',marginTop:2}}>{_tt('Rejected')}: {fmtNum(_tr)} · {smallPct(R.pct)}{since?` · ${since}`:''}</div></>:<div style={{fontSize:'.6rem',color:'var(--text-3)'}}>{_tt('No rejected shares recorded.')}</div>;})()}</div>
               </div>
               <div className="panel"><Title>{tt('Your Edge — Network Position')}</Title>
                 <div style={{display:'flex',flexDirection:'column',justifyContent:'center',gap:11,flex:1}}>

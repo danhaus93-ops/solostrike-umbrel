@@ -701,6 +701,7 @@ function formatNetBlock(b) {
     pool:      b.extras?.pool?.name || 'unknown',
     isSolo:    /solo/i.test(b.extras?.pool?.name || ''),
     tx_count:  b.tx_count,
+    weight:    b.weight || null,      // 3.9.62: how full it was, for Bitcoin Network
     reward:    b.extras?.reward || 0,
   };
 }
@@ -1897,6 +1898,7 @@ app.post('/api/miners/control/:workerName', async (req, res) => {
       minVoltageMv: live.minVoltageMv != null ? live.minVoltageMv : null,
       maxVoltageMv: live.maxVoltageMv != null ? live.maxVoltageMv : null,
       httpTunable:  !!live.httpTunable,
+      sv2Port:      STRATUM_PORTS.sv2,
     };
     const body = req.body || {};
     const action = String(body.action || '');

@@ -202,7 +202,7 @@ def main():
                 if nxt.count():
                     nxt.last.tap()
                 page.wait_for_timeout(900)
-            check('the tour has the manual, the phones’ edition', manual == f'https://github.com/danhaus93-ops/solostrike-umbrel/releases/download/manual/LoneStrike{"-Cash" if coin == "bch" else ""}-Manual-Phone.pdf', manual)
+            check('the tour has the manual, the phones’ edition', manual == f'https://danhaus93-ops.github.io/solostrike-umbrel/LoneStrike{"-Cash" if coin == "bch" else ""}-Manual-Phone.pdf', manual)
             page.reload()
             check('and then the dashboard, for good', dashboard(page), said(page)[:200])
             page.wait_for_timeout(700)

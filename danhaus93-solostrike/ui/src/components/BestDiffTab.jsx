@@ -17,6 +17,7 @@
 
 import { when } from '../words.js';
 import React, { useMemo, useState } from 'react';
+import { smallPct } from './cards/stats.js';
 
 // K/M/G/T/P suffix formatting — matches the Best Difficulty card's display.
 function fmtDiff(n) {
@@ -98,7 +99,7 @@ export default function BestDiffTab({ tt, networkStats, netDifficulty = null }) 
   const pctOfNet = (d) => {
     const nd = Number(netDifficulty);
     if (!Number.isFinite(nd) || nd <= 0) return null;
-    return +((d / nd) * 100).toFixed(2);
+    return smallPct((d / nd) * 100);
   };
 
   const lbl = { fontFamily: 'var(--fd)', fontSize: '0.4rem', letterSpacing: '0.12em', color: 'var(--text-3)', textTransform: 'uppercase', marginBottom: 2 };
@@ -149,7 +150,7 @@ export default function BestDiffTab({ tt, networkStats, netDifficulty = null }) 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginTop: 8 }}>
               <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 6, padding: '5px 4px', textAlign: 'center' }}>
                 <div style={lbl}>{tt('% of network diff')}</div>
-                <div style={{ ...val, color: 'var(--cyan)', fontSize: '0.7rem' }}>{pctOfNet(champ.d)}%</div>
+                <div style={{ ...val, color: 'var(--cyan)', fontSize: '0.7rem' }}>{pctOfNet(champ.d)}</div>
               </div>
               <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 6, padding: '5px 4px', textAlign: 'center' }}>
                 <div style={lbl}>{tt('Struck')}</div>
@@ -171,7 +172,7 @@ export default function BestDiffTab({ tt, networkStats, netDifficulty = null }) 
                 <span style={{ display: 'block', fontSize: '0.44rem', color: r.own ? 'rgba(0,255,209,0.55)' : 'var(--text-3)', marginTop: 1 }}>
                   {r.ths != null ? r.ths + ' TH/s' : '—'}
                   {r.workers != null ? ' · ' + r.workers + ' ' + tt('workers') : ''}
-                  {pctOfNet(r.d) != null ? ' · ' + pctOfNet(r.d) + '% ' + tt('of net') : ''}
+                  {pctOfNet(r.d) != null ? ' · ' + pctOfNet(r.d) + ' ' + tt('of net') : ''}
                 </span>
               </span>
               <span style={{ fontFamily: 'var(--fm)', fontSize: '0.48rem', color: 'var(--text-3)', minWidth: 42, textAlign: 'right' }}>{fmtAgo(r.ts, tt)}</span>

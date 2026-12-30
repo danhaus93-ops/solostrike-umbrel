@@ -1203,6 +1203,9 @@ function extractEspMinerLive(d) {
     const fp = (typeof d.fanspeed === 'number') ? d.fanspeed
              : (typeof d.fanSpeed === 'number') ? d.fanSpeed : null;
     if (fp != null && fp >= 0 && fp <= 100) live.fanPct = fp;
+    // 3.9.62: how the fan is set, for the controls: by itself (NerdQAxe has 1 and 2 for that), or by hand, and to what
+    if (d.autofanspeed !== undefined && d.autofanspeed !== null) live.fanAuto = !!Number(d.autofanspeed);
+    if (typeof d.manualFanSpeed === 'number' && d.manualFanSpeed >= 0 && d.manualFanSpeed <= 100) live.fanSetPct = d.manualFanSpeed;
   }
   if (typeof d.uptimeSeconds === 'number')            live.uptimeSec = d.uptimeSeconds;
   // v2.x: ESP/TNA firmware reports hashRate:0 for the first ~minutes after boot

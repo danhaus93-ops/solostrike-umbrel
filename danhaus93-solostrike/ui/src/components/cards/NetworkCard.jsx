@@ -106,7 +106,7 @@ function NetHashrate({ net }) {
 export default function NetworkCard({ network, blockReward, mempool, nodeInfo, prices, currency, privateMode, latestBlock, netBlocks, tt = (x) => x }) {
   const L = part(), [price, money] = priceIn(prices, currency), worth = price && blockReward ? blockReward.totalBtc * price : null, showPrice = price > 0 && (!privateMode || prices._oracle);
   const lb = latestBlock || {}, first = (netBlocks && netBlocks[0]) || {}, blocks = (netBlocks || []).filter((b) => b && b.height > 0);
-  const latest = { tx: lb.txCount || lb.txs || lb.tx_count || first.tx_count || null, weight: IS_CASH ? null : lb.weight || lb.blockWeight || null, size: IS_CASH ? lb.size || null : null };
+  const latest = { tx: lb.txCount || lb.txs || lb.tx_count || first.tx_count || null, weight: IS_CASH ? null : lb.weight || first.weight || null, size: IS_CASH ? lb.size || first.size || null : null };
   const n = nodeInfo || {}, m = mempool || {}, net = network || {}, held = waiting(n.mempoolBytes, IS_CASH), full = Math.min(4, Math.max(IS_CASH ? 1 : 3, Math.ceil(held)));
   const cells = [[tt('Block Height'), fmtNum(network && network.height)], [tt('Difficulty'), fmtDiff(network && network.difficulty)], [<>{tt('Net Hashrate')}{net.hashrateOver && <> · 7d</>}</>, <NetHashrate net={net}/>, 'lc-c'],
     showPrice ? [tt('{c} price').replace('{c}', TICKER) + (prices._oracle ? ' ⛓' : ''), <Amount size="clamp(.84rem,3cqh,1.05rem)">{fmtFiat(price, money)}</Amount>, 'lc-c'] : [tt('Mempool TXs'), fmtNum(n.mempoolCount || 0)]];

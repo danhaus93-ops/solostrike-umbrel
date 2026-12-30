@@ -7046,18 +7046,18 @@ function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSetti
       )}
 
       {/* v1.12.x: Desktop Card Mode — render the classic card grid on desktop
-          instead of the 3-page dashboard. Desktop-only setting. */}
+          instead of the pages. Desktop-only setting. */}
       {!isMobileView && (<>
       <div style={sectionTitle}>▸ {tt('Desktop Layout')}</div>
       <div style={{display:'flex', alignItems:'center', gap:'0.75rem', marginBottom:'0.5rem', padding:'0.75rem 0.8rem', background: desktopCardMode?'rgba(var(--amber-rgb),0.06)':'var(--bg-raised)', border:`1px solid ${desktopCardMode?'rgba(var(--amber-rgb),0.35)':'var(--border)'}`}}>
         <div style={{flex:1}}>
           <div style={{fontFamily:'var(--fd)', fontSize:'0.78rem', color: desktopCardMode?'var(--amber)':'var(--text-1)', fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase'}}>
-            {desktopCardMode ? tt('Card Grid') : tt('3-Page Dashboard')}
+            {desktopCardMode ? tt('Card Grid') : tt('Six Pages')}
           </div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:3, lineHeight:1.4}}>
             {desktopCardMode
               ? tt('Classic cards in a multi-column grid filling the screen — drag to reorder, scroll through all of them.')
-              : tt('The 3-page slider dashboard (Live · Pool Internals · Luck & Analytics).')}
+              : tt('Several cards at once, on six pages. Turn them with the arrows or the dots.')}
           </div>
         </div>
         <button onClick={()=>onDesktopCardModeChange(!desktopCardMode)}
@@ -12076,7 +12076,7 @@ function BenchmarkSection({ tt = (x) => x, networkStats }) {
 }
 
 
-function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = null }) {
+function StrikersModal({ tt = (x) => x, networkStats, netDiff = null, onClose, onJoinPulse = null }) {
   const [showFiltered, setShowFiltered] = useState(false);
 
   // v1.11.2: ENGAGEMENT FEATURES
@@ -12719,7 +12719,7 @@ function StrikersModal({ tt = (x) => x, networkStats, onClose, onJoinPulse = nul
 
           {pulseTab==='bestdiff' && (
             <BestDiffTab tt={tt} networkStats={networkStats}
-              netDifficulty={networkStats?.netDifficulty ?? null} />
+              netDifficulty={netDiff} />
           )}
 
           <div style={{display: pulseTab==='network' ? 'block' : 'none'}}>
@@ -13329,7 +13329,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
   // Daily/monthly cost regardless of strikes — pure electricity bill
   const kwhPerDay     = (wattsNum * 24) / 1000;
   const costPerDay    = kwhPerDay * rateNum;
-  const costPerMonth  = costPerDay * 30;
+  const costPerMonth  = costPerDay * 365 / 12;      // 3.9.62: a twelfth of a year, as on Fleet Efficiency: two cards gave two prices
   const costPerYear   = costPerDay * 365;
 
   // Cost over the 50% horizon (median time-to-strike)
@@ -14613,7 +14613,10 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
         if (typeof L.frequencyMhz === 'number') setFreq(Math.round(L.frequencyMhz));
         const v = (L.coreVoltageSetMv != null ? L.coreVoltageSetMv : L.coreVoltageMv);
         if (typeof v === 'number' && v > 600) setVolt(Math.round(v));
-        if (typeof L.fanPct === 'number') setFan(Math.round(L.fanPct));
+        // 3.9.62: a fan set by hand stays so, unless AUTO is tapped: the switch always stood on AUTO, and Apply sent that along
+        if (typeof L.fanAuto === 'boolean') setAuto(L.fanAuto);
+        const f0 = L.fanAuto === false && typeof L.fanSetPct === 'number' ? L.fanSetPct : L.fanPct;
+        if (typeof f0 === 'number') setFan(Math.round(f0));
         // open in Advanced if the live freq/volt already sit outside the safe band
         const f = Math.round(L.frequencyMhz || 0);
         if ((f && f > TUNE_RANGE.freq.safe[1]) || (typeof v === 'number' && v > voltRange.safe[1])) setMode('adv');
@@ -14665,7 +14668,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   }
 
   // ── styling (matches app tokens) ───────────────────────────────────────────
-  const sec = { marginTop: '1.25rem' };
+  const sec = { margin: '1.25rem 0' };      // 3.9.62: below it, too. APPLY stood on the box of the miner's own page
   const divider = { display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 0.75rem' };
   const dlbl = { fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--amber)', display: 'flex', alignItems: 'center', gap: 6 };
   // what stands on the theme's own colour: its darkest ground, which on the two light looks is their lightest (3.9.53: it was
@@ -14793,7 +14796,8 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
                 <button onClick={() => setPool(p => ({ ...p, url: loadStratumHost() || defaultStratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x',
                   // v3.9.15: on Cash the username has to start with the payout address
                   ...(IS_CASH && payoutAddress ? { user: cashMinerUser(payoutAddress, p.user, name) } : {}) }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>{emo('⚡')} {tt('Point at LoneStrike')}</button>
-                <button onClick={() => setPool(p => ({ ...p, tls: !p.tls, port: !p.tls ? LS_PORTS.tls : LS_PORTS.main }))} style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 11px', borderRadius: 8, border: `1px solid ${pool.tls ? 'var(--cyan)' : 'var(--border)'}`, background: pool.tls ? 'rgba(0,255,209,0.1)' : 'var(--bg-raised)', color: pool.tls ? 'var(--cyan)' : 'var(--text-2)', cursor: 'pointer' }}>{pool.tls ? 'TLS · ' + LS_PORTS.tls : tt('TLS off')}</button>
+                {/* 3.9.62: a Bitaxe or NerdQAxe checks the certificate, and the pool's is its own: they never got through. Cash has no such port */}
+                {LS_PORTS.tls && adapter === 'cgminer' && <button onClick={() => setPool(p => ({ ...p, tls: !p.tls, port: !p.tls ? LS_PORTS.tls : LS_PORTS.main }))} style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 11px', borderRadius: 8, border: `1px solid ${pool.tls ? 'var(--cyan)' : 'var(--border)'}`, background: pool.tls ? 'rgba(0,255,209,0.1)' : 'var(--bg-raised)', color: pool.tls ? 'var(--cyan)' : 'var(--text-2)', cursor: 'pointer' }}>{pool.tls ? 'TLS · ' + LS_PORTS.tls : tt('TLS off')}</button>}
               </div>
               {[['url', 'Stratum URL', 'text'], ['port', 'Port', 'numeric'], ['user', 'Worker · addr.name', 'text'], ['pass', 'Password', 'text']].map(([k, lbl, im]) => (
                 <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '9px 0' }}>
@@ -16414,7 +16418,7 @@ export default function App() {
     closestcalls: <NearStrikes tt={tt} closestCalls={poolState?.snapshots?.closestCalls} netDiff={Number(poolState?.network?.difficulty) || 0} workers={workers} trend={poolState?.snapshots?.bestTrend} history={poolState?.shares?.bestHistory} nameOf={nameOf}/>,
     trophies: <TrophyCard tt={tt} state={poolState?.trophies} nameOf={nameOf}/>,
     luckrace: <RaceCard tt={tt} networkStats={poolState?.networkStats} mine={poolState?.weekLuck} ownTheme={ns.ownTheme || themeId} onJoinPulse={poolState?.privateMode ? null : joinPulse}/>,
-    jumpers: <ClaimCard tt={tt} lang={lang} topFinders={poolState?.topFinders} soloSeen={poolState?.soloSeen} blocks={poolState?.blocks} issues={poolState?.blockIssues} blockAlert={blockAlert} workers={workers} nameOf={nameOf}/>,
+    jumpers: <ClaimCard tt={tt} lang={lang} topFinders={poolState?.topFinders} seen={(poolState?.netBlocks || []).length} soloSeen={poolState?.soloSeen} blocks={poolState?.blocks} issues={poolState?.blockIssues} blockAlert={blockAlert} workers={workers} nameOf={nameOf}/>,
     recent: <RecentBlocksPanel tt={tt} netBlocks={poolState?.netBlocks} privateMode={!!poolState?.privateMode}/>,
     health: <HealthStatusCard tt={tt} onOpen={(snap) => setHealthDetailSnapshot(snap)} lastShareAt={poolState?.shares?.lastShareAt} lastBlockAt={poolState?.netBlocks?.[0]?.timestamp ? poolState.netBlocks[0].timestamp * 1000 : null}/>,
     hashwindows: <HashWeek tt={tt} lang={lang} hashrate={poolState?.hashrate} pool={poolState?.pool} outages={poolState?.outages} crew={(workers || []).length} nameOf={nameOf}/>,
@@ -16616,7 +16620,7 @@ export default function App() {
       )}
        {showStrikers && (
         <StrikersModal tt={tt}
-          networkStats={poolState?.networkStats}
+          networkStats={poolState?.networkStats} netDiff={poolState?.network?.difficulty ?? null}
           onJoinPulse={joinPulse}
           onClose={()=>setShowStrikers(false)}/>
       )}

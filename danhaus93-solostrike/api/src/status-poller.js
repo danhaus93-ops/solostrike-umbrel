@@ -404,7 +404,10 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
               // Fall back to tracking the running max of bestshare if ckpool
               // doesn't emit a separate bestever field on this build.
               wk.bestever       = Math.max(wk.bestever || 0, workerBestEver(w), wk.bestshare || 0);
-              wk.diff           = w.lastdiff       || w.diff || wk.diff || 0;
+              // 3.9.62: the pool's list of miners has no difficulty in it, so this stood at 0 for all of them, and a slow one got
+              // no longer to send its next share than a fast one (miner-care.js, webhooks.js): its last share's, from the share log
+              const own = state.shareCounters && state.shareCounters[key];
+              wk.diff           = w.lastdiff       || w.diff || (own && Number(own.lastDiff)) || wk.diff || 0;
               wk.lastSeen       = (w.lastshare || Math.floor(Date.now()/1000)) * 1000;
               // 3.9.54: the pool writes this file once a minute, its share log at once. Gavin, "Last share 47s" before
               // him and a share every five seconds: "Should it restart every time a new share lands?"

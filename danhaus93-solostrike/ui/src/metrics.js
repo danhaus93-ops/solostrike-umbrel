@@ -237,9 +237,8 @@ const ALL_METRICS = [
   { id: 'pulse', label: 'Pulse', category: 'Pulse', color: 'var(--amber)',
     render: (s) => {
       const ns = s.networkStats;
-      if (!ns || !ns.enabled || !ns.pools) {
-        return { prefix: '📡 PULSE', value: 'DISCOVERING' };
-      }
+      if (!ns || !ns.enabled) return { prefix: '📡 PULSE', value: word('OFF') };      // 3.9.62: it said DISCOVERING, also to who had not joined
+      if (!ns.pools) return { prefix: '📡 PULSE', value: word('CONNECTING') };
       const hr = ns.hashrate || 0;
       let hrText;
       if (hr >= 1e15) hrText = (hr/1e15).toFixed(2) + ' PH/s';

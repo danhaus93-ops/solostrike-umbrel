@@ -113,6 +113,47 @@ function espPatch(ip, body) {
   });
 }
 
+// 3.9.62: what the miner says of itself, before anything is written to it. The names and kinds of its settings have
+// changed over the years, and a firmware passes over what it doesn't know without a word: the app said "Applied"
+// and nothing had been set (see poolPatch and fanPatch)
+function espInfo(ip) {
+  return new Promise((resolve) => {
+    let done = false; const finish = (o) => { if (!done) { done = true; resolve(o); } };
+    const req = http.get({ host: ip, port: HTTP_PORT, path: '/api/system/info', timeout: WRITE_TIMEOUT_MS }, (res) => {
+      let data = ''; res.setEncoding('utf8');
+      res.on('data', c => { data += c; if (data.length > 1e6) { req.destroy(); finish(null); } });
+      res.on('end', () => { try { const j = JSON.parse(data); finish(j && typeof j === 'object' ? j : null); } catch { finish(null); } });
+    });
+    req.on('error', () => finish(null));
+    req.on('timeout', () => { req.destroy(); finish(null); });
+  });
+}
+
+// The first pool. Bitaxe's firmware has kept a list of them since 2.15 and no longer reads the single fields, which
+// NerdQAxe and older ones go by. And a miner that was on Stratum V2 or on an encrypted pool would go on speaking that
+// to a port of ours that doesn't: `sv2Port` is the one that does, and there both stay as they are
+function poolPatch(info, { url, port, user, pass }, sv2Port = null) {
+  const i = info || {}, to = { stratumURL: url, stratumPort: port, stratumUser: user, stratumPassword: pass }, same = sv2Port != null && Number(sv2Port) === Number(port);
+  if (Array.isArray(i.pools)) {
+    const id = Number.isInteger(i.primaryPoolIndex) ? i.primaryPoolIndex : 0, had = i.pools.find((p) => p && p.id === id) || {};
+    return { pools: [{ ...had, ...to, ...(same ? null : { stratumProtocol: 'SV1', stratumTLS: 0 }), id }] };
+  }
+  if (same) return to;
+  // Bitaxe has a word and a number there, NerdQAxe a number and a yes or no
+  const was = (v, word, number, no) => (typeof v === 'string' ? word : typeof v === 'number' ? number : typeof v === 'boolean' ? no : undefined);
+  const proto = was(i.stratumProtocol, 'SV1', 0), tls = was(i.stratumTLS, undefined, 0, false);
+  return { ...to, ...(proto === undefined ? null : { stratumProtocol: proto }), ...(tls === undefined ? null : { stratumTLS: tls }) };
+}
+
+// The fan: `fanspeed` was the name to set it by, and is only a reading since `manualFanSpeed` came. By itself or by
+// hand is a yes or no at Bitaxe, and at NerdQAxe a number: 0 by hand, 2 by itself (1 was an older rule for that)
+function fanPatch(info, { auto = null, fan = null }) {
+  const i = info || {}, nerd = Array.isArray(i.fans) || i.pidTargetTemp !== undefined, out = {};
+  if (auto != null) out.autofanspeed = nerd ? (auto ? (Number(i.autofanspeed) > 0 ? Number(i.autofanspeed) : 2) : 0) : !!auto;
+  if (!auto && fan != null) { out.manualFanSpeed = fan; out.fanspeed = fan; }
+  return out;
+}
+
 function espRestart(ip) {
   return new Promise((resolve) => {
     let done = false; const finish = (o) => { if (!done) { done = true; resolve(o); } };
@@ -187,12 +228,13 @@ async function dispatch(ip, adapter, action, body, ctx) {
       if (v == null) return { ok: false, error: 'out_of_range', message: `coreVoltage must be ${vDomain.min}–${vDomain.max} mV for this device` };
       patch.coreVoltage = v;
     }
-    if (body.autofanspeed != null) patch.autofanspeed = !!body.autofanspeed;
-    if (!patch.autofanspeed && body.fanspeed != null) {
-      const fan = clampInt(body.fanspeed, LIMITS.fanspeed);
+    const auto = body.autofanspeed != null ? !!body.autofanspeed : null;
+    let fan = null;
+    if (!auto && body.fanspeed != null) {
+      fan = clampInt(body.fanspeed, LIMITS.fanspeed);
       if (fan == null) return { ok: false, error: 'out_of_range', message: 'fanspeed must be 0–100 %' };
-      patch.fanspeed = fan;
     }
+    if (auto != null || fan != null) Object.assign(patch, fanPatch(await espInfo(ip), { auto, fan }));
     if (Object.keys(patch).length === 0) return { ok: false, error: 'empty', message: 'no settings to apply' };
     const r = await espPatch(ip, patch);
     return r.ok ? { ok: true, applied: patch, restart: false } : { ok: false, error: r.error || ('http_' + r.status), message: 'miner rejected the write or was unreachable' };
@@ -206,7 +248,7 @@ async function dispatch(ip, adapter, action, body, ctx) {
     if (!url || port == null || !user) return { ok: false, error: 'invalid_pool', message: 'pool needs a URL, port (1–65535), and worker/user' };
 
     if (isEsp) {
-      const r = await espPatch(ip, { stratumURL: url, stratumPort: port, stratumUser: user, stratumPassword: pass });
+      const r = await espPatch(ip, poolPatch(await espInfo(ip), { url, port, user, pass }, ctx.sv2Port));
       if (!r.ok) return { ok: false, error: r.error || ('http_' + r.status), message: 'miner rejected the pool write or was unreachable' };
       if (body.restart) { const rr = await espRestart(ip); return { ok: rr.ok, applied: { url, port, user }, restart: true, restartOk: rr.ok }; }
       return { ok: true, applied: { url, port, user }, restart: false, note: 'pool written — restart the miner for it to take effect' };
@@ -259,4 +301,4 @@ async function dispatch(ip, adapter, action, body, ctx) {
   return { ok: false, error: 'bad_action', message: 'unknown action' };
 }
 
-module.exports = { dispatch, LIMITS };
+module.exports = { dispatch, poolPatch, fanPatch, LIMITS };
