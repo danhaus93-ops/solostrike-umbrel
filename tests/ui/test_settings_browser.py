@@ -180,6 +180,10 @@ def main():
         check('a tap switches it on, at the pool', switch.get_attribute('aria-checked') == 'true' and sent() == [{'care': {'restart': True}}], sent())
         page.locator('[data-care-min="30"]').tap()
         page.wait_for_function("() => document.querySelector('[data-care-min=\"30\"]').getAttribute('aria-pressed') === 'true'")
+        for _ in range(60):      # the button is pressed at once, the request follows it: on a busy computer a moment later
+            if len(sent()) > 1:
+                break
+            page.wait_for_timeout(50)
         check('and the minutes', sent()[-1] == {'care': {'afterMin': 30}} and page.locator('[data-care-min][aria-pressed=true]').count() == 1, sent())
         page.locator('.ls-pop input[type=number]').nth(1).fill('72')
         page.locator('.ls-pop input[type=number]').nth(1).blur()
