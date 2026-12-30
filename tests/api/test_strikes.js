@@ -101,6 +101,26 @@ test('Pulse: this app tells of its own only, and shows and counts those of other
   } finally { await r.close(); }
 });
 
+test('the whole way in LoneStrike Cash: engine, node and dashboard', async () => {
+  const fs = require('node:fs'), os = require('node:os'), net = require('node:net'), { spawn } = require('node:child_process'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-strikes-')), cfg = path.join(dir, 'cfg'), logs = path.join(dir, 'logs'), ADDR = 'bitcoincash:qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt', now = Math.floor(Date.now() / 1000);
+  for (const d of [cfg, path.join(logs, 'pool'), path.join(logs, 'users')]) fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(cfg, 'config.json'), JSON.stringify({ payoutAddress: ADDR, privacy: { pulse: false, registry: false, fees: false, blocks: false, price: false, mapData: false }, minerPolling: false }));
+  const listen = (f) => new Promise((r) => { const srv = http.createServer((q, a) => { let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => f(q, a, b)); }); srv.listen(0, '127.0.0.1', () => r(srv)); });
+  const blockList = [{ height: 983934, time: CHAIN[983934][1], external: true, worker: 'external' }, { height: 982646, time: CHAIN[982646][1], external: true, worker: 'external' }, { height: 982500, time: now - 9 * 86400, worker: 'nano3s', state: 'confirmed' }, { height: 954947, time: 1780000000, external: true, state: 'orphaned' }].map((b) => ({ hash: String(b.height).padStart(64, '0'), best: 0, solveDiff: null, netdiff: 5e11, ...b }));
+  const engine = await listen((q, a) => { a.setHeader('content-type', 'application/json'); a.end(JSON.stringify(q.url === '/api/status' ? { poolUp: true, nodeUp: true, workerList: [], blockList, address: ADDR, sv2: { enabled: true } } : { ok: true })); });
+  const n = node({ 983934: CHAIN[983934], 982646: CHAIN[982646] }), btc = await listen(async (q, a, b) => { const j = JSON.parse(b); try { const result = await n.rpc(j.method, j.params); a.end(JSON.stringify({ result, error: null })); } catch { a.statusCode = 500; a.end(JSON.stringify({ result: null, error: { code: -1, message: 'no' } })); } });
+  const port = await new Promise((r) => { const t = net.createServer().listen(0, '127.0.0.1', () => { const x = t.address().port; t.close(() => r(x)); }); });
+  const start = () => spawn(process.execPath, [path.join(SRC, 'server.js')], { stdio: 'ignore', env: { ...process.env, PORT: String(port), CONFIG_DIR: cfg, CKPOOL_LOG_DIR: logs, CKPOOL_CONFIG_DIR: logs, BITCOIN_RPC_HOST: '127.0.0.1', BITCOIN_RPC_PORT: String(btc.address().port), NODE_ENV: 'production', APP_PASSWORD: 'app-password-1', LISTEN_HOST: '127.0.0.1', LS_COIN: 'bch', CASH_ENGINE_URL: `http://127.0.0.1:${engine.address().port}`, CASH_POOL_DIR: dir, CASH_SV2_DIR: dir } });
+  const url = `http://127.0.0.1:${port}`; let key = '', proc = start(); const seen = async () => { const s = await (await fetch(url + '/api/state', { headers: { 'x-api-key': key } })).json(); return { own: s.blocks.map((b) => [b.height, b.external]), elsewhere: (s.blocksElsewhere || []).map((b) => b.height), found: s.luck.blocksFound, lost: s.blockIssues.length }; };
+  const settled = async () => { let s; for (let i = 0; i < 200; i++) { await wait(100); try { if (!key) key = (await (await fetch(url + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"password":"app-password-1"}' })).json()).key; s = await seen(); if (s.elsewhere.length && s.own.every(([, e]) => !e)) break; } catch { /* not up yet */ } } return s; };
+  const want = { own: [[982646, false], [982500, false]], elsewhere: [983934], found: 2, lost: 0 };
+  try {
+    assert.deepEqual(await settled(), want);
+    for (let i = 0; i < 50 && !/strikeCheck/.test(fs.readFileSync(path.join(cfg, 'persist.json'), 'utf8')); i++) await wait(100);
+    proc.kill('SIGTERM'); await new Promise((d) => proc.once('exit', d)); n.down = true; proc = start(); assert.deepEqual(await settled(), want, 'after a restart, and with a node that is not up yet');
+  } finally { proc.kill('SIGKILL'); engine.close(); btc.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('the server hands the check to both: Pulse, and the list of one\'s own blocks', () => {
   const src = require('node:fs').readFileSync(path.join(SRC, 'server.js'), 'utf8');
   assert.match(src, /strikes: strikeCheck \}\)/); assert.match(src, /keptAndLost\(list, state\.blockIssues, Date\.now\(\), strikeCheck\.of\)/); assert.match(src, /createStrikeCheck\(\{ rpc, saved: persist\.strikeCheck, save: \(o\) => savePersist\(\{ strikeCheck: o \}\) \}\)/);

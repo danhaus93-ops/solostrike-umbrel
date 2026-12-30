@@ -68,9 +68,9 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
                 <div className="lc-row" style={{ gap: 6 }}><b className="lc-mono lc-cut" style={{ fontSize: '.82rem' }}>{nameOf(w.name)}</b>{tag(w)}</div>
                 <div className="lc-lab">{labelOf(w)}</div>
                 <div style={{ fontSize: 'clamp(1.05rem,4.2cqh,1.5rem)', fontWeight: 700, lineHeight: 1.2, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? <OffWord care={care} name={w.name} tt={tt}/> : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.52em' }}>{hr[1]}</span></bdi>}</div>
-                <div className="lc-note lc-cut">{[...(workers.length === 2 && R.length ? [] : [w.live && w.live.tempC > 0 ? <b key="t" style={{ color: heat(w.live.tempC, tempFor(w.name)), fontWeight: 600 }}>{Math.round(w.live.tempC)}°C</b> : '', w.live && w.live.powerW > 0 ? ltr(`${w.live.powerW >= 100 ? fmtNum(w.live.powerW) : w.live.powerW.toFixed(1)} W`) : '']), `★ ${fmtDiff(w.bestshare || 0)}`, last].filter(Boolean).map((x, i) => <React.Fragment key={i}>{i > 0 && ' · '}{x}</React.Fragment>)}</div>
+                {/* the button stands at the end of the small line, which can be cut: the word above needs its room (3.9.63) */}
+                <div className="lc-row" style={{ gap: 8 }}><div className="lc-w lc-note lc-cut">{[...(workers.length === 2 && R.length ? [] : [w.live && w.live.tempC > 0 ? <b key="t" style={{ color: heat(w.live.tempC, tempFor(w.name)), fontWeight: 600 }}>{Math.round(w.live.tempC)}°C</b> : '', w.live && w.live.powerW > 0 ? ltr(`${w.live.powerW >= 100 ? fmtNum(w.live.powerW) : w.live.powerW.toFixed(1)} W`) : '']), `★ ${fmtDiff(w.bestshare || 0)}`, last].filter(Boolean).map((x, i) => <React.Fragment key={i}>{i > 0 && ' · '}{x}</React.Fragment>)}</div><RemoveMiner w={w} name={nameOf(w.name)} care={care} tt={tt}/></div>
               </div>
-              <RemoveMiner w={w} name={nameOf(w.name)} care={care} tt={tt}/>
             </div>
             {workers.length === 2 && R.length > 0 && <div className="t2" style={{ display: 'grid', gridTemplateColumns: `repeat(${R.length}, 1fr)` }}>{R.map((r) => <Ring key={r.label} {...r} size="clamp(42px,11cqh,64px)"/>)}</div>}
             <Day w={w} outages={outages} now={now}/>

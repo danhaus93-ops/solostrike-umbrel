@@ -34,7 +34,7 @@
 .lc-row { display:flex; align-items:center; gap:9px; min-width:0; }
 .lc-row > .lc-w { flex:1; min-width:0; }
 /* 3.9.63: a miner that is off stands back, all but the button that takes it off the list (RemoveMiner.jsx) */
-.lc-off > *:not(.ls-remove):not(.lc-row), .lc-off > .lc-row > *:not(.ls-remove) { opacity:.6; }
+.lc-off > *:not(.ls-remove):not(.lc-row), .lc-off > .lc-row > *:not(.lc-w), .lc-off > .lc-row > .lc-w > *:not(:last-child), .lc-off > .lc-row > .lc-w > :last-child > *:not(.ls-remove) { opacity:.6; }
 .ls-crew-off > *:not(.ls-crew-end) { opacity:.45; }
 .ls-crew-off .ls-crew-end > *:not(.ls-remove) { opacity:.6; }
 .ls-remove { position:relative; z-index:1; flex:none; padding:5px 9px; border:1px solid rgba(var(--amber-rgb),.5); border-radius:6px; background:rgba(var(--amber-rgb),.1); color:var(--amber);
