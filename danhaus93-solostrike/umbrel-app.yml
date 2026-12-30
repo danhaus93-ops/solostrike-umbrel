@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.62"
+version: "3.9.63"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.63 — Take an offline miner off the list, and strikes that are checked
+
+
+  🗑️ An offline miner can be taken off the list. The Crew has a button on it, on a phone and on a computer, and so does the miner's own window. Without a tap nothing changes: it goes 24 hours after its last share. And one that was taken off comes back by itself with its next share.
+
+
+  ✏️ Give a miner a new name in Controls, and the old one leaves the list by itself once the new one is mining. Until now it stood there as offline for a day, with a red line on top and an alert.
+
+
+  🔎 Recent Strikes on Pulse are checked now. Your own node looks up each block, and it is shown and counted only if it was found with LoneStrike.
+
+
   v3.9.62 — The manual, one tap away
 
 
