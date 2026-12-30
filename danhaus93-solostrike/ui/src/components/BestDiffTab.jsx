@@ -96,10 +96,13 @@ export default function BestDiffTab({ tt, networkStats, netDifficulty = null }) 
     (r.alias || (r.pub ? 'striker-' + r.pub.slice(0, 4) : tt('striker') + '-????')) +
     (r.own ? ' (' + tt('you') + ')' : '');
 
+  const whole = (x) => x.replace(/ /g, '\u00a0');      // on a small phone the line breaks between two of them, not inside one
+  const crew = (n) => whole(tt(n === 1 ? '{n} worker' : '{n} workers').replace('{n}', n));
   const pctOfNet = (d) => {
     const nd = Number(netDifficulty);
     if (!Number.isFinite(nd) || nd <= 0) return null;
-    return smallPct((d / nd) * 100);
+    const p = (d / nd) * 100;
+    return p > 0 && p < 0.001 ? '<0.001%' : smallPct(p);      // smaller ones took a second line on a phone, and nobody compares them
   };
 
   const lbl = { fontFamily: 'var(--fd)', fontSize: '0.4rem', letterSpacing: '0.12em', color: 'var(--text-3)', textTransform: 'uppercase', marginBottom: 2 };
@@ -138,7 +141,7 @@ export default function BestDiffTab({ tt, networkStats, netDifficulty = null }) 
           </div>
           <div style={{ fontFamily: 'var(--fm)', fontSize: '0.5rem', color: 'var(--text-2)', marginBottom: 8 }}>
             {(champ.ths != null ? champ.ths + ' TH/s ' + tt('pool') : tt('pool'))}
-            {champ.workers != null ? ' · ' + champ.workers + ' ' + tt('workers') : ''}
+            {champ.workers != null ? ' · ' + crew(champ.workers) : ''}
             {' · ' + tt('struck') + ' ' + fmtAgo(champ.ts, tt)}
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 3 }}>
@@ -171,8 +174,8 @@ export default function BestDiffTab({ tt, networkStats, netDifficulty = null }) 
                 {label(r, i + 1)}
                 <span style={{ display: 'block', fontSize: '0.44rem', color: r.own ? 'rgba(0,255,209,0.55)' : 'var(--text-3)', marginTop: 1 }}>
                   {r.ths != null ? r.ths + ' TH/s' : '—'}
-                  {r.workers != null ? ' · ' + r.workers + ' ' + tt('workers') : ''}
-                  {pctOfNet(r.d) != null ? ' · ' + pctOfNet(r.d) + ' ' + tt('of net') : ''}
+                  {r.workers != null ? ' · ' + crew(r.workers) : ''}
+                  {pctOfNet(r.d) != null ? ' · ' + whole(pctOfNet(r.d) + ' ' + tt('of net')) : ''}
                 </span>
               </span>
               <span style={{ fontFamily: 'var(--fm)', fontSize: '0.48rem', color: 'var(--text-3)', minWidth: 42, textAlign: 'right' }}>{fmtAgo(r.ts, tt)}</span>
