@@ -192,6 +192,7 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
       }
       keep.add(key); here.add(short);
       names.set(key, short);
+      if (state.removed && state.removed.has(key, Math.min(lastMs, nowMs))) { delete state.workers[key]; continue; }      // 3.9.63: taken off the list by hand
       // 3.9.19: a worker new to the shared state gets back its uptime
       // sparkline from before a restart (server.js keeps SV2 workers' apart)
       const saved = state.sv2StatusHistory && state.sv2StatusHistory[key];

@@ -39,6 +39,8 @@ import { makeTT } from '../i18n.js';
 import { when, word } from '../words.js';
 import { lsCopyOrShow } from '../clipboard.js';
 import MinerArt from './MinerArt.jsx';
+import LastShare from './LastShare.jsx';
+import RemoveMiner from './RemoveMiner.jsx';
 import { CareCount, OffWord } from './MinerCare.jsx';
 import Tier from './cards/Tier.jsx';
 import { ltr } from './cards/num.js';
@@ -369,13 +371,13 @@ const CSS = `
 .ssdesk .miner .mi{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 7px}
 .ssdesk .miner .art{grid-row:1/3}.ssdesk .miner .uptime{grid-column:1/-1;margin-top:0}
 @container miner (max-width:159px){.ssdesk .miner .mi{column-gap:6px}.ssdesk .miner .art{width:28px!important;height:28px!important}}
-@container miner (max-width:215px){.ssdesk .miner .hash [data-sign]{font-size:0}.ssdesk .miner .hash [data-sign]::after{content:attr(data-sign);font-size:.66rem}}
+@container miner (max-width:215px){.ssdesk .tele.gone .since{display:none}.ssdesk .miner .hash [data-sign]{font-size:0}.ssdesk .miner .hash [data-sign]::after{content:attr(data-sign);font-size:.66rem}}
 .ssdesk .miner:hover{background:rgba(var(--amber-rgb),0.06);box-shadow:inset 0 0 0 1px rgba(var(--amber-rgb),0.18)}
 .ssdesk .miner .top{display:flex;align-items:center;gap:6px}
 .ssdesk .miner .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex:none}.ssdesk .miner.off .dot{background:var(--red);box-shadow:0 0 6px var(--red)}
 .ssdesk .miner .nm{font-family:var(--fd);font-size:.58rem;font-weight:700;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ssdesk .miner .hash{margin-left:auto;font-family:var(--fd);font-size:.62rem;color:var(--amber);flex-shrink:0}
-.ssdesk .tele{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:2px;border-top:1px solid rgba(var(--amber-rgb),0.06);padding-top:3px}
+.ssdesk .tele{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:2px;border-top:1px solid rgba(var(--amber-rgb),0.06);padding-top:3px}.ssdesk .tele.gone{display:flex;align-items:center;gap:6px;min-height:calc(1.158rem + 3px);box-sizing:border-box}.ssdesk .tele.gone>div{font-size:.48rem;text-align:start;white-space:nowrap;text-overflow:ellipsis;min-width:0}.ssdesk .miner .ls-remove{padding:1px 6px;font-size:.46rem;border-radius:4px}.ssdesk .miner .ls-remove::after{inset:-5px -4px}
 .ssdesk .tele div{font-size:.42rem;color:var(--text-2);text-align:center;line-height:1.2;overflow:hidden}.ssdesk .tele b{display:block;font-family:var(--fd);font-size:.54rem;color:var(--text-1);white-space:nowrap}.ssdesk .tele .ok b{color:var(--green)}.ssdesk .tele .cool b{color:var(--mild)}.ssdesk .tele .warm b{color:var(--warm)}.ssdesk .tele .hot b{color:var(--red)}
 .ssdesk .uptime{display:flex;height:5px;gap:1px;margin-top:4px;width:100%;min-width:0}.ssdesk .uptime i{flex:1 1 0;min-width:0;border-radius:.5px;background:var(--bg-deep)}.ssdesk .uptime i.on{background:rgba(var(--up-rgb,57,255,106),0.65)}.ssdesk .uptime i.dn{background:rgba(var(--down-rgb,232,67,67),0.7)}
 
@@ -530,7 +532,7 @@ function Crew({ workers, care, aliases, displayName, onWorkerClick }){
           <div key={w.name||i} className={`miner${on?'':' off'}`} onClick={()=>onWorkerClick&&onWorkerClick(w)} title={w.minerType||''}><div className="mi">
             <MinerArt w={on?w:{...w,status:'offline'}} size={34} className="art"/>
             <div className="top"><span className="dot"/><Sv2Tag w={w}/><span className="nm">{name}</span><span className="hash">{on?hrShort(w.hashrate):<OffWord care={care} name={w.name} tt={_tt} none="off"/>}</span></div>
-            <div className="tele"><div className={tcls}><b>{tC!=null?tC+'°':'—'}</b>{_tt('temp')}</div><div><b>{fan}</b>{_tt('fan')}</div><div><b>{fw}</b>{_tt('fw')}</div><div><b>{acc}</b>{_tt('acc')}</div></div>
+            {w.status==='offline'?<div className="tele gone"><div><span className="since">{_tt('last share')} </span><LastShare w={w} ago/></div><RemoveMiner w={w} name={name} care={care} tt={_tt}/></div>:<div className="tele"><div className={tcls}><b>{tC!=null?tC+'°':'—'}</b>{_tt('temp')}</div><div><b>{fan}</b>{_tt('fan')}</div><div><b>{fw}</b>{_tt('fw')}</div><div><b>{acc}</b>{_tt('acc')}</div></div>}
             <div className="uptime" title={_tt('Last 24 hours: green was online, red offline')}>{Array.from({length:SLOTS}).map((_,j)=>{const isPh=j<ph;const s=isPh?null:samples[j-ph];const cls=isPh?'':(s&&s.status==='online'?'on':'dn');return <i key={j} className={cls}/>;})}</div>
           </div></div>
         );

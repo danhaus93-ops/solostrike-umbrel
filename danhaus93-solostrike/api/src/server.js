@@ -49,6 +49,7 @@ const minerControl                      = require('./miner-control');
 const { createTrophies, facts: trophyFacts } = require('./trophies');      // 3.9.51
 const weekLuck = require('./week-luck');
 const weekReport = require('./week-report');
+const { createRemoved } = require('./removed');      // 3.9.63: offline miners taken off the list by hand
 const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { mergeMinerModels }              = require('./miner-models');
 const { createMinerPhotos, mergeMinerPhotos, LARGEST: LARGEST_PHOTO } = require('./miner-photos');
@@ -106,6 +107,7 @@ let networkStatsController = null;
 
 // ── State ──────────────────────────────────────────────────────────────────
 const state = {
+  removed: createRemoved(),      // what was saved of it comes with the rest (loadPersist)
   status: 'starting',
   payoutAddress: null,
   coin: COIN.id,   // 'btc' or 'bch' (LoneStrike Cash), fixed per install
@@ -1915,6 +1917,22 @@ app.post('/api/miners/control/:workerName', async (req, res) => {
   }
 });
 
+// 3.9.63: an offline miner off the list, before its 24 hours are over (removed.js). It is back with its next share
+app.post('/api/miners/remove/:workerName', async (req, res) => {
+  try {
+    const name = req.params.workerName, w = Object.prototype.hasOwnProperty.call(state.workers || {}, name) ? state.workers[name] : null;
+    if (!w) return res.json({ ok: true });      // it has gone by itself
+    if (w.status !== 'offline') return res.status(409).json({ ok: false, error: 'online' });
+    state.removed.add(name); delete state.workers[name];
+    await savePersist({ removedMiners: state.removed.save() });
+    broadcast({ type: 'STATE_UPDATE', data: transformState(state, { compact: true }) });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("[api error]", req.method, req.path, e && (e.stack || e.message));
+    res.status(500).json({ ok: false, error: 'Internal server error' });
+  }
+});
+
 // ── SoloStrike Network ──────────────────────────────────────────────────────
 app.get('/api/network-stats', (req, res) => {
   res.json(state.networkStats || { enabled: false, pools: 0, hashrate: 0, workers: 0, blocks: 0, versions: {} });
@@ -2347,10 +2365,11 @@ async function main() {
       if (Array.isArray(hist)) state.sv2StatusHistory[name] = hist.filter(p => p && p.ts > cutoff);
     }
   }
+  state.removed = createRemoved(persist.removedMiners);      // 3.9.63, before any miner is put on the list
   if (persist.workersStatusHistory && typeof persist.workersStatusHistory === 'object') {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     for (const [name, hist] of Object.entries(persist.workersStatusHistory)) {
-      if (!Array.isArray(hist)) continue;
+      if (!Array.isArray(hist) || state.removed.has(name)) continue;
       const filtered = hist.filter(p => p && p.ts > cutoff);
       if (!state.workers[name]) {
         // Worker not yet rediscovered from ckpool; create a minimal stub so

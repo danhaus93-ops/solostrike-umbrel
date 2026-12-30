@@ -8,6 +8,7 @@ import { crewTotals, minerDay } from './stats.js';
 import { CareCount, OffWord } from '../MinerCare.jsx';
 import { heat } from '../../heat.js';
 import LastShare from '../LastShare.jsx';
+import RemoveMiner from '../RemoveMiner.jsx';
 
 const nice = (w) => [25, 50, 100, 250, 500, 1000, 2000, 4000, 8000].find((x) => w <= x * 0.92) || w * 1.2;
 export function Ring({ v = 0, big, unit, label, color, size }) {
@@ -43,7 +44,8 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
         const speeds = [['5M', w.hashrate5m], ['1H', w.hashrate1h], ['24H', w.hashrate24h || w.hashrate1d]].map(([l, v]) => [l, ...(v > 0 ? parts(fmtHr(v)) : ['—'])]);
         const tap = onWorkerClick ? () => onWorkerClick(w) : undefined;
         if (one) return (
-          <div key={w.name} className="lc-grow" data-hero={w.name} onClick={tap} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--g)', cursor: tap && 'pointer', opacity: off ? 0.7 : 1 }}>
+          <div key={w.name} className={off ? 'lc-grow lc-off' : 'lc-grow'} data-hero={w.name} onClick={tap} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 'var(--g)', cursor: tap && 'pointer' }}>
+            <RemoveMiner w={w} name={nameOf(w.name)} care={care} tt={tt} style={{ position: 'absolute', top: 0, insetInlineEnd: 0, zIndex: 1 }}/>
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', containerType: 'size' }}>
               <div aria-hidden="true" style={{ position: 'absolute', left: '14%', right: '14%', bottom: 0, height: '13%', borderRadius: '50%', background: `radial-gradient(closest-side, rgba(var(--amber-rgb),${off ? 0.12 : 0.42}), transparent)` }}/>
               <MinerArt w={w} size="min(94cqh, 250px, 86cqw)" stand style={{ position: 'absolute', left: 0, right: 0, bottom: '3%', margin: '0 auto' }}/>
@@ -59,7 +61,7 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
           </div>
         );
         return (
-          <div key={w.name} className="lc-grow lc-box" data-hero={w.name} onClick={tap} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly', gap: 4, cursor: tap && 'pointer', opacity: off ? 0.6 : 1 }}>
+          <div key={w.name} className={off ? 'lc-grow lc-box lc-off' : 'lc-grow lc-box'} data-hero={w.name} onClick={tap} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly', gap: 4, cursor: tap && 'pointer' }}>
             <div className="lc-row" style={{ gap: 12 }}>
               <MinerArt w={w} size={workers.length === 2 ? 'clamp(72px,25cqh,132px)' : 'clamp(58px,16cqh,92px)'}/>
               <div className="lc-w">
@@ -68,6 +70,7 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
                 <div style={{ fontSize: 'clamp(1.05rem,4.2cqh,1.5rem)', fontWeight: 700, lineHeight: 1.2, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? <OffWord care={care} name={w.name} tt={tt}/> : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.52em' }}>{hr[1]}</span></bdi>}</div>
                 <div className="lc-note lc-cut">{[...(workers.length === 2 && R.length ? [] : [w.live && w.live.tempC > 0 ? <b key="t" style={{ color: heat(w.live.tempC, tempFor(w.name)), fontWeight: 600 }}>{Math.round(w.live.tempC)}°C</b> : '', w.live && w.live.powerW > 0 ? ltr(`${w.live.powerW >= 100 ? fmtNum(w.live.powerW) : w.live.powerW.toFixed(1)} W`) : '']), `★ ${fmtDiff(w.bestshare || 0)}`, last].filter(Boolean).map((x, i) => <React.Fragment key={i}>{i > 0 && ' · '}{x}</React.Fragment>)}</div>
               </div>
+              <RemoveMiner w={w} name={nameOf(w.name)} care={care} tt={tt}/>
             </div>
             {workers.length === 2 && R.length > 0 && <div className="t2" style={{ display: 'grid', gridTemplateColumns: `repeat(${R.length}, 1fr)` }}>{R.map((r) => <Ring key={r.label} {...r} size="clamp(42px,11cqh,64px)"/>)}</div>}
             <Day w={w} outages={outages} now={now}/>

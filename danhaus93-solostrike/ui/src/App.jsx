@@ -24,6 +24,7 @@ import { crowdOnGlobe, turnTo, lights, placeOf } from './pool-places.js';
 import { heat } from './heat.js';
 import { drawnAt, fadeOut, fireScale } from './fire-scale.js';
 import FireTowers from './components/FireTowers.jsx';
+import RemoveMiner from './components/RemoveMiner.jsx';
 import LastShare from './components/LastShare.jsx';
 import { createConstellationCube } from './constellation-cube.js';
 import { pulseArt, floorsOf } from './components/looks/pulse.js';
@@ -1962,7 +1963,9 @@ function OfflineToasts({ workers, aliases, tt = (x) => x }) {
   // which point we flash a green "✓ BACK ONLINE" confirmation that auto-fades
   // after 5 seconds. Multiple offline workers collapse into one banner with
   // a count + expandable list.
-  const [banners, setBanners] = useState([]);
+  const [all, setBanners] = useState([]);
+  // 3.9.63: not for one that is off the list by now: taken off it (RemoveMiner.jsx), or gone after its 24 hours
+  const banners = all.filter(b => (workers || []).some(w => w.name === b.name));
   const [collapsed, setCollapsed] = useState(true);
   const prevRef = useRef({});
 
@@ -3000,7 +3003,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
             const healthC = HEALTH_COLOR[w.health] || 'var(--text-3)';
             const disp = displayName(w.name, aliases);
             return(
-              <div key={w.name} onDragOver={e=>{e.preventDefault(); try{e.dataTransfer.dropEffect='move';}catch(_){}}} onDrop={e=>{e.preventDefault(); handleCrewDrop(w.name);}} onClick={()=>onWorkerClick&&onWorkerClick(w)} style={{position:'relative',flex:'1 0 auto',maxHeight:96,boxSizing:'border-box',display:'flex',alignItems:'center',gap:'0.45rem',padding:'0.4rem 0.6rem',background:'var(--bg-raised)',border:`1px solid ${on?'rgba(57,255,106,0.12)':'transparent'}`,opacity:on?1:0.45,cursor:'pointer',transition:'background 0.15s', minWidth:0}}
+              <div key={w.name} className={on?undefined:'ls-crew-off'} onDragOver={e=>{e.preventDefault(); try{e.dataTransfer.dropEffect='move';}catch(_){}}} onDrop={e=>{e.preventDefault(); handleCrewDrop(w.name);}} onClick={()=>onWorkerClick&&onWorkerClick(w)} style={{position:'relative',flex:'1 0 auto',maxHeight:96,boxSizing:'border-box',display:'flex',alignItems:'center',gap:'0.45rem',padding:'0.4rem 0.6rem',background:'var(--bg-raised)',border:`1px solid ${on?'rgba(57,255,106,0.12)':'transparent'}`,cursor:'pointer',transition:'background 0.15s', minWidth:0}}
                 onMouseEnter={e=>e.currentTarget.style.background='var(--bg-elevated, #1a1b1e)'} onMouseLeave={e=>e.currentTarget.style.background='var(--bg-raised)'}>
                 <Sv2Tag w={w} corner/>
                 {/* v1.10.0 #5: status dot uses .ss-status-dot for layered breath +
@@ -3059,16 +3062,17 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                   </div>
                 </div>
                 {/* Right: hashrate (top) + best-share (middle) + temp (bottom) */}
-                <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:0,flexShrink:0,minWidth:48}}>
+                <div className="ls-crew-end" style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:on?0:4,flexShrink:0,minWidth:48}}>
                   <span style={{fontFamily:'var(--fd)',fontSize:'0.72rem',fontWeight:700,color:on?'var(--amber)':'var(--text-2)',whiteSpace:'nowrap',lineHeight:1.1}}>
                     {on?<bdi dir="ltr">{fmtHr(w.hashrate)}</bdi>:<OffWord care={care} name={w.name} tt={tt}/>}
                   </span>
+                  <RemoveMiner w={w} name={disp} care={care} tt={tt}/>
                   {w.bestshare>0 && (
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--amber)',whiteSpace:'nowrap',opacity:0.8,lineHeight:1.2}}>
                       <bdi dir="ltr">★ {fmtDiff(w.bestshare)}</bdi>
                     </span>
                   )}
-                  {(w.bestever||0) > (w.bestshare||0) && (
+                  {on && (w.bestever||0) > (w.bestshare||0) && (
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.55rem',color:'var(--text-3)',whiteSpace:'nowrap',opacity:0.85,lineHeight:1.2}}>
                       {emo('🏆')} {fmtDiff(w.bestever)}
                     </span>
@@ -3079,7 +3083,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                     // Hides when no live data — row stays compact for miners
                     // that aren't reachable (NO API).
                     const t = w.live?.tempC;
-                    if (t == null || !Number.isFinite(t) || t <= 0) return null;
+                    if (!on || t == null || !Number.isFinite(t) || t <= 0) return null;
                     const th = tempFor(w.name); // v3.1.1 per-miner thresholds
                     const tColor = heat(t, th);
                     return (
@@ -15054,6 +15058,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
             <div style={heroBox}><div style={heroLbl}>{tt('Work Done')}</div><div style={{...heroVal,color:'var(--green)'}}>{fmtDiff(work)}</div></div>
             <div style={heroBox}><div style={heroLbl}>{tt('Last Share')}</div><div style={{...heroVal,color:on?'var(--green)':'var(--text-2)'}} data-last-share=""><LastShare w={w}/></div></div>
           </div>
+
+          <RemoveMiner w={w} name={displayName(w.name, aliases)} care={care} big onGone={onClose} tt={tt}/>
 
           {/* v3.9.0: ckpool's rolling averages for this worker. The API read
               them from ckpool's user files all along; nothing showed them. */}

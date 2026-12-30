@@ -363,6 +363,11 @@ function startStatusPoller(state, broadcast, logDir, onPoll, opts = {}) {
             for (const w of userData.worker) {
               const key = w.workername;
               if (!key) continue;
+              // 3.9.63: taken off the list by hand, and no share from it since (removed.js)
+              if (state.removed) {
+                const own = state.shareCounters && state.shareCounters[key], landed = (own && Number(own.lastOkAt)) || 0;
+                if (state.removed.has(key, Math.max((Number(w.lastshare) || 0) * 1000, landed <= Date.now() ? landed : 0))) { delete state.workers[key]; continue; }
+              }
               if (!state.workers[key]) {
                 state.workers[key] = {
                   name: key,
