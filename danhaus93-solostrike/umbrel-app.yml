@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.67"
+version: "3.9.68"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.68 — See which miner keeps hanging
+
+
+  🔧 A miner that keeps hanging stands out now. Once it hung three times within 7 days, The Crew marks it, its own page says how often, and the message about a restart says so as well. Hangs are counted, not tries: one hang can take several restarts.
+
+
+  📋 Settings → My miners lists the restarts of the week by miner, those that hang most first, and shows which step helped: a restart, or its smart plug.
+
+
   v3.9.67 — An Antminer with TNA-OS that hangs restarts by itself
 
 
