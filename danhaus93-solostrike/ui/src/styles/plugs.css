@@ -40,7 +40,7 @@
 .ls-plugs .chips { display:flex; flex-wrap:wrap; gap:6px; }
 .ls-plugs .chip { display:inline-flex; align-items:center; gap:6px; min-height:38px; max-width:100%; padding:3px 10px 3px 6px; background:transparent; border:1px solid var(--border); color:var(--text-2); font-size:.72rem; font-weight:600; }
 .ls-plugs .chip span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.ls-plugs .chip.num { min-width:46px; justify-content:center; padding:3px 8px; font-size:.8rem; font-weight:700; }
+.ls-plugs .chip.num { flex:1 1 36px; max-width:64px; justify-content:center; padding:3px 4px; font-size:.8rem; font-weight:700; }
 .ls-plugs .chip[aria-pressed=true] { background:rgba(var(--amber-rgb),.18); border-color:var(--amber); color:var(--amber); }
 .ls-plug-one .does { display:flex; flex-wrap:wrap; gap:7px; margin-top:14px; }
 .ls-plug-one .does button, .ls-plugs.line .cut { min-height:38px; padding:6px 12px; background:transparent; border:1px solid var(--cyan); color:var(--cyan); font-size:.64rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }

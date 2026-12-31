@@ -139,15 +139,16 @@ async function tasmota(host, { mac = '24:A1:60:00:11:22', name = 'Athom', pass =
 }
 
 // ── Govee's servers ──────────────────────────────────────────────────────────
-// backwards: a plug that takes "off" for "on", as somebody wrote of his H5086
+// backwards: a plug that takes "off" for "on", as somebody wrote of his H5086. late: how many ms its servers go on saying what it was
+// before it was switched
 async function govee(host, { key, devices }) {
   const all = devices.map((d) => ({ ...d, m: memory(d.on !== false, d.scale), online: true })), srv = http.createServer(async (req, res) => {
     const b = await text(req); all.calls = (all.calls || 0) + 1;
     if (req.headers['govee-api-key'] !== key) return reply(res, 401, { code: 401, message: 'unauthorized' });
     if (req.url === '/router/api/v1/user/devices') return reply(res, 200, { code: 200, message: 'success', data: all.map((d) => ({ sku: d.sku, device: d.id, deviceName: d.name, type: d.type || 'devices.types.socket', capabilities: (d.toggles || ['powerSwitch']).map((i) => ({ type: i === 'powerSwitch' ? 'devices.capabilities.on_off' : 'devices.capabilities.toggle', instance: i, parameters: {} })) })) });
     const { requestId, payload: p } = JSON.parse(b), d = all.find((x) => x.id === p.device && x.sku === p.sku); if (!requestId || !d) return reply(res, 200, { code: 404, message: 'device not found' });
-    if (req.url.endsWith('/device/state')) return reply(res, 200, { requestId, code: 200, msg: 'success', payload: { sku: d.sku, device: d.id, capabilities: [{ type: 'devices.capabilities.online', instance: 'online', state: { value: d.online } }, ...(d.toggles || ['powerSwitch']).map((i) => ({ type: i === 'powerSwitch' ? 'devices.capabilities.on_off' : 'devices.capabilities.toggle', instance: i, state: { value: d.m.on ? 1 : 0 } }))] } });
-    if (req.url.endsWith('/device/control')) { if (![0, 1].includes(p.capability.value)) return reply(res, 200, { code: 400, message: 'Parameter value out of range' }); d.m.put(d.backwards ? true : p.capability.value === 1); return reply(res, 200, { requestId, code: 200, msg: 'success', capability: { ...p.capability, state: { status: 'success' } } }); }
+    if (req.url.endsWith('/device/state')) return reply(res, 200, { requestId, code: 200, msg: 'success', payload: { sku: d.sku, device: d.id, capabilities: [{ type: 'devices.capabilities.online', instance: 'online', state: { value: d.online } }, ...(d.toggles || ['powerSwitch']).map((i) => ({ type: i === 'powerSwitch' ? 'devices.capabilities.on_off' : 'devices.capabilities.toggle', instance: i, state: { value: (d.was && Date.now() < d.was.until ? d.was.on : d.m.on) ? 1 : 0 } }))] } });
+    if (req.url.endsWith('/device/control')) { if (![0, 1].includes(p.capability.value)) return reply(res, 200, { code: 400, message: 'Parameter value out of range' }); if (d.late && !(d.was && Date.now() < d.was.until)) d.was = { on: d.m.on, until: Date.now() + d.late }; d.m.put(d.backwards ? true : p.capability.value === 1); return reply(res, 200, { requestId, code: 200, msg: 'success', capability: { ...p.capability, state: { status: 'success' } } }); }
     reply(res, 404, {});
   });
   await listen(srv, 0, host); return { url: `http://${host}:${srv.address().port}`, all };

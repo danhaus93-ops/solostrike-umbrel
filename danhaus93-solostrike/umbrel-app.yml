@@ -94,7 +94,10 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
-  v3.9.65 — Antminers have their own name again, and a security update
+  v3.9.65 — Smart plugs always come back on, and Antminers have their own name again
+
+
+  🔌 Smart plugs: if a maker's servers were slow to answer, LoneStrike could take a plug for one that doesn't switch off, and leave it off. Now the last thing a plug hears is always "on", and a slow answer is waited for.
 
 
   🏷️ An Antminer with TNA-OS is an Antminer again. LoneStrike went by its chip, and home miners have the same ones: an S19 XP was a BitAxe Hex, an S21 a NerdQaxe+. Now it goes by what the miner says it is.

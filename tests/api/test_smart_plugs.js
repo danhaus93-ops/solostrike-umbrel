@@ -97,9 +97,20 @@ test('Govee: one key for all, only its plugs, and "off" that switches on is noti
   const r = await p.find('govee', { key: ' k-1 ' }); assert.deepEqual([r.ok, r.found.map((f) => [f.name, f.on])], [true, [['Garage', true], ['Odd', true], ['Twin 1', true], ['Twin 2', true]]]); assert.deepEqual(w.logins, { govee: { key: 'k-1' } });
   const a = (await p.add({ id: 'govee:A1' })).id, odd = (await p.add({ id: 'govee:A4' })).id; assert.deepEqual(await p.test(a), { ok: true, on: true, watts: null });
   assert.equal((await p.cycle(a)).ok, true); await until(() => !of(a).doing, 'done'); assert.deepEqual(g.all[0].m.log, ['off', 'on']);
-  assert.deepEqual(await p.cycle(odd), { ok: false, error: 'stuck' }); assert.equal(of(odd).doing, null); assert.equal(g.all[3].m.on, true); assert.ok(w.kept.every((x) => !x.off), 'nothing is left to be switched on');
+  assert.deepEqual(await p.cycle(odd), { ok: false, error: 'stuck' }); await until(() => !of(odd).doing, 'the odd one has heard "on" once more'); assert.equal(g.all[3].m.on, true); assert.ok(w.kept.every((x) => !x.off), 'nothing is left to be switched on');
   g.all[0].online = false; assert.deepEqual(await p.test(a), { ok: false, error: 'silent' });
   const before = g.all.calls; await p.poll(); await p.poll(); assert.ok(g.all.calls - before <= 2, 'Govee counts the questions: it is not asked every minute');
+});
+// 3.9.65, before Gavin pressed the button at his S19 XP: a cloud can go on saying "on" for some seconds. It was asked twice in four
+// seconds, taken for a plug that does not switch off, and left alone: off, for good
+test('Govee: its servers hear of it some seconds later, or not at all, and the plug is on again all the same', async () => {
+  for (const [what, late] of [['two seconds', 20], ['ten seconds', 100], ['forever', 1e6]]) {      // a hundred times as fast
+    const g = await R.govee('127.0.0.52', { key: 'k', devices: [{ id: 'A1', sku: 'H5080', name: 'Rig', late }] }), w = { kept: [], told: [], log: [] };
+    const p = fresh({ LS_GOVEE_URL: g.url })({ logins: { govee: { key: 'k' } }, keep: async (l) => { w.kept = structuredClone(l); }, sleep: (ms) => nap(ms / 100), tell: (...a) => w.told.push(a), log: (n, l) => w.log.push(n + ': ' + l) }), m = g.all[0].m;
+    await p.find('govee'); const { id } = await p.add({ id: 'govee:A1' }), of = () => p.list().find((x) => x.id === id), r = await p.cycle(id);
+    assert.deepEqual(r.ok ? r.ok : r.error, late < 1e6 ? true : 'stuck', what); await until(() => !of().doing, 'done, ' + what, 20000);
+    assert.equal(m.on, true, `${what}: it stayed off\n${w.log.join('\n')}`); assert.ok(m.log.includes('off')); assert.equal(m.log.at(-1), 'on', what); assert.ok(w.kept.every((x) => !x.off), what); R.stopAll();
+  }
 });
 test('Home Assistant: outlets first, the watts beside them, and the name that only a phone knows', async () => {
   const h = await R.homeAssistant('127.0.0.61', { key: 'tok', switches: [{ id: 'switch.zigbee_led', name: 'LED' }, { id: 'switch.rack', name: 'Rack', outlet: true, watts: 412 }, { id: 'switch.gone', name: 'Gone', gone: true }] });

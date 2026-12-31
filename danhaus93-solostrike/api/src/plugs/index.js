@@ -21,6 +21,7 @@ const web = require('./web'), kasa = require('./kasa');
 const BRANDS = { kasa, shelly: web.shelly, tasmota: web.tasmota, govee: web.govee, ha: web.ha, url: web.url };
 const SHORT = 10, LONG = 30, LEAST = 3, MOST = 120, MANY = 64;
 const EACH_MS = 60e3, CLOUD_MS = 10 * 60e3, AGAIN_MS = 15 * 60e3;
+const OFF_YET = [1200, 2500, 3000, 4000, 5000];      // when it is asked whether it is off: at home it knows at once, a cloud hears of it some seconds later
 const TRIES = [0, 2, 5, 10, 20, 30, 60];      // seconds between tries to switch one on again; the last for as long as it takes
 // a large power supply holds its charge for some seconds: such a miner needs a longer pause to forget everything
 const large = (m) => !!m && (/antminer|whatsminer|\b[stlm]\d{2}(?!\d)|avalon\s*(?:q\b|mini|a?1\d{3})/i.test(String(m.type || '')) || Number(m.hashrate) > 20e12);
@@ -102,13 +103,17 @@ function createSmartPlugs({ saved = [], logins = {}, keep = async () => {}, keep
       off = true;
       s.going = (async () => { if (b.cut) return b.cut(p, secs, login); if (b.promise) await b.promise(p, secs + 3, login).catch(() => false); return b.set(p, false, login); })(); await s.going;
       if (p.brand !== 'url') {      // it says yes to everything; is it off?
-        await sleep(1200); let r = await look(p);
-        if (r.on && !closed) { await b.set(p, false, login); await sleep(2500); r = await look(p); if (r.on) throw oops('stuck', 'it does not switch off'); }
+        let r; for (const [i, wait] of OFF_YET.entries()) {
+          await sleep(wait); r = await look(p); if (!r.on || closed) break;
+          if (i === 0) await b.set(p, false, login);
+        }
+        if (r.on && !closed) throw oops('stuck', 'it does not switch off');
       } else s.on = null;
     } catch (e) {
       s.error = e.kind || 'odd'; log(p.name, `was not switched off (${e.message})`);
-      const done = () => { s.doing = null; };      // it may have heard it all the same
-      if (off) { if (e.kind === 'stuck') { delete p.off; await save(); done(); } else { s.doing = 'on'; on(p, 8).then(done, done); } } else done();
+      const done = () => { s.doing = null; };
+      // it may have heard it all the same, also when it says that it is on: so the last thing it hears is "on"
+      if (off) { s.doing = 'on'; on(p, 8).then(done, done); } else done();
       return { ok: false, error: e.kind || 'odd' };
     }
     log(p.name, `off for ${secs} seconds${auto ? '' : ', by hand'}`); begun();
