@@ -106,7 +106,7 @@ import SoundsSection from './components/SoundsSection.jsx';
 import { saveWall, startsOnWall } from './wall.js';
 import { calendarWeek, fmtLuck, wonLast } from './race.js';
 import NewTrophy, { useNewTrophies } from './components/NewTrophy.jsx';
-import MinerCareSection, { CareCount, CareLines, OffWord } from './components/MinerCare.jsx';
+import MinerCareSection, { CareCount, CareLines, CareOften, OffWord } from './components/MinerCare.jsx';
 import SmartPlugsSection, { PlugLine } from './components/SmartPlugs.jsx';
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
@@ -3057,6 +3057,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                     <div style={{flex:1,height:1.5,background:'var(--bg-deep)',borderRadius:1,overflow:'hidden',minWidth:0}}>
                       <div style={{height:'100%',width:`${(workAccepted/totalWork)*100}%`,background:'var(--green)',borderRadius:1}}/>
                     </div>
+                    <CareOften care={care} name={w.name} tt={tt}/>
                     <span style={{fontFamily:'var(--fm)',fontSize:'0.6rem',color:'var(--text-3)',whiteSpace:'nowrap',flexShrink:0}}><LastShare w={w}/></span>
                   </div>
                   {/* iter28-fix-B: 24h uptime sparkline */}

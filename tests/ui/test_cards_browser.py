@@ -757,6 +757,24 @@ def main():
         got = pg.evaluate("() => [...document.querySelectorAll('.ssdesk .crew [data-care]')].map((e) => [e.dataset.care, e.scrollWidth <= e.parentElement.clientWidth + 1, e.closest('.top').querySelector('.nm').getBoundingClientRect().width > 30])")
         check('the same on a computer', got == [['restarting…', True, True], ['needs you', True, True], ['off', True, True]] and pg.locator('.ssdesk [data-care-count]').count() == 1 and not pg.errs, (got, pg.errs))
         pg.context.close()
+        # 3.9.68: one that hung three times in seven days stands out, on the card, on its page and on a computer
+        def often(crew, n):
+            st = cared(crew, {}); names = [w['name'] for w in st['workers']]
+            st['care']['hangs'] = {names[-1]: {'n': 1, 'last': st['care']['past'][-1]['at']}, names[0]: {'n': n, 'last': st['care']['past'][-2]['at']}}      # with one miner the two are the same
+            return st
+        MARK = """() => [...document.querySelectorAll('[data-care-often]')].map((e) => { const r = e.getBoundingClientRect(), b = e.closest('.ss-card').getBoundingClientRect(), n = e.nextElementSibling, p = e.previousElementSibling.getBoundingClientRect();
+          return { n: e.dataset.careOften, t: e.textContent.trim(), says: e.getAttribute('aria-label'), title: e.title, fits: r.left >= p.right - 1 && r.right <= (n ? n.getBoundingClientRect().left + 1 : b.right - 4) && p.width > 24 && r.height < 26 }; })"""
+        for crew in (1, 2, 3, 6):
+            pg = visit('btc', often(crew, 3), (320, 640))
+            got, bad = pg.evaluate(MARK), [x for x in pg.evaluate(LOOK) if x.startswith('crew')]
+            check(f'{crew} on a small phone: only the one that keeps hanging is marked, and it fits', len(got) == 1 and got[0]['t'].endswith('3×') and got[0]['says'] == 'hung 3× in 7 days' and got[0]['title'].startswith('hung 3× in 7 days · ') and got[0]['fits'] and not bad and not pg.errs, (got, bad, pg.errs))
+            if crew == 3:
+                pg.locator('[data-hero]').first.click(); pg.wait_for_selector('[data-care-lines]', timeout=4000); lines = pg.locator('[data-care-lines]').inner_text()
+                check('its page says how often, and what it may be', 'hung 3× in 7 days' in lines and 'It keeps hanging.' in lines and pg.locator('[data-care-lines] [data-care-signs]').count() == 0, lines)
+            pg.context.close()
+        pg = visit('btc', often(6, 2)); check('twice is not often', pg.locator('[data-care-often]').count() == 0 and not pg.errs, pg.errs); pg.context.close()
+        pg = visit('btc', often(6, 4), (1280, 800), wait='.ssdesk .crew'); got = pg.evaluate("() => [...document.querySelectorAll('.ssdesk .crew [data-care-often]')].map((e) => [e.dataset.careOften, e.closest('.top').querySelector('.nm').getBoundingClientRect().width > 30, e.closest('.top').scrollWidth <= e.closest('.top').clientWidth + 1])")
+        check('on a computer, too', got == [['4', True, True]] and not pg.errs, (got, pg.errs)); pg.context.close()
         for lang in (['en', 'de', 'ru'] if args.quick else LANGS):
             for crew, phases in ((1, {0: 'waiting'}), (2, {0: 'waiting', 1: 'stuck'}), (3, {0: 'waiting', 1: 'stuck'}), (6, {1: 'waiting', 2: 'stuck'})):
                 if crew < 3 and lang not in ('en', 'de', 'ru'):

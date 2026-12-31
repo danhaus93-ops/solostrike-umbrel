@@ -7,6 +7,8 @@
 //      Since 3.9.64 a smart plug can go on where that ends (plugs/): the miner that did not come back, that
 //      doesn't answer any more, or that can't be restarted from here gets its power cut for some seconds.
 //      Twice at most, and also off until it is switched on.
+//      Since 3.9.68 it is counted how often each miner hung within seven days, so that one that keeps doing it stands
+//      out (kai-theorangewizard on r/BitAxe). Hangs are counted, not tries: one can take five of them.
 //   2. It says when a miner is too hot (and once more when it has cooled down), when it does only
 //      half of what it usually does, and when its fan has stopped.
 //
@@ -34,7 +36,7 @@ const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const TRIES = 3, TRY_MS = 10 * MIN, GRACE_MS = 15 * MIN, TELL_AFTER_MS = 2 * MIN, PER_DAY = 6;
 const HOT_C = 80, COOLER_BY = 5, READS = 2, FAN_READS = 3, AGAIN_MS = 30 * MIN;         // the dashboard's own limit unless changed
 const LEARN = 30, LOW = 0.5, WELL = 0.8, SAME = 0.9, MEAN = 10;          // readings, one a minute
-const KEEP = 60;                                                         // restarts remembered
+const WEEK = 7 * DAY, KEEP = 200, KEEP_MS = WEEK + DAY;                  // tries remembered: a week of them, for the count
 const CUTS = 2, CUT_WAIT_MS = 15 * MIN, CUTS_A_DAY = 4;                   // a large miner needs some minutes until its first share
 const BEFORE_PLUG = 2, WAKE_MS = 30 * MIN;                               // TNA-OS: its program, then all of it; and how long it is looked for afterwards
 
@@ -77,7 +79,18 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
   let past = (Array.isArray(history) ? history : []).filter((h) => h && h.name && Number.isFinite(h.at)).slice(-KEEP), changed = 0;
   const of = (name) => { let s = at.get(name); if (!s) at.set(name, (s = { hands: 0, hot: 0, cool: 0, isHot: false, hotSaid: 0, fanSeen: false, fanOff: 0, fanSaid: false, base: null, seen: 0, freq: null, last: [], low: false, readAt: 0, wakeAt: 0, job: null })); return s; };
   const say = (event, payload) => { Promise.resolve().then(() => fire(event, payload)).catch(() => {}); };
-  const note = (e) => { past = [...past, e].slice(-KEEP); changed++; };
+  const note = (e) => { past = [...past.filter((h) => now() - h.at < KEEP_MS), e].slice(-KEEP); changed++; };
+  // How often a miner hung in these seven days, and when something was last done about it. All tries of one hang go back to
+  // the same last share (before 3.9.68 a power cut was noted with the seconds it took on top)
+  function hung(name) {
+    let n = 0, last = 0, since = -Infinity;
+    for (const h of past) {
+      if (h.name !== name || !(now() - h.at < WEEK)) continue;
+      const s = h.since || h.at - (h.silentMs || 0); if (Math.abs(s - since) > 2 * MIN) n++;
+      since = s; last = Math.max(last, h.at);
+    }
+    return { n, last };
+  }
 
   // ── one that hangs ─────────────────────────────────────────────────────────
   const eachMs = (w) => { const hr = Number(w.hashrate1h) || Number(w.hashrate5m) || 0; return hr > 0 ? Math.max(1, Number(w.diff) || 1) * 4294967296 / hr * 1000 : 0; };
@@ -104,7 +117,7 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
         const r = await restart(name, rec, job.tries);
         if (r && r.ok) {
           Object.assign(job, { phase: 'waiting', tries: job.tries + 1, askedAt: now() }); of(name).wakeAt = now();
-          note({ name, at: job.askedAt, silentMs: job.askedAt - job.since, ok: null });
+          note({ name, at: job.askedAt, since: job.since, silentMs: job.askedAt - job.since, ok: null });
           return log(name, `no shares for ${Math.round((job.askedAt - job.since) / MIN)} min, restarted (try ${job.tries})`);
         }
         if (!plug) return job.tries ? stuck(name, w, job) : leave(job, (r && (r.message || r.error)) || 'it did not take the command');
@@ -129,12 +142,12 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
       job.plug = why; return stuck(name, w, job);
     }
     Object.assign(job, { phase: 'waiting', cuts: job.cuts + 1, askedAt: now(), seconds: r.seconds });
-    note({ name, at: job.askedAt, silentMs: began - job.since, ok: null, how: 'power' });
+    note({ name, at: job.askedAt, since: job.since, silentMs: began - job.since, ok: null, how: 'power' });
     log(name, `no shares for ${Math.round((began - job.since) / MIN)} min, its power was cut for ${r.seconds} s (${job.cuts})`);
   }
   function stuck(name, w, job) {
     job.phase = 'stuck'; job.told = true;
-    say('miner_restart', { workers: [{ name, stuck: true, tries: job.tries, cuts: job.cuts, ...(job.plug ? { plug: job.plug } : null), sinceMs: now() - job.since }] });
+    say('miner_restart', { workers: [{ name, stuck: true, tries: job.tries, cuts: job.cuts, ...(job.plug ? { plug: job.plug } : null), sinceMs: now() - job.since, week: hung(name).n }] });
     log(name, `still silent after ${job.tries} restarts and ${job.cuts} power cuts${job.plug ? ` (${job.plug})` : ''}`);
   }
 
@@ -180,7 +193,7 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
         if (plugged(name) ? job.cuts >= CUTS : job.cuts || job.tries >= TRIES) stuck(name, w, job); else tryIt(name, w, job, ctx);
       } else if (job.phase === 'back' && t - job.backAt >= TELL_AFTER_MS) {
         s.job = null;      // told a little later, when it says how fast it runs again
-        const shares = { name, sinceMs: job.askedAt - job.since, tookMs: job.backAt - job.askedAt, tries: job.tries, ...(job.cuts ? { cuts: job.cuts, seconds: job.seconds } : null) };
+        const shares = { name, sinceMs: job.askedAt - job.since, tookMs: job.backAt - job.askedAt, tries: job.tries, week: hung(name).n, ...(job.cuts ? { cuts: job.cuts, seconds: job.seconds } : null) };
         Promise.resolve(read(name)).catch(() => null).then((rec) => say('miner_restart', { workers: [{ ...shares, hashrate: Number(rec && rec.live && rec.live.hashrateReported) || 0 }] }));
       } else if ((job.phase === 'left' || job.phase === 'stuck') && heard(w) > job.since) s.job = null;      // it came back by itself, or somebody saw to it
     }
@@ -245,9 +258,12 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
     // For the dashboard: what is going on, and what was done
     view(names) {
       const doing = {}; for (const [name, s] of at) if (s.job && s.job.phase !== 'left' && (!names || names[name])) doing[name] = { phase: s.job.phase, tries: s.job.tries, ...(s.job.cuts ? { cuts: s.job.cuts } : null), ...(s.job.hashing ? { hashing: true } : null) };
-      return { doing, past: past.filter((h) => h.ok != null || under(h)).map((h) => ({ name: h.name, at: h.at, ok: h.ok, tookMs: h.tookMs ?? null, ...(h.how ? { how: h.how } : null) })) };
+      const shown = past.filter((h) => (h.ok != null || under(h)) && now() - h.at < WEEK), hangs = {}; for (const h of shown) if (!hangs[h.name]) hangs[h.name] = hung(h.name);
+      return { doing, hangs, past: shown.map((h) => ({ name: h.name, at: h.at, ok: h.ok, tookMs: h.tookMs ?? null, ...(h.how ? { how: h.how } : null) })) };
     },
     history: () => past,
+    // 3.9.68: it got another name on its own page. What it did stays with it
+    renamed(from, to) { if (past.some((h) => h.name === from)) { past = past.map((h) => (h.name === from ? { ...h, name: to } : h)); changed++; } },
     get changed() { return changed; },
   };
 }

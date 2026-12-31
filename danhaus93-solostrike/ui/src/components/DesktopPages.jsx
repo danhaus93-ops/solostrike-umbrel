@@ -41,7 +41,7 @@ import { lsCopyOrShow } from '../clipboard.js';
 import MinerArt from './MinerArt.jsx';
 import LastShare from './LastShare.jsx';
 import RemoveMiner from './RemoveMiner.jsx';
-import { CareCount, OffWord } from './MinerCare.jsx';
+import { CareCount, CareOften, OffWord } from './MinerCare.jsx';
 import Tier from './cards/Tier.jsx';
 import { ltr } from './cards/num.js';
 import { barScale, fleetPower, refused, smallPct, steadiness, usualHr, windowsOf } from './cards/stats.js';
@@ -531,7 +531,7 @@ function Crew({ workers, care, aliases, displayName, onWorkerClick }){
         return (
           <div key={w.name||i} className={`miner${on?'':' off'}`} onClick={()=>onWorkerClick&&onWorkerClick(w)} title={w.minerType||''}><div className="mi">
             <MinerArt w={on?w:{...w,status:'offline'}} size={34} className="art"/>
-            <div className="top"><span className="dot"/><Sv2Tag w={w}/><span className="nm">{name}</span><span className="hash">{on?hrShort(w.hashrate):<OffWord care={care} name={w.name} tt={_tt} none="off"/>}</span></div>
+            <div className="top"><span className="dot"/><Sv2Tag w={w}/><span className="nm">{name}</span><CareOften care={care} name={w.name} tt={_tt}/><span className="hash">{on?hrShort(w.hashrate):<OffWord care={care} name={w.name} tt={_tt} none="off"/>}</span></div>
             {w.status==='offline'?<div className="tele gone"><div><span className="since">{_tt('last share')} </span><LastShare w={w} ago/></div><RemoveMiner w={w} name={name} care={care} tt={_tt}/></div>:<div className="tele"><div className={tcls}><b>{tC!=null?tC+'°':'—'}</b>{_tt('temp')}</div><div><b>{fan}</b>{_tt('fan')}</div><div><b>{fw}</b>{_tt('fw')}</div><div><b>{acc}</b>{_tt('acc')}</div></div>}
             <div className="uptime" title={_tt('Last 24 hours: green was online, red offline')}>{Array.from({length:SLOTS}).map((_,j)=>{const isPh=j<ph;const s=isPh?null:samples[j-ph];const cls=isPh?'':(s&&s.status==='online'?'on':'dn');return <i key={j} className={cls}/>;})}</div>
           </div></div>

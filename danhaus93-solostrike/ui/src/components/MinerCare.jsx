@@ -6,7 +6,7 @@ import { when, word } from '../words.js';
 import { emo } from './steam/Icon.jsx';
 
 const DAY = 86400e3;
-// care: what the pool says it did, { doing: { name: { phase, tries, hashing } }, past: [{ name, at, ok, tookMs }] }
+// care: what the pool says it did, { doing: { name: { phase, tries, hashing } }, hangs: { name: { n, last } }, past: [{ name, at, ok, tookMs }] }
 export const careWeek = (care, name, now = Date.now()) => ((care && care.past) || []).filter((h) => h && now - h.at < 7 * DAY && (!name || h.name === name));
 // what stands in place of "offline" while a miner is being looked after; null: nothing special
 export const careWord = (care, name) => { const d = care && care.doing && care.doing[name]; return !d ? null : d.phase === 'stuck' ? 'needs you' : d.phase === 'back' ? null : d.phase === 'power' ? 'power is off…' : d.hashing ? 'hashing again…' : 'restarting…'; };
@@ -34,23 +34,45 @@ export function CareCount({ care, tt = word }) {
   return n > 0 ? <span data-care-count={n} title={tt('Miners restarted this week: {n}').replace('{n}', n)} style={{ marginRight: 9, whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{emo('🔧')} {n}</span> : null;
 }
 
-// the times one was restarted: whose, when, and whether that helped. names: only for a list of several
-function CareList({ past, care = null, nameOf = null, tt }) {
+// 3.9.68: how often it hung within seven days (the pool counts: hangs, not tries). From three on it stands out: "so a
+// repeat offender stands out", kai-theorangewizard on r/BitAxe on Dec 31
+const OFTEN = 3, LAST = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+export const hungOf = (care, name) => (care && care.hangs && care.hangs[name]) || { n: 0, last: 0 };
+const hungText = (n, tt) => tt('hung {n}× in 7 days').replace('{n}', n);
+function Hung({ n, tt }) {
+  return n > 0 ? <span data-hung={n} style={{ ...note, marginInlineStart: 'auto', whiteSpace: 'nowrap', textTransform: 'none', letterSpacing: 0, ...(n >= OFTEN ? { color: 'var(--warm)', fontWeight: 700 } : null) }}>{n >= OFTEN && emo('⚠ ')}{hungText(n, tt)}</span> : null;
+}
+// On the Crew card, at one that keeps doing it, online or not
+export function CareOften({ care, name, tt = word }) {
+  const { n, last } = hungOf(care, name), text = hungText(n, tt);
+  return n >= OFTEN ? <span data-care-often={n} role="img" aria-label={text} title={last ? `${text} · ${when(last, LAST)}` : text} style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: 'var(--fd)', fontSize: '0.6rem', fontWeight: 700, color: 'var(--warm)' }}>{emo('🔧')} {n}×</span> : null;
+}
+// The week by miner, those that keep hanging first, then the latest
+const byMiner = (care) => {
+  const all = new Map(); for (const h of [...careWeek(care)].reverse()) { const g = all.get(h.name) || { name: h.name, n: hungOf(care, h.name).n, past: [] }; g.past.push(h); all.set(h.name, g); }
+  return [...all.values()].sort((a, b) => (b.n >= OFTEN) - (a.n >= OFTEN) || b.past[0].at - a.past[0].at);
+};
+
+// the times one was restarted: when, and whether that helped. signs: which step it was, once a plug had to help ("the main
+// thing I would want to see in a log is which step recovered it", he wrote)
+const byPlug = (past) => past.some((h) => h.how === 'power');
+function Signs({ tt }) {
+  const each = { display: 'inline-block', marginRight: 14 };
+  return <div data-care-signs="" style={{ ...note, fontSize: '0.6rem', marginTop: 5 }}><span style={each}>↻ {tt('Miner restarted')}</span><span style={each}>{emo('⚡')} {tt('Smart plug')}: {tt('Off and on again')}</span></div>;
+}
+function CareList({ past, care = null, signs = false, tt }) {
   return past.map((h) => (
     <div key={`${h.name}${h.at}`} style={{ ...note, display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'baseline', padding: '3px 0' }}>
-      <span style={{ flex: '0 1 auto', minWidth: 0 }}>
-        {nameOf && <span style={{ display: 'block', color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(h.name)}</span>}
-        <span style={{ whiteSpace: 'nowrap', fontSize: nameOf ? '0.6rem' : undefined }}>{when(h.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-      </span>
-      <span style={{ textAlign: 'end', color: h.ok ? 'var(--green)' : h.ok === false ? 'var(--red)' : 'var(--text-2)' }}>{h.how === 'power' && emo('⚡ ')}{h.ok ? (h.tookMs > 0 ? tt('back after {t}').replace('{t}', tookWords(h.tookMs, tt)) : tt('online')) : h.ok === false ? tt('did not help') : tt(careWord(care, h.name) || 'restarting…')}</span>
+      <span style={{ whiteSpace: 'nowrap' }}>{when(h.at, LAST)}</span>
+      <span style={{ textAlign: 'end', color: h.ok ? 'var(--green)' : h.ok === false ? 'var(--red)' : 'var(--text-2)' }}>{signs && (h.how === 'power' ? emo('⚡ ') : '↻ ')}{h.ok ? (h.tookMs > 0 ? tt('back after {t}').replace('{t}', tookWords(h.tookMs, tt)) : tt('online')) : h.ok === false ? tt('did not help') : tt(careWord(care, h.name) || 'restarting…')}</span>
     </div>
   ));
 }
 
 // On a miner's own page, when there is something to say
 export function CareLines({ care, name, tt = word, title }) {
-  const past = [...careWeek(care, name)].reverse().slice(0, 3), now = care && care.doing && care.doing[name];
-  return past.length ? <div data-care-lines="" style={{ marginBottom: '1rem' }}><div style={title}>▸ {tt('Miner restarted')}</div><CareList past={past} care={care} tt={tt}/>{now && now.hashing && <div data-care-hashing="" style={{ ...note, color: 'var(--text-1)', marginTop: 4 }}>{tt('It is hashing again. Only its first share is still missing.')}</div>}</div> : null;
+  const past = [...careWeek(care, name)].reverse().slice(0, 3), now = care && care.doing && care.doing[name], { n } = hungOf(care, name);
+  return past.length ? <div data-care-lines="" style={{ marginBottom: '1rem' }}><div style={{ ...title, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '0 12px' }}><span>▸ {tt('Miner restarted')}</span><Hung n={n} tt={tt}/></div><CareList past={past} care={care} signs={byPlug(past)} tt={tt}/>{byPlug(past) && <Signs tt={tt}/>}{n >= OFTEN && <div data-care-keeps="" style={{ ...note, color: 'var(--text-1)', marginTop: 4 }}>{tt('It keeps hanging. Often it is the power supply, the Wi-Fi, or a speed that is set too high.')}</div>}{now && now.hashing && <div data-care-hashing="" style={{ ...note, color: 'var(--text-1)', marginTop: 4 }}>{tt('It is hashing again. Only its first share is still missing.')}</div>}</div> : null;
 }
 
 const box = { padding: '0.75rem 0.8rem', background: 'var(--bg-raised)', border: '1px solid var(--border)', marginBottom: '0.9rem' };
@@ -59,7 +81,7 @@ const MINUTES = [5, 10, 20, 30, 60];
 
 export default function MinerCareSection({ settings, care, save, nameOf = (x) => x, tt = word }) {
   const [mine, setMine] = useState(null), [err, setErr] = useState(''), timer = useRef(0);
-  const now = { restart: false, afterMin: 10, ...(settings || {}), ...(mine || {}) }, past = [...careWeek(care)].reverse().slice(0, 5);
+  const now = { restart: false, afterMin: 10, ...(settings || {}), ...(mine || {}) }, theirs = byMiner(care).slice(0, 5).map((g) => ({ ...g, past: g.past.slice(0, 3) })), signs = theirs.some((g) => byPlug(g.past));
   useEffect(() => () => clearTimeout(timer.current), []);
   const set = async (v) => {
     setErr(''); setMine({ ...now, ...v });
@@ -89,9 +111,18 @@ export default function MinerCareSection({ settings, care, save, nameOf = (x) =>
           </div>
         )}
         {err && <div role="alert" style={{ ...note, color: 'var(--red)', marginTop: 8 }}>⚠ {err}</div>}
-        {past.length > 0 && (
-          <div data-care-past="" style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-            <CareList past={past} care={care} nameOf={nameOf} tt={tt}/>
+        {theirs.length > 0 && (
+          <div data-care-past="" style={{ marginTop: 12, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
+            {theirs.map((g) => (
+              <div key={g.name} data-care-of={g.name} style={{ paddingTop: 7 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 12px', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <span style={{ ...note, flex: '0 1 auto', minWidth: 0, fontWeight: 700, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(g.name)}</span>
+                  <Hung n={g.n} tt={tt}/>
+                </div>
+                <CareList past={g.past} care={care} signs={signs} tt={tt}/>
+              </div>
+            ))}
+            {signs && <Signs tt={tt}/>}
           </div>
         )}
       </div>

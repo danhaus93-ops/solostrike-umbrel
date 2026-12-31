@@ -246,6 +246,27 @@ test('what was done is kept over a restart of the app', async () => {
   const n = await world({ history: kept }); assert.equal(n.miner.view().past.length, 1); assert.deepEqual((await world({ history: 'nonsense' })).miner.view().past, []);
 });
 
+// 3.9.68, kai-theorangewizard on r/BitAxe: "A rolling 7 day count would separate a miner that keeps hanging from one bad day months ago."
+test('how often each miner hung within seven days: hangs are counted, not tries', async () => {
+  const w = await world({ care: PLUG, plug: { cures: false, on: ['bitaxe'] } }), DAY = 24 * HOUR, of = (n) => w.miner.view().hangs[`${ADDR}.${n}`];
+  assert.deepEqual(w.miner.view().hangs, {}, 'none yet');
+  const first = w.t; w.cures = false; w.is('bitaxe').hangs = true; await w.run(3 * HOUR); assert.deepEqual([w.restarts.length, w.plug.cuts.length], [3, 2], 'one hang, five tries');
+  assert.equal(of('bitaxe').n, 1); assert.equal(of('bitaxe').last, w.miner.view().past.at(-1).at, 'and when something was last done about it');
+  w.is('bitaxe').hangs = false; w.cures = true; await w.run(2 * DAY, MIN); assert.equal(of('bitaxe').n, 1);
+  w.is('bitaxe').hangs = true; await w.run(HOUR); w.is('nerd').hangs = true; await w.run(HOUR); assert.deepEqual([of('bitaxe').n, of('nerd').n], [2, 1], 'each on its own');
+  await w.run(DAY, MIN); w.is('bitaxe').hangs = true; await w.run(HOUR); assert.equal(of('bitaxe').n, 3);
+  assert.deepEqual(w.told('miner_restart').filter((x) => x.name.endsWith('bitaxe')).map((x) => [!!x.stuck, x.week]), [[true, 1], [false, 2], [false, 3]], 'and the message knows it');
+  await w.run(first + 7 * DAY + 4 * HOUR - w.t, MIN); assert.equal(of('bitaxe').n, 2, 'the first one is more than seven days ago');
+  await w.run(8 * DAY, MIN); assert.deepEqual([w.miner.view().hangs, w.miner.view().past], [{}, []]);
+});
+
+test('the same with what an earlier version wrote down, and under a new name', async () => {
+  const at = 1e12, name = `${ADDR}.bitaxe`, tries = (since, ...list) => list.map(([min, how]) => ({ name, at: at - since + min * MIN + (how ? 45e3 : 0), silentMs: min * MIN, ok: false, ...(how ? { how } : null) }));
+  const w = await world({ history: [...tries(50 * HOUR, [10], [20], [30], [40, 'power'], [56, 'power']), ...tries(20 * HOUR, [10])] }), of = (n) => w.miner.view().hangs[`${ADDR}.${n}`];
+  assert.deepEqual(of('bitaxe'), { n: 2, last: at - 20 * HOUR + 10 * MIN }); const before = w.miner.changed;
+  w.miner.renamed(name, `${ADDR}.nerd`); assert.deepEqual([of('bitaxe'), of('nerd').n, w.miner.changed > before], [undefined, 2, true]); w.miner.renamed('nobody', 'else'); assert.equal(of('nerd').n, 2);
+});
+
 test('too hot: told after two readings, once, with its limit; and once more when it has cooled down', async () => {
   const w = await world(); w.says('nerd').tempC = 84; await w.run(60e3 + 5e3); assert.equal(w.sent.length, 0, 'one reading may be wrong'); await w.run(HOUR);
   assert.deepEqual(w.told().map((x) => [x.event, x.tempC, x.limitC, x.fanPct, x.hashrate]), [['miner_hot', 84, 80, 50, 1.2e12]]);
@@ -310,6 +331,11 @@ test('that a miner was started again also goes to the webhooks set up for worker
   assert.equal(said('miner_restart', { workers: [{ name: 'S19XP', sinceMs: 12 * MIN, tookMs: 4 * MIN, tries: 0, cuts: 1, seconds: 30, hashrate: 3.3e13 }] }), '⚡ S19XP sent no shares for 12 min. LoneStrike cut its power for 30 seconds, and it was back after 4 min. Hashrate: 33 TH/s.');
   assert.equal(said('miner_restart', { workers: [{ name: 'S19XP', stuck: true, tries: 0, cuts: 2, sinceMs: 45 * MIN }] }), '🛠️ S19XP has sent no shares for 45 min. LoneStrike cut its power, and it is still silent. Please have a look at it.');
   assert.equal(said('miner_restart', { workers: [{ name: 'S19XP', stuck: true, tries: 3, cuts: 0, plug: 'silent', sinceMs: 45 * MIN }] }), '🛠️ S19XP has sent no shares for 45 min, and its plug does not answer. Please have a look at it.');
+  // 3.9.68: from the third time in seven days on it says so
+  const again = (more, lang) => said('miner_restart', { workers: [{ name: 'octaxe', sinceMs: 10 * MIN, tookMs: 48e3, hashrate: 0, ...more }] }, lang);
+  assert.equal(again({ week: 3 }), '🔧 octaxe sent no shares for 10 min. LoneStrike restarted it, and it was back after 48 seconds. It has hung 3 times in 7 days.'); assert.ok(!again({ week: 2 }).includes('7 days'));
+  assert.ok(again({ week: 4, cuts: 1, seconds: 10 }).endsWith('It has hung 4 times in 7 days.') && again({ week: 5, stuck: true, tries: 3 }).endsWith('Please have a look at it. It has hung 5 times in 7 days.') && again({ week: 3, stuck: true, cuts: 2 }).endsWith('3 times in 7 days.'));
+  assert.ok(again({ week: 3 }, 'de').endsWith('Er hat sich in 7 Tagen 3-mal aufgehängt.'));
   assert.equal(said('miner_restart', { workers: [{ name: 'S19XP', plugOff: true, plug: 'Garage' }] }), '⚠️ LoneStrike switched the plug of S19XP off, and it does not come on again. Please switch it on by hand.');
   assert.equal(said('miner_hot', { workers: [{ name: 'a_b', tempC: 81, limitC: 80, fanPct: 100, hashrate: 4.6e12 }] }), '🔥 a\\_b is at 81 °C, your limit is 80 °C. Fan: 100%. Hashrate: 4.6 TH/s.');
   assert.equal(said('miner_hot', { workers: [{ name: 'a', tempC: 81, limitC: 80 }, { name: 'b', tempC: 90, limitC: 85, fanPct: 3 }] }).split('\n').length, 2);

@@ -1960,7 +1960,7 @@ app.post('/api/miners/control/:workerName', async (req, res) => {
 });
 
 // 3.9.66: the same miner under another name keeps its plug, its photo, its model and its limits
-function goesOnAs(from, to) { if (smartPlugs) smartPlugs.rename(from, to); if (carryOver(cfg, from, to)) saveConfig().catch((e) => console.warn('[config]', e.message)); }
+function goesOnAs(from, to) { if (smartPlugs) smartPlugs.rename(from, to); if (minerCare) minerCare.renamed(from, to); if (carryOver(cfg, from, to)) saveConfig().catch((e) => console.warn('[config]', e.message)); }
 // 3.9.63: an offline miner off the list, before its 24 hours are over (removed.js). It is back with its next share
 app.post('/api/miners/remove/:workerName', async (req, res) => {
   try {

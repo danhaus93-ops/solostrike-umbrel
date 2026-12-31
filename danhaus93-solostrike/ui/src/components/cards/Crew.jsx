@@ -5,7 +5,7 @@ import { fmtDiff, fmtHr, fmtNum, ltr, parts } from './num.js';
 import MinerArt from '../MinerArt.jsx';
 import { Card, Stats, useTick } from './kit.jsx';
 import { crewTotals, minerDay } from './stats.js';
-import { CareCount, OffWord } from '../MinerCare.jsx';
+import { CareCount, CareOften, OffWord } from '../MinerCare.jsx';
 import { heat } from '../../heat.js';
 import LastShare from '../LastShare.jsx';
 import RemoveMiner from '../RemoveMiner.jsx';
@@ -51,7 +51,7 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
               <MinerArt w={w} size="min(94cqh, 250px, 86cqw)" stand style={{ position: 'absolute', left: 0, right: 0, bottom: '3%', margin: '0 auto' }}/>
             </div>
             <div className="lc-mid" style={{ flex: 'none' }}>
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 7 }}><b className="lc-mono lc-cut" style={{ fontSize: '.95rem', lineHeight: 1.25 }}>{nameOf(w.name)}</b>{tag(w)}</div>
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 7 }}><b className="lc-mono lc-cut" style={{ fontSize: '.95rem', lineHeight: 1.25 }}>{nameOf(w.name)}</b>{tag(w)}<CareOften care={care} name={w.name} tt={tt}/></div>
               <div className="lc-lab" style={{ marginTop: 1 }}>{[labelOf(w), w.live && w.live.firmwareVersion].filter(Boolean).join(' · ')}</div>
               <div style={{ marginTop: 'clamp(1px,.7cqh,5px)', fontSize: 'clamp(1.5rem,6.6cqh,2.25rem)', fontWeight: 700, lineHeight: 1.1, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? <OffWord care={care} name={w.name} tt={tt}/> : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.42em' }}>{hr[1]}</span></bdi>}</div>
             </div>
@@ -65,7 +65,7 @@ export function CrewHero({ workers, care = null, outages, nameOf = (x) => x, lab
             <div className="lc-row" style={{ gap: 12 }}>
               <MinerArt w={w} size={workers.length === 2 ? 'clamp(72px,25cqh,132px)' : 'clamp(58px,16cqh,92px)'}/>
               <div className="lc-w">
-                <div className="lc-row" style={{ gap: 6 }}><b className="lc-mono lc-cut" style={{ fontSize: '.82rem' }}>{nameOf(w.name)}</b>{tag(w)}</div>
+                <div className="lc-row" style={{ gap: 6 }}><b className="lc-mono lc-cut" style={{ fontSize: '.82rem' }}>{nameOf(w.name)}</b>{tag(w)}<CareOften care={care} name={w.name} tt={tt}/></div>
                 <div className="lc-lab">{labelOf(w)}</div>
                 <div style={{ fontSize: 'clamp(1.05rem,4.2cqh,1.5rem)', fontWeight: 700, lineHeight: 1.2, color: off ? 'var(--text-2)' : 'var(--amber)' }}>{off ? <OffWord care={care} name={w.name} tt={tt}/> : <bdi dir="ltr">{hr[0]} <span style={{ fontSize: '.52em' }}>{hr[1]}</span></bdi>}</div>
                 {/* the button stands at the end of the small line, which can be cut: the word above needs its room (3.9.63) */}

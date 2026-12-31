@@ -30,6 +30,7 @@ import socketserver
 import struct
 import sys
 import threading
+import time
 import zlib
 
 from playwright.sync_api import sync_playwright
@@ -589,6 +590,26 @@ def main():
         check('the names of the miners are on the same page', page.locator('.ls-pop').inner_text().upper().count('ALIASES') >= 1, '')
         check('no errors on the page', not page.errs, page.errs[:2])
         ctx.close()
+
+        # 3.9.68: how often each of them hung, those that keep doing it first, and which step helped
+        t0, who = int(time.time() * 1000), lambda n: 'bc1qexampleexampleexampleexampleexample00.' + n   # noqa: E731
+        did = lambda n, ago, ok=True, **more: {'name': who(n), 'at': t0 - int(ago * 3600e3), 'ok': ok, 'tookMs': 96000 if ok else None, **more}   # noqa: E731
+        often = {'doing': {}, 'past': [did('octaxe', 120.5, False), did('octaxe', 120.3, False), did('octaxe', 120, how='power'), did('octaxe', 70), did('octaxe', 40), did('bitaxe', 1)],
+                 'hangs': {who('octaxe'): {'n': 3, 'last': t0 - 40 * 3600000}, who('bitaxe'): {'n': 1, 'last': t0 - 3600000}}}
+        for lang in ('en', *LANGS):
+            ctx, page = visit('btc', (320, 640), has={'careSettings': {'restart': True, 'afterMin': 10}, 'care': often}, store={'ss_lang_v1': lang})
+            page.locator('button', has_text='⚙').first.tap()
+            page.locator('.ls-pop').first.wait_for()
+            page.locator('.ls-pop [data-settings-tab=aliases]').tap()
+            page.wait_for_selector('[data-care-past]')
+            got = page.locator('[data-care-of]').evaluate_all("(l) => l.map((e) => [e.dataset.careOf.split('.')[1], e.querySelector('[data-hung]').textContent, e.children.length - 1])")
+            wide = page.locator('[data-care-past]').evaluate("(e) => { const b = e.getBoundingClientRect(); return [...e.querySelectorAll('*')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < b.left - 1 || r.right > b.right + 1); }).map((x) => x.textContent.slice(0, 40)); }")
+            if lang == 'en':
+                check('one that keeps hanging comes first, with how often, and at most three tries each', got == [['octaxe', '⚠ hung 3× in 7 days', 3], ['bitaxe', 'hung 1× in 7 days', 1]], got)
+                rows = page.locator('[data-care-past]').inner_text()
+                check('and which step it was', rows.count('↻ back after 96 seconds') == 3 and rows.count('⚡ back after 96 seconds') == 1 and 'did not help' not in rows and page.locator('[data-care-signs]').count() == 1, rows)
+            check(f'in {lang} on a small phone it fits', not wide and (lang == 'en' or 'hung' not in got[0][1]) and not page.errs, (wide, got, page.errs[:2]))
+            ctx.close()
 
         print('--- Webhooks: what one is told of', flush=True)
         hooks = [{'id': 'wh_1', 'name': 'My Discord', 'urlPreview': 'https://discord.com/…', 'events': ['block_found', 'worker_offline']}]
