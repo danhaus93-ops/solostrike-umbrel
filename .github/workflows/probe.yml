@@ -12,6 +12,8 @@ jobs:
       matrix:
         include:
           - { name: "Settings, plugs (Safari)", webkit: 1, cmd: "python3 -u tests/ui/test_settings_browser.py --webkit --part plugs" }
+          - { name: "Steampunk (Chrome)", cmd: "python3 -u tests/ui/test_steampunk_browser.py --chrome /usr/bin/google-chrome --shots /tmp/shots" }
+          - { name: "Steampunk (Safari)", webkit: 1, cmd: "python3 -u tests/ui/test_steampunk_browser.py --webkit --shots /tmp/shots" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
