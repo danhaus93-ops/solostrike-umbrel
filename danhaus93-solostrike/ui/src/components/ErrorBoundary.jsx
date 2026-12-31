@@ -1,5 +1,9 @@
 import React from 'react';
 import { word } from '../words.js';
+import { APP_NAME } from '../coin.js';
+import { lsCopyOrShow } from '../clipboard.js';
+import { pageFacts, pageOnly, chatText, PAGE_GONE } from '../report.js';
+import { sendReport } from './ReportProblem.jsx';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ErrorBoundary — catches rendering errors in children, shows fallback UI.
@@ -18,7 +22,7 @@ import { word } from '../words.js';
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, report: null };
   }
 
   static getDerivedStateFromError(error) {
@@ -54,6 +58,17 @@ export default class ErrorBoundary extends React.Component {
 
   handleReload = () => {
     if (typeof window !== 'undefined') window.location.reload();
+  };
+
+  // 3.9.64: for one card, Settings open at Help, where the error stands among the facts. When all of the page is gone
+  // there are no Settings: the report goes at once, and what goes along stands under the button. report: null, 'sending', 'sent' or 'failed'
+  handleReport = async () => {
+    if (!this.props.fullscreen) { window.dispatchEvent(new Event('ls-report')); return; }
+    const root = document.documentElement, page = pageFacts(window, { theme: root.dataset.theme, lang: root.lang }), text = String(this.state.error?.message || 'React error').slice(0, 240);
+    if (this.state.report === 'failed') { lsCopyOrShow(chatText(APP_NAME, `${PAGE_GONE}: ${text}`, pageOnly(page, APP_NAME)), (this.props.tt || word)('Copy this')); return; }
+    this.setState({ report: 'sending' });
+    const r = await sendReport({ said: PAGE_GONE, crash: true, page: { ...page, errors: [...page.errors.slice(-6), { at: Date.now(), text, where: 'ErrorBoundary' }] } });
+    this.setState({ report: r.ok ? 'sent' : 'failed' });
   };
 
   render() {
@@ -148,7 +163,29 @@ export default class ErrorBoundary extends React.Component {
           >
             {_t('RELOAD')}
           </button>
+          <button
+            data-report-card=""
+            onClick={this.handleReport}
+            disabled={this.state.report === 'sending' || this.state.report === 'sent'}
+            style={{
+              background: 'transparent',
+              color: 'var(--text-2, #a3a3a3)',
+              border: '1px solid var(--text-3, #737373)',
+              borderRadius: 4,
+              padding: '0.4rem 0.75rem',
+              fontFamily: 'inherit',
+              fontSize: '0.7rem',
+              cursor: 'pointer',
+            }}
+          >
+            {this.state.report === 'sending' ? _t('Sending…') : this.state.report === 'sent' ? `✓ ${_t('Sent. Thank you!')}` : this.state.report === 'failed' ? _t('Copy for Discord or Reddit') : _t('Report a problem')}
+          </button>
         </div>
+        {fullscreen && this.state.report !== 'sent' && (
+          <div data-report-note="" style={{ color: 'var(--text-2, #a3a3a3)', fontSize: '0.65rem', lineHeight: 1.45 }}>
+            {this.state.report === 'failed' ? _t('It could not be sent. Try again later, or copy it and post it on Discord or Reddit.') : `${_t('Report a problem')}: ${_t('Versions, your miners’ models, what is switched on, and the last errors. No addresses, no IPs, no names.')}`}
+          </div>
+        )}
       </div>
     );
 

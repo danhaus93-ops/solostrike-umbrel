@@ -17,8 +17,8 @@ const MIN = 60e3, HOUR = 60 * MIN, ADDR = 'bc1qexampleexampleexampleexampleexamp
 const flush = () => new Promise((r) => setImmediate(r));
 
 // A pool with its miners. Each sends a share every `each` ms until it hangs; `run(ms)` lets time pass.
-function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 10 }, runtimeSec = 86400, limits, history, settle = true, from = 1e12 } = {}) {
-  const w = { t: from, sent: [], restarts: [], workers: {}, records: {}, cures: true, bootMs: 48e3, reach: true, pool: { stale: false, synced: true, runtimeSec }, care: cleanCare(care), cfg: limits || {} };
+function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 10 }, runtimeSec = 86400, limits, history, settle = true, from = 1e12, plug = null } = {}) {
+  const w = { t: from, sent: [], restarts: [], workers: {}, records: {}, cures: true, bootMs: 48e3, reach: true, pool: { stale: false, synced: true, runtimeSec }, care: cleanCare(care), cfg: limits || {}, plug: plug && { on: ['bitaxe'], read: true, cures: true, bootMs: 4 * MIN, seconds: 30, error: null, cuts: [], going: null, ...plug } };
   names.forEach((n, i) => {
     const name = `${ADDR}.${n}`;
     w.workers[name] = { name, ip: `192.168.1.${50 + i}`, lastSeen: w.t, diff: 1000, hashrate1h: 1.2e12, hashrate5m: 1.2e12, hangs: false, wakesAt: 0 };
@@ -26,7 +26,11 @@ function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 1
   });
   w.is = (n) => w.workers[`${ADDR}.${n}`]; w.says = (n) => w.records[`${ADDR}.${n}`].live; w.rec = (n) => w.records[`${ADDR}.${n}`];
   const now = () => w.t;
-  w.miner = createMinerCare({ now, history,
+  // its smart plug (plugs/index.js), by this clock: the power is off for that long, and the promise is kept when it is back
+  const on = (name) => !!w.plug && w.plug.on.includes(name.split('.')[1]);
+  const power = { has: on, wasRead: () => w.plug.read, mates: (name) => (on(name) ? w.plug.on.map((n) => `${ADDR}.${n}`).filter((n) => n !== name) : []),
+    cut: (name) => { if (w.plug.error) return Promise.resolve({ ok: false, error: w.plug.error }); w.plug.cuts.push({ name: name.split('.')[1], at: w.t }); return new Promise((done) => { w.plug.going = { until: w.t + w.plug.seconds * 1000, done }; }); } };
+  w.miner = createMinerCare({ now, history, power,
     fire: (event, p) => w.sent.push({ event, ...p.workers[0], all: p.workers.length, at: w.t }),
     restart: async (name) => { w.restarts.push({ name: name.split('.')[1], at: w.t }); if (w.cures) w.workers[name].wakesAt = w.t + w.bootMs; return { ok: true }; },
     read: async (name) => (w.reach ? { ...w.records[name], lastCheckedAt: w.t } : { error: 'timeout', live: null, adapter: 'esp-miner' }) });
@@ -34,6 +38,10 @@ function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 1
   w.run = async (ms, step = 10e3) => {
     for (const end = w.t + ms; w.t < end;) {
       w.t += step;
+      if (w.plug && w.plug.going) {
+        const on = w.plug.on.map((n) => w.is(n)), g = w.plug.going; for (const m of on) { m.dark = m.dark || !m.hangs; m.hangs = true; }
+        if (w.t >= g.until) { w.plug.going = null; for (const m of on) { if (m.dark || w.plug.cures) m.wakesAt = w.t + w.plug.bootMs; m.dark = false; } g.done({ ok: true, seconds: w.plug.seconds, at: w.t }); await flush(); }
+      }
       for (const m of Object.values(w.workers)) { if (m.wakesAt && w.t >= m.wakesAt) { m.hangs = false; m.lastSeen = m.wakesAt; m.wakesAt = 0; } if (!m.hangs) m.lastSeen = w.t; }
       if (w.t % MIN < step) for (const r of Object.values(w.records)) if (!r.error) r.lastCheckedAt = w.t;
       w.miner.check({ workers: w.workers, records: w.records, pool: w.pool, care: w.care, address: ADDR, limits: limitsOf(w.cfg) }); w.alerts(w.workers); await flush(); await flush();
@@ -128,6 +136,61 @@ test('its owner touches it while it is being asked: then it is not started again
   await pass(MIN); assert.equal(ask.length, 1); ask.pop()(); await flush(); await flush(); assert.equal(w.restarts.length, 1, 'nobody touched it this time');
 });
 
+// ── its smart plug (3.9.64) ──────────────────────────────────────────────────
+const PLUG = { restart: true, afterMin: 10, power: true };
+const antminer = (w, name) => Object.assign(w.rec(name), { adapter: 'cgminer', alignment: { status: 'aligned', activePoolUser: `${ADDR}.${name}` }, live: { model: 'Antminer S19 XP', tempC: 60, hashrateReported: 0 } });
+
+test('three restarts do not help, then its power is cut, and it is back: one message', async () => {
+  const w = await world({ care: PLUG, plug: {} }); w.cures = false; w.is('bitaxe').hangs = true; await w.run(3 * HOUR);
+  assert.equal(w.restarts.length, 3); assert.equal(w.plug.cuts.length, 1); assert.ok(w.plug.cuts[0].at - w.restarts[2].at >= 10 * MIN, 'the third had its ten minutes');
+  assert.deepEqual(w.told().map((x) => [x.event, !!x.stuck, x.tries, x.cuts, x.seconds]), [['miner_restart', false, 3, 1, 30]]); const [m] = w.told(); assert.ok(m.tookMs >= 4 * MIN && m.tookMs <= 4 * MIN + 20e3, m.tookMs);
+  assert.deepEqual(w.miner.view().past.map((h) => [h.ok, h.how]), [[false, undefined], [false, undefined], [false, undefined], [true, 'power']]); assert.deepEqual(w.miner.view().doing, {});
+});
+
+test('an Antminer can not be restarted from here: its power is cut at once', async () => {
+  const w = await world({ care: PLUG, plug: {} }); antminer(w, 'bitaxe'); w.is('bitaxe').hangs = true; await w.run(10 * MIN + 10e3);
+  assert.equal(w.miner.view().doing[`${ADDR}.bitaxe`].phase, 'power', 'and the dashboard says so while it is off'); await w.run(HOUR);
+  assert.deepEqual([w.restarts.length, w.plug.cuts.length], [0, 1]); assert.deepEqual(w.told().map((x) => [x.event, !!x.stuck, x.tries, x.cuts]), [['miner_restart', false, 0, 1]]);
+});
+
+test('it does not answer any more: its power is cut. One that never let itself be read is left alone', async () => {
+  for (const read of [true, false]) { const w = await world({ care: PLUG, plug: { read } }); w.reach = false; w.is('bitaxe').hangs = true; await w.run(30 * MIN); assert.deepEqual([w.restarts.length, w.plug.cuts.length], [0, read ? 1 : 0], String(read)); if (!read) assert.deepEqual(w.told().map((x) => x.event), ['worker_offline'], 'the alert of before'); }
+});
+
+test('twice at most, a quarter of an hour apart, then it says that somebody has to look', async () => {
+  const w = await world({ care: PLUG, plug: { cures: false } }); antminer(w, 'bitaxe'); w.is('bitaxe').hangs = true; await w.run(5 * HOUR);
+  assert.equal(w.plug.cuts.length, 2); assert.ok(w.plug.cuts[1].at - w.plug.cuts[0].at >= 15 * MIN + 30e3); assert.deepEqual(w.told().map((x) => [x.event, !!x.stuck, x.tries, x.cuts]), [['miner_restart', true, 0, 2]]);
+  assert.equal(w.miner.view().doing[`${ADDR}.bitaxe`].phase, 'stuck'); w.is('bitaxe').hangs = false; await w.run(20 * MIN); assert.deepEqual(w.miner.view().doing, {});
+  // hanging again and again: four times a day are enough
+  w.plug.cures = true; for (let i = 0; i < 5; i++) { w.is('bitaxe').hangs = true; await w.run(40 * MIN); } assert.equal(w.plug.cuts.length, 4);
+});
+
+test('a slow miner gets longer after it as well: five times as long as its next share should take', async () => {
+  const w = await world({ care: PLUG, plug: { cures: false } }); antminer(w, 'bitaxe'); Object.assign(w.is('bitaxe'), { hashrate1h: 1e9, hashrate5m: 1e9, diff: 60 }); w.is('bitaxe').hangs = true; await w.run(12 * HOUR); const each = 60 * 4294967296 / 1e9 * 1000;
+  assert.ok(w.plug.cuts.length === 2 && w.plug.cuts[1].at - w.plug.cuts[0].at >= 5 * each, String((w.plug.cuts[1].at - w.plug.cuts[0].at) / MIN));
+});
+
+test('its power is not cut either when that is not the thing to do', async () => {
+  const ways = { 'mines elsewhere': (w) => { w.rec('bitaxe').alignment = { status: 'misaligned' }; }, 'mines under another name': (w) => { w.rec('bitaxe').alignment.activePoolUser = `${ADDR}.other`; }, 'stands by': (w) => { w.says('bitaxe').standby = true; }, 'got too hot': (w) => { w.says('bitaxe').overheatMode = true; }, 'hashes, for whom it does not say': (w) => { w.rec('bitaxe').alignment = { status: 'unknown' }; w.says('bitaxe').hashrateReported = 3e13; },
+    'its plug is switched off': (w) => { w.plug.error = 'off'; }, 'the pool is not synced': (w) => { w.pool.synced = false; }, 'all of them at once': (w) => { w.is('nerd').hangs = true; }, 'its owner is at it': (w) => { w.miner.hands(`${ADDR}.bitaxe`); } };
+  for (const [why, set] of Object.entries(ways)) { const w = await world({ care: PLUG, plug: {} }); antminer(w, 'bitaxe'); set(w); w.is('bitaxe').hangs = true; await w.run(why === 'its owner is at it' ? 14 * MIN : HOUR); assert.equal(w.plug.cuts.length, 0, why); assert.ok(!w.told('miner_restart').length, why); }
+});
+
+test('its plug does not answer: that is told. One that stays off is told of by the plugs themselves', async () => {
+  const w = await world({ care: PLUG, plug: { error: 'silent' } }); antminer(w, 'bitaxe'); w.is('bitaxe').hangs = true; await w.run(2 * HOUR); assert.deepEqual(w.told().map((x) => [x.event, x.stuck, x.plug, x.cuts]), [['miner_restart', true, 'silent', 0]]);
+  const v = await world({ care: PLUG, plug: { error: 'stays off' } }); antminer(v, 'bitaxe'); v.is('bitaxe').hangs = true; await v.run(2 * HOUR); assert.deepEqual(v.told(), []);
+});
+
+test('switched off in Settings, a plug does nothing: three restarts, as before', async () => {
+  const w = await world({ care: { restart: true, power: false }, plug: {} }); w.cures = false; w.is('bitaxe').hangs = true; await w.run(3 * HOUR); assert.deepEqual([w.restarts.length, w.plug.cuts.length], [3, 0]); assert.deepEqual(w.told().map((x) => [x.stuck, x.tries]), [[true, 3]]);
+  const v = await world({ care: { restart: false, power: true }, plug: {} }); v.is('bitaxe').hangs = true; await v.run(HOUR); assert.deepEqual([v.restarts.length, v.plug.cuts.length], [0, 0], 'and nothing at all without the first switch');
+});
+
+test('several on one plug: the others go off with it, and are not taken for hanging', async () => {
+  const w = await world({ names: ['bitaxe', 'nerd', 'nano'], care: PLUG, plug: { on: ['bitaxe', 'nerd'] } }); antminer(w, 'bitaxe'); w.is('bitaxe').hangs = true; await w.run(2 * HOUR);
+  assert.deepEqual([w.restarts.length, w.plug.cuts.length], [0, 1]); assert.deepEqual(w.told().map((x) => [x.event, x.name.split('.').pop()]), [['miner_restart', 'bitaxe']]);
+});
+
 test('a restart this app did not see the end of: back by its shares, and never "restarting" for a week', async () => {
   const w = await world(); w.bootMs = 3 * MIN; w.is('bitaxe').hangs = true; await w.run(11 * MIN); assert.equal(w.restarts.length, 1); assert.equal(w.miner.history()[0].ok, null);
   const kept = JSON.parse(JSON.stringify(w.miner.history()));      // the app is updated just now
@@ -191,6 +254,13 @@ test('readings of before the app started, and of a miner that has only just star
   const o = await world(); o.says('nerd').tempC = 95; const old = o.rec('nerd'); const run = o.run; Object.defineProperty(old, 'lastCheckedAt', { get: () => 5, set() {} }); await run(10 * MIN); assert.equal(o.sent.length, 0);
 });
 
+test('it is said that a miner runs again before its first share is here, and only when it does', async () => {
+  const w = await world(); w.cures = false; w.is('bitaxe').hangs = true; await w.run(11 * MIN); assert.equal(w.restarts.length, 1); const doing = () => w.miner.view(w.workers).doing[`${ADDR}.bitaxe`];
+  await w.run(2 * MIN); assert.deepEqual(doing(), { phase: 'waiting', tries: 1 }, 'its hours run on: it never started again'); Object.assign(w.says('bitaxe'), { uptimeSec: 70, hashrateReported: 0 }); await w.run(MIN); assert.equal(doing().hashing, undefined, 'awake, but not at work yet');
+  w.says('bitaxe').hashrateReported = 1.1e12; await w.run(MIN); assert.deepEqual(doing(), { phase: 'waiting', tries: 1, hashing: true }); w.rec('bitaxe').error = 'timeout'; await w.run(MIN); assert.equal(doing().hashing, undefined); delete w.rec('bitaxe').error;
+  Object.assign(w.is('bitaxe'), { hangs: false }); await w.run(20e3); assert.deepEqual(doing(), { phase: 'back', tries: 1 }, 'and then its share came');
+});
+
 test('whose shares it makes, as its page says', () => {
   const r = (user, al = {}, more = {}) => ({ live: { advanced: { stratumUser: user }, ...more }, alignment: al });
   assert.equal(mines(r(`${ADDR.toUpperCase()}.rig`), `${ADDR}.rig`, ADDR), 'ours'); assert.equal(mines(r(ADDR), ADDR, ADDR), 'ours'); assert.equal(mines(r(`${ADDR}.b`), `${ADDR}.rig`, ADDR), 'elsewhere');
@@ -199,8 +269,8 @@ test('whose shares it makes, as its page says', () => {
 });
 
 test('what the dashboard may set', () => {
-  assert.deepEqual(cleanCare(null), { restart: false, afterMin: 10 }); assert.deepEqual(cleanCare({ restart: true }), { restart: true, afterMin: 10 }); assert.deepEqual(cleanCare({ afterMin: 1 }, { restart: true }), { restart: true, afterMin: 5 });
-  assert.deepEqual(cleanCare({ restart: 'yes', afterMin: 9999 }, {}), { restart: false, afterMin: 240 }); assert.deepEqual(cleanCare({ afterMin: null }, { restart: true, afterMin: 30 }), { restart: true, afterMin: 30 });
+  assert.deepEqual(cleanCare(null), { restart: false, afterMin: 10, power: false }); assert.deepEqual(cleanCare({ restart: true }), { restart: true, afterMin: 10, power: false }); assert.deepEqual(cleanCare({ afterMin: 1 }, { restart: true, power: true }), { restart: true, afterMin: 5, power: true }); assert.equal(cleanCare({ power: true }).power, true); assert.equal(cleanCare({ power: 'yes' }, {}).power, false);
+  assert.deepEqual(cleanCare({ restart: 'yes', afterMin: 9999 }, {}), { restart: false, afterMin: 240, power: false }); assert.deepEqual(cleanCare({ afterMin: null }, { restart: true, afterMin: 30 }), { restart: true, afterMin: 30, power: false });
 });
 
 test('that a miner was started again also goes to the webhooks set up for workers going offline', () => {
@@ -208,6 +278,10 @@ test('that a miner was started again also goes to the webhooks set up for worker
   const said = (e, p, lang = 'en') => JSON.parse(webhooks.buildRequest('https://discord.com/api/webhooks/1/x', e, p, { lang }).body).content;
   assert.equal(said('miner_restart', { workers: [{ name: 'bitaxe', sinceMs: 10 * MIN, tookMs: 48e3, hashrate: 1.2e12 }] }), '🔧 bitaxe sent no shares for 10 min. LoneStrike restarted it, and it was back after 48 seconds. Hashrate: 1.2 TH/s.');
   assert.equal(said('miner_restart', { workers: [{ name: 'bitaxe', sinceMs: 10 * MIN, tookMs: 200e3, hashrate: 0 }] }), '🔧 bitaxe sent no shares for 10 min. LoneStrike restarted it, and it was back after 3 min.');
+  assert.equal(said('miner_restart', { workers: [{ name: 'S19XP', sinceMs: 12 * MIN, tookMs: 4 * MIN, tries: 0, cuts: 1, seconds: 30, hashrate: 3.3e13 }] }), '⚡ S19XP sent no shares for 12 min. LoneStrike cut its power for 30 seconds, and it was back after 4 min. Hashrate: 33 TH/s.');
+  assert.equal(said('miner_restart', { workers: [{ name: 'S19XP', stuck: true, tries: 0, cuts: 2, sinceMs: 45 * MIN }] }), '🛠️ S19XP has sent no shares for 45 min. LoneStrike cut its power, and it is still silent. Please have a look at it.');
+  assert.equal(said('miner_restart', { workers: [{ name: 'S19XP', stuck: true, tries: 3, cuts: 0, plug: 'silent', sinceMs: 45 * MIN }] }), '🛠️ S19XP has sent no shares for 45 min, and its plug does not answer. Please have a look at it.');
+  assert.equal(said('miner_restart', { workers: [{ name: 'S19XP', plugOff: true, plug: 'Garage' }] }), '⚠️ LoneStrike switched the plug of S19XP off, and it does not come on again. Please switch it on by hand.');
   assert.equal(said('miner_hot', { workers: [{ name: 'a_b', tempC: 81, limitC: 80, fanPct: 100, hashrate: 4.6e12 }] }), '🔥 a\\_b is at 81 °C, your limit is 80 °C. Fan: 100%. Hashrate: 4.6 TH/s.');
   assert.equal(said('miner_hot', { workers: [{ name: 'a', tempC: 81, limitC: 80 }, { name: 'b', tempC: 90, limitC: 85, fanPct: 3 }] }).split('\n').length, 2);
 });
@@ -224,10 +298,10 @@ test('the server keeps what is set in Settings over a restart, and a webhook can
   let proc = start();
   try {
     await up();
-    assert.deepEqual(await set(), [{ restart: false, afterMin: 10 }, null], 'off until it is switched on, and no limits were told yet');
-    const r = await post('/api/config', { care: { restart: true } }); assert.deepEqual([r.ok, r.careSettings], [true, { restart: true, afterMin: 10 }]);
+    assert.deepEqual(await set(), [{ restart: false, afterMin: 10, power: false }, null], 'off until it is switched on, and no limits were told yet');
+    const r = await post('/api/config', { care: { restart: true } }); assert.deepEqual([r.ok, r.careSettings], [true, { restart: true, afterMin: 10, power: false }]);
     await post('/api/config', { care: { afterMin: 30 } }); await post('/api/config', { tempLimits: { amber: 65, red: 72 } }); await post('/api/config', { currency: 'EUR' });
-    const want = [{ restart: true, afterMin: 30 }, { amber: 65, red: 72 }]; assert.deepEqual(await set(), want, 'one does not undo the other');
+    const want = [{ restart: true, afterMin: 30, power: false }, { amber: 65, red: 72 }]; assert.deepEqual(await set(), want, 'one does not undo the other');
     await post('/api/config', { care: { restart: 'on', afterMin: 'soon' }, tempLimits: { amber: 'x', red: 60 } }); assert.deepEqual(await set(), want, 'nonsense changes nothing');
     await post('/api/config', { tempLimits: { amber: 200, red: 10 } }); assert.deepEqual((await set())[1], { amber: 115, red: 116 }); await post('/api/config', { tempLimits: want[1] });
     const { id } = await post('/api/webhooks', { op: 'add', name: 'mine', url: 'https://discord.com/api/webhooks/1/x', events: ['block_found'] }), hook = async () => (await get('/api/webhooks')).hooks[0];

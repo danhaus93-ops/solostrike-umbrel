@@ -1625,6 +1625,9 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
         encryption: ENCRYPTION_VERSION,
       };
     },
+    // 3.9.64: a report somebody sends goes over the same relays, the same way: through Tor when Pulse does
+    relays: () => relays.slice(),
+    route: (url) => { const { agent, headers } = buildSocketOptions(url); return { agent, headers }; },
     async setTorEnabled(enabled) {
       if (!SocksProxyAgent) {
         return { ok: false, mode: 'unavailable', error: 'socks-proxy-agent not installed' };

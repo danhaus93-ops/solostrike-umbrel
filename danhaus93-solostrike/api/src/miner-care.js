@@ -4,12 +4,15 @@
 //      as hanging when no share came from it for the time chosen there (ten minutes unless changed),
 //      or five times as long as its next share should take, if that is longer. Three tries, ten
 //      minutes apart, then it says that somebody has to look.
+//      Since 3.9.64 a smart plug can go on where that ends (plugs/): the miner that did not come back, that
+//      doesn't answer any more, or that can't be restarted from here gets its power cut for some seconds.
+//      Twice at most, and also off until it is switched on.
 //   2. It says when a miner is too hot (and once more when it has cooled down), when it does only
 //      half of what it usually does, and when its fan has stopped.
 //
 // What went wrong is told through the webhooks (webhooks.js); nothing here speaks to anyone itself.
 //
-// NEVER RESTARTED, because then it is not the miner's fault, or none of our business:
+// NEVER RESTARTED, nor its power cut, because then it is not the miner's fault, or none of our business:
 //   • one whose own page says it mines for another pool, or for another worker's name (the same miner
 //     was given a new name), or that stands by, or that switched itself off because it got too hot;
 //   • one at an address where another worker is still sending shares (it is that worker's miner);
@@ -18,20 +21,26 @@
 //     changed something on it from here.
 // Only at an address in the home network, that this app has read miner data from before, and only
 // Bitaxe, NerdQAxe and their relatives (AxeOS) and Avalon: those restart the way miner-control.js does it.
+// With a plug it can be any miner, but not one that never let itself be read: of that one nobody knows whether it
+// hangs or mines somewhere else. And one whose plug is switched off is left alone, somebody did that.
 'use strict';
+const { sameMiner } = require('./worker-name');
+const { takenElsewhere } = require('./share-count');
 
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const TRIES = 3, TRY_MS = 10 * MIN, GRACE_MS = 15 * MIN, TELL_AFTER_MS = 2 * MIN, PER_DAY = 6;
 const HOT_C = 80, COOLER_BY = 5, READS = 2, FAN_READS = 3, AGAIN_MS = 30 * MIN;         // the dashboard's own limit unless changed
 const LEARN = 30, LOW = 0.5, WELL = 0.8, SAME = 0.9, MEAN = 10;          // readings, one a minute
 const KEEP = 60;                                                         // restarts remembered
+const CUTS = 2, CUT_WAIT_MS = 15 * MIN, CUTS_A_DAY = 4;                   // a large miner needs some minutes until its first share
 
 const AFTER_MIN = 5, AFTER_MAX = 240;
-// What the dashboard may set: { restart, afterMin }
+// What the dashboard may set: { restart, afterMin, power }
 function cleanCare(v, was = {}) {
-  const out = { restart: !!was.restart, afterMin: was.afterMin || 10 };
+  const out = { restart: !!was.restart, afterMin: was.afterMin || 10, power: !!was.power };
   if (v && typeof v === 'object') {
     if (typeof v.restart === 'boolean') out.restart = v.restart;
+    if (typeof v.power === 'boolean') out.power = v.power;
     const n = Math.round(Number(v.afterMin)); if (Number.isFinite(n) && v.afterMin !== null && v.afterMin !== '') out.afterMin = Math.min(AFTER_MAX, Math.max(AFTER_MIN, n));
   }
   return out;
@@ -40,18 +49,22 @@ function cleanCare(v, was = {}) {
 const isLan = (ip) => /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i.test(String(ip || '').replace(/^::ffff:/i, ''));
 const canRestart = (rec) => !!rec && (rec.adapter === 'esp-miner' || (rec.adapter === 'cgminer' && /avalon/i.test((rec.live && rec.live.model) || '')));
 
-// Whose shares it makes, as its own page has it: 'ours', 'elsewhere', or 'unknown' where it does not say
+// Whose shares it makes, as its own page has it: 'ours', 'elsewhere', or 'unknown' where it does not say. 3.9.64: it was the
+// username alone, so a miner that was pointed at another pool under the same name still was "ours", and one whose address
+// had bitcoincash: in front in one place only never was. Now what it counts comes first (share-count.js)
 function mines(rec, worker, address) {
-  const live = rec.live || {}, al = rec.alignment || {}, same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const live = rec.live || {}, al = rec.alignment || {};
   if (live.onFallback) return 'elsewhere';
-  const user = (live.advanced && live.advanced.stratumUser) || (al.status === 'aligned' ? al.activePoolUser : null);
-  if (user) return same(user, worker) || (address && same(user, address) && same(worker, address)) ? 'ours' : 'elsewhere';
+  if (takenElsewhere(rec.counter)) return 'elsewhere';
+  const adv = live.advanced || {}, user = adv.stratumUser || (al.status === 'aligned' ? al.activePoolUser : null);
   if (al.status === 'misaligned' || al.status === 'backup') return 'elsewhere';
+  if (user) return sameMiner(user, worker) || (address && sameMiner(user, address) && sameMiner(worker, address)) ? 'ours' : 'elsewhere';
   return al.status === 'aligned' ? 'ours' : 'unknown';
 }
 
 // fire(event, payload): tells it. restart(name, record) -> { ok }. read(name) -> its record, read now.
-function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }), read = async () => null, now = Date.now, log = () => {}, history = [] } = {}) {
+// power: the smart plugs (plugs/index.js), of which it needs has, cut, mates and wasRead
+function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }), read = async () => null, power = null, now = Date.now, log = () => {}, history = [] } = {}) {
   const started = now(), at = new Map();
   let past = (Array.isArray(history) ? history : []).filter((h) => h && h.name && Number.isFinite(h.at)).slice(-KEEP), changed = 0;
   const of = (name) => { let s = at.get(name); if (!s) at.set(name, (s = { hands: 0, hot: 0, cool: 0, isHot: false, hotSaid: 0, fanSeen: false, fanOff: 0, fanSaid: false, base: null, seen: 0, freq: null, last: [], low: false, readAt: 0, job: null })); return s; };
@@ -59,37 +72,61 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
   const note = (e) => { past = [...past, e].slice(-KEEP); changed++; };
 
   // ── one that hangs ─────────────────────────────────────────────────────────
-  const silence = (w, afterMin) => {
-    const hr = Number(w.hashrate1h) || Number(w.hashrate5m) || 0, each = hr > 0 ? Math.max(1, Number(w.diff) || 1) * 4294967296 / hr * 1000 : 0;
-    return Math.min(DAY, Math.max(afterMin * MIN, 5 * each));
-  };
+  const eachMs = (w) => { const hr = Number(w.hashrate1h) || Number(w.hashrate5m) || 0; return hr > 0 ? Math.max(1, Number(w.diff) || 1) * 4294967296 / hr * 1000 : 0; };
+  const silence = (w, afterMin) => Math.min(DAY, Math.max(afterMin * MIN, 5 * eachMs(w)));
   const leave = (job, why) => { job.phase = 'left'; job.why = why; log(job.name, `no shares, left alone (${why})`); };
 
-  // Asks the miner itself, then starts it again if that is the thing to do
+  // Asks the miner itself, then starts it again if that is the thing to do, or cuts its power
   async function tryIt(name, w, job, ctx) {
     job.busy = true;
     try {
-      const rec = await read(name), t = now(), live = (rec && rec.live) || {};
+      const rec = await read(name), t = now(), live = (rec && rec.live) || {}, there = !!(rec && rec.live && !rec.error), plug = ctx.plugged(name);
       if ((at.get(name) || {}).job !== job) return;      // meanwhile its owner did something to it, or switched this off (3.9.53)
-      if (!rec || !rec.live || rec.error) return leave(job, 'not to be reached');
-      if (!canRestart(rec)) return leave(job, 'a kind that can not be restarted from here');
-      if (live.overheatMode) { say('miner_hot', { workers: [{ name, tempC: live.tempC, overheated: true }] }); job.told = true; return leave(job, 'switched itself off, too hot'); }
-      if (live.standby) return leave(job, 'standing by');
-      const whose = mines(rec, name, ctx.address);
-      if (whose === 'elsewhere') return leave(job, 'mines for another pool or name');
-      if (whose === 'unknown' && Number(live.hashrateReported) > 0) return leave(job, 'hashing, and it does not say for whom');
-      if (past.filter((h) => h.name === name && t - h.at < DAY).length >= PER_DAY) { job.tries = job.tries || PER_DAY; return stuck(name, w, job); }
-      const r = await restart(name, rec);
-      if (!r || !r.ok) return job.tries ? stuck(name, w, job) : leave(job, (r && (r.message || r.error)) || 'it did not take the command');
-      Object.assign(job, { phase: 'waiting', tries: job.tries + 1, askedAt: now() });
-      note({ name, at: job.askedAt, silentMs: job.askedAt - job.since, ok: null });
-      log(name, `no shares for ${Math.round((job.askedAt - job.since) / MIN)} min, restarted (try ${job.tries})`);
+      if (!there && !(plug && power.wasRead(name))) return leave(job, 'not to be reached');
+      if (there) {
+        if (!canRestart(rec) && !plug) return leave(job, 'a kind that can not be restarted from here');
+        if (live.overheatMode) { say('miner_hot', { workers: [{ name, tempC: live.tempC, overheated: true }] }); job.told = true; return leave(job, 'switched itself off, too hot'); }
+        if (live.standby) return leave(job, 'standing by');
+        const whose = mines(rec, name, ctx.address);
+        if (whose === 'elsewhere') return leave(job, 'mines for another pool or name');
+        if (whose === 'unknown' && Number(live.hashrateReported) > 0) return leave(job, 'hashing, and it does not say for whom');
+      }
+      const enough = past.filter((h) => h.name === name && h.how !== 'power' && t - h.at < DAY).length >= PER_DAY;
+      if (there && canRestart(rec) && job.tries < TRIES && !job.cuts && !enough) {
+        const r = await restart(name, rec);
+        if (r && r.ok) {
+          Object.assign(job, { phase: 'waiting', tries: job.tries + 1, askedAt: now() });
+          note({ name, at: job.askedAt, silentMs: job.askedAt - job.since, ok: null });
+          return log(name, `no shares for ${Math.round((job.askedAt - job.since) / MIN)} min, restarted (try ${job.tries})`);
+        }
+        if (!plug) return job.tries ? stuck(name, w, job) : leave(job, (r && (r.message || r.error)) || 'it did not take the command');
+      }
+      if (!plug) { job.tries = job.tries || PER_DAY; return stuck(name, w, job); }
+      await cutIt(name, w, job);
     } catch (e) { leave(job, e.message); } finally { job.busy = false; }
+  }
+  // Its smart plug: off, and on again. The others that hang on it go off as well, and are not looked at for a while
+  async function cutIt(name, w, job) {
+    const began = now();
+    if (job.cuts >= CUTS || past.filter((h) => h.name === name && h.how === 'power' && began - h.at < DAY).length >= CUTS_A_DAY) return stuck(name, w, job);
+    job.phase = 'power';
+    const with_ = power.mates(name), r = await power.cut(name);
+    for (const m of with_) { const s = of(m); s.hands = now(); if (s.job && s.job.phase === 'waiting') s.job.askedAt = Math.max(s.job.askedAt, now()); }
+    if ((at.get(name) || {}).job !== job) return;
+    if (!r || !r.ok) {
+      const why = (r && r.error) || 'odd';
+      if (why === 'off') return leave(job, 'its plug is switched off');
+      if (why === 'stays off') { job.told = true; job.phase = 'stuck'; return log(name, 'its plug does not switch on again'); }      // the plugs say so themselves
+      job.plug = why; return stuck(name, w, job);
+    }
+    Object.assign(job, { phase: 'waiting', cuts: job.cuts + 1, askedAt: now(), seconds: r.seconds });
+    note({ name, at: job.askedAt, silentMs: began - job.since, ok: null, how: 'power' });
+    log(name, `no shares for ${Math.round((began - job.since) / MIN)} min, its power was cut for ${r.seconds} s (${job.cuts})`);
   }
   function stuck(name, w, job) {
     job.phase = 'stuck'; job.told = true;
-    say('miner_restart', { workers: [{ name, stuck: true, tries: job.tries, sinceMs: now() - job.since }] });
-    log(name, `still silent after ${job.tries} restarts`);
+    say('miner_restart', { workers: [{ name, stuck: true, tries: job.tries, cuts: job.cuts, ...(job.plug ? { plug: job.plug } : null), sinceMs: now() - job.since }] });
+    log(name, `still silent after ${job.tries} restarts and ${job.cuts} power cuts${job.plug ? ` (${job.plug})` : ''}`);
   }
 
   // What became of a restart nobody waited for: this app was updated in the middle of one, or its owner took over.
@@ -105,20 +142,24 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
 
   function hangs({ workers, records, pool, care, address }) {
     const t = now(), all = Object.values(workers || {}).filter((w) => w && w.name), heard = (w) => Number(w.lastSeen) || 0;
-    const own = all.filter((w) => w.ip && isLan(w.ip) && canRestart(records[w.name]));
+    const plugged = (name) => !!(care.power && power && power.has(name)), ctx = { address, plugged };
+    const own = all.filter((w) => (w.ip && isLan(w.ip) && canRestart(records[w.name])) || plugged(w.name));
     // those being looked after
     for (const [name, s] of at) {
       const job = s.job, w = workers && workers[name]; if (!job) continue;
       if (!w || (job.phase !== 'back' && !care.restart)) { s.job = null; continue; }
       if (job.busy) continue;
+      // it says of itself that it runs again: only its first share is still to come
+      const rec = records && records[name], live = rec && !rec.error && rec.live, readAt = Number(rec && rec.lastCheckedAt) || 0;
+      job.hashing = job.phase === 'waiting' && !!live && readAt > job.askedAt && Number(live.hashrateReported) > 0 && (live.uptimeSec == null || live.uptimeSec * 1000 < readAt - job.askedAt + MIN);
       if (job.phase === 'waiting' && heard(w) > job.askedAt) {
         job.phase = 'back'; job.backAt = heard(w); past = past.map((h) => (h.name === name && h.at === job.askedAt ? { ...h, ok: true, tookMs: job.backAt - job.askedAt } : h)); changed++;
-      } else if (job.phase === 'waiting' && t - job.askedAt >= TRY_MS) {
+      } else if (job.phase === 'waiting' && t - job.askedAt >= (job.cuts ? Math.max(CUT_WAIT_MS, 5 * eachMs(w)) : TRY_MS)) {
         past = past.map((h) => (h.name === name && h.at === job.askedAt ? { ...h, ok: false } : h)); changed++;
-        if (job.tries >= TRIES) stuck(name, w, job); else tryIt(name, w, job, { address });
+        if (plugged(name) ? job.cuts >= CUTS : job.cuts || job.tries >= TRIES) stuck(name, w, job); else tryIt(name, w, job, ctx);
       } else if (job.phase === 'back' && t - job.backAt >= TELL_AFTER_MS) {
         s.job = null;      // told a little later, when it says how fast it runs again
-        const shares = { name, sinceMs: job.askedAt - job.since, tookMs: job.backAt - job.askedAt, tries: job.tries };
+        const shares = { name, sinceMs: job.askedAt - job.since, tookMs: job.backAt - job.askedAt, tries: job.tries, ...(job.cuts ? { cuts: job.cuts, seconds: job.seconds } : null) };
         Promise.resolve(read(name)).catch(() => null).then((rec) => say('miner_restart', { workers: [{ ...shares, hashrate: Number(rec && rec.live && rec.live.hashrateReported) || 0 }] }));
       } else if ((job.phase === 'left' || job.phase === 'stuck') && heard(w) > job.since) s.job = null;      // it came back by itself, or somebody saw to it
     }
@@ -129,9 +170,9 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
     for (const w of quiet) {
       const s = of(w.name);
       if (s.job || t - s.hands < GRACE_MS || t - heard(w) > 6 * HOUR) continue;      // six hours: long gone, a miner put away
-      s.job = { name: w.name, phase: 'asking', since: heard(w), tries: 0, askedAt: 0 };
-      const twin = talks.find((o) => o.name !== w.name && o.ip === w.ip);
-      if (twin) leave(s.job, 'its miner sends shares under another name'); else tryIt(w.name, w, s.job, { address });
+      s.job = { name: w.name, phase: 'asking', since: heard(w), tries: 0, cuts: 0, askedAt: 0 };
+      const twin = w.ip && talks.find((o) => o.name !== w.name && o.ip === w.ip);
+      if (twin) leave(s.job, 'its miner sends shares under another name'); else tryIt(w.name, w, s.job, ctx);
     }
   }
 
@@ -182,8 +223,8 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
     quiet(name) { const j = at.get(name) && at.get(name).job; return !j ? null : j.told ? 'told' : j.phase === 'left' || j.phase === 'stuck' ? null : 'hold'; },
     // For the dashboard: what is going on, and what was done
     view(names) {
-      const doing = {}; for (const [name, s] of at) if (s.job && s.job.phase !== 'left' && (!names || names[name])) doing[name] = { phase: s.job.phase, tries: s.job.tries };
-      return { doing, past: past.filter((h) => h.ok != null || under(h)).map((h) => ({ name: h.name, at: h.at, ok: h.ok, tookMs: h.tookMs ?? null })) };
+      const doing = {}; for (const [name, s] of at) if (s.job && s.job.phase !== 'left' && (!names || names[name])) doing[name] = { phase: s.job.phase, tries: s.job.tries, ...(s.job.cuts ? { cuts: s.job.cuts } : null), ...(s.job.hashing ? { hashing: true } : null) };
+      return { doing, past: past.filter((h) => h.ok != null || under(h)).map((h) => ({ name: h.name, at: h.at, ok: h.ok, tookMs: h.tookMs ?? null, ...(h.how ? { how: h.how } : null) })) };
     },
     history: () => past,
     get changed() { return changed; },

@@ -100,8 +100,13 @@ function computeBlockReward(state) {
 // recent lastShareAt, the miner IS pointed at our pool — no IP match
 // needed. Self-evident proof: they couldn't be in our share log if they
 // weren't sending shares to us.
+// 3.9.64: and one whose username is not the payout address, but that has sent a share since it was asked, is here, too.
 function enhanceAlignmentWithShares(alignment, shareCounters, workerName) {
   if (!alignment) return alignment;
+  if (alignment.status === 'misaligned' && alignment.lastCheckedAt) {
+    const c = shareCounters && shareCounters[workerName];
+    return c && c.lastShareAt > alignment.lastCheckedAt ? { ...alignment, status: 'aligned', matchedBy: 'shares-flowing' } : alignment;
+  }
   if (alignment.status !== 'unverifiable' || alignment.error !== 'no_user_data') {
     return alignment;
   }

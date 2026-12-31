@@ -5,7 +5,7 @@
 // An offline miner stays on the dashboard for 24 hours after its last share. The pool's own files go on naming it for as long
 // as the pool runs, so what was taken off is remembered here, with the time, and stays off until the miner sends a share again.
 // Then it is back by itself, with its best share and its counts: nothing of it was thrown away.
-const { sameMiner } = require('./worker-name');
+const { sameMiner, ownName, addressIn } = require('./worker-name');
 const KEEP_MS = 48 * 3600e3;      // by then the 24 hours are over as well
 
 function createRemoved(saved, now = Date.now) {
@@ -33,7 +33,7 @@ function createRemoved(saved, now = Date.now) {
 // old one stood there as offline for a day, after a red line and an alert that it was gone. "When you rename a miner in the
 // app's Controls, should the old name leave the list by itself once the new name is mining?" "Yes, add it"
 function createRenamed(saved, now = Date.now) {
-  const to = new Map();      // the old name → { to: the new one, at: when }
+  const to = new Map(), last = new Map();      // the old name → { to: the new one, at: when }; and what it is called now, once it has gone
   if (saved && typeof saved === 'object' && !Array.isArray(saved)) for (const [from, r] of Object.entries(saved)) if (r && typeof r.to === 'string' && Number.isFinite(r.at) && now() - r.at < KEEP_MS) to.set(from, { to: r.to, at: r.at });
   return {
     // Controls wrote this username into the miner that is on the list as `from`
@@ -48,10 +48,21 @@ function createRenamed(saved, now = Date.now) {
       for (const [from, r] of to) {
         if (now() - r.at >= KEEP_MS) { to.delete(from); continue; }
         const old = workers[from]; if (!old || old.status !== 'offline') continue;
-        if (Object.values(workers).some((w) => w && w.name !== from && w.lastSeen > Math.max(r.at, old.lastSeen || 0) && sameMiner(w.name, r.to))) { to.delete(from); out.push(from); }
+        const now_ = Object.values(workers).find((w) => w && w.name !== from && w.lastSeen > Math.max(r.at, old.lastSeen || 0) && sameMiner(w.name, r.to));
+        if (now_) { to.delete(from); last.set(from, now_.name); out.push(from); }
+      }
+      // 3.9.64: and the same miner with its address written another way. Street_Charge5258 took bitcoincash: out of his
+      // Avalon's username: "It just registered as a new worker while the old one sits offline until it times out." Only
+      // where it is the same machine for sure, at the same place in the network: two may well have been given one name
+      const all = Object.values(workers).filter((w) => w && w.name);
+      for (const old of all) {
+        if (old.status !== 'offline' || !old.ip || out.includes(old.name) || !addressIn(old.name)) continue;
+        const now_ = all.find((w) => w !== old && w.ip === old.ip && w.status !== 'offline' && w.lastSeen > (old.lastSeen || 0) && ownName(w.name) === ownName(old.name) && addressIn(w.name) === addressIn(old.name));
+        if (now_) { last.set(old.name, now_.name); out.push(old.name); }
       }
       return out;
     },
+    became: (from) => last.get(from) || from,
     save() { return Object.fromEntries(to); },
   };
 }

@@ -99,6 +99,16 @@ test('the old name goes when it is off and its miner sends shares under the new 
   x.note(n('a'), n('c')); t += 49 * HOUR; assert.deepEqual(x.gone(list(w('a', 300e3), w('c', 0))), []); for (const bad of [undefined, 'x', 7, ['a'], { a: 1, b: null, c: { to: 5, at: 1 } }]) assert.deepEqual(createRenamed(bad).save(), {});
 });
 
+// 3.9.64. "It just registered as a new worker while the old one sits offline until it times out"
+test('bitcoincash: taken out of the username: the same miner is on the list once', () => {
+  let t = 1_800_000_000_000; const Q = 'qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt', r = createRenamed(null, () => t), list = (...l) => Object.fromEntries(l.map((x) => [x.name, x]));
+  const w = (name, ago, ip = '192.168.50.7', status = ago < 120e3 ? 'online' : 'offline') => ({ name, lastSeen: t - ago, status, ip }), old = `bitcoincash:${Q}.Nano3S`, now = `${Q}.Nano3S`;
+  assert.deepEqual(r.gone(list(w(old, 60e3), w(now, 2e3))), [], 'its last shares are a minute old'); assert.deepEqual(r.gone(list(w(old, 130e3), w(now, 2e3))), [old]); assert.equal(r.became(old), now, 'its smart plug goes along'); assert.deepEqual(r.gone(list(w(now, 130e3), w(`BITCOINCASH:${Q.toUpperCase()}.Nano3S`, 2e3))), [now], 'and the other way round');
+  assert.deepEqual(r.gone(list(w(old, 130e3), w(now, 2e3, '192.168.50.8'))), [], 'a second miner of that name'); assert.deepEqual(r.gone(list(w(old, 130e3, null), w(now, 2e3, null))), [], 'nobody knows whether it is the same one');
+  assert.deepEqual(r.gone(list(w(old, 130e3), w(`${Q}.nano3s`, 2e3))), []); assert.deepEqual(r.gone(list(w(old, 130e3), w(`${Q}.Nano3S (SV2)`, 2e3))), [], 'one on Stratum V1 and one on V2'); assert.deepEqual(r.gone(list(w(old, 130e3), w('qzexampleexampleexampleexampleexampleexampl.Nano3S', 2e3))), [], 'another address is another miner to the pool');
+  assert.deepEqual(r.gone(list(w('Nano3S', 130e3), w(now, 2e3))), []); assert.deepEqual(r.gone(list(w(old, 130e3), w(now, 130e3))), [], 'both are off');
+});
+
 test('the whole way: a Bitaxe is told its new name in Controls, and only that one is on the list', async () => {
   const http = require('node:http'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-rename-')), cfg = path.join(dir, 'cfg'), logs = path.join(dir, 'logs'), user = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
   // a Bitaxe with the newest firmware: it keeps what it is sent

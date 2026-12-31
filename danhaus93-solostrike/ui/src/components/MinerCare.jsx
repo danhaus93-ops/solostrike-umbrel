@@ -6,10 +6,10 @@ import { when, word } from '../words.js';
 import { emo } from './steam/Icon.jsx';
 
 const DAY = 86400e3;
-// care: what the pool says it did, { doing: { name: { phase, tries } }, past: [{ name, at, ok, tookMs }] }
+// care: what the pool says it did, { doing: { name: { phase, tries, hashing } }, past: [{ name, at, ok, tookMs }] }
 export const careWeek = (care, name, now = Date.now()) => ((care && care.past) || []).filter((h) => h && now - h.at < 7 * DAY && (!name || h.name === name));
 // what stands in place of "offline" while a miner is being looked after; null: nothing special
-export const careWord = (care, name) => { const d = care && care.doing && care.doing[name]; return !d ? null : d.phase === 'stuck' ? 'needs you' : d.phase === 'back' ? null : 'restarting…'; };
+export const careWord = (care, name) => { const d = care && care.doing && care.doing[name]; return !d ? null : d.phase === 'stuck' ? 'needs you' : d.phase === 'back' ? null : d.phase === 'power' ? 'power is off…' : d.hashing ? 'hashing again…' : 'restarting…'; };
 // none: the word when there is nothing special
 export function OffWord({ care, name, tt = word, none = 'offline' }) {
   const k = careWord(care, name), ref = useRef(null), text = tt(k || none);
@@ -24,7 +24,7 @@ export function OffWord({ care, name, tt = word, none = 'offline' }) {
     };
     fit(); window.addEventListener('resize', fit); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); return () => window.removeEventListener('resize', fit);
   }, [k, text]);
-  return <span ref={ref} data-care={k || none} data-sign={k ? (k === 'needs you' ? '⚠' : '↻') : undefined} title={k ? tt(k) : undefined} style={k ? { color: k === 'needs you' ? 'var(--red)' : 'var(--warm)', display: 'inline-block', whiteSpace: 'nowrap' } : undefined}>{text}</span>;
+  return <span ref={ref} data-care={k || none} data-sign={k ? (k === 'needs you' ? '⚠' : k === 'power is off…' ? '⚡' : '↻') : undefined} title={k ? tt(k) : undefined} style={k ? { color: k === 'needs you' ? 'var(--red)' : 'var(--warm)', display: 'inline-block', whiteSpace: 'nowrap' } : undefined}>{text}</span>;
 }
 export const tookWords = (ms, tt = word) => (!(ms > 0) ? '' : ms < 120e3 ? tt('{n} seconds').replace('{n}', Math.max(1, Math.round(ms / 1000))) : tt('{n} minutes').replace('{n}', Math.round(ms / 60e3)));
 
@@ -35,22 +35,22 @@ export function CareCount({ care, tt = word }) {
 }
 
 // the times one was restarted: whose, when, and whether that helped. names: only for a list of several
-function CareList({ past, nameOf = null, tt }) {
+function CareList({ past, care = null, nameOf = null, tt }) {
   return past.map((h) => (
     <div key={`${h.name}${h.at}`} style={{ ...note, display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'baseline', padding: '3px 0' }}>
       <span style={{ flex: '0 1 auto', minWidth: 0 }}>
         {nameOf && <span style={{ display: 'block', color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(h.name)}</span>}
         <span style={{ whiteSpace: 'nowrap', fontSize: nameOf ? '0.6rem' : undefined }}>{when(h.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
       </span>
-      <span style={{ textAlign: 'end', color: h.ok ? 'var(--green)' : h.ok === false ? 'var(--red)' : 'var(--text-2)' }}>{h.ok ? (h.tookMs > 0 ? tt('back after {t}').replace('{t}', tookWords(h.tookMs, tt)) : tt('online')) : h.ok === false ? tt('did not help') : tt('restarting…')}</span>
+      <span style={{ textAlign: 'end', color: h.ok ? 'var(--green)' : h.ok === false ? 'var(--red)' : 'var(--text-2)' }}>{h.how === 'power' && emo('⚡ ')}{h.ok ? (h.tookMs > 0 ? tt('back after {t}').replace('{t}', tookWords(h.tookMs, tt)) : tt('online')) : h.ok === false ? tt('did not help') : tt(careWord(care, h.name) || 'restarting…')}</span>
     </div>
   ));
 }
 
 // On a miner's own page, when there is something to say
 export function CareLines({ care, name, tt = word, title }) {
-  const past = [...careWeek(care, name)].reverse().slice(0, 3);
-  return past.length ? <div data-care-lines="" style={{ marginBottom: '1rem' }}><div style={title}>▸ {tt('Miner restarted')}</div><CareList past={past} tt={tt}/></div> : null;
+  const past = [...careWeek(care, name)].reverse().slice(0, 3), now = care && care.doing && care.doing[name];
+  return past.length ? <div data-care-lines="" style={{ marginBottom: '1rem' }}><div style={title}>▸ {tt('Miner restarted')}</div><CareList past={past} care={care} tt={tt}/>{now && now.hashing && <div data-care-hashing="" style={{ ...note, color: 'var(--text-1)', marginTop: 4 }}>{tt('It is hashing again. Only its first share is still missing.')}</div>}</div> : null;
 }
 
 const box = { padding: '0.75rem 0.8rem', background: 'var(--bg-raised)', border: '1px solid var(--border)', marginBottom: '0.9rem' };
@@ -91,7 +91,7 @@ export default function MinerCareSection({ settings, care, save, nameOf = (x) =>
         {err && <div role="alert" style={{ ...note, color: 'var(--red)', marginTop: 8 }}>⚠ {err}</div>}
         {past.length > 0 && (
           <div data-care-past="" style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-            <CareList past={past} nameOf={nameOf} tt={tt}/>
+            <CareList past={past} care={care} nameOf={nameOf} tt={tt}/>
           </div>
         )}
       </div>

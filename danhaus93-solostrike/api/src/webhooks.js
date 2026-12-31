@@ -179,6 +179,13 @@ function describe(event, payload, lang = 'en') {
     // 3.9.51: what miner-care.js has to say
     case 'miner_restart': {
       const w = ws[0] || {}, since = fmtAgo(w.sinceMs, lang);
+      // 3.9.64: with its smart plug (plugs/)
+      if (w.plugOff) return { title: t('A plug stays off'), tags: ['warning'], priority: 5, names: ws, text: t('⚠️ {app} switched the plug of {who} off, and it does not come on again. Please switch it on by hand.', { app: APP, who: ws.length > 1 ? '{{list}}' : '{{0}}' }) };
+      if (w.stuck && (w.cuts || w.plug)) return { title: t('A miner needs you'), tags: ['hammer_and_wrench'], priority: 4, names: ws,
+        text: w.plug ? t('🛠️ {who} has sent no shares for {t}, and its plug does not answer. Please have a look at it.', { who: '{{0}}', t: since })
+                     : t('🛠️ {who} has sent no shares for {t}. {app} cut its power, and it is still silent. Please have a look at it.', { who: '{{0}}', t: since, app: APP }) };
+      if (w.cuts) return { title: t('Miner restarted'), tags: ['zap'], priority: 3, names: ws,
+        text: inARow(t('⚡ {who} sent no shares for {t}. {app} cut its power for {n} seconds, and it was back after {d}.', { who: '{{0}}', t: since, app: APP, n: w.seconds, d: fmtTook(Number(w.tookMs) || 0, lang) }), w.hashrate > 0 && t('Hashrate: {h}.', { h: fmtHashrate(w.hashrate) })) };
       return w.stuck
         ? { title: t('A miner needs you'), tags: ['hammer_and_wrench'], priority: 4, names: ws,
             text: t('🛠️ {who} has sent no shares for {t}. {app} restarted it {n} times, and it is still silent. Please have a look at it.', { who: '{{0}}', t: since, app: APP, n: w.tries }) }

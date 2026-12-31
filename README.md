@@ -72,6 +72,8 @@ Every share is a lottery ticket. Every block, if it comes, is yours entirely.
 - **Wall mode** — an old tablet as the pool's own screen: one big picture after the other, dark at night. Settings → Display, or `#wall` at the end of the address
 - **Sounds** — a new best share, a miner that drops out or comes back, a block on Pulse and your own, with a set for each theme. Off until you switch them on
 - **Miner care** — says when a miner runs hot, and can restart one that hangs (off until you switch it on)
+- **Smart plugs** — for a miner that hangs so badly that a restart doesn't help: its power goes off for a few seconds and on again, twice at most. Kasa, Tapo, Govee, Shelly, Tasmota, Home Assistant, or any plug with a web address of its own. Settings → My miners, off until you switch it on
+- **Report a problem** — Settings → Help: write it down, add a picture, press Send. When an update fixes it, your dashboard tells you
 - **Bitcoin Node panel** — Core version + subversion string, peer count, relay fee, mempool size
 - **Bitcoin Network** — block reward (subsidy + fees), block weight, tx count, BTC price in your own currency, fee tiers
 - **Sticky header cluster** — pool status, scrolling metric ticker, latest block, sync warnings, ZMQ indicator
@@ -318,7 +320,7 @@ Automatic detection identifies the miner type from share patterns and displays i
 
 ### What LoneStrike does NOT do
 
-- ❌ **Does not phone home.** No telemetry, no analytics, no crash reporting.
+- ❌ **Does not phone home.** No telemetry, no analytics, no crash reporting. A problem report goes out only when you write one and press Send. You can read all of it first, without addresses, IPs or names in it, and it travels encrypted over the relays Pulse uses.
 - ❌ **Does not touch your keys.** LoneStrike only stores a Bitcoin *address* (public). There is nowhere to put a private key, and the app does not ask.
 - ❌ **Does not expose the dashboard to the internet** by default. Umbrel’s `app_proxy` gates it behind your Umbrel password.
 
@@ -330,6 +332,8 @@ When enabled (Settings → Privacy), LoneStrike blocks ALL outbound API calls:
 - ❌ Price lists (mempool.space, and Coinbase for currencies mempool.space doesn't have)
 - ❌ Network difficulty lookups
 - ❌ Pulse network broadcast/subscribe
+
+(Smart plugs in your own network keep working. A problem report you send yourself is the one thing that still goes out.)
 
 The dashboard continues to run fully on local data from your own Bitcoin Core. Mempool panel disables, price ticker hides, everything else works. Ideal for users on airgapped, Tor-only, or paranoid networks.
 

@@ -44,6 +44,8 @@ const fs   = require('fs-extra');
 const path = require('path');
 const { boardModelString } = require('./miner-detect');
 const { writeJsonAtomic } = require('./json-file');
+const { sameMiner } = require('./worker-name');
+const { countShares, takenElsewhere } = require('./share-count');
 
 const POLL_INTERVAL_MS  = 60_000;
 const POLL_TIMEOUT_MS   = 5_000;
@@ -64,6 +66,7 @@ let pollerInterval     = null;
 let getMetaFn          = null;
 let getPayoutAddressFn = null;
 let getWorkerVendorFn  = null;  // (workerName) → 'Bitmain'|'OSS'|... | null
+let getLastShareFn     = null;  // (workerName) → when its last share came in here, in ms; null: nobody knows (3.9.64)
 let configDir          = null;
 let enabled            = true;  // default ON; only disabled by config.json escape hatch
 let saveTimer          = null;
@@ -74,6 +77,7 @@ async function startMinerPoller(opts) {
   getMetaFn          = opts.getMeta;
   getPayoutAddressFn = opts.getPayoutAddress;
   getWorkerVendorFn  = opts.getWorkerVendor;
+  getLastShareFn     = opts.getLastShare || null;
   configDir          = opts.configDir;
   enabled            = opts.enabled !== false; // default true unless explicitly false
 
@@ -86,6 +90,7 @@ async function startMinerPoller(opts) {
   pollerInterval = setInterval(() => {
     if (enabled) pollAll().catch(() => {});
   }, POLL_INTERVAL_MS);
+  pollerInterval.unref();      // the server is what keeps this process running, not its clock
 
   return { ok: true };
 }
@@ -429,14 +434,16 @@ async function pollMiner(workerName, ip, userAgent) {
   notePollOutcome(workerName, true);
 
   const payoutAddress = (getPayoutAddressFn && getPayoutAddressFn()) || null;
+  const last = getLastShareFn ? getLastShareFn(workerName) : null, counter = countShares(prev && prev.counter, result.live && result.live.sharesAccepted, Date.now(), last);
   const alignment = result.adapter === 'cgminer'
-    ? computeAlignment(result.pools, payoutAddress)
+    ? computeAlignment(result.pools, payoutAddress, { worker: workerName, last, counter })
     : { status: 'esp-no-pools', error: null, configuredPools: [] };
 
   saveRecord(workerName, {
     alignment,
     live: result.live,
     adapter: result.adapter,
+    counter,
     error: null,
   });
 }
@@ -1344,89 +1351,10 @@ function extractEspMinerLive(d) {
   return live;
 }
 
-// ── v1.11.31: self-host detection for URL-based pool alignment fallback ────
-// When a miner firmware redacts User credentials in its cgminer-JSON pools
-// response (e.g. Avalon Nano 3S, custom TNA-branded S19j Pro firmware,
-// other privacy-conscious variants), we can't compare pool.user vs the
-// configured payout address. As a fallback, we try to match the active
-// pool's URL host against the Umbrel host's own LAN IP(s). If the miner
-// is pointed at this Umbrel box's stratum, the URL host matches and we
-// can confidently mark the alignment as ALIGNED-BY-URL (still green, with
-// a slightly different label to indicate how we matched).
-
-let _selfHostsCache = null;
-let _selfHostsCacheTs = 0;
-const SELF_HOSTS_CACHE_MS = 60 * 1000; // refresh every minute
-
-function getSelfHosts() {
-  const now = Date.now();
-  if (_selfHostsCache && (now - _selfHostsCacheTs) < SELF_HOSTS_CACHE_MS) {
-    return _selfHostsCache;
-  }
-  const hosts = new Set([
-    'localhost',
-    '127.0.0.1',
-    'umbrel.local',
-    'umbrel.localdomain',
-    'umbrel',
-  ]);
-  try {
-    const os = require('os');
-    const ifaces = os.networkInterfaces();
-    for (const name of Object.keys(ifaces)) {
-      for (const addr of ifaces[name] || []) {
-        // IPv4 only, skip internal/loopback (we already added 127.0.0.1)
-        if (addr.family === 'IPv4' && !addr.internal && addr.address) {
-          hosts.add(addr.address);
-        }
-      }
-    }
-  } catch (e) {
-    // os module unavailable or permission error — fallback list still works
-  }
-  _selfHostsCache = hosts;
-  _selfHostsCacheTs = now;
-  return hosts;
-}
-
-// Parse a cgminer pool URL like "stratum+tcp://192.168.1.239:3333" and
-// return just the host. Tolerates missing schemes, IPv4, hostnames.
-function extractPoolHost(url) {
-  if (typeof url !== 'string' || !url) return null;
-  let s = url.trim();
-  // Strip scheme: stratum+tcp://, stratum+ssl://, stratum://, ssl://, tcp://
-  s = s.replace(/^[a-z+]+:\/\//i, '');
-  // Strip path/query (rare for stratum but defensive)
-  s = s.split('/')[0];
-  // Strip port
-  const portIdx = s.lastIndexOf(':');
-  if (portIdx >= 0) s = s.substring(0, portIdx);
-  return s.toLowerCase() || null;
-}
-
-function activePoolPointsAtSelf(configuredPools) {
-  if (!Array.isArray(configuredPools) || !configuredPools.length) return false;
-  const selfHosts = getSelfHosts();
-  // Prefer the active pool, but also check non-active ones — a miner with
-  // SoloStrike as backup is still "pointed at SoloStrike", just on standby.
-  for (const p of configuredPools) {
-    if (!p || !p.url) continue;
-    const host = extractPoolHost(p.url);
-    if (host && selfHosts.has(host)) return { matched: true, active: !!p.active, host };
-  }
-  return false;
-}
-
 // ── Pool alignment computation ───────────────────────────────────────────────
 
-function computeAlignment(pools, payoutAddress) {
-  if (!payoutAddress) {
-    return { status: 'unknown', error: 'no_payout_address', configuredPools: [] };
-  }
-  if (!Array.isArray(pools)) {
-    return { status: 'disabled', error: 'pools_not_array', configuredPools: [] };
-  }
-
+// The pools a miner has, as cgminer and its relatives list them
+function poolList(pools) {
   const configuredPools = pools.filter(p => p && typeof p === 'object').map(p => {
     const url      = p.URL ?? p.url ?? null;
     const user     = p.User ?? p.user ?? null;
@@ -1454,6 +1382,22 @@ function computeAlignment(pools, payoutAddress) {
       .sort((a, b) => a.prio - b.prio);
     if (aliveRanked.length) aliveRanked[0].p.active = true;
   }
+  return configuredPools;
+}
+
+// Is it here? worker: what this pool calls it. last: when its last share came in here. counter: share-count.js.
+// Until 3.9.64 the username was held against the payout address, letter by letter. A miner whose address had bitcoincash:
+// in front in one of the two places and not in the other was "NOT ON LONESTRIKE" while its shares came in
+// (Street_Charge5258 on r/BitAxe, with an Avalon Nano 3S), and one that had been pointed at another pool with the same
+// username was still "aligned". Now its shares say it first, and the username only where they are silent
+function computeAlignment(pools, payoutAddress, { worker = null, last = null, counter = null, now = Date.now() } = {}) {
+  if (!payoutAddress) {
+    return { status: 'unknown', error: 'no_payout_address', configuredPools: [] };
+  }
+  if (!Array.isArray(pools)) {
+    return { status: 'disabled', error: 'pools_not_array', configuredPools: [] };
+  }
+  const configuredPools = poolList(pools);
 
   // v1.9.2: empty pools array — firmware responded but didn't list any
   // pools. Could mean the miner truly has none, or the firmware doesn't
@@ -1462,69 +1406,20 @@ function computeAlignment(pools, payoutAddress) {
     return { status: 'unknown', error: 'no_pools_data', configuredPools: [] };
   }
 
-  // v1.9.2: some firmware (Avalon Nano 3S notably) returns pool entries
-  // without User credentials — they redact the username for security. We
-  // can't determine alignment from URL alone (URLs can be umbrel.local /
-  // LAN IP / DDNS, no canonical form). Mark as unknown rather than
-  // misaligned to avoid scaring the user about a working miner.
-  const activePool = configuredPools.find(p => p.active) || null;
-  const anyUserData = configuredPools.some(p =>
-    typeof p.user === 'string' && p.user.trim().length > 0);
-  if (!anyUserData) {
-    // v1.11.31: URL-based fallback. Some firmwares (Avalon Nano 3S, certain
-    // TNA-branded S19j Pro builds, etc) redact the User field for security
-    // but keep URL. If the active pool's URL host matches this Umbrel host's
-    // own IP(s), we can confidently report ALIGNED-BY-URL.
-    const urlMatch = activePoolPointsAtSelf(configuredPools);
-    if (urlMatch && urlMatch.matched) {
-      return {
-        status: urlMatch.active ? 'aligned' : 'backup',
-        matchedBy: 'url',
-        matchedHost: urlMatch.host,
-        activePool: activePool ? activePool.url : null,
-        activePoolUser: null,
-        configuredPools,
-      };
-    }
-    return {
-      status: 'unverifiable',
-      error: 'no_user_data',
-      activePool: activePool ? activePool.url : null,
-      configuredPools,
-    };
-  }
+  const activePool = configuredPools.find(p => p.active) || null, at = { activePool: activePool ? activePool.url : null, activePoolUser: activePool ? activePool.user : null, configuredPools };
+  if (last && now - last < 3 * 60e3) return { status: 'aligned', matchedBy: 'shares', ...at };
 
-  // v1.9.2: case-insensitive match + trim whitespace. Bech32 addresses are
-  // canonically lowercase but some firmware uppercases them. Also handles
-  // any leading/trailing whitespace the firmware might add.
-  const lcAddr = String(payoutAddress).trim().toLowerCase();
-  const ssPools = configuredPools.filter(p =>
-    typeof p.user === 'string' && p.user.trim().toLowerCase().startsWith(lcAddr)
-  );
-
-  if (!ssPools.length) {
-    return {
-      status: 'misaligned',
-      activePool: activePool ? activePool.url : null,
-      activePoolUser: activePool ? activePool.user : null,
-      configuredPools,
-    };
-  }
-  const ssIsActive = ssPools.some(p => p.active);
-  if (ssIsActive) {
-    return {
-      status: 'aligned',
-      activePool: activePool.url,
-      activePoolUser: activePool.user,
-      configuredPools,
-    };
-  }
-  return {
-    status: 'backup',
-    activePool: activePool ? activePool.url : null,
-    activePoolUser: activePool ? activePool.user : null,
-    configuredPools,
-  };
+  // Its username at one of its pools is the payout address (with bitcoincash: or without, in capitals or not), or the name
+  // this pool has for it
+  const plain = (v) => String(v || '').trim().toLowerCase().replace(/^(?:bitcoincash|bchtest|bchreg):/, ''), mine = plain(payoutAddress);
+  const ours = configuredPools.filter((p) => typeof p.user === 'string' && p.user.trim() && (plain(p.user).startsWith(mine) || !!(worker && sameMiner(p.user.trim(), worker))));
+  // the same username at another pool, too: that one has it now
+  if (takenElsewhere(counter)) return { status: ours.some((p) => !p.active) ? 'backup' : 'misaligned', matchedBy: 'shares', ...at };
+  // v1.9.2: some firmware (Avalon Nano 3S notably) leaves the username out for security. Then nothing can be said: no
+  // reason to scare the owner of a working miner
+  if (!configuredPools.some((p) => typeof p.user === 'string' && p.user.trim())) return { status: 'unverifiable', error: 'no_user_data', ...at };
+  if (ours.some((p) => p.active)) return { status: 'aligned', ...at };
+  return { status: ours.length ? 'backup' : 'misaligned', ...at };
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -1552,7 +1447,7 @@ function saveRecord(workerName, partial) {
     const cutoff = Date.now() - 60 * 60 * 1000; // keep ~1h
     hrSamples = hrSamples.filter(s => s.ts >= cutoff).slice(-120); // cap 120 samples
   }
-  records.set(workerName, { ...partial, hrSamples, lastCheckedAt: Date.now() });
+  records.set(workerName, { ...(prev && prev.counter ? { counter: prev.counter } : null), ...partial, hrSamples, lastCheckedAt: Date.now() });
   scheduleSave();
 }
 
@@ -1612,4 +1507,5 @@ module.exports = {
 // are pure functions with no side effects and the running server never calls them.
 module.exports.extractEspMinerLive = extractEspMinerLive;
 module.exports.failedReadAlignment = failedReadAlignment;
+module.exports.computeAlignment = computeAlignment;
 module.exports.friendlyEspModel = friendlyEspModel;

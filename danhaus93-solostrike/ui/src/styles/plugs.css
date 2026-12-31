@@ -1,0 +1,74 @@
+/* Settings, My miners: smart plugs (3.9.64, components/SmartPlugs.jsx) */
+.ls-plugs { padding:.75rem .8rem; background:var(--bg-raised); border:1px solid var(--border); margin-bottom:.9rem; font-family:var(--fm); }
+.ls-plugs .switch { display:flex; align-items:center; gap:.75rem; font-family:var(--fd); font-size:.82rem; font-weight:700; line-height:1.3; }
+.ls-plugs .switch > div { flex:1; min-width:0; }
+.ls-plugs .note { font-size:.66rem; line-height:1.5; color:var(--text-2); margin-top:8px; }
+.ls-plugs .note.warn { margin-top:12px; padding-top:10px; border-top:1px solid var(--border); }
+.ls-plugs .q { font-size:.7rem; line-height:1.4; color:var(--text-1); margin:12px 0 7px; }
+.ls-plugs .q.name { font-family:var(--fd); font-size:.82rem; font-weight:700; margin:0; }
+.ls-plugs .says { font-size:.68rem; line-height:1.45; color:var(--red); margin-top:9px; }
+.ls-plugs .says.ok { color:var(--green); }
+.ls-plugs button { font-family:var(--fd); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.ls-plugs button:disabled { cursor:default; }
+
+.ls-plug { flex:none; display:block; }
+.ls-plug .b { fill:var(--bg-deep); stroke:var(--border-hot, var(--border)); stroke-width:1.4; }
+.ls-plug .r { fill:none; stroke:var(--text-3); stroke-width:1; opacity:.6; }
+.ls-plug .h { fill:var(--text-2); }
+.ls-plug .l { fill:var(--text-3); }
+.ls-plug.on .l { fill:var(--green); filter:drop-shadow(0 0 3px var(--green)); }
+.ls-plug.bad .l { fill:var(--red); }
+.ls-plug.ask .l { fill:var(--amber); }
+.ls-plug.busy .l { fill:var(--amber); animation:ls-plug-busy 1s ease-in-out infinite alternate; }
+@keyframes ls-plug-busy { to { opacity:.25; } }
+
+.ls-plug-one { margin-top:10px; border:1px solid var(--border); background:var(--bg-deep); }
+.ls-plug-one .top { display:flex; align-items:center; gap:10px; width:100%; padding:9px 10px; background:transparent; border:0; color:inherit; text-align:start; min-height:58px; }
+.ls-plugs .who { flex:1; min-width:0; display:block; }
+.ls-plugs .who > b { display:block; font-family:var(--fd); font-size:.82rem; font-weight:700; color:var(--text-1); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ls-plugs .who > span { display:block; font-family:var(--fm); font-size:.64rem; color:var(--text-2); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ls-plugs .who > .on-it { display:flex; align-items:center; gap:4px; }
+.ls-plugs .who > .on-it > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.ls-plugs .who > .on-it.none { color:var(--amber); }
+.ls-plug-one .now { flex:none; text-align:end; }
+.ls-plug-one .now b { display:block; font-family:var(--fd); font-size:.86rem; font-weight:700; color:var(--text-1); white-space:nowrap; }
+.ls-plug-one .now i { font-style:normal; font-family:var(--fm); font-size:.64rem; color:var(--text-2); white-space:nowrap; }
+.ls-plug-one .now i.on { color:var(--green); }
+.ls-plug-one .now i.off, .ls-plug-one .now i.busy { color:var(--amber); }
+.ls-plug-one .now i.bad { color:var(--red); }
+.ls-plug-one .more { padding:0 10px 11px; border-top:1px solid var(--border); }
+.ls-plugs .chips { display:flex; flex-wrap:wrap; gap:6px; }
+.ls-plugs .chip { display:inline-flex; align-items:center; gap:6px; min-height:38px; max-width:100%; padding:3px 10px 3px 6px; background:transparent; border:1px solid var(--border); color:var(--text-2); font-size:.72rem; font-weight:600; }
+.ls-plugs .chip span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ls-plugs .chip.num { min-width:46px; justify-content:center; padding:3px 8px; font-size:.8rem; font-weight:700; }
+.ls-plugs .chip[aria-pressed=true] { background:rgba(var(--amber-rgb),.18); border-color:var(--amber); color:var(--amber); }
+.ls-plug-one .does { display:flex; flex-wrap:wrap; gap:7px; margin-top:14px; }
+.ls-plug-one .does button, .ls-plugs.line .cut { min-height:38px; padding:6px 12px; background:transparent; border:1px solid var(--cyan); color:var(--cyan); font-size:.64rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.ls-plug-one .does .cut, .ls-plugs.line .cut { border-color:var(--amber); color:var(--amber); }
+.ls-plug-one .does .bin { margin-inline-start:auto; border-color:transparent; color:var(--text-2); padding-inline:6px; }
+.ls-plug-one .does button:disabled, .ls-plugs.line .cut:disabled { opacity:.45; }
+/* on a miner's own page */
+.ls-plugs.line { display:flex; align-items:center; gap:10px; margin-bottom:0; padding:.55rem .65rem; }
+.ls-plugs.line .cut { flex:none; max-width:48%; }
+.ls-plugs .who > .state.on { color:var(--green); }
+.ls-plugs .who > .state.off, .ls-plugs .who > .state.busy { color:var(--amber); }
+.ls-plugs .who > .state.bad, .ls-plugs-says { color:var(--red); }
+.ls-plugs-says { font-family:var(--fm); font-size:.66rem; line-height:1.45; margin-top:6px; }
+
+.ls-plug-add { margin-top:10px; padding:11px; border:1px solid var(--border); background:var(--bg-deep); }
+.ls-plug-add > .q:first-child { margin-top:0; }
+.ls-plug-add .brands { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:7px; }
+.ls-plug-add .brands button { min-height:46px; padding:6px 8px; background:var(--bg-raised); border:1px solid var(--border); color:var(--text-1); font-size:.76rem; font-weight:700; }
+.ls-plug-add .brands .new { display:inline-block; font-style:normal; font-size:.5rem; font-weight:700; letter-spacing:.08em; margin-inline-start:7px; padding:1px 5px; border:1px solid var(--amber); color:var(--amber); vertical-align:.12em; white-space:nowrap; }
+.ls-plugs .note.untried { color:var(--text-1); }
+.ls-plug-add .hit { display:flex; align-items:center; gap:10px; width:100%; padding:7px 10px; margin-top:6px; background:var(--bg-raised); border:1px solid var(--border); color:inherit; text-align:start; }
+.ls-plug-add .hit em { flex:none; font-style:normal; font-size:1.15rem; font-weight:700; color:var(--amber); }
+.ls-plug-add .hit:disabled em { font-size:.66rem; font-weight:600; color:var(--text-2); }
+.ls-plug-field { display:block; margin-top:10px; }
+.ls-plug-field > span { display:block; font-family:var(--fd); font-size:.6rem; letter-spacing:.1em; text-transform:uppercase; color:var(--text-2); margin-bottom:4px; }
+.ls-plug-field input { width:100%; box-sizing:border-box; padding:.6rem .55rem; background:var(--bg-raised); border:1px solid var(--border); color:var(--text-1); font-family:var(--fm); font-size:16px; outline:none; border-radius:0; }
+.ls-plug-field input:focus { border-color:var(--amber); }
+.ls-plugs .go { display:block; width:100%; margin-top:12px; padding:.7rem; background:var(--amber); border:1px solid var(--amber); color:var(--on-hot, #000); font-size:.74rem; font-weight:700; letter-spacing:.06em; }
+.ls-plugs .go.line { background:transparent; color:var(--amber); }
+.ls-plugs .go:disabled { opacity:.5; }
+.ls-plugs .back { display:block; margin:9px auto 0; padding:6px 10px; background:transparent; border:0; color:var(--text-2); font-size:.68rem; text-decoration:underline; text-underline-offset:3px; }

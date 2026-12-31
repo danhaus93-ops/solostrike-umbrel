@@ -9,7 +9,7 @@ import { careWord } from './MinerCare.jsx';
 // window, in full words and with what happens otherwise. onGone: it was taken off
 export default function RemoveMiner({ w, name, care = null, big = false, onGone, tt = word, style }) {
   const [busy, setBusy] = useState(false);
-  if (!w || w.status !== 'offline' || careWord(care, w.name) === 'restarting…') return null;
+  if (!w || w.status !== 'offline' || /^(?:restarting|hashing again|power is off)/.test(careWord(care, w.name) || '')) return null;
   const go = async (e) => {
     e.stopPropagation();
     if (busy || !window.confirm(tt('Remove {name} from the list?\n\nIt comes back by itself with its next share.').replace('{name}', () => name || w.name))) return;

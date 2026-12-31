@@ -60,6 +60,8 @@ import CashCelebration from './components/CashCelebration.jsx';
 import BlockBreaks from './components/block/BlockBreaks.jsx';
 import YearReviewCard from './components/YearReview.jsx';
 import ManualLink from './components/ManualLink.jsx';
+import ReportProblem from './components/ReportProblem.jsx';
+import ReportFixed from './components/ReportFixed.jsx';
 import { homeAddress } from './miner-host.js';
 import MinerArt from './components/MinerArt.jsx';
 import Amount from './components/Amount.jsx';
@@ -105,6 +107,7 @@ import { saveWall, startsOnWall } from './wall.js';
 import { calendarWeek, fmtLuck, wonLast } from './race.js';
 import NewTrophy, { useNewTrophies } from './components/NewTrophy.jsx';
 import MinerCareSection, { CareCount, CareLines, OffWord } from './components/MinerCare.jsx';
+import SmartPlugsSection, { PlugLine } from './components/SmartPlugs.jsx';
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
 import { portLight } from './portLight.js';
 import { meshPeers, onlineWorkerCount } from './meshPeers.js';
@@ -526,7 +529,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.63'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.64'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -3116,7 +3119,7 @@ function fmtPctToBlock(pct) {
 
 // ── Bitcoin Node panel ────────────────────────────────────────────────────────
 // Steampunk: a picture on each of the settings' tabs
-const TAB_ICON = { main:'safe', pool:'bag', display:'bulb', language:'globe', privacy:'lock', pulse:'dish', hunt:'trophy', themes:'chest', aliases:'key', webhooks:'bell', debug:'bolt' };
+const TAB_ICON = { main:'safe', pool:'bag', display:'bulb', language:'globe', privacy:'lock', pulse:'dish', hunt:'trophy', themes:'chest', aliases:'key', webhooks:'bell', debug:'bolt', help:'horn' };
 function BitcoinNodePanel({ nodeInfo, sync = null, zmq = null, tt = (x) => x }) {
   const ni = nodeInfo || {};
   const client = parseClient(ni.subversion);
@@ -6422,8 +6425,9 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
             ['aliases','My miners'],      // 3.9.51: their care and their limits, too; its name in the links stays
             ['webhooks','Webhooks'],
             ['debug','Debug'],
+            ['help','Help'],
           ].map(([id,label])=>(
-            <button key={id} onClick={()=>setTab(id)} style={{
+            <button key={id} data-settings-tab={id} onClick={()=>setTab(id)} style={{
               padding:'8px 14px', background:tab===id?'var(--bg-raised)':'transparent',
               border:'none', borderBottom: tab===id?'2px solid var(--amber)':'2px solid transparent',
               color:tab===id?'var(--amber)':'var(--text-2)',
@@ -6472,6 +6476,7 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
         )}
         {tab==='aliases' && (
           <><MinerCareSection settings={currentConfig?.careSettings} care={currentConfig?.care} save={saveConfig} nameOf={(n) => displayName(n, aliases)} tt={tt}/>
+          <SmartPlugsSection workers={workers} settings={currentConfig?.careSettings} save={saveConfig} nameOf={(n) => displayName(n, aliases)} tt={tt}/>
           <TempThresholdSection tt={tt}/>
           <AliasesTab tt={tt} workers={workers} aliases={aliases} onAliasesChange={onAliasesChange}/></>
         )}
@@ -6480,6 +6485,10 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
         )}
         {tab==='debug' && (
           <DebugTab tt={tt} settings={debugSettings} onSettingsChange={onDebugSettingsChange}/>
+        )}
+        {tab==='help' && (
+          <ReportProblem tt={tt} version={SHOWN_VERSION} privateMode={!!currentConfig?.privateMode} page={{ theme: document.documentElement.dataset.theme, lang, version: APP_VERSION,
+            layout: isMobileView ? (carouselEnabled ? 'one card at a time' : 'cards one below the other') : (desktopCardMode ? 'card grid' : 'six pages') }}/>
         )}
       </div>
     </div>
@@ -6917,6 +6926,19 @@ function TempThresholdSection({ tt = (x) => x }) {
   );
 }
 
+// Two ways to have something, both by name, the one that is on marked, and what it means below (3.9.64)
+function EitherOr({ id, value, ways, onChange }) {
+  const on = ways.find(([v]) => v === value) || ways[0];
+  return (
+    <div style={{marginBottom:'0.5rem', padding:'0.7rem 0.8rem', background:'var(--bg-raised)', border:'1px solid var(--border)'}}>
+      <div style={{display:'flex', gap:6}}>
+        {ways.map(([v, name]) => <button key={name} type="button" data-way={`${id}-${v ? 'on' : 'off'}`} aria-pressed={v === value} onClick={() => { if (v !== value) onChange(v); }}
+          style={{flex:1, minWidth:0, minHeight:40, padding:'6px 8px', cursor:'pointer', fontFamily:'var(--fd)', fontSize:'0.7rem', fontWeight:700, letterSpacing:'0.05em', textTransform:'uppercase', background: v === value ? 'rgba(var(--amber-rgb),0.18)' : 'transparent', border:`1px solid ${v === value ? 'var(--amber)' : 'var(--border)'}`, color: v === value ? 'var(--amber)' : 'var(--text-2)'}}>{v === value ? '✓ ' : ''}{name}</button>)}
+      </div>
+      <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:8, lineHeight:1.45}}>{on[2]}</div>
+    </div>
+  );
+}
 function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, visibleCards, onVisibleCardsChange, carouselEnabled, onCarouselChange }) {
   // v1.11.66: Card Frost slider state. 0 = solid/opaque cards, 40 = default
   // frosted look. Persists to localStorage and drives applyCardFrost().
@@ -7050,47 +7072,23 @@ function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSetti
       )}
 
       {/* v1.12.x: Desktop Card Mode — render the classic card grid on desktop
-          instead of the pages. Desktop-only setting. */}
+          instead of the pages. Desktop-only setting.
+          3.9.64: two buttons. It was a switch beside the name of the layout that is on, so "3-Page Dashboard" with
+          the switch to the left read as "the pages are off" (Street_Charge5258 on r/BitAxe) */}
       {!isMobileView && (<>
       <div style={sectionTitle}>▸ {tt('Desktop Layout')}</div>
-      <div style={{display:'flex', alignItems:'center', gap:'0.75rem', marginBottom:'0.5rem', padding:'0.75rem 0.8rem', background: desktopCardMode?'rgba(var(--amber-rgb),0.06)':'var(--bg-raised)', border:`1px solid ${desktopCardMode?'rgba(var(--amber-rgb),0.35)':'var(--border)'}`}}>
-        <div style={{flex:1}}>
-          <div style={{fontFamily:'var(--fd)', fontSize:'0.78rem', color: desktopCardMode?'var(--amber)':'var(--text-1)', fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase'}}>
-            {desktopCardMode ? tt('Card Grid') : tt('Six Pages')}
-          </div>
-          <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:3, lineHeight:1.4}}>
-            {desktopCardMode
-              ? tt('Classic cards in a multi-column grid filling the screen — drag to reorder, scroll through all of them.')
-              : tt('Several cards at once, on six pages. Turn them with the arrows or the dots.')}
-          </div>
-        </div>
-        <button onClick={()=>onDesktopCardModeChange(!desktopCardMode)}
-          style={{width:46, height:26, borderRadius:13, background: desktopCardMode?'var(--amber)':'var(--bg-deep)', border:'1px solid var(--border)', position:'relative', cursor:'pointer', flexShrink:0}}>
-          <div style={{position:'absolute', top:2, left: desktopCardMode?22:2, width:20, height:20, borderRadius:'50%', background: desktopCardMode?'var(--on-hot, #000)':'var(--text-2)', transition:'left 0.2s'}}/>
-        </button>
-      </div>
+      <EitherOr id="desk" value={desktopCardMode} onChange={onDesktopCardModeChange} ways={[
+        [false, tt('Six Pages'), tt('Several cards at once, on six pages. Turn them with the arrows or the dots.')],
+        [true, tt('Card Grid'), tt('Classic cards in a multi-column grid filling the screen — drag to reorder, scroll through all of them.')]]}/>
       </>)}
 
-
       <div style={sectionTitle}>▸ {tt('Card Layout (Mobile)')}</div>
-      <div style={{display:'flex', alignItems:'center', gap:'0.75rem', marginBottom:'0.5rem', padding:'0.75rem 0.8rem', background: carouselEnabled?'rgba(var(--amber-rgb),0.06)':'var(--bg-raised)', border:`1px solid ${carouselEnabled?'rgba(var(--amber-rgb),0.35)':'var(--border)'}`}}>
-        <div style={{flex:1}}>
-          <div style={{fontFamily:'var(--fd)', fontSize:'0.78rem', color: carouselEnabled?'var(--amber)':'var(--text-1)', fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase'}}>
-            {carouselEnabled ? tt('Carousel · Swipe') : tt('Vertical · Scroll')}
-          </div>
-          <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:3, lineHeight:1.4}}>
-            {carouselEnabled
-              ? tt('One card per screen — swipe left/right between them. Position dots at the bottom show where you are. Mobile only — desktop always uses the grid.')
-              : tt('Classic vertical stack — scroll up/down through all cards on one page. Same as it was before v1.7.17.')}
-          </div>
-        </div>
-        <button onClick={()=>onCarouselChange(!carouselEnabled)}
-          style={{width:46, height:26, borderRadius:13, background: carouselEnabled?'var(--amber)':'var(--bg-deep)', border:'1px solid var(--border)', position:'relative', cursor:'pointer', flexShrink:0}}>
-          <div style={{position:'absolute', top:2, left: carouselEnabled?22:2, width:20, height:20, borderRadius:'50%', background: carouselEnabled?'var(--on-hot, #000)':'var(--text-2)', transition:'left 0.2s'}}/>
-        </button>
-      </div>
+      <EitherOr id="phone" value={!!carouselEnabled} onChange={onCarouselChange} ways={[
+        [true, tt('Carousel · Swipe'), tt('One card per screen — swipe left/right between them. Position dots at the bottom show where you are. Mobile only — desktop always uses the grid.')],
+        [false, tt('Vertical · Scroll'), tt('Classic vertical stack — scroll up/down through all cards on one page. Same as it was before v1.7.17.')]]}/>
 
       <div style={sectionTitle}>▸ {tt('Dashboard Cards')}</div>
+      {!isMobileView && !desktopCardMode && <div data-cards-note="" style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--text-2)', lineHeight:1.5, marginBottom:'0.7rem', padding:'0.55rem 0.7rem', background:'var(--bg-raised)', border:'1px solid var(--border)'}}>{tt('The six pages always show the same cards. What you choose here counts for the card grid and for phones.')}</div>}
 
       <div style={rowLabel}>{tt('Quick presets')}</div>
       <div style={{display:'flex', gap:6, marginBottom:'0.75rem'}}>
@@ -15084,6 +15082,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
             <PoolAlignmentBlock worker={w} tt={tt}/>
             {/* v1.9.0: Live telemetry — temps, fans, hardware errors from the miner's local API */}
             <LiveStatsBlock tt={tt} worker={w}/>
+            <PlugLine care={care} name={w.name} nameOf={(n) => displayName(n, aliases)} title={secTitle} tt={tt}/>
             <CareLines care={care} name={w.name} title={secTitle} tt={tt}/>
             <WorkerTempAlerts tt={tt} worker={w}/>
             <TuningControls tt={tt} worker={w} payoutAddress={payoutAddress}/>
@@ -15261,6 +15260,10 @@ export default function App() {
   const refreshConfig = () => { fetch('/api/state').then(r=>r.json()).catch(()=>{}); };
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState(null);   // 3.9.30: the tab Settings opens at, or its first
+  useEffect(() => {      // 3.9.64: "Report a problem" on a card that could not be drawn (ErrorBoundary.jsx)
+    const go = () => { setSettingsTab('help'); setShowSettings(true); };
+    window.addEventListener('ls-report', go); return () => window.removeEventListener('ls-report', go);
+  }, []);
   const [showShareStats, setShowShareStats] = useState(false);
   const [showStrikers, setShowStrikers] = useState(false);
   const [showReckoning, setShowReckoning] = useState(false);
@@ -16440,6 +16443,7 @@ export default function App() {
   // Removes the surprise of Stratum jumping to front on first launch.
   // ── ERROR BOUNDARY TEST: prepend testbomb when URL has ?testcrash=1 ─────
   const _testBombActive = typeof window !== 'undefined' && window.location.search.includes('testcrash=1');
+  if (typeof window !== 'undefined' && window.location.search.includes('testcrash=all')) throw new Error('ErrorBoundary test: ?testcrash=all');      // 3.9.64: and all of the page
   // The rental card goes to the FRONT while a rental mines (mobile carousel /
   // vertical grid / desktop card grid). Not gated by visibleCards.
   let renderableOrder = baseOrder;
@@ -16673,6 +16677,7 @@ export default function App() {
       )}
       {news && news.items.length > 0 && <NewsPopup items={news.items} more={news.more} tt={tt} onClose={closeNews}
         pulse={pulseJoinState(poolState?.networkStats)} onAction={(kind) => (kind === 'join-pulse' ? joinPulse() : Promise.reject(new Error(kind)))}/>}
+      <ReportFixed ready={!!poolState?._loaded && !authBlocked} tt={tt} onOpen={() => { setSettingsTab('help'); setShowSettings(true); }}/>
       {newTrophy && !blockFoundCelebration && !(news && news.items.length > 0) && !showSettings && !showStrikers && !showReckoning && !selectedWorker &&
         <NewTrophy id={newTrophy} state={poolState.trophies} nameOf={nameOf} onClose={trophyDone} tt={tt}/>}
       {party}{sounds}

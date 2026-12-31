@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.63"
+version: "3.9.64"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.64 — Smart plugs, and Report a problem
+
+
+  🔌 Smart plugs. Some miners hang so badly that a restart over the network doesn't help. Put such a miner on a smart plug, and LoneStrike can switch its power off for a few seconds and on again: Settings → My miners. It knows Kasa, Tapo, Govee, Shelly, Tasmota and Home Assistant, and any plug with a web address of its own. It is off until you switch it on, it steps in only when the miner's own restart didn't help, and never more than twice in a row.
+
+
+  🛟 Report a problem, in Settings → Help. Write down what went wrong, add a picture and press Send. The app adds what helps to find the mistake, without addresses, IPs or names, and you can read all of it first. Nothing is sent by itself. When an update fixes what you reported, your dashboard tells you.
+
+
+  🔎 A miner could be shown as "Not on LoneStrike" although its shares came in, when its address was written a little differently than in Settings. Now its shares decide.
+
+
+  🖥️ The layout has two clear buttons now: Six Pages or Card Grid on a computer, swipe or scroll on a phone. Settings → Display.
+
+
   v3.9.63 — Take an offline miner off the list, and strikes that are checked
 
 

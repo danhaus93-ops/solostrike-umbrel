@@ -61,6 +61,18 @@ export const NEWS = [
       "Happy testing? Nothing to do. Want the reviewed version too? Install LoneStrike Cash from the Umbrel App Store: it runs next to this one, and umbrelOS offers it this store's Bitcoin Cash Node (29.1.49 or newer), so nothing downloads the chain again. To bring your history over, save it first in Settings → Main → Backup & Migrate.",
     ],
   },
+  // 3.9.64 (LoneStrike Cash Dev 1.5.46): on Reddit somebody had asked whether a miner that hangs can be cut off at the wall
+  {
+    id: 'plugs-and-reports-2026-12',
+    v: '3.9.64', on: '2026-12-30',
+    tag: 'New',
+    title: 'Smart plugs, and a way to report a problem',
+    lines: [
+      'Some miners hang so badly that a restart over the network does not help. Put such a miner on a smart plug, and the app can switch its power off and on again. Set it up in Settings → My miners.',
+      'It works with Kasa, Tapo, Govee, Shelly, Tasmota and Home Assistant. It is off until you switch it on, and it steps in only when the miner’s own restart did not help.',
+      'Something not right? Settings → Help → Report a problem: write it down, add a picture, press Send. You can read everything that goes along before you do.',
+    ],
+  },
   // 3.9.55: "Everything needs to be accurate, real and functional!" (LoneStrike Cash has neither of the two)
   {
     id: 'real-hunt-btc-2026-12',

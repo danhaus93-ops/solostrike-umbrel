@@ -116,6 +116,8 @@ const SAME = new RegExp(`^(?:${[
 
 // drawing code: names of pictures and fonts, and defaults that the card puts its own words over
 const DRAWING = /^components\/(?:looks\/(?:mesh|parts|globes)|vault\/scene)\./;
+// the facts of a report are written for us, in English in every language (Settings, Help; 3.9.64)
+const FOR_US = /^report\.js(?: |$)/;
 // a status, and a line of the debug overlay
 const CODE = new Set(['loading', 'StorageManager API unavailable']);
 
@@ -123,7 +125,7 @@ test('every text the translator is asked for has its 18 translations', () => {
   const keys = asked(), left = [];
   assert.ok(keys.size > 1200, `${keys.size} texts`);
   for (const [t, where] of keys) {
-    if (SAME.test(t) || CODE.has(t) || [...where].every((w) => DRAWING.test(w))) continue;
+    if (SAME.test(t) || CODE.has(t) || [...where].every((w) => DRAWING.test(w) || FOR_US.test(w))) continue;
     // the same word can be right in some languages (Live, Normal, Pool); in most of them it is not
     const same = others.filter((l, i) => T[i](t) === t);
     if (same.length > 10) left.push(`${[...where][0]}: ${JSON.stringify(t)} (${same.length === 18 ? 'none' : same.join(' ')})`);
@@ -167,7 +169,7 @@ test('no text of the page bypasses the translator', () => {
 const NOT_WORDS = [
   /[{};#]|=>|rgba?\(|\dpx|\bpx\b|var\(--|\bserif\b|precision |void main|prefers-reduced-motion|^\d00 \d+px/, /^ls-|^ss-|^[a-z-]+ [a-z-]+$/,      // code: styles, shaders, class names
   /^(?:Abril Fatface|Old Standard TT|Josefin Sans|Chakra Petch)$|^'.*',(?:serif$|ui-monospace)/,                                                                                        // fonts
-  /^(?:Bitcoin(?: Cash)?(?: Node| Core)?|LoneStrike Cash|The Hunt|mempool\.space, Coinbase)$/, /^(?:Bitaxe|Hammer|Jingle|Lucky Miner|Avalon|FutureBit|Braiins|Antminer)/,                                     // names
+  /^(?:Bitcoin(?: Cash)?(?: Node| Core)?|LoneStrike Cash|The Hunt|Home Assistant|mempool\.space, Coinbase)$/, /^(?:Bitaxe|Hammer|Jingle|Lucky Miner|Avalon|FutureBit|Braiins|Antminer)/,                                     // names
   /HASH(?:ES)? PER SECOND$/,                                                                      // the unit on Greenback's note, for readers of English; the others get TH/s
   /^(?:SHARES THIS DEEP|GOLD STRIKE!|VAULT OPEN|NEW COMBINATION)$/,                                  // defaults the rental cards put their own words over
   /^(?:The Times|Chancellor on brink|second bailout|Electronic Cash System|Satoshi Nakamoto)/,       // the genesis block's headline and the white paper's title, as they were printed
@@ -177,7 +179,7 @@ const NOT_WORDS = [
 test('every other sentence in the code has its translations, too', () => {
   const left = [], built = [];
   for (const [rel, ast] of trees) {
-    if (rel === 'moneyZones.js') continue;             // a table of time zones and countries
+    if (rel === 'moneyZones.js' || FOR_US.test(rel)) continue;             // a table of time zones and countries
     const skip = (p) => {                              // in a log line, a comparison, a look-up of an element, or a description nobody shows
       for (let q = p.parentPath; q; q = q.parentPath) {
         if (q.isImportDeclaration() || q.isJSXAttribute() || (q.isObjectProperty() && q.node.key.name === 'description')) return true;

@@ -7,6 +7,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 const http = require('http');
 const WebSocket = require('ws');
+const { keepRemarks, problemFacts, appOf } = require('./problem-report'), { createReports } = require('./reports'), reportMail = require('./report-mail');
+const remarks = keepRemarks();      // 3.9.64: first of all, so a report knows what this server has warned of
 
 // v1.11.x SAFETY: top-level error handlers. Without these, a single
 // unhandled async error or uncaught exception silently kills the API
@@ -52,6 +54,7 @@ const weekReport = require('./week-report');
 const { createRemoved, createRenamed } = require('./removed');      // 3.9.63: offline miners taken off the list
 const { createStrikeCheck } = require('./strike-check');      // 3.9.63: was a block found with LoneStrike?
 const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
+const { createSmartPlugs } = require('./plugs');      // 3.9.64: cuts its power where that is not enough
 const { mergeMinerModels }              = require('./miner-models');
 const { createMinerPhotos, mergeMinerPhotos, LARGEST: LARGEST_PHOTO } = require('./miner-photos');
 const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice } = require('./card-records');
@@ -158,7 +161,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.63',
+  version: '3.9.64',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -178,6 +181,7 @@ const state = {
 };
 
 // LoneStrike Cash is released on its own: its compose file passes its version
+const LS_VERSION = state.version;      // LoneStrike's own, also in LoneStrike Cash
 if (isCash && /^\d+(\.\d+){1,3}$/.test(String(process.env.LS_APP_VERSION || '').trim())) {
   state.version = String(process.env.LS_APP_VERSION).trim();
 }
@@ -892,7 +896,8 @@ app.use(cors());
 // 3.9.52: not for a backup being loaded. This one came first and turned away every backup over 64 kB, so the larger
 // limit that route has never counted: only a new install's small backup could be loaded
 const smallJson = express.json({ limit: '64kb' });
-app.use((req, res, next) => (req.path === '/api/backup/import' ? next() : smallJson(req, res, next)));
+const LARGER = new Set(['/api/backup/import', '/api/report/send']);
+app.use((req, res, next) => (LARGER.has(req.path) ? next() : smallJson(req, res, next)));
 
 function rateLimitFactory(maxPerMin = 60) {
   const buckets = new Map();
@@ -1144,8 +1149,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }));
 //   containers, api, persistence, ckpool, zmq, disk
 // Each returns { status: 'green'|'amber'|'red', value: '<display string>' }.
 // Polled by the UI every 5s. Cheap to compute (one statSync, one execFileSync).
-app.get('/api/health/detailed', (req, res) => {
-  try {
+function healthNow() {
     const now = Date.now();
     const { execFileSync } = require('child_process');
 
@@ -1262,7 +1266,7 @@ app.get('/api/health/detailed', (req, res) => {
     const overall = reds > 0 ? 'red' : (ambers > 0 ? 'amber' : 'green');
 
     const mem = process.memoryUsage();
-    res.json({
+    return {
       overall,
       checks,
       details: {
@@ -1280,7 +1284,11 @@ app.get('/api/health/detailed', (req, res) => {
         privateMode: !!state.privateMode,
         zmqEndpoint: state.zmq?.endpoint || null,
       },
-    });
+    };
+}
+app.get('/api/health/detailed', (req, res) => {
+  try {
+    res.json(healthNow());
   } catch (e) {
     // Don't throw — the health endpoint must never fail loudly. UI shows
     // a degraded card if the structure is malformed.
@@ -1291,6 +1299,37 @@ app.get('/api/health/detailed', (req, res) => {
       error: 'Internal server error',
     });
   }
+});
+
+// ── Report a problem (3.9.64) ────────────────────────────────────────────────
+// What goes along is written here (problem-report.js) and shown on the page before anybody presses Send. What was shown
+// is what goes: the page only says which of the last few it read
+const factsShown = new Map(); let factsNo = 0, sentReports = null;
+const thisApp = () => appOf({ cash: isCash, version: state.version, base: LS_VERSION, platform: LS_PLATFORM, store: STRATUM_PORTS.store, hookKind: webhooks.kindOf });
+function factsFor(page) {
+  let health = null; try { health = healthNow().checks; } catch { /* without it */ }
+  return problemFacts({
+    state: { ...state, zmq: { ...state.zmq, status: zmqStatus(state.zmq, state.zmqTip, Date.now()).status } }, workers: transformState(state, { compact: true }).workers, cfg, records: getAllRecords(), page: page && typeof page === 'object' ? page : {}, plugs: smartPlugs ? smartPlugs.list() : [], health, remarks: remarks(),
+    secrets: [APP_PASSWORD, apiKey, STRATUM_HOST, cfg.pulseAlias],
+    app: thisApp(),
+  });
+}
+const reportError = (req, res, e) => { console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false }); };
+app.get('/api/report', (req, res) => res.json({ ok: true, sent: sentReports ? sentReports.list() : [] }));
+app.post('/api/report', (req, res) => {
+  try {
+    const parts = factsFor(req.body), no = String(++factsNo); factsShown.set(no, parts); if (factsShown.size > 8) factsShown.delete(factsShown.keys().next().value);
+    res.json({ ok: true, parts, no, sent: sentReports ? sentReports.list() : [] });
+  } catch (e) { reportError(req, res, e); }
+});
+// { said, who, pictures, no: the facts that were shown, or page: what the page says of itself, or neither: without facts }
+app.post('/api/report/send', express.json({ limit: '900kb' }), async (req, res) => {
+  try {
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    if (!sentReports) return res.status(503).json({ ok: false, error: 'not-sent' });
+    const r = await sentReports.send({ said: b.said, who: b.who, pictures: b.pictures, crash: b.crash === true, parts: factsShown.get(String(b.no)) || (b.page ? factsFor(b.page) : []) });
+    res.status(r.ok ? 200 : { empty: 400, 'too-many': 429, busy: 409 }[r.error] || 502).json(r.ok ? { ...r, sent: sentReports.list() } : r);
+  } catch (e) { reportError(req, res, e); }
 });
 app.get('/api/state',  (req, res) => res.json(transformState(state)));
 app.get('/api/config', (req, res) => res.json(cfgPrivate()));
@@ -1936,6 +1975,26 @@ app.post('/api/miners/remove/:workerName', async (req, res) => {
   }
 });
 
+// ── Smart plugs (3.9.64, plugs/) ────────────────────────────────────────────
+// What each of them is, which miners hang on it, and what it says of itself. A login goes in here and never comes out.
+app.get('/api/plugs', (req, res) => res.json({ ok: true, plugs: smartPlugs ? smartPlugs.list(true) : [] }));
+app.post('/api/plugs/:what', async (req, res) => {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const does = { find: () => smartPlugs.find(String(b.brand || ''), b), add: () => smartPlugs.add(b), set: () => smartPlugs.change(b), remove: () => smartPlugs.remove(b.id), test: () => smartPlugs.test(b.id), cycle: () => smartPlugs.cycle(b.id) };
+  if (!Object.prototype.hasOwnProperty.call(does, req.params.what)) return res.status(404).json({ ok: false, error: 'odd' });
+  if (!smartPlugs) return res.status(503).json({ ok: false, error: 'odd' });
+  try {
+    const out = await does[req.params.what]();
+    if (out.ok && req.params.what === 'set') smartPlugs.note(getAllRecords());
+    // its owner is at it: nothing is done to those miners for a while
+    if (out.ok && minerCare) for (const m of req.params.what === 'cycle' ? out.miners || [] : req.params.what === 'set' && Array.isArray(b.miners) ? b.miners : []) if (state.workers[m]) minerCare.hands(m);
+    res.json(out);
+  } catch (e) {
+    console.error('[api error]', req.method, req.path, e && (e.stack || e.message));
+    res.status(500).json({ ok: false, error: 'odd' });
+  }
+});
+
 // ── SoloStrike Network ──────────────────────────────────────────────────────
 app.get('/api/network-stats', (req, res) => {
   res.json(state.networkStats || { enabled: false, pools: 0, hashrate: 0, workers: 0, blocks: 0, versions: {} });
@@ -2211,6 +2270,27 @@ function reportIfDue(st) {
 // card (3.9.31). Kept in a file so an update doesn't start their count over.
 let rentals = null;
 let minerCare = null, careHistory = [];   // 3.9.51 (miner-care.js)
+// 3.9.64: which plug is whose goes with the other settings; the logins are in a file of their own, readable by nobody
+// else, and so in no backup (/api/backup/export takes the settings' file as it is)
+let smartPlugs = null;
+const PLUG_LOGINS_FILE = path.join(CONFIG_DIR, 'plug-logins.json');
+async function startSmartPlugs() {
+  let logins = {}; try { if (await fs.pathExists(PLUG_LOGINS_FILE)) logins = await fs.readJson(PLUG_LOGINS_FILE); } catch (e) { console.warn('[plugs] the logins could not be read:', e.message); }
+  smartPlugs = createSmartPlugs({
+    saved: cfg.plugs, logins,
+    keep: async (list) => { if (list.length) cfg.plugs = list; else delete cfg.plugs; await saveConfig(); },
+    keepLogins: async (v) => { if (restored) return; if (!(await fs.pathExists(PLUG_LOGINS_FILE))) await fs.writeFile(PLUG_LOGINS_FILE, '{}', { mode: 0o600 }); await writeJsonAtomic(PLUG_LOGINS_FILE, v); },
+    ips: () => Object.values(state.workers || {}).map((w) => w && w.ip).filter(Boolean),
+    miner: (name) => { const w = state.workers && state.workers[name]; return w ? { type: w.minerType || w.minerVendor || '', hashrate: Number(w.hashrate1h) || Number(w.hashrate5m) || 0 } : null; },
+    tell: tellCare, locked: () => !!cfg.privateMode,
+    log: (name, line) => console.log(`[plugs] ${name ? name + ' ' : ''}${line}`),
+  });
+  smartPlugs.resume();
+  const round = () => { try { smartPlugs.note(getAllRecords()); smartPlugs.poll().catch(() => {}); } catch (e) { console.warn('[plugs]', e.message); } };
+  setTimeout(round, 8000).unref(); setInterval(round, 60e3).unref();
+}
+// Told with the workers' names as people know them, like the other alerts
+const tellCare = (event, p) => fireHooks(event, { ...p, workers: p.workers.map((w) => ({ ...w, name: webhooks.shortWorker(w.name), worker: String(w.name).slice(0, 200) })) });
 let trophies = null, myWeek = null, champions = null;   // 3.9.51 (trophies.js, week-luck.js)
 let outageLog = createOutageLog([]);      // 3.9.37: when each miner was off (card-records.js)
 function startRentals() {
@@ -2511,6 +2591,8 @@ async function main() {
   // safe — and most users would never find a Settings toggle anyway.
   startMinerPoller({
     configDir: CONFIG_DIR,
+    // 3.9.64: null while this app doesn't know what the pool has got, or doesn't know the miner yet
+    getLastShare: (workerName) => { const w = state.workers && state.workers[workerName]; return w && w.lastSeen && !(state.pool && state.pool.stale) && (!isCash || (cashBridge && cashBridge.health().ok)) ? Number(w.lastSeen) : null; },
     getMeta: getAllMeta,
     getPayoutAddress: () => cfg.payoutAddress,
     getWorkerVendor: (workerName) => {
@@ -2523,8 +2605,9 @@ async function main() {
   // poller's view of the workers. Until now nothing sent the worker events.
   // 3.9.51: a miner that hangs is started again if its owner wants that, and what it says of
   // itself is watched. Told with the workers' names as people know them, like the other alerts.
+  await startSmartPlugs();
   minerCare = createMinerCare({
-    fire: (event, p) => fireHooks(event, { ...p, workers: p.workers.map((w) => ({ ...w, name: webhooks.shortWorker(w.name), worker: String(w.name).slice(0, 200) })) }),
+    fire: tellCare, power: smartPlugs,
     restart: (name, rec) => minerControl.dispatch(state.workers[name] && state.workers[name].ip, rec.adapter, 'restart', {}, {}),
     read: (name) => pollOneMiner(name),
     log: (name, line) => console.log(`[care] ${webhooks.shortWorker(name)}: ${line}`),
@@ -2547,7 +2630,7 @@ async function main() {
     }
     // 3.9.63: the old name of a miner that sends its shares under a new one, before anything says that it is off
     const left = renamed.gone(st.workers || {});
-    if (left.length) { for (const n of left) { st.removed.add(n); delete st.workers[n]; } savePersist({ removedMiners: st.removed.save(), renamedMiners: renamed.save() }); }
+    if (left.length) { for (const n of left) { smartPlugs.rename(n, renamed.became(n)); st.removed.add(n); delete st.workers[n]; } savePersist({ removedMiners: st.removed.save(), renamedMiners: renamed.save() }); }
     try {
       // Cash's come from its engine, above; one that lost its place in the chain is taken back
       if (!isCash) rentals.blocks([...(st.blocks || []).slice(0, 20), ...(st.blockIssues || []).filter((i) => i && i.kind === 'orphaned').map((i) => ({ height: i.height, state: 'orphaned' }))]);
@@ -2560,6 +2643,8 @@ async function main() {
       if (!early) minerCare.check({ workers: st.workers, records: getAllRecords(), address: cfg.payoutAddress, care: cleanCare(null, cfg.care), limits: limitsOf(cfg),
                         pool: { stale: !!(st.pool && st.pool.stale), runtimeSec: st.pool ? st.pool.runtimeSec : null, synced: !!st.sync && !st.sync.warn } });
       st.care = minerCare.view(st.workers);
+      // 3.9.64: the plug each miner hangs on, for its own page
+      if (smartPlugs.size) { st.care.plugs = {}; for (const n of Object.keys(st.workers || {})) { const p = smartPlugs.of(n); if (p) st.care.plugs[n] = p; } }
     } catch (e) { console.warn('[care]', e.message); }
     try { if (!early) workerAlerts(st.workers); } catch (e) { console.warn('[webhook] worker alerts:', e.message); }
     try { countTheWeek(st); lookAtTrophies(st); } catch (e) { console.warn('[trophies]', e.message); }
@@ -2593,6 +2678,8 @@ async function main() {
   // savePersist, so the Pulse Best Diff record was never saved.
   initBestDiffTracker({ state, savePersist });
   networkStatsController = startNetworkStats({ state, cfg, savePersist, getLive: getAllLive, week: myWeek, champions, strikes: strikeCheck });
+  sentReports = createReports({ saved: persist.sentReports, save: (l) => savePersist({ sentReports: l }), app: { ...thisApp(), coin: isCash ? 'bch' : 'btc' },
+    deliver: (r) => reportMail.post(reportMail.wrap(r), networkStatsController.relays(), { options: networkStatsController.route }) });
 
   // iter28-fix: persist Strike Velocity ring buffer + per-worker uptime
   // sparklines to disk every 60 seconds so they survive restarts.
@@ -2642,6 +2729,7 @@ async function main() {
     if (rentals) rentals.save(true);
     try {
       await Promise.all([
+        ...(smartPlugs ? [smartPlugs.close()] : []),      // 3.9.64: no plug is left switched off
         saveHistoryBuffers({
           snapshots: state.snapshots, closestCalls: state.closestCalls,
           blocks: state.blocks, blockIssues: state.blockIssues,
