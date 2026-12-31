@@ -126,8 +126,11 @@ def main():
         pg.context.close()
         pg = opened('btc', page='hot')
         check('slowed down by its heat: how fast it is, and how fast it was told to be', '370/ 395 MHz' in ' '.join(pg.locator('[data-machine-rings] > div').first.text_content().split()), pg.locator('[data-machine-rings] > div').first.text_content())
-        pg.locator('.ls-mp nav button').nth(2).click()
-        check('  and in Settings, why', 'It is at 64° now' in pg.locator('.ls-mp').inner_text())
+        why = pg.locator('[data-machine-slowed]')
+        check('  and why, right below', 'It is at 64° now, so it runs slower than you set it.' in why.inner_text(), why.inner_text())
+        why.click()
+        pg.wait_for_timeout(150)
+        check('  a tap on it leads to Settings, where that can be changed', 'WHEN IT GETS HOT' in pg.locator('.ls-mp').inner_text().upper() and 'It is at 64° now' in pg.locator('.ls-mp').inner_text())
         pg.context.close()
 
         print('[3] Its chips')

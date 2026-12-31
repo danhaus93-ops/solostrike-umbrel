@@ -40,7 +40,10 @@ function Chart({ d, came, tt }) {
   );
 }
 
-function Overview({ d, more, go, tt }) {
+// Too warm for its own limit: it takes 25 MHz off, and stays there until it is cooler. Gavin, at 435 of 460 MHz for an hour and a half: "Why wont it reach 460?"
+const slowed = (d) => d.temp.out >= d.temp.hot && d.mhz > 0 && d.mhz < d.target - 10;
+const Slowed = ({ d, tt }) => <b style={{ color: 'var(--warm)' }}>{tt('It is at {n}° now, so it runs slower than you set it.').replace('{n}', Math.round(d.temp.out))}</b>;
+function Overview({ d, more, go, to, tt }) {
   const real = more && more.hour ? more.hour : d.real, seen = d.twice, pct = seen ? seen.pct : 0, best = pct >= 1 && d.limit ? Math.floor(d.limit / 5) * 5 : 0;
   return (<>
     <section data-machine-real="">
@@ -60,7 +63,7 @@ function Overview({ d, more, go, tt }) {
       <Ring v={d.fan.pct / 100} big={`${d.fan.pct}%`} unit={d.fan.rpm ? `${num(d.fan.rpm)} rpm` : ''} label={tt('Fans')} color="var(--cyan)" size={RING}/>
       <Ring v={d.chips.of ? d.chips.n / d.chips.of : 0} big={num(d.chips.n)} unit={d.chips.kind} label={tt('Chips')} color={d.chips.n < d.chips.of ? 'var(--warm)' : 'var(--green)'} size={RING}/>
       <Ring v={d.watts / 1200 / Math.max(1, d.boards)} big={d.watts ? (d.guessed ? '≈' : '') + num(d.watts) : '—'} unit={tt('watts')} label={tt('Power')} color="var(--amber)" size={RING}/>
-    </div></section>
+    </div>{slowed(d) && <button type="button" className="hint" data-machine-slowed="" onClick={() => to(2)}><Slowed d={d} tt={tt}/> ›</button>}</section>
     <Chart d={d} came={more && more.arrived} tt={tt}/>
     <section>
       <h4>{tt('Shares')}</h4>
@@ -155,7 +158,7 @@ function Settings({ d, more, go, tt }) {
       <Steps label={tt('Fans to full')} value={v.warn} set={change('warn')} lo={40} hi={v.hot} unit="°C"/>
       <Steps label={tt('Slow down')} note={tt('takes 25 MHz off')} value={v.hot} set={change('hot')} lo={v.warn} hi={v.danger} unit="°C"/>
       <Steps label={tt('Switch off')} value={v.danger} set={change('danger')} lo={Math.max(50, v.hot)} hi={85} unit="°C"/>
-      {d.temp.out >= d.temp.hot && d.mhz > 0 && d.mhz < was.mhz - 10 && <p><b style={{ color: 'var(--warm)' }}>{tt('It is at {n}° now, so it runs slower than you set it.').replace('{n}', Math.round(d.temp.out))}</b></p>}
+      {slowed(d) && <p><Slowed d={d} tt={tt}/></p>}
     </section>
     <section>
       <h4>{tt('Voltage')}</h4>
@@ -216,15 +219,16 @@ export default function MachinePage({ worker, title, onClose, tt = word, pool = 
     setNote(r.ok ? { ok: true, text: what === 'ping' ? tt('It answers in {n} ms.').replace('{n}', r.ms) : r.said || tt(sent) } : { bad: true, text: tt(WRONG[r.error] || (what === 'ping' ? 'No answer from the pool.' : 'Did not work. Try again.')) });
     if (r.ok && what !== 'ping') setTimeout(look, 1500); return !!r.ok;
   };
+  const turn = (i) => { setTab(i); if (top.current) top.current.scrollTop = 0; };
   const gone = !!lost && Date.now() < away.current, again = tt('restarting…');      // it was told to
   return (
     <div className="ls-mp" data-machine={name} ref={top}><div>
       <header>
         <div className="hd"><i style={lost ? { background: `var(--${gone ? 'amber' : 'red'})`, boxShadow: `0 0 7px var(--${gone ? 'amber' : 'red'})` } : undefined}/><div><b>{title}</b><small>{d ? `${d.model} · ${tt(d.boards === 1 ? '{n} board' : '{n} boards').replace('{n}', d.boards)}` : ' '}</small></div><button onClick={onClose} aria-label={tt('Close')}>✕</button></div>
-        <nav>{TABS.map(([t], i) => <button key={t} className={i === tab ? 'on' : ''} aria-current={i === tab ? 'page' : undefined} onClick={() => { setTab(i); if (top.current) top.current.scrollTop = 0; }}>{tt(t)}</button>)}</nav>
+        <nav>{TABS.map(([t], i) => <button key={t} className={i === tab ? 'on' : ''} aria-current={i === tab ? 'page' : undefined} onClick={() => turn(i)}>{tt(t)}</button>)}</nav>
       </header>
       {lost && (gone ? <section role="status">{again[0].toUpperCase() + again.slice(1)}</section> : <section className="lost" role="alert">{tt(WRONG[lost] || 'It doesn’t answer right now. Trying again…')}</section>)}
-      {d ? <Page d={d} more={more} go={go} tt={tt}/> : !lost && <section><p style={{ marginTop: 0 }}>{tt('Asking the miner…')}</p></section>}
+      {d ? <Page d={d} more={more} go={go} to={turn} tt={tt}/> : !lost && <section><p style={{ marginTop: 0 }}>{tt('Asking the miner…')}</p></section>}
       {note && <div className={'note' + (note.bad ? ' bad' : note.ok ? ' ok' : '')} role="status">{note.text}</div>}
     </div></div>
   );

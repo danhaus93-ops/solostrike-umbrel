@@ -123,3 +123,5 @@
 .ls-mp .why p b{color:inherit}
 .ls-mp .why p span{color:var(--text-1)}
 .ls-mp .why small{display:block;font-size:.68rem;line-height:1.45;color:var(--text-2);margin-top:2px}
+.ls-mp .hint{display:block;width:100%;margin:.9rem 0 0;padding:.3rem 0 0;border:0;background:none;color:var(--warm);font-family:var(--fm);font-size:.74rem;line-height:1.5;text-align:start;cursor:pointer}
+.ls-mp .hint b{font-weight:600}
