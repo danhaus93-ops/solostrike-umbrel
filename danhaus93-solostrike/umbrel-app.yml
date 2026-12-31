@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.66"
+version: "3.9.67"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.67 — An Antminer with TNA-OS that hangs restarts by itself
+
+
+  🔁 An Antminer with TNA-OS that hangs restarts by itself now, like a Bitaxe does: first its mining program, ten minutes later the whole miner. Only if neither helps does its smart plug, if it has one, cut the power. Until now the plug was the only way. You switch it on under Settings → My miners.
+
+
+  ⏻ If TNA-OS is set to stay off after a power cut, the app starts the miner again once its plug is back on.
+
+
   v3.9.66 — Pulse finds relays that work, and renamed miners keep their photo
 
 
