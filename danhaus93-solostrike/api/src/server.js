@@ -53,6 +53,7 @@ const weekLuck = require('./week-luck');
 const weekReport = require('./week-report');
 const { createRemoved, createRenamed, carryOver, heirOf } = require('./removed');      // 3.9.63: offline miners taken off the list
 const { createStrikeCheck } = require('./strike-check');      // 3.9.63: was a block found with LoneStrike?
+const machine                           = require('./machine');      // 3.9.70: an Antminer's page, for a phone
 const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { createSmartPlugs } = require('./plugs');      // 3.9.64: cuts its power where that is not enough
 const { mergeMinerModels }              = require('./miner-models');
@@ -161,7 +162,7 @@ const state = {
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
-  version: '3.9.69',
+  version: '3.9.70',
   // Compose/manifest version — bump only when umbrel-app.yml or docker-compose.yml
   // change in ways that require Umbrel to re-read them. Soft updates leave this
   // untouched; hard updates bump this so the UI banner can prompt the user to
@@ -1959,6 +1960,38 @@ app.post('/api/miners/control/:workerName', async (req, res) => {
   }
 });
 
+// 3.9.70: an S19 XP with TNA-OS, for its page on a phone (machine.js): asked when somebody looks at it, never by itself. GET: all it
+// says of itself; …/shares: which of its chips found the shares of the last six hours, and what came in; POST: what it is told
+const machineOf = (name) => { const w = Object.prototype.hasOwnProperty.call(state.workers || {}, name) ? state.workers[name] : null, rec = getAllRecords()[name] || null; return { w, rec, ip: w && w.ip, tna: !!(rec && rec.live && rec.live.phonePage) }; };
+app.get('/api/miners/machine/:workerName', async (req, res) => {
+  const name = req.params.workerName, { w, rec, ip, tna } = machineOf(name); if (!ip) return res.status(404).json({ ok: false, error: 'no_ip' }); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
+  try {
+    const r = await machine.look(ip, name, { real: Number(w.hashrate1h) || Number(w.hashrate) || 0, best: Number(w.bestshare) || 0, ports: STRATUM_PORTS, coin: COIN.app, samples: rec.hrSamples || [], limit: (state.machineLimits || {})[name] || 0,
+      found: (mhz) => { if ((state.machineLimits || {})[name] !== mhz) { state.machineLimits = { ...(state.machineLimits || {}), [name]: mhz }; savePersist({ machineLimits: state.machineLimits }).catch(() => {}); } } });
+    res.status(r.ok ? 200 : 502).json(r);
+  } catch (e) { console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
+});
+const machineShares = new Map();      // name → { at, found }: reading six hours of shares is work, and they don't change that fast
+app.get('/api/miners/machine/:workerName/shares', async (req, res) => {
+  const name = req.params.workerName, { rec, tna } = machineOf(name); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
+  try {
+    let had = machineShares.get(name);
+    if (!had || Date.now() - had.at > 120000) { had = { at: Date.now(), found: machine.sharesOf(CKPOOL_LOG_DIR, name, 6) }; machineShares.set(name, had); if (machineShares.size > 20) machineShares.delete(machineShares.keys().next().value); }
+    const all = await had.found, chip = String(req.query.chip || ''), many = Number(req.query.chips) || 0, by = (l) => machine.chipsFrom(l.map((s) => s[1]), chip, many);
+    // what was refused: since its program started, as it counts them itself, or of the last six hours
+    const up = Number(req.query.up) || 0, six = !(up > 0 && up < 6 * 3600);
+    res.json({ ok: true, hours: 6, shares: all.good.length, chips: by(all.good), late: by(all.good.filter((s) => s[0] * 1000 > Date.now() - 7200e3)), last: machine.lastOf(all.good, chip, many), arrived: machine.arrived(all.good), hour: machine.hourOf(all.good), refused: { all: !six, of: machine.refused(all.bad, six ? 0 : Date.now() - up * 1000) } });
+  } catch (e) { machineShares.delete(name); console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
+});
+app.post('/api/miners/machine/:workerName', async (req, res) => {
+  const name = req.params.workerName, { ip, tna } = machineOf(name), b = req.body && typeof req.body === 'object' ? req.body : {}; if (!ip) return res.status(404).json({ ok: false, error: 'no_ip' }); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
+  try {
+    const r = await machine.tell(ip, String(b.what || ''), b); if (r.ok && b.what !== 'ping' && minerCare) minerCare.hands(name, b.what === 'off');
+    if (r.ok) pollOneMiner(name).catch(() => {});
+    res.status(r.ok ? 200 : ['bad_action', 'empty', 'order', 'none'].includes(r.error) ? 400 : 502).json(r);
+  } catch (e) { console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
+});
+
 // 3.9.66: the same miner under another name keeps its plug, its photo, its model and its limits
 function goesOnAs(from, to) { if (smartPlugs) smartPlugs.rename(from, to); if (minerCare) minerCare.renamed(from, to); if (carryOver(cfg, from, to)) saveConfig().catch((e) => console.warn('[config]', e.message)); }
 // 3.9.63: an offline miner off the list, before its 24 hours are over (removed.js). It is back with its next share
@@ -2456,6 +2489,7 @@ async function main() {
   // 3.9.63: before any miner is put on the list
   Object.defineProperty(state, 'removed', { value: createRemoved(persist.removedMiners), writable: true });      // (not for the pages)
   renamed = createRenamed(persist.renamedMiners);
+  if (persist.machineLimits && typeof persist.machineLimits === 'object') state.machineLimits = persist.machineLimits;
   strikeCheck = createStrikeCheck({ rpc, saved: persist.strikeCheck, save: (o) => savePersist({ strikeCheck: o }) });
   if (persist.workersStatusHistory && typeof persist.workersStatusHistory === 'object') {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;

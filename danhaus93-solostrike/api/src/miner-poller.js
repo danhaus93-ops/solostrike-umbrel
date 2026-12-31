@@ -46,6 +46,7 @@ const { boardModelString, isBigRig } = require('./miner-detect');
 const { writeJsonAtomic } = require('./json-file');
 const { sameMiner } = require('./worker-name');
 const { countShares, takenElsewhere } = require('./share-count');
+const { triedOn } = require('./machine');
 
 const POLL_INTERVAL_MS  = 60_000;
 const POLL_TIMEOUT_MS   = 5_000;
@@ -404,7 +405,7 @@ async function pollMiner(workerName, ip, userAgent) {
           ok: true,
           adapter: 'cgminer',
           pools: result.pools,
-          live: mergeLive(result.live, httpRich.live),
+          live: { ...mergeLive(result.live, httpRich.live), ...(triedOn(httpRich.live.model) ? { phonePage: true } : null) },      // 3.9.70: machine.js
         };
       }
     }
@@ -1455,7 +1456,8 @@ function saveRecord(workerName, partial) {
   const hr = partial && partial.live && partial.live.hashrateReported;
   const pw = partial && partial.live && partial.live.powerW;
   if (Number.isFinite(hr) && hr > 0) {
-    hrSamples = hrSamples.concat([{ ts: Date.now(), hr, pw: (Number.isFinite(pw) && pw > 0 ? pw : null) }]);
+    const { tempC: t, fanPct: f, phonePage: page } = partial.live;      // 3.9.70: for the lines on an Antminer's page (machine.js); no other miner has them
+    hrSamples = hrSamples.concat([{ ts: Date.now(), hr, pw: (Number.isFinite(pw) && pw > 0 ? pw : null), ...(page && Number.isFinite(t) ? { t } : null), ...(page && Number.isFinite(f) ? { f } : null) }]);
     const cutoff = Date.now() - 60 * 60 * 1000; // keep ~1h
     hrSamples = hrSamples.filter(s => s.ts >= cutoff).slice(-120); // cap 120 samples
   }

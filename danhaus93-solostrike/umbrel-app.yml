@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.69"
+version: "3.9.70"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,18 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.70 — An S19 XP on your phone
+
+
+  📱 An Antminer S19 XP with TNA-OS gets a page of its own, made for a phone. Open the miner in The Crew and tap its address. Six gauges, what really arrives beside what the miner says, the last hour as a line, and why shares were refused. If its chips do part of the work twice because they run too fast, the page says so, and sets the better speed with one tap.
+
+
+  🔬 Its board, chip by chip: one square for each of the 110, with what it finds inside. Green, orange or red shows how it does, counted from the shares it sent to your pool. Tap one for more.
+
+
+  🎛️ Speed, fans and heat limits, a restart of the mining or of the whole miner, all from there. Nothing is flashed or installed on the miner. Every other miner stays exactly as it was.
+
+
   v3.9.69 — Type a number again
 
 

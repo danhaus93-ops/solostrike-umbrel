@@ -26,6 +26,7 @@ import { drawnAt, fadeOut, fireScale } from './fire-scale.js';
 import FireTowers from './components/FireTowers.jsx';
 import RemoveMiner from './components/RemoveMiner.jsx';
 import NumberField from './components/NumberField.jsx';
+import MachinePage from './components/MachinePage.jsx';
 import LastShare from './components/LastShare.jsx';
 import { createConstellationCube } from './constellation-cube.js';
 import { pulseArt, floorsOf } from './components/looks/pulse.js';
@@ -531,7 +532,7 @@ const LS_API_KEY         = 'ss_api_key_v1';        // v3.3.0 server-side auth ke
 // official store maps 32222-32225 and the API tells us via /api/ports. Loaded
 // BEFORE first render (main.jsx), so components read plain values — the ports
 // are fixed per install, no reactivity needed. A failed fetch keeps defaults.
-export const APP_VERSION = '3.9.69'; // single source of truth - both footers render this
+export const APP_VERSION = '3.9.70'; // single source of truth - both footers render this
 export let LS_PORTS = { main: '3333', hobby: '3334', tls: '4333', nicehash: '4334', sv2: '3336', sv2Pubkey: null };
 // v3.9.4: which OS LoneStrike runs on, and what miners connect to when the
 // user hasn't typed a host: umbrel.local on Umbrel, and on StartOS the
@@ -14899,6 +14900,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
   const [noteVal, setNoteVal] = useState(notes[worker.name] || '');
   const [dirty, setDirty] = useState(false);
   const [picking, setPicking] = useState(false);      // 3.9.34: which miner it is, picked by hand
+  const [whole, setWhole] = useState(false);          // 3.9.70: an Antminer with TNA-OS, all of it (MachinePage.jsx)
 
   useEffect(() => {
     setAliasVal(aliases[worker.name] || '');
@@ -15030,6 +15032,12 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
             <div style={heroBox}><div style={heroLbl}>{tt('Last Share')}</div><div style={{...heroVal,color:on?'var(--green)':'var(--text-2)'}} data-last-share=""><LastShare w={w}/></div></div>
           </div>
 
+          {w.live && w.live.phonePage && <button type="button" data-machine-open="" onClick={() => setWhole(true)} style={{ display:'flex', alignItems:'center', gap:'0.7rem', width:'100%', boxSizing:'border-box', padding:'0.75rem 0.9rem', marginBottom:'1rem', textAlign:'start', cursor:'pointer', background:'rgba(var(--amber-rgb),0.1)', border:'1px solid var(--amber)', color:'var(--text-1)' }}>
+            <span style={{ fontSize:20, flexShrink:0 }}>{emo('📱')}</span>
+            <span style={{ flex:1, minWidth:0 }}><b style={{ display:'block', fontFamily:'var(--fd)', fontSize:'0.66rem', letterSpacing:'0.1em', textTransform:'uppercase', color:'var(--amber)' }}>{tt('All of this miner')}</b><span style={{ display:'block', fontFamily:'var(--fm)', fontSize:'0.68rem', color:'var(--text-2)', lineHeight:1.4, marginTop:2 }}>{tt('Its own page, made for a phone: chips, speed, fans, restart')}</span></span>
+            <span style={{ color:'var(--amber)', flexShrink:0 }}>›</span>
+          </button>}
+
           <RemoveMiner w={w} name={displayName(w.name, aliases)} care={care} big onGone={onClose} tt={tt}/>
 
           {/* v3.9.0: ckpool's rolling averages for this worker. The API read
@@ -15063,7 +15071,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
 
           {minerUrl && (
             <div style={{...section, marginBottom:'1.25rem'}}>
-              <a href={minerUrl} target="_blank" rel="noopener noreferrer" style={{
+              {/* 3.9.70: "So does this open when we tap the miners link address in its settings?" Its own page is a tap away in there */}
+              <a href={minerUrl} target="_blank" rel="noopener noreferrer" data-miner-link="" onClick={w.live && w.live.phonePage ? (e) => { e.preventDefault(); setWhole(true); } : undefined} style={{
                 display:'flex', alignItems:'center', gap:'0.7rem',
                 padding:'0.8rem 1rem',
                 background:'linear-gradient(90deg, rgba(0,255,209,0.1) 0%, rgba(0,255,209,0.02) 100%)',
@@ -15073,10 +15082,10 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
               }}>
                 <span style={{fontSize:22, flexShrink:0}}>{emo('🌐')}</span>
                 <div style={{flex:1, minWidth:0}}>
-                  <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.15em', textTransform:'uppercase', color:'var(--cyan)', marginBottom:2}}>{tt('OPEN MINER WEB UI')}</div>
+                  <div style={{fontFamily:'var(--fd)', fontSize:'0.55rem', letterSpacing:'0.15em', textTransform:'uppercase', color:'var(--cyan)', marginBottom:2}}>{w.live && w.live.phonePage ? tt('All of this miner') : tt('OPEN MINER WEB UI')}</div>
                   <div style={{fontFamily:'var(--fm)', fontSize:'0.82rem', color:'var(--text-1)', fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>{minerUrl}</div>
                 </div>
-                <span style={{color:'var(--cyan)', fontSize:16, fontFamily:'var(--fm)', flexShrink:0}}>↗</span>
+                <span style={{color:'var(--cyan)', fontSize:16, fontFamily:'var(--fm)', flexShrink:0}}>{w.live && w.live.phonePage ? '›' : '↗'}</span>
               </a>
             </div>
           )}
@@ -15182,6 +15191,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
           </div>
         </div>
       </div>
+      {whole && createPortal(<MachinePage worker={w} title={displayName(w.name, aliases)} onClose={() => setWhole(false)} tt={tt}/>, document.body)}
     </div>
   );
 }
