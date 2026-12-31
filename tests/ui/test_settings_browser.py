@@ -268,8 +268,10 @@ def plugs_and_layout(visit, settings):
     DONE = {'ok': True, 'id': 'ABC234', 'sent': [{'id': 'ABC234', 'at': 1798676718351, 'title': 'The globe is black. On my phone only.', 'fixed': None}, {'id': 'XYZ789', 'at': 1798070000000, 'title': 'An older one', 'fixed': '3.9.63'}]}
     for coin in LOOKS:
         cash = coin == 'bch'
-        ctx, page = visit(coin, get={'/api/report': facts}, more=answer([{'ok': False, 'error': 'not-sent'}, DONE]))
-        page.evaluate("() => document.addEventListener('copy', () => { window.__copied = document.activeElement && document.activeElement.value; })")
+        (ctx, page), hand = visit(coin, get={'/api/report': facts}, more=answer([{'ok': False, 'error': 'not-sent'}, DONE])), []
+        # what is copied; where the browser refuses it (Safari's engine here), the text to copy by hand
+        page.evaluate("() => document.addEventListener('copy', (e) => { const t = document.activeElement; window.__copied = (t && t.value) || (e.target && e.target.value) || String(getSelection()); })")
+        page.on('dialog', lambda d: (hand.append(d.default_value), d.dismiss()))
         settings(page, 'Help')
         say, who, send, pre = page.locator('[data-report-said]'), page.locator('[data-report-who]'), page.locator('[data-report-send]'), page.locator('[data-report-facts] pre')
         page.wait_for_function("() => /Nano 3S/.test(document.querySelector('[data-report-facts] pre').textContent)")
@@ -297,8 +299,12 @@ def plugs_and_layout(visit, settings):
         check('it did not get through: that is said, and nothing is lost', 'could not be sent' in page.locator('[data-report-failed]').inner_text() and say.input_value() and page.locator('[data-report-picture]').count() == 2)
         copy = page.locator('[data-report-copy]')
         copy.tap()
-        page.wait_for_function("() => window.__copied")
-        copied = page.evaluate('window.__copied')
+        for _ in range(60):
+            copied = page.evaluate('window.__copied || null') or (hand[-1] if hand else None)
+            if copied:
+                break
+            page.wait_for_timeout(100)
+        copied = copied or ''
         check('then it can be copied for a chat', re.match(r'LoneStrike Cash \d' if cash else r'LoneStrike \d', copied) and 'On my phone only.' in copied and '- miner 1: Avalon Nano 3S' in copied and len(copied) < 2000, copied)
         page.locator('.ls-pop button', has_text='✕').first.tap()
         settings(page, 'Help')
