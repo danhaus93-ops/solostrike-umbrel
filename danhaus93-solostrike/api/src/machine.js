@@ -63,7 +63,7 @@ function ofChips(b) {
 function tidy({ info: i, asic: a = {}, log = '', real = 0, best = 0, ports = {}, coin = 'LoneStrike', samples = [], twice = null, limit = 0, power = null, now = Date.now(), ip = '' }) {
   a = a || {}; const boards = Array.isArray(i.boards) ? i.boards : [], live = boards.filter((b) => num(b.chips) > 0), first = live[0] || {}, th = i.thermalThresholds && i.thermalThresholds.normal ? i.thermalThresholds.normal : {};
   const mhz = num(first.frequency) || num(i.frequency) || 0, pools = i.stratum && Array.isArray(i.stratum.pools) ? i.stratum.pools : [], ours = new Set(Object.values(ports).map(Number));
-  const rpm = Array.isArray(i.fanRpm) ? Math.max(0, ...i.fanRpm.map(Number).filter((r) => r > 0 && r < 30000)) : num(i.fanrpm) || 0;      // one of his says 265,914
+  const rpm = Array.isArray(i.fanRpm) ? Math.max(0, ...i.fanRpm.map(Number).filter((r) => r > 0 && r < 9000)) : num(i.fanrpm) || 0;      // his say 265,914, 11,521 and 7,507: none of its kind turns faster than about 7,500
   const temp = (k) => Math.max(0, ...live.map((b) => num(b[k]) || 0)), says = num(i.hashRate_1h) > 0 && now - (num(i.uptimeSeconds) || 0) * 1000 < now - HOUR ? num(i.hashRate_1h) : num(i.hashRate_10m) || num(i.hashRate) || 0;
   const line = (k) => samples.filter((s) => s && now - s.ts < HOUR + 60e3 && Number.isFinite(s[k]) && s[k] > 0).map((s) => [Math.round(s.ts / 1000), Math.round(s[k] * 10) / 10]);
   return {
