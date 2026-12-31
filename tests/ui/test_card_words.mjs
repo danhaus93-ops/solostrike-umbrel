@@ -96,7 +96,7 @@ test('times and odds are said in the reader\'s language', () => {
 
 test('3.9.56: a refused share is explained wherever it is named, and one of its color is no fault of the miner’s', async () => {
   const { WHY, toneOf } = await load('reject-reasons.js');
-  assert.deepEqual(['Above target', 'Stale', 'Invalid JobID', 'Duplicate', 'Ntime out of range', 'Invalid version mask'].map(toneOf), ['var(--warm)', 'var(--warm)', 'var(--warm)', 'var(--text-2)', 'var(--red)', 'var(--red)']);
+  assert.deepEqual(['Above target', 'Stale', 'Invalid JobID', 'Duplicate', 'Ntime out of range', 'Invalid version mask'].map(toneOf), ['var(--warm)', 'var(--warm)', 'var(--warm)', 'var(--text-2)', 'var(--warm)', 'var(--red)']);
   assert.equal(makeTT('en')('Above target'), 'Low difficulty', 'the engine’s name for it reads like a good thing'); for (const l of others) assert.notEqual(makeTT(l)('Above target'), 'Above target', l);
   // the card, the pool's window and a miner's
   assert.equal((app.match(/\{WHY\[reason\] && <div style=\{whyRow\}>\{tt\(WHY\[reason\]\)\}<\/div>\}/g) || []).length, 2); assert.match(read('components/cards/ShareCard.jsx'), /tt\(WHY\[r\.name\]\)/); assert.equal(Object.keys(WHY).length, 6);

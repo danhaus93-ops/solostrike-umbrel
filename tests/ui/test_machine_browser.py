@@ -139,7 +139,7 @@ def main():
             check('  the 8th finds too little, the 24th nothing any more, all others are well', [i for i, k in enumerate(kinds) if k != 'good'] == [7, 23] and kinds[7] == 'less' and kinds[23] == 'none', kinds)
             colors = pg.evaluate("() => [0, 7, 23].map((i) => getComputedStyle(document.querySelectorAll('.chips button')[i]).backgroundColor)")
             legend = pg.locator('[data-machine-chips] .leg').inner_text()
-            check('  three states, three colors, and what they mean', len(set(colors)) == 3 and re.search(r'108 work as they should\s+1 find less\s+1 find nothing', legend), (colors, legend))
+            check('  three states, three colors, and what they mean', len(set(colors)) == 3 and re.search(r'work as they should: 108\s+find less: 1\s+find nothing: 1', legend), (colors, legend))
             sq.nth(23).click()
             one = pg.locator('[data-machine-one]').inner_text()
             check('  a tap on one tells more', 'CHIP 24' in one.upper() and re.search(r'Shares\s+40', one) and 'Last share' in one and f'{nums[23]} GH/s' in one and 'can’t tell its own temperature' in one, one)

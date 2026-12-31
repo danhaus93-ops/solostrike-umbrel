@@ -5,8 +5,9 @@ export const WHY = {
   Stale: 'It came in after a new block. Lots of these: a slow connection.',
   Duplicate: 'The miner sent the same share twice. Often too much overclock.',
   'Invalid JobID': 'For work that is over, usually after a reconnect.',
-  'Ntime out of range': 'The miner’s clock is off.',
+  // S19 XP with TNA-OS (3.9.71): about seven a time it connects, with no time in them at all, before it has its first job
+  'Ntime out of range': 'Its time doesn’t fit the job. A few right after connecting are normal. Lots of these: the miner’s clock is off.',
   'Invalid version mask': 'The miner changed bits it may not. Its firmware may need an update.',
 };
 // a matter of time, a rare one, or something to look at
-export const toneOf = (reason) => (/stale|invalid.?jobid|old.?job|expired|above.?target/i.test(reason) ? 'var(--warm)' : /duplicate|bad.?nonce|coinbase/i.test(reason) ? 'var(--text-2)' : 'var(--red)');
+export const toneOf = (reason) => (/stale|invalid.?jobid|old.?job|expired|above.?target|ntime/i.test(reason) ? 'var(--warm)' : /duplicate|bad.?nonce|coinbase/i.test(reason) ? 'var(--text-2)' : 'var(--red)');
