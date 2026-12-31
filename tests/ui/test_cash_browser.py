@@ -202,6 +202,34 @@ def main():
         print('the dashboard')
         run(the_dashboard)
 
+        # ── SV2 that nobody switched on (3.9.71) ─────────────────────────────
+        # its pool opens the port once SV2 has a payout address. Until then the footer had it in red, and Gavin asked of a
+        # user's screenshot: "Whys his SV2 port red?"
+        def sv2_off():
+            tip = page.locator('footer .ls-foot-ports [role=button]').last.get_attribute('title')
+            check('while SV2 is on, a tap on its port copies an address that SV2 miners take', 'stratum2+tcp://' in tip and '33333' in tip, tip)
+            key, was = PORTS.pop('sv2Pubkey'), HEALTH['ports']['33333']
+            HEALTH['ports']['33333'] = {'status': 'down', 'reason': 'tcp_error'}
+            try:
+                for lang, word in (('en', 'off'), ('zh', '关'), ('es', 'desactivado')):
+                    c2, p2 = new_page(lang=lang)
+                    p2.goto(base)
+                    p2.wait_for_selector('.ss-carousel > *', timeout=20000)
+                    p2.wait_for_timeout(1500)
+                    foot = p2.locator('footer .ls-foot-ports').first
+                    red = foot.evaluate("(e) => { const s = document.createElement('i'); s.style.color = 'var(--red)'; e.append(s); const r = getComputedStyle(s).color; s.remove(); return [...e.querySelectorAll('*')].filter((x) => getComputedStyle(x).color === r).length; }")
+                    said = foot.inner_text().lower()
+                    p2.set_viewport_size({'width': 320, 'height': 640})
+                    p2.wait_for_timeout(400)
+                    over = p2.evaluate("() => { const f = document.querySelector('.ls-foot'), r = [...f.querySelectorAll('span, a')].map((e) => e.getBoundingClientRect()).filter((b) => b.width); return [f.scrollWidth - f.clientWidth, Math.max(...r.map((b) => b.right)) - innerWidth, -Math.min(...r.map((b) => b.left))]; }")
+                    check(f'[{lang}]   on a small phone, too, the line fits', max(over) <= 1, over)
+                    check(f'[{lang}] SV2 is off: the footer says so, and nothing in it is red', said.strip().endswith(word) and '3335' in said and '33333' not in said and red == 0, (said, red))
+                    c2.close()
+            finally:
+                PORTS['sv2Pubkey'], HEALTH['ports']['33333'] = key, was
+        print('SV2 off')
+        run(sv2_off)
+
         # ── Strike Velocity (3.9.27) ─────────────────────────────────────────
         def strike_velocity():
             page.wait_for_selector('.ss-sv-chart .ss-sv-bar', state='attached', timeout=15000)
