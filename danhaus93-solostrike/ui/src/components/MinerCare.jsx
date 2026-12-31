@@ -76,7 +76,7 @@ export default function MinerCareSection({ settings, care, save, nameOf = (x) =>
             <span style={{ position: 'absolute', top: 2, left: now.restart ? 22 : 2, width: 20, height: 20, borderRadius: '50%', background: now.restart ? 'var(--on-hot, #000)' : 'var(--text-2)', transition: 'left 0.2s' }}/>
           </button>
         </div>
-        <div style={{ ...note, marginTop: 8 }}>{tt('For Bitaxe, NerdQAxe and Avalon. When no share comes from one of them any more and the rest of your pool is fine, it is restarted: three tries, ten minutes apart. If that does not help, you get a message.')}</div>
+        <div style={{ ...note, marginTop: 8 }}>{tt('For Bitaxe, NerdQAxe, Avalon, and Antminers with TNA-OS. When no share comes from one of them any more and the rest of your pool is fine, it is restarted: three tries, ten minutes apart. If that does not help, you get a message.')}</div>
         {now.restart && (
           <div style={{ marginTop: 12 }}>
             <div style={{ ...note, marginBottom: 6 }}>{tt('Minutes without a share before that')}</div>

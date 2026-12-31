@@ -10,7 +10,7 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 const SRC = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api', 'src');
-const { createMinerCare, cleanCare, mines, isLan, limitsOf } = require(path.join(SRC, 'miner-care'));
+const { createMinerCare, cleanCare, mines, canRestart, isLan, limitsOf } = require(path.join(SRC, 'miner-care'));
 const webhooks = require(path.join(SRC, 'webhooks'));
 
 const MIN = 60e3, HOUR = 60 * MIN, ADDR = 'bc1qexampleexampleexampleexampleexample00';
@@ -18,7 +18,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 
 // A pool with its miners. Each sends a share every `each` ms until it hangs; `run(ms)` lets time pass.
 function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 10 }, runtimeSec = 86400, limits, history, settle = true, from = 1e12, plug = null } = {}) {
-  const w = { t: from, sent: [], restarts: [], workers: {}, records: {}, cures: true, bootMs: 48e3, reach: true, pool: { stale: false, synced: true, runtimeSec }, care: cleanCare(care), cfg: limits || {}, plug: plug && { on: ['bitaxe'], read: true, cures: true, bootMs: 4 * MIN, seconds: 30, error: null, cuts: [], going: null, ...plug } };
+  const w = { t: from, sent: [], restarts: [], woken: [], workers: {}, records: {}, cures: true, bootMs: 48e3, reach: true, pool: { stale: false, synced: true, runtimeSec }, care: cleanCare(care), cfg: limits || {}, plug: plug && { on: ['bitaxe'], read: true, cures: true, bootMs: 4 * MIN, seconds: 30, error: null, cuts: [], going: null, ...plug } };
   names.forEach((n, i) => {
     const name = `${ADDR}.${n}`;
     w.workers[name] = { name, ip: `192.168.1.${50 + i}`, lastSeen: w.t, diff: 1000, hashrate1h: 1.2e12, hashrate5m: 1.2e12, hangs: false, wakesAt: 0 };
@@ -32,7 +32,8 @@ function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 1
     cut: (name) => { if (w.plug.error) return Promise.resolve({ ok: false, error: w.plug.error }); w.plug.cuts.push({ name: name.split('.')[1], at: w.t }); return new Promise((done) => { w.plug.going = { until: w.t + w.plug.seconds * 1000, done }; }); } };
   w.miner = createMinerCare({ now, history, power,
     fire: (event, p) => w.sent.push({ event, ...p.workers[0], all: p.workers.length, at: w.t }),
-    restart: async (name) => { w.restarts.push({ name: name.split('.')[1], at: w.t }); if (w.cures) w.workers[name].wakesAt = w.t + w.bootMs; return { ok: true }; },
+    wake: async (name) => { w.woken.push({ name: name.split('.')[1], at: w.t }); w.records[name].live.standby = false; w.workers[name].wakesAt = w.t + 90e3; return { ok: true }; },
+    restart: async (name, rec, tries) => { w.restarts.push({ name: name.split('.')[1], at: w.t, tries }); if (w.cures) w.workers[name].wakesAt = w.t + w.bootMs; return { ok: true }; },
     read: async (name) => (w.reach ? { ...w.records[name], lastCheckedAt: w.t } : { error: 'timeout', live: null, adapter: 'esp-miner' }) });
   w.alerts = webhooks.createWorkerAlerts({ now, quiet: w.miner.quiet, fire: (event, p) => w.sent.push({ event, name: p.workers[0].name, all: p.workers.length, at: w.t }) });
   w.run = async (ms, step = 10e3) => {
@@ -153,6 +154,32 @@ test('an Antminer can not be restarted from here: its power is cut at once', asy
   const w = await world({ care: PLUG, plug: {} }); antminer(w, 'bitaxe'); w.is('bitaxe').hangs = true; await w.run(10 * MIN + 10e3);
   assert.equal(w.miner.view().doing[`${ADDR}.bitaxe`].phase, 'power', 'and the dashboard says so while it is off'); await w.run(HOUR);
   assert.deepEqual([w.restarts.length, w.plug.cuts.length], [0, 1]); assert.deepEqual(w.told().map((x) => [x.event, !!x.stuck, x.tries, x.cuts]), [['miner_restart', false, 0, 1]]);
+});
+
+// 3.9.67. Gavin's S19 XP: "restart it through its own web page first, and only cut the power if that doesn't help" (its firmware: TNA-OS)
+const tna = (w, name, more) => { antminer(w, name); Object.assign(w.says(name), { httpTunable: true, standby: false, autoPowerOn: true, uptimeSec: 9e5, ...more }); };
+test('an Antminer with TNA-OS: its program is started again, then all of it, and only then its power is cut', async () => {
+  const w = await world({ care: PLUG, plug: {} }); tna(w, 'bitaxe'); w.is('bitaxe').hangs = true; await w.run(2 * HOUR);
+  assert.deepEqual([w.restarts.map((r) => r.tries), w.plug.cuts.length], [[0], 0]); assert.deepEqual(w.told().map((x) => [x.event, !!x.stuck, x.tries, x.cuts]), [['miner_restart', false, 1, undefined]]);
+  const v = await world({ care: PLUG, plug: {} }); tna(v, 'bitaxe'); v.cures = false; v.is('bitaxe').hangs = true; const from = v.t; await v.run(3 * HOUR);
+  assert.deepEqual([v.restarts.map((r) => r.tries), v.plug.cuts.length], [[0, 1], 1]); assert.ok(v.plug.cuts[0].at - from < 31 * MIN, 'half an hour, not longer'); assert.deepEqual(v.told().map((x) => [x.event, !!x.stuck, x.tries, x.cuts]), [['miner_restart', false, 2, 1]]); assert.deepEqual(v.woken, []);
+  const n = await world({ care: { restart: true } }); tna(n, 'bitaxe'); n.cures = false; n.is('bitaxe').hangs = true; await n.run(3 * HOUR); assert.deepEqual(n.restarts.map((r) => r.tries), [0, 1, 2], 'without a plug'); assert.equal(n.told()[0].stuck, true);
+  assert.deepEqual([{ adapter: 'cgminer', live: { model: 'Antminer S19 XP' } }, { adapter: 'cgminer', live: { model: 'Antminer S19 XP', httpTunable: true } }, { adapter: 'cgminer', live: null }, { adapter: 'cgminer', live: { model: 'Avalon Q' } }, { adapter: 'esp-miner' }, null].map(canRestart), [false, true, false, true, true, false]);
+});
+test('one that starts without power for its boards gets it, when that was done from here, and nobody else', async () => {
+  // it is set not to mine after a start: a cure that would have left it idle
+  const w = await world({ care: PLUG, plug: {} }); tna(w, 'bitaxe', { autoPowerOn: false }); w.cures = false; w.is('bitaxe').hangs = true; await w.run(11 * MIN); assert.equal(w.restarts.length, 1); w.says('bitaxe').standby = true; await w.run(2 * MIN);
+  assert.deepEqual(w.woken.map((x) => x.name), ['bitaxe']); await w.run(HOUR); assert.deepEqual([w.woken.length, w.restarts.length, w.plug.cuts.length], [1, 1, 0]); assert.deepEqual(w.told().map((x) => [x.event, !!x.stuck, x.tries]), [['miner_restart', false, 1]]);
+  // its owner has switched it off, before or without anything done here; and one that would start by itself, but got too hot
+  const o = await world({ care: PLUG, plug: {} }); tna(o, 'bitaxe', { autoPowerOn: false, standby: true }); o.is('bitaxe').hangs = true; await o.run(HOUR); assert.deepEqual([o.woken.length, o.restarts.length, o.plug.cuts.length], [0, 0, 0]);
+  const h = await world({ care: PLUG, plug: {} }); tna(h, 'bitaxe'); h.cures = false; h.is('bitaxe').hangs = true; await h.run(11 * MIN); h.says('bitaxe').standby = true; await h.run(2 * HOUR); assert.deepEqual([h.woken.length, h.restarts.length, h.plug.cuts.length], [0, 1, 0]);
+  // two on one plug: the other one goes off with it. It is switched on again, unless it stood by before
+  for (const resting of [false, true]) {
+    const t = await world({ care: PLUG, names: ['bitaxe', 'nerd', 'nano'], plug: { on: ['bitaxe', 'nerd'] } }); antminer(t, 'bitaxe'); tna(t, 'nerd', { autoPowerOn: false, standby: resting }); t.is('nerd').hangs = resting; t.is('bitaxe').hangs = true; await t.run(10 * MIN + 10e3); assert.equal(t.plug.cuts.length, 1);
+    t.plug.bootMs = 20 * MIN; t.is('nerd').wakesAt = 0; await t.run(MIN); t.is('nerd').hangs = true; t.is('nerd').wakesAt = 0; t.says('nerd').standby = true; await t.run(3 * MIN); assert.deepEqual(t.woken.map((x) => x.name), resting ? [] : ['nerd'], String(resting));
+  }
+  // by hand, from the page of the plugs: the same
+  const p = await world({ care: PLUG, plug: {} }); tna(p, 'bitaxe', { autoPowerOn: false }); p.is('bitaxe').hangs = true; p.miner.hands(`${ADDR}.bitaxe`, true); p.says('bitaxe').standby = true; await p.run(2 * MIN); assert.equal(p.woken.length, 1); const q = await world({ care: PLUG, plug: {} }); tna(q, 'bitaxe', { autoPowerOn: false }); q.is('bitaxe').hangs = true; q.miner.hands(`${ADDR}.bitaxe`); q.says('bitaxe').standby = true; await q.run(HOUR); assert.equal(q.woken.length, 0);
 });
 
 test('it does not answer any more: its power is cut. One that never let itself be read is left alone', async () => {

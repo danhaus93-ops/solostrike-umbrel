@@ -1293,6 +1293,10 @@ function extractEspMinerLive(d) {
   else if (typeof d.pidTargetTemp === 'number' && d.pidTargetTemp > 0) live.tempTargetC = d.pidTargetTemp;
   if (typeof d.overclockEnabled !== 'undefined') live.overclockEnabled = !!d.overclockEnabled;
   if (typeof d.overheat_mode !== 'undefined') live.overheatMode = !!d.overheat_mode;
+  // 3.9.67: TNA-OS says whether its boards have power (switched off by hand, or because they got too hot, they don't), and
+  // whether it goes back to work by itself after a start
+  if (d.powerState === 'idle' || d.powerState === 'running') live.standby = d.powerState === 'idle';
+  if (typeof d.autoPowerOn === 'boolean' || typeof d.autoPowerOn === 'number') live.autoPowerOn = !!d.autoPowerOn;
   // 3.9.51: it went over to its second pool, so it isn't hanging when no shares come here
   if (d.isUsingFallbackStratum !== undefined && d.isUsingFallbackStratum !== null) live.onFallback = !!Number(d.isUsingFallbackStratum);
   if (typeof d.boardVersion === 'string' && d.boardVersion.trim()) live.boardVersion = d.boardVersion.trim();

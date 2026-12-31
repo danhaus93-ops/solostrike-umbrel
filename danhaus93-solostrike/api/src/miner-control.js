@@ -17,6 +17,8 @@
 //       PATCH /api/system   { frequency, coreVoltage, fanspeed, autofanspeed,
 //                             stratumURL, stratumPort, stratumUser, stratumPassword }
 //       POST  /api/system/restart
+//   TNA-OS (on Antminers and Avalons; it speaks cgminer, too, and is taken for one of those):
+//       POST  /api/system/restart (its mining program), /api/system/reboot (all of it)
 //   cgminer (Avalon Nano):
 //       ascset worklevel  (power mode)   + addpool/switchpool (pool)
 //       Best-effort: Avalon firmware is less uniform; failures return a clear msg.
@@ -166,6 +168,38 @@ function espRestart(ip) {
   });
 }
 
+// ── TNA-OS (3.9.67) ──────────────────────────────────────────────────────────
+// github.com/CryptoIceMLH/TNA-OS-BITMAIN and -CANAAN, API.md. It has two ways to start again: on an Antminer `restart` is the mining
+// program alone, half a minute, and `reboot` the whole miner, a minute or more; on an Avalon both are the latter. What it answers with
+// is a yes or no in JSON; an older version may answer a command it doesn't know with its web page.
+function tnaPost(ip, path, body) {
+  return new Promise((resolve) => {
+    let done = false, sent = false; const finish = (o) => { if (!done) { done = true; resolve(o); } }, payload = body ? JSON.stringify(body) : '';
+    const req = http.request({ host: ip, port: HTTP_PORT, path, method: 'POST', timeout: WRITE_TIMEOUT_MS, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, (res) => {
+      let data = ''; res.setEncoding('utf8'); res.on('data', (c) => { if (data.length < 20000) data += c; });
+      const end = () => {
+        let j = null; try { j = JSON.parse(data); } catch { /* not one that knows it, or nothing at all */ }
+        const page = !j && /^\s*</.test(data), status = res.statusCode;
+        finish({ ok: status >= 200 && status < 300 && !page && !(j && j.ok === false), status, unknown: page || [404, 405, 501].includes(status), message: j && (j.err || j.msg) });
+      };
+      res.on('end', end); res.on('close', end);
+    });
+    // its web page goes down with the program: a connection that breaks off after the command is a yes
+    req.on('error', (e) => finish(sent && ['ECONNRESET', 'EPIPE'].includes(e.code) ? { ok: true, status: 0 } : { ok: false, error: e.code || 'unknown' }));
+    req.on('timeout', () => { req.destroy(); finish({ ok: false, error: 'timeout' }); });
+    req.on('finish', () => { sent = true; });
+    req.end(payload);
+  });
+}
+// whole: the miner itself, because its program alone did not do
+async function tnaRestart(ip, whole) {
+  let r = null;
+  for (const way of whole ? ['reboot', 'restart'] : ['restart', 'reboot']) { r = await tnaPost(ip, `/api/system/${way}`); if (r.ok) return { ...r, how: way }; if (!r.unknown) return r; }
+  return r;
+}
+// Power for its boards: an Antminer has one command for it, an Avalon another
+async function tnaPowerOn(ip) { const r = await tnaPost(ip, '/api/power/on'); return r.ok || !r.unknown ? r : tnaPost(ip, '/api/system/power', { on: true }); }
+
 // ── cgminer (Avalon) ─────────────────────────────────────────────────────────
 function cgminerCmd(ip, command) {
   return new Promise((resolve) => {
@@ -198,7 +232,8 @@ function cgStatusOk(resp) {
 // action:
 //   'tuning'  { frequency?, coreVoltage?, fanspeed?, autofanspeed? }   (esp only)
 //   'pool'    { url, port, user, password, restart? }                  (esp + avalon)
-//   'restart' {}                                                       (esp + avalon)
+//   'restart' { whole? }                                               (esp + avalon + TNA-OS)
+//   'power-on' {}                                                      (TNA-OS; from the app itself only)
 //   'avalon-level' { level: 0|1|2 }                                    (avalon only)
 //
 async function dispatch(ip, adapter, action, body, ctx) {
@@ -268,8 +303,17 @@ async function dispatch(ip, adapter, action, body, ctx) {
 
   if (action === 'restart') {
     if (isEsp) { const r = await espRestart(ip); return r.ok ? { ok: true, restart: true } : { ok: false, error: r.error || ('http_' + r.status), message: 'restart failed or miner unreachable' }; }
+    if (isCg && ctx.httpTunable) {      // 3.9.67: Gavin's S19 XP: it was sent the Avalon's command, which it doesn't know
+      const r = await tnaRestart(ip, !!body.whole); if (r.ok) return { ok: true, restart: true, how: r.how };
+      if (!/avalon/i.test(ctx.model || '')) return { ok: false, error: r.error || ('http_' + r.status), message: 'restart failed or miner unreachable' };
+    }
     if (isCg)  { const r = await cgminerCmd(ip, { command: 'ascset', parameter: '0,reboot,0' }); const s = cgStatusOk(r); return s.ok ? { ok: true, restart: true } : { ok: false, error: 'cg_reboot_failed', message: s.msg || 'reboot failed' }; }
     return { ok: false, error: 'unsupported', message: 'restart not supported for this miner' };
+  }
+
+  if (action === 'power-on') {
+    if (!isCg || !ctx.httpTunable) return { ok: false, error: 'unsupported' };
+    const r = await tnaPowerOn(ip); return r.ok ? { ok: true } : { ok: false, error: r.error || ('http_' + r.status), message: r.message };
   }
 
   if (action === 'avalon') {
@@ -301,4 +345,4 @@ async function dispatch(ip, adapter, action, body, ctx) {
   return { ok: false, error: 'bad_action', message: 'unknown action' };
 }
 
-module.exports = { dispatch, poolPatch, fanPatch, LIMITS };
+module.exports = { dispatch, poolPatch, fanPatch, tnaRestart, tnaPowerOn, LIMITS };

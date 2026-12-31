@@ -1987,10 +1987,11 @@ app.post('/api/plugs/:what', async (req, res) => {
   if (!Object.prototype.hasOwnProperty.call(does, req.params.what)) return res.status(404).json({ ok: false, error: 'odd' });
   if (!smartPlugs) return res.status(503).json({ ok: false, error: 'odd' });
   try {
+    const rest = req.params.what === 'cycle' ? new Set(Object.entries(getAllRecords()).filter(([, r]) => r && r.live && r.live.standby).map(([n]) => n)) : null;      // 3.9.67: who stands by stays so
     const out = await does[req.params.what]();
     if (out.ok && req.params.what === 'set') smartPlugs.note(getAllRecords());
     // its owner is at it: nothing is done to those miners for a while
-    if (out.ok && minerCare) for (const m of req.params.what === 'cycle' ? out.miners || [] : req.params.what === 'set' && Array.isArray(b.miners) ? b.miners : []) if (state.workers[m]) minerCare.hands(m);
+    if (out.ok && minerCare) for (const m of req.params.what === 'cycle' ? out.miners || [] : req.params.what === 'set' && Array.isArray(b.miners) ? b.miners : []) if (state.workers[m]) minerCare.hands(m, !!rest && !rest.has(m));
     res.json(out);
   } catch (e) {
     console.error('[api error]', req.method, req.path, e && (e.stack || e.message));
@@ -2612,7 +2613,8 @@ async function main() {
   await startSmartPlugs();
   minerCare = createMinerCare({
     fire: tellCare, power: smartPlugs,
-    restart: (name, rec) => minerControl.dispatch(state.workers[name] && state.workers[name].ip, rec.adapter, 'restart', {}, {}),
+    restart: (name, rec, tries) => minerControl.dispatch(state.workers[name] && state.workers[name].ip, rec.adapter, 'restart', { whole: tries > 0 }, { httpTunable: !!(rec.live && rec.live.httpTunable), model: rec.live && rec.live.model }),
+    wake: (name, rec) => minerControl.dispatch(state.workers[name] && state.workers[name].ip, rec.adapter, 'power-on', {}, { httpTunable: true }),      // 3.9.67
     read: (name) => pollOneMiner(name),
     log: (name, line) => console.log(`[care] ${webhooks.shortWorker(name)}: ${line}`),
     history: careHistory,

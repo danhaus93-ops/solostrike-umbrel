@@ -207,7 +207,7 @@ export default function SmartPlugsSection({ workers, settings, save, nameOf = (x
             <span style={{ position: 'absolute', top: 2, left: on ? 22 : 2, width: 20, height: 20, borderRadius: '50%', background: on ? 'var(--on-hot, #000)' : 'var(--text-2)', transition: 'left 0.2s' }}/>
           </button>
         </div>
-        <div className="note">{tt('For a miner that hangs so badly that a restart does not help, or that can not be restarted from here, like an Antminer. Its plug goes off for a few seconds and on again, twice at most. If that does not help either, you get a message.')}</div>
+        <div className="note">{tt('For a miner that hangs so badly that a restart does not help, or that can not be restarted from here, like most Antminers. Its plug goes off for a few seconds and on again, twice at most. If that does not help either, you get a message.')}</div>
         {err && <div role="alert" className="says">⚠ {err}</div>}
         {plugs.map((p) => <Plug key={p.id} p={p} workers={sorted} nameOf={nameOf} tt={tt} open={open === p.id} onOpen={setOpen} act={act}/>)}
         {adding ? <AddPlugs all={plugs} nameOf={nameOf} tt={tt} act={act} onAdded={(id) => { setOpen(id); }} onClose={() => setAdding(false)}/>
