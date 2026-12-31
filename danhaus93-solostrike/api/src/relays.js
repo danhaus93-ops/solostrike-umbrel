@@ -6,7 +6,7 @@
 // Two pools see each other on Pulse only if they meet at a relay. So everybody goes down THE SAME list IN THE SAME ORDER and
 // takes the first eight that work here; nobody picks his own. The first four are those of the old eight that still work:
 // there the versions before this one are met. The others were tried three times on Dec 30, directly and through Tor, and no
-// two of them belong to the same owner. None minds several LoneStrikes behind one address: one took ten messages, and no more.
+// two of them belong to the same owner. All go on for as long as Pulse does: one took ten messages from an address, and no more.
 //
 // A relay works when it takes what we send AND gives it back to those who listen, ourselves among them. One that doesn't goes
 // on the bench, longer each time, and the next one of the list steps in. Never because of ourselves: while nobody gets
@@ -22,7 +22,7 @@ const LIST = [
   'wss://relay.snort.social', 'wss://relay.nostr.net', 'wss://relay.nostrcheck.me', 'wss://freelay.sovbit.host',
   'wss://soloco.nl', 'wss://nostr.data.haus', 'wss://nostr.hifish.org', 'wss://nostr.sathoarder.com',
   'wss://relay.nostrhub.fr', 'wss://nostr-01.yakihonne.com', 'wss://nostr.thebiglake.org', 'wss://relay.illuminodes.com',
-  'wss://nostr.spicyz.io', 'wss://relay.ditto.pub', 'wss://relay.mostro.network', 'wss://nostr.tac.lol',
+  'wss://nostr.spicyz.io', 'wss://relay.mostro.network', 'wss://nostr.tac.lol', 'wss://relay.coinos.io',
 ];
 const WANT = 8;                    // in use at the same time
 const KEY = '7f3571909de7bc07a745fcdd725c221ada0c610a353e4523c836d1bfde60195b';      // who signs a renewed list
