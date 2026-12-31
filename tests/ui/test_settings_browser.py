@@ -269,8 +269,8 @@ def plugs_and_layout(visit, settings):
     for coin in LOOKS:
         cash = coin == 'bch'
         (ctx, page), hand = visit(coin, get={'/api/report': facts}, more=answer([{'ok': False, 'error': 'not-sent'}, DONE])), []
-        # what is copied; where the browser refuses it (Safari's engine here), the text to copy by hand
-        page.evaluate("() => document.addEventListener('copy', (e) => { const t = document.activeElement; window.__copied = (t && t.value) || (e.target && e.target.value) || String(getSelection()); })")
+        # what is in the hidden box as it is copied (clipboard.js); where the browser refuses it, the text to copy by hand
+        page.evaluate("() => { const real = document.execCommand.bind(document); document.execCommand = (c, ...a) => { if (c === 'copy') window.__copied = [...document.querySelectorAll('textarea[readonly]')].map((t) => t.value).pop(); return real(c, ...a); }; }")
         page.on('dialog', lambda d: (hand.append(d.default_value), d.dismiss()))
         settings(page, 'Help')
         say, who, send, pre = page.locator('[data-report-said]'), page.locator('[data-report-who]'), page.locator('[data-report-send]'), page.locator('[data-report-facts] pre')
