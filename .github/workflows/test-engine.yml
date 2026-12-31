@@ -187,6 +187,19 @@ jobs:
       - name: LoneStrike Cash knows of its miners what LoneStrike knows of its own
         working-directory: danhaus93-solostrike/api
         run: node --test ../../tests/api/test_engine_name.js ../../tests/api/test_block_reward.js ../../tests/api/test_worker_names.js ../../tests/api/test_both_apps.js ../../tests/api/test_last_share.js ../../tests/api/test_share_beat.js ../../tests/api/test_hunt_shares.js ../../tests/api/test_speed.js ../../tests/api/test_remove_miner.js ../../tests/api/test_is_it_here.js ../../tests/api/test_problem_report.js ../../tests/api/test_report_mail.js ../../tests/api/test_strikes.js
+      # 3.9.66: the relays of Pulse and of the reports, from a longer list: broken ones are replaced, nobody
+      # is thrown out when the internet is gone, a renewed list is taken over only with our signature, and
+      # the versions before it are still met: 3.9.65 and 3.9.30 (in the Umbrel App Store), at their commits
+      - name: Pulse finds relays that work, and older versions find it
+        run: |
+          for v in 3.9.65:1c7c60284508ca5348bbde4fd459c43795df14e7 3.9.30:b03d03a885139744f761c284a27b0c0b54148837; do
+            git fetch --no-tags --depth=1 origin "${v#*:}"
+            mkdir -p "$RUNNER_TEMP/old-${v%%:*}"
+            git archive FETCH_HEAD danhaus93-solostrike/api | tar -x -C "$RUNNER_TEMP/old-${v%%:*}"
+          done
+          cd danhaus93-solostrike/api
+          PULSE_EIGHT_API="$RUNNER_TEMP/old-3.9.30/danhaus93-solostrike/api" node --test --test-name-pattern="old eight" ../../tests/api/test_relays.js
+          PULSE_EIGHT_API="$RUNNER_TEMP/old-3.9.65/danhaus93-solostrike/api" node --test ../../tests/api/test_relays.js
       # 3.9.64: smart plugs. Each brand is found, read and switched as its real one talks, and
       # whatever happens to the app in the seconds a miner is without power, its plug comes on
       # again; then the whole way through the real server of both apps

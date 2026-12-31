@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.65"
+version: "3.9.66"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,21 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.66 — Pulse finds relays that work, and renamed miners keep their photo
+
+
+  📡 Pulse finds relays that work by itself. It used eight, and four of those are no good at the moment. Now it has a list of twenty and goes down it until eight work; when one fails, the next one steps in. The list renews itself, without an update, and you still meet pools on older versions. Your problem reports go the same way.
+
+
+  🏷️ A miner that gets a new name keeps its photo, the model you picked and its own temperature limits.
+
+
+  🟢 On a phone, the note that something you reported is fixed hung halfway off the screen. And old reports don't pile up any more: a fixed one leaves the list after 30 days.
+
+
+  🔒 Two small finds of a security scan are closed. For one, a smart plug's self-made certificate is trusted only at an address in your own network.
+
+
   v3.9.65 — Smart plugs always come back on, and Antminers have their own name again
 
 

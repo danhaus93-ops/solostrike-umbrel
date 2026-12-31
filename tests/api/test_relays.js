@@ -2,7 +2,7 @@
 // Eight relays that work, from a longer list, by themselves (3.9.66; api/src/relays.js, network-stats.js). Gavin: "is it possible to
 // have a bigger relay database that auto tries multiple until it finds 8 working ones?", "Have it automatically renew itself" and
 // "Make sure to test this new relay feature before we release?" Real relays are tried by a job of ours; here they break on demand.
-//   PULSE_OLD_API=<api folder of 3.9.65> tries an older version against this one, too
+//   PULSE_EIGHT_API=<api folder of 3.9.65> tries an older version against this one, too
 const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
@@ -94,11 +94,11 @@ test('one that only looks on finds its eight as well', { timeout: 60000 }, async
   const r = []; for (const h of ['dead', 'shut', ...Array(9).fill('good')]) r.push(await relay(h)); const list = r.map((x) => x.url), a = pool({ list, joins: false }), b = pool({ list, hr: 2e12 });
   await until(() => all8(a) && a.last.count === 1 && !(list[0] in a.last.relays) && !(list[1] in a.last.relays), show(a, b), 20000); assert.deepEqual(a.last.pools, [2e12]);
 });
-test('a version with the old eight and this one see each other', { skip: !process.env.PULSE_OLD_API && 'set PULSE_OLD_API to the api folder of 3.9.65', timeout: 90000 }, async () => {
+test('a version with the old eight and this one see each other', { skip: !process.env.PULSE_EIGHT_API && 'set PULSE_EIGHT_API to the api folder of 3.9.65', timeout: 90000 }, async () => {
   // as it is on Dec 30: of the old eight four work, one takes everything and passes nothing on, three are no good
   const good = []; for (let i = 0; i < 14; i++) good.push(await relay()); const bad = []; for (const h of ['deaf', 'blocked', 'blocked', 'dead']) bad.push(await relay(h));
   const old = [bad[0], good[0], good[1], good[2], bad[1], good[3], bad[2], bad[3]].map((x) => x.url), list = [...good, bad[0]].map((x) => x.url);
-  const a = pool({ api: process.env.PULSE_OLD_API, list: old, hr: 1e12, version: '3.9.65' }), b = pool({ api: process.env.PULSE_OLD_API, list: old, hr: 2e12, version: '3.9.65' }), c = pool({ list, hr: 3e12 }), d = pool({ list, hr: 4e12 });
+  const a = pool({ api: process.env.PULSE_EIGHT_API, list: old, hr: 1e12, version: '3.9.65' }), b = pool({ api: process.env.PULSE_EIGHT_API, list: old, hr: 2e12, version: '3.9.65' }), c = pool({ list, hr: 3e12 }), d = pool({ list, hr: 4e12 });
   await until(() => [a, b, c, d].every((p) => p.last && p.last.count === 4), show(a, b, c, d), 30000); assert.ok(all8(c) && all8(d));
   // and when one of the four they share goes, too
   await good[0].stop(); await good[1].stop(); await until(() => !(list[0] in c.last.relays) && !(list[1] in c.last.relays) && all8(c), show(c), 20000); await wait(2500); assert.ok([a, b, c, d].every((p) => p.last.count === 4), show(a, b, c, d)());

@@ -36,9 +36,9 @@ function messages() {
   return out;
 }
 // files whose texts go elsewhere: to Discord and the like (say.js: tests/api/test_pool_language.js), to a gadget (say.js, too), to the log, to us
-// in a report (3.9.64);
+// in a report (3.9.64; and why Pulse leaves a relay out, 3.9.66);
 // and the lost blocks, whole, in a test of their own below
-const ELSEWHERE = new Set(['webhooks.js', 'device-api.js', 'status-poller.js', 'share-watcher.js', 'block-watcher.js', 'problem-report.js']);
+const ELSEWHERE = new Set(['webhooks.js', 'device-api.js', 'status-poller.js', 'share-watcher.js', 'block-watcher.js', 'problem-report.js', 'relays.js']);
 // what the app never shows as it is
 const NOT_SHOWN = [
   /not supported in this API version/, /not initialized yet/, /^op must be|^id or all required|^No such block issue|^Unknown op|^payoutAddress required/,   // only a program sees these
