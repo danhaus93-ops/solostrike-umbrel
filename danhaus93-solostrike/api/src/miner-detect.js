@@ -115,7 +115,12 @@ function labelToDet(label) {
   return BITAXE(label);
 }
 
+// 3.9.65: an Antminer has the same chips, a hundred of them and more. The home boards have twelve at most (NerdEKO)
+const HOME_BOARD = 16;
+const isBigRig = (asicCount) => Number(asicCount) > HOME_BOARD;
+
 function detectFromAsicModel(asicModel, asicCount, deviceHint, boardVersion) {
+  if (isBigRig(asicCount)) return { type: null, icon: null, vendor: null };      // Gavin's S19 XP with TNA-OS was a "BitAxe Hex"
   const key = (asicModel && typeof asicModel === 'string')
     ? asicModel.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
   // A "gekko" token (deviceModel/hostname/workername/UA) on a real AxeOS chip wins
@@ -142,9 +147,15 @@ function detectFromAsicModel(asicModel, asicCount, deviceHint, boardVersion) {
 // 3.9.52: boards with a Bitaxe's chip, or with four or eight of them. By the chip alone each is taken for a
 // Bitaxe or a NerdQAxe++; what its software, its hostname or its worker's name calls it is closer, as long as
 // it doesn't say its model itself (live.modelGuessed, miner-poller.js)
-const KIN = new Set(['Hammer BC01', 'Hammer BC04', 'Hammer BC08', 'Hammer Thor', 'Lucky Miner', 'Jingle Miner', 'NerdAxe', 'NerdQX', 'NerdOctaxe']);
+const KIN = new Set(['Hammer BC01', 'Hammer BC04', 'Hammer BC08', 'Hammer Thor', 'Lucky Miner', 'Jingle Miner', 'NerdAxe', 'NerdQX', 'NerdOctaxe', 'NerdHaxe', 'NerdEKO', 'Q1370']);
 function kinOf(workername, userAgent, hostname) {
   return [detectFromUserAgent(userAgent), detectFromUserAgent(hostname), detectFromWorkername(workername)].find((d) => KIN.has(d.type)) || null;
+}
+
+// 3.9.65: its page says which it is. For those and for an Antminer that is closer than the chip, too
+function saysItIs(model, asicCount) {
+  const d = detectFromUserAgent(model);
+  return d.type && (KIN.has(d.type) || isBigRig(asicCount)) ? d : null;
 }
 
 // Best-effort detection combining user-agent (preferred) and workername fallback.
@@ -196,6 +207,8 @@ module.exports = {
   detectFromUserAgent,
   detectFromAsicModel,
   kinOf,
+  saysItIs,
+  isBigRig,
   boardModelString,       // boardVersion → friendly model (shared with miner-poller)
   workerHealth,
 };

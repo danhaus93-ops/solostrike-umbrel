@@ -42,7 +42,7 @@ const net  = require('net');
 const http = require('http');
 const fs   = require('fs-extra');
 const path = require('path');
-const { boardModelString } = require('./miner-detect');
+const { boardModelString, isBigRig } = require('./miner-detect');
 const { writeJsonAtomic } = require('./json-file');
 const { sameMiner } = require('./worker-name');
 const { countShares, takenElsewhere } = require('./share-count');
@@ -213,6 +213,7 @@ function friendlyEspModel(d) {
   // Last resort: chip + count.
   const asic = (d && typeof d.ASICModel === 'string') ? d.ASICModel.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
   const n = (d && typeof d.asicCount === 'number') ? d.asicCount : 0;
+  if (isBigRig(n)) return asic ? `ASIC (${asic})` : 'ASIC';      // 3.9.65: an Antminer's hundred chips are no Bitaxe
   if (asic === 'BM1370') return n >= 4 ? 'NerdQAxe++' : (n === 2 ? 'BitAxe GT' : 'BitAxe Gamma');
   if (asic === 'BM1368') return n >= 4 ? 'NerdQAxe+'  : 'BitAxe Supra';
   if (asic === 'BM1366') return n >= 4 ? 'BitAxe Hex' : 'BitAxe Ultra';

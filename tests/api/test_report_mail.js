@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { spawn } = require('child_process');
 const crypto = require('crypto'), fs = require('fs'), net = require('net'), os = require('os'), path = require('path');
 const SRC = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api', 'src');
-const { wrap, signed, give, post, lock, newId, TO, TAG, KIND } = require(path.join(SRC, 'report-mail')), { createReports, picture, PICTURE } = require(path.join(SRC, 'reports'));
+const { wrap, signed, give, post, lock, newId, TO, TAG, KIND } = require(path.join(SRC, 'report-mail')), { createReports, picture, PICTURE, FIXED } = require(path.join(SRC, 'reports'));
 const box = require('./report_box');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), A = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
 const jpeg = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(n)]), url = (b, type = 'image/jpeg') => `data:${type};base64,${b.toString('base64')}`;
@@ -63,6 +63,9 @@ test('what goes into one, how many, and what is remembered', async () => {
   // the update that fixes it brings its number
   fixed[again.list()[3].id] = { btc: '3.9.65', bch: '1.5.47' }; assert.equal(again.list()[3].fixed, '3.9.65'); assert.equal(make([{ id: 'x' }, null, 'y', { id: 'ABC', at: 5, title: 't' }]).list().length, 1);
   let go; const slow = createReports({ deliver: () => new Promise((d) => { go = d; }), app }), first = slow.send({ said: 'twice pressed' }); assert.equal((await slow.send({ said: 'twice pressed' })).error, 'busy'); go({ ok: true }); assert.equal((await first).ok, true);
+});
+test('the numbers of what is fixed are written the way the app looks them up', () => {
+  for (const [id, v] of Object.entries(FIXED)) { assert.match(id, /^[A-HJ-NP-Z2-9]{6}$/); assert.deepEqual(Object.keys(v), ['btc', 'bch'], id); for (const x of Object.values(v)) assert.match(x, /^\d+\.\d+\.\d+$/, id); }
 });
 test('a picture is a JPEG of a sensible size, or none', () => {
   const ok = jpeg(4000); assert.deepEqual(picture(url(ok)), { type: 'image/jpeg', data: ok.toString('base64') });

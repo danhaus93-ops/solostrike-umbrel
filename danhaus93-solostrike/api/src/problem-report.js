@@ -76,11 +76,13 @@ const yes = (o) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => (v ===
 const spelled = (a) => (/^[a-z]+:/i.test(String(a || '')) ? 'with' : 'without');
 // A Bitcoin Cash address stands with bitcoincash: in front in one place and not in the other: that has been a mistake's reason before
 const spelling = (workers, saved) => { const odd = workers.filter((w) => addressIn(w.name) && !w.pays && spelled(w.name) !== spelled(saved)).length; return saved && odd > 0 && `the address stands ${spelled(saved)} bitcoincash: in Settings, and ${spelled(saved) === 'with' ? 'without' : 'with'} it in ${odd} of ${workers.length} usernames`; };
+const bare = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9+]/g, '');
 function minerLine(w, i, { record, now }) {
   const live = (record && record.live) || {}, al = w.poolAlignment || (record && record.alignment) || {}, ev = w.shareEvents || {}, own = ownName(w.name), addr = addressIn(w.name);
   const all = (Number(ev.accepted) || 0) + (Number(ev.rejected) || 0), pays = !!w.pays;
   return `miner ${i + 1}: ` + some([
     [w.minerType || w.minerVendor || 'unknown miner', live.firmwareVersion && `firmware ${live.firmwareVersion}`].filter(Boolean).join(', '),
+    live.model && !/^ASIC\b/.test(live.model) && bare(live.model) !== bare(w.minerType) && `its page says "${String(live.model).slice(0, 40)}"`,
     w.userAgent && `says "${String(w.userAgent).slice(0, 60)}"`,
     ev.protocol === 'sv2' || w.protocol === 'sv2' ? 'SV2' : 'SV1',
     w.status || 'unknown',
@@ -110,7 +112,7 @@ function problemFacts({ state = {}, workers: all = null, cfg = {}, records = {},
 
   add('app', 'App', [
     some([[app.name || 'LoneStrike', app.version, app.base && app.version !== app.base && `(LoneStrike ${app.base})`].filter(Boolean).join(' '), app.store]),
-    some([`server up ${ago(now - (state.startedAt || now))}`, eng.name && `${eng.name}${eng.version ? ' ' + eng.version : ''}${pool.runtimeSec > 0 ? ` up ${ago(pool.runtimeSec * 1000)}` : ''}`, state.status !== 'running' && `status: ${state.status}`, pool.stale && 'the pool\'s files are not updated']),
+    some([`server up ${ago(now - (state.startedAt || now))}`, eng.name && `${eng.name}${eng.version ? ' ' + eng.version : ''}${pool.runtimeSec > 0 ? ` up ${ago((pool.runtimeSec + (Number(pool.statusAgeSec) || 0)) * 1000)}` : ''}`, state.status !== 'running' && `status: ${state.status}`, pool.stale && 'the pool\'s files are not updated']),
     some([node ? `node ${node.subversion || '?'}` : 'node does not answer', sync && (sync.warn ? `syncing, ${sync.blocks} of ${sync.headers} blocks` : `synced at block ${sync.blocks}`), node && `${node.peers} peers (${node.peersIn} in)`, zmq.status && `ZMQ ${zmq.status}`]),
     health && Object.keys(health).length > 0 && (Object.entries(health).some(([, c]) => c && c.status !== 'green') ? 'health: ' + Object.entries(health).filter(([, c]) => c && c.status !== 'green').map(([k, c]) => `${k} ${c.status} (${c.value})`).join(', ') : 'health: all green'),
   ]);

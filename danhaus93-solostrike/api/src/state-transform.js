@@ -4,7 +4,7 @@
 // yet exists.
 
 const { getAlignmentForWorker, getLiveForWorker } = require('./miner-poller');
-const { detectFromAsicModel, kinOf } = require('./miner-detect');
+const { detectFromAsicModel, kinOf, saysItIs } = require('./miner-detect');
 const { withZmqStatus } = require('./zmq-status');
 const { oddsFor, steadyHashrate } = require('./odds');
 const { paysOther } = require('./validators');
@@ -16,6 +16,8 @@ function applyAsicModelUpgrade(w, live) {
   if (!live || !live.asicModel) return w;
   const kin = live.modelGuessed ? kinOf(w.name, w.userAgent, live.advanced && live.advanced.hostname) : null;
   if (kin) return { ...w, minerType: kin.type, minerIcon: kin.icon || w.minerIcon, minerVendor: kin.vendor, live: { ...live, model: kin.type } };
+  const says = live.modelGuessed ? null : saysItIs(live.model, live.asicCount);
+  if (says) return { ...w, minerType: says.type, minerIcon: says.icon || w.minerIcon, minerVendor: says.vendor, minerSource: 'its page' };
   // The chip upgrade is authoritative, but a 2× BM1370 GekkoAxe is electrically a
   // NerdQaxe++ — so fold every gekko signal (friendly model label, the already-
   // detected type, the worker name, the UA) into the hint. Without this, a worker

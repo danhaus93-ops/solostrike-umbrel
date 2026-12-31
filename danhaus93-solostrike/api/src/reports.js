@@ -8,6 +8,7 @@ const { newId } = require('./report-mail');
 
 const FIXED = {
   // 'ABC234': { btc: '3.9.65', bch: '1.5.47' },
+  R5Z5M8: { btc: '3.9.65', bch: '1.5.47' },      // an S19 XP was a BitAxe Hex
 };
 const HOUR = 36e5, IN_AN_HOUR = 6, IN_A_DAY = 20, REMEMBERED = 20;
 const PICTURES = 2, PICTURE = 230 * 1024;

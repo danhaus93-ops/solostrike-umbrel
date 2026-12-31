@@ -111,3 +111,27 @@ test('a miner with a Bitaxe\'s chip that does not say its model is what it is ca
   assert.deepEqual(see('bc04', { ...four, deviceModel: 'NerdQAxe++' }), ['NerdQaxe++', 'NerdQAxe++']);
   assert.deepEqual(see('nerdaxe', { ...one, deviceModel: 'Gamma' }), ['BitAxe Gamma', 'BitAxe Gamma']);
 });
+
+// The first report from a real Umbrel (Gavin, Dec 30): "miner 2: BitAxe Hex, says TNA-OS/S19-XP". An Antminer has the chips the Bitaxes
+// took over from it, a hundred of them, and by the chip alone it was a Bitaxe Hex of the maker "OSS"
+test('an Antminer is what it says it is, not a Bitaxe with its chip', () => {
+  const { applyAsicModelUpgrade } = require(path.join(SRC, 'state-transform.js'));
+  const see = (d, ua, name = 'rig') => {
+    const live = poller.extractEspMinerLive(d), known = detectMinerBest('bc1qexample.' + name, ua);
+    const w = applyAsicModelUpgrade({ name: 'bc1qexample.' + name, userAgent: ua, minerType: known.type, minerIcon: known.icon, minerVendor: known.vendor, live }, live);
+    return [w.minerType, w.minerVendor, w.live.model];
+  };
+  assert.deepEqual(see({ ASICModel: 'BM1366', asicCount: 110, activeBoards: 1, deviceModel: 'Antminer S19 XP' }, 'TNA-OS/S19-XP'), ['Antminer S19 XP', 'Bitmain', 'Antminer S19 XP']);
+  assert.deepEqual(see({ ASICModel: 'BM1366', asicCount: 330, deviceModel: 'Antminer S19 XP' }, 'sv2'), ['Antminer S19 XP', 'Bitmain', 'Antminer S19 XP'], 'by its page, when it calls itself nothing at the pool');
+  assert.deepEqual(see({ ASICModel: 'BM1368', asicCount: 324, deviceModel: 'Antminer S21' }, 'TNA-OS'), ['Antminer S21', 'Bitmain', 'Antminer S21'], 'was a NerdQaxe+');
+  assert.deepEqual(see({ ASICModel: 'BM1370', asicCount: 273, deviceModel: 'Antminer S21 XP' }, 'TNA-OS'), ['Antminer S21 XP', 'Bitmain', 'Antminer S21 XP'], 'was a NerdQaxe++');
+  // its page does not say: what it says at the pool, then its name, and never a Bitaxe
+  assert.deepEqual(see({ ASICModel: 'BM1366', asicCount: 110 }, 'TNA-OS/S19-XP'), ['Antminer S19 XP', 'Bitmain', 'ASIC (BM1366)']);
+  assert.deepEqual(see({ ASICModel: 'BM1366', asicCount: 110 }, 'TNA-OS', 's19xp'), ['Antminer S19 XP', 'Bitmain', 'ASIC (BM1366)']);
+  assert.deepEqual(see({ ASICModel: 'BM1370', asicCount: 91 }, ''), [null, null, 'ASIC (BM1370)']);
+  // an 8-chip board that says what it is was a NerdQaxe++, too
+  assert.deepEqual(see({ ASICModel: 'BM1370', asicCount: 8, deviceModel: 'NerdOCTAXE-γ' }, 'sv2'), ['NerdOctaxe', 'Shufps', 'NerdOCTAXE-γ']);
+  // the home boards with the most chips stay what they are
+  assert.deepEqual(see({ ASICModel: 'BM1366', asicCount: 6, deviceModel: 'hex', boardVersion: '302' }, 'bitaxe/BM1366/v2.12'), ['BitAxe Hex', 'OSS', 'BitAxe Hex']);
+  assert.deepEqual(see({ ASICModel: 'BM1370', asicCount: 12 }, 'NerdEKO/BM1370/v1.0.36'), ['NerdEKO', 'Shufps', 'NerdEKO']);
+});
