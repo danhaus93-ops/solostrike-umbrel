@@ -18,7 +18,8 @@
 //             every 90 days (auto). Independent read keypair (so the
 //             relay can't correlate our subscriptions vs publishing).
 //             Plaintext-to-encrypted migration runs once at boot.
-//   Tier 3:   Diversified relay pool (8 independent operators). Per-
+//   Tier 3:   Diversified relay pool (8 independent operators that
+//             work, from a longer list: relays.js). Per-
 //             broadcast random subset (publish to 5 of 8 each cycle so
 //             no single operator sees all our broadcasts). Timing
 //             jitter (5min ± 90s) defeats timing correlation.
@@ -72,17 +73,8 @@ try {
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-// Default relay pool (Tier 3: diversified — N=8 from independent operators)
-const DEFAULT_RELAYS = [
-  'wss://relay.damus.io',
-  'wss://nos.lol',
-  'wss://relay.primal.net',
-  'wss://nostr.mom',
-  'wss://eden.nostr.land',
-  'wss://nostr.bitcoiner.social',
-  'wss://nostr.oxtr.dev',
-  'wss://nostr-pub.wellorder.net',
-];
+// Which relays: relays.js, since 3.9.66. Eight at a time, from a longer list, those that work
+const { createRelays, LIST: RELAY_LIST, KEY: RELAY_KEY } = require('./relays');
 // Per-broadcast subset size — picks N random relays each cycle
 const PUBLISH_SUBSET_SIZE = 5;
 
@@ -315,14 +307,13 @@ const KEY_ROTATION_INTERVAL_MS = 90 * 24 * 60 * 60 * 1000;  // 90 days
 const ENCRYPTION_VERSION       = 'v1';
 
 // ── Utility — random subset selection ───────────────────────────────────────
-function pickRandomSubset(arr, n) {
-  if (arr.length <= n) return arr.slice();
+function shuffled(arr) {
   const copy = arr.slice();
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  return copy.slice(0, n);
+  return copy;
 }
 
 // ── Outlier filtering — Median Absolute Deviation ──────────────────────────
@@ -600,10 +591,11 @@ function validateAndExtractEvent(ev, ourPubkey) {
 
 // ── Main controller factory ─────────────────────────────────────────────────
 // week: this pool's own week (week-luck.js, createWeek); champions: who won the last one (createChampions)
-function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_RELAYS, timings = {}, week = null, champions = null, strikes = null }) {
+// relays: the list to go down, best first; relayKey, relayCheck: who may renew it, and what an address may look like (tests)
+function startNetworkStats({ state, cfg, savePersist, getLive, relays = RELAY_LIST, relayKey = RELAY_KEY, relayCheck, timings = {}, week = null, champions = null, strikes = null }) {
   const T = { grace: CONNECT_GRACE_MS, torWatchdog: TOR_WATCHDOG_MS, torRelayProbe: TOR_RELAY_PROBE_MS,
               torRecovery: 5 * 60 * 1000, reconnect: RECONNECT_DELAY_MS, health: 5000, handshake: 30 * 1000,
-              reconnectMax: RECONNECT_MAX_MS, steady: RELAY_STEADY_MS,
+              reconnectMax: RECONNECT_MAX_MS, steady: RELAY_STEADY_MS, judge: 25 * 1000, settle: 60 * 1000,
               ...timings };
   // ── Identity bootstrap ─────────────────────────────────────────────────
   // First boot: generate and encrypt. Existing install: decrypt. Plaintext
@@ -618,6 +610,11 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
   // log a failure only as a streak starts, and once more when it has reached the slowest retry
   const logFailure = (n) => n === 0 || (backoffMs(n) >= T.reconnectMax && backoffMs(n - 1) < T.reconnectMax);
   const subId = 'solostrike-' + crypto.randomBytes(4).toString('hex');
+  // 3.9.66: who is in use and who sits out, and why
+  const pool = createRelays({ list: relays, key: relayKey, verify: verifyEvent, ...(relayCheck ? { check: relayCheck } : null), saved: cfg.pulseRelays,
+    save: (o) => { cfg.pulseRelays = o; if (typeof savePersist === 'function') try { Promise.resolve(savePersist({ pulseRelays: o })).catch(() => {}); } catch { /* the next time */ } }, log: (l) => console.log(`[network-stats] ${l}`) });
+  const isOpen = (u) => sockets.has(u) && sockets.get(u).readyState === WebSocket.OPEN, openCount = () => [...sockets.keys()].filter(isOpen).length;
+  let round = null;                  // our latest message, and what became of it at each relay it went to
 
   function saveIdentity() {
     if (typeof savePersist === 'function') {
@@ -811,7 +808,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     const open = [...sockets.entries()].filter(([, w]) => w.readyState === WebSocket.OPEN);
     const offsets = open.map(([u]) => relayClock.get(u)).filter(Number.isFinite);
     state.networkStats.health = pulseHealth({
-      blockedBy, relaysConfigured: relays.length, relaysConnected: open.length, connectingSince, now: Date.now(),
+      blockedBy, relaysConfigured: pool.want, relaysConnected: Math.min(open.length, pool.want), connectingSince, now: Date.now(),
       clockSkewSec: medianOf(offsets), torState: cfg.pulseTorEnabled ? torHealth.state : 'off',
       torError: torHealth.lastError,
       // through Tor, connecting may take until the watchdog's verdict
@@ -925,6 +922,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
 
     ws.on('open', () => {
       openedAt.set(ws, Date.now());
+      if (openCount() === 1) backOnline(url);
       state.networkStats.relayStatus[url] = 'connected';
       console.log(`[network-stats] Connected to ${url} (mode=${mode})`);
       // v3.9.1: a relay reached through Tor proves Tor works
@@ -943,7 +941,8 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
         '#t': [TAG_NAME],
         since: sinceSec,
       };
-      ws.send(JSON.stringify(['REQ', subId, filter]));
+      const lists = pool.filter();       // and the newest list of relays, signed by us (relays.js)
+      ws.send(JSON.stringify(['REQ', subId, filter, ...(lists ? [lists] : [])]));
     });
 
     ws.on('message', (raw) => {
@@ -954,12 +953,17 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       if (msg[0] === 'EVENT') {
         // ['EVENT', subId, event]
         const ev = msg[2];
+        if (ev && relayKey && ev.pubkey === relayKey) { if (pool.renew(ev)) settle(); return; }
+        if (ev && round && ev.id === round.id && round.at[url]) round.at[url].heard = true;
         handleIncomingEvent(ev);
       } else if (msg[0] === 'NOTICE') {
         // Relay-level notice — log but don't drop
         if (msg[1]) console.log(`[network-stats] NOTICE from ${url}: ${msg[1]}`);
       } else if (msg[0] === 'OK') {
-        // Publish acknowledgment — fine
+        const r = round && msg[1] === round.id && round.at[url];      // taken, or turned away and why
+        if (r) { r.why = String(msg[3] || '').slice(0, 120); r.ok = msg[2] === true || /^duplicate/i.test(r.why); }
+      } else if (msg[0] === 'CLOSED') {
+        if (msg[1] === subId && sockets.get(url) === ws && pool.closed(url, String(msg[2] || '').slice(0, 120), openCount() - 1)) { drop(url); settle(); }
       } else if (msg[0] === 'EOSE') {
         // End of stored events — fine
       } else {
@@ -968,6 +972,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     });
 
     ws.on('error', (e) => {
+      ws._pulseWhy = e.message;
       const n = relayFails.get(url) || 0;
       if (logFailure(n)) {
         const next = backoffMs(n);
@@ -985,11 +990,38 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       relayClock.delete(url);
       // a connection that held a minute means the relay works: start over
       const up = openedAt.has(ws) ? Date.now() - openedAt.get(ws) : -1;
-      if (up >= T.steady) relayFails.delete(url);
-      else if (!ws._pulseClosedByUs) relayFails.set(url, (relayFails.get(url) || 0) + 1);
+      if (up >= T.steady) { relayFails.delete(url); pool.held(url); }
+      else if (!ws._pulseClosedByUs) {
+        relayFails.set(url, (relayFails.get(url) || 0) + 1);
+        if (pool.failed(url, ws._pulseWhy || 'hangs up', openCount())) { drop(url); settle(); updateHealth(); return; }
+      }
       scheduleReconnect(url);
       updateHealth();
     });
+  }
+
+  // ── 3.9.66: eight that work ──────────────────────────────────────────────
+  // Connects to those that are wanted now. One that no longer is stays until all of them have shown that they work, so
+  // there is never a moment with too few
+  function settle() {
+    if (cfg.privateMode || (cfg.privacy && cfg.privacy.pulse === false)) return;
+    pool.route(cfg.pulseTorEnabled && torHealth.state === 'ready' ? 'tor' : 'direct');
+    const want = pool.active(), works = (u) => isOpen(u) && (pool.proven(u) || !cfg.networkStatsEnabled);
+    for (const u of want) if (!sockets.has(u) && !reconnectTimers.has(u)) connectRelay(u);
+    for (const u of reconnectTimers.keys()) if (!want.includes(u)) drop(u);
+    const extra = [...sockets.keys()].filter((u) => !want.includes(u)), room = want.length + 3;
+    if (extra.length && want.every(works)) extra.forEach(drop);
+    else if (sockets.size > room) extra.sort((a, b) => pool.all().indexOf(b) - pool.all().indexOf(a)).slice(0, sockets.size - room).forEach(drop);
+  }
+  function drop(url) {
+    clearTimeout(reconnectTimers.get(url)); reconnectTimers.delete(url);
+    const ws = sockets.get(url); sockets.delete(url);
+    if (ws) { ws._pulseClosedByUs = true; try { ws.close(); } catch { /* gone already */ } }
+    relayFails.delete(url); relayClock.delete(url); delete state.networkStats.relayStatus[url];
+  }
+  // the first one to answer after none did: the others don't sit out the rest of their wait, up to a quarter of an hour
+  function backOnline(first) {
+    for (const u of [...reconnectTimers.keys()]) if (u !== first) { clearTimeout(reconnectTimers.get(u)); reconnectTimers.delete(u); relayFails.delete(u); connectRelay(u); }
   }
 
   function scheduleReconnect(url) {
@@ -1016,7 +1048,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     console.log(`[network-stats] All sockets closed (${reason}) — reconnecting…`);
     connectingSince = Date.now();
     updateHealth();
-    setTimeout(() => { relays.forEach(connectRelay); armTorWatchdog(); }, 250);
+    setTimeout(() => { settle(); armTorWatchdog(); }, 250);
   }
 
   // ── Event handling ──────────────────────────────────────────────────────
@@ -1407,16 +1439,21 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     try { signed = finalizeEvent(template, privkeyBytes); }
     catch (e) { console.log(`[network-stats] Sign failed: ${e.message}`); return; }
 
-    const connected = [...sockets.entries()]
-      .filter(([, ws]) => ws.readyState === WebSocket.OPEN);
-    const subset = pickRandomSubset(connected, PUBLISH_SUBSET_SIZE);
+    const connected = [...sockets.keys()].filter(isOpen);
+    const subset = pool.choose(connected, PUBLISH_SUBSET_SIZE, shuffled);
 
-    const payload = JSON.stringify(['EVENT', signed]);
+    const payload = JSON.stringify(['EVENT', signed]), mine = round = { id: signed.id, at: {}, over: new Map() };
     let publishedTo = 0;
-    for (const [url, ws] of subset) {
+    for (const url of subset) {
+      const ws = sockets.get(url); mine.at[url] = { ok: undefined, why: '', heard: false }; mine.over.set(url, ws);
       try { ws.send(payload); publishedTo++; }
       catch (e) { console.log(`[network-stats] Publish to ${url} failed: ${e.message}`); }
     }
+    // who took it, and passed it on? One whose connection broke meanwhile is not judged by it
+    setTimeout(() => {
+      for (const [u, ws] of mine.over) if (sockets.get(u) !== ws || ws.readyState !== WebSocket.OPEN) delete mine.at[u];
+      pool.judged(mine.at).forEach(drop); settle(); updateHealth();
+    }, T.judge);
     lastOwnBroadcastAt = now;
     console.log(`[network-stats] Published own stats to ${publishedTo}/${subset.length} relays (${connected.length} connected total)`);
   }
@@ -1479,7 +1516,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       } else {
         console.log('[network-stats] Private Mode OFF — resuming relay connections');
         connectingSince = Date.now();
-        relays.forEach(connectRelay);
+        settle();
         armTorWatchdog();
       }
     },
@@ -1601,7 +1638,8 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       const directConnections = connected.filter(w => w._pulseMode === 'direct').length;
       return {
         relays: {
-          configured: relays.length,
+          ...pool.view(),
+          configured: pool.want,
           connected: connected.length,
           tor: torConnections,
           direct: directConnections,
@@ -1626,7 +1664,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
       };
     },
     // 3.9.64: a report somebody sends goes over the same relays, the same way: through Tor when Pulse does
-    relays: () => relays.slice(),
+    relays: () => pool.inOrder(),
     route: (url) => { const { agent, headers } = buildSocketOptions(url); return { agent, headers }; },
     async setTorEnabled(enabled) {
       if (!SocksProxyAgent) {
@@ -1693,8 +1731,9 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
         console.warn(`[network-stats] Tor configured but unreachable (${probe.error}). Boot connecting direct; will retry Tor every 5min.`);
       }
     }
-    relays.forEach(connectRelay);
+    settle();
     armTorWatchdog();
+    setInterval(settle, T.settle);        // whose time on the bench is up gets another try
   })();
 
   // Background Tor health check — recovery loop.
@@ -1705,7 +1744,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
     let probe = await testSocksReachable(torHealth.activeUrl, 3000);
     // v3.9.1: Tor's port answering isn't enough (see armTorWatchdog)
     if (probe.ok) {
-      const r = await testTorRelay(relays[Math.floor(Math.random() * relays.length)], T.torRelayProbe);
+      pool.route('tor'); const some = pool.active(), r = await testTorRelay(some[Math.floor(Math.random() * some.length)], T.torRelayProbe); pool.route('direct');
       if (!r.ok) {
         probe = { ok: false, error: r.error };
         torHealth.lastError = 'no relay connected through Tor';
@@ -1746,7 +1785,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = DEFAULT_
   saveIdentity();
 
   console.log(`[network-stats v1.7.3] Started: participating=${!!cfg.networkStatsEnabled}, ` +
-    `relays=${relays.length}, tor=${cfg.pulseTorEnabled ? torHealth.state : 'off'}, ` +
+    `relays=${pool.want} of ${pool.all().length}, tor=${cfg.pulseTorEnabled ? torHealth.state : 'off'}, ` +
     `torUrl=${torHealth.activeUrl}, encryption=v1`);
 
   return controller;

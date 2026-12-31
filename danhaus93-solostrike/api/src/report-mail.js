@@ -52,16 +52,18 @@ function give(mail, url, { options = {}, wait = 12000, now = Date.now } = {}) {
   });
 }
 
-// To all of them at once. It counts as sent when `enough` have all of it, or one, once the others are through; the rest
-// goes on behind it. options(url): how that relay is reached
-async function post(mail, relays, { options = () => ({}), enough = 2, most = 30000, wait, now } = {}) {
-  let took = 0, left = relays.length, ready; const why = [], first = new Promise((r) => { ready = r; }), late = setTimeout(() => ready(), most);
-  for (const url of relays) {
-    give(mail, url, { options: options(url), wait, now }).then((r) => { if (r.ok) took++; else why.push(`${url.replace(/^wss?:\/\//, '')}: ${r.why}`); left--; if (took >= enough || !left) ready(); });
+// To eight at once (relays: best first), and to the next eight only if fewer than `enough` of them took it. It counts as sent
+// when `enough` have all of it, or one, once the others are through; the rest goes on behind it. options(url): how that
+// relay is reached
+async function post(mail, relays, { options = () => ({}), enough = 2, most = 30000, wait, now, at = 8 } = {}) {
+  let took = 0, asked = 0; const why = [];
+  for (let i = 0; i < relays.length && took < enough; i += at) {
+    const wave = relays.slice(i, i + at); let left = wave.length, ready; asked += wave.length;
+    const first = new Promise((r) => { ready = r; }), late = setTimeout(() => ready(), most);
+    for (const url of wave) give(mail, url, { options: options(url), wait, now }).then((r) => { if (r.ok) took++; else why.push(`${url.replace(/^wss?:\/\//, '')}: ${r.why}`); left--; if (took >= enough || !left) ready(); });
+    await first; clearTimeout(late);
   }
-  if (!relays.length) ready();
-  await first; clearTimeout(late);
-  return { ok: took > 0, took, asked: relays.length, why };
+  return { ok: took > 0, took, asked, why };
 }
 
 module.exports = { TO, KIND, TAG, PIECE, LETTERS, newId, lock, wrap, signed, give, post };

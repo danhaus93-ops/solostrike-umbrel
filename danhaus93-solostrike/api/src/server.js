@@ -2422,6 +2422,7 @@ async function main() {
   if (persist.pulseDeviceSalt) cfg.pulseDeviceSalt = persist.pulseDeviceSalt;
   if (typeof persist.pulseTorEnabled === 'boolean') cfg.pulseTorEnabled = persist.pulseTorEnabled;
   // v1.12.x: restore pulseFirstSeen so "Joined Nd ago" survives restarts
+  if (persist.pulseRelays && typeof persist.pulseRelays === 'object') cfg.pulseRelays = persist.pulseRelays;      // 3.9.66: which relays work here, and the newest list
   if (Number.isFinite(persist.pulseFirstSeen) && persist.pulseFirstSeen > 0) {
     cfg.pulseFirstSeen = persist.pulseFirstSeen;
   }
