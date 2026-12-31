@@ -5,7 +5,8 @@
 //
 // Two pools see each other on Pulse only if they meet at a relay. So everybody goes down THE SAME list IN THE SAME ORDER and
 // takes the first eight that work here; nobody picks his own. The first four are those of the old eight that still work:
-// there the versions before this one are met.
+// there the versions before this one are met. The others were tried three times on Dec 30, directly and through Tor, and no
+// two of them belong to the same owner.
 //
 // A relay works when it takes what we send AND gives it back to those who listen, ourselves among them. One that doesn't goes
 // on the bench, longer each time, and the next one of the list steps in. Never because of ourselves: while nobody gets
@@ -20,11 +21,11 @@ const LIST = [
   'wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://nostr.bitcoiner.social',
   'wss://relay.snort.social', 'wss://relay.nostr.net', 'wss://nostr.stakey.net', 'wss://relay.nostrcheck.me',
   'wss://freelay.sovbit.host', 'wss://soloco.nl', 'wss://nostr.data.haus', 'wss://nostr.hifish.org',
-  'wss://nostr.sathoarder.com', 'wss://nostr-02.yakihonne.com', 'wss://relay.nostr.wirednet.jp', 'wss://nostr.thebiglake.org',
-  'wss://relay.illuminodes.com', 'wss://nostr.spicyz.io', 'wss://relay.nostrverse.net', 'wss://relay.damus.io',
+  'wss://nostr.sathoarder.com', 'wss://relay.nostrhub.fr', 'wss://nostr-01.yakihonne.com', 'wss://nostr.thebiglake.org',
+  'wss://relay.nostr.wirednet.jp', 'wss://relay.illuminodes.com', 'wss://nostr.spicyz.io', 'wss://relay.ditto.pub',
 ];
 const WANT = 8;                    // in use at the same time
-const KEY = '';                    // who signs a renewed list
+const KEY = '7f3571909de7bc07a745fcdd725c221ada0c610a353e4523c836d1bfde60195b';      // who signs a renewed list
 const NAME = 'lonestrike-relays';  // what it is called on the relays (its d and its t)
 const KIND = 30078, LEAST = 8, MOST = 40;
 
