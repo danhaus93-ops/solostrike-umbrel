@@ -90,11 +90,11 @@ export function RollStrike({ value, frac, label }) {
 // a block, as a playing card
 export function RollCard({ b, w, first }) {
   const s = SUIT[b.height % 4], ink = b.height % 2 ? '#a81f2b' : '#0c5a3a';
-  const Corner = ({ t }) => <g transform={t}><path d={s} transform="translate(8 9) scale(.13)" fill={ink}/></g>;
+  const Corner = ({ turn }) => <g transform={turn}><path d={s} transform="translate(8 9) scale(.13)" fill={ink}/></g>;
   return (
     <svg viewBox="0 0 100 124" width={w} height={w * 1.24} style={{ display: 'block', overflow: 'visible', filter: first ? 'drop-shadow(0 0 8px rgba(255,214,130,.75))' : 'drop-shadow(0 3px 4px rgba(0,0,0,.55))' }} data-cube={b.height}>
       <rect x=".8" y=".8" width="98.4" height="122.4" rx="7" fill="#faf5e6" stroke={first ? '#e3b75f' : '#8f8468'} strokeWidth={first ? 2.4 : 1}/><rect x="4.6" y="4.6" width="90.8" height="114.8" rx="4.4" fill="none" stroke="#0c5a3a" strokeWidth=".7" opacity=".55"/>
-      <Corner t=""/><Corner t="rotate(180 50 62)"/>
+      {Corner({ turn: '' })}{Corner({ turn: 'rotate(180 50 62)' })}
       <path d={s} transform="translate(37 20) scale(.26)" fill={ink}/>
       <text x="50" y="72.4" textAnchor="middle" fontFamily="Limelight" fontSize="18" fill="#17100a">{fmtNum(b.height)}</text>
       <path d="M22 81H78" stroke="#b98a3c" strokeWidth=".9"/>

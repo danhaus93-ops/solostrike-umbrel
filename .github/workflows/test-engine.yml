@@ -254,7 +254,7 @@ jobs:
       # called the translator in lines only Cash draws, and never got it)
       - name: Every name the dashboard uses is defined
         working-directory: danhaus93-solostrike/ui
-        run: node --test ../../tests/ui/test_undefined_names.mjs
+        run: node --test ../../tests/ui/test_undefined_names.mjs ../../tests/ui/test_steady_parts.mjs
       # 3.9.46: and no text shows that the translator was not asked for, or does not know
       - name: Every text goes through the translator, in every language
         working-directory: danhaus93-solostrike/ui
@@ -353,6 +353,11 @@ jobs:
       - name: The trophy room, the Luckiest Striker and the pictures to share
         if: matrix.part != 'Cards'
         run: python3 -u tests/ui/test_trophies_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
+      # 3.9.69: numbers typed while the pool's updates come in. The page threw the field
+      # away with each of them, and an iPhone closed its number pad
+      - name: Typing a number
+        if: matrix.part != 'Cards'
+        run: python3 -u tests/ui/test_typing_browser.py --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }}
 
   steampunk:
     # The Steampunk theme (3.9.37), in both apps: only there for those who pick it,

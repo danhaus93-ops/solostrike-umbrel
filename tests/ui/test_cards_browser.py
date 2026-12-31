@@ -246,11 +246,12 @@ def dashboard(p, args):
     browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
         f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
-    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None, clock=None, at='', shares=None, ports=None):
+    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None, clock=None, at='', shares=None, ports=None, finger=False):
         """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast, .tell(type, dict):
-        another message, .hang_up(): its connections closed. shares: what /api/hunt-shares says. clock: a time to stand at (page.clock moves it on); at: the end of the address"""
+        another message, .hang_up(): its connections closed. shares: what /api/hunt-shares says. clock: a time to stand at (page.clock moves it on); at: the end of the address;
+        finger: on a phone, where a finger points"""
         # no service worker: in Safari's engine what the page asks through one passes by the answers below
-        ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block')
+        ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block', **({'has_touch': True, 'is_mobile': True} if finger else {}))
         keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': 'en',
                 'ss_theme_v1': theme or ('cash' if coin == 'bch' else 'classic'), 'ss_performance_mode_v1': 'true', **(store or {})}
         ctx.add_init_script('for (const [k, v] of Object.entries(%s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);' % json.dumps(keep))

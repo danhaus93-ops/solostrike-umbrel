@@ -25,6 +25,7 @@ import { heat } from './heat.js';
 import { drawnAt, fadeOut, fireScale } from './fire-scale.js';
 import FireTowers from './components/FireTowers.jsx';
 import RemoveMiner from './components/RemoveMiner.jsx';
+import NumberField from './components/NumberField.jsx';
 import LastShare from './components/LastShare.jsx';
 import { createConstellationCube } from './constellation-cube.js';
 import { pulseArt, floorsOf } from './components/looks/pulse.js';
@@ -4595,6 +4596,19 @@ function CarouselDots({ count, activeIndex, onJump }) {
 //
 // HISTORY: replaces DebugLayoutOverlay from rev68/69 which was URL-hash- and
 // localStorage-flag-toggled. This version is driven by ss_debug_settings_v1.
+// made here and not inside DebugOverlay: there, each update would make them all anew
+const DebugRow = ({ k, v, hi }) => (
+  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+    <span style={{ color: '#888' }}>{k}</span>
+    <span style={{ color: hi ? '#FF7A00' : '#39ff6a', fontWeight: hi ? 700 : 400, textAlign: 'right', wordBreak: 'break-all' }}>{String(v ?? '')}</span>
+  </div>
+);
+const DebugSection = ({ title }) => (
+  <div style={{ color: '#F5A623', fontWeight: 700, letterSpacing: '0.08em', marginTop: 6, marginBottom: 2, fontSize: 9 }}>
+    ── {title} ──
+  </div>
+);
+
 function DebugOverlay({ settings, onSettingsChange, appState }) {
   const [d, setD] = useState({});
   const [cacheName, setCacheName] = useState('…');
@@ -5136,18 +5150,6 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 
   if (!settings.enabled) return null;
 
-  const Row = ({ k, v, hi }) => (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-      <span style={{ color: '#888' }}>{k}</span>
-      <span style={{ color: hi ? '#FF7A00' : '#39ff6a', fontWeight: hi ? 700 : 400, textAlign: 'right', wordBreak: 'break-all' }}>{String(v ?? '')}</span>
-    </div>
-  );
-  const Section = ({ title }) => (
-    <div style={{ color: '#F5A623', fontWeight: 700, letterSpacing: '0.08em', marginTop: 6, marginBottom: 2, fontSize: 9 }}>
-      ── {title} ──
-    </div>
-  );
-
   // GAP threshold: slot has padding 0.65rem 0.65rem 4px 0.65rem (~14.4px total
   // top+bottom). The "gap" between slot and inner card IS that padding, not a
   // real bug — flag only when materially larger than expected.
@@ -5197,56 +5199,56 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 
       {settings.layout && (
         <>
-          <Section title="layout · viewport" />
-          <Row k="win" v={d.win}/>
-          <Row k="docEl" v={d.docEl}/>
-          <Row k="100dvh" v={d.dvh}/>
-          <Row k="header.h" v={d.headerH}/>
-          <Row k="footer.h" v={d.footerH}/>
-          <Section title="layout · carousel" />
-          <Row k="--carousel-h" v={d.carouselHVar}/>
-          <Row k="cs.height" v={d.cssH}/>
-          <Row k="rect" v={d.carouselR}/>
-          <Row k="WASTED" v={d.wasted} hi={hasWasted}/>
-          <Section title={`layout · slot[${d.slotIdx}/${d.slotCount}]`} />
-          <Row k="rect" v={d.slotR}/>
-          <Row k="cs.height" v={d.slotH}/>
-          <Row k="cs.min-h" v={d.slotMinH}/>
-          <Row k="cs.display" v={d.slotDisp} hi={d.slotDisp !== 'flex'}/>
-          <Row k="cs.flex-dir" v={d.slotDir} hi={d.slotDir !== 'column'}/>
-          <Section title="layout · inner card" />
-          <Row k="rect" v={d.innerR}/>
-          <Row k="cs.flex" v={d.innerFlex}/>
-          <Row k="cs.height" v={d.innerH}/>
-          <Row k="GAP (slot-inner)" v={d.gap} hi={hasGap}/>
+          <DebugSection title="layout · viewport" />
+          <DebugRow k="win" v={d.win}/>
+          <DebugRow k="docEl" v={d.docEl}/>
+          <DebugRow k="100dvh" v={d.dvh}/>
+          <DebugRow k="header.h" v={d.headerH}/>
+          <DebugRow k="footer.h" v={d.footerH}/>
+          <DebugSection title="layout · carousel" />
+          <DebugRow k="--carousel-h" v={d.carouselHVar}/>
+          <DebugRow k="cs.height" v={d.cssH}/>
+          <DebugRow k="rect" v={d.carouselR}/>
+          <DebugRow k="WASTED" v={d.wasted} hi={hasWasted}/>
+          <DebugSection title={`layout · slot[${d.slotIdx}/${d.slotCount}]`} />
+          <DebugRow k="rect" v={d.slotR}/>
+          <DebugRow k="cs.height" v={d.slotH}/>
+          <DebugRow k="cs.min-h" v={d.slotMinH}/>
+          <DebugRow k="cs.display" v={d.slotDisp} hi={d.slotDisp !== 'flex'}/>
+          <DebugRow k="cs.flex-dir" v={d.slotDir} hi={d.slotDir !== 'column'}/>
+          <DebugSection title="layout · inner card" />
+          <DebugRow k="rect" v={d.innerR}/>
+          <DebugRow k="cs.flex" v={d.innerFlex}/>
+          <DebugRow k="cs.height" v={d.innerH}/>
+          <DebugRow k="GAP (slot-inner)" v={d.gap} hi={hasGap}/>
         </>
       )}
 
       {settings.state && (
         <>
-          <Section title="state" />
-          <Row k="mode" v={d.mode}/>
-          <Row k="≤767px" v={d.cMatch}/>
-          <Row k="≥768px" v={d.gMatch}/>
-          <Row k="body" v={d.body}/>
-          <Row k="useCarousel" v={appState?.useCarousel}/>
-          <Row k="minimalMode" v={appState?.minimalMode}/>
-          <Row k="splash done" v={appState?.minSplashElapsed}/>
-          <Row k="carouselEnabled" v={appState?.carouselEnabled}/>
-          <Row k="uptime" v={d.uptime}/>
-          <Row k="timezone" v={d.tz}/>
-          <Row k="locale" v={d.locale}/>
+          <DebugSection title="state" />
+          <DebugRow k="mode" v={d.mode}/>
+          <DebugRow k="≤767px" v={d.cMatch}/>
+          <DebugRow k="≥768px" v={d.gMatch}/>
+          <DebugRow k="body" v={d.body}/>
+          <DebugRow k="useCarousel" v={appState?.useCarousel}/>
+          <DebugRow k="minimalMode" v={appState?.minimalMode}/>
+          <DebugRow k="splash done" v={appState?.minSplashElapsed}/>
+          <DebugRow k="carouselEnabled" v={appState?.carouselEnabled}/>
+          <DebugRow k="uptime" v={d.uptime}/>
+          <DebugRow k="timezone" v={d.tz}/>
+          <DebugRow k="locale" v={d.locale}/>
         </>
       )}
 
       {settings.network && (
         <>
-          <Section title="network" />
-          <Row k="pool loaded" v={appState?.poolStateLoaded}/>
-          <Row k="last update" v={appState?.poolLastUpdate || '—'}/>
-          <Row k="connected" v={appState?.connected}/>
-          <Row k="status" v={appState?.poolStatus || '—'}/>
-          <Row k="ports" v={(() => {
+          <DebugSection title="network" />
+          <DebugRow k="pool loaded" v={appState?.poolStateLoaded}/>
+          <DebugRow k="last update" v={appState?.poolLastUpdate || '—'}/>
+          <DebugRow k="connected" v={appState?.connected}/>
+          <DebugRow k="status" v={appState?.poolStatus || '—'}/>
+          <DebugRow k="ports" v={(() => {
             const p = appState?.stratumHealth?.ports;
             if (!p || typeof p !== 'object') return '—';
             const entries = Object.entries(p);
@@ -5258,21 +5260,21 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 
       {settings.build && (
         <>
-          <Section title="build" />
-          <Row k="compose v" v={appState?.composeVersion || '—'}/>
-          <Row k="cache" v={cacheName}/>
-          <Row k="sw state" v={d.swState}/>
-          <Row k="sw scope" v={d.swScope}/>
-          <Row k="path" v={d.href}/>
+          <DebugSection title="build" />
+          <DebugRow k="compose v" v={appState?.composeVersion || '—'}/>
+          <DebugRow k="cache" v={cacheName}/>
+          <DebugRow k="sw state" v={d.swState}/>
+          <DebugRow k="sw scope" v={d.swScope}/>
+          <DebugRow k="path" v={d.href}/>
           {swRegs.length > 0 && (
             <>
-              <Section title={`SW registrations (${swRegs.length})`} />
+              <DebugSection title={`SW registrations (${swRegs.length})`} />
               {swRegs.map((r, i) => (
                 <React.Fragment key={i}>
-                  <Row k={`#${i} scope`} v={r.scope}/>
-                  <Row k="  active" v={r.active || '—'}/>
-                  <Row k="  waiting" v={r.waiting || '—'} hi={!!r.waiting}/>
-                  <Row k="  installing" v={r.installing || '—'} hi={!!r.installing}/>
+                  <DebugRow k={`#${i} scope`} v={r.scope}/>
+                  <DebugRow k="  active" v={r.active || '—'}/>
+                  <DebugRow k="  waiting" v={r.waiting || '—'} hi={!!r.waiting}/>
+                  <DebugRow k="  installing" v={r.installing || '—'} hi={!!r.installing}/>
                 </React.Fragment>
               ))}
             </>
@@ -5282,40 +5284,40 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 
       {settings.performance && (
         <>
-          <Section title="performance" />
-          <Row k="fps" v={`${d.fps ?? '—'} (avg ${d.fpsAvg ?? '—'})`} hi={typeof d.fps === 'number' && d.fps < 30}/>
-          <Row k="long tasks" v={d.longTasks} hi={d.longTasks > 20}/>
-          <Row k="DOM nodes" v={d.domNodes}/>
-          {d.mem && <Row k="mem used" v={d.mem.used}/>}
-          {d.mem && <Row k="mem total" v={d.mem.total}/>}
-          {d.mem && <Row k="mem limit" v={d.mem.limit}/>}
-          {!d.mem && <Row k="mem" v="(Safari/FF — n/a)"/>}
-          {d.nav && <Row k="ttfb" v={d.nav.ttfb}/>}
-          {d.nav && <Row k="dcl" v={d.nav.dcl}/>}
-          {d.nav && <Row k="load" v={d.nav.load}/>}
-          {d.nav && <Row k="nav type" v={d.nav.type}/>}
+          <DebugSection title="performance" />
+          <DebugRow k="fps" v={`${d.fps ?? '—'} (avg ${d.fpsAvg ?? '—'})`} hi={typeof d.fps === 'number' && d.fps < 30}/>
+          <DebugRow k="long tasks" v={d.longTasks} hi={d.longTasks > 20}/>
+          <DebugRow k="DOM nodes" v={d.domNodes}/>
+          {d.mem && <DebugRow k="mem used" v={d.mem.used}/>}
+          {d.mem && <DebugRow k="mem total" v={d.mem.total}/>}
+          {d.mem && <DebugRow k="mem limit" v={d.mem.limit}/>}
+          {!d.mem && <DebugRow k="mem" v="(Safari/FF — n/a)"/>}
+          {d.nav && <DebugRow k="ttfb" v={d.nav.ttfb}/>}
+          {d.nav && <DebugRow k="dcl" v={d.nav.dcl}/>}
+          {d.nav && <DebugRow k="load" v={d.nav.load}/>}
+          {d.nav && <DebugRow k="nav type" v={d.nav.type}/>}
         </>
       )}
 
       {settings.errors && (
         <>
-          <Section title={`errors (${d.errCount || 0} err · ${d.rejCount || 0} rej)`} />
-          {(!d.errCount && !d.rejCount) && <Row k="status" v="clean ✓"/>}
+          <DebugSection title={`errors (${d.errCount || 0} err · ${d.rejCount || 0} rej)`} />
+          {(!d.errCount && !d.rejCount) && <DebugRow k="status" v="clean ✓"/>}
           {(d.recentErrors || []).map((e, i) => (
-            <Row key={'e'+i} k={new Date(e.ts).toLocaleTimeString()} v={`${e.msg} @${e.src.split('/').pop()}:${e.lineno}`} hi/>
+            <DebugRow key={'e'+i} k={new Date(e.ts).toLocaleTimeString()} v={`${e.msg} @${e.src.split('/').pop()}:${e.lineno}`} hi/>
           ))}
           {(d.recentRejections || []).map((r, i) => (
-            <Row key={'r'+i} k={new Date(r.ts).toLocaleTimeString()} v={`reject: ${r.reason}`} hi/>
+            <DebugRow key={'r'+i} k={new Date(r.ts).toLocaleTimeString()} v={`reject: ${r.reason}`} hi/>
           ))}
         </>
       )}
 
       {settings.consoleLog && (
         <>
-          <Section title={`console (${(d.consoleEntries || []).length})`} />
-          {!d.consoleEntries?.length && <Row k="—" v="(no logs captured)"/>}
+          <DebugSection title={`console (${(d.consoleEntries || []).length})`} />
+          {!d.consoleEntries?.length && <DebugRow k="—" v="(no logs captured)"/>}
           {(d.consoleEntries || []).map((c, i) => (
-            <Row key={'c'+i}
+            <DebugRow key={'c'+i}
               k={new Date(c.ts).toLocaleTimeString().slice(0,8) + ' ' + c.level}
               v={c.text}
               hi={c.level === 'error' || c.level === 'warn'}/>
@@ -5325,10 +5327,10 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 
       {settings.api && (
         <>
-          <Section title={`api (${(d.apiEntries || []).length} recent)`} />
-          {!d.apiEntries?.length && <Row k="—" v="(no fetch calls)"/>}
+          <DebugSection title={`api (${(d.apiEntries || []).length} recent)`} />
+          {!d.apiEntries?.length && <DebugRow k="—" v="(no fetch calls)"/>}
           {(d.apiEntries || []).map((a, i) => (
-            <Row key={'a'+i}
+            <DebugRow key={'a'+i}
               k={`${a.method} ${a.url.replace(/^https?:\/\/[^/]+/, '')}`}
               v={`${a.status} · ${a.ms}ms`}
               hi={typeof a.status === 'number' ? (a.status >= 400 || a.ms > 1000) : true}/>
@@ -5338,66 +5340,66 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 
       {settings.device && (
         <>
-          <Section title="device" />
-          <Row k="DPR" v={d.dpr}/>
-          <Row k="online" v={d.online} hi={d.online === false}/>
-          <Row k="connection" v={d.connType}/>
-          <Row k="downlink" v={d.connDownlink}/>
-          <Row k="save-data" v={d.connSaveData}/>
-          <Row k="touch pts" v={d.touchPoints}/>
-          <Row k="orientation" v={d.orient}/>
-          <Row k="prefers-dark" v={d.prefersDark}/>
-          <Row k="reduced-motion" v={d.prefersReducedMotion}/>
-          <Row k="safe-area t/r/b/l" v={d.safeArea}/>
-          <Row k="vv size" v={d.vvSize}/>
-          <Row k="vv offset" v={d.vvOffset}/>
-          <Row k="vv scale" v={d.vvScale}/>
-          <Row k="UA" v={d.ua}/>
+          <DebugSection title="device" />
+          <DebugRow k="DPR" v={d.dpr}/>
+          <DebugRow k="online" v={d.online} hi={d.online === false}/>
+          <DebugRow k="connection" v={d.connType}/>
+          <DebugRow k="downlink" v={d.connDownlink}/>
+          <DebugRow k="save-data" v={d.connSaveData}/>
+          <DebugRow k="touch pts" v={d.touchPoints}/>
+          <DebugRow k="orientation" v={d.orient}/>
+          <DebugRow k="prefers-dark" v={d.prefersDark}/>
+          <DebugRow k="reduced-motion" v={d.prefersReducedMotion}/>
+          <DebugRow k="safe-area t/r/b/l" v={d.safeArea}/>
+          <DebugRow k="vv size" v={d.vvSize}/>
+          <DebugRow k="vv offset" v={d.vvOffset}/>
+          <DebugRow k="vv scale" v={d.vvScale}/>
+          <DebugRow k="UA" v={d.ua}/>
         </>
       )}
 
       {settings.caches && (
         <>
-          <Section title={`cache storage (${cacheDetails.length})`} />
-          {!cacheDetails.length && <Row k="—" v="(none)"/>}
+          <DebugSection title={`cache storage (${cacheDetails.length})`} />
+          {!cacheDetails.length && <DebugRow k="—" v="(none)"/>}
           {cacheDetails.map(([name, count]) => (
-            <Row key={name} k={name} v={count + ' entries'}/>
+            <DebugRow key={name} k={name} v={count + ' entries'}/>
           ))}
-          <Section title="storage estimate" />
+          <DebugSection title="storage estimate" />
           {storageEstimate ? (
             <>
-              {storageEstimate.note && <Row k="note" v={storageEstimate.note}/>}
-              {!storageEstimate.note && <Row k="usage" v={storageEstimate.usage}/>}
-              {!storageEstimate.note && <Row k="quota" v={storageEstimate.quota}/>}
-              {!storageEstimate.note && <Row k="used %" v={storageEstimate.pct} hi={parseFloat(storageEstimate.pct) > 80}/>}
-              {!storageEstimate.note && <Row k="persisted" v={String(storageEstimate.persisted)}/>}
+              {storageEstimate.note && <DebugRow k="note" v={storageEstimate.note}/>}
+              {!storageEstimate.note && <DebugRow k="usage" v={storageEstimate.usage}/>}
+              {!storageEstimate.note && <DebugRow k="quota" v={storageEstimate.quota}/>}
+              {!storageEstimate.note && <DebugRow k="used %" v={storageEstimate.pct} hi={parseFloat(storageEstimate.pct) > 80}/>}
+              {!storageEstimate.note && <DebugRow k="persisted" v={String(storageEstimate.persisted)}/>}
             </>
-          ) : <Row k="…" v="loading"/>}
+          ) : <DebugRow k="…" v="loading"/>}
         </>
       )}
 
       {settings.transport && (
         <>
-          <Section title={`transport · WS (${d.wsList?.length || 0})`} />
-          {!d.wsList?.length && <Row k="—" v="(no WebSockets)"/>}
+          <DebugSection title={`transport · WS (${d.wsList?.length || 0})`} />
+          {!d.wsList?.length && <DebugRow k="—" v="(no WebSockets)"/>}
           {(d.wsList || []).map((w, i) => (
             <React.Fragment key={'ws'+i}>
-              <Row k={`#${i} url`} v={w.url}/>
-              <Row k="  state" v={w.state} hi={w.state !== 'OPEN'}/>
-              <Row k="  msgs" v={w.msgs}/>
-              <Row k="  last msg" v={w.lastMsg}/>
-              {w.closeCode != null && <Row k="  close code" v={w.closeCode} hi/>}
-              {w.closeReason && <Row k="  close reason" v={w.closeReason}/>}
+              <DebugRow k={`#${i} url`} v={w.url}/>
+              <DebugRow k="  state" v={w.state} hi={w.state !== 'OPEN'}/>
+              <DebugRow k="  msgs" v={w.msgs}/>
+              <DebugRow k="  last msg" v={w.lastMsg}/>
+              {w.closeCode != null && <DebugRow k="  close code" v={w.closeCode} hi/>}
+              {w.closeReason && <DebugRow k="  close reason" v={w.closeReason}/>}
             </React.Fragment>
           ))}
-          <Section title={`transport · SSE (${d.esList?.length || 0})`} />
-          {!d.esList?.length && <Row k="—" v="(no EventSources)"/>}
+          <DebugSection title={`transport · SSE (${d.esList?.length || 0})`} />
+          {!d.esList?.length && <DebugRow k="—" v="(no EventSources)"/>}
           {(d.esList || []).map((e, i) => (
             <React.Fragment key={'es'+i}>
-              <Row k={`#${i} url`} v={e.url}/>
-              <Row k="  state" v={e.state} hi={e.state !== 'OPEN'}/>
-              <Row k="  msgs" v={e.msgs}/>
-              <Row k="  last msg" v={e.lastMsg}/>
+              <DebugRow k={`#${i} url`} v={e.url}/>
+              <DebugRow k="  state" v={e.state} hi={e.state !== 'OPEN'}/>
+              <DebugRow k="  msgs" v={e.msgs}/>
+              <DebugRow k="  last msg" v={e.lastMsg}/>
             </React.Fragment>
           ))}
         </>
@@ -5405,13 +5407,13 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 
       {settings.resources && (
         <>
-          <Section title={`resources (slow/large, ${d.resourceList?.length || 0})`} />
-          {!d.resourceList?.length && <Row k="—" v="(none flagged)"/>}
+          <DebugSection title={`resources (slow/large, ${d.resourceList?.length || 0})`} />
+          {!d.resourceList?.length && <DebugRow k="—" v="(none flagged)"/>}
           {(d.resourceList || []).map((r, i) => {
             const path = r.name.replace(/^https?:\/\/[^/]+/, '');
             const sizeKB = r.size ? (r.size / 1024).toFixed(0) + 'KB' : '?';
             return (
-              <Row key={'r'+i}
+              <DebugRow key={'r'+i}
                 k={`${r.type} ${path.split('/').pop() || path}`}
                 v={`${r.dur}ms · ${sizeKB}`}
                 hi={r.dur > 1000 || r.size > 524288}/>
@@ -5422,89 +5424,89 @@ function DebugOverlay({ settings, onSettingsChange, appState }) {
 
       {settings.visibility && (
         <>
-          <Section title="visibility" />
-          <Row k="state" v={d.visState} hi={d.visState !== 'visible'}/>
-          <Row k="transitions" v={d.visTransitions}/>
-          <Row k="last change" v={d.visAge}/>
-          <Row k="wakeLock API" v={d.wakeLockSupported}/>
-          <Row k="uptime" v={d.uptime}/>
+          <DebugSection title="visibility" />
+          <DebugRow k="state" v={d.visState} hi={d.visState !== 'visible'}/>
+          <DebugRow k="transitions" v={d.visTransitions}/>
+          <DebugRow k="last change" v={d.visAge}/>
+          <DebugRow k="wakeLock API" v={d.wakeLockSupported}/>
+          <DebugRow k="uptime" v={d.uptime}/>
         </>
       )}
 
       {settings.battery && (
         <>
-          <Section title="battery" />
-          {!d.battery && <Row k="—" v="(API unavailable on this browser)"/>}
-          {d.battery && <Row k="level" v={d.battery.level + '%'} hi={d.battery.level < 20}/>}
-          {d.battery && <Row k="charging" v={d.battery.charging}/>}
-          {d.battery && d.battery.charging && <Row k="time to full" v={d.battery.chargingTime}/>}
-          {d.battery && !d.battery.charging && <Row k="time remain" v={d.battery.dischargingTime}/>}
+          <DebugSection title="battery" />
+          {!d.battery && <DebugRow k="—" v="(API unavailable on this browser)"/>}
+          {d.battery && <DebugRow k="level" v={d.battery.level + '%'} hi={d.battery.level < 20}/>}
+          {d.battery && <DebugRow k="charging" v={d.battery.charging}/>}
+          {d.battery && d.battery.charging && <DebugRow k="time to full" v={d.battery.chargingTime}/>}
+          {d.battery && !d.battery.charging && <DebugRow k="time remain" v={d.battery.dischargingTime}/>}
         </>
       )}
 
       {settings.webgl && (
         <>
-          <Section title={`webgl · canvases (${d.canvases?.length || 0})`} />
-          {!d.canvases?.length && <Row k="—" v="(no canvas elements)"/>}
+          <DebugSection title={`webgl · canvases (${d.canvases?.length || 0})`} />
+          {!d.canvases?.length && <DebugRow k="—" v="(no canvas elements)"/>}
           {(d.canvases || []).map((c) => (
             <React.Fragment key={c.i}>
-              <Row k={`#${c.i} cls`} v={c.cls}/>
-              <Row k="  intrinsic" v={c.intrinsic}/>
-              <Row k="  rendered" v={c.rendered}/>
+              <DebugRow k={`#${c.i} cls`} v={c.cls}/>
+              <DebugRow k="  intrinsic" v={c.intrinsic}/>
+              <DebugRow k="  rendered" v={c.rendered}/>
             </React.Fragment>
           ))}
-          <Section title="webgl · gpu" />
-          <Row k="renderer" v={gpuRenderer || '(unmasked info unavailable)'}/>
-          <Row k="ctx loss" v={d.ctxLoss || 0} hi={d.ctxLoss > 0}/>
+          <DebugSection title="webgl · gpu" />
+          <DebugRow k="renderer" v={gpuRenderer || '(unmasked info unavailable)'}/>
+          <DebugRow k="ctx loss" v={d.ctxLoss || 0} hi={d.ctxLoss > 0}/>
         </>
       )}
 
       {settings.capabilities && (
         <>
-          <Section title="capabilities" />
-          {!capabilities && <Row k="…" v="probing"/>}
+          <DebugSection title="capabilities" />
+          {!capabilities && <DebugRow k="…" v="probing"/>}
           {capabilities && Object.entries(capabilities).map(([k, v]) => (
-            <Row key={k} k={k} v={v ? '✓' : '✗'} hi={!v && (k === 'isSecure' || k === 'ServiceWorker')}/>
+            <DebugRow key={k} k={k} v={v ? '✓' : '✗'} hi={!v && (k === 'isSecure' || k === 'ServiceWorker')}/>
           ))}
         </>
       )}
 
       {settings.theme && (
         <>
-          <Section title={`theme vars (${Object.keys(themeVars).length})`} />
-          {!Object.keys(themeVars).length && <Row k="—" v="(none found in :root rules)"/>}
+          <DebugSection title={`theme vars (${Object.keys(themeVars).length})`} />
+          {!Object.keys(themeVars).length && <DebugRow k="—" v="(none found in :root rules)"/>}
           {Object.entries(themeVars).map(([k, v]) => (
-            <Row key={k} k={k} v={v}/>
+            <DebugRow key={k} k={k} v={v}/>
           ))}
         </>
       )}
 
       {settings.pool && (
         <>
-          <Section title="pool detail" />
-          <Row k="workers" v={d.totalWorkers ?? '—'}/>
+          <DebugSection title="pool detail" />
+          <DebugRow k="workers" v={d.totalWorkers ?? '—'}/>
           {d.workerCounts && Object.entries(d.workerCounts).map(([s, n]) => (
-            <Row key={s} k={`  ${s}`} v={n}/>
+            <DebugRow key={s} k={`  ${s}`} v={n}/>
           ))}
-          <Row k="hashrate" v={d.totalHr != null ? d.totalHr : '—'}/>
-          <Row k="last share" v={d.lastShareAge ?? '—'}/>
-          <Row k="recent blocks" v={d.recentBlocks ?? '—'}/>
+          <DebugRow k="hashrate" v={d.totalHr != null ? d.totalHr : '—'}/>
+          <DebugRow k="last share" v={d.lastShareAge ?? '—'}/>
+          <DebugRow k="recent blocks" v={d.recentBlocks ?? '—'}/>
         </>
       )}
 
       {settings.interaction && (
         <>
-          <Section title="interaction" />
-          <Row k="last tap" v={d.lastTap}/>
-          <Row k="idle" v={d.idle}/>
+          <DebugSection title="interaction" />
+          <DebugRow k="last tap" v={d.lastTap}/>
+          <DebugRow k="idle" v={d.idle}/>
         </>
       )}
 
       {settings.storage && (
         <>
-          <Section title={`storage (${(d.storageEntries || []).length}${d.storageSizeKB ? ' · ' + d.storageSizeKB : ''})`} />
+          <DebugSection title={`storage (${(d.storageEntries || []).length}${d.storageSizeKB ? ' · ' + d.storageSizeKB : ''})`} />
           {(d.storageEntries || []).map(([k, v]) => (
-            <Row key={k} k={k.replace(/^ss_/, '')} v={v}/>
+            <DebugRow key={k} k={k.replace(/^ss_/, '')} v={v}/>
           ))}
         </>
       )}
@@ -5643,12 +5645,11 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
 
         {/* Three port chips — tap to copy stratum URL */}
         <div style={{display:'flex', gap:6, marginTop:8}}>
-          <PortChip port={LS_PORTS.main} accent="var(--amber)" />
+          {PortChip({ port: LS_PORTS.main, accent: "var(--amber)" })}
           {/* LoneStrike Cash has one V1 port: no hobby or TLS port */}
-          {!IS_CASH && <PortChip port={LS_PORTS.hobby} accent="var(--text-1)" />}
-          {!IS_CASH && <PortChip port={LS_PORTS.tls} accent="var(--cyan)" ssl />}
-          {LS_PORTS.sv2Pubkey && (<PortChip port={LS_PORTS.sv2} accent={IS_CASH ? 'var(--cyan)' : 'var(--sv2, rgba(245,166,35,0.8))'}
-            urlOverride={`stratum2+tcp://${host}:${LS_PORTS.sv2}/${LS_PORTS.sv2Pubkey}`} />)}
+          {!IS_CASH && PortChip({ port: LS_PORTS.hobby, accent: "var(--text-1)" })}
+          {!IS_CASH && PortChip({ port: LS_PORTS.tls, accent: "var(--cyan)", ssl: true })}
+          {LS_PORTS.sv2Pubkey && (PortChip({ port: LS_PORTS.sv2, accent: IS_CASH ? 'var(--cyan)' : 'var(--sv2, rgba(245,166,35,0.8))', urlOverride: `stratum2+tcp://${host}:${LS_PORTS.sv2}/${LS_PORTS.sv2Pubkey}` }))}
         </div>
         <div style={{...helperStyle, marginTop:5, fontSize:'0.6rem'}}>
           {IS_CASH
@@ -6176,6 +6177,13 @@ function HealthStatusCard({ tt = (x) => x, onOpen, lastShareAt = null, lastBlock
 
 // ── System Health Detail Modal (v1.8.4) ───────────────────────────────────────
 // Pattern matches existing ShareStatsModal (fixed-overlay, click-outside-to-close).
+const HealthDot = ({ color }) => (
+  <span style={{
+    display:'inline-block', width:10, height:10, borderRadius:'50%',
+    background:color, marginInlineEnd:10, boxShadow:`0 0 8px ${color}`,
+    flexShrink:0,
+  }}/>
+);
 function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
   const [health, setHealth] = useState(initialHealth);
   const [refreshing, setRefreshing] = useState(false);
@@ -6197,14 +6205,6 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
   useEscape(onClose);
 
   const dotColor = (status) => HEALTH_COLOR[status] || 'var(--text-3)';
-  const Dot = ({ color }) => (
-    <span style={{
-      display:'inline-block', width:10, height:10, borderRadius:'50%',
-      background:color, marginInlineEnd:10, boxShadow:`0 0 8px ${color}`,
-      flexShrink:0,
-    }}/>
-  );
-
   const fmtBytes = (b) => {
     if (!b || !Number.isFinite(b)) return '—';
     if (b < 1024) return `${b} B`;
@@ -6293,7 +6293,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
                 border:'1px solid var(--border)', marginBottom:3,
               }}>
                 <span style={{display:'flex', alignItems:'center', fontFamily:'var(--fd)', fontSize:'0.65rem', letterSpacing:'0.08em', color:'var(--text-2)'}}>
-                  <Dot color={dotColor(status)}/>{tt(row.label)}
+                  <HealthDot color={dotColor(status)}/>{tt(row.label)}
                 </span>
                 <span style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--text-1)', textAlign:'right'}}>
                   {value}
@@ -6904,13 +6904,11 @@ function TempThresholdSection({ tt = (x) => x }) {
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div>
             <div style={{ ...lbl, color: 'var(--amber)', marginBottom: 6 }}>{tt('Warn')} °C</div>
-            <input type="number" min="40" max="115" value={t.amber} style={numStyle}
-              onChange={(e) => commit({ ...t, amber: parseInt(e.target.value || TEMP_DEFAULTS.amber, 10) })}/>
+            <NumberField aria-label={tt('Warn') + ' °C'} style={numStyle} value={t.amber} atOnce fit={(n) => clampTo(Math.round(n), 40, 115)} onValue={(amber) => commit({ ...t, amber })}/>
           </div>
           <div>
             <div style={{ ...lbl, color: 'var(--red)', marginBottom: 6 }}>{tt('Hot')} °C</div>
-            <input type="number" min="41" max="120" value={t.red} style={numStyle}
-              onChange={(e) => commit({ ...t, red: parseInt(e.target.value || TEMP_DEFAULTS.red, 10) })}/>
+            <NumberField aria-label={tt('Hot') + ' °C'} style={numStyle} value={t.red} atOnce fit={(n) => clampTo(Math.round(n), 41, 120)} onValue={(red) => commit({ ...t, red })}/>
           </div>
           <button onClick={() => commit({ ...TEMP_DEFAULTS })} style={{ padding: '6px 10px', fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.08em', textTransform: 'uppercase', cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--bg-raised)', color: 'var(--text-2)' }}>{tt('Reset')}</button>
         </div>
@@ -11192,7 +11190,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           </div>
           <PulseJoinButton join={pulseJoinState(networkStats)} onJoin={onJoinPulse} onOpenSettings={onOpenSettings} tt={tt}/>
         </div>
-        <StampSolo/>
+        {StampSolo()}
       </div>
     );
   }
@@ -11444,7 +11442,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
           )}
         </div>
         </div>
-        <StampSolo/>
+        {StampSolo()}
       </div>
     ) : (
     <div style={{...card, position:'relative', minWidth:0, maxWidth:'100%', overflow:'hidden', display:'flex', flexDirection:'column', height:'100%'}} className="fade-in ss-card-chrome">
@@ -11769,7 +11767,7 @@ const PulsePanel = React.memo(function PulsePanel_Impl({ networkStats, onOpenSet
       </>
       )}
       </div>
-      <StampSolo/>
+      {StampSolo()}
     </div>
     )}
     {/* v1.11.x: Strike Mesh Simulator — full-screen modal mounted
@@ -12801,7 +12799,7 @@ function StrikersModal({ tt = (x) => x, networkStats, netDiff = null, onClose, o
             {tt('Hashrate is self-reported, not verified — figures are approximate and an ambient community snapshot, not exact measurements.')}
           </div>
 
-          <DistributionBar/>
+          {DistributionBar()}
 
           {/* v1.11.2: personal hashrate goal tracker */}
           {/* v1.11.6: convert ownPeer.hashrate from raw H/s to TH/s (peer
@@ -12813,13 +12811,11 @@ function StrikersModal({ tt = (x) => x, networkStats, netDiff = null, onClose, o
               <div style={section}>
                 <div style={{...secTitle, display:'flex', justifyContent:'space-between', alignItems:'center'}}>
                   <span>{tt('▸ Personal Goal')} {goal > 0 && <>· {goal} TH/s</>}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="10"
+                  <NumberField
                     placeholder={tt("Goal (TH/s)")}
-                    value={hashGoal || ''}
-                    onChange={e => setHashGoal(parseFloat(e.target.value) || 0)}
+                    aria-label={tt("Goal (TH/s)")}
+                    value={hashGoal || 0} none={0} decimal
+                    onValue={setHashGoal}
                     style={{
                       background:'var(--bg-raised)',
                       border:'1px solid var(--border)',
@@ -12932,7 +12928,7 @@ function StrikersModal({ tt = (x) => x, networkStats, netDiff = null, onClose, o
 
           </div>
 
-          <RecentStrikesTicker/>
+          {RecentStrikesTicker()}
 
           <div style={{
             borderTop:'1px dashed rgba(var(--amber-rgb),0.18)',
@@ -13498,10 +13494,10 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
               <div style={section}>
                 <div style={secTitle}>{tt('▸ Strike Horizon')}</div>
                 <div style={{ background:'var(--bg-raised)', border:'1px solid var(--border)', padding:'0.9rem 1rem' }}>
-                  <HorizonRow pct={25} days={horizon.p25} label={tt("First strike likely")} accent="var(--text-1)"/>
-                  <HorizonRow pct={50} days={horizon.p50} label={tt("Coin flip")} accent="var(--amber)"/>
-                  <HorizonRow pct={75} days={horizon.p75} label={tt("Probably struck")} accent="var(--text-1)"/>
-                  <HorizonRow pct={90} days={horizon.p90} label={tt("Almost certain")} accent="var(--text-1)"/>
+                  {HorizonRow({ pct: 25, days: horizon.p25, label: tt("First strike likely"), accent: "var(--text-1)" })}
+                  {HorizonRow({ pct: 50, days: horizon.p50, label: tt("Coin flip"), accent: "var(--amber)" })}
+                  {HorizonRow({ pct: 75, days: horizon.p75, label: tt("Probably struck"), accent: "var(--text-1)" })}
+                  {HorizonRow({ pct: 90, days: horizon.p90, label: tt("Almost certain"), accent: "var(--text-1)" })}
                 </div>
                 <div style={{ marginTop:'0.55rem', fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-2)', lineHeight:1.5 }}>
                   {tt('Each bar shows how long until your cumulative strike probability reaches that mark, at the simulated hashrate. The 50% line is your "expected" strike — half of all installs at this hashrate would have struck by then.')}
@@ -13577,14 +13573,11 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       <div style={{fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.12em', color:'var(--text-2)', textTransform:'uppercase', marginBottom:4}}>
                         {tt('POWER (W)')}
                       </div>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={burnWatts || ''}
-                        onChange={(e) => setBurnWatts(parseFloat(e.target.value) || 0)}
+                      <NumberField
+                        value={burnWatts || 0} none={0} decimal
+                        onValue={setBurnWatts}
+                        aria-label={tt('POWER (W)')}
                         placeholder="3500"
-                        min="0"
-                        step="50"
                         style={{
                           width:'100%',
                           fontFamily:'var(--fm)', fontSize:'0.95rem', fontWeight:700,
@@ -13598,14 +13591,11 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
                       <div style={{fontFamily:'var(--fd)', fontSize:'0.6rem', letterSpacing:'0.12em', color:'var(--text-2)', textTransform:'uppercase', marginBottom:4}}>
                         {tt('ELECTRICITY ($/kWh)').replace('$', () => moneySign(money))}
                       </div>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={burnRate || ''}
-                        onChange={(e) => setBurnRate(parseFloat(e.target.value) || 0)}
+                      <NumberField
+                        value={burnRate || 0} none={0} decimal
+                        onValue={setBurnRate}
+                        aria-label={tt('ELECTRICITY ($/kWh)').replace('$', () => moneySign(money))}
                         placeholder="0.12"
-                        min="0"
-                        step="0.01"
                         style={{
                           width:'100%',
                           fontFamily:'var(--fm)', fontSize:'0.95rem', fontWeight:700,
@@ -14084,33 +14074,33 @@ function DebugTab({ tt = (x) => x, settings, onSettingsChange }) {
       </div>
 
       <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em', color:'var(--text-3)', textTransform:'uppercase', marginBottom:4}}>{tt('Master')}</div>
-      <Toggle k="enabled" label={tt("Show debug overlay")} helper={tt('A green panel at the top right that updates live.')}/>
+      {Toggle({ k: "enabled", label: tt("Show debug overlay"), helper: tt('A green panel at the top right that updates live.') })}
 
       <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em', color:'var(--text-3)', textTransform:'uppercase', marginTop:'1.2rem', marginBottom:4}}>{tt('Page')}</div>
-      <Toggle k="layout"  label={tt("Layout")}   helper={tt('The sizes of the screen, header, footer and cards. WASTED over 20 px means a card is not filled.')}/>
-      <Toggle k="state"   label={tt("State")}    helper={tt('How the page is shown: as an app, in the browser or in a frame, how wide, and in which layout.')}/>
-      <Toggle k="network" label={tt("Network")}  helper={tt('Whether the pool’s data has loaded, its last update, the connection and the stratum ports.')}/>
-      <Toggle k="build"   label={tt("Build")}    helper={tt('The version, the copy kept for offline use and its state, and the current page.')}/>
+      {Toggle({ k: "layout", label: tt("Layout"), helper: tt('The sizes of the screen, header, footer and cards. WASTED over 20 px means a card is not filled.') })}
+      {Toggle({ k: "state", label: tt("State"), helper: tt('How the page is shown: as an app, in the browser or in a frame, how wide, and in which layout.') })}
+      {Toggle({ k: "network", label: tt("Network"), helper: tt('Whether the pool’s data has loaded, its last update, the connection and the stratum ports.') })}
+      {Toggle({ k: "build", label: tt("Build"), helper: tt('The version, the copy kept for offline use and its state, and the current page.') })}
 
       <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em', color:'var(--text-3)', textTransform:'uppercase', marginTop:'1.2rem', marginBottom:4}}>{tt('Diagnostic streams')}</div>
-      <Toggle k="performance" label={tt("Performance")} helper={tt('Frames per second now and over 30 s, memory (Chrome only), long tasks, the size of the page and how long it took to load.')}/>
-      <Toggle k="errors"      label={tt("Errors")}      helper={tt('How many errors the page had, and the last ones.')}/>
-      <Toggle k="consoleLog"  label={tt("Console capture")} helper={tt('The last 15 console messages with their times, for phones without developer tools.')}/>
-      <Toggle k="api"         label={tt("API trace")}   helper={tt('Every request the page makes: method, path, status and time. Status 400 and up, or over 1 s, is marked.')}/>
-      <Toggle k="transport"   label={tt("Transport (WS/SSE)")} helper={tt('Every live connection (WebSocket, EventSource): address, state, messages, how long since the last one, and why it closed.')}/>
-      <Toggle k="resources"   label={tt("Resource timing")} helper={tt('The last 10 files that were slow to load (over 500 ms) or are large (over 100 KB).')}/>
+      {Toggle({ k: "performance", label: tt("Performance"), helper: tt('Frames per second now and over 30 s, memory (Chrome only), long tasks, the size of the page and how long it took to load.') })}
+      {Toggle({ k: "errors", label: tt("Errors"), helper: tt('How many errors the page had, and the last ones.') })}
+      {Toggle({ k: "consoleLog", label: tt("Console capture"), helper: tt('The last 15 console messages with their times, for phones without developer tools.') })}
+      {Toggle({ k: "api", label: tt("API trace"), helper: tt('Every request the page makes: method, path, status and time. Status 400 and up, or over 1 s, is marked.') })}
+      {Toggle({ k: "transport", label: tt("Transport (WS/SSE)"), helper: tt('Every live connection (WebSocket, EventSource): address, state, messages, how long since the last one, and why it closed.') })}
+      {Toggle({ k: "resources", label: tt("Resource timing"), helper: tt('The last 10 files that were slow to load (over 500 ms) or are large (over 100 KB).') })}
 
       <div style={{fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.12em', color:'var(--text-3)', textTransform:'uppercase', marginTop:'1.2rem', marginBottom:4}}>{tt('Environment')}</div>
-      <Toggle k="device"       label={tt("Device")}      helper={tt('Browser, screen, touch, connection, orientation, display preferences and safe areas.')}/>
-      <Toggle k="visibility"   label={tt("Visibility")}  helper={tt('Whether the page is on the screen, and when it was hidden or came back.')}/>
-      <Toggle k="battery"      label={tt("Battery")}     helper={tt('Level, charging, and the time to full or empty. Safari on an iPhone does not tell.')}/>
-      <Toggle k="webgl"        label={tt("WebGL")}       helper={tt('Every canvas with its size, the graphics chip, and how often a canvas was lost.')}/>
-      <Toggle k="caches"       label={tt("Cache storage")} helper={tt('Every cache with its number of entries, and how much storage is used and allowed.')}/>
-      <Toggle k="capabilities" label={tt("Capabilities")} helper={tt('What this browser can do: WebGL2, WebAssembly, offline use, clipboard, keeping the screen on and more.')}/>
-      <Toggle k="theme"        label={tt("Theme vars")}  helper={tt('Every color and size the theme sets, with its value.')}/>
-      <Toggle k="pool"         label={tt("Pool detail")} helper={tt('Workers online, quiet and offline, hashrate, the age of the last share, and recent blocks.')}/>
-      <Toggle k="interaction"  label={tt("Interaction")} helper={tt('Where you last tapped, and how long ago.')}/>
-      <Toggle k="storage"      label={tt("LocalStorage")} helper={tt('Everything this app keeps in this browser, with its size.')}/>
+      {Toggle({ k: "device", label: tt("Device"), helper: tt('Browser, screen, touch, connection, orientation, display preferences and safe areas.') })}
+      {Toggle({ k: "visibility", label: tt("Visibility"), helper: tt('Whether the page is on the screen, and when it was hidden or came back.') })}
+      {Toggle({ k: "battery", label: tt("Battery"), helper: tt('Level, charging, and the time to full or empty. Safari on an iPhone does not tell.') })}
+      {Toggle({ k: "webgl", label: tt("WebGL"), helper: tt('Every canvas with its size, the graphics chip, and how often a canvas was lost.') })}
+      {Toggle({ k: "caches", label: tt("Cache storage"), helper: tt('Every cache with its number of entries, and how much storage is used and allowed.') })}
+      {Toggle({ k: "capabilities", label: tt("Capabilities"), helper: tt('What this browser can do: WebGL2, WebAssembly, offline use, clipboard, keeping the screen on and more.') })}
+      {Toggle({ k: "theme", label: tt("Theme vars"), helper: tt('Every color and size the theme sets, with its value.') })}
+      {Toggle({ k: "pool", label: tt("Pool detail"), helper: tt('Workers online, quiet and offline, hashrate, the age of the last share, and recent blocks.') })}
+      {Toggle({ k: "interaction", label: tt("Interaction"), helper: tt('Where you last tapped, and how long ago.') })}
+      {Toggle({ k: "storage", label: tt("LocalStorage"), helper: tt('Everything this app keeps in this browser, with its size.') })}
 
       <div style={{display:'flex', gap:8, marginTop:'1.2rem', flexWrap:'wrap'}}>
         <button onClick={copySnapshot} style={{
@@ -14556,6 +14546,37 @@ const TUNE_CHECKS = [
   'I understand crowdsourced settings are unverified and I apply everything at my own risk.',
 ];
 
+const clampTo = (v, a, b) => Math.max(a, Math.min(b, v)), snapTo = (v, step) => Math.round(v / step) * step;
+const KNOB = {
+  cap: { fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)' },
+  box: { width: 78, height: 34, textAlign: 'right', background: 'var(--bg-deep)', border: '1px solid rgba(var(--amber-rgb),0.2)', borderRadius: 8, color: 'var(--amber)', fontFamily: 'var(--fm)', fontSize: '0.85rem', fontWeight: 700, padding: '0 9px' },
+  step: { width: 30, height: 34, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-raised)', color: 'var(--amber)', fontFamily: 'var(--fm)', fontSize: '1rem', cursor: 'pointer' },
+};
+// Frequency and voltage. 3.9.69: this stands here and not inside TuningControls. What is made inside another part is a new one at
+// every live update: the page took the field away while somebody typed into it, the phone closed its number pad, and the slider let go
+// (tests/ui/test_steady_parts.mjs keeps it so everywhere).
+function Knob({ tt = (x) => x, label, unit, value, set, of, safe, step = TUNE_STEP }) {
+  const [lo, hi] = safe ? of.safe : of.full, fit = (v) => clampTo(snapTo(v, step), lo, hi);
+  return (
+    <div style={{ padding: '11px 0', borderTop: '1px solid var(--border)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <span style={KNOB.cap}>{label}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button style={KNOB.step} onClick={() => set(fit(value - step))}>−</button>
+          <NumberField style={KNOB.box} aria-label={label} value={value} onValue={set} fit={fit}/>
+          <span style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', color: 'var(--text-2)', width: 30 }}>{unit}</span>
+          <button style={KNOB.step} onClick={() => set(fit(value + step))}>+</button>
+        </span>
+      </div>
+      <input type="range" aria-label={label} min={lo} max={hi} step={step} value={clampTo(value, lo, hi)} onChange={e => set(fit(+e.target.value))}
+        style={{ width: '100%', accentColor: 'var(--amber)' }} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--fd)', fontSize: '0.5rem', color: 'var(--text-3)' }}>
+        <span>{lo}</span><span style={{ color: 'var(--cyan)' }}>{tt('safe')} {of.safe.join('–')}</span><span>{hi}</span>
+      </div>
+    </div>
+  );
+}
+
 function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const name = worker && worker.name;
   const label = (minerLabel(worker) || worker.minerType || '').toString();
@@ -14616,8 +14637,6 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
     setSeen(n); setAcked(true);
   }
   function toggleCheck(i) { setChecks(c => c.map((v, j) => j === i ? !v : v)); }
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function snap(v, step) { return Math.round(v / step) * step; }
 
   async function post(payload, okText) {
     setBusy(true); setMsg(null);
@@ -14662,39 +14681,11 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const btnPrimary = (on) => ({ width: '100%', padding: 13, borderRadius: 10, border: 0, fontFamily: 'var(--fd)', fontWeight: 700, fontSize: '0.62rem', letterSpacing: '0.06em', textTransform: 'uppercase', cursor: on ? 'pointer' : 'not-allowed', background: on ? 'var(--amber)' : 'var(--bg-raised)', color: on ? 'var(--bg-void)' : 'var(--text-3)', opacity: on ? 1 : 0.55 });
   const tabBtn = (on) => ({ flex: 1, background: on ? 'rgba(var(--amber-rgb),0.12)' : 'transparent', border: 0, color: on ? 'var(--amber)' : 'var(--text-2)', fontFamily: 'var(--fd)', fontSize: '0.6rem', letterSpacing: '0.06em', textTransform: 'uppercase', padding: 9, borderRadius: 8, cursor: 'pointer' });
   const modeBtn = (on, adv) => ({ background: on ? (adv ? 'rgba(255,90,90,0.16)' : 'rgba(var(--amber-rgb),0.14)') : 'transparent', border: 0, color: on ? (adv ? 'var(--red,#ff5a5a)' : 'var(--amber)') : 'var(--text-2)', fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '6px 11px', cursor: 'pointer', letterSpacing: '0.06em', textTransform: 'uppercase' });
-  const cname = { fontFamily: 'var(--fd)', fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-2)' };
-  const boxS = { width: 78, height: 34, textAlign: 'right', background: 'var(--bg-deep)', border: '1px solid rgba(var(--amber-rgb),0.2)', borderRadius: 8, color: 'var(--amber)', fontFamily: 'var(--fm)', fontSize: '0.85rem', fontWeight: 700, padding: '0 9px' };
-  const stepS = { width: 30, height: 34, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-raised)', color: 'var(--amber)', fontFamily: 'var(--fm)', fontSize: '1rem', cursor: 'pointer' };
+  const cname = KNOB.cap;
   const pinS = { flex: 1, height: 36, background: 'var(--bg-deep)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-1)', fontFamily: 'var(--fm)', fontSize: '0.78rem', padding: '0 10px' };
   const pflS = { fontFamily: 'var(--fd)', fontSize: '0.52rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-2)', width: 116, flexShrink: 0 };
   const chkRow = (on) => ({ display: 'flex', gap: 10, alignItems: 'flex-start', padding: 8, borderRadius: 8, cursor: 'pointer', background: on ? 'rgba(0,255,209,0.05)' : 'transparent' });
   const chkBox = (on) => ({ width: 19, height: 19, borderRadius: 6, border: `1.5px solid ${on ? 'var(--cyan)' : 'var(--text-3)'}`, background: on ? 'var(--cyan)' : 'transparent', color: 'var(--bg-void)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0, marginTop: 1 });
-
-  function Knob({ label, unit, value, set, of, step = TUNE_STEP }) {
-    const [lo, hi] = mode === 'safe' ? of.safe : of.full;
-    const pct = ((clamp(value, lo, hi) - lo) / (hi - lo) * 100).toFixed(1);
-    return (
-      <div style={{ padding: '11px 0', borderTop: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <span style={cname}>{label}</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button style={stepS} onClick={() => set(clamp(snap(value - step, step), lo, hi))}>−</button>
-            <input style={boxS} value={value} inputMode="numeric"
-              onChange={e => { const n = parseFloat(e.target.value); if (!isNaN(n)) set(n); }}
-              onBlur={e => { const n = parseFloat(e.target.value); set(isNaN(n) ? value : clamp(snap(n, step), lo, hi)); }} />
-            <span style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', color: 'var(--text-2)', width: 30 }}>{unit}</span>
-            <button style={stepS} onClick={() => set(clamp(snap(value + step, step), lo, hi))}>+</button>
-          </span>
-        </div>
-        <input type="range" min={lo} max={hi} step={step} value={clamp(value, lo, hi)}
-          onChange={e => set(clamp(snap(+e.target.value, step), lo, hi))}
-          style={{ width: '100%', accentColor: 'var(--amber)' }} />
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--fd)', fontSize: '0.5rem', color: 'var(--text-3)' }}>
-          <span>{lo}</span><span style={{ color: 'var(--cyan)' }}>{tt('safe')} {of.safe.join('–')}</span><span>{hi}</span>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div style={sec}>
@@ -14741,7 +14732,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
                       <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <button onClick={() => setAuto(a => !a)} style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '6px 11px', borderRadius: 8, border: `1px solid ${auto ? 'var(--cyan)' : 'var(--border)'}`, background: auto ? 'rgba(0,255,209,0.1)' : 'var(--bg-raised)', color: auto ? 'var(--cyan)' : 'var(--text-2)', cursor: 'pointer' }}>{auto ? tt('AUTO') : tt('manual')}</button>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6, opacity: auto ? 0.4 : 1, pointerEvents: auto ? 'none' : 'auto' }}>
-                          <input style={boxS} value={fan} inputMode="numeric" onChange={e => { const n = parseInt(e.target.value, 10); if (!isNaN(n)) setFan(clamp(n, 15, 100)); }} />
+                          <NumberField style={KNOB.box} aria-label={tt('Fan')} value={fan} onValue={setFan} fit={(n) => clampTo(Math.round(n), 15, 100)}/>
                           <span style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', color: 'var(--text-2)' }}>%</span>
                         </span>
                       </span>
@@ -14755,17 +14746,17 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
               )
             ) : (
               <>
-                <Knob label={tt('Frequency')} unit="MHz" value={freq} set={setFreq} of={ranges.freq} />
+                <Knob tt={tt} label={tt('Frequency')} unit="MHz" value={freq} set={setFreq} of={ranges.freq} safe={mode === 'safe'}/>
                 {ranges.fixed
                   ? <div data-volt-fixed="" style={{ padding: '11px 0', borderTop: '1px solid var(--border)' }}><span style={cname}>{tt('Core voltage')}</span><p style={{ margin: '6px 0 0', fontSize: '0.72rem', color: 'var(--text-2)', lineHeight: 1.5 }}>{tt('Its power supply sets it, the miner can’t change it.')}</p></div>
-                  : <Knob label={tt('Core voltage')} unit="mV" value={volt} set={setVolt} of={ranges.volt} />}
+                  : <Knob tt={tt} label={tt('Core voltage')} unit="mV" value={volt} set={setVolt} of={ranges.volt} safe={mode === 'safe'}/>}
                 <div style={{ padding: '11px 0', borderTop: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <span style={cname}>{tt('Fan')}</span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <button onClick={() => setAuto(a => !a)} style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '6px 11px', borderRadius: 8, border: `1px solid ${auto ? 'var(--cyan)' : 'var(--border)'}`, background: auto ? 'rgba(0,255,209,0.1)' : 'var(--bg-raised)', color: auto ? 'var(--cyan)' : 'var(--text-2)', cursor: 'pointer' }}>{auto ? tt('AUTO') : tt('manual')}</button>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6, opacity: auto ? 0.4 : 1, pointerEvents: auto ? 'none' : 'auto' }}>
-                        <input style={boxS} value={fan} inputMode="numeric" onChange={e => { const n = parseInt(e.target.value, 10); if (!isNaN(n)) setFan(clamp(n, 0, 100)); }} />
+                        <NumberField style={KNOB.box} aria-label={tt('Fan')} value={fan} onValue={setFan} fit={(n) => clampTo(Math.round(n), 0, 100)}/>
                         <span style={{ fontFamily: 'var(--fd)', fontSize: '0.55rem', color: 'var(--text-2)' }}>%</span>
                       </span>
                     </span>

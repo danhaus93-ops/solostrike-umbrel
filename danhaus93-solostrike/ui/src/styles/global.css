@@ -1725,3 +1725,9 @@ body.ss-in-iframe .ss-app-header {
 .ls-foot[data-fit~="dots"] .ls-foot-dot { display:inline-block; width:.3em; overflow:hidden; visibility:hidden; }
 .ls-foot[data-fit~="dots"] .ls-foot-tag { padding:1px 3px !important; letter-spacing:.02em !important; }
 .ls-foot[data-fit~="alone"] .ls-foot-by { display:none; }
+
+/* An iPhone zooms into a field whose letters are smaller than 16px, and after typing the page stays shifted sideways (3.9.69) */
+@media (pointer: coarse) {
+  :where(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]), textarea, select) { font-size:16px !important; min-width:0; }
+  input:placeholder-shown { text-overflow:ellipsis; }
+}
