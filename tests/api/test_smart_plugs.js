@@ -112,6 +112,13 @@ test('Govee: its servers hear of it some seconds later, or not at all, and the p
     assert.equal(m.on, true, `${what}: it stayed off\n${w.log.join('\n')}`); assert.ok(m.log.includes('off')); assert.equal(m.log.at(-1), 'on', what); assert.ok(w.kept.every((x) => !x.off), what); R.stopAll();
   }
 });
+test('an address on the internet that begins like one at home is not one: its certificate counts, and Private mode does not go there', () => {
+  const { selfMade } = require(path.join(SRC, 'plugs', 'net')), { leaves } = require(path.join(SRC, 'plugs', 'web'));
+  for (const [url, home] of [['https://192.168.1.5/off', 1], ['https://10.0.0.9:8123', 1], ['https://[fe80::1]/x', 1], ['https://10.example.com/off', 0], ['https://192.168.1.5.example.com/off', 0], ['https://openapi.api.govee.com', 0]]) {
+    assert.equal(selfMade(new URL(url)), !!home, url); assert.equal(leaves(url), !home, url);
+  }
+  assert.equal(selfMade(new URL('http://192.168.1.5')), false, 'there is none to check'); assert.equal(leaves('http://homeassistant.local:8123'), false); assert.equal(leaves('http://plug/off'), false);
+});
 test('Home Assistant: outlets first, the watts beside them, and the name that only a phone knows', async () => {
   const h = await R.homeAssistant('127.0.0.61', { key: 'tok', switches: [{ id: 'switch.zigbee_led', name: 'LED' }, { id: 'switch.rack', name: 'Rack', outlet: true, watts: 412 }, { id: 'switch.gone', name: 'Gone', gone: true }] });
   const w = house(); assert.deepEqual(await w.p.find('ha', { url: h.url, key: 'no' }), { ok: false, error: 'key' }); assert.deepEqual(await w.p.find('ha', { url: 'http://127.0.0.62:1', key: 'tok' }), { ok: false, error: 'silent' });

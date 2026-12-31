@@ -24,6 +24,7 @@
 // With a plug it can be any miner, but not one that never let itself be read: of that one nobody knows whether it
 // hangs or mines somewhere else. And one whose plug is switched off is left alone, somebody did that.
 'use strict';
+const { isIP } = require('net');
 const { sameMiner } = require('./worker-name');
 const { takenElsewhere } = require('./share-count');
 
@@ -46,7 +47,8 @@ function cleanCare(v, was = {}) {
   return out;
 }
 
-const isLan = (ip) => /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i.test(String(ip || '').replace(/^::ffff:/i, ''));
+const HOME = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i;
+const isLan = (v) => { const ip = String(v || '').replace(/^::ffff:/i, ''); return isIP(ip) > 0 && HOME.test(ip); };      // 3.9.66: an address, not a name that begins like one
 const canRestart = (rec) => !!rec && (rec.adapter === 'esp-miner' || (rec.adapter === 'cgminer' && /avalon/i.test((rec.live && rec.live.model) || '')));
 
 // Whose shares it makes, as its own page has it: 'ours', 'elsewhere', or 'unknown' where it does not say. 3.9.64: it was the

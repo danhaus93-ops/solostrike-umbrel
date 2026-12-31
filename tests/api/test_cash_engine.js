@@ -852,7 +852,7 @@ test('server.js saves SV2 workers\' sparklines apart and gives them to the bridg
   const server = fs.readFileSync(path.join(SRC, 'server.js'), 'utf8');
   assert.ok(server.includes("(w.protocol === 'sv2' ? sv2StatusHistory : workersStatusHistory)[name] = w.statusHistory;"),
     'an SV2 worker\'s history is not restored as an SV1 stub (which would make the bridge add a second "(SV2)" row)');
-  assert.ok(server.includes('state.sv2StatusHistory = {};'), 'restored for the bridge');
+  assert.ok(server.includes('state.sv2StatusHistory = Object.create(null);'), 'restored for the bridge');
 });
 
 // 3.9.21: the port light's probe of Cash's SV2 port. The SV2 pool logs every

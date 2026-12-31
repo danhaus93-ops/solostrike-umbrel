@@ -136,7 +136,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
   let lastDirScanAt = 0;
   let cachedFileList = [];
 
-  if (!state.shareCounters) state.shareCounters = {};
+  if (!state.shareCounters) state.shareCounters = Object.create(null);
   if (!state.sharelogCursors) state.sharelogCursors = {};
   if (!state.shares) state.shares = {};
   if (typeof state.shares.acceptedCount !== 'number') state.shares.acceptedCount = 0;
@@ -163,7 +163,7 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
     if (fs.existsSync(persistPath)) {
       const p = JSON.parse(fs.readFileSync(persistPath, 'utf8'));
       if (p.shareCounters && typeof p.shareCounters === 'object') {
-        state.shareCounters = p.shareCounters;
+        state.shareCounters = Object.assign(Object.create(null), p.shareCounters);      // (3.9.66: a miner can be called "constructor")
         // v1.11.x MEMORY LEAK FIX: prune counters for workers not seen in
         // MAX_COUNTER_AGE_MS. Previously this Object grew unboundedly across
         // restarts as every unique workerName ever observed accumulated.

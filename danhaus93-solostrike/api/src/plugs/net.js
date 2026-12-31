@@ -14,6 +14,9 @@ const isV4 = (ip) => net.isIPv4(plain(ip));
 // An address a plug may have: in the home network, or reached through a VPN; never this computer itself
 const homeAddress = (v) => { const ip = plain(v); return net.isIP(ip) && isLan(ip) ? ip : null; };
 
+// A device at home that speaks https made its certificate itself: there is nobody who could vouch for it. Anywhere else it counts
+const selfMade = (u) => u.protocol === 'https:' && isLan(plain(u.hostname));
+
 // One request. Redirects are not followed: a plug has no reason to send us anywhere
 function request(url, { method = 'GET', headers = {}, body = null, ms = 4000, max = 6e6 } = {}) {
   return new Promise((done, no) => {
@@ -22,8 +25,7 @@ function request(url, { method = 'GET', headers = {}, body = null, ms = 4000, ma
     let over = false;
     const end = (e, v) => { if (over) return; over = true; clearTimeout(timer); if (e) no(e.kind ? e : oops('silent', e.code || e.message)); else done(v); };
     const data = body == null ? null : Buffer.isBuffer(body) ? body : Buffer.from(String(body));
-    // a device at home that speaks https made its certificate itself
-    const req = (u.protocol === 'https:' ? https : http).request(u, { method, agent: false, headers: { ...headers, ...(data ? { 'Content-Length': data.length } : null) }, ...(u.protocol === 'https:' && isLan(plain(u.hostname)) ? { rejectUnauthorized: false } : null) }, (res) => {
+    const req = (u.protocol === 'https:' ? https : http).request(u, { method, agent: false, headers: { ...headers, ...(data ? { 'Content-Length': data.length } : null) }, ...(selfMade(u) ? { rejectUnauthorized: false } : null) }, (res) => {
       const parts = []; let n = 0;
       res.on('data', (c) => { n += c.length; if (n > max) { req.destroy(); end(oops('odd', 'too long an answer')); } else parts.push(c); });
       res.on('end', () => end(null, { status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
@@ -60,4 +62,4 @@ async function sweep(hosts, ask, at = 64) {
   return out;
 }
 
-module.exports = { PlugError, oops, request, json, open, netsOf, hostsOf, sweep, homeAddress, plain, isLan };
+module.exports = { PlugError, oops, request, json, open, netsOf, hostsOf, sweep, homeAddress, plain, isLan, selfMade };

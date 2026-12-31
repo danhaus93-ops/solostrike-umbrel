@@ -123,7 +123,7 @@ const state = {
   minerPhotos: {},   // 3.9.52: the photo its owner took of it { name: id } (miner-photos.js)
   lang: null,        // 3.9.46: the language a dashboard was set to, for what the pool writes itself (say.js)
   hashrate: { current: 0, history: [], week: [] },
-  workers: {},
+  workers: Object.create(null),   // 3.9.66: by their names, which can be any: with nothing in it that has a name already
   network: { height: 0, difficulty: 0, hashrate: 0 },   // hashrate, and what it is over: odds.js
   blockReward: { totalBtc: 0, base: 0, fees: 0, subsidyBtc: 0, feesBtc: 0, totalSats: 0 },
   mempool: { totalFeesBtc: 0, feeRate: null, feeFast: null, feeMid: null, feeLow: null },
@@ -157,7 +157,7 @@ const state = {
   blockEffortHistory: [],
   // v1.12.0: round-share baseline for effort calc (set on each block solve)
   _sharesAtLastBlock: 0,
-  shareCounters: {},
+  shareCounters: Object.create(null),
   sharelogCursors: {},
   webhooks: [],
   shareStatsStartedAt: 0,
@@ -2443,7 +2443,7 @@ async function main() {
   // 3.9.19: SV2 workers' sparklines wait for the Cash engine bridge to list them
   if (persist.sv2StatusHistory && typeof persist.sv2StatusHistory === 'object') {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-    state.sv2StatusHistory = {};
+    state.sv2StatusHistory = Object.create(null);
     for (const [name, hist] of Object.entries(persist.sv2StatusHistory)) {
       if (Array.isArray(hist)) state.sv2StatusHistory[name] = hist.filter(p => p && p.ts > cutoff);
     }
@@ -2687,7 +2687,7 @@ async function main() {
   // acceptable trade vs the alternative (full data loss).
   async function saveHistoryBuffers(extra) {
     try {
-      const workersStatusHistory = {}, sv2StatusHistory = {};
+      const workersStatusHistory = Object.create(null), sv2StatusHistory = Object.create(null);
       for (const [name, w] of Object.entries(state.workers || {})) {
         if (Array.isArray(w.statusHistory) && w.statusHistory.length > 0) {
           // 3.9.19: LoneStrike Cash's SV2 workers on their own, for the engine

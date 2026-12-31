@@ -106,7 +106,9 @@ test('not an address outside the home, not a kind it can not restart', async () 
   }
   const w = await world(); w.rec('bitaxe').adapter = 'cgminer'; Object.assign(w.says('bitaxe'), { model: 'Avalon Nano 3S', hashrateReported: 0, standby: false }); w.rec('bitaxe').alignment = { status: 'unverifiable' }; delete w.says('bitaxe').advanced.stratumUser;
   w.is('bitaxe').hangs = true; await w.run(15 * MIN); assert.equal(w.restarts.length, 1, 'an Avalon that does nothing at all is');
-  for (const [ip, home] of [['192.168.50.41', 1], ['10.0.0.4', 1], ['172.20.1.1', 1], ['::ffff:192.168.1.5', 1], ['172.32.0.1', 0], ['8.8.8.8', 0], ['100.72.1.1', 1], ['100.128.1.1', 0], ['', 0], [null, 0]]) assert.equal(isLan(ip), !!home, String(ip));
+  for (const [ip, home] of [['192.168.50.41', 1], ['10.0.0.4', 1], ['172.20.1.1', 1], ['::ffff:192.168.1.5', 1], ['172.32.0.1', 0], ['8.8.8.8', 0], ['100.72.1.1', 1], ['100.128.1.1', 0], ['', 0], [null, 0],
+    // 3.9.66: a name on the internet that begins like an address at home is not one (GitHub's code scan, its finding 32)
+    ['10.example.com', 0], ['192.168.1.5.example.com', 0], ['192.168.1.5:80', 0], ['192.168.1', 0], ['fe80::1', 1], ['fd12:3456::1', 1], ['2001:db8::1', 0]]) assert.equal(isLan(ip), !!home, String(ip));
 });
 
 test('all of them at once is the pool or the network, never the miners', async () => {
