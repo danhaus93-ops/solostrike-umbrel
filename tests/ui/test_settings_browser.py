@@ -569,7 +569,7 @@ def main():
         sent = lambda: [b for q, b in page.posts if q == '/api/config']   # noqa: E731
         switch, box = page.locator('[data-care-switch]'), page.locator('[data-miner-care]')
         check('restarting is off until it is switched on, and then asks nothing more', switch.get_attribute('aria-checked') == 'false' and page.locator('[data-care-min]').count() == 0)
-        check("the limits are the pool's", page.locator('.ls-pop input[type=number]').evaluate_all('(l) => l.map((e) => e.value)') == ['70', '78'], page.locator('.ls-pop input').evaluate_all('(l) => l.map((e) => e.type + e.value)'))
+        check("the limits are the pool's", page.locator('.ls-pop input[aria-label$="°C"]').evaluate_all('(l) => l.map((e) => e.value)') == ['70', '78'], page.locator('.ls-pop input').evaluate_all('(l) => l.map((e) => e.type + e.value)'))
         switch.tap()
         page.wait_for_selector('[data-care-min]')
         check('a tap switches it on, at the pool', switch.get_attribute('aria-checked') == 'true' and sent() == [{'care': {'restart': True}}], sent())
@@ -580,8 +580,8 @@ def main():
                 break
             page.wait_for_timeout(50)
         check('and the minutes', sent()[-1] == {'care': {'afterMin': 30}} and page.locator('[data-care-min][aria-pressed=true]').count() == 1, sent())
-        page.locator('.ls-pop input[type=number]').nth(1).fill('72')
-        page.locator('.ls-pop input[type=number]').nth(1).blur()
+        page.locator('.ls-pop input[aria-label$="°C"]').nth(1).fill('72')
+        page.locator('.ls-pop input[aria-label$="°C"]').nth(1).blur()
         page.wait_for_timeout(1500)
         check('a new limit reaches the pool too, for the message is sent from there', sent()[-1] == {'tempLimits': {'amber': 70, 'red': 72}}, sent())
         switch.tap()
