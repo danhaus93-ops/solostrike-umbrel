@@ -15,8 +15,10 @@ export default function ReportFixed({ ready, tt = word, onOpen }) {
   }, [ready]);
   if (!list.length) return null;
   const done = () => { try { localStorage.setItem(KEY, JSON.stringify([...told(), ...list.map((r) => r.id)].slice(-60))); } catch (e) { /* it says it again next time */ } setList([]); };
+  // 3.9.66: in the middle by its margins. It was by a transform, and slideUp ends with one of its own: half of it hung off the
+  // right side of a phone ("the notification at the app startup was cut off"). And it stands below what is wrong now, if anything is
   return (
-    <div data-report-fixed="" role="status" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top) + 4px)', left: '50%', transform: 'translateX(-50%)', zIndex: 1001, width: 'calc(100% - 16px)', maxWidth: 'min(96vw, 480px)', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '0.6rem 0.75rem',
+    <div data-report-fixed="" role="status" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top) + 4px + var(--ls-off-room, 0px) + var(--ls-hot-room, 0px))', left: 0, right: 0, margin: '0 auto', zIndex: 239, width: 'calc(100% - 16px)', maxWidth: 480, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '0.6rem 0.75rem',
       background: 'rgba(6, 26, 12, 0.97)', border: '1px solid rgba(57,255,106,0.5)', borderRadius: 6, boxShadow: '0 4px 18px rgba(0,0,0,0.6)', animation: 'slideUp 0.3s ease both' }}>
       <span aria-hidden="true" style={{ color: '#39ff6a', fontFamily: 'var(--fd)', fontWeight: 800, fontSize: '0.95rem' }}>✓</span>
       <button type="button" data-report-fixed-open="" onClick={() => { done(); onOpen(); }} style={{ flex: 1, minWidth: 0, padding: 0, background: 'transparent', border: 0, textAlign: 'start', cursor: 'pointer', fontFamily: 'var(--fm)', fontSize: '0.72rem', lineHeight: 1.4, color: '#d9f7df' }}>{tt('What you reported is fixed in this version. Thank you!')}</button>

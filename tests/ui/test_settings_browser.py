@@ -352,6 +352,18 @@ def plugs_and_layout(visit, settings):
         ctx.close()
     # an update has fixed what somebody reported: told once, and it leads to the list
     was = {**facts, 'sent': [{'id': 'ABC234', 'at': 1798676718351, 'title': 'The globe is black', 'fixed': '3.9.65'}, {'id': 'NEW222', 'at': 1798676718999, 'title': 'Another', 'fixed': None}]}
+    # 3.9.66: all of it on the screen, with the animations on. Its own ended with a transform that took the one away which held it
+    # in the middle, so half of it hung off the right side of Gavin's phone; every visit here had the animations off
+    for size, lang in (((375, 812), 'en'), ((320, 568), 'de'), ((812, 375), 'en'), ((1280, 800), 'en')):
+        ctx, page = visit('btc', size=size, get={'/api/report': was}, store={'ss_performance_mode_v1': 'false', 'ss_lang_v1': lang}, wait='[data-report-fixed]')
+        page.wait_for_timeout(700)
+        b, x = page.locator('[data-report-fixed]').bounding_box(), page.locator('[data-report-fixed-close]').bounding_box()
+        ok = b['x'] >= 0 and b['y'] >= 0 and b['x'] + b['width'] <= size[0] and abs(b['x'] * 2 + b['width'] - size[0]) < 2 and x['x'] + x['width'] <= size[0]
+        check(f'the note is all on the screen, {size[0]} wide, {lang}', ok, b)
+        if ok:
+            page.locator('[data-report-fixed-close]').tap()
+            check('and it can be closed', page.locator('[data-report-fixed]').count() == 0)
+        ctx.close()
     ctx, page = visit('btc', get={'/api/report': was}, wait='[data-report-fixed]')
     check('what was reported is fixed: that is told', 'fixed in this version' in page.locator('[data-report-fixed]').inner_text())
     page.locator('[data-report-fixed-open]').tap()

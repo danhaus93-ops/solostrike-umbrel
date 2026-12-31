@@ -11,6 +11,9 @@ const FIXED = {
   R5Z5M8: { btc: '3.9.65', bch: '1.5.47' },      // an S19 XP was a BitAxe Hex
 };
 const HOUR = 36e5, IN_AN_HOUR = 6, IN_A_DAY = 20, REMEMBERED = 20;
+// 3.9.66, Gavin: "Does the fixed notifications eventually disappear?" Yes: this long after the update that fixed it came here, and
+// one that never was fixed this long after it was sent
+const FIXED_FOR = 30 * 24 * HOUR, OPEN_FOR = 90 * 24 * HOUR;
 const PICTURES = 2, PICTURE = 230 * 1024;
 
 const line = (v, most) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, most) : '');
@@ -24,7 +27,14 @@ function picture(v) {
 function createReports({ saved = null, save = () => {}, deliver, app, now = Date.now, fixed = FIXED }) {
   const sent = (Array.isArray(saved) ? saved : []).filter((r) => r && typeof r.id === 'string' && Number.isFinite(r.at)).slice(-REMEMBERED), lately = sent.map((r) => r.at);
   let busy = false;
-  const list = () => sent.slice().reverse().map((r) => ({ id: r.id, at: r.at, title: r.title, fixed: (fixed[r.id] && fixed[r.id][app.coin]) || null }));
+  const fixOf = (r) => (fixed[r.id] && fixed[r.id][app.coin]) || null;
+  function tidy() {
+    const t = now(), before = sent.length; let changed = false;
+    for (const r of sent) if (fixOf(r) && !Number.isFinite(r.fixedAt)) { r.fixedAt = t; changed = true; }
+    for (let i = sent.length - 1; i >= 0; i--) if (fixOf(sent[i]) ? t - sent[i].fixedAt > FIXED_FOR : t - sent[i].at > OPEN_FOR) sent.splice(i, 1);
+    if (changed || sent.length !== before) Promise.resolve(save(sent.slice())).catch(() => { /* next time */ });
+  }
+  const list = () => { tidy(); return sent.slice().reverse().map((r) => ({ id: r.id, at: r.at, title: r.title, fixed: fixOf(r) })); };
 
   // Resolves to { ok, id } or { ok: false, error }: 'empty', 'too-many', 'busy', 'not-sent'
   async function send({ said, who, parts = [], pictures = [], crash = false } = {}) {

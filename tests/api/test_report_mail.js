@@ -61,7 +61,13 @@ test('what goes into one, how many, and what is remembered', async () => {
   const again = make(kept); assert.equal((await again.send({ said: 'after a restart' })).error, 'too-many'); t += 36e5; assert.equal((await again.send({ said: 'an hour later' })).ok, true);
   for (let i = 0; i < 40; i++) { t += 700e3; await again.send({ said: `slowly ${i}` }); } assert.equal(again.list().length, 20); assert.equal((await again.send({ said: 'today it is enough' })).error, 'too-many');
   // the update that fixes it brings its number
-  fixed[again.list()[3].id] = { btc: '3.9.65', bch: '1.5.47' }; assert.equal(again.list()[3].fixed, '3.9.65'); assert.equal(make([{ id: 'x' }, null, 'y', { id: 'ABC', at: 5, title: 't' }]).list().length, 1);
+  fixed[again.list()[3].id] = { btc: '3.9.65', bch: '1.5.47' }; assert.equal(again.list()[3].fixed, '3.9.65'); assert.equal(make([{ id: 'x' }, null, 'y', { id: 'ABC', at: t, title: 't' }]).list().length, 1);
+  // and nothing stays for good: 30 days after the update that fixed it, 90 days when nobody did
+  const f = {}, day = 864e5, start = t, old = make(kept.map((x) => ({ ...x, at: t }))); const [a, b] = old.list(); let saves = 0; const last = createReports({ saved: kept.map((x) => ({ ...x, at: t })), save: (l) => { saves++; kept = l; }, deliver: async () => answer, app, now: () => t, fixed: f });
+  assert.equal(last.list().length, 20); assert.equal(saves, 0); t = start + 60 * day; f[a.id] = { btc: '3.9.66', bch: '1.5.48' }; assert.equal(last.list()[0].fixed, '3.9.66'); assert.equal(saves, 1); assert.deepEqual(Object.keys(last.list()[0]), ['id', 'at', 'title', 'fixed']); assert.equal(saves, 1, 'written down once');
+  t = start + 89 * day; assert.equal(last.list().length, 20); t = start + 90 * day; assert.equal(last.list().length, 20, 'and the fixed one came 30 days ago'); t += 1; assert.equal(last.list().length, 0); assert.deepEqual(kept, []);
+  t = start; const two = createReports({ saved: [{ id: a.id, at: t, title: 'x' }, { id: b.id, at: t, title: 'y' }], save: (l) => { kept = l; }, deliver: async () => answer, app, now: () => t, fixed: f }); two.list(); t += 31 * day; assert.deepEqual(two.list().map((x) => x.id), [b.id]);
+  const over = createReports({ saved: JSON.parse(JSON.stringify(kept)), deliver: async () => answer, app, now: () => t, fixed: f }); assert.deepEqual(over.list().map((x) => x.id), [b.id], 'after a restart');
   let go; const slow = createReports({ deliver: () => new Promise((d) => { go = d; }), app }), first = slow.send({ said: 'twice pressed' }); assert.equal((await slow.send({ said: 'twice pressed' })).error, 'busy'); go({ ok: true }); assert.equal((await first).ok, true);
 });
 test('the numbers of what is fixed are written the way the app looks them up', () => {

@@ -67,4 +67,23 @@ function createRenamed(saved, now = Date.now) {
   };
 }
 
-module.exports = { createRemoved, createRenamed };
+// 3.9.66: what its owner gave a miner goes along to its new name: the photo, the picked model, the limits of its heat.
+// What the new name has already stays. Answers whether anything went
+const GIVEN = ['minerPhotos', 'minerModels', 'tempOverrides'], keyOf = (name) => String(name || '').slice(0, 160);
+function carryOver(cfg, from, to) {
+  const a = keyOf(from), b = keyOf(to); let any = false; if (!a || !b || a === b || b === '__proto__') return false;
+  for (const k of GIVEN) {
+    const all = cfg[k]; if (!all || typeof all !== 'object' || !Object.prototype.hasOwnProperty.call(all, a)) continue;
+    if (!Object.prototype.hasOwnProperty.call(all, b)) all[b] = all[a];
+    delete all[a]; any = true;
+  }
+  return any;
+}
+// Its owner takes a name off the list that is off, and at the same place in the network a miner works under another one,
+// since after that: it was renamed on its own page
+function heirOf(old, workers) {
+  if (!old || !old.ip) return null; const l = Object.values(workers || {}).filter((w) => w && w.name && w !== old && w.name !== old.name && w.ip === old.ip && w.status !== 'offline' && w.lastSeen > (old.lastSeen || 0));
+  return l.length === 1 ? l[0].name : null;
+}
+
+module.exports = { createRemoved, createRenamed, carryOver, heirOf };

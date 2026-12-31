@@ -8,7 +8,7 @@ const fs = require('node:fs'), net = require('node:net'), os = require('node:os'
 const { spawn } = require('node:child_process');
 
 const SRC = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api', 'src');
-const { createRemoved, createRenamed } = require(path.join(SRC, 'removed.js'));
+const { createRemoved, createRenamed, carryOver, heirOf } = require(path.join(SRC, 'removed.js'));
 const { sameMiner } = require(path.join(SRC, 'worker-name.js'));
 const HOUR = 3600e3, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -25,6 +25,7 @@ test('what was taken off stays off until its next share, and is forgotten once i
   const odd = createRemoved(); odd.add('__proto__'); assert.equal(odd.has('__proto__'), true); assert.equal(odd.has('constructor'), false);
 });
 
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(3000, 7)]);      // what counts as a picture
 // ── the pool's own files, as ckpool writes them
 const rates = (h) => Object.fromEntries(['1m', '5m', '15m', '1hr', '6hr', '1d', '7d'].map((k) => [`hashrate${k}`, h]));
 function files(dir, user, list) {
@@ -109,6 +110,19 @@ test('bitcoincash: taken out of the username: the same miner is on the list once
   assert.deepEqual(r.gone(list(w('Nano3S', 130e3), w(now, 2e3))), []); assert.deepEqual(r.gone(list(w(old, 130e3), w(now, 130e3))), [], 'both are off');
 });
 
+// 3.9.66: Gavin gave his miners photos, models and limits, and then new names
+test('what its owner gave it goes along to the new name, and nothing of the new name is lost', () => {
+  const cfg = { minerPhotos: { 'a.s19': 'p1', 'a.x': 'p2' }, minerModels: { 'a.s19': 's19xp', 'a.loki': 'nerdqaxe' }, tempOverrides: { 'a.s19': { amber: 70, red: 80 } }, other: { 'a.s19': 1 } };
+  assert.equal(carryOver(cfg, 'a.s19', 'a.loki'), true); assert.deepEqual(cfg, { minerPhotos: { 'a.loki': 'p1', 'a.x': 'p2' }, minerModels: { 'a.loki': 'nerdqaxe' }, tempOverrides: { 'a.loki': { amber: 70, red: 80 } }, other: { 'a.s19': 1 } });
+  const was = JSON.stringify(cfg); for (const [a, b] of [['a.s19', 'a.loki'], ['a.loki', 'a.loki'], ['', 'a.y'], ['a.loki', ''], ['a.loki', null], ['a.loki', '__proto__'], ['toString', 'a.y'], ['__proto__', 'a.y']]) assert.equal(carryOver(cfg, a, b), false, `${a} → ${b}`); assert.equal(JSON.stringify(cfg), was);
+  for (const odd of [{}, { minerPhotos: null, minerModels: 'x', tempOverrides: 5 }]) assert.equal(carryOver(odd, 'a', 'b'), false);
+  const long = 'z'.repeat(200); assert.ok(carryOver({ minerPhotos: { [long.slice(0, 160)]: 'p' } }, long, 'a.y'), 'as the settings keep long names');
+  // renamed on its own page: known by its place in the network, and only when nothing is in doubt
+  const w = (name, ip, status, lastSeen) => ({ name, ip, status, lastSeen }), old = w('a.s19', '192.168.1.7', 'offline', 100), l = (...x) => Object.fromEntries([old, ...x].map((m) => [m.name, m]));
+  assert.equal(heirOf(old, l(w('a.loki', '192.168.1.7', 'online', 900), w('a.b', '192.168.1.8', 'online', 900))), 'a.loki'); assert.equal(heirOf(old, l(w('a.loki', '192.168.1.7', 'offline', 900))), null); assert.equal(heirOf(old, l(w('a.loki', '192.168.1.7', 'online', 90))), null);
+  assert.equal(heirOf(old, l(w('a.loki', '192.168.1.7', 'online', 900), w('a.two', '192.168.1.7', 'online', 900))), null, 'two behind one address'); assert.equal(heirOf({ ...old, ip: null }, l(w('a.loki', null, 'online', 900))), null); assert.equal(heirOf(null, {}), null);
+});
+
 test('the whole way: a Bitaxe is told its new name in Controls, and only that one is on the list', async () => {
   const http = require('node:http'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-rename-')), cfg = path.join(dir, 'cfg'), logs = path.join(dir, 'logs'), user = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
   // a Bitaxe with the newest firmware: it keeps what it is sent
@@ -132,13 +146,22 @@ test('the whole way: a Bitaxe is told its new name in Controls, and only that on
     await up(); assert.deepEqual(await until((c) => c.bitaxe1), { bitaxe1: 'online', S19XP: 'online' });
     await post(`/api/miners/poll/${encodeURIComponent(`${user}.bitaxe1`)}`);
     for (let i = 0; i < 40 && !((await get('/api/state')).workers.find((w) => w.name.endsWith('.bitaxe1')) || {}).ip; i++) await wait(100);
+    // what he gave it: a photo, a model, its own limits
+    const shot = await fetch(`${url}/api/miner-photos?miner=${encodeURIComponent(`${user}.bitaxe1`)}`, { method: 'POST', headers: { 'content-type': 'image/png', 'x-api-key': key }, body: PNG }), photo = await shot.json(); assert.equal(shot.status, 200, JSON.stringify(photo));
+    await post('/api/config', { minerModels: { [`${user}.bitaxe1`]: 'bitaxe-gamma' }, tempOverrides: { [`${user}.bitaxe1`]: { amber: 61, red: 71 } } });
+    const given = async () => { const x = await get('/api/state'); return ['minerPhotos', 'minerModels', 'tempOverrides'].map((k) => Object.entries(x[k]).map(([n, v]) => [n.slice(user.length + 1), k === 'minerPhotos' ? 'photo' : v])); }; const all = (n) => [[[n, 'photo']], [[n, 'bitaxe-gamma']], [[n, { amber: 61, red: 71 }]]]; assert.deepEqual(await given(), all('bitaxe1'));
     const r = await post(`/api/miners/control/${encodeURIComponent(`${user}.bitaxe1`)}`, { action: 'pool', url: '192.168.1.50', port: 3333, user: `${user}.BA601`, password: 'x', restart: true });
     assert.deepEqual([r.status, r.ok, pools[0].stratumUser, got.map((g) => g[0])], [200, true, `${user}.BA601`, ['PATCH', 'POST']], JSON.stringify(r));
     // it mines on under the new name; for two minutes the old one's last share is fresh
     await wait(1100); list(['bitaxe1', 5, 13e6], ['BA601', 0, 9e3]); assert.deepEqual(await until((c) => c.BA601), { bitaxe1: 'online', BA601: 'online', S19XP: 'online' });
     // then it would be off: nobody ever sees it so
     const seen = new Set(); list(['bitaxe1', 125, 13e6], ['BA601', 0, 9e3]); for (let i = 0; i < 40; i++) { const c = await crew(); if (c.bitaxe1) seen.add(c.bitaxe1); await wait(100); }
-    assert.deepEqual([await crew(), [...seen].filter((x) => x !== 'online')], [{ BA601: 'online', S19XP: 'online' }, []]);
-    proc.kill('SIGTERM'); await new Promise((d) => proc.once('exit', d)); list(['bitaxe1', 140, 13e6], ['BA601', 0, 9e3]); proc = start(); await up(); await until((c) => c.BA601); await wait(2500); assert.deepEqual(await crew(), { BA601: 'online', S19XP: 'online' }, 'after a restart');
+    assert.deepEqual([await crew(), [...seen].filter((x) => x !== 'online')], [{ BA601: 'online', S19XP: 'online' }, []]); assert.deepEqual(await given(), all('BA601'), 'what he gave it came along');
+    proc.kill('SIGTERM'); await new Promise((d) => proc.once('exit', d)); list(['bitaxe1', 140, 13e6], ['BA601', 0, 9e3]); proc = start(); await up(); await until((c) => c.BA601); await wait(2500); assert.deepEqual(await crew(), { BA601: 'online', S19XP: 'online' }, 'after a restart'); assert.deepEqual(await given(), all('BA601')); const id = Object.values((await get('/api/state')).minerPhotos)[0]; assert.equal((await fetch(`${url}/api/miner-photos/${id}`, { headers: { 'x-api-key': key } })).status, 200, 'and the picture itself is there');
+    // one that was renamed on its own page: whose it is, only its place in the network tells. Its old name is taken off by hand
+    await post('/api/config', { tempOverrides: { [`${user}.S19XP`]: { amber: 66, red: 77 } } }); proc.kill('SIGTERM'); await new Promise((d) => proc.once('exit', d));
+    const f = path.join(cfg, 'worker-meta.json'), meta = JSON.parse(fs.readFileSync(f, 'utf8')); for (const n of ['S19XP', 'Loki']) meta.byWorker[`${user}.${n}`] = { ip: '10.9.8.9', userAgent: 'x', lastSeen: Date.now() }; fs.writeFileSync(f, JSON.stringify(meta));
+    files(logs, user, [['BA601', 0, 9e3], ['S19XP', 300, 5e9], ['Loki', 0, 4e9]]); proc = start(); await up(); assert.deepEqual(await until((c) => c.Loki && c.S19XP === 'offline'), { BA601: 'online', S19XP: 'offline', Loki: 'online' });
+    assert.deepEqual([(await post(`/api/miners/remove/${encodeURIComponent(`${user}.S19XP`)}`)).ok, await crew()], [true, { BA601: 'online', Loki: 'online' }]); assert.deepEqual((await given())[2], [['BA601', { amber: 61, red: 71 }], ['Loki', { amber: 66, red: 77 }]]);
   } finally { proc.kill('SIGKILL'); axe.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

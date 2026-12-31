@@ -7,7 +7,7 @@ const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const { relay, pool, stopAll, API } = require('./relay_rig');
-const { LIST, WANT, clean, readList, createRelays } = require(path.join(API, 'src', 'relays.js'));
+const { LIST, WANT, KEY: KEY_OURS, clean, readList, createRelays } = require(path.join(API, 'src', 'relays.js'));
 const { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent } = require(path.join(API, 'node_modules', 'nostr-tools', 'lib', 'cjs', 'pure.js'));
 afterEach(stopAll);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), HOUR = 3600e3, names = (n, a = 'r') => Array.from({ length: n }, (_, i) => `wss://${a}${i + 1}.example.org`);
@@ -60,7 +60,7 @@ test('a renewed list: only with our signature, only public addresses, only a new
   for (const bad of [null, {}, 'x', signed(fresh, { key: other }), { ...good, content: good.content.replace('n1', 'evil') }, { ...signed(fresh, { key: other }), pubkey: KEY }, { ...good, sig: '0'.repeat(128) }, signed(fresh, { d: 'other' }), signed(fresh, { kind: 1 }), signed(fresh, { at: sec + 3 * 86400 }), signed(fresh.slice(0, 7)), signed(fresh, { content: 'x' }), signed(fresh, { content: '{"v":2}' }), signed(Array(20).fill('wss://192.168.1.1')), signed([...names(5), 'wss://10.0.0.1', 'wss://a.local', 'ws://b.example.org'])]) assert.equal(p.renew(bad), false, JSON.stringify(bad).slice(0, 200));
   assert.deepEqual(p.active(), l.slice(0, 8)); assert.equal(p.renew(good), true); assert.deepEqual(p.active(), fresh.slice(0, 8)); assert.deepEqual(p.all(), [...fresh, ...l], 'and behind it the ones of the beginning');
   assert.equal(p.renew(signed(l, { at: sec - 200 })), false, 'an older one'); assert.equal(p.renew(good), false); assert.equal(p.renew(signed(fresh, { at: sec - 50 })), false, 'the same relays again: nothing to do'); assert.equal(p.listAt, sec - 50);
-  assert.equal(readList(good, { key: '', verify: verifyEvent }), null); assert.equal(readList(good, { key: KEY }), null, 'without a way to check it'); assert.equal(createRelays({ list: l }).renew(good), false); assert.equal(createRelays({ list: l }).filter(), null);
+  assert.equal(readList(good, { key: '', verify: verifyEvent }), null); assert.equal(readList(good, { key: KEY }), null, 'without a way to check it'); assert.equal(createRelays({ list: l, verify: verifyEvent }).renew(good), false, 'not signed by us'); assert.match(KEY_OURS, /^[0-9a-f]{64}$/); assert.deepEqual(createRelays({ list: l, verify: verifyEvent }).filter(), { kinds: [30078], authors: [KEY_OURS], '#d': ['lonestrike-relays'], limit: 1 }); assert.equal(createRelays({ list: l, key: '' }).filter(), null);
   let kept; const a = createRelays({ list: l, key: KEY, verify: verifyEvent, save: (o) => { kept = JSON.parse(JSON.stringify(o)); } }); a.renew(good); assert.deepEqual(createRelays({ list: l, key: KEY, verify: verifyEvent, saved: kept }).active(), fresh.slice(0, 8), 'after a restart, too');
 });
 

@@ -7,7 +7,7 @@
 // So it writes down what helps to find a mistake, and shows it to the one who reports it, word for word, before it goes
 // anywhere (how it goes: report-mail.js). Whose pool it is has no place in there: addresses, keys, the names of miners and
 // plugs, and where things are in the network are taken out of everything, the last warnings of this server included.
-const { ownName, addressIn } = require('./worker-name');
+const { ownName, addressIn } = require('./worker-name'), { LIST: RELAYS } = require('./relays');
 
 // ── what this server grumbled about lately ───────────────────────────────────
 // Its warnings and errors, and what it did to a miner or a plug. The same line again only counts up
@@ -36,11 +36,13 @@ const OWN_NET = /^(?:127\.|0\.0\.0\.0$|10\.21\.)/;      // this computer, and Um
 const WORDS = new Set('bitaxe axe nerd nerdaxe nerdqaxe nerdoctaxe octaxe qaxe avalon nano mini q antminer whatsminer s t m l j a b c d e k xp pro plus hydro hyd gamma supra ultra hex max lucky lv braiins miner miners rig pool node api share shares worker plug test default x solo btc bch heatbit hammer jingle'.split(' '));
 const plainName = (n) => n.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).every((w) => WORDS.has(w));
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const hostWord = (h) => { const x = h.replace(/^\[|\]$/g, '').toLowerCase(); return PUBLIC.test(x) || OWN_NET.test(x) ? x : /^[\d.]+$/.test(x) || x.includes(':') ? '[ip]' : /\.local$/.test(x) ? '[name].local' : '[host]'; };
+const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } }, KNOWN = new Set(RELAYS.map(hostOf));      // 3.9.66: the relays of Pulse, too
+const hostWord = (h, open = KNOWN) => { const x = h.replace(/^\[|\]$/g, '').toLowerCase(); return PUBLIC.test(x) || OWN_NET.test(x) || open.has(x) ? x : /^[\d.]+$/.test(x) || x.includes(':') ? '[ip]' : /\.local$/.test(x) ? '[name].local' : '[host]'; };
 
 // workers, plugs: their names, in the order of the list ("miner 1"). address: where the pool pays. secrets: what else is
 // known to be private
-function scrubber({ workers = [], plugs = [], address = '', secrets = [] } = {}) {
+function scrubber({ workers = [], plugs = [], address = '', secrets = [], relays = [] } = {}) {
+  const open = new Set([...KNOWN, ...relays.map(hostOf)].filter(Boolean));
   const pays = String(address).replace(/^[a-z]+:/i, ''), paid = pays.length > 9 ? new RegExp(`(?:(?:bitcoincash|bchtest|bchreg):)?${esc(pays)}`, 'gi') : null;
   const hide = secrets.filter((s) => typeof s === 'string' && s.length > 3).sort((a, b) => b.length - a.length).map((s) => new RegExp(esc(s), 'gi'));
   const own = workers.map((w, i) => ({ name: ownName(w), as: `miner ${i + 1}` })).filter((w) => w.name).sort((a, b) => b.name.length - a.name.length);
@@ -52,7 +54,7 @@ function scrubber({ workers = [], plugs = [], address = '', secrets = [] } = {})
     for (const r of hide) s = s.replace(r, '[private]');
     if (paid) s = s.replace(paid, '[address]');
     // a web address: how it is reached and at which port may matter, where that is does not
-    s = s.replace(/\b([a-z][a-z0-9+.-]*):\/\/(?:[^\s/@"'<>]*@)?(\[[^\]\s]+\]|[^\s/:"'<>?#)\],]+)(:\d+)?([^\s"'<>)\],]*)/gi, (m, how, host, port = '', path = '') => `${how}://${hostWord(host)}${port}${path.length > 1 ? '/…' : ''}`);
+    s = s.replace(/\b([a-z][a-z0-9+.-]*):\/\/(?:[^\s/@"'<>]*@)?(\[[^\]\s]+\]|[^\s/:"'<>?#)\],]+)(:\d+)?([^\s"'<>)\],]*)/gi, (m, how, host, port = '', path = '') => `${how}://${hostWord(host, open)}${port}${path.length > 1 ? '/…' : ''}`);
     s = s.replace(/([?&](?:token|key|pass|password|secret|auth|user)=)[^\s&"']+/gi, '$1[private]').replace(/\b(Bearer|Basic)\s+[A-Za-z0-9+/=._-]{6,}/g, '$1 [private]');
     s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]');
     s = s.replace(/(?<![a-z0-9])(?:(?:bc1|tb1|bcrt1)[02-9ac-hj-np-z]{11,87}|(?:(?:bitcoincash|bchtest|bchreg):)?[qpr][02-9ac-hj-np-z]{41,110}|[13mn2][1-9A-HJ-NP-Za-km-z]{25,39})(?![a-z0-9])/gi, '[address]');
@@ -103,9 +105,9 @@ const appOf = ({ cash, version, base, platform, store, hookKind }) => ({ name: c
 
 // state: the server's own. workers: as the dashboard gets them. cfg: the settings. records: what the miners' pages said. page: what the dashboard says of
 // itself (ui/src/report.js). plugs: smartPlugs.list(). health: the checks of System Health. remarks: keepRemarks' list
-function problemFacts({ state = {}, workers: all = null, cfg = {}, records = {}, page = {}, plugs = [], health = null, remarks = [], app = {}, secrets = [], now = Date.now(), most = 24 } = {}) {
+function problemFacts({ state = {}, workers: all = null, cfg = {}, records = {}, page = {}, plugs = [], health = null, remarks = [], app = {}, secrets = [], relays = null, now = Date.now(), most = 24 } = {}) {
   const workers = (all || Object.values(state.workers || {})).filter((w) => w && w.name).sort((a, b) => (a.status === 'offline') - (b.status === 'offline') || String(a.name).localeCompare(String(b.name)));
-  const saved = cfg.payoutAddress || '', clean = scrubber({ workers: workers.map((w) => w.name), plugs: plugs.map((p) => p.name), address: saved, secrets });
+  const saved = cfg.payoutAddress || '', clean = scrubber({ workers: workers.map((w) => w.name), plugs: plugs.map((p) => p.name), address: saved, secrets, relays: (relays && relays.all) || [] });
   const pool = state.pool || {}, sync = state.sync, node = state.nodeInfo, zmq = state.zmq || {}, eng = state.engine || {}, priv = cfg.privacy || {}, care = state.careSettings || {};
   const parts = [];
   const add = (id, title, lines) => { const l = lines.filter(Boolean).map((x) => clean(x).slice(0, 400)); if (l.length) parts.push({ id, title, lines: l }); };
@@ -130,6 +132,8 @@ function problemFacts({ state = {}, workers: all = null, cfg = {}, records = {},
   const count = (l) => { const n = {}; for (const x of l) n[x] = (n[x] || 0) + 1; return Object.entries(n).map(([k, v]) => `${v} ${k}`).join(', '); };
   add('settings', 'Settings', [
     'on: ' + (some(yes({ 'private mode': !!cfg.privateMode, Pulse: !!priv.pulse && (state.networkStats && state.networkStats.health ? `(${state.networkStats.health.relaysConnected ?? 0} of ${state.networkStats.health.relaysConfigured ?? 0} relays${cfg.pulseTorEnabled ? ', Tor' : ''})` : true), 'miner care': !!care.restart && `after ${care.afterMin} min${care.power ? ', power too' : ''}`, plugs: plugs.length > 0 && `${count(plugs.map((p) => p.brand))}${plugs.some((p) => p.error) ? ` (${count(plugs.filter((p) => p.error).map((p) => p.error))})` : ''}`, webhooks: (state.webhooks || []).length > 0 && count((state.webhooks || []).map((h) => app.hookKind ? app.hookKind(h.url) : 'webhook')), rental: (state.rentals || []).length > 0 })) || 'nothing'),
+    // 3.9.66: those that Pulse has given up on for a while, and why
+    relays && (relays.benched || []).length > 0 && `relays left out: ${relays.benched.slice(0, 8).map((b) => `${b.url} (${b.why || '?'})`).join(', ')}${relays.renewed ? `; the list is of ${new Date(relays.renewed * 1000).toISOString().slice(0, 10)}` : ''}`,
     spelling(workers, saved),
   ]);
   const errors = Array.isArray(page.errors) ? page.errors.filter((e) => e && typeof e === 'object').slice(-8) : [];

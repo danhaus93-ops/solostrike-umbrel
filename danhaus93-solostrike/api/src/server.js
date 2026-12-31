@@ -51,7 +51,7 @@ const minerControl                      = require('./miner-control');
 const { createTrophies, facts: trophyFacts } = require('./trophies');      // 3.9.51
 const weekLuck = require('./week-luck');
 const weekReport = require('./week-report');
-const { createRemoved, createRenamed } = require('./removed');      // 3.9.63: offline miners taken off the list
+const { createRemoved, createRenamed, carryOver, heirOf } = require('./removed');      // 3.9.63: offline miners taken off the list
 const { createStrikeCheck } = require('./strike-check');      // 3.9.63: was a block found with LoneStrike?
 const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { createSmartPlugs } = require('./plugs');      // 3.9.64: cuts its power where that is not enough
@@ -1310,7 +1310,7 @@ function factsFor(page) {
   let health = null; try { health = healthNow().checks; } catch { /* without it */ }
   return problemFacts({
     state: { ...state, zmq: { ...state.zmq, status: zmqStatus(state.zmq, state.zmqTip, Date.now()).status } }, workers: transformState(state, { compact: true }).workers, cfg, records: getAllRecords(), page: page && typeof page === 'object' ? page : {}, plugs: smartPlugs ? smartPlugs.list() : [], health, remarks: remarks(),
-    secrets: [APP_PASSWORD, apiKey, STRATUM_HOST, cfg.pulseAlias],
+    secrets: [APP_PASSWORD, apiKey, STRATUM_HOST, cfg.pulseAlias], relays: networkStatsController ? { ...networkStatsController.securityStats().relays, all: networkStatsController.relays() } : null,
     app: thisApp(),
   });
 }
@@ -1959,12 +1959,15 @@ app.post('/api/miners/control/:workerName', async (req, res) => {
   }
 });
 
+// 3.9.66: the same miner under another name keeps its plug, its photo, its model and its limits
+function goesOnAs(from, to) { if (smartPlugs) smartPlugs.rename(from, to); if (carryOver(cfg, from, to)) saveConfig().catch((e) => console.warn('[config]', e.message)); }
 // 3.9.63: an offline miner off the list, before its 24 hours are over (removed.js). It is back with its next share
 app.post('/api/miners/remove/:workerName', async (req, res) => {
   try {
     const name = req.params.workerName, w = Object.prototype.hasOwnProperty.call(state.workers || {}, name) ? state.workers[name] : null;
     if (!w) return res.json({ ok: true });      // it has gone by itself
     if (w.status !== 'offline') return res.status(409).json({ ok: false, error: 'online' });
+    const heir = heirOf(w, state.workers); if (heir) goesOnAs(name, heir);      // 3.9.66: renamed on its own page
     state.removed.add(name); delete state.workers[name];
     await savePersist({ removedMiners: state.removed.save() });
     broadcast({ type: 'STATE_UPDATE', data: transformState(state, { compact: true }) });
@@ -2631,7 +2634,7 @@ async function main() {
     }
     // 3.9.63: the old name of a miner that sends its shares under a new one, before anything says that it is off
     const left = renamed.gone(st.workers || {});
-    if (left.length) { for (const n of left) { smartPlugs.rename(n, renamed.became(n)); st.removed.add(n); delete st.workers[n]; } savePersist({ removedMiners: st.removed.save(), renamedMiners: renamed.save() }); }
+    if (left.length) { for (const n of left) { goesOnAs(n, renamed.became(n)); st.removed.add(n); delete st.workers[n]; } savePersist({ removedMiners: st.removed.save(), renamedMiners: renamed.save() }); }
     try {
       // Cash's come from its engine, above; one that lost its place in the chain is taken back
       if (!isCash) rentals.blocks([...(st.blocks || []).slice(0, 20), ...(st.blockIssues || []).filter((i) => i && i.kind === 'orphaned').map((i) => ({ height: i.height, state: 'orphaned' }))]);
