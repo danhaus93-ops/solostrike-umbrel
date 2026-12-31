@@ -254,7 +254,7 @@ def main():
             pg.locator('header').get_by_text('⚙').first.click()
             pg.wait_for_timeout(500)
             tabs = pg.locator('.ls-pop button', has=pg.locator('.ls-ico'))
-            check('the settings\' tabs have their icons and keep their names', tabs.count() == 10 + (0 if coin == 'btc' else 1) and 'DISPLAY' in tabs.all_inner_texts()[1 if coin == 'btc' else 2].upper(), tabs.all_inner_texts())
+            check('the settings\' tabs have their icons and keep their names', tabs.count() == 11 + (0 if coin == 'btc' else 1) and 'DISPLAY' in tabs.all_inner_texts()[1 if coin == 'btc' else 2].upper() and 'HELP' in tabs.all_inner_texts()[-1].upper(), tabs.all_inner_texts())
             pg.locator('.ls-pop button', has_text=re.compile('^\\s*themes\\s*$', re.I)).click()
             pg.wait_for_timeout(500)
             check('Settings → Themes offers it', pg.get_by_text('Steampunk', exact=True).count() >= 1)
