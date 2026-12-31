@@ -171,7 +171,7 @@ function writes(v = {}) {
   return { sys, heat };
 }
 async function tell(ip, what, v = {}) {
-  const say = (r) => (r.ok ? { ok: true } : { ok: false, error: r.unknown ? 'unknown' : r.error || 'http_' + r.status, message: r.message || undefined });
+  const say = (r) => (r.ok ? { ok: true, ...(r.how ? { how: r.how } : {}) } : { ok: false, error: r.unknown ? 'unknown' : r.error || 'http_' + r.status, message: r.message || undefined });
   if (what === 'set') {
     const { sys, heat } = writes(v); if (!Object.keys(sys).length && !Object.keys(heat).length) return { ok: false, error: 'empty' };
     if (heat.warn > heat.hot || heat.hot > heat.danger || heat.warn > heat.danger) return { ok: false, error: 'order' };

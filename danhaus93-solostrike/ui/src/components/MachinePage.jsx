@@ -170,7 +170,7 @@ function System({ d, go, tt }) {
   return (<>
     <section>
       <h4>{tt('Restart')}</h4>
-      <div className="two"><button className="go q" onClick={() => go('restart')}>{tt('Only the mining')}<small>30 s</small></button><button className="go q" onClick={() => go('reboot', {}, tt('Restart the whole miner?'))}>{tt('The whole miner')}<small>2 min</small></button></div>
+      <div className="two"><button className="go q" onClick={() => go('restart')}>{tt('Only the mining')}<small>30 s</small></button><button className="go q" onClick={() => go('reboot', {}, tt('Restart the whole miner?'))}>{tt('The whole miner')}<small>2–4 min</small></button></div>
       {d.power && (/idle|off/i.test(d.power) ? <button className="go" onClick={() => go('on')}>{tt('Start mining')}</button> : <><button className="go r" onClick={() => go('off', {}, tt('Stop mining until you start it again?'))}>{tt('Stop mining')}</button><p>{tt('Its fans go on until it is cool. Its page and this one stay up.')}</p></>)}
     </section>
     <section>
@@ -197,7 +197,7 @@ const TABS = [['Overview', Overview], ['Board', Board], ['Settings', Settings], 
 const WRONG = { other: 'This page is only for an Antminer S19 XP with TNA-OS.', unknown: 'Its firmware doesn’t know this command.', order: 'The three temperatures have to rise from one to the next.' };
 
 export default function MachinePage({ worker, title, onClose, tt = word, pool = null, first = 0 }) {
-  const name = worker.name, [tab, setTab] = useState(first), [d, setD] = useState(null), [more, setMore] = useState(null), [lost, setLost] = useState(null), [note, setNote] = useState(null), ask = useRef(null), top = useRef(null), Page = TABS[tab][1];
+  const name = worker.name, [tab, setTab] = useState(first), [d, setD] = useState(null), [more, setMore] = useState(null), [lost, setLost] = useState(null), [note, setNote] = useState(null), ask = useRef(null), away = useRef(0), top = useRef(null), Page = TABS[tab][1];
   if (!ask.current) ask.current = pool || POOL(name);
   useEscape(onClose);
   const look = useCallback(async () => { try { const r = await ask.current.look(); if (r.ok) { setD(r.page); setLost(null); return r.page; } setLost(r.error || 'silent'); } catch { setLost('silent'); } return null; }, []);
@@ -206,20 +206,24 @@ export default function MachinePage({ worker, title, onClose, tt = word, pool = 
     const beat = async () => { if (document.visibilityState !== 'hidden') { const p = await look(); if (on && p && n++ % 20 === 0) ask.current.shares(p).then((r) => { if (on && r.ok) setMore(r); }).catch(() => {}); } if (on) t = setTimeout(beat, EVERY); };
     beat(); return () => { on = false; clearTimeout(t); };
   }, [look]);
-  useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), 4200); return () => clearTimeout(t); }, [note]);
+  useEffect(() => { if (!note) return undefined; const t = setTimeout(() => setNote(null), note.text.length > 30 ? 9000 : 4200); return () => clearTimeout(t); }, [note]);
   const go = async (what, v = {}, sure = '') => {
     if (sure && !window.confirm(sure)) return false; setNote({ text: tt('Sending…') });
     let r = {}; try { r = await ask.current.tell(what, v); } catch { r = { ok: false }; }
-    setNote(r.ok ? { ok: true, text: what === 'ping' ? tt('It answers in {n} ms.').replace('{n}', r.ms) : r.said || tt('✓ Sent') } : { bad: true, text: tt(WRONG[r.error] || (what === 'ping' ? 'No answer from the pool.' : 'Did not work. Try again.')) });
+    // the whole miner: it first waits until its board is below 50° (its API.md: 'rebootCooldown', two minutes at most). Gavin, after two: "I dont think the command restarted it!"
+    if (r.ok && /^re/.test(what)) away.current = Date.now() + (what === 'reboot' ? 6 : 2) * 60e3;
+    const sent = what !== 'reboot' ? '✓ Sent' : r.how === 'restart' ? 'Its TNA-OS can only restart the mining. It does that now.' : 'It cools down first, then it restarts. That takes up to 4 minutes.';
+    setNote(r.ok ? { ok: true, text: what === 'ping' ? tt('It answers in {n} ms.').replace('{n}', r.ms) : r.said || tt(sent) } : { bad: true, text: tt(WRONG[r.error] || (what === 'ping' ? 'No answer from the pool.' : 'Did not work. Try again.')) });
     if (r.ok && what !== 'ping') setTimeout(look, 1500); return !!r.ok;
   };
+  const gone = !!lost && Date.now() < away.current, again = tt('restarting…');      // it was told to
   return (
     <div className="ls-mp" data-machine={name} ref={top}><div>
       <header>
-        <div className="hd"><i style={lost ? { background: 'var(--red)', boxShadow: '0 0 7px var(--red)' } : undefined}/><div><b>{title}</b><small>{d ? `${d.model} · ${tt(d.boards === 1 ? '{n} board' : '{n} boards').replace('{n}', d.boards)}` : ' '}</small></div><button onClick={onClose} aria-label={tt('Close')}>✕</button></div>
+        <div className="hd"><i style={lost ? { background: `var(--${gone ? 'amber' : 'red'})`, boxShadow: `0 0 7px var(--${gone ? 'amber' : 'red'})` } : undefined}/><div><b>{title}</b><small>{d ? `${d.model} · ${tt(d.boards === 1 ? '{n} board' : '{n} boards').replace('{n}', d.boards)}` : ' '}</small></div><button onClick={onClose} aria-label={tt('Close')}>✕</button></div>
         <nav>{TABS.map(([t], i) => <button key={t} className={i === tab ? 'on' : ''} aria-current={i === tab ? 'page' : undefined} onClick={() => { setTab(i); if (top.current) top.current.scrollTop = 0; }}>{tt(t)}</button>)}</nav>
       </header>
-      {lost && <section className="lost" role="alert">{tt(WRONG[lost] || 'It doesn’t answer right now. Trying again…')}</section>}
+      {lost && (gone ? <section role="status">{again[0].toUpperCase() + again.slice(1)}</section> : <section className="lost" role="alert">{tt(WRONG[lost] || 'It doesn’t answer right now. Trying again…')}</section>)}
       {d ? <Page d={d} more={more} go={go} tt={tt}/> : !lost && <section><p style={{ marginTop: 0 }}>{tt('Asking the miner…')}</p></section>}
       {note && <div className={'note' + (note.bad ? ' bad' : note.ok ? ' ok' : '')} role="status">{note.text}</div>}
     </div></div>

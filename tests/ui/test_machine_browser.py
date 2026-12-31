@@ -183,6 +183,8 @@ def main():
         pg.locator('.ls-mp .go').first.click()
         first = list(asked)
         pg.locator('.ls-mp .go').nth(1).click()
+        pg.wait_for_timeout(150)
+        check('the whole miner: it says that it cools down first, and how long that takes', 'It cools down first' in pg.locator('.ls-mp .note').inner_text(), pg.locator('.ls-mp .note').inner_text())
         pg.locator('.ls-mp .go.r').click()
         pg.wait_for_timeout(200)
         check('restart: only the mining at once; the whole miner, and stopping it, after a question', not first and len(asked) == 2 and [b['what'] for b in pg.asks()] == ['restart', 'reboot', 'off'], (asked, pg.asks()))
@@ -199,6 +201,10 @@ def main():
         pg.answers[pg.at] = {'ok': True, 'page': SAY['his']}
         pg.locator('.ls-mp [role=alert]').wait_for(state='detached', timeout=15000)
         check('  and it is gone when the miner is back', True)
+        pg.locator('.ls-mp .go').nth(1).click()
+        pg.answers[pg.at] = {'ok': False, 'error': 'silent'}
+        pg.locator('.ls-mp section[role=status]').wait_for(timeout=15000)
+        check('  silent after it was told to restart: that is what it does, and no fault', pg.locator('.ls-mp section[role=status]').inner_text() == 'Restarting…' and pg.locator('.ls-mp [role=alert]').count() == 0)
         pg.context.close()
 
         print('[5] On every phone, in every language')
