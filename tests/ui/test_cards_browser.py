@@ -883,6 +883,10 @@ def main():
             pg.evaluate("() => { const e = [...document.querySelectorAll('.ss-carousel [role=button], .ss-carousel [onclick], .ss-carousel span')].find((x) => /Tap to see Strikers/.test(x.textContent) && !x.children.length); (e.closest('[role=button]') || e).click(); }")
             pg.locator('.ls-pop').first.wait_for()
             ON = "() => [...document.querySelectorAll('body div')].some((d) => getComputedStyle(d).position === 'fixed' && !d.querySelector('.ls-pop') && /WHAT IS PULSE/i.test(d.innerText))"
+            try:      # it comes a moment after the Strikers: on a slow machine it wasn't there yet when it was looked for (3.9.68)
+                pg.wait_for_function(ON, timeout=5000)
+            except Exception:  # noqa: BLE001 (then the check says so)
+                pass
             first, n1 = pg.evaluate(ON), esc()
             second, n2 = pg.evaluate(ON), esc()
             check(f'{coin}: "What is Pulse?" first, then the Strikers', [first, n1, second, n2] == [True, 1, False, 0] and not pg.errs, ([first, n1, second, n2], pg.errs))

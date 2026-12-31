@@ -106,6 +106,7 @@ import SoundsSection from './components/SoundsSection.jsx';
 import { saveWall, startsOnWall } from './wall.js';
 import { calendarWeek, fmtLuck, wonLast } from './race.js';
 import NewTrophy, { useNewTrophies } from './components/NewTrophy.jsx';
+import { tuneRange } from './tune-range.js';
 import MinerCareSection, { CareCount, CareLines, CareOften, OffWord } from './components/MinerCare.jsx';
 import SmartPlugsSection, { PlugLine } from './components/SmartPlugs.jsx';
 import { lsCopyText, lsCopyOrShow } from './clipboard.js';
@@ -14548,10 +14549,7 @@ const ADV_LABELS = {
 // anything else falls back to pool-only. POSTs /api/miners/control/:worker.
 // ─────────────────────────────────────────────────────────────────────────────
 const TUNING_SEEN_KEY = 'ss_tuning_seen_v1';
-const TUNE_RANGE = {
-  freq: { full: [400, 700], safe: [450, 600], step: 5 },
-  volt: { full: [1000, 1300], safe: [1100, 1200], step: 5 },
-};
+const TUNE_STEP = 5;
 const TUNE_CHECKS = [
   'I understand this is overclocking/undervolting and can damage my hardware or void my warranty.',
   "I've confirmed my cooling is adequate and I'll monitor temperatures.",
@@ -14567,9 +14565,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const [acked, setAcked] = useState(false);
   const [adapter, setAdapter] = useState(null);     // 'esp-miner' | 'cgminer' | null
   const [httpTunable, setHttpTunable] = useState(false); // TNA-OS reports cgminer but exposes AxeOS HTTP API
-  // v3.0.5: per-device voltage slider range (mirrors backend voltageDomainFor).
-  // Default to bm-series; replaced from the live record below.
-  const [voltRange, setVoltRange] = useState({ full: [900, 1400], safe: [1100, 1200] });
+  const [ranges, setRanges] = useState(() => tuneRange());      // v3.0.5: this device's own (tune-range.js)
   const [tab, setTab] = useState('tune');
   const [mode, setMode] = useState('safe');
   const [freq, setFreq] = useState(550);
@@ -14595,34 +14591,17 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
         if (rec.adapter) setAdapter(rec.adapter);
         setHttpTunable(!!(rec.live && rec.live.httpTunable));
         const L = rec.live || {};
-        // v3.0.5: derive the voltage domain for THIS device so the slider matches
-        // the validator. Trust device-reported bounds only if the live core voltage
-        // falls within them; else infer by magnitude (mirror of backend voltageDomainFor).
-        (() => {
-          const rMin = Number(L.minVoltageMv), rMax = Number(L.maxVoltageMv);
-          const liveV = Number(L.coreVoltageMv);
-          let dom;
-          if (Number.isFinite(rMin) && Number.isFinite(rMax) && rMin > 0 && rMax > rMin && rMax < 20000
-              && (!Number.isFinite(liveV) || liveV <= 0 || (liveV >= rMin && liveV <= rMax))) {
-            dom = [Math.round(rMin), Math.round(rMax)];
-          } else if (Number.isFinite(liveV) && liveV >= 8000) { dom = [11000, 15200]; }
-          else if (Number.isFinite(liveV) && liveV >= 2500) { dom = [3100, 3900]; }
-          else { dom = [900, 1400]; }
-          // safe band = inner 80% of the domain (or the domain itself if narrow)
-          const span = dom[1] - dom[0];
-          const safe = span > 400 ? [Math.round(dom[0] + span*0.1), Math.round(dom[1] - span*0.05)] : dom.slice();
-          setVoltRange({ full: dom, safe });
-        })();
-        if (typeof L.frequencyMhz === 'number') setFreq(Math.round(L.frequencyMhz));
+        const R = tuneRange(L); setRanges(R);
+        const mhz = L.frequencySetMhz || L.frequencyMhz;      // what it was told; an Antminer takes minutes to get there
+        if (typeof mhz === 'number') setFreq(Math.round(mhz));
         const v = (L.coreVoltageSetMv != null ? L.coreVoltageSetMv : L.coreVoltageMv);
         if (typeof v === 'number' && v > 600) setVolt(Math.round(v));
         // 3.9.62: a fan set by hand stays so, unless AUTO is tapped: the switch always stood on AUTO, and Apply sent that along
         if (typeof L.fanAuto === 'boolean') setAuto(L.fanAuto);
         const f0 = L.fanAuto === false && typeof L.fanSetPct === 'number' ? L.fanSetPct : L.fanPct;
         if (typeof f0 === 'number') setFan(Math.round(f0));
-        // open in Advanced if the live freq/volt already sit outside the safe band
-        const f = Math.round(L.frequencyMhz || 0);
-        if ((f && f > TUNE_RANGE.freq.safe[1]) || (typeof v === 'number' && v > voltRange.safe[1])) setMode('adv');
+        // open in Advanced if what it is set to already sits outside the safe band
+        const out = (n, [a, b]) => n > 0 && (n < a || n > b); if (out(mhz, R.freq.safe) || (!R.fixed && out(v, R.volt.safe))) setMode('adv');
       } catch {}
     })();
     return () => { alive = false; };
@@ -14655,7 +14634,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
 
   function applyTuning() {
     if (!allChecked || busy) return;
-    const payload = { action: 'tuning', frequency: freq, coreVoltage: volt, autofanspeed: auto };
+    const payload = { action: 'tuning', frequency: freq, ...(ranges.fixed ? {} : { coreVoltage: volt }), autofanspeed: auto };
     if (!auto) payload.fanspeed = fan;
     post(payload, tt('✓ Applied'));
   }
@@ -14691,8 +14670,8 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const chkRow = (on) => ({ display: 'flex', gap: 10, alignItems: 'flex-start', padding: 8, borderRadius: 8, cursor: 'pointer', background: on ? 'rgba(0,255,209,0.05)' : 'transparent' });
   const chkBox = (on) => ({ width: 19, height: 19, borderRadius: 6, border: `1.5px solid ${on ? 'var(--cyan)' : 'var(--text-3)'}`, background: on ? 'var(--cyan)' : 'transparent', color: 'var(--bg-void)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0, marginTop: 1 });
 
-  function Knob({ label, unit, value, set, range, step }) {
-    const [lo, hi] = range;
+  function Knob({ label, unit, value, set, of, step = TUNE_STEP }) {
+    const [lo, hi] = mode === 'safe' ? of.safe : of.full;
     const pct = ((clamp(value, lo, hi) - lo) / (hi - lo) * 100).toFixed(1);
     return (
       <div style={{ padding: '11px 0', borderTop: '1px solid var(--border)' }}>
@@ -14711,7 +14690,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
           onChange={e => set(clamp(snap(+e.target.value, step), lo, hi))}
           style={{ width: '100%', accentColor: 'var(--amber)' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--fd)', fontSize: '0.5rem', color: 'var(--text-3)' }}>
-          <span>{lo}</span><span style={{ color: 'var(--cyan)' }}>{tt('safe')} {(mode === 'safe' ? range : TUNE_RANGE[unit === 'MHz' ? 'freq' : 'volt'].safe).join('–')}</span><span>{hi}</span>
+          <span>{lo}</span><span style={{ color: 'var(--cyan)' }}>{tt('safe')} {of.safe.join('–')}</span><span>{hi}</span>
         </div>
       </div>
     );
@@ -14776,8 +14755,10 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
               )
             ) : (
               <>
-                <Knob label={tt('Frequency')} unit="MHz" value={freq} set={setFreq} range={mode === 'safe' ? TUNE_RANGE.freq.safe : TUNE_RANGE.freq.full} step={TUNE_RANGE.freq.step} />
-                <Knob label={tt('Core voltage')} unit="mV" value={volt} set={setVolt} range={mode === 'safe' ? voltRange.safe : voltRange.full} step={TUNE_RANGE.volt.step} />
+                <Knob label={tt('Frequency')} unit="MHz" value={freq} set={setFreq} of={ranges.freq} />
+                {ranges.fixed
+                  ? <div data-volt-fixed="" style={{ padding: '11px 0', borderTop: '1px solid var(--border)' }}><span style={cname}>{tt('Core voltage')}</span><p style={{ margin: '6px 0 0', fontSize: '0.72rem', color: 'var(--text-2)', lineHeight: 1.5 }}>{tt('Its power supply sets it, the miner can’t change it.')}</p></div>
+                  : <Knob label={tt('Core voltage')} unit="mV" value={volt} set={setVolt} of={ranges.volt} />}
                 <div style={{ padding: '11px 0', borderTop: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <span style={cname}>{tt('Fan')}</span>

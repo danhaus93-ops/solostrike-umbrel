@@ -1197,10 +1197,12 @@ function extractEspMinerLive(d) {
   // fan rpm: AxeOS sends fanrpm (number); TNA-OS sends fanRpm (per-fan array)
   {
     let fr = (typeof d.fanrpm === 'number') ? d.fanrpm : null;
+    // 3.9.69: TNA-OS 0.8.1 has a 0 there, and a list of its fans beside it, one of them with 265,914
+    const each = Array.isArray(d.fanRpm) ? d.fanRpm.filter((x) => typeof x === 'number' && x > 0 && x < 30000) : [];
+    if (fr === 0 && each.length) fr = Math.max(...each);
     if (fr == null && d.fanRpm != null) {
       if (Array.isArray(d.fanRpm)) {
-        const nums = d.fanRpm.filter(x => typeof x === 'number' && x >= 0);
-        if (nums.length) fr = Math.max(...nums);
+        if (each.length) fr = Math.max(...each); else if (d.fanRpm.some((x) => x === 0)) fr = 0;
       } else if (typeof d.fanRpm === 'number') {
         fr = d.fanRpm;
       }
@@ -1297,6 +1299,11 @@ function extractEspMinerLive(d) {
   // whether it goes back to work by itself after a start
   if (d.powerState === 'idle' || d.powerState === 'running') live.standby = d.powerState === 'idle';
   if (typeof d.autoPowerOn === 'boolean' || typeof d.autoPowerOn === 'number') live.autoPowerOn = !!d.autoPowerOn;
+  // 3.9.69: with a power supply of another kind it can't set the voltage, whatever it says it is set to. And the speed it was
+  // told, which it takes minutes to reach: older versions have it under the name that others use for the factory's
+  if (typeof d.psuBypass === 'boolean') live.voltageFixed = d.psuBypass;
+  if (typeof d.targetFrequency === 'number' && d.targetFrequency > 0) live.frequencySetMhz = d.targetFrequency;
+  else if (typeof d.psuBypass === 'boolean' && typeof d.defaultFrequency === 'number' && d.defaultFrequency > 0) live.frequencySetMhz = d.defaultFrequency;
   // 3.9.51: it went over to its second pool, so it isn't hanging when no shares come here
   if (d.isUsingFallbackStratum !== undefined && d.isUsingFallbackStratum !== null) live.onFallback = !!Number(d.isUsingFallbackStratum);
   if (typeof d.boardVersion === 'string' && d.boardVersion.trim()) live.boardVersion = d.boardVersion.trim();

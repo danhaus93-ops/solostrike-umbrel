@@ -52,6 +52,15 @@ test('read: both of its ways, whether its boards have power, and whether it mine
   const { powerState, autoPowerOn, ...old } = INFO; const o = poller.extractEspMinerLive(old); assert.equal('standby' in o || 'autoPowerOn' in o, false);
 });
 
+test('his own, word for word: its fans, the speed it was told, and a power supply that it cannot set (3.9.69)', () => {
+  const his = { ...INFO, fanrpm: 0, fanRpm: [265914, 7507, 0, 0], fanspeed: 81, frequency: 350, defaultFrequency: 360, coreVoltage: 12940, coreVoltageActual: 12500, defaultCoreVoltage: 12940, psuBypass: true }; delete his.targetFrequency;
+  const l = poller.extractEspMinerLive(his); assert.deepEqual([l.fanRpm, l.fanPct, l.frequencyMhz, l.frequencySetMhz, l.coreVoltageMv, l.coreVoltageSetMv, l.voltageFixed], [7507, 81, 350, 360, 12500, 12940, true]);
+  const n = poller.extractEspMinerLive(INFO); assert.deepEqual([n.fanRpm, n.frequencySetMhz, 'voltageFixed' in n && n.voltageFixed !== null], [2556, 525, false]);
+  // fans that all stand still are told, and a Bitaxe's fan and speed stay as they were
+  assert.equal(poller.extractEspMinerLive({ ...his, fanRpm: [0, 0, 0, 0] }).fanRpm, 0); assert.equal(poller.extractEspMinerLive({ ...INFO, fanRpm: [0, 0] }).fanRpm, 0);
+  const b = poller.extractEspMinerLive({ ASICModel: 'BM1370', fanrpm: 4200, frequency: 575, defaultFrequency: 525 }); assert.deepEqual([b.fanRpm, b.frequencySetMhz ?? null, b.voltageFixed ?? null], [4200, null, null]);
+});
+
 test('started again through its own page: its program the first time, all of it after that. Nothing goes to port 4028', async () => {
   fresh(); const r = await poller.pollOne(USER); miner.got = [];
   assert.deepEqual(await dispatch(IP, r.adapter, 'restart', {}, ctx(r)), { ok: true, restart: true, how: 'restart' }); assert.deepEqual(await dispatch(IP, r.adapter, 'restart', { whole: true }, ctx(r)), { ok: true, restart: true, how: 'reboot' });
