@@ -31,7 +31,7 @@ SAY = json.loads(subprocess.run(['node', os.path.join(T.ROOT, 'tests', 'api', 'a
 CREW = "() => { const c = document.querySelector('.ss-carousel'), e = [...c.children].findIndex((x) => /the crew/i.test(x.innerText)); if (e >= 0) c.scrollTo({ left: e * c.clientWidth, behavior: 'instant' }); }"
 OPEN = "(n) => [...document.querySelectorAll('.ls-list span[title], [data-hero]')].find((x) => (x.title || x.dataset.hero || '').endsWith(n)).click()"
 # whatever reaches over the screen's edge or over what it stands in, and words that are cut
-OVER = """() => { const W = document.documentElement.clientWidth, out = [], root = document.querySelector('.ls-mp'); if (root.scrollWidth > root.clientWidth + 1) out.push('the page itself');
+OVER = """() => { const W = document.documentElement.clientWidth, out = [], root = document.querySelector('.ls-mp'); if (root.scrollWidth > root.offsetWidth + 1) out.push('the page itself');      // the bar at its side counts in Safari's engine on a computer, in Arabic
   for (const e of root.querySelectorAll('*')) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (!r.width || e.closest('svg')) continue; if (r.right > W + 1 || r.left < -1) out.push('over the edge: ' + (e.className || e.tagName) + ' ' + e.textContent.slice(0, 30));
     const words = [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()); if (words && !/^(PRE|INPUT)$/.test(e.tagName) && (e.scrollWidth > e.clientWidth + 1 && s.display !== 'inline')) out.push('cut: ' + e.textContent.slice(0, 40)); }
   const box = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };

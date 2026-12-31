@@ -57,6 +57,15 @@ test('the speed up to which nothing is done twice: known of his, measured of oth
   fresh({}, { version: '0.12.5' }); r = await M.look(IP, NAME, { ...OF, limit: 366 }); assert.equal(r.page.limit, 366); fresh({}, { version: '0.12.5' }); r = await M.look(IP, NAME, OF); assert.equal(r.page.limit, 0);
 });
 
+test('the limit is gone once it runs above it and does nothing twice, and back as soon as it does', async () => {
+  const at = (mhz, ...rows) => { fresh({}, { frequency: mhz, boards: INFO.boards.map((b) => (b.chips ? { ...b, frequency: mhz } : b)) }); miner.logs = rows.map(([a, b]) => line(a, b)).join('\n'); }, found = [], of = { ...OF, found: (m) => found.push(m) };
+  at(460.4, [1000, 50], [2131, 50], [3262, 50]); let p = (await M.look(IP, NAME, of)).page; assert.deepEqual([p.twice.pct, p.limit, found], [0, 396, []], 'three counts say too little');
+  at(460.4, [1000, 50], [2131, 50], [3262, 50], [4393, 50]); p = (await M.look(IP, NAME, of)).page; assert.deepEqual([p.limit, found], [0, [-1]]);
+  at(395.4, [1000, 50], [2131, 50], [3262, 50], [4393, 50]); p = (await M.look(IP, NAME, { ...of, limit: -1 })).page; assert.deepEqual([p.limit, found], [0, [-1]], 'remembered at every speed');
+  at(395.4, [1000, 50], [2131, 50], [3262, 50], [4393, 50]); p = (await M.look(IP, NAME, of)).page; assert.deepEqual([p.limit, found], [396, [-1]], 'nothing twice below the limit proves nothing');
+  at(460.4, [1000, 50], [1860, 190], [2720, 330]); p = (await M.look(IP, NAME, { ...of, limit: -1 })).page; assert.deepEqual([p.limit, found], [396, [-1, 396]], 'its mining began anew, and with it the old size');
+});
+
 test('its lines of the last hour, and what a newer one says of its boards', async () => {
   const now = Date.now(), samples = [{ ts: now - 2 * 3600e3, hr: 1e12, t: 40 }, { ts: now - 120e3, hr: 44e12, pw: 800, t: 63.5, f: 75 }, { ts: now - 60e3, hr: 45e12, pw: 800 }];
   fresh({ '/api/power/state': { powerState: 'idle' } }, { powerMeasured: true, targetFrequency: 500 }); const p = (await M.look(IP, NAME, { ...OF, samples })).page;
@@ -75,13 +84,17 @@ test("one that doesn't answer, and one that is something else", async () => {
 });
 
 test('its chips, by the shares they found', () => {
-  // as his come in: the number's bytes the other way round, the chip's address in bits 17 to 24, every second one taken
-  const swap = (n) => (((n & 255) << 24) | ((n >>> 8 & 255) << 16) | ((n >>> 16 & 255) << 8) | (n >>> 24)) >>> 0, of = (chip, i) => swap((((i * 7919) % 112) * 2 ** 25 + chip * 2 * 2 ** 17 + (i * 104729) % 2 ** 17) >>> 0), all = [];
+  // as his come in: the number's bytes the other way round; above the core, 0 to 111, below it the place, and each chip has a 200th of that
+  const swap = (n) => (((n & 255) << 24) | ((n >>> 8 & 255) << 16) | ((n >>> 16 & 255) << 8) | (n >>> 24)) >>> 0, all = [];
+  const of = (chip, i, part = 200, wide = 1) => swap((((i * 7919) % 112) * 2 ** 25 + Math.floor((chip + (i * 0.618034 % 1) * wide) / part * 2 ** 25)) >>> 0);
   for (let c = 0; c < 110; c++) for (let i = 0; i < (c === 7 ? 0 : c === 9 ? 3 : 10); i++) all.push(of(c, i + c * 13));
-  const f = M.chipsFrom(all, 'BM1366', 110); assert.equal(f.length, 110); assert.deepEqual([f[7], f[9], f[0], f[109]], [0, 3, 10, 10]); assert.deepEqual(M.chipsFrom(all.map(swap), 'BM1366', 110), f, 'either way round');
+  const f = M.chipsFrom(all, 'BM1366', 110); assert.deepEqual(f, Array.from({ length: 110 }, (_, c) => (c === 7 ? 0 : c === 9 ? 3 : 10)), 'all 110, up to the last'); assert.deepEqual(M.chipsFrom(all.map(swap), 'BM1366', 110), f, 'either way round');
   const last = M.lastOf(all.map((n, i) => [1000 + i, n, 1]), 'BM1366', 110); assert.deepEqual([last[0], last[7], last[109]], [1009, 0, 1000 + all.length - 1], 'and when each found its last'); assert.equal(M.lastOf(all.map((n) => [1, n, 1]), 'BM1370', 110), null);
+  // too fast, each runs a sixth into the next one's piece, and the last one over the end
+  const fast = []; for (let c = 0; c < 110; c++) for (let i = 0; i < 40; i++) fast.push(of(c, i * 3 + c, 200, 1.16)); const g = M.chipsFrom(fast, 'BM1366', 110); assert.ok(g && Math.min(...g) > 25 && g[109] >= 40, String(g));
   assert.equal(M.chipsFrom(all.slice(0, 200), 'BM1366', 110), null, 'too few to say'); assert.equal(M.chipsFrom(all, 'BM1370', 110), null); assert.equal(M.chipsFrom(all, 'BM1366', 0), null);
-  assert.equal(M.chipsFrom(Array.from({ length: 2000 }, (_, i) => (i * 2654435761) >>> 0), 'BM1366', 60), null, 'from anywhere: nothing rather than something wrong');
+  assert.equal(M.chipsFrom(Array.from({ length: 2000 }, (_, i) => (i * 2654435761) >>> 0), 'BM1366', 110), null, 'from anywhere: nothing rather than something wrong');
+  for (const part of [128, 256]) { const l = []; for (let c = 0; c < 110; c++) for (let i = 0; i < 10; i++) l.push(of(c, i + c * 13, part)); assert.equal(M.chipsFrom(l, 'BM1366', 110), null, `pieces of another size: a ${part}th`); }
 });
 
 test("the pool's files: his shares of the last hours, no one else's, none that didn't count", async () => {

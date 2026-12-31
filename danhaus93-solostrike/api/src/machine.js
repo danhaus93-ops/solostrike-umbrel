@@ -94,28 +94,34 @@ async function look(ip, name, of = {}) {
   if (!info.ok || !info.json || !Array.isArray(info.json.boards)) return { ok: false, error: info.ok || info.unknown ? 'other' : info.error || 'silent' };
   const i = info.json, log = logs.json && typeof logs.json.logs === 'string' ? logs.json.logs : Array.isArray(logs.json && logs.json.logs) ? logs.json.logs.join('\n') : '', b = i.boards.find((x) => num(x.chips) > 0) || {};
   const mhz = num(b.frequency) || num(i.frequency) || 0, twice = twiceOf(noteLog(name, log, mhz)), kn = known(b.asicModel || i.ASICModel, num(b.chips), i.version);
-  const limit = twice && twice.pct >= 2 && mhz > 0 ? Math.round(mhz * (1 - twice.pct / 100)) : of.limit || kn; if (twice && twice.pct >= 2 && of.found) of.found(limit);
+  // the limit measured, remembered or known. None any more (-1) once it runs above it and does nothing twice: its chips have been told
+  // the right size of their slices since. It is there again as soon as something is done twice
+  const was = of.limit || kn, over = !!twice && twice.pct >= 2 && mhz > 0, free = !!twice && twice.n >= 4 && twice.pct < 1 && was > 0 && mhz > was + 5;
+  const limit = over ? Math.round(mhz * (1 - twice.pct / 100)) : free ? 0 : Math.max(0, was); if ((over || free) && of.found) of.found(over ? limit : -1);
   const p = state.ok && state.json ? String(state.json.powerState || '') || null : i.powerState || null;
   return { ok: true, page: tidy({ ...of, info: i, asic: asic.json || {}, log, twice, limit, power: p, ip }) };
 }
 
 // ── Which of its chips found your shares ────────────────────────────────────
-// The number a share was found with tells the place it came from: in a BM1366, eight bits are the chip's address, and every second
-// one is taken. The miner's own count of it is wrong in 0.8.1 (it starts again at 64). Counted from the pool's files, newest first
-const CHIPS = { BM1366: { shift: 17, step: 2 } }, swap = (n) => (((n & 255) << 24) | ((n >>> 8 & 255) << 16) | ((n >>> 16 & 255) << 8) | (n >>> 24)) >>> 0;
+// The number a share was found with tells the place it came from. In a BM1366 its upper 7 bits are the core, 0 to 111, and a chip counts
+// through the lower 25: TNA-OS 0.8.1 gives each of an S19 XP's 110 chips the next 200th of them. So it was in 5,492 of his shares: all
+// even up to 55 % of the way, and not one from beyond. (The miner's own count of it is wrong: it starts again at 64.)
+const CHIPS = { BM1366: { cores: 112, part: 200 } }, swap = (n) => (((n & 255) << 24) | ((n >>> 8 & 255) << 16) | ((n >>> 16 & 255) << 8) | (n >>> 24)) >>> 0;
 function placeOf(nonces, chip, many) {
-  const c = CHIPS[chip]; if (!c || !(many > 0) || many * c.step > 256 || nonces.length < many * 5) return null;
-  const at = (n) => n >>> c.shift & 255, odd = (f) => nonces.reduce((k, n) => k + (at(f(n)) >= many * c.step ? 1 : 0), 0), f = odd(swap) <= odd((n) => n) ? swap : (n) => n;
-  return odd(f) > nonces.length * 0.03 ? null : (n) => Math.floor(at(f(n)) / c.step);      // null: not where they came from, and rather nothing than something wrong
+  const c = CHIPS[chip]; if (!c || !(many > 0) || many > c.part || nonces.length < many * 5) return null;
+  const at = (n) => (n & 0x1ffffff) / 2 ** 25 * c.part, odd = (f) => nonces.reduce((k, n) => k + (at(f(n)) >= many + 0.25 || f(n) >>> 25 >= c.cores ? 1 : 0), 0), f = odd(swap) <= odd((n) => n) ? swap : (n) => n;
+  // null: they don't lie there, or don't reach the end of it: other pieces than these. Rather nothing than something wrong
+  if (odd(f) > nonces.length * 0.02 || nonces.reduce((m, n) => Math.max(m, at(f(n)) < many + 0.25 ? at(f(n)) : 0), 0) < many * 0.95) return null;
+  return (n) => Math.min(many - 1, Math.floor(at(f(n))));
 }
 function chipsFrom(nonces, chip, many) {
   const of = placeOf(nonces, chip, many); if (!of) return null;
-  const found = Array(many).fill(0); for (const n of nonces) { const k = of(n); if (k < many) found[k]++; } return found;
+  const found = Array(many).fill(0); for (const n of nonces) found[of(n)]++; return found;
 }
 // ... and when each of them found its last, in seconds
 function lastOf(shares, chip, many) {
   const of = placeOf(shares.map((s) => s[1]), chip, many); if (!of) return null;
-  const last = Array(many).fill(0); for (const s of shares) { const k = of(s[1]); if (k < many && s[0] > last[k]) last[k] = Math.round(s[0]); } return last;
+  const last = Array(many).fill(0); for (const s of shares) { const k = of(s[1]); if (s[0] > last[k]) last[k] = Math.round(s[0]); } return last;
 }
 // → { good: [[when, its number, difficulty]], bad: [[when, why]] }, the oldest first
 async function sharesOf(dir, name, hours, now = Date.now()) {
