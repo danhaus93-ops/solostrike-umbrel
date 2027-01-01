@@ -23,6 +23,7 @@ function ask(ip, where, { method = 'GET', body = null, wait = WAIT_MS } = {}) {
         const s = res.statusCode, unknown = [404, 405, 501].includes(s) || (!json && /^\s*</.test(t));
         end({ ok: s >= 200 && s < 300 && !unknown && !(json && json.ok === false), status: s, json, unknown, message: json && (json.err || json.msg) });
       });
+      res.on('close', () => end({ ok: false, error: 'cut_off' }));      // 3.9.71: it hung up in the middle of it
     });
     req.on('error', (e) => end({ ok: false, error: e.code || 'unknown' })); req.on('timeout', () => { req.destroy(); end({ ok: false, error: 'timeout' }); }); req.end(load);
   });

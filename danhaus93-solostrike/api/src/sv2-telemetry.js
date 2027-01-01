@@ -17,6 +17,7 @@ function fetchJson(path) {
         res.on('end', () => {
           try { resolve(JSON.parse(body)); } catch (_) { resolve(null); }
         });
+        res.on('close', () => resolve(null));
       }
     );
     req.on('error', () => resolve(null));

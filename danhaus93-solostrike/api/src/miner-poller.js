@@ -479,6 +479,7 @@ function luxosHttp(ip, command) {
         let d = '';
         res.on('data', (c) => { d += c; if (d.length > 65536) req.destroy(); });
         res.on('end', () => { try { fin(JSON.parse(d)); } catch (e) { fin(null); } });
+        res.on('close', () => fin(null));
       });
       req.on('error', () => fin(null));
       req.on('timeout', () => { req.destroy(); fin(null); });
@@ -630,7 +631,7 @@ function cgminerCommand(ip, command) {
         finish({ ok: false, error: 'write_failed' });
       }
     });
-    socket.on('data', chunk => { buf += chunk.toString('utf8'); });
+    socket.on('data', chunk => { buf += chunk.toString('utf8'); if (buf.length > 4e6) { clearTimeout(timer); finish({ ok: false, error: 'invalid_json' }); } });
     socket.on('end', () => {
       clearTimeout(timer);
       const cleaned = buf.replace(/\x00/g, '').trim();
@@ -1100,6 +1101,9 @@ function parseAvalonMmArray(str, key) {
 
 // Single AxeOS HTTP GET → JSON. Resolves { ok:true, data } | { ok:false, status|error }.
 // Pure read; harmless against any device (a non-AxeOS box just 404s or times out).
+// 3.9.71: a miner that hangs up in the middle of its answer (it restarts, say) gives no 'end' and no error, only a 'close':
+// the read never ended, and the miner went on with its last temperatures instead of "Can't reach miner". And no answer of
+// a miner's is larger than a few thousand letters: something else on that address could have filled the memory
 function fetchEspJson(ip, reqPath) {
   return new Promise((resolve) => {
     let done = false;
@@ -1114,11 +1118,12 @@ function fetchEspJson(ip, reqPath) {
       if (res.statusCode !== 200) { res.resume(); finish({ ok: false, status: res.statusCode }); return; }
       let data = '';
       res.setEncoding('utf8');
-      res.on('data', chunk => { data += chunk; });
+      res.on('data', chunk => { data += chunk; if (data.length > 2e6) { req.destroy(); finish({ ok: false, error: 'invalid_json' }); } });
       res.on('end', () => {
         try { finish({ ok: true, data: JSON.parse(data) }); }
         catch { finish({ ok: false, error: 'invalid_json' }); }
       });
+      res.on('close', () => finish({ ok: false, error: 'cut_off' }));
     });
     req.on('error', (err) => finish({ ok: false, error: err.code || 'unknown' }));
     req.on('timeout', () => { try { req.destroy(); } catch {} finish({ ok: false, error: 'timeout' }); });

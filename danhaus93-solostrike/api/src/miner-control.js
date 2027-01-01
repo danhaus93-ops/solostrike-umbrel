@@ -96,6 +96,8 @@ function clampInt(v, lim) {
 }
 
 // ── AxeOS / ESP-Miner ────────────────────────────────────────────────────────
+// (3.9.71: 'close' in each of them: a miner that hangs up in the middle of its answer gives no 'end' and no error, and the
+// page waited for good)
 function espPatch(ip, body) {
   return new Promise((resolve) => {
     const payload = JSON.stringify(body);
@@ -106,8 +108,9 @@ function espPatch(ip, body) {
       headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
     }, (res) => {
       let data = ''; res.setEncoding('utf8');
-      res.on('data', c => { data += c; });
-      res.on('end', () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, data }));
+      res.on('data', c => { if (data.length < 20000) data += c; });
+      const end = () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, data });
+      res.on('end', end); res.on('close', end);
     });
     req.on('error', e => finish({ ok: false, error: e.code || 'unknown' }));
     req.on('timeout', () => { try { req.destroy(); } catch {} finish({ ok: false, error: 'timeout' }); });
@@ -125,6 +128,7 @@ function espInfo(ip) {
       let data = ''; res.setEncoding('utf8');
       res.on('data', c => { data += c; if (data.length > 1e6) { req.destroy(); finish(null); } });
       res.on('end', () => { try { const j = JSON.parse(data); finish(j && typeof j === 'object' ? j : null); } catch { finish(null); } });
+      res.on('close', () => finish(null));
     });
     req.on('error', () => finish(null));
     req.on('timeout', () => { req.destroy(); finish(null); });
@@ -161,7 +165,7 @@ function espRestart(ip) {
     let done = false; const finish = (o) => { if (!done) { done = true; resolve(o); } };
     const req = http.request({
       host: ip, port: HTTP_PORT, path: '/api/system/restart', method: 'POST', timeout: WRITE_TIMEOUT_MS,
-    }, (res) => { res.resume(); res.on('end', () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode })); });
+    }, (res) => { const end = () => finish({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode }); res.resume(); res.on('end', end); res.on('close', end); });
     req.on('error', e => finish({ ok: false, error: e.code || 'unknown' }));
     req.on('timeout', () => { try { req.destroy(); } catch {} finish({ ok: false, error: 'timeout' }); });
     req.end();
@@ -207,7 +211,7 @@ function cgminerCmd(ip, command) {
     const s = net.connect({ host: ip, port: CGMINER_PORT });
     s.setTimeout(WRITE_TIMEOUT_MS);
     s.on('connect', () => s.write(JSON.stringify(command)));
-    s.on('data', c => { data += c; });
+    s.on('data', c => { data += c; if (data.length > 4e6) { s.destroy(); finish({ ok: false, error: 'invalid_json' }); } });
     s.on('end', () => {
       const clean = data.replace(/\0+$/, '').trim();
       try { finish({ ok: true, data: JSON.parse(clean) }); }
