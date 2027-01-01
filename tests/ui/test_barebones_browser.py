@@ -131,9 +131,10 @@ def page(visit):
         pg.context.close()
 
 
-# what runs out of its box, or past the page's edge
-OUT = """(() => { const out = [], W = innerWidth; for (const e of document.querySelectorAll('.bare *')) { if (e.closest('svg') || !e.getClientRects().length) continue; const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-  if (r.right > W + .5 || r.left < -.5) out.push(['page', e.className || e.tagName, e.textContent.slice(0, 30)]);
+# what runs out of its box, or past the page's edge. (The edge is the page's own: Safari's engine on Linux has a scroll bar
+# of 3 px, in Arabic on the left, and the whole page beside it)
+OUT = """(() => { const P = document.documentElement.getBoundingClientRect(), L = Math.min(0, P.left), W = Math.max(innerWidth, P.right), out = []; for (const e of document.querySelectorAll('.bare *')) { if (e.closest('svg') || !e.getClientRects().length) continue; const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  if (r.right > W + .5 || r.left < L - .5) out.push(['page', e.className || e.tagName, e.textContent.slice(0, 30), r.left, r.right, L, W]);
   if (e.scrollWidth > e.clientWidth + 1 && s.overflowX !== 'visible' && !e.matches('input')) out.push(['cut', e.className || e.tagName, e.textContent.slice(0, 30), e.scrollWidth, e.clientWidth]); }
   // the room that its words take, without the empty part of a button or a box around them
   const words = (e) => { const w = document.createTreeWalker(e, 4), q = { left: 1e9, right: -1e9, top: 1e9, bottom: -1e9 }; while (w.nextNode()) { const g = document.createRange(); g.selectNodeContents(w.currentNode); for (const r of g.getClientRects()) { q.left = Math.min(q.left, r.left); q.right = Math.max(q.right, r.right); q.top = Math.min(q.top, r.top); q.bottom = Math.max(q.bottom, r.bottom); } } q.width = q.right - q.left; return q; };
