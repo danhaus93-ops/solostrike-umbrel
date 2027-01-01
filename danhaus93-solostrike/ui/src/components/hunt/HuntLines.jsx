@@ -21,10 +21,12 @@ const CSS = `
 @media (min-width:1700px){.hl{font-size:12px;padding:20px 10px 7px}.hl-l{font-size:10.4px;max-width:130px}.hl-n,.hl-w{font-size:11px}}
 `;
 const Hash = ({ hash }) => { const n = zerosIn(hash); return <><b>{hash.slice(0, n)}</b>{hash.slice(n)}</>; };
-// the last share, new with each beat. Those that stand there when the page opens come with the list, a moment later
+// the last share, new with each beat. Those that stand there when the page opens come with the list, a moment later. How much
+// later, nobody knows: until there is one it looks every second and a half, in Performance Mode, too (3.9.71: on a slow line
+// that one stood without it for a minute)
 function useLast(still) {
-  const last = () => { const l = knownShares(); return l.length ? l[l.length - 1] : null; }, [s, set] = useState(last);
-  useEffect(() => { const look = () => set(last()), stop = still ? null : onBeat(() => setTimeout(look, 0)), id = setInterval(look, still ? 60e3 : 1500), soon = setTimeout(look, 700); return () => { if (stop) stop(); clearInterval(id); clearTimeout(soon); }; }, [still]); return s;
+  const last = () => { const l = knownShares(); return l.length ? l[l.length - 1] : null; }, [s, set] = useState(last), none = !s;
+  useEffect(() => { const look = () => set(last()), stop = still ? null : onBeat(() => setTimeout(look, 0)), id = setInterval(look, still && !none ? 60e3 : 1500), soon = setTimeout(look, 700); return () => { if (stop) stop(); clearInterval(id); clearTimeout(soon); }; }, [still, none]); return s;
 }
 
 export function HashLines({ best, need, still = false, bg = 'rgba(20,22,26,.94)', tt }) {

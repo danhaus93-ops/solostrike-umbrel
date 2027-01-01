@@ -182,6 +182,18 @@ def main():
                 real(theme)
             real('classic', still=True)
 
+            # 3.9.71: it looked once after 0.7 s and then a minute later: a list that took longer than that stood without its last share
+            print('Performance Mode on a slow line', flush=True)
+            for anim in ('ticker', 'noncefield'):
+                pg = visit('btc', T.state('btc'), store={'ss_hunt_anim_v1': anim}, wait='[data-hunt-view]', init="(() => { const f = window.fetch; window.fetch = (u, o) => (String(u).includes('/api/hunt-shares') ? new Promise((r) => setTimeout(r, 2500)).then(() => f(u, o)) : f(u, o)); })();")
+                try:
+                    pg.wait_for_function("() => [...document.querySelectorAll('[data-hunt-lines] .hl-l')].some((e) => /last share/i.test(e.textContent))", timeout=9000)
+                    came = True
+                except Exception:      # noqa: BLE001
+                    came = False
+                check(f'{anim}: the last share shows as soon as the list is there', came and not pg.errs, (pg.evaluate(LINES)['rows'], pg.errs[:2]))
+                pg.context.close()
+
             print('their words in other languages, on the smallest phone', flush=True)
             for lang in ('ru', 'de', 'es', 'vi', 'th', 'ar', 'ja', 'id'):
                 for anim in ('ticker', 'noncefield'):
