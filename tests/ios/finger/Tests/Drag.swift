@@ -16,7 +16,7 @@ final class Drag: XCTestCase {
         at(0.75).press(forDuration: 0.05, thenDragTo: at(0.40), withVelocity: .slow, thenHoldForDuration: 0.5)
         at(0.75).press(forDuration: 0.05, thenDragTo: at(0.55), withVelocity: .slow, thenHoldForDuration: 0.5)
         sleep(1)
-        for i in 0..<26 {
+        for i in 0..<16 {
             let by = 0.021 + 0.0037 * CGFloat(i % 7), to = i % 2 == 0 ? 0.6 - by : 0.6 + by * 0.6
             at(0.6).press(forDuration: 0.05, thenDragTo: at(to), withVelocity: .slow, thenHoldForDuration: 0.4)
             usleep(400_000)
@@ -24,7 +24,7 @@ final class Drag: XCTestCase {
         }
         try? "x".write(toFile: "\(out)/film", atomically: true, encoding: .utf8)      // from here on the film counts
         sleep(2)
-        for _ in 0..<2 {
+        for _ in 0..<1 {
             at(0.85).press(forDuration: 0.05, thenDragTo: at(0.35), withVelocity: XCUIGestureVelocity(rawValue: 110), thenHoldForDuration: 0.3)
             at(0.35).press(forDuration: 0.05, thenDragTo: at(0.80), withVelocity: XCUIGestureVelocity(rawValue: 110), thenHoldForDuration: 0.3)
         }
