@@ -27,6 +27,10 @@
 .lc-lab { display:block; font-size:.52rem; line-height:1.3; letter-spacing:.12em; text-transform:uppercase; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lc-stats { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; }
 .lc-stats > div { min-width:0; }
+/* 3.9.71: under The Crew each takes the room it needs, and the name of the hottest miner what is left. It ran out of the card */
+.lc-sum { grid-auto-columns:minmax(0,auto); justify-content:space-between; gap:12px; }
+.lc-sum b { overflow:hidden; text-overflow:ellipsis; direction:ltr; }
+:root[dir="rtl"] .lc-sum b { text-align:right; }
 .lc-stats .lc-lab, .lc-net .lc-lab { letter-spacing:.07em; }
 .lc-stats b { display:block; margin-top:2px; font-size:clamp(.86rem, 3.1cqh, 1.12rem); line-height:1.15; font-weight:700; white-space:nowrap; }
 .lc-stats b i, .lc-u { font-style:normal; font-weight:500; font-size:.58em; color:var(--text-2); margin-inline-start:.28em; }

@@ -4,6 +4,7 @@
 //
 // While it is on, App draws nothing else: the cards rest, which is what keeps an old tablet cool. Closing it
 // loads the page again.
+import { troubleSays } from '../trouble.js';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { figure } from './looks/figure.js';
 import { fmtDiff, fmtFiat, fmtHr, fmtNum, ltr, priceIn } from './cards/num.js';
@@ -208,11 +209,12 @@ export default function WallMode({ state, workers = [], nameOf, tempFor, currenc
                   : <Found block={block} tt={tt}/>;
   // moved a little with every picture, so that nothing burns into the screen
   const today = new Date(now), clock = clockTime(today), day = [fullDate(today), fullDate(today, true)], drift = `translate(${(turned.current * 7) % 11 - 5}px, ${(turned.current * 5) % 9 - 4}px)`;
+  const says = lost ? tt('RECONNECTING') : tt(troubleSays(state));      // 3.9.71: or what keeps the miners from mining
   return (
     <div ref={root} className={`wall${night ? ' night' : ''}${bar ? ' bar' : ''}${decor ? ' decor' : ''}`} data-wall={cur ? cur.id : ''} tabIndex={-1} onClick={tap}>
       <video ref={awake} className="wl-awake" src="/wall/awake.mp4?v=b0b77607" playsInline preload="auto" aria-hidden="true" onTimeUpdate={wind} onEnded={wind}/>
       <div className="wl-in" style={{ transform: drift }}>
-        {cur && cur.id !== 'block' && <div className={`wl-top${lost ? ' lost' : ''}`}><span><img src="/icon-192.png?v=2" alt=""/><Name lang="en" beside={`${clock}${day[1]}${lost}`}>{APP_NAME}</Name></span>{lost && <Name as="em" beside={`${clock}${day[1]}`} data-wall-lost="">{tt('RECONNECTING')}</Name>}<div className="wl-when"><small className="long">{day[0]}</small><small className="short">{day[1]}</small><time><Hushed tt={tt}/>{clock}</time></div></div>}
+        {cur && cur.id !== 'block' && <div className={`wl-top${says ? ' lost' : ''}`}><span><img src="/icon-192.png?v=2" alt=""/><Name lang="en" beside={`${clock}${day[1]}${says}`}>{APP_NAME}</Name></span>{says && <Name as="em" wrap least={0.85} beside={`${clock}${day[1]}`} data-wall-lost="">{says}</Name>}<div className="wl-when"><small className="long">{day[0]}</small><small className="short">{day[1]}</small><time><Hushed tt={tt}/>{clock}</time></div></div>}
         <main key={cur ? cur.key : ''} className={`wl-scene ${cur ? cur.id : ''}`}>{body}</main>
         <div className="wl-dots" aria-hidden="true">{list.map((x) => <i key={x.key} className={cur && x.key === cur.key ? 'on' : ''}/>)}</div>
       </div>

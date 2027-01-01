@@ -8,6 +8,7 @@ const { detectFromAsicModel, kinOf, saysItIs } = require('./miner-detect');
 const { withZmqStatus } = require('./zmq-status');
 const { oddsFor, steadyHashrate } = require('./odds');
 const { paysOther } = require('./validators');
+const { troubleOf, farBehind } = require('./trouble');
 
 // v1.12.x: when a worker's live telemetry includes the real chip ID
 // (ESP-Miner ASICModel), upgrade its detected model — the physical chip is
@@ -130,6 +131,8 @@ const { yearSummary, reviewYear, poolBestSinceReset, poolBestBy } = require('./s
 
 function transformState(state, opts) {
   const compact = opts && opts.compact === true;
+  // 3.9.71: from a node that is still far behind, the difficulty (and all that follows from it) isn't the network's
+  if (farBehind(state.sync)) state = { ...state, network: { ...state.network, difficulty: 0, hashrate: 0, hashrateWeek: 0, hashrateDay: 0 }, retarget: null, difficulty24h: null };
   // v1.10.1 SECURITY: explicitly strip sensitive fields before returning. The
   // /api/state endpoint is on Umbrel's app_proxy auth whitelist (no session
   // required), so anything we return here is reachable by anyone who can
@@ -261,6 +264,7 @@ function transformState(state, opts) {
     latestBlock:          state.latestBlock || null,
     nodeInfo:             state.nodeInfo  || null,
     sync:                 state.sync      || null,
+    trouble:              troubleOf(state),          // 3.9.71: what keeps the miners from mining, for the top of the screen
     privateMode:          state.privateMode || false,
     tempOverrides:        state.tempOverrides || {}, // v3.1.1: per-miner thresholds
     tempLimits:           state.tempLimits || null,  // 3.9.51: everybody's; null = the dashboard's own

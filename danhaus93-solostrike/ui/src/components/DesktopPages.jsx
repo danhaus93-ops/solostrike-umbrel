@@ -25,7 +25,7 @@ import { figure } from './looks/figure.js';
 import { Icon } from './steam/Icon.jsx';
 import NodeEngine from './steam/NodeEngine.jsx';
 import { RetargetGauge } from './steam/Gauge.jsx';
-import { LS_PORTS, SHOWN_VERSION, Sv2Tag, tempFor } from '../App';
+import { LS_PORTS, SHOWN_VERSION, Sv2Tag, stratumHost, tempFor } from '../App';
 import { zmqBadge } from '../zmqBadge.js';
 import { IS_CASH } from '../coin.js';
 import { rateNow, rateText, svScale, svKind, SV_COLORS } from '../strike-velocity.js';
@@ -52,6 +52,7 @@ import { onBeat } from '../share-beat.js';
 import { knownShares, sharesTaken } from '../hunt-shares.js';
 import { toneOf } from './looks/tones.js';
 import { Hushed } from './Sounds.jsx';
+import { stateWord } from '../trouble.js';
 
 /* ---------- formatters ---------- */
 function hrShort(h){ if(h==null||h<=0)return '—'; const u=['H','K','M','G','T','P','E']; let i=0,v=h; while(v>=1000&&i<u.length-1){v/=1000;i++;} return `${v.toFixed(v<10?2:0)} ${u[i]}`; }
@@ -183,7 +184,7 @@ function useIsNarrow(){ const [n,setN]=useState(()=>typeof window!=='undefined'&
 const WIDE=800;       // a narrower window has the page of one this wide, smaller as a whole (3.9.54)
 /* ============================ CSS (ported 1:1) ============================ */
 const CSS = `
-.ssdesk{--hair:rgba(var(--amber-rgb),0.14);position:fixed;inset:0;z-index:1;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(1100px 600px at 72% -5%,rgba(var(--amber-rgb),0.08),transparent 60%),radial-gradient(800px 520px at -5% 105%,rgba(0,255,209,0.04),transparent 55%)}
+.ssdesk{--hair:rgba(var(--amber-rgb),0.14);position:fixed;inset:var(--desk-top,0px) 0 0;z-index:1;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(1100px 600px at 72% -5%,rgba(var(--amber-rgb),0.08),transparent 60%),radial-gradient(800px 520px at -5% 105%,rgba(0,255,209,0.04),transparent 55%)}
 .ssdesk .scaler{width:100%;flex:1;min-height:0;overflow:hidden}.ssdesk .shrink{width:100%;height:100%}.ssdesk .shrink[data-shrink],.ssdesk .shrink[data-shrink] *{max-width:${WIDE}px!important}
 .ssdesk .pages{display:flex;width:100%;height:100%;transition:transform .42s cubic-bezier(.6,.02,.2,1)}
 .ssdesk .pages.p2{transform:translateX(-100%)}.ssdesk .pages.p3{transform:translateX(-200%)}.ssdesk .pages.p4{transform:translateX(-300%)}.ssdesk .pages.p5{transform:translateX(-400%)}.ssdesk .pages.p6{transform:translateX(-500%)}
@@ -482,21 +483,22 @@ const CSS = `
 `;
 
 /* ---------- AppHead (real ticker in marquee slot) ---------- */
-function AppHead({ page, status, zmqOk, strikes, ticker, now, onOpenSettings }){
-  const statusTxt = page===1?_tt('The Field'):page===2?_tt('Intel'):page===3?_tt('Pool Internals'):page===4?_tt('Luck & Analytics'):page===5?_tt('Trophy room'):_tt(status);
+function AppHead({ page, state, connected, zmqOk, strikes, ticker, now, onOpenSettings }){
+  const [says, color] = stateWord(state);       // 3.9.71: as on a phone. It said RUNNING whatever happened, and LIVE with the pool gone
+  const statusTxt = page===1?_tt('The Field'):page===2?_tt('Intel'):page===3?_tt('Pool Internals'):page===4?_tt('Luck & Analytics'):page===5?_tt('Trophy room'):_tt(says);
   const zmqTxt = page===1?_tt('census'):page===2?_tt('node'):page===3?(IS_CASH?'asicseer':'ckpool'):page===4?_tt('stats'):page===5?'Pulse':`ZMQ ${zmqOk?'●':'○'}`;
   return (
     <div className="apphead">
       <div className="ah-left">
         <img className="ah-pick" src={IS_CASH?'/cash-logo.svg':'/pickaxe-icon.png'} alt="" draggable={false}/>
         <span className="ah-wordmark" lang="en">{_tt('LoneStrike')}</span><span className="ah-div"/>
-        <span className="ah-status">{statusTxt}</span>
+        <span className="ah-status" style={page===0?{color,textShadow:`0 0 6px ${color}`,animation:says==='Mining'?undefined:'none'}:undefined}>{statusTxt}</span>
         <span className="ah-zmq">{zmqTxt}</span>
         <span className="ah-strikes">{page===0?<>{_tt('STRIKES')} <b>{strikes}</b></>:<>{_tt('PAGE')} <b>{page+1} / 6</b></>}</span>
       </div>
       <div className="ah-mq">{ticker}</div>
       <div className="ah-right">
-        <div className="ah-clock"><span className="lv"><Hushed tt={_tt}/>{_tt('LIVE')}</span><span className="tm">{now.toLocaleTimeString('en-US',{hourCycle:'h23'})}</span></div>
+        <div className="ah-clock"><span className="lv" style={connected?undefined:{color:'var(--text-2)',textShadow:'none'}}><Hushed tt={_tt}/>{connected?_tt('LIVE'):_tt('RECONNECTING')}</span><span className="tm">{now.toLocaleTimeString('en-US',{hourCycle:'h23'})}</span></div>
         <button className="ah-gear" title={_tt("Settings")} onClick={onOpenSettings}>⚙</button>
       </div>
     </div>
@@ -652,7 +654,7 @@ const DL=(k,v,cls)=> <div className="dl"><FitLine className="k" least={0.68} bes
 export default function DesktopPages({
   cardComponents = {}, poolState, workers = [], aliases = {}, displayName,
   stratumHealth, ticker = null, onOpenSettings, openModal, onWorkerClick,
-  status = 'Mining Live', zmq = null, strikes = 0, lang = 'en', poolPin = null, crewTree = null,
+  connected = true, zmq = null, strikes = 0, lang = 'en', poolPin = null, crewTree = null,
   front = 0,                       // 3.9.31: a new value brings the first page up
   hunt = 0,                        // 3.9.41: and here the one with the Hunt
 }){
@@ -811,7 +813,7 @@ export default function DesktopPages({
 
           {/* ============ PAGE 1 — LIVE ============ */}
           <div className="viewport">
-            <AppHead page={0} status={status} zmqOk={zmqOk} strikes={strikes} ticker={page===0?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
+            <AppHead page={0} state={poolState} connected={connected} zmqOk={zmqOk} strikes={strikes} ticker={page===0?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
 
             {/* BAND — left: Firepower stacked over Strike Velocity · right: Crew */}
             <div className="band b-live">
@@ -855,7 +857,7 @@ export default function DesktopPages({
 
           {/* ============ PAGE 2 — THE FIELD (Pulse | Hunt) ============ */}
           <div className="viewport field">
-            <AppHead page={1} status={status} zmqOk={zmqOk} ticker={page===1?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
+            <AppHead page={1} state={poolState} connected={connected} zmqOk={zmqOk} ticker={page===1?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
             <div className="band b-field">
               <div className="panel">
                 <div className="zlabel zlabel-row"><span className="tap-open" onClick={M('pulse')} title={_tt('Tap to see Strikers')} style={{cursor:'pointer'}}>{tt('Pulse')}</span><span className="tap-hint tap-hint-right" onClick={M('pulse')} style={{cursor:'pointer'}}>▸ {_tt('STRIKERS')}</span><button className="expand-btn" title={_tt("Expand globe")} onClick={()=>setFsCard('pulse')}>⤢</button></div>
@@ -874,12 +876,12 @@ export default function DesktopPages({
 
           {/* ============ PAGE 3 — INTEL (was Vitals) ============ */}
           <div className="viewport vitals">
-            <AppHead page={2} status={status} zmqOk={zmqOk} ticker={page===2?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
+            <AppHead page={2} state={poolState} connected={connected} zmqOk={zmqOk} ticker={page===2?ticker:null} now={now} onOpenSettings={onOpenSettings}/>
 
             {/* BAND 3 — 7 data cols (Stratum removed — ports live in the footer) */}
             <div className="band b-data b-data-7">
               <div className="col"><FitLine as="div" className="ch" least={0.7}>{tt('Bitcoin Network')}</FitLine>{DL(_tt('Difficulty'),net.difficulty?hrShort(net.difficulty):'—')}{DL(_tt('Hashrate')+(net.hashrateOver?' 7d':''),net.hashrate?hrShort(net.hashrate):'—')}{net.hashrateOver&&DL(_tt('Hashrate')+' 24h',hrShort(net.hashrateDay))}{DL(_tt('Mempool'),poolState?.nodeInfo?.mempoolCount!=null?fmtNum(poolState.nodeInfo.mempoolCount):'—')}{!IS_CASH&&DL(_tt('Retarget'),retarget.difficultyChange!=null?(retarget.difficultyChange>=0?'+':'')+retarget.difficultyChange.toFixed(1)+'%':'—',retarget.difficultyChange>=0?'red':'green')}</div>
-              <div className="col"><FitLine as="div" className="ch" least={0.7}>{tt('Bitcoin Node')}</FitLine>{DL(_tt('Status'),poolState?.nodeInfo?.connected?_tt('LIVE'):'—',poolState?.nodeInfo?.connected?'green':'')}{DL(_tt('Height'),net.height!=null?fmtNum(net.height):'—')}{DL(_tt('Peers'),poolState?.nodeInfo?.peers!=null?fmtNum(poolState.nodeInfo.peers):'—')}{DL(_tt('ZMQ'),zmqOk?'● '+_tt('synced'):'○',zmqOk?'green':'')}</div>
+              <div className="col"><FitLine as="div" className="ch" least={0.7}>{tt('Bitcoin Node')}</FitLine>{DL(_tt('Status'),poolState?.nodeInfo?.connected?_tt('LIVE'):poolState?.nodeInfo?_tt('Offline'):'—',poolState?.nodeInfo?.connected?'green':poolState?.nodeInfo?'red':'')}{DL(_tt('Height'),net.height!=null?fmtNum(net.height):'—')}{DL(_tt('Peers'),poolState?.nodeInfo?.peers!=null?fmtNum(poolState.nodeInfo.peers):'—')}{DL(_tt('ZMQ'),zmqOk?'● '+_tt('synced'):'○',zmqOk?'green':'')}</div>
               <div className="col"><FitLine as="div" className="ch" least={0.7}>{tt('Strikes')}</FitLine>{DL(_tt('Closest'),closest,'cyan')}{DL(_tt('Near-misses'),cc.length||0)}{DL(_tt('Workers'),`${liveW}/${totW}`)}{DL(_tt('Yours'),strikes,'amber')}</div>
               <div className="col"><FitLine as="div" className="ch" least={0.7}>{tt('Near Strikes')}</FitLine>{cc.length?(()=>{const netDiff=net.difficulty>0?net.difficulty:null;const top=Math.max(...cc.slice(0,4).map(c=>c.diff||0),1);return cc.slice(0,4).map((c,i)=>{const pct=netDiff?(c.diff/netDiff)*100:null;const w=Math.max(5,Math.min(100,((c.diff||0)/top)*100));const nm=((displayName?displayName(c.workerName,aliases):c.workerName)||'—');const st=pct!=null?classifyShareTier(pct):null;return <div className="dbar" key={i}>{st&&<Tier t={st} className="dgem" title={tt(st.label)}/>}<Nm>{nm}</Nm><span className="dtrack"><i className={i===0?'hot':''} style={{width:w+'%'}}/></span><span className="dval">{pct!=null?pct.toFixed(3)+'%':hrShort(c.diff)}</span></div>;});})():<div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('No near-misses yet.')}</div>}</div>
               <div className="col"><FitLine as="div" className="ch" least={0.7}>{tt('Top Miners')}</FitLine>{topMiners.length?(()=>{const top=Math.max(...topMiners.map(w=>w.bestshare||0),1);return <>{topMiners.map((w,i)=>{const bw=Math.max(6,Math.min(100,((w.bestshare||0)/top)*100));const steam=isSteam()&&i<3,nm=(steam?'':(i+1)+'·')+((displayName?displayName(w.name,aliases):w.name)||'—');return <div className="dbar" key={i}>{steam&&<Icon k={`medal${i+1}`} size={24} style={{margin:'-6px -5px -6px -7px'}}/>}<Nm>{nm}</Nm><span className="dtrack"><i className={i===0?'hot':''} style={{width:bw+'%'}}/></span><span className="dval">{hrShort(w.bestshare)}</span></div>;})}{DL(_tt('Pool best'),poolState?.bestshare?hrShort(poolState.bestshare):'—')}</>;})():<div style={{fontSize:'.58rem',color:'var(--text-3)'}}>{_tt('No shares submitted yet.')}</div>}</div>
@@ -906,8 +908,8 @@ export default function DesktopPages({
                   {DL(_tt('Node height'),net.height!=null?fmtNum(net.height):'—')}
                   {DL(_tt('Node peers'),poolState?.nodeInfo?.peers!=null?`${fmtNum(poolState.nodeInfo.peers)}${poolState?.nodeInfo?.peersOut!=null?` (${poolState.nodeInfo.peersIn||0}↓ ${poolState.nodeInfo.peersOut||0}↑)`:''}`:'—')}
                   {IS_CASH
-                    ? (LS_PORTS.sv2Pubkey ? DL(_tt('SV2')+' :'+LS_PORTS.sv2,H.ports&&H.ports[LS_PORTS.sv2]?.status==='healthy'?'● up':(portUp(LS_PORTS.sv2)?'…':'○ down'),H.ports&&H.ports[LS_PORTS.sv2]?.status==='healthy'?'green':portUp(LS_PORTS.sv2)?'':'red') : null)
-                    : DL(_tt('TLS :4333').replace('4333',LS_PORTS.tls),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'● secure':(portUp(LS_PORTS.tls)?'…':'○ down'),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'green':portUp(LS_PORTS.tls)?'':'red')}
+                    ? (LS_PORTS.sv2Pubkey ? DL(_tt('SV2')+' :'+LS_PORTS.sv2,H.ports&&H.ports[LS_PORTS.sv2]?.status==='healthy'?'● '+_tt('online'):(portUp(LS_PORTS.sv2)?'…':'○ '+_tt('Offline')),H.ports&&H.ports[LS_PORTS.sv2]?.status==='healthy'?'green':portUp(LS_PORTS.sv2)?'':'red') : null)
+                    : DL(_tt('TLS :4333').replace('4333',LS_PORTS.tls),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'● '+_tt('online'):(portUp(LS_PORTS.tls)?'…':'○ '+_tt('Offline')),H.ports&&H.ports[LS_PORTS.tls]?.status==='healthy'?'green':portUp(LS_PORTS.tls)?'':'red')}
                   {DL(_tt('ZMQ'),zmqOk?'● '+_tt('synced'):'○',zmqOk?'green':'red')}
                   {DL(_tt('Workers live'),`${liveW}/${totW}`,liveW>0?'green':'')}
                 </div>
@@ -1040,7 +1042,7 @@ export default function DesktopPages({
         <span className="ff-r"><span className="ls-foot-word">{_tt('Ports')}</span>
           {/* 3.9.21: each port with its own tag. The tags went by position (the third was TLS), so Cash, with no hobby
               or TLS port, showed an empty port and a TLS tag before SV2 (and two React keys of undefined). */}
-          {[[LS_PORTS.main,null],...(IS_CASH?[]:[[LS_PORTS.hobby,null],[LS_PORTS.tls,'TLS']]),...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,'SV2']]:[])].filter(([p])=>p).map(([p,tag],i)=>{const lbl=p;const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--warm)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(tag==='TLS'?<span className="tls">{_tt('TLS')}</span>:tag==='SV2'?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(var(--amber-rgb),0.45)'}}>{_tt('SV2')}</span>:<span className="ls-foot-dot" style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${window.location.hostname}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${window.location.hostname}:${p}`);}} title={word(st==='healthy'?'Port {n}: answers':st==='degraded'?'Port {n}: answers slowly':st==='down'?'Port {n}: no answer':'Port {n}: checking…',{n:p})}>{lbl}</b></React.Fragment>;})}
+          {[[LS_PORTS.main,null],...(IS_CASH?[]:[[LS_PORTS.hobby,null],[LS_PORTS.tls,'TLS']]),...(LS_PORTS.sv2Pubkey?[[LS_PORTS.sv2,'SV2']]:[])].filter(([p])=>p).map(([p,tag],i)=>{const lbl=p;const st=H.ports&&H.ports[p]&&H.ports[p].status;const c=st==='healthy'?'var(--green)':st==='degraded'?'var(--warm)':st==='down'?'var(--red)':'var(--cyan)';const glow=st==='healthy'||st==='degraded'||st==='down';return <React.Fragment key={p}>{i>0&&(tag==='TLS'?<span className="tls">{_tt('TLS')}</span>:tag==='SV2'?<span className="tls" style={{color:'var(--amber)',borderColor:'rgba(var(--amber-rgb),0.45)'}}>{_tt('SV2')}</span>:<span className="ls-foot-dot" style={{opacity:.5}}> · </span>)}<b className="port" style={{color:c,textShadow:glow?`0 0 6px ${c}`:'none'}} onClick={()=>{lsCopyOrShow(p===LS_PORTS.sv2?`stratum2+tcp://${stratumHost()}:${p}/${LS_PORTS.sv2Pubkey}`:`stratum+${p===LS_PORTS.tls?'ssl':'tcp'}://${stratumHost()}:${p}`);}} title={word(st==='healthy'?'Port {n}: answers':st==='degraded'?'Port {n}: answers slowly':st==='down'?'Port {n}: no answer':'Port {n}: checking…',{n:p})}>{lbl}</b></React.Fragment>;})}
         </span>
       </FootLine>
 

@@ -1731,3 +1731,10 @@ body.ss-in-iframe .ss-app-header {
   :where(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]), textarea, select) { font-size:16px !important; min-width:0; }
   input:placeholder-shown { text-overflow:ellipsis; }
 }
+
+/* 3.9.71: what keeps the miners from mining, in a line of its own at the top (Trouble.jsx). On a phone it goes on in the next line */
+.ls-trouble { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem .7rem; padding:.5rem .8rem; box-sizing:border-box; width:100%; font-family:var(--fd); font-size:.62rem; line-height:1.45; letter-spacing:.06em;
+  color:#FF6B6B; background:linear-gradient(90deg, rgba(255,59,59,.2), rgba(255,59,59,.05) 70%), rgb(6,7,8); border-bottom:1px solid rgba(255,59,59,.35); }
+.ls-trouble b { text-transform:uppercase; letter-spacing:.1em; }
+.ls-trouble .n { font-family:var(--fm); color:#F0F4F8; white-space:nowrap; }
+.ls-trouble .then { color:#C9D3DD; }

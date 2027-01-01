@@ -271,4 +271,10 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
 // The limit above which a miner is too hot: its own, else everybody's (Settings, Miners)
 const limitsOf = (cfg) => ({ of: (name) => { const o = cfg.tempOverrides && cfg.tempOverrides[name], all = cfg.tempLimits; return Number(o && o.red) || Number(all && all.red) || HOT_C; } });
 
-module.exports = { createMinerCare, cleanCare, mines, canRestart, isTna, isLan, limitsOf, HOT_C };
+// What the pool is like (state: server.js). While its node is gone or behind, and for a quarter of an hour after, a silent
+// miner is not the miner's fault. 3.9.71: a node that was gone altogether didn't count: somebody with a single miner would
+// have had it started again three times, and then its power cut
+const poolOf = (st, now = Date.now()) => ({ stale: !!(st.pool && st.pool.stale), runtimeSec: st.pool ? st.pool.runtimeSec : null,
+  synced: !!st.sync && !st.sync.warn && !st.nodeFailingSince && !(now - (st.nodeBackAt || 0) < GRACE_MS) });
+
+module.exports = { createMinerCare, cleanCare, mines, canRestart, isTna, isLan, limitsOf, poolOf, HOT_C };

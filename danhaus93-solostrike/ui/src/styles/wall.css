@@ -14,7 +14,7 @@
 .wl-top { flex:none; display:flex; justify-content:space-between; align-items:center; gap:calc(var(--u) * 2); font-size:calc(var(--u) * 2.5); font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--amber); }
 .wl-top > span { display:flex; align-items:center; min-width:0; gap:calc(var(--u) * 1.2); } .wl-top b { font-weight:inherit; } .wl-top b, .wl-top em { letter-spacing:.1em; } .wl-top img { flex:none; width:calc(var(--u) * 4.2); height:calc(var(--u) * 4.2); border-radius:22%; }
 /* upright there is room for one of the two beside the clock */
-@media (orientation:portrait) { .wl-top.lost b { display:none; } }
+@media (orientation:portrait) { .wl-top.lost b { display:none; } .wl-top.lost > span { flex:none; } }
 /* the date over the clock (3.9.54), its month in three letters or so on a phone held upright, where the app's name needs the room */
 .wl-when { flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:calc(var(--u) * .5); line-height:1; white-space:nowrap; } .wl-when small { font-size:calc(var(--u) * 1.75); letter-spacing:.07em; margin-inline-end:-.07em; } .wl-when .short { display:none; }
 .wl-when .ls-hushed { width:.72em; height:.62em; margin-inline-end:.35em; vertical-align:.02em; opacity:.75; }

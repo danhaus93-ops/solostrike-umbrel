@@ -57,19 +57,19 @@ export function NoteBill({ block, at, style, blank = false }) {
 }
 // r: the block; none: what waits for your first one: a note without its numbers, a shut box,
 // a jackpot machine with nothing on its reels, a door that is still closed
-export function LookTrophy({ r, main = true, i = 0 }) {
-  const b = r && r.block, kind = look();
+export function LookTrophy({ r, main = true, i = 0, of = 1 }) {
+  const b = r && r.block, kind = look(), high = kind === 'jade' ? [[108, 56, 42], [34, 34, 24]] : [[108, 96, 64], [40, 40, 36]];      // for one, two and three of them
   if (kind === 'note') return <div data-trophy={b ? (main ? 'main' : '') : undefined} style={{ position: 'absolute', left: '50%', top: b ? '50%' : 'calc(50% - 21px)', width: b ? 'min(94cqw, 208cqh)' : 'min(92cqw, calc(208cqh - 100px))', transform: `translate(-50%, -50%) rotate(${main ? -2 : i % 2 ? 5 : -7}deg)`, zIndex: 3 - i }}><NoteBill block={b} at={r && r.ts} blank={!b}/></div>;
-  const stands = { 'data-trophy': b ? (main ? 'main' : '') : undefined, style: { flex: 'none', height: main ? 'min(calc(100cqh - 52px), 108cqw, 250px)' : 'min(62cqh, 40cqw, 140px)', filter: `drop-shadow(0 5px 5px rgba(0,0,0,.8))${b ? '' : ' brightness(.86)'}` } };
+  const stands = { 'data-trophy': b ? (main ? 'main' : '') : undefined, style: { flex: 'none', height: main ? `min(calc(100cqh - 52px), ${high[0][of - 1]}cqw, 250px)` : `min(62cqh, ${high[1][of - 1]}cqw, 140px)`, filter: `drop-shadow(0 5px 5px rgba(0,0,0,.8))${b ? '' : ' brightness(.86)'}` } };
   if (kind === 'roll') return <div {...stands}><Jackpot blank={!b} lit={!!b} style={{ height: '100%', width: 'auto', aspectRatio: `${JACKPOT.w} / ${JACKPOT.h}` }}/></div>;
   if (kind === 'jade') return <div {...stands}><img src={b ? '/jade/treasure.webp?v=c8a0f675' : '/jade/door.webp?v=f7801874'} alt="" draggable={false} style={{ display: 'block', height: '100%', aspectRatio: '720 / 721', filter: b ? 'drop-shadow(0 0 18px rgba(255,214,130,.45))' : undefined }}/></div>;
-  return b ? <Box k="drawer" main={main} lit/> : <Box k="box" main/>;
+  return b ? <Box k="drawer" main={main} of={of} lit/> : <Box k="box" main/>;
 }
 // The Vault's: a deposit box, its drawer full of cash, or shut until the first block. It
 // stands on the case's steel shelf (--shelf in looks.css)
 const BOX = { drawer: 450 / 422, box: 423 / 409 }, BOXES = { drawer: '/vault/drawer.webp?v=c856bc05', box: '/vault/box.webp?v=023ace66' };
-function Box({ k, main, lit }) {
-  return <img src={BOXES[k]} alt="" draggable={false} data-trophy={lit ? (main ? 'main' : '') : undefined} style={{ display: 'block', height: main ? `min(calc(100cqh - 60px), ${(76 / BOX[k]).toFixed(1)}cqw, ${k === 'box' ? 170 : 216}px)` : 'min(56cqh, 26cqw, 110px)', aspectRatio: String(BOX[k]), filter: `drop-shadow(0 5px 5px rgba(0,0,0,.85))${lit ? ' drop-shadow(0 0 16px rgba(80,240,170,.35))' : ''}` }}/>;
+function Box({ k, main, lit, of = 1 }) {
+  return <img src={BOXES[k]} alt="" draggable={false} data-trophy={lit ? (main ? 'main' : '') : undefined} style={{ display: 'block', height: main ? `min(calc(100cqh - 60px), ${([76, 63, 42][of - 1] / BOX[k]).toFixed(1)}cqw, ${k === 'box' ? 170 : 216}px)` : `min(56cqh, ${of > 2 ? 21 : 25}cqw, 110px)`, aspectRatio: String(BOX[k]), filter: `drop-shadow(0 5px 5px rgba(0,0,0,.85))${lit ? ' drop-shadow(0 0 16px rgba(80,240,170,.35))' : ''}` }}/>;
 }
 // a picture in the room a card leaves, and how wide it is to its height
 const PIECE = {

@@ -63,11 +63,13 @@ import { LookTrophy } from '../looks/Found.jsx';
 // what stands in the case: a block you found, or where the first one goes. The painted ore
 // is the Steampunk theme's; every other has its cube
 const GLYPH = IS_CASH ? '/cash-glyph.png' : '/btc-glyph.png';
-export function Trophy({ main, hot, r, i }) {
-  const steam = isSteam();
-  if (look()) return <LookTrophy r={r} main={main} i={i}/>;
+// of: how many stand there, three at most (3.9.71: from the third on, the first and the last were cut by the case)
+const HIGH = { 1: [62, 30], 2: [56, 28], 3: [39, 21] };
+export function Trophy({ main, hot, r, i, of = 1 }) {
+  const steam = isSteam(), high = HIGH[of][main ? 0 : 1];
+  if (look()) return <LookTrophy r={r} main={main} i={i} of={of}/>;
   return (
-    <div data-trophy={main ? 'main' : ''} data-ore={steam ? '' : undefined} style={{ position: 'relative', height: main ? 'min(88cqh, 62cqw, 170px)' : 'min(50cqh, 30cqw, 100px)', aspectRatio: steam ? '1' : '100 / 90', alignSelf: 'flex-end', marginBottom: 4, animation: hot ? 'blockBoom .6s ease' : undefined }}>
+    <div data-trophy={main ? 'main' : ''} data-ore={steam ? '' : undefined} style={{ position: 'relative', height: main ? `min(88cqh, ${high}cqw, 170px)` : `min(50cqh, ${high}cqw, 100px)`, aspectRatio: steam ? '1' : '100 / 90', alignSelf: 'flex-end', marginBottom: 4, animation: hot ? 'blockBoom .6s ease' : undefined }}>
       {steam ? <img src={ORE[main ? 1 : 0]} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.7))' }}/>
         : <svg viewBox="0 0 100 90" aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible', filter: 'drop-shadow(0 0 14px rgba(var(--amber-rgb),.6))' }}><Faces hot={main}/></svg>}
       <img src={GLYPH} alt="" draggable={false} style={{ position: 'absolute', ...(steam ? { left: '24%', top: '24%', width: '52%', height: '52%' } : { left: '18%', top: '34%', width: '48%', height: '50%' }), objectFit: 'contain', filter: 'drop-shadow(0 1px 3px rgba(0,0,0,.9))' }}/>

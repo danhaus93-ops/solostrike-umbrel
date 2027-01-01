@@ -87,7 +87,7 @@ export function CrewTotals({ workers, nameOf = (x) => x, tt = (x) => x }) {
   if (T.on < 2) return null;
   return (
     <div data-crew-totals="" style={{ flex: 'none', marginTop: '.45rem', paddingTop: '.45rem', borderTop: '1px solid rgba(var(--amber-rgb),.25)', fontFamily: 'var(--fd)' }}>
-      <Stats of={[[tt('Total'), ...parts(fmtHr(T.hr)), 'a'], T.watts > 0 && [tt('Power'), T.watts >= 10000 ? (T.watts / 1000).toFixed(1) : fmtNum(T.watts), T.watts >= 10000 ? 'kW' : 'W'], T.temp && [tt('Average'), `${Math.round(T.temp)}°`], T.hot && [tt('Hottest'), `${Math.round(T.hot.t)}°`, nameOf(T.hot.w.name)]]}/>
+      <Stats className="lc-sum" of={[[tt('Total'), ...parts(fmtHr(T.hr)), 'a'], T.watts > 0 && [tt('Power'), T.watts >= 10000 ? (T.watts / 1000).toFixed(1) : fmtNum(T.watts), T.watts >= 10000 ? 'kW' : 'W'], T.temp && [tt('Average'), `${Math.round(T.temp)}°`], T.hot && [tt('Hottest'), `${Math.round(T.hot.t)}°`, nameOf(T.hot.w.name)]]}/>
     </div>
   );
 }

@@ -54,7 +54,7 @@ const weekReport = require('./week-report');
 const { createRemoved, createRenamed, carryOver, heirOf } = require('./removed');      // 3.9.63: offline miners taken off the list
 const { createStrikeCheck } = require('./strike-check');      // 3.9.63: was a block found with LoneStrike?
 const machine                           = require('./machine');      // 3.9.70: an Antminer's page, for a phone
-const { createMinerCare, cleanCare, limitsOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
+const { createMinerCare, cleanCare, limitsOf, poolOf } = require('./miner-care');      // 3.9.51: restarts one that hangs, says when one is too hot
 const { createSmartPlugs } = require('./plugs');      // 3.9.64: cuts its power where that is not enough
 const { mergeMinerModels }              = require('./miner-models');
 const { createMinerPhotos, mergeMinerPhotos, LARGEST: LARGEST_PHOTO } = require('./miner-photos');
@@ -479,7 +479,11 @@ async function rpc(method, params = [], ms = 8000) { // v3.1.1: per-call timeout
       signal: c.signal,
     });
   } finally { clearTimeout(t); }
-  if (!r.ok) throw new Error(`RPC ${method} ${r.status}`);
+  if (!r.ok) {
+    // (Bitcoin Core says why in a 500, too: -28 is "Loading block index…", which can take it half an hour)
+    const why = await r.json().then((x) => x && x.error, () => null);
+    throw Object.assign(new Error(`RPC ${method} ${r.status}`), { code: why ? why.code : undefined });
+  }
   const j = await r.json();
   if (j.error) throw new Error(`RPC ${method} ${j.error.message}`);
   return j.result;
@@ -517,7 +521,10 @@ async function pollBitcoind() {
     // the node's best block, so a block ZMQ never reported shows as missed
     noteNodeTip(state, info.bestblockhash, info.blocks);
 
+    // (it was away, or behind: the miners need a moment after that, see poolOf in miner-care.js)
+    if (Date.now() - (state.nodeFailingSince || Infinity) > 90e3 || (state.sync && state.sync.warn)) state.nodeBackAt = Date.now();
     state.nodeFailingSince = null;
+    state.nodeStarting = false;
     state.nodeInfo = {
       connected: true,
       subversion: networkInfo?.subversion || '',
@@ -644,6 +651,7 @@ async function pollBitcoind() {
     // v3.9.2: also when it hasn't answered once since the start (nodeInfo is
     // still empty then); the device API says so
     if (!state.nodeFailingSince) state.nodeFailingSince = Date.now();
+    state.nodeStarting = e.code === -28;       // 3.9.71: it answers, but isn't ready yet (trouble.js)
   }
 }
 
@@ -2681,7 +2689,7 @@ async function main() {
     const early = isCash && !cashBridge.health().ok && Date.now() - state.startedAt < 60e3;
     try {
       if (!early) minerCare.check({ workers: st.workers, records: getAllRecords(), address: cfg.payoutAddress, care: cleanCare(null, cfg.care), limits: limitsOf(cfg),
-                        pool: { stale: !!(st.pool && st.pool.stale), runtimeSec: st.pool ? st.pool.runtimeSec : null, synced: !!st.sync && !st.sync.warn } });
+                        pool: poolOf(st) });
       st.care = minerCare.view(st.workers);
       // 3.9.64: the plug each miner hangs on, for its own page
       if (smartPlugs.size) { st.care.plugs = {}; for (const n of Object.keys(st.workers || {})) { const p = smartPlugs.of(n); if (p) st.care.plugs[n] = p; } }

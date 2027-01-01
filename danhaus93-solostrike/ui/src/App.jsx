@@ -13,7 +13,8 @@ import { Icon, emo } from './components/steam/Icon.jsx';
 import NodeEngine from './components/steam/NodeEngine.jsx';
 import Gauge from './components/steam/Gauge.jsx';
 import { word, said, when, localeOf, clockTime, clockDate } from './words.js';
-import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
+import { fileDay } from './download.js';
+import { fmtHr, fmtDiff, fmtNum, fmtOdds, fmtOddsInverse, manyYears, timeAgo, fmtAgoShort, fmtPct, fmtDurationMs, fmtSats, blockTimeAgo, setTimeWords, oneIn } from './utils.js';
 import { METRICS, METRIC_MAP, METRIC_CATEGORIES, BTC_ONLY_METRICS } from './metrics.js';
 import OnboardingWizard, { hasCompletedWizard } from './components/OnboardingWizard.jsx';
 import BestDiffTab from './components/BestDiffTab';
@@ -68,6 +69,8 @@ import { homeAddress } from './miner-host.js';
 import MinerArt from './components/MinerArt.jsx';
 import Amount from './components/Amount.jsx';
 import FitLine from './components/FitLine.jsx';
+import Trouble from './components/Trouble.jsx';
+import { stateWord } from './trouble.js';
 import FootLine, { EngineName, engineOf } from './components/FootLine.jsx';
 import { ownName } from './workerName.js';
 import ThemeCoin from './components/ThemeCoin.jsx';
@@ -1239,7 +1242,7 @@ function CopyablePort({ health, port, ssl, sv2, tt = (x) => x }) {
     // Read configured stratum host from localStorage (set in Stratum card),
     // fall back to the OS default (umbrel.local on Umbrel) if not configured.
     // Was previously window.location.hostname, which leaked Tailscale IPs.
-    const host = loadStratumHost() || defaultStratumHost();
+    const host = stratumHost();
     const url = `${proto}://${host}:${port}${key}`;
     if (lsCopyOrShow(url)) {
       setCopied(true);
@@ -1484,10 +1487,9 @@ function UpdateBanner({ tier, urgency, version, notes, expanded, onToggleExpande
 }
 
 // ── Header ────────────────────────────────────────────────────────────────────
-function Header({ connected, status, onSettings, privateMode, minimalMode, performanceMode, zmq, blocksFound }) {
+function Header({ connected, state, onSettings, privateMode, minimalMode, performanceMode, zmq, blocksFound }) {
   const now = useNow(30000);
-  const statusMap = { running:{c:'var(--green)',t:'Mining'}, mining:{c:'var(--green)',t:'Mining'}, no_address:{c:'var(--warm)',t:'Setup'}, setup:{c:'var(--warm)',t:'Setup'}, starting:{c:'var(--warm)',t:'Starting'}, error:{c:'var(--red)',t:'Error'}, loading:{c:'var(--text-2)',t:'...'} };
-  const st = statusMap[status] || statusMap.loading;
+  const [says, color] = stateWord(state);       // 3.9.71: MINING only while somebody does (Trouble.jsx)
   // Retarget direction colors
   // v1.11.9: Retarget color semantics fixed to match RetargetPanel card.
   // Difficulty going UP (+%) makes mining HARDER → RED. Difficulty going
@@ -1520,7 +1522,7 @@ function Header({ connected, status, onSettings, privateMode, minimalMode, perfo
         {!minimalMode && (
           <>
             <div style={{ width:1, height:16, background:'var(--border)', flexShrink:0 }}/>
-            <span style={{ fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em', textTransform:'uppercase', color:st.c, textShadow:`0 0 6px ${st.c}`, animation:'pulse 2s ease-in-out infinite', willChange:'opacity', flexShrink:0 }}>{word(st.t)}</span>
+            <span style={{ fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em', textTransform:'uppercase', color, textShadow:`0 0 6px ${color}`, animation: says === 'Mining' ? 'pulse 2s ease-in-out infinite' : 'none', flexShrink:0 }} data-state-word="">{word(says)}</span>
             <ZmqBadge zmq={zmq}/>
             {privateMode && (
               <span title={word('Private Mode')} style={{ display:'inline-flex', alignItems:'center', gap:3, color:'var(--cyan)', fontFamily:'var(--fd)', fontSize:'0.54rem', letterSpacing:'0.12em', textTransform:'uppercase', textShadow:'0 0 6px rgba(0,255,209,0.4)', animation:'pulse 3s ease-in-out infinite', willChange:'opacity', flexShrink:0, marginLeft:4 }}>{emo('🔒')}</span>
@@ -1745,35 +1747,6 @@ const Ticker = React.memo(function Ticker({ pillsSource, enabled, speedSec, lang
   return <div className="ss-marquee" ref={marqueeRef} />;
 });
 
-// ── Sync warning banner ───────────────────────────────────────────────────────
-function SyncWarningBanner({ sync, tt = (x) => x }) {
-  if (!sync?.warn) return null;
-  const pct = (sync.progress || 0) * 100;
-  const behind = Math.max(0, (sync.headers || 0) - (sync.blocks || 0));
-  return (
-    <div className="ss-hide-scrollbar" style={{
-      ...STRIP_FULL_WIDTH,
-      background:'linear-gradient(90deg, rgba(255,59,59,0.14) 0%, rgba(6,7,8,0.95) 70%)',
-      borderBottom:'1px solid rgba(255,59,59,0.35)',
-      padding:'0.55rem 1rem',
-      display:'flex', alignItems:'center', gap:'0.75rem',
-      fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.1em',
-      textTransform:'uppercase', color:'var(--red)',
-      boxShadow:'inset 0 -1px 0 rgba(255,59,59,0.2)',
-      overflowX:'auto', whiteSpace:'nowrap',
-    }}>
-      <span style={{fontWeight:700, animation:'pulse 2s ease-in-out infinite', willChange:'opacity', flexShrink:0}}>⚠ {tt('Bitcoin Core syncing')}</span>
-      <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-      <span style={{color:'var(--text-1)', fontFamily:'var(--fm)', flexShrink:0}}>{tt('{p}% verified').replace('{p}', pct.toFixed(2))}</span>
-      {behind > 0 && <>
-        <span style={{color:'var(--text-2)', flexShrink:0}}>·</span>
-        <span style={{color:'var(--text-1)', fontFamily:'var(--fm)', flexShrink:0}}>{tt('{n} blocks behind').replace('{n}', fmtNum(behind))}</span>
-      </>}
-      <span style={{color:'var(--text-3)', marginLeft:'auto', fontSize:'0.55rem', flexShrink:0}}>{tt('Mined blocks may be stale')}</span>
-    </div>
-  );
-}
-
 // 3.9.43: the banners at the top of the screen stand under each other: offline miners, hot ones, then a
 // block that is in trouble. They were pinned to the same spot, so "2 WORKERS OFFLINE" hid the other two.
 // Each tells the next how much room it takes, in a CSS variable.
@@ -1834,7 +1807,7 @@ function HotMinerBanner({ workers, aliases, tt = (x) => x }) {
 
   return (
     <div className="ls-hot-alert" ref={room} style={{
-      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem + var(--ls-off-room, 0px))',
+      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem + var(--ls-trouble-room, 0px) + var(--ls-off-room, 0px))',
       left:'0.75rem', right:'0.75rem',
       zIndex:240,
       pointerEvents:'auto',
@@ -1924,7 +1897,7 @@ function BlockIssueBanner({ tt = (x) => x, poolState, aliases }) {
   };
   return (
     <div className="ls-block-alert" role="alert" data-tone={note.tone} style={{
-      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem + var(--ls-off-room, 0px) + var(--ls-hot-room, 0px))', left:'0.75rem', right:'0.75rem',
+      position:'fixed', top:'calc(env(safe-area-inset-top) + 0.5rem + var(--ls-trouble-room, 0px) + var(--ls-off-room, 0px) + var(--ls-hot-room, 0px))', left:'0.75rem', right:'0.75rem',
       zIndex:245, pointerEvents:'auto',
     }}>
       <div style={{
@@ -2028,7 +2001,7 @@ function OfflineToasts({ workers, aliases, tt = (x) => x }) {
 
   return (
     <div className="ls-offline-alert" ref={room} style={{
-      position:'fixed', top:'calc(env(safe-area-inset-top) + 4px)', left:'50%',
+      position:'fixed', top:'calc(env(safe-area-inset-top) + 4px + var(--ls-trouble-room, 0px))', left:'50%',
       transform:'translateX(-50%)', zIndex:1000, maxWidth:'min(96vw, 480px)',
       width:'calc(100% - 16px)', display:'flex', flexDirection:'column', gap:6,
       pointerEvents:'none',
@@ -2997,7 +2970,7 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
       </div>
       {sorted.length === 0 ? (
         <div style={{textAlign:'center',padding:'1.5rem',border:'1px dashed var(--border)',color:'var(--text-2)',fontSize:'0.75rem',fontFamily:'var(--fd)',lineHeight:2}}>
-          {tt('No miners connected yet.')}<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{defaultStratumHost()}:{LS_PORTS.main}</span><br/>{/* both pools only take a miner whose username starts with an address, and a block pays that one */}
+          {tt('No miners connected yet.')}<br/><span style={{fontFamily:'var(--fm)',fontSize:'0.7rem',color:'var(--cyan)'}}>stratum+tcp://{stratumHost()}:{LS_PORTS.main}</span><br/>{/* both pools only take a miner whose username starts with an address, and a block pays that one */}
           <span style={{color:'var(--text-3)',fontSize:'0.65rem',wordBreak:'break-all'}}>{tt('user')}: {`${payoutAddress || (IS_CASH ? 'bitcoincash:q…' : 'bc1q…')}.worker_name`} · {tt('Password')}: x</span>
         </div>
       ) : (
@@ -3044,9 +3017,10 @@ function WorkerGrid({ workers, aliases, onWorkerClick, payoutAddress, outages, c
                       return (
                         <span title={tt((minerReadProblem(pa) || m).label)}
                               style={{fontFamily:'var(--fd)',fontSize:'0.55rem',letterSpacing:'0.06em',color:m.color,
-                                      border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',
-                                      whiteSpace:'nowrap',flexShrink:0,opacity:0.85}}>
-                          {m.glyph} {tt(m.shortLabel)}
+                                      border:`1px solid ${m.color}`,borderRadius:2,padding:'0 4px',display:'inline-flex',
+                                      whiteSpace:'nowrap',flexShrink:1e3,minWidth:'1.3rem',opacity:0.85}}>
+                          {/* 3.9.71: of a longer name, its sign alone. Three "bitaxe-gamma…" looked the same */}
+                          <FitLine or={[m.glyph]} least={0.9} beside={disp} style={{fontSize:'0.55rem',minWidth:0}}>{`${m.glyph} ${tt(m.shortLabel)}`}</FitLine>
                         </span>
                       );
                     })()}
@@ -4163,30 +4137,30 @@ function HuntPanel({ odds, hashrate, blockReward, mempool, prices, currency, hun
         )}
 
         {/* Stats — single row of 4 (was 2x2 grid, saves vertical space in carousel mode) */}
-        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr 1fr 1fr', gap:4, flexShrink:0}}>
+        <div style={{display:'grid', gridTemplateColumns:'repeat(4, minmax(0, 1fr))', gap:4, flexShrink:0}}>
           <div style={{background:'transparent', border:'1px solid transparent', padding:'0.35rem 0.3rem', textAlign:'center'}}>
             <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('Expected')}</div>
-            <div style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--amber)', fontWeight:700, marginTop:2}}>
+            <FitLine as="div" least={0.6} style={{fontFamily:'var(--fm)', fontSize:'0.72rem', color:'var(--amber)', fontWeight:700, marginTop:2}}>
               {fmtOdds(expectedDays)}
-            </div>
+            </FitLine>
           </div>
           <div style={{background:'transparent', border:'1px solid transparent', padding:'0.35rem 0.3rem', textAlign:'center'}}>
             <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('Yearly')}</div>
-            <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-1)', fontWeight:700, marginTop:2}}>
-              {perYear>0 ? (perYear < 0.0001 ? (perYear*100).toFixed(Math.min(10, Math.max(5, -Math.floor(Math.log10(perYear*100)) + 1))) + '%' : fmtPct(perYear*100, perYear < 0.01 ? 3 : 2)) : '—'}
-            </div>
+            <FitLine as="div" least={0.6} style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-1)', fontWeight:700, marginTop:2}}>
+              {perYear>0 ? fmtPct(perYear*100, perYear < 0.01 ? 3 : 2) : '—'}
+            </FitLine>
           </div>
           <div style={{background:'transparent', border:'1px solid transparent', padding:'0.35rem 0.3rem', textAlign:'center'}}>
             <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('Daily')}</div>
-            <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-1)', fontWeight:700, marginTop:2}}>
+            <FitLine as="div" least={0.6} style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--text-1)', fontWeight:700, marginTop:2}}>
               {perDay>0 ? fmtPct(perDay*100, 3) : '—'}
-            </div>
+            </FitLine>
           </div>
           <div style={{background:'transparent', border:'1px solid transparent', padding:'0.35rem 0.3rem', textAlign:'center'}}>
             <div style={{fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.08em', color:'var(--text-2)', textTransform:'uppercase'}}>{tt('Sats/d')}</div>
-            <div style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--cyan)', fontWeight:700, marginTop:2}}>
+            <FitLine as="div" least={0.6} style={{fontFamily:'var(--fm)', fontSize:'0.7rem', color:'var(--cyan)', fontWeight:700, marginTop:2}}>
               {expectedDailySats > 0 ? expectedDailySats.toLocaleString() : '—'}
-            </div>
+            </FitLine>
           </div>
         </div>
       </div>
@@ -4328,6 +4302,8 @@ const LS_STRATUM_HOST       = 'ss_stratum_host_v1';
 const LS_STRATUM_WORKERNAME = 'ss_stratum_workername_v1';
 const LS_STRATUM_PASS       = 'ss_stratum_pass_v1';
 export function loadStratumHost() { try { return localStorage.getItem(LS_STRATUM_HOST) || ''; } catch { return ''; } }
+// 3.9.71: the address miners dial, as everywhere it is copied: the one set in the Stratum card, or else what is likely
+export const stratumHost = () => loadStratumHost() || defaultStratumHost();
 export function saveStratumHost(v) { try { localStorage.setItem(LS_STRATUM_HOST, v || ''); } catch {} }
 function loadStratumWorkername() { try { return localStorage.getItem(LS_STRATUM_WORKERNAME) || ''; } catch { return ''; } }
 function saveStratumWorkername(v){ try { localStorage.setItem(LS_STRATUM_WORKERNAME, v || ''); } catch {} }
@@ -6520,7 +6496,7 @@ function BackupSection({ tt = (x) => x }) {
       const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'lonestrike-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = 'lonestrike-backup-' + fileDay() + '.json';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMsg(tt('Backup downloaded. It contains your Pulse private key — keep it somewhere safe.'));
@@ -6767,13 +6743,13 @@ function CashPoolTab({ tt = (x) => x }) {
       const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'lonestrike-cash-sv2' + (raw ? '-raw' : '') + '-' + new Date().toISOString().slice(0, 10) + '.log';
+      a.download = 'lonestrike-cash-sv2' + (raw ? '-raw' : '') + '-' + fileDay() + '.log';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (e) { setLogMsg(e.message); }
   };
 
-  const host = loadStratumHost() || defaultStratumHost();
+  const host = stratumHost();
   const sv2On = !!sv2?.enabled;
   const sv2Url = sv2On ? `stratum2+tcp://${host}:${LS_PORTS.sv2}${sv2.authorityPub ? '/' + sv2.authorityPub : ''}` : '';
   const copy = (val, lbl) => { if (val && lsCopyOrShow(val)) { setCopied(lbl); setTimeout(() => setCopied(''), 1500); } };
@@ -13290,10 +13266,11 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
     if (d < 1) return Math.round(d * 24) + 'h';
     if (d < 365) return Math.round(d) + 'd';
     if (d < 365 * 10) return (d / 365).toFixed(1) + 'y';
-    return Math.round(d / 365) + 'y';
+    return (manyYears(d / 365) || Math.round(d / 365)) + 'y';
   };
+  // (3.9.71: a calendar ends. "93710062752y, by Invalid Date" for one NerdMiner)
   const fmtDate = (d) => {
-    if (d == null || !isFinite(d)) return '—';
+    if (d == null || !isFinite(d) || d > 365e4) return '';
     const ms = Date.now() + d * 86400 * 1000;
     const dt = new Date(ms);
     return when(dt, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -13316,6 +13293,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
     if (!isFinite(probability) || probability <= 0) return '—';
     if (probability >= 1) return tt('certain');
     const n = 1 / probability;
+    if (n >= 1e12) return fmtOddsInverse(probability);
     if (n >= 1e9) return oneIn(`${(n/1e9).toFixed(1)}B`);
     if (n >= 1e6) return oneIn(`${(n/1e6).toFixed(1)}M`);
     return oneIn(Math.round(n).toLocaleString());
@@ -13380,7 +13358,7 @@ function ReckoningModal({ tt = (x) => x, poolState, currency, onClose }) {
           }} />
         </div>
         <div style={{ fontFamily: 'var(--fm)', fontSize: '0.65rem', color: 'var(--text-2)', marginTop: 3 }}>
-          {tt('by {d}').replace('{d}', fmtDate(days))}
+          {fmtDate(days) ? tt('by {d}').replace('{d}', fmtDate(days)) : '\u00a0'}
         </div>
       </div>
     );
@@ -14596,7 +14574,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
   const [fan, setFan] = useState(70);
   const [auto, setAuto] = useState(true);
   const [level, setLevel] = useState(1);            // avalon power mode 0/1/2
-  const [pool, setPool] = useState({ url: loadStratumHost() || defaultStratumHost(), port: LS_PORTS.main, user: name || '', pass: 'x', tls: false });
+  const [pool, setPool] = useState({ url: stratumHost(), port: LS_PORTS.main, user: name || '', pass: 'x', tls: false });
   const [checks, setChecks] = useState([false, false, false]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -14770,7 +14748,7 @@ function TuningControls({ tt = (x) => x, worker, payoutAddress }) {
           ) : (
             <div style={{ padding: '4px 0' }}>
               <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                <button onClick={() => setPool(p => ({ ...p, url: loadStratumHost() || defaultStratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x',
+                <button onClick={() => setPool(p => ({ ...p, url: stratumHost(), port: p.tls ? LS_PORTS.tls : LS_PORTS.main, pass: 'x',
                   // v3.9.15: on Cash the username has to start with the payout address
                   ...(IS_CASH && payoutAddress ? { user: cashMinerUser(payoutAddress, p.user, name) } : {}) }))} style={{ flex: 1, fontFamily: 'var(--fd)', fontSize: '0.55rem', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(var(--amber-rgb),0.3)', background: 'transparent', color: 'var(--amber)', cursor: 'pointer' }}>{emo('⚡')} {tt('Point at LoneStrike')}</button>
                 {/* 3.9.62: a Bitaxe or NerdQAxe checks the certificate, and the pool's is its own: they never got through. Cash has no such port */}
@@ -14943,7 +14921,7 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
     return `${tt('offline')} (${Math.floor(age/60000)}m)`;
   })();
 
-  const host = loadStratumHost() || defaultStratumHost();
+  const host = stratumHost();
   const stratumUrl      = `stratum+tcp://${host}:${LS_PORTS.main}`;
   const stratumUrlHobby = `stratum+tcp://${host}:${LS_PORTS.hobby}`;
   const stratumUrlNicehash = `stratum+tcp://${host}:${LS_PORTS.nicehash}`;
@@ -15987,6 +15965,9 @@ export default function App() {
       } else {
         document.body.style.paddingBottom = `${footerH}px`;
       }
+      // 3.9.71: the computer's pages begin under what stands at the top: an update, a holiday being tried, a node that is gone.
+      // They lay under it, so their own first line (the name, the ticker, the gear) was half covered as long as it stood there
+      document.documentElement.style.setProperty('--desk-top', `${!showChrome && headerH > 0 ? Math.max(0, headerEl.getBoundingClientRect().bottom) : 0}px`);
       if (!carouselEl || !useCarousel) return;
       // rev70: re-enabled JS measurement to fix Safari browser carousel under-fill.
       //
@@ -16063,7 +16044,7 @@ export default function App() {
     // the scroll-handler effect above — _loaded alone now flips true while
     // the splash is still showing (waiting for min duration), so the carousel
     // ref is still null when this effect re-runs. Need minSplashElapsed too.
-  }, [useCarousel, minimalMode, stripSettings.enabled, poolState._loaded, minSplashElapsed]);
+  }, [useCarousel, showChrome, minimalMode, stripSettings.enabled, poolState._loaded, minSplashElapsed]);
 
   const jumpToCard = useCallback((idx) => {
     const el = carouselRef.current;
@@ -16293,7 +16274,10 @@ export default function App() {
   if (poolState && !poolState.payoutAddress) {
     return (
       <>
-        <Header connected={connected} status="setup" onSettings={()=>setShowSettings(true)} privateMode={!!poolState.privateMode} minimalMode={minimalMode} performanceMode={performanceMode} zmq={poolState?.zmq}/>
+        {/* 3.9.71: on the same dark strip as over the dashboard. Whoever skipped the setup had its name and the gear right on the orange blocks */}
+        <div className="ss-app-header" style={{ position:'sticky', top:0, zIndex:50, background:'rgb(6,7,8)', width:'100%', boxSizing:'border-box', paddingTop:'env(safe-area-inset-top)' }}>
+          <Header connected={connected} state={poolState} onSettings={()=>setShowSettings(true)} privateMode={!!poolState.privateMode} minimalMode={minimalMode} performanceMode={performanceMode} zmq={poolState?.zmq}/>
+        </div>
         <SetupForm tt={tt} saveConfig={saveConfig}/>
         {showSettings && (
           <SettingsModal
@@ -16323,7 +16307,6 @@ export default function App() {
     );
   }
 
-  const status = poolState?.status || 'loading';
   const ns = poolState?.networkStats || {};
 
   // 3.9.23: the Year in Review leads the cards from Dec 26 to Jan 15, with Holidays on.
@@ -16480,7 +16463,7 @@ export default function App() {
         {showChrome && (
           <Header
             connected={connected}
-            status={status}
+            state={poolState}
             onSettings={()=>setShowSettings(true)}
             privateMode={!!poolState?.privateMode}
             minimalMode={minimalMode}
@@ -16492,9 +16475,9 @@ export default function App() {
         {showChrome && !minimalMode && (
           <>
             <Ticker pillsSource={tickerPillsSource} enabled={tickerSettings.enabled && (tickerSettings.metricIds || []).length > 0} speedSec={tickerSettings.speedSec} lang={lang}/>
-            <SyncWarningBanner sync={poolState?.sync} tt={tt}/>
           </>
         )}
+        <Trouble state={poolState} tt={tt}/>
       </div>
 
       <main style={{padding: useCarousel ? 0 : ((isMobile || desktopCards) ? '0.65rem' : 0), display:'flex', flexDirection:'column', minHeight:0, flex:1}} className={useCarousel ? 'ss-carousel-wrap' : ((isMobile || desktopCards) ? '' : 'ss-desktop-pages-wrap')}>
@@ -16557,7 +16540,7 @@ export default function App() {
             front={rentalPreview}
             hunt={foundPreview ? foundPreview.ts : 0}
             crewTree={hasPiece(holidayDecor?.decor) ? <HolidayPiece decor={holidayDecor.decor} max={300} down={8}/> : null}
-            status={status === 'connected' ? 'Mining Live' : (status || 'Mining Live')}
+            connected={connected}
             zmq={poolState?.zmq}
             strikes={Array.isArray(poolState?.blocks) ? poolState.blocks.length : 0}
             poolState={poolState}

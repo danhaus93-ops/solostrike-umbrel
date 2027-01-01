@@ -31,7 +31,7 @@ export default function ClaimCard({ topFinders, seen = 0, soloSeen, blocks, issu
       )}
       <Part grow title={tt('Solo Strikes — {n} total').replace('{n}', n)} right={n > 0 ? <Csv of="blocks" style={{ padding: '4px 0 4px 10px' }}>{tt('⬇ CSV')}</Csv> : null}>
         <Case lit={!!newest} n={found.length} plate={newest ? [`#${fmtNum(newest.block.height)}${found.length > 3 ? ` +${found.length - 1}` : ''}`, [newest.block.finder ? nameOf(newest.block.finder) : '', newest.ts ? day(newest.ts) : ''].filter(Boolean).join(' · ')] : [tt('Reserved for your first block'), tt('No. {n}').replace('{n}', '________')]}>
-          {newest ? found.slice(0, 3).map((r, i) => <Trophy key={r.key} r={r} i={i} main={i === 0} hot={!!blockAlert && i === 0}/>) : <Ghost/>}
+          {newest ? found.slice(0, 3).map((r, i) => <Trophy key={r.key} r={r} i={i} of={Math.min(3, found.length)} main={i === 0} hot={!!blockAlert && i === 0}/>) : <Ghost/>}
         </Case>
         {rows.length > 0 && (
           <List style={{ flex: '0 1 auto', maxHeight: '22cqh', marginTop: 'clamp(3px,1cqh,8px)' }}>
