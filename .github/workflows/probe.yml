@@ -8,12 +8,17 @@ jobs:
   head:
     name: The header in Apple's iPhone simulator (${{ matrix.on }})
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 45
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        on: [macos-26, macos-15]
+        on: [macos-27, macos-26]
     steps:
+      - name: What is here
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version
+          xcrun simctl list runtimes | grep iOS || true
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -25,12 +30,27 @@ jobs:
           npx vite build --outDir "$RUNNER_TEMP/now" --emptyOutDir --logLevel error
           grep -v '^body, #root { overflow-y: clip' src/styles/global.css > /tmp/g.css && cp /tmp/g.css src/styles/global.css
           npx vite build --outDir "$RUNNER_TEMP/before" --emptyOutDir --logLevel error
-          grep -c 'overflow-y:clip!important' "$RUNNER_TEMP"/now/assets/*.css "$RUNNER_TEMP"/before/assets/*.css || true
       - run: python3 -m pip install --break-system-packages -q playwright pillow numpy imageio-ffmpeg
-      - name: A finger for the simulator
-        continue-on-error: true
+      - name: Start the iPhone
+        timeout-minutes: 15
+        run: python3 -u tests/ios/head.py --boot --out "$RUNNER_TEMP/head"
+      - name: The finger
+        timeout-minutes: 15
         run: |
-          brew tap facebook/fb > /dev/null 2>&1; brew install idb-companion > "$RUNNER_TEMP/idb.log" 2>&1 || tail -5 "$RUNNER_TEMP/idb.log"
-          python3 -m pip install --break-system-packages -q fb-idb; which idb idb_companion || true
-      - name: Does the header stand still?
-        run: python3 -u tests/ios/head.py before="$RUNNER_TEMP/before" now="$RUNNER_TEMP/now" --out "$RUNNER_TEMP/head"
+          brew install xcodegen > "$RUNNER_TEMP/gen.log" 2>&1 || tail -5 "$RUNNER_TEMP/gen.log"
+          cd tests/ios/finger && xcodegen generate --quiet && xcodebuild build-for-testing -project Finger.xcodeproj -scheme Finger -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/head/dd" > "$RUNNER_TEMP/build.log" 2>&1 || (grep -i "error" "$RUNNER_TEMP/build.log" | head -20; tail -20 "$RUNNER_TEMP/build.log"; exit 1)
+      - name: BareBones, as it is
+        timeout-minutes: 10
+        run: python3 -u tests/ios/head.py --finger before="$RUNNER_TEMP/before" --only=Bare --out "$RUNNER_TEMP/head"
+      - name: BareBones, as it will be
+        if: always()
+        timeout-minutes: 10
+        run: python3 -u tests/ios/head.py --finger now="$RUNNER_TEMP/now" --only=Bare --out "$RUNNER_TEMP/head"
+      - name: The cards below each other, as they are
+        if: always()
+        timeout-minutes: 10
+        run: python3 -u tests/ios/head.py --finger before="$RUNNER_TEMP/before" --only=cards --out "$RUNNER_TEMP/head"
+      - name: The cards below each other, as they will be
+        if: always()
+        timeout-minutes: 10
+        run: python3 -u tests/ios/head.py --finger now="$RUNNER_TEMP/now" --only=cards --out "$RUNNER_TEMP/head"
