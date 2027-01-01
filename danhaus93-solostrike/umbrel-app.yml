@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.72"
+version: "3.9.73"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,12 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.73 — Your pool’s address, whatever you paste
+
+
+  📡 Your pool's address, whatever you paste. Copied from a browser, it came with https:// and a port, and all of that went into the QR codes and links for your miners. Now only the address stays: in the setup, on the Stratum card, and for a smart plug. One that was saved the wrong way is right again by itself.
+
+
   v3.9.72 — The header stands still
 
 
