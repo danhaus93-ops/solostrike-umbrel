@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.71"
+version: "3.9.72"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.72 — The header stands still
+
+
+  📌 The header stands still. Where the whole page scrolls on an iPhone or iPad, with the cards shown below each other, Safari could place it only on every second pixel, and it shook while you scrolled.
+
+
+  ⛏️ The S19 XP's page: the number above the chart no longer covers the line, and beside the rejected shares stands how many of a hundred that is. They are red only from 1% on, no longer from the first one.
+
+
   v3.9.71 — It says when something is wrong
 
 
