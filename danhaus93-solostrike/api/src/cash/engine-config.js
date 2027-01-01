@@ -5,7 +5,7 @@
 // Same files and formats as Cash 1.4.x, so an update keeps what was set.
 const fs = require('fs');
 const path = require('path');
-const { isValidBchAddress } = require('../validators');
+const { isValidBchAddress, asSaved } = require('../validators');
 
 const POOL_DIR = process.env.CASH_POOL_DIR || '/pool';
 const SV2_DIR = process.env.CASH_SV2_DIR || '/sv2';
@@ -41,6 +41,16 @@ function writeAddress(a) {
 function readSv2Address() {
   const a = readText(FILES.sv2Address);
   return isValidBchAddress(a) ? a : '';
+}
+// 3.9.74: one payout address for both pools. Until then each had its own, set in two places, and the Stratum card showed the V1
+// pool's. Gavin had put a new one into Settings → Pool: "Why do the stratum cards have the pay address hard coded??? This should
+// change when it is entered/updated through the pool setting menu???" → true when the SV2 pool got another one by this. It never
+// switches SV2 on: that is done in the Pool tab
+function sv2PaysToo(a) {
+  const has = readSv2Address();
+  if (!has || !isValidBchAddress(a) || asSaved(a, has) === has) return false;
+  writeText(FILES.sv2Address, a);
+  return true;
 }
 
 // The SV2 pool's authority key, for the stratum2+tcp://host:33333/<key>
@@ -78,4 +88,4 @@ function ensureLogShares() {
   return true;
 }
 
-module.exports = { FILES, readAddress, writeAddress, readSv2Address, sv2PubkeyIfOn, readDiff, writeDiff, logSharesOn, ensureLogShares };
+module.exports = { FILES, readAddress, writeAddress, readSv2Address, sv2PaysToo, sv2PubkeyIfOn, readDiff, writeDiff, logSharesOn, ensureLogShares };

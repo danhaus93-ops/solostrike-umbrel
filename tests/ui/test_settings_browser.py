@@ -543,7 +543,7 @@ def main():
             book = page.locator('.ls-pop [data-manual]')
             check('the manual is one tap away', book.count() == 1 and re.fullmatch(rf'https://danhaus93-ops\.github\.io/solostrike-umbrel/LoneStrike{"-Cash" if coin == "bch" else ""}-Manual-Phone\.pdf', book.get_attribute('href')) and book.get_attribute('target') == '_blank', book.all_inner_texts())
             note = page.locator('.ls-pop [data-pays-note]')
-            check('Settings say that the username counts', 'username of the miner' in note.inner_text() and ('SV2 payout address' in note.inner_text()) == (coin == 'bch'), note.inner_text())
+            check('Settings say that the username counts', 'username of the miner' in note.inner_text() and ('Over Stratum V2 it is always this one' in note.inner_text()) == (coin == 'bch'), note.inner_text())
             page.wait_for_timeout(300)
             there = page.locator('.ls-pop [data-pays-elsewhere]')
             check('and name the miner that pays another address, alone', there.count() == 1 and there.inner_text().strip().endswith(': garage'), there.all_inner_texts())

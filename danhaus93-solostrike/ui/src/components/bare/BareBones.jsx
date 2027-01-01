@@ -10,7 +10,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { explorerBlockUrl } from '../../coin.js';
 import { blockFeedRows } from '../../blockIssues.js';
 import { lsCopyOrShow } from '../../clipboard.js';
-import { useCashPool } from '../../hooks/useCashPool.js';
+import { useCashPool, twoAddresses, shortAddress } from '../../hooks/useCashPool.js';
 import { WHY } from '../../reject-reasons.js';
 import { stateWord } from '../../trouble.js';
 import { fmtOdds, isValidBchAddress } from '../../utils.js';
@@ -81,13 +81,13 @@ function Electricity({ kwhPrice, rigWatts, measured, days, currency, save, tt })
 }
 
 // Where the pool's blocks go
-function Payout({ saved, elsewhere, save, tt }) {
+function Payout({ saved, elsewhere, sv2Other, save, tt }) {
   const [typed, setTyped] = useState(null), [msg, setMsg] = useState(null), [busy, setBusy] = useState(false);
   const go = async () => {
     const a = (typed === null ? saved : typed).trim();
     if (!isValidBchAddress(a)) { setMsg({ ok: false, text: tt('Invalid BCH address') }); return; }
     setBusy(true); setMsg(null);
-    try { await save({ payoutAddress: a }); setTyped(null); setMsg({ ok: true, text: tt('Saved. The pool restarts with it (about 5 seconds); miners reconnect on their own.') }); }
+    try { await save({ payoutAddress: a, everywhere: true }); setTyped(null); setMsg({ ok: true, text: tt('Saved. The pool restarts with it (about 5 seconds); miners reconnect on their own.') }); }
     catch (e) { setMsg({ ok: false, text: said(e.message) || tt('Could not save') }); }
     finally { setBusy(false); }
   };
@@ -99,6 +99,7 @@ function Payout({ saved, elsewhere, save, tt }) {
       <div style={{ flexBasis: '100%', minHeight: 14 }}>
         <Say m={msg}/>
         {(typed !== null || (msg && msg.ok)) && <div className="bb-say" style={{ marginTop: 4 }}>{tt('A found block pays the address in the username of the miner that found it. If you change this one, change it in your miners, too.')}</div>}
+        {sv2Other && <div className="bb-say warn" data-pays-two="" style={{ marginTop: 4 }}>⚠ {tt('Your SV2 pool still pays another address: {a}. Save, and it pays this one, too.').replace('{a}', () => sv2Other)}</div>}
         {elsewhere.length > 0 && <div className="bb-say warn" data-elsewhere={elsewhere.length} style={{ marginTop: 4 }}>⚠ {tt('These miners pay another address: {names}').replace('{names}', () => elsewhere.slice(0, 6).join(', ') + (elsewhere.length > 6 ? '…' : ''))}</div>}
       </div>
     </div></div>
@@ -106,8 +107,8 @@ function Payout({ saved, elsewhere, save, tt }) {
 }
 
 // The Stratum V2 pool, and the V1 pool's range of difficulty: both save with the engine (useCashPool.js)
-function PoolSettings({ host, ports, crew, tt }) {
-  const p = useCashPool(tt), on = p.on && !p.down, url = p.url(host, ports.sv2);
+function PoolSettings({ host, ports, crew, main, tt }) {
+  const p = useCashPool(tt, main), on = p.on && !p.down, url = p.url(host, ports.sv2);
   const words = p.down ? p.noEngine : p.sv2 == null ? tt('Loading…') : !on ? tt('Off: save a payout address to turn it on') : crew.n ? `${tt('On')} · ${tt('Miners online')}: ${crew.n} · ${fmtHr(crew.hr)}` : `${tt('On')} · ${tt('no miner on it yet')}`;
   const field = (k, label, ph, mode) => <label key={k} className="bb-field" style={{ flex: '1 1 30%' }}>{label}<input className="bb-in" type="text" inputMode={mode} value={p.form[k]} placeholder={ph} data-field={k} dir="ltr" onChange={p.setField(k)}/></label>;
   return (
@@ -121,15 +122,16 @@ function PoolSettings({ host, ports, crew, tt }) {
       <div className="bb-fields" style={{ marginTop: 10 }}>
         {[['spm', tt('Shares per minute'), '18', 'decimal'], ['xn', tt('Extranonce2 bytes'), '16', 'numeric'], ['ttl', tt('Idle worker timeout (min)'), '', 'numeric']].map((f) => field(...f))}
       </div>
-      <div className="bb-say" style={{ marginTop: 8 }}>{tt('Shares per minute and extranonce2 bytes apply when the pool restarts; the idle worker timeout applies right away.')}</div>
-      {p.pending.length > 0 && <div className="bb-note">{p.pending.join(' ')} {tt('Restart the app to apply.')}</div>}
+      <div className="bb-say" style={{ marginTop: 8 }}>{tt('What you save here counts within seconds: the SV2 pool starts again with it, and your miners reconnect on their own.')}</div>
+      {p.pending.length > 0 && <div className="bb-note">{p.pending.join(' ')} {tt('It counts within seconds.')}</div>}
       <div className="bb-fields" style={{ marginTop: 10 }}>
-        <label className="bb-field" style={{ flex: '1 1 220px' }}>{tt('SV2 payout address')}<input className="bb-in addr" value={p.form.address} data-field="sv2address" dir="ltr" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} placeholder="bitcoincash:q…" onChange={p.setField('address')}/></label>
+        <label className="bb-field" style={{ flex: '1 1 220px' }}>{tt('Payout address')}<input className="bb-in addr" value={p.form.address} data-field="sv2address" dir="ltr" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} placeholder="bitcoincash:q…" onChange={p.setField('address')}/></label>
         <button type="button" className="bb-btn big" data-save="sv2" disabled={p.sv2Busy} onClick={p.saveSv2}>{p.sv2Busy ? tt('SAVING…') : tt('Save')}</button>
         {on && <><button type="button" className="bb-btn big" onClick={() => p.downloadLog(false)}>{tt('Download log')}</button><button type="button" className="bb-link" onClick={() => p.downloadLog(true)}>{tt('raw')}</button></>}
       </div>
+      {p.other && <div className="bb-say warn" data-pays-two="" style={{ marginTop: 8 }}>⚠ {tt('The Stratum card and your V1 pool have another address: {a}. Save, and this one counts for both pools.').replace('{a}', () => p.other)}</div>}
       <Say m={p.sv2Msg}/>{p.logMsg && <Say m={{ ok: false, text: p.logMsg }}/>}
-      <p className="bb-hint">{tt('Saving an address turns SV2 on within about 10 seconds; its pool key is made the first time. To change it or turn it off, save again and restart the app. Stratum V1 mining is not affected.')}</p>
+      <p className="bb-hint">{tt('The same payout address as above. Saving it turns SV2 on; its pool key is made the first time. To turn SV2 off, empty the field and save.')}</p>
 
       <h2 className="bb-sec" data-part="difficulty"><span>{tt('Pool difficulty')} · SV1</span></h2>
       <div className="bb-fields">
@@ -222,7 +224,7 @@ export default function BareBones({ state, connected = true, workers, nameOf = (
         <Electricity kwhPrice={s.kwhPrice} rigWatts={s.rigWatts} measured={power.watts} days={days} currency={currency} save={save} tt={tt}/>
 
         <h2 className="bb-sec" data-part="payout"><span>{tt('Payout address')}</span></h2>
-        <Payout saved={user} elsewhere={list.filter((w) => w.pays).map((w) => nameOf(w.name))} save={save} tt={tt}/>
+        <Payout saved={user} sv2Other={twoAddresses(s.payoutAddress, s.sv2Address) ? shortAddress(s.sv2Address) : ''} elsewhere={list.filter((w) => w.pays).map((w) => nameOf(w.name))} save={save} tt={tt}/>
 
         <h2 className="bb-sec" data-part="connect"><span>{tt('Point your miner here')}</span></h2>
         <div className="bb-panel">
@@ -231,7 +233,7 @@ export default function BareBones({ state, connected = true, workers, nameOf = (
           <Line k={tt('Password')} v="x" copy="x" mark="pass" tt={tt}/>
         </div>
 
-        <PoolSettings host={host} ports={ports} crew={{ n: sv2.length, hr: sv2.reduce((a, w) => a + num(w.hashrate), 0) }} tt={tt}/>
+        <PoolSettings main={s.payoutAddress} host={host} ports={ports} crew={{ n: sv2.length, hr: sv2.reduce((a, w) => a + num(w.hashrate), 0) }} tt={tt}/>
 
         <h2 className="bb-sec" data-part="workers"><span>{tt('Workers')}</span></h2>
         <div className="bb-list">

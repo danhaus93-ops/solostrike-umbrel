@@ -64,6 +64,14 @@ test('no maker known: it is the same miner, in every way', async () => {
   poller.forget(USER); fresh(); miner.shut = true; const s = await poller.pollOne(USER); miner.shut = false; assert.deepEqual([s.live.phonePage, s.live.model, s.error], [true, 'Antminer S19 XP', null]); miner.maker = 'Bitmain'; poller.forget(USER);
 });
 
+// 3.9.74: its page asks how a change went while its mining restarts, and was told that it is for an Antminer S19 XP only
+test('away for a minute, it is still that miner', async () => {
+  fresh(); poller.forget(USER); const on = await poller.pollOne(USER); assert.equal(on.phonePage, true); miner.gone = true; miner.shut = true; const off = await poller.pollOne(USER); miner.gone = miner.shut = false;
+  assert.deepEqual([off.live, off.phonePage, off.alignment.status], [null, true, 'unreachable']); const back = await poller.pollOne(USER); assert.ok(back.live.phonePage && back.phonePage);
+  // another miner under the same name is not
+  fresh({}, { deviceModel: 'Bitaxe Gamma', ASICModel: 'BM1370', asicCount: 1 }); miner.shut = true; poller.forget(USER); const b = await poller.pollOne(USER); miner.shut = false; assert.equal(b.phonePage, undefined); poller.forget(USER); fresh();
+});
+
 test('his own, word for word: its fans, the speed it was told, and a power supply that it cannot set (3.9.69)', () => {
   const his = { ...INFO, fanrpm: 0, fanRpm: [265914, 7507, 0, 0], fanspeed: 81, frequency: 350, defaultFrequency: 360, coreVoltage: 12940, coreVoltageActual: 12500, defaultCoreVoltage: 12940, psuBypass: true }; delete his.targetFrequency;
   const l = poller.extractEspMinerLive(his); assert.deepEqual([l.fanRpm, l.fanPct, l.frequencyMhz, l.frequencySetMhz, l.coreVoltageMv, l.coreVoltageSetMv, l.voltageFixed], [7507, 81, 350, 360, 12500, 12940, true]);

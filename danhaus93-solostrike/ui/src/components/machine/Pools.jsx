@@ -36,17 +36,19 @@ function Form({ was, first, here, send, drop, close, tt }) {
 
 export default function Pools({ d, go, say, look, ask, here, tt }) {
   // all: with their keys and names, asked for when somebody looks here. waits: a change was sent, and how it went is still to be told
-  const [all, setAll] = useState(null), [at, setAt] = useState(null), [busy, setBusy] = useState(false), waits = useRef(false), t = useRef(0), on = useRef(true), tell = useRef(null);
+  const [all, setAll] = useState(null), [at, setAt] = useState(null), [busy, setBusy] = useState(false), waits = useRef(false), since = useRef(0), t = useRef(0), on = useRef(true), tell = useRef(null);
   tell.current = (job) => { look(); say(job.state === 'ok' ? { ok: true, text: tt(WENT[job.how === 'later' ? 'later' : 'ok']) } : { bad: true, text: tt(WENT[job.error] || 'Did not work. Try again.') }); };
   const read = useCallback(async () => {
     clearTimeout(t.current); let r = {}; try { r = await ask.pools(); } catch { /* the pool itself is away */ } if (!on.current) return;
+    // no answer while a change is under way says nothing of how it went (its miner may take six minutes at most): asked again
+    if (waits.current && !r.job && !r.pools && Date.now() - since.current < 8 * 60e3) { t.current = setTimeout(read, 4000); return; }
     const job = r.job, going = !!job && job.state === 'going'; setBusy(going);
     if (r.pools) setAll(r.pools); else if (!going) setAll((a) => a || (r.error === 'unknown' ? [] : null));
     if (job && !going && waits.current) tell.current(job);
     waits.current = going; if (going || (!r.pools && r.error !== 'unknown')) t.current = setTimeout(read, 4000);
   }, [ask]);
   useEffect(() => { on.current = true; read(); return () => { on.current = false; clearTimeout(t.current); }; }, [read]);
-  const send = async (v) => { const r = await go('pools', v); if (!r) return; setAt(null); waits.current = true; setBusy(true); t.current = setTimeout(read, 1500); }, n = all ? all.length : d.pools.length;
+  const send = async (v) => { const r = await go('pools', v); if (!r) return; setAt(null); waits.current = true; since.current = Date.now(); setBusy(true); t.current = setTimeout(read, 1500); }, n = all ? all.length : d.pools.length;
   // the miner reaches this LoneStrike where it does already, whatever address this page was opened by
   // how it holds the line to them. "Your still missing things. Extra nonce, tcp keep alive????" It counts from the next connection
   const line = d.line || { extra: [], keep: null }, hold = (v) => { if (!busy && window.confirm(tt('Its mining starts again to use it. That takes about a minute.'))) send({ line: v }); };

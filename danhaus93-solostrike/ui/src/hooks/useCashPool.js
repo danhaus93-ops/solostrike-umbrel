@@ -9,7 +9,13 @@ import { fileDay } from '../download.js';
 const NO_ENGINE = "Cash's engine is not answering. Try again in a minute.";
 const send = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-export function useCashPool(tt) {
+// The same place to be paid at, with "bitcoincash:" before it or not. null and '' are none
+const plain = (a) => String(a || '').trim().toLowerCase().replace(/^(?:bitcoincash|bchtest|bchreg):/, '');
+export const twoAddresses = (a, b) => !!plain(a) && !!plain(b) && plain(a) !== plain(b);
+export const shortAddress = (a) => { const s = String(a || '').replace(/^bitcoincash:/i, ''); return s.length > 18 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s; };
+
+// main: where its V1 pool pays (Settings → Main, and what the Stratum card shows). One address for both since 3.9.74
+export function useCashPool(tt, main = '') {
   const [diff, setDiff] = useState({ min: '', start: '', max: '' });
   const [diffMsg, setDiffMsg] = useState(null);      // { ok, text }
   const [diffBusy, setDiffBusy] = useState(false);
@@ -65,13 +71,15 @@ export function useCashPool(tt) {
     if (address && !isValidBchAddress(address)) { setSv2Msg({ ok: false, text: tt('Invalid BCH address') }); return; }
     setSv2Busy(true); setSv2Msg(null);
     try {
-      const r = await send('/api/cash/sv2', { address, sharesPerMinute: form.spm, extranonce2Bytes: form.xn, workerTtlMin: form.ttl });
+      // (everywhere: this page says it when the two are different, and that saving makes them one)
+      const was = sv2 || {}, r = await send('/api/cash/sv2', { address, sharesPerMinute: form.spm, extranonce2Bytes: form.xn, workerTtlMin: form.ttl, everywhere: true });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || j.ok === false) throw new Error(j.error === 'engine-unreachable' ? tt(NO_ENGINE) : (said(j.error) || tt('Could not save')));
       touched.current = {};
-      setSv2Msg({ ok: true, text: j.enabled
-        ? tt('SV2 is on. Its port answers in about 10 seconds.')
-        : tt('SV2 is off. Restart the app to stop its pool.') });
+      // its pool takes what is saved by itself (1.5.57): until then another address counted only after the app was restarted
+      const again = twoAddresses(was.address, address) || (Number(form.spm) > 0 && Number(form.spm) !== Number(was.savedSpm)) || (Number(form.xn) > 0 && Number(form.xn) !== Number(was.savedXn));
+      setSv2Msg({ ok: true, text: !j.enabled ? tt('SV2 is off. Its pool stops within seconds.') : !was.enabled ? tt('SV2 is on. Its port answers in about 10 seconds.')
+        : again ? tt('Saved. The SV2 pool starts again with it within 15 seconds; your miners reconnect on their own.') : tt('Saved') });
       loadSv2();
     } catch (e) { setSv2Msg({ ok: false, text: e.message }); }
     finally { setSv2Busy(false); }
@@ -103,7 +111,7 @@ export function useCashPool(tt) {
   return {
     diff, setDiff, diffMsg, diffBusy, saveDiff,
     sv2, on, down: sv2Down, noEngine: tt(NO_ENGINE), form, setField: (k) => (e) => { touched.current[k] = true; setForm({ ...form, [k]: e.target.value }); },
-    sv2Msg, sv2Busy, saveSv2, pending, logMsg, downloadLog,
+    sv2Msg, sv2Busy, saveSv2, pending, logMsg, downloadLog, other: sv2 && twoAddresses(main, sv2.address) ? shortAddress(main) : '',
     url: (host, port) => (on ? `stratum2+tcp://${host}:${port}${sv2.authorityPub ? '/' + sv2.authorityPub : ''}` : ''),
   };
 }

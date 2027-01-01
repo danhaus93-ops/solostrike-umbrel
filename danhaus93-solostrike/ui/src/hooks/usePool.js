@@ -29,6 +29,7 @@ const DEF = {
   privateMode: false,
   uptime:    Date.now(),
   payoutAddress: null,
+  sv2Address: null,      // where LoneStrike Cash's SV2 pool pays, while it is on (3.9.74)
   _loaded: false,
 };
 
@@ -83,6 +84,7 @@ export function usePool(again) {
           ...(tidy(stateData) || {}),
           // Merge payoutAddress from /api/config (auth-gated).
           payoutAddress: configData ? configData.payoutAddress || null : p.payoutAddress,
+          sv2Address: configData ? configData.sv2Address || null : p.sv2Address,
           _loaded: true,
         })); };
         if (tries && again) again().then(show, show); else show();
@@ -316,6 +318,7 @@ export function usePool(again) {
             config: { ...p.config, ...msg.data },
             privateMode: msg.data.privateMode === true,
             payoutAddress: msg.data.payoutAddress != null ? msg.data.payoutAddress : p.payoutAddress,
+            sv2Address: 'sv2Address' in msg.data ? msg.data.sv2Address || null : p.sv2Address,
           }));
         }
       } catch {}

@@ -502,7 +502,11 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
         return res.end('# LoneStrike Cash SV2 log (redacted)\n');
       }
       res.setHeader('content-type', 'application/json');
-      if (url.pathname === '/api/sv2') return res.end(JSON.stringify(req.method === 'GET' ? SV2 : { ok: true, enabled: true, address: ADDR }));
+      if (url.pathname === '/api/sv2' && req.method === 'POST') {      // the engine keeps the address in a file, and none of it means off
+        const f = path.join(sv2Dir, 'payout_address'), a = JSON.parse(body).address; if (a) fs.writeFileSync(f, a); else fs.rmSync(f, { force: true });
+        return res.end(JSON.stringify({ ok: true, enabled: !!a, address: a }));
+      }
+      if (url.pathname === '/api/sv2') return res.end(JSON.stringify(SV2));
       res.end(JSON.stringify({ ok: true }));
     });
   });
@@ -619,6 +623,37 @@ test('Cash mode end to end: ports, SV2 workers, resets and Cash\'s own settings'
     got.length = 0;
     res = await call('POST', '/api/cash/sv2', { address: '' });
     assert.deepEqual(got.map((g) => g.body), [{ address: '' }], 'an empty address turns SV2 off, as in Cash 1.4.x');
+
+    // 3.9.74: one payout address for both pools. Gavin, who had put a new one into Settings → Pool: "Why do the stratum cards have
+    // the pay address hard coded??? This should change when it is entered/updated through the pool setting menu???"
+    const files = () => [path.join(poolDir, 'config', 'bch_address'), path.join(sv2Dir, 'payout_address')].map((f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null));
+    const says = async () => { const c = await (await call('GET', '/api/config')).json(); return [c.payoutAddress, c.sv2Address]; };
+    const NEW = 'qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a', THIRD = 'bitcoincash:qr95sy3j9xwd2ap32xkykttr4cvcu7as4y0qverfuy', plain = (a) => a.replace('bitcoincash:', '');
+    assert.deepEqual([files(), await says()], [[ADDR, null], [ADDR, null]], 'SV2 is off');
+    assert.equal((await call('POST', '/api/config', { payoutAddress: NEW })).status, 200);
+    assert.deepEqual([files(), await says()], [[NEW, null], [NEW, null]], 'a new one in Settings → Main never switches SV2 on');
+    assert.equal((await call('POST', '/api/cash/sv2', { address: NEW })).status, 200);
+    assert.deepEqual([files(), await says()], [[NEW, NEW], [NEW, NEW]], 'on, with the same');
+    assert.equal((await call('POST', '/api/cash/sv2', { address: THIRD })).status, 200);
+    assert.deepEqual([files(), await says()], [[THIRD, THIRD], [THIRD, THIRD]], 'a new one in Settings → Pool is the one on the Stratum card');
+    assert.equal((await call('POST', '/api/config', { payoutAddress: NEW })).status, 200);
+    assert.deepEqual([files(), await says()], [[NEW, NEW], [NEW, NEW]], 'and one in Settings → Main the SV2 pool\'s');
+    await call('POST', '/api/cash/sv2', { address: 'bitcoincash:' + NEW });
+    assert.deepEqual((await says())[0], NEW, 'the same one in its other spelling changes nothing');
+    // two different ones, from before: where blocks pay is not changed unasked
+    fs.writeFileSync(path.join(sv2Dir, 'payout_address'), THIRD);
+    assert.deepEqual(await says(), [NEW, THIRD], 'the page is told of both');
+    await call('POST', '/api/config', { payoutAddress: NEW, privateMode: true });
+    assert.deepEqual(files(), [NEW, THIRD], 'another page that is saved');
+    await call('POST', '/api/cash/sv2', { address: THIRD, sharesPerMinute: 20 });
+    assert.deepEqual(files(), [NEW, THIRD], 'another setting of the pool that is saved');
+    await call('POST', '/api/config', { payoutAddress: NEW, everywhere: true });
+    assert.deepEqual([files(), await says()], [[NEW, NEW], [NEW, NEW]], 'saved by the page that shows them both');
+    fs.writeFileSync(path.join(sv2Dir, 'payout_address'), THIRD);
+    await call('POST', '/api/cash/sv2', { address: THIRD, everywhere: true });
+    assert.deepEqual([files(), await says()], [[THIRD, THIRD], [THIRD, THIRD]], 'and from the other side');
+    assert.equal((await call('POST', '/api/cash/sv2', { address: '' })).status, 200);
+    assert.deepEqual(files(), [THIRD, null], 'switched off, the V1 pool keeps its address'); assert.equal(plain((await says())[0]), plain(THIRD));
 
     assert.deepEqual(await (await call('GET', '/api/cash/diff')).json(), { ok: true, min: 1, start: 42, max: 0 });
     assert.equal((await call('POST', '/api/cash/diff', { min: 'lots' })).status, 400);

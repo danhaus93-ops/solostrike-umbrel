@@ -390,6 +390,8 @@ function cfgPrivate() {
   return {
     ...cfgPublic(),
     payoutAddress: cfg.payoutAddress || null,
+    // 3.9.74: where its SV2 pool pays, once it is on: two different ones are shown, and never changed unasked
+    ...(isCash ? { sv2Address: require('./cash/engine-config').readSv2Address() || null } : null),
   };
 }
 
@@ -1346,6 +1348,19 @@ app.post('/api/report/send', express.json({ limit: '900kb' }), async (req, res) 
 app.get('/api/state',  (req, res) => res.json(transformState(state)));
 app.get('/api/config', (req, res) => res.json(cfgPrivate()));
 app.get('/api/hunt-shares', (req, res) => res.json(huntShares ? huntShares.all() : { now: Date.now(), names: [], shares: [] }));      // 3.9.55
+// Where blocks pay from now on. In LoneStrike Cash for both of its pools (3.9.74, cash/engine-config.js sv2PaysToo)
+async function paysNow(t) {
+  cfg.payoutAddress = t;
+  state.payoutAddress = t;
+  await saveConfig();
+  await writeCkpoolConf();
+  if (isCash) sv2Follows(t);
+}
+function sv2Follows(t) {
+  try {
+    if (require('./cash/engine-config').sv2PaysToo(t)) console.log('[cash] the SV2 pool pays the same address now; it starts again with it');
+  } catch (e) { console.error('[cash] could not save the payout address for the SV2 pool:', e.message); }
+}
 // Wizard alias for /api/config — accepts {payoutAddress} only
 app.post('/api/setup', async (req, res) => {
   try {
@@ -1353,10 +1368,7 @@ app.post('/api/setup', async (req, res) => {
     if (!payoutAddress) return res.status(400).json({ error: 'payoutAddress required' });
     const t = asSaved(String(payoutAddress).trim(), cfg.payoutAddress);
     if (!isValidPayoutAddress(t)) return res.status(400).json({ error: `Invalid ${COIN.ticker} address` });
-    cfg.payoutAddress = t;
-    state.payoutAddress = t;
-    await saveConfig();
-    await writeCkpoolConf();
+    await paysNow(t);
     if (cfg.payoutAddress && (state.status === 'no_address' || state.status === 'starting')) state.status = 'running';
     res.json({ ok: true });
     broadcast({ type: 'CONFIG', data: cfgPrivate() });
@@ -1476,6 +1488,8 @@ app.post('/api/config', async (req, res) => {
     await saveConfig();
     if (pricesNow) pollPrices().catch(() => {});
     if (addressChanged) await writeCkpoolConf();
+    // (everywhere: sent by the page that shows it when the two pools have two addresses, and saves this one for both)
+    if (isCash && cfg.payoutAddress && payoutAddress != null && (addressChanged || (req.body && req.body.everywhere === true))) sv2Follows(cfg.payoutAddress);
     if (cfg.payoutAddress && (state.status === 'no_address' || state.status === 'starting')) state.status = 'running';
     res.json({ ok: true, ...cfgPublic() });
     broadcast({ type: 'CONFIG', data: cfgPrivate() });
@@ -1752,7 +1766,15 @@ if (isCash) {
       if (!(Number.isInteger(v) && v >= 4 && v <= 32)) return res.status(400).json({ error: 'extranonce2 bytes must be a whole number from 4 to 32' });
       out.extranonce2Bytes = v;
     }
-    try { relay(res, await engine().request('POST', '/api/sv2', out)); } catch (e) { engineDown(res, e); }
+    try {
+      const was = engineCfg.readSv2Address(), r = await engine().request('POST', '/api/sv2', out);
+      // 3.9.74: and the V1 pool, the Stratum card and the links for the miners have it, too
+      if (out.address && r.status < 300 && r.data && r.data.ok && (b.everywhere === true || !was || asSaved(out.address, was) !== was)) {
+        const t = asSaved(out.address, cfg.payoutAddress);
+        if (t !== cfg.payoutAddress) { await paysNow(t); if (state.status === 'no_address' || state.status === 'starting') state.status = 'running'; }
+      }
+      relay(res, r); broadcast({ type: 'CONFIG', data: cfgPrivate() });
+    } catch (e) { engineDown(res, e); }
   });
   // Redacted unless raw=1 (payout address, worker names and miner IPs)
   app.get('/api/cash/sv2/log', async (req, res) => {
@@ -1987,7 +2009,8 @@ app.post('/api/miners/control/:workerName', async (req, res) => {
 
 // 3.9.70: an S19 XP with TNA-OS, for its page on a phone (machine.js): asked when somebody looks at it, never by itself. GET: all it
 // says of itself; …/shares: which of its chips found the shares of the last six hours, and what came in; POST: what it is told
-const machineOf = (name) => { const w = Object.prototype.hasOwnProperty.call(state.workers || {}, name) ? state.workers[name] : null, rec = getAllRecords()[name] || null; return { w, rec, ip: w && w.ip, tna: !!(rec && rec.live && rec.live.phonePage) }; };
+const hasPage = (rec) => !!(rec && (rec.phonePage || (rec.live && rec.live.phonePage)));
+const machineOf = (name) => { const w = Object.prototype.hasOwnProperty.call(state.workers || {}, name) ? state.workers[name] : null, rec = getAllRecords()[name] || null; return { w, rec, ip: w && w.ip, tna: hasPage(rec) }; };
 app.get('/api/miners/machine/:workerName', async (req, res) => {
   const name = req.params.workerName, { w, rec, ip, tna } = machineOf(name); if (!ip) return res.status(404).json({ ok: false, error: 'no_ip' }); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
   try {
@@ -1998,7 +2021,7 @@ app.get('/api/miners/machine/:workerName', async (req, res) => {
 });
 const foundShares = new Map();      // name → { at, found }: reading six hours of shares is work, and they don't change that fast
 // 3.9.74: LoneStrike Cash keeps them itself, its engine has thrown them away by then (machine-shares.js)
-const machineShares = require('./machine-shares').createMachineShares({ wants: (name) => { const r = getAllRecords()[name]; return !!(r && r.live && r.live.phonePage); } });
+const machineShares = require('./machine-shares').createMachineShares({ wants: (name) => hasPage(getAllRecords()[name]) });
 app.get('/api/miners/machine/:workerName/shares', async (req, res) => {
   const name = req.params.workerName, { rec, tna } = machineOf(name); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
   try {
@@ -2018,8 +2041,9 @@ app.get('/api/miners/machine/:workerName/shares', async (req, res) => {
 // mining has to start again for them (machine-pools.js); the page asks how it went
 const poolJobs = machine.createPoolJobs((ip, v) => machine.setPools(ip, v)), ASKED_WRONG = ['bad_action', 'empty', 'order', 'none', 'host', 'port', 'key', 'user'];
 app.get('/api/miners/machine/:workerName/pools', async (req, res) => {
-  const name = req.params.workerName, { ip, tna } = machineOf(name); if (!ip) return res.status(404).json({ ok: false, error: 'no_ip' }); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
-  try { const job = poolJobs.of(name); if (job && job.state === 'going') return res.json({ ok: true, pools: null, job }); const r = await machine.poolsNow(ip); res.status(r.ok ? 200 : 502).json({ ...r, job }); } catch (e) { console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
+  const name = req.params.workerName, { ip, tna } = machineOf(name), job = poolJobs.of(name); if (job && job.state === 'going') return res.json({ ok: true, pools: null, job });
+  if (!ip) return res.status(404).json({ ok: false, error: 'no_ip' }); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
+  try { const r = await machine.poolsNow(ip); res.status(r.ok ? 200 : 502).json({ ...r, job }); } catch (e) { console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
 });
 app.post('/api/miners/machine/:workerName', async (req, res) => {
   const name = req.params.workerName, { ip, tna } = machineOf(name), b = req.body && typeof req.body === 'object' ? req.body : {}; if (!ip) return res.status(404).json({ ok: false, error: 'no_ip' }); if (!tna) return res.status(409).json({ ok: false, error: 'other' });

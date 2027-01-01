@@ -393,6 +393,10 @@ function startShareWatcher({ state, logDir, savePersist, broadcast, onShare = nu
       c.sdiffSum = (c.sdiffSum || 0) + td;
       if (td > 0) c.lastDiff = td;
       state.shares.acceptedSdiffSum = (state.shares.acceptedSdiffSum || 0) + td;
+    } else if (/^0+$/.test(obj.ntime || '')) {
+      // 3.9.74: an Antminer with TNA-OS sends about seven shares with no time in them each time it connects, before it has its first
+      // job. They were never work, so they are no refused shares either. Gavin: "Having too many rejects on the app!"
+      c.empty = (c.empty || 0) + 1;
     } else {
       const isStale = reason && STALE_RE.test(reason);
       if (isStale) {

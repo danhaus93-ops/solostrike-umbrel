@@ -25,11 +25,14 @@ test('what it makes of them: how much arrives, and which chip found what', () =>
   const f = M.chipsFrom(good.map((s) => s[1]), 'BM1366', 110); assert.equal(f.length, 110); assert.ok(Math.min(...f) >= 11, String(f));
 });
 
-test("out of the log of its Stratum V2 pool: with the work of each, and the number it was found with if the pool tells it", () => {
+test("out of the log of its Stratum V2 pool: with the work of each, and the number it was found with, from the line before", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ls-msh-')), 'pool_sv2.log'), got = [], stamp = (ms) => new Date(ms).toISOString().replace('Z', '000Z'); let t = Date.now();
+  const came = (ms, seq, nonce, kind = 'Extended') => `${stamp(ms)}  INFO pool_sv2::channel_manager::mining_message_handler: Received SubmitShares${kind}: SubmitShares${kind}(channel_id=1, sequence_number=${seq}, job_id=41, nonce=0x${nonce}, ntime=1798837207, version=0x20c58000, extranonce=B032(00000000000000000000000000000000))\n`;
   const line = (ms, id, more) => `${stamp(ms)}  INFO pool_sv2::channel_manager::mining_message_handler: SubmitSharesExtended: valid share | downstream_id: ${id}, channel_id: 1, sequence_number: 9, share_hash: ${'0'.repeat(12)}${'f'.repeat(52)}${more} ✅\n`;
   fs.writeFileSync(file, ''); const s = createSv2Shares({ file, now: () => t, onShare: (at, d, name, x) => got.push([name, x]) }); s.look();
-  fs.appendFileSync(file, line(t - 900, 3, ', share_work: 45041.25, nonce: 1a2b3c4d')); s.look(); s.whose('S19XP', Math.floor((t - 900) / 1000));
-  fs.appendFileSync(file, line(t - 500, 3, ', share_work: 45041.25, nonce: ffffffff') + line(t - 400, 3, ', share_work: 65536') + line(t - 300, 3, '')); s.look();
+  fs.appendFileSync(file, came(t - 900, 9, '1a2b3c4d')); s.look();      // the two lines may be read one by one
+  fs.appendFileSync(file, line(t - 900, 3, ', share_work: 45041.25')); s.look(); s.whose('S19XP', Math.floor((t - 900) / 1000));
+  // a small miner's on a standard channel; one whose line belongs to another share; and one without any
+  fs.appendFileSync(file, came(t - 500, 9, 'ffffffff', 'Standard') + line(t - 500, 3, ', share_work: 45041.25') + came(t - 400, 8, '00000001') + line(t - 400, 3, ', share_work: 65536') + line(t - 300, 3, '')); s.look();
   assert.deepEqual(got, [['', { work: 45041.25, nonce: 0x1a2b3c4d }], ['S19XP', { work: 45041.25, nonce: 0xffffffff }], ['S19XP', { work: 65536, nonce: null }], ['S19XP', { work: 0, nonce: null }]]);
 });

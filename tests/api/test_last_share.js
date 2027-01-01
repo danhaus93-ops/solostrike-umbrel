@@ -27,4 +27,8 @@ test('a share is seen within a few seconds, also the first in a new file and in 
   // a refused one is not a share that landed, and one from yesterday's log neither; a pool whose clock is ahead says now at the latest
   const was = c.lastOkAt; fs.appendFileSync(file('00000066', 5), line(30001, sec(), false) + line(30002, sec() - 86400)); await wait(30002, 3500); assert.equal(c.lastOkAt, was);
   fs.appendFileSync(file('00000066', 5), line(30003, sec() + 300)); await wait(30003, 3500); assert.ok(c.lastOkAt > was && c.lastOkAt <= Date.now());
+  // 3.9.74: the seven without a time in them, which an Antminer with TNA-OS sends as it connects, were never work: no refused shares
+  const no = (n, ntime, error) => JSON.stringify({ ...JSON.parse(line(n, sec(), false)), ntime, error }) + '\n', had = [c.rejected, c.stale];
+  fs.appendFileSync(file('00000066', 5), Array.from({ length: 7 }, (_, i) => no(30010 + i, '00000000', 'Ntime out of range')).join('') + no(30020, '6790a000', 'Ntime out of range') + no(30021, '6790a000', 'Above target')); await wait(30021, 3500);
+  assert.deepEqual([c.empty, c.rejected - had[0], c.stale - had[1], c.rejectReasons], [7, 2, 0, { Stale: 1, 'Ntime out of range': 1, 'Above target': 1 }]); assert.equal(state.shares.rejectedCount, c.rejected);
 });

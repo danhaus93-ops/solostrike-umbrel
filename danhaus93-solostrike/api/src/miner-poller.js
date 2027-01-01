@@ -1465,7 +1465,10 @@ function saveRecord(workerName, partial) {
     const cutoff = Date.now() - 60 * 60 * 1000; // keep ~1h
     hrSamples = hrSamples.filter(s => s.ts >= cutoff).slice(-120); // cap 120 samples
   }
-  records.set(workerName, { ...(prev && prev.counter ? { counter: prev.counter } : null), ...partial, hrSamples, lastCheckedAt: Date.now() });
+  // 3.9.74: while it is away, it is still that miner. Its page asked in the minute its mining restarted, and was told "This page is
+  // only for an Antminer S19 XP"
+  const page = partial && partial.live ? !!partial.live.phonePage : !!(prev && prev.phonePage) && partial && partial.error !== 'no_ip';
+  records.set(workerName, { ...(prev && prev.counter ? { counter: prev.counter } : null), ...partial, ...(page ? { phonePage: true } : null), hrSamples, lastCheckedAt: Date.now() });
   scheduleSave();
 }
 

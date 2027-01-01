@@ -69,6 +69,27 @@ test('every share a V2 miner sends is in the pool\'s count, once', async () => {
   } finally { r.end(); }
 });
 
+// 3.9.74. The engine reads a refused share in its pool's log at once, and asks the pool why every ten seconds: the count comes first, its
+// reasons a look or two later. Gavin's S19 XP had 15 refused shares and a reason for 2 of them: "Having too many rejects on the app!"
+test('a refused share gets its reason, however late that comes', async () => {
+  const T0 = 1_800_000_000_000, state = pool(T0 - 3600000), r = rig(state, T0), c = () => state.shareCounters[key('S19XP')];
+  const both = () => { const x = c(); return [[x.rejected, x.stale, x.rejectReasons], [state.shares.rejectedCount, state.shares.stale, state.shares.rejectReasons]]; }, same = (v) => assert.deepEqual(both(), [v, v]);
+  try {
+    await r.look([row(r, 'S19XP', 10)]); same([0, 0, {}]); assert.equal(c().lastRejectAt, undefined);
+    await r.look([row(r, 'S19XP', 12, { rejected: 5, rejectReasons: {} })]); same([5, 0, {}]); const at = c().lastRejectAt; assert.equal(at, r.now, 'when it was refused is known before the reason');
+    await r.look([row(r, 'S19XP', 14, { rejected: 5, rejectReasons: { 'difficulty-too-low': 4, 'stale-share': 1 } })]);
+    same([4, 1, { 'Above target': 4, Stale: 1 }]); assert.equal(c().lastRejectAt, at, 'and is not the time the reason came');
+    // the next ones, one with its reason and two without, and then theirs; the time didn't fit: as in ckpool's own words
+    await r.look([row(r, 'S19XP', 15, { rejected: 8, rejectReasons: { 'difficulty-too-low': 4, 'stale-share': 2 } })]); same([6, 2, { 'Above target': 4, Stale: 2 }]);
+    await r.look([row(r, 'S19XP', 16, { rejected: 8, rejectReasons: { 'difficulty-too-low': 4, 'stale-share': 2, 'invalid-share': 2 } })]); same([6, 2, { 'Above target': 4, Stale: 2, 'Ntime out of range': 2 }]);
+    for (let i = 0; i < 3; i++) await r.look([row(r, 'S19XP', 17 + i, { rejected: 8, rejectReasons: { 'difficulty-too-low': 4, 'stale-share': 2, 'invalid-share': 2 } })]);
+    same([6, 2, { 'Above target': 4, Stale: 2, 'Ntime out of range': 2 }]);
+    // it connects again: both start over, and what it had stays
+    await r.look([row(r, 'S19XP', 1, { rejected: 1, rejectReasons: {} })]); await r.look([row(r, 'S19XP', 2, { rejected: 1, rejectReasons: { 'stale-share': 1 } })]);
+    same([6, 2, { 'Above target': 4, Stale: 2, 'Ntime out of range': 2 }]);      // (a count below the last one is no new share: it has to pass it)
+  } finally { r.end(); }
+});
+
 test('a miner that leaves keeps its shares in the count, and its best is the engine\'s to say', async () => {
   const T0 = 1_800_000_000_000, state = pool(T0), r = rig(state, T0);
   try {

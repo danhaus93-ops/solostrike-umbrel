@@ -29,7 +29,7 @@ const SENT = 20, STALE = 1, LOW = 1;
 async function app(coin, names) {
   const cash = coin === 'bch', addr = ADDR[coin], cfg = tmp('cfg'), logs = tmp('logs'), poolDir = tmp('pool'), sv2Dir = tmp('sv2'), now = () => Math.floor(Date.now() / 1000), born = now();
   const mine = names.map((n) => ({ n, ...MINERS[n], sent: 0 })), own = mine.filter((m) => !(cash && m.v2)), sv2 = mine.filter((m) => cash && m.v2);
-  const line = (m, sdiff, error = null) => ({ workinfoid: 1, clientid: 1, enonce1: 'aa', nonce2: '00', nonce: '00000000', ntime: '00000000', diff: DIFF, sdiff, hash: '00'.repeat(32), result: !error, error: error || 'Valid', errn: error ? 1 : 0,
+  const line = (m, sdiff, error = null) => ({ workinfoid: 1, clientid: 1, enonce1: 'aa', nonce2: '00', nonce: '00000000', ntime: '6790a000', diff: DIFF, sdiff, hash: '00'.repeat(32), result: !error, error: error || 'Valid', errn: error ? 1 : 0,
     createdate: `${now()},0`, createby: 'code', createcode: m.v2 ? 'stratifier_sv2_submit_share' : 'parse_submit', createinet: `0.0.0.0:${m.v2 ? 3336 : 3333}`, workername: `${addr}.${m.n}`, username: addr, address: IP, agent: 'test' });
   // the engine's own files: ckpool's in LoneStrike, those of asicseer-pool (V1 only) in Cash
   const si = (v) => `${(v / 1e12).toFixed(2)}T`, rates = (h) => Object.fromEntries(['1m', '5m', '15m', '1hr', '6hr', '1d', '7d'].map((k) => [`hashrate${k}`, si(h)]));

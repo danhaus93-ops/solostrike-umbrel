@@ -42,7 +42,9 @@ function minerIp(ip) {
 // The counts of a share-watcher counter, and the pool's own they add up to. The SV2 pool's words for a refused share,
 // in ckpool's, which the pages know (and know in every language); a late one isn't the miner's fault
 const TOTALS = { accepted: 'acceptedCount', rejected: 'rejectedCount', stale: 'stale', sdiffSum: 'acceptedSdiffSum' };
-const REASONS = { 'stale-share': 'Stale', 'invalid-job-id': 'Invalid JobID', 'difficulty-too-low': 'Above target', 'duplicate-share': 'Duplicate' }, LATE = /stale|invalid.?job.?id|old.?job|expired/i;
+// (its SV2 pool says 'invalid-share' where a share's time doesn't fit its job: 3.9.74)
+const REASONS = { 'stale-share': 'Stale', 'invalid-job-id': 'Invalid JobID', 'difficulty-too-low': 'Above target', 'duplicate-share': 'Duplicate', 'invalid-share': 'Ntime out of range',
+  'invalid-non-rollable-version-bit': 'Invalid version mask', 'version-rolling-not-allowed': 'Invalid version mask' }, LATE = /stale|invalid.?job.?id|old.?job|expired/i;
 const NAMELESS = /(?:^|\.)sv2-\d+\.\d+(?: \(SV2\))?$/;      // what the engine calls a connection it has no name for
 
 // onIp(key, ip): called with each SV2 miner's IP, for the miner poller
@@ -148,12 +150,17 @@ function createEngineBridge({ url, key = '', timeoutMs = 4000, fetchImpl = (...a
     // one the engine knew before the pool's count began has shares from before it, too: they aren't in it
     const since = t ? Number(t.t0) || 0 : (Number(r.firstSeen) || 0) * 1000, isNew = since >= (Number(state.shareStatsStartedAt) || 0) - 60000;
     const was = said.get(short) || c.eng || (isNew ? { a: 0, r: 0 } : is), n = { accepted: Math.max(0, is.a - was.a), rejected: 0, stale: 0, sdiffSum: Math.max(0, ((Number((r.hs || {})['1m']) || 0) * secs) / 2 ** 32) };
-    let bad = Math.max(0, is.r - was.r); if (!s.rejectReasons) s.rejectReasons = {};
+    let bad = Math.max(0, is.r - was.r); if (!s.rejectReasons) s.rejectReasons = {}; if (bad > 0) c.lastRejectAt = Date.now();
+    // 3.9.74: the engine reads a refused share in its pool's log at once, and asks the pool for the reasons only every ten seconds.
+    // So most were counted without one, and it was never added: Gavin's S19 XP had 15 refused shares and a reason for 2 of them,
+    // under "Having too many rejects on the app!" Those counted already get theirs when it comes
+    let mute = Math.max(0, (Number(c.rejected) || 0) - Object.entries(c.rejectReasons).reduce((sum, [why, v]) => sum + (LATE.test(why) ? 0 : Number(v) || 0), 0));
     for (const [code, v] of Object.entries(is.why)) {
-      const m = Math.min(bad, Math.max(0, (Number(v) || 0) - (Number((was.why || {})[code]) || 0))), why = REASONS[code] || code; if (!(m > 0)) continue;
-      bad -= m; n[LATE.test(why) ? 'stale' : 'rejected'] += m; plus(c.rejectReasons, why, m); plus(s.rejectReasons, why, m); c.lastRejectReason = why; c.lastRejectAt = Date.now();
+      const more = Math.max(0, (Number(v) || 0) - (Number((was.why || {})[code]) || 0)), m = Math.min(bad, more), before = Math.min(mute, more - m), why = REASONS[code] || code, late = LATE.test(why); if (!(m + before > 0)) continue;
+      bad -= m; mute -= before; n[late ? 'stale' : 'rejected'] += m; if (late) { n.rejected -= before; n.stale += before; }
+      plus(c.rejectReasons, why, m + before); plus(s.rejectReasons, why, m + before); c.lastRejectReason = why;
     }
-    n.rejected += bad;                                                                      // those the engine gives no reason for
+    n.rejected += bad;                                                                      // those the engine gives no reason for (yet)
     for (const [k, total] of Object.entries(TOTALS)) { plus(c, k, n[k]); plus(s, total, n[k]); }
     c.eng = is; said.set(short, is);
   }

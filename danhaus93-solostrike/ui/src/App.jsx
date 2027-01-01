@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useMatch, PHONE } from './use-match.js';
 import { usePool } from './hooks/usePool.js';
-import { useCashPool } from './hooks/useCashPool.js';
+import { useCashPool, twoAddresses, shortAddress } from './hooks/useCashPool.js';
 import useEscape from './hooks/useEscape.js';
 import Readout from './components/steam/Readout.jsx';
 import SteamFound, { headSize } from './components/steam/SteamFound.jsx';
@@ -6357,12 +6357,17 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const [addrWrong, setAddrWrong] = useState('');
+  // 3.9.74: LoneStrike Cash's Pool page saves the same address; this field then has the new one, unless another was typed here
+  const addrWas = useRef(currentConfig?.payoutAddress || '');
+  useEffect(() => { const now = currentConfig?.payoutAddress || '', was = addrWas.current; addrWas.current = now; setAddr((a) => (a === was ? now : a)); }, [currentConfig?.payoutAddress]);
+
   const submit = async () => {
-    setLoading(true);
+    setLoading(true); setAddrWrong('');
     try {
-      await saveConfig({ payoutAddress: addr || undefined, privateMode, privacy });
+      await saveConfig({ ...(tab === 'main' ? { payoutAddress: addr.trim() || undefined, everywhere: true } : null), privateMode, privacy });
       setSaved(true); setTimeout(()=>setSaved(false), 2000);
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); if (tab === 'main') setAddrWrong(said(e.message) || tt('Did not work. Try again.')); }
     finally { setLoading(false); }
   };
 
@@ -6407,7 +6412,7 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
         </div>
 
         {tab==='main' && (
-          <MainTab tt={tt} addr={addr} setAddr={setAddr} elsewhere={(workers || []).filter((w) => w.pays).map((w) => displayName(w.name, aliases))}
+          <MainTab tt={tt} addr={addr} setAddr={(a) => { setAddr(a); setAddrWrong(''); }} wrong={addrWrong} sv2Other={IS_CASH && twoAddresses(currentConfig?.payoutAddress, currentConfig?.sv2Address) ? shortAddress(currentConfig.sv2Address) : ''} elsewhere={(workers || []).filter((w) => w.pays).map((w) => displayName(w.name, aliases))}
             currency={currency} onCurrencyChange={onCurrencyChange} onResetLayout={onResetLayout}
             submit={submit} saved={saved} loading={loading}/>
         )}
@@ -6438,7 +6443,7 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
           <HuntTab tt={tt} huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange} onPreviewCelebration={onPreviewCelebration} onPreviewRental={onPreviewRental}/>
         )}
         {tab==='pool' && IS_CASH && (
-          <CashPoolTab tt={tt}/>
+          <CashPoolTab tt={tt} main={currentConfig?.payoutAddress}/>
         )}
         {tab==='themes' && (
           <ThemesTab tt={tt} themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}/>
@@ -6609,7 +6614,7 @@ function CurrencyPicker({ value, onChange }) {
   );
 }
 
-function MainTab({tt=(x)=>x,addr,setAddr,elsewhere=[],currency,onCurrencyChange,onResetLayout,submit,saved,loading}) {
+function MainTab({tt=(x)=>x,addr,setAddr,wrong='',sv2Other='',elsewhere=[],currency,onCurrencyChange,onResetLayout,submit,saved,loading}) {
   return (
     <>
       <div style={{marginBottom:14}}>
@@ -6618,7 +6623,9 @@ function MainTab({tt=(x)=>x,addr,setAddr,elsewhere=[],currency,onCurrencyChange,
           style={{width:'100%',padding:'0.55rem',background:'var(--bg-deep)',border:'1px solid var(--border)',color:'var(--text-1)',fontFamily:'var(--fm)',fontSize:'0.78rem',outline:'none',boxSizing:'border-box'}}/>
         <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-3)', marginTop:5}}>{tt('Where block rewards go. Use a fresh, dedicated address from your own wallet.')}</div>
         {/* 3.9.61: in solo mode a block pays the username's address, not this one: who changes it here alone is still paid at the old one */}
-        <div data-pays-note="" style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:6, lineHeight:1.5}}>{tt('A found block pays the address in the username of the miner that found it. If you change this one, change it in your miners, too.')}{IS_CASH && ` ${tt('Stratum V2: the SV2 payout address in the Pool tab.')}`}</div>
+        <div data-pays-note="" style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:6, lineHeight:1.5}}>{tt('A found block pays the address in the username of the miner that found it. If you change this one, change it in your miners, too.')}{IS_CASH && ` ${tt('Over Stratum V2 it is always this one, whatever the username says.')}`}</div>
+        {wrong && <div role="alert" data-pays-wrong="" style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--red)', marginTop:6, lineHeight:1.5}}>⚠ {wrong}</div>}
+        {sv2Other && <div data-pays-two="" style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--warm)', marginTop:6, lineHeight:1.5, overflowWrap:'anywhere'}}>⚠ {tt('Your SV2 pool still pays another address: {a}. Save, and it pays this one, too.').replace('{a}', () => sv2Other)}</div>}
         {elsewhere.length > 0 && <div data-pays-elsewhere={elsewhere.length} style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--warm)', marginTop:6, lineHeight:1.5, overflowWrap:'anywhere'}}>⚠ {tt('These miners pay another address: {names}').replace('{names}', () => elsewhere.slice(0, 6).join(', ') + (elsewhere.length > 6 ? ` +${elsewhere.length - 6}` : ''))}</div>}
       </div>
       <div style={{marginBottom:14}}>
@@ -6646,8 +6653,8 @@ function MainTab({tt=(x)=>x,addr,setAddr,elsewhere=[],currency,onCurrencyChange,
 // pool hands out, and its Stratum V2 pool (payout address, share rate,
 // extranonce2 size, idle-worker timeout) with the SV2 log for support. What they
 // do is in hooks/useCashPool.js, for the BareBones theme as well (3.9.71).
-function CashPoolTab({ tt = (x) => x }) {
-  const { diff, setDiff, diffMsg, diffBusy, saveDiff, sv2, on: sv2On, down: sv2Down, noEngine, form, setField: setF, sv2Msg, sv2Busy, saveSv2, pending, logMsg, downloadLog, url } = useCashPool(tt);
+function CashPoolTab({ tt = (x) => x, main = '' }) {
+  const { diff, setDiff, diffMsg, diffBusy, saveDiff, sv2, on: sv2On, down: sv2Down, noEngine, form, setField: setF, sv2Msg, sv2Busy, saveSv2, pending, logMsg, downloadLog, url, other } = useCashPool(tt, main);
   const [copied, setCopied] = useState('');
   const sv2Url = url(stratumHost(), LS_PORTS.sv2);
   const copy = (val, lbl) => { if (val && lsCopyOrShow(val)) { setCopied(lbl); setTimeout(() => setCopied(''), 1500); } };
@@ -6702,10 +6709,11 @@ function CashPoolTab({ tt = (x) => x }) {
         {sv2On && sv2.authorityPub && row(tt('Pool key'), sv2.authorityPub, 'sv2key')}
 
         <label style={{ display:'block', marginTop:12 }}>
-          <span style={lbl}>{tt('SV2 payout address')}</span>
+          <span style={lbl}>{tt('Payout address')}</span>
           <input type="text" value={form.address} onChange={setF('address')} placeholder="bitcoincash:q…"
             autoCapitalize="off" autoCorrect="off" spellCheck={false} style={input}/>
         </label>
+        {other && <div data-pays-two="" style={{ ...hint, color:'var(--warm)', overflowWrap:'anywhere' }}>⚠ {tt('The Stratum card and your V1 pool have another address: {a}. Save, and this one counts for both pools.').replace('{a}', () => other)}</div>}
         <div style={{ display:'flex', gap:10, flexWrap:'wrap', marginTop:10 }}>
           {[['spm', tt('Shares per minute'), '18'], ['xn', tt('Extranonce2 bytes'), '16'], ['ttl', tt('Idle worker timeout (min)'), '']].map(([k, label, ph]) => (
             <label key={k} style={{ flex:'1 1 7rem', minWidth:0 }}>
@@ -6714,11 +6722,11 @@ function CashPoolTab({ tt = (x) => x }) {
             </label>
           ))}
         </div>
-        <div style={hint}>{tt('Shares per minute and extranonce2 bytes apply when the pool restarts; the idle worker timeout applies right away.')}</div>
+        <div style={hint}>{tt('What you save here counts within seconds: the SV2 pool starts again with it, and your miners reconnect on their own.')}</div>
         {pending.length > 0 && (
           <div style={{ marginTop:8, padding:'0.5rem 0.6rem', fontFamily:'var(--fm)', fontSize:'0.62rem', lineHeight:1.5,
             color:'var(--gold, var(--amber))', border:'1px solid rgba(var(--gold-rgb, var(--amber-rgb)),0.35)', background:'rgba(var(--gold-rgb, var(--amber-rgb)),0.06)' }}>
-            {pending.join(' ')} {tt('Restart the app to apply.')}
+            {pending.join(' ')} {tt('It counts within seconds.')}
           </div>
         )}
         <div style={{ display:'flex', gap:8, marginTop:10, flexWrap:'wrap', alignItems:'center' }}>
@@ -6732,7 +6740,7 @@ function CashPoolTab({ tt = (x) => x }) {
         </div>
         {msg(sv2Msg)}
         {logMsg && <div style={{ fontFamily:'var(--fm)', fontSize:'0.64rem', marginTop:8, color:'var(--red)' }}>⚠ {logMsg}</div>}
-        <div style={hint}>{tt('Saving an address turns SV2 on within about 10 seconds; its pool key is made the first time. To change it or turn it off, save again and restart the app. Stratum V1 mining is not affected.')}</div>
+        <div style={hint}>{tt('Your payout address, the same as in Settings → Main and on the Stratum card. Saving it turns SV2 on; its pool key is made the first time. To turn SV2 off, empty the field and save.')}</div>
       </div>
     </div>
   );
