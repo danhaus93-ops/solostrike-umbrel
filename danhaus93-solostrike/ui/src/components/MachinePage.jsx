@@ -69,7 +69,7 @@ function Overview({ d, more, go, to, tt }) {
     <section>
       <h4>{tt('Shares')}</h4>
       <div className="three"><div><b>{num(d.shares.ok)}</b><small>{tt('accepted')}</small></div><div data-machine-no={bad ? 'bad' : ''}><b style={{ color: bad ? 'var(--red)' : undefined }}>{num(d.shares.no)}</b><small>{tt('rejected')}{d.shares.no > 0 && <> · <bdi>{part < 0.1 ? '<0.1' : part.toFixed(1)}%</bdi></>}</small></div><div><b style={{ color: 'var(--amber)' }}>{fmtDiff(d.best)}</b><small>{tt('best share')}</small></div></div>
-      {more && more.refused && more.refused.of.length > 0 && <div className="why" data-machine-refused=""><h4>{tt('Why they were rejected')}{more.refused.all ? null : <span>{tt('last {n} hours').replace('{n}', more.hours)}</span>}</h4>
+      {more && more.refused && more.refused.of.length > 0 && <div className="why" data-machine-refused=""><h4>{tt('Why they were rejected')}{more.refused.all ? null : <span>{back(more, tt)}</span>}</h4>
         {more.refused.of.map((r) => <div key={r.why}><p><b style={{ color: toneOf(r.why) }}>{r.why ? tt(r.why) : tt('no reason given')}</b><span>{num(r.n)}</span></p>{WHY[r.why] && <small>{tt(WHY[r.why])}</small>}</div>)}</div>}
     </section>
     <section>
@@ -82,13 +82,15 @@ function Overview({ d, more, go, to, tt }) {
 
 const TONES = { good: 'var(--green)', less: 'var(--warm, #ff8b3d)', none: 'var(--red)' };
 const SAID = { mining: ['mining', 'var(--green)'], starting: ['starting', 'var(--warm)'], fault: ['has a fault', 'var(--red)'], off: ['switched off', 'var(--text-3)'], empty: ['empty', 'var(--text-3)'] };
+const back = (more, tt) => (more.hours > 1 ? tt('last {n} hours').replace('{n}', more.hours) : tt('last hour'));      // LoneStrike Cash has them only since its last start
 const mean = (l) => (l && l.length ? l.reduce((a, x) => a + x, 0) / l.length : 0);
 // One square for each chip, with its number inside. What it finds: from the shares of six hours, as its part of what really arrives; when
 // they can't be told apart (two boards, another chip), as a newer TNA-OS counts it itself. And its temperature, if it can tell it at all.
 // "For the boards does the chips change colors for the state?" Orange: less than half of what the others find in six hours, which
 // chance alone hardly ever does. Red: next to nothing in the last two, so a chip that stops is seen soon and not only tomorrow
 function Chips({ at, d, more, tt }) {
-  const found = d.boards === 1 && more ? more.chips : null, does = found || at.own, [view, setView] = useState('work'), [one, setOne] = useState(null), box = useRef(null); if (!does && !at.heat) return null;
+  const found = d.boards === 1 && more ? more.chips : null, does = found || at.own, [view, setView] = useState('work'), [one, setOne] = useState(null), box = useRef(null);
+  if (!does && !at.heat) return more && more.soon ? <section data-machine-soon=""><h4>{at.chips} × {at.chip}</h4><p style={{ marginTop: 0 }}>{tt('What each chip finds is shown here once about 600 shares have come in. That takes half an hour.')}</p></section> : null;
   const hot = !!at.heat && (view === 'heat' || !does), avg = mean(does), late = found ? more.late : null, avgLate = mean(late), real = (more && more.hour) || d.real, gh = found ? found.map((x) => x / avg / found.length * real / 1e9) : does, big = mean(gh) >= 1000;
   const tone = (i) => (hot ? (at.heat[i] >= 100 ? 'none' : at.heat[i] >= 85 ? 'less' : 'good') : (found ? found[i] < avg * 0.1 || (avgLate >= 15 && late[i] < avgLate * 0.1) : at.quiet && at.quiet[i] >= 300) ? 'none' : does[i] < avg * 0.5 ? 'less' : 'good');
   const say = (x) => (big ? (x / 1000).toFixed(1) : String(Math.round(x))), unit = big ? 'TH/s' : 'GH/s', tones = (hot ? at.heat : gh).map((x, i) => tone(i)), many = (k) => tones.filter((x) => x === k).length;
@@ -97,7 +99,7 @@ function Chips({ at, d, more, tt }) {
   return (
     <section data-machine-chips={tones.length}>
       {at.heat && does && <div className="pick duo" role="tablist">{[['work', 'Hashrate'], ['heat', 'Temperature']].map(([k, w]) => <button key={k} role="tab" aria-selected={hot === (k === 'heat')} className={hot === (k === 'heat') ? 'on' : ''} onClick={() => setView(k)}>{tt(w)}</button>)}</div>}
-      <h4>{tones.length} × {at.chip}, {hot ? '°C' : unit}<span>{hot ? '' : found ? tt('last {n} hours').replace('{n}', more.hours) : tt('last minute')}</span></h4>
+      <h4>{tones.length} × {at.chip}, {hot ? '°C' : unit}<span>{hot ? '' : found ? back(more, tt) : tt('last minute')}</span></h4>
       <div className="chips" ref={box} onKeyDown={go}>{tones.flatMap((k, i) => { const x = hot ? at.heat[i] : gh[i], c = <button key={i} type="button" data-chip={k} className={i === one ? 'at' : ''} tabIndex={i === (one ?? 0) ? 0 : -1} aria-pressed={i === one} aria-label={`${tt('Chip {n}').replace('{n}', i + 1)}: ${hot ? `${x} °C` : `${say(x)} ${unit}`}`} style={{ '--c': TONES[k], '--o': k !== 'good' ? '40%' : hot ? '30%' : `${Math.round(18 + keep((does[i] / avg - 0.5) * 24, 0, 24))}%` }} onClick={() => setOne(i === one ? null : i)}>{hot ? x : say(x)}</button>; return i % 10 ? [c] : [<u key={'r' + i}>{i + 1}</u>, c]; })}</div>
       <div className="leg">{(hot ? [['good', '< 85°'], ['less', '≥ 85°'], ['none', '≥ 100°']] : [['good', tt('work as they should')], ['less', tt('find less')], ['none', tt('find nothing')]]).map(([k, w]) => <span key={k} style={many(k) ? undefined : { opacity: .5 }}><i style={{ background: TONES[k] }}/>{w}: {many(k)}</span>)}</div>
       {one !== null && one < tones.length ? <div className="one" data-machine-one={one + 1}>

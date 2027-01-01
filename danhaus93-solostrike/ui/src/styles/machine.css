@@ -142,7 +142,7 @@
 .ls-mp .own button{background:var(--bg-raised);border:1px solid var(--border);border-radius:10px;color:var(--text-1);cursor:pointer;min-height:46px}
 .ls-mp .own button:first-child{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.5rem .8rem;text-align:start;font-family:var(--fm)}
 .ls-mp .own button.on{border-color:var(--amber);background:rgba(var(--amber-rgb),.12)}
-.ls-mp .own b{font-weight:600;font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-mp .own b{font-weight:600;font-size:.8rem;min-width:0;overflow-wrap:anywhere}
 .ls-mp .own small{flex:none;font-size:.68rem;color:var(--text-2)}
 .ls-mp .own .x{width:46px;flex:none;color:var(--text-2);font-size:.9rem}
 .ls-mp .add{display:flex;align-items:flex-end;gap:.45rem}

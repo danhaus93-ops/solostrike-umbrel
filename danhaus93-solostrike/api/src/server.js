@@ -1996,17 +1996,23 @@ app.get('/api/miners/machine/:workerName', async (req, res) => {
     res.status(r.ok ? 200 : 502).json(r);
   } catch (e) { console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
 });
-const machineShares = new Map();      // name → { at, found }: reading six hours of shares is work, and they don't change that fast
+const foundShares = new Map();      // name → { at, found }: reading six hours of shares is work, and they don't change that fast
+// 3.9.74: LoneStrike Cash keeps them itself, its engine has thrown them away by then (machine-shares.js)
+const machineShares = require('./machine-shares').createMachineShares({ wants: (name) => { const r = getAllRecords()[name]; return !!(r && r.live && r.live.phonePage); } });
 app.get('/api/miners/machine/:workerName/shares', async (req, res) => {
   const name = req.params.workerName, { rec, tna } = machineOf(name); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
   try {
-    let had = machineShares.get(name);
-    if (!had || Date.now() - had.at > 120000) { had = { at: Date.now(), found: machine.sharesOf(CKPOOL_LOG_DIR, name, 6) }; machineShares.set(name, had); if (machineShares.size > 20) machineShares.delete(machineShares.keys().next().value); }
-    const all = await had.found, chip = String(req.query.chip || ''), many = Number(req.query.chips) || 0, by = (l) => machine.chipsFrom(l.map((s) => s[1]), chip, many);
-    // what was refused: since its program started, as it counts them itself, or of the last six hours
-    const up = Number(req.query.up) || 0, six = !(up > 0 && up < 6 * 3600);
-    res.json({ ok: true, hours: 6, shares: all.good.length, chips: by(all.good), late: by(all.good.filter((s) => s[0] * 1000 > Date.now() - 7200e3)), last: machine.lastOf(all.good, chip, many), arrived: machine.arrived(all.good), hour: machine.hourOf(all.good), refused: { all: !six, of: machine.refused(all.bad, six ? 0 : Date.now() - up * 1000) } });
-  } catch (e) { machineShares.delete(name); console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
+    let all; if (isCash) all = machineShares.get(name); else {
+      let had = foundShares.get(name);
+      if (!had || Date.now() - had.at > 120000) { had = { at: Date.now(), found: machine.sharesOf(CKPOOL_LOG_DIR, name, 6) }; foundShares.set(name, had); if (foundShares.size > 20) foundShares.delete(foundShares.keys().next().value); }
+      all = { ...(await had.found), hours: 6 };
+    }
+    const chip = String(req.query.chip || ''), many = Number(req.query.chips) || 0, told = all.good.filter((s) => s[1] !== null), by = (l) => machine.chipsFrom(l.map((s) => s[1]), chip, many), chips = by(told);
+    // what was refused: since its program started, as it counts them itself, or of the last hours. Its SV2 pool only counts them
+    const up = Number(req.query.up) || 0, whole = !(up > 0 && up < all.hours * 3600), why = isCash && !all.bad.length ? ((state.shareCounters || {})[name] || {}).rejectReasons : null;
+    const refused = why ? { all: true, of: Object.entries(why).map(([w, n]) => ({ why: w, n, last: 0 })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n).slice(0, 6) } : { all: !whole, of: machine.refused(all.bad, whole ? 0 : Date.now() - up * 1000) };
+    res.json({ ok: true, hours: all.hours, shares: all.good.length, chips, soon: !chips && told.length > 0 && told.length < many * 5, late: by(told.filter((s) => s[0] * 1000 > Date.now() - 7200e3)), last: machine.lastOf(told, chip, many), arrived: machine.arrived(all.good), hour: machine.hourOf(all.good), refused });
+  } catch (e) { foundShares.delete(name); console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
 });
 // 3.9.73: its pools for the form, with their keys and names, so only when somebody opens it. New ones are set here at leisure, its
 // mining has to start again for them (machine-pools.js); the page asks how it went
@@ -2029,7 +2035,7 @@ app.post('/api/miners/machine/:workerName', async (req, res) => {
 });
 
 // 3.9.66: the same miner under another name keeps its plug, its photo, its model and its limits
-function goesOnAs(from, to) { if (smartPlugs) smartPlugs.rename(from, to); if (minerCare) minerCare.renamed(from, to); if (carryOver(cfg, from, to)) saveConfig().catch((e) => console.warn('[config]', e.message)); }
+function goesOnAs(from, to) { machineShares.renamed(from, to); if (smartPlugs) smartPlugs.rename(from, to); if (minerCare) minerCare.renamed(from, to); if (carryOver(cfg, from, to)) saveConfig().catch((e) => console.warn('[config]', e.message)); }
 // 3.9.63: an offline miner off the list, before its 24 hours are over (removed.js). It is back with its next share
 app.post('/api/miners/remove/:workerName', async (req, res) => {
   try {
@@ -2375,7 +2381,7 @@ function startCashEngineBridge() {
   const { createEngineBridge } = require('./cash/engine-bridge');
   const { toSharedBlock, keptAndLost, createBlockAnnouncer } = require('./cash/blocks');
   // 3.9.54: each Stratum V2 share as it lands, from that pool's own log
-  const sv2Shares = require('./cash/sv2-shares').createSv2Shares({ onShare: (at, d, name) => { beats.share(at, d, { best: newBest(d), who: rentalOf(name) }); if (name) shareLanded(name, at); } });
+  const sv2Shares = require('./cash/sv2-shares').createSv2Shares({ onShare: (at, d, name, { work, nonce }) => { beats.share(at, d, { best: newBest(d), who: rentalOf(name) }); if (name) { shareLanded(name, at); machineShares.good(name, at, nonce, work); } } });
   setInterval(sv2Shares.look, 500);
   cashBridge = createEngineBridge({
     url: process.env.CASH_ENGINE_URL || 'http://sslabs-solostrike-cash_dashboard_1:3000', key: APP_PASSWORD,
@@ -2743,6 +2749,7 @@ async function main() {
   startShareWatcher({ state, logDir: CKPOOL_LOG_DIR, savePersist, broadcast,
     onShare: (worker, line) => {
       rentals.share(worker, line);
+      if (isCash) { if (line.result === true) machineShares.good(worker, landedAt(line), parseInt(line.nonce, 16), Number(line.diff) || 0); else machineShares.bad(worker, landedAt(line), line['reject-reason'] || (line.error !== 'Valid' && line.error) || ''); }
       if (line.result !== true) return;
       const at = landedAt(line), d = Number(line.sdiff) || 0;
       myWeek.share(Number(line.diff) || 0, d, at, worker); shareLanded(worker, at);
