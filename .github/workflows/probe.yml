@@ -1,0 +1,39 @@
+name: Probe
+on:
+  push:
+    branches: ['probe-3971-*']
+jobs:
+  bare:
+    name: BareBones in Safari's engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - run: pip install playwright pillow
+      - run: python3 -m playwright install --with-deps webkit > "$RUNNER_TEMP/webkit-install.log" 2>&1 || (tail -20 "$RUNNER_TEMP/webkit-install.log"; exit 1)
+      - name: Where the page begins and ends in Arabic
+        run: |
+          cat > "$RUNNER_TEMP/where.py" <<'PY'
+          import argparse, os, sys
+          sys.path.insert(0, 'tests/ui'); import test_cards_browser as T, test_barebones_browser as B
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b, visit = T.dashboard(p, argparse.Namespace(dist=os.environ['RUNNER_TEMP'] + '/ui-dist', chrome='', webkit=True))
+              for lang in ('en', 'ar'):
+                  for size in ((390, 844), (320, 568)):
+                      pg = B.opened(visit, size, lang=lang)
+                      print(lang, size, pg.evaluate("() => { const r = (q) => { const e = document.querySelector(q).getBoundingClientRect(); return [e.left, e.right]; }; return { inner: innerWidth, client: document.documentElement.clientWidth, html: r('html'), body: r('body'), bare: r('.bare'), top: r('.bb-top'), head: r('.bb-head'), hero: r('.bb-hero'), scrollX, scrollWidth: document.documentElement.scrollWidth }; }"), flush=True)
+                      pg.context.close()
+              b.close()
+          PY
+          python3 -u "$RUNNER_TEMP/where.py"
+      - name: BareBones, the plain page
+        run: python3 -u tests/ui/test_barebones_browser.py --dist "$RUNNER_TEMP/ui-dist" --webkit
