@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { word } from '../words.js';
 import MinerArt from './MinerArt.jsx';
+import { hostOnly } from '../miner-host.js';
 import '../styles/plugs.css';
 
 // What each brand needs before its plugs can be looked for. login: 'first', 'asked' (only if one of them wants it) or 'none'
@@ -173,7 +174,7 @@ function AddPlugs({ all, nameOf, tt, act, onAdded, onClose }) {
       )}
       {!form && !list.length && <button type="button" className="go" data-plug-go="" disabled={busy} onClick={() => look()}>{busy ? tt('Looking…') : tt('Find my plugs')}</button>}
       {found && !wants && ['kasa', 'shelly', 'tasmota'].includes(brand) && (byHand
-        ? <form className="hand" onSubmit={(e) => { e.preventDefault(); if (v.host) look({ host: v.host }); }}><Field id="host" label={tt('Address of the plug')} type="url" value={v.host || ''} onChange={typed('host')} placeholder="192.168.1.50"/><button type="submit" className="go" disabled={!v.host || busy}>{busy ? tt('Looking…') : tt('Find my plugs')}</button></form>
+        ? <form className="hand" onSubmit={(e) => { e.preventDefault(); if (hostOnly(v.host)) look({ host: hostOnly(v.host) }); }}><Field id="host" label={tt('Address of the plug')} type="url" value={v.host || ''} onChange={typed('host')} placeholder="192.168.1.50"/><button type="submit" className="go" disabled={!v.host || busy}>{busy ? tt('Looking…') : tt('Find my plugs')}</button></form>
         : <button type="button" className="back" onClick={() => setByHand(true)}>{tt('One is missing? Type in its address')}</button>)}
       {err && <div role="alert" className="says">⚠ {why[err] || why.failed}</div>}
       <button type="button" className={list.length && !form ? 'go' : 'back'} data-plug-back="" onClick={() => (found ? onClose() : setBrand(null))}>{found ? tt('Done') : tt('Back')}</button>

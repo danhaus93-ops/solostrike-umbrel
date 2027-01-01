@@ -1,5 +1,5 @@
 import { LS_PORTS, defaultStratumHost, isStartOS, loadStratumHost, saveStratumHost } from '../App';
-import { hardToFind } from '../miner-host.js';
+import { hardToFind, hostOnly, whileTyped } from '../miner-host.js';
 import ManualLink from './ManualLink.jsx';
 import { rentalTitle } from './looks/rental/index.js';
 import { mineTitle } from './mine/mole.js';
@@ -245,7 +245,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
   // 3.9.62: the address can be typed here, and the Stratum card has it from then on. It was the name this page was opened with:
   // umbrel.local for most, which many miners can't find
   const [typed, setTyped] = useState(() => loadStratumHost());
-  const host = typed.trim() || defaultStratumHost();
+  const host = hostOnly(typed) || defaultStratumHost();
   const urlAsic  = `stratum+tcp://${host}:${LS_PORTS.main}`;
   const urlHobby = `stratum+tcp://${host}:${LS_PORTS.hobby}`;
   const urlNicehash = `stratum+tcp://${host}:${LS_PORTS.nicehash}`;
@@ -302,7 +302,7 @@ function StepConnect({ tt = (x)=>x, onNext, onBack, onSkip, payoutAddress = '' }
       <label style={{display:'block', marginBottom:'1.25rem'}}>
         <span style={{display:'block', fontFamily:'var(--fd)', fontSize:'0.58rem', letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--text-2)', marginBottom:6}}>{tt('Host')}</span>
         <input data-wiz-host type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={typed} placeholder={defaultStratumHost()}
-          onChange={(e) => { setTyped(e.target.value); saveStratumHost(e.target.value.trim()); }}
+          onChange={(e) => { setTyped(whileTyped(e.target.value)); saveStratumHost(e.target.value); }} onBlur={() => setTyped(hostOnly(typed))}
           style={{width:'100%', boxSizing:'border-box', padding:'0.7rem 0.8rem', background:'var(--bg-deep)', border:`1px solid ${hardToFind(host) ? 'var(--warm)' : 'var(--border)'}`, color:'var(--text-1)', fontFamily:'var(--fm)', fontSize:'16px', outline:'none'}}/>
         {hardToFind(host) && <span data-wiz-host-note style={{display:'block', marginTop:6, fontFamily:'var(--fm)', fontSize:'0.68rem', lineHeight:1.5, color:'var(--warm)'}}>
           ⚠ {tt('Many miners can’t find {host}. Type the IP address of your server here, such as 192.168.1.50.').split('{host}').map((part, i) => <React.Fragment key={i}>{i > 0 && <bdi>{host}</bdi>}{part}</React.Fragment>)}{!isStartOS() && ` ${tt('Umbrel shows it under Settings.')}`}</span>}
