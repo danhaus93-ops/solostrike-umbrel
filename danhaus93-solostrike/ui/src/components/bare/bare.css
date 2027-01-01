@@ -96,6 +96,8 @@ button.bb-sec[aria-expanded="false"] i { transform:rotate(-90deg); } [dir="rtl"]
 .bb-list > .h, .bb-list > .r { display:grid; grid-template-columns:1.5fr 1fr 1fr .9fr 62px; gap:8px; padding:11px 15px; align-items:center; }
 .bb-list.blocks > .h, .bb-list.blocks > .r { grid-template-columns:1fr 1fr .8fr .9fr 1.5fr; }
 .bb-list > .h { background:var(--bb-raised); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--bb-muted); }
+/* ("Last" has an empty column beside it, where a longer word goes on) */
+.bb-list > .h span { display:block; } .bb-list:not(.blocks) > .h > :nth-child(4) span { width:max-content; min-width:100%; }
 .bb-list > .r { border-top:1px solid var(--bb-line); }
 .bb-list > .r > * , .bb-list > .h > * { min-width:0; } .bb-list .e { text-align:end; }
 .bb-list .n { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
@@ -127,7 +129,7 @@ button.bb-sec[aria-expanded="false"] i { transform:rotate(-90deg); } [dir="rtl"]
   .bb-ring { width:202px; height:202px; } .bb-ring b { font-size:35px; }
   .bb-row .k { width:78px; }
   .bb-list > .h, .bb-list > .r { grid-template-columns:1.1fr 1fr .85fr .6fr 50px; gap:5px; padding:9px 8px; font-size:11px; }
-  .bb-list > .h { font-size:10px; } .bb-list.blocks > .h, .bb-list.blocks > .r { gap:8px; }
+  .bb-list > .h { font-size:10px; letter-spacing:.04em; } .bb-list.blocks > .h, .bb-list.blocks > .r { gap:8px; }
   .bb-small { width:22px; height:21px; font-size:11px; }
 }
 @media (max-width:359px) { .bb-brand h1 { font-size:17px; } .bb-logo { width:28px; height:28px; } .bb-head { gap:8px; } .bb-status { max-width:34%; padding:6px 8px; gap:6px; } .bb-hero { padding-inline:10px; } .bb-tile { padding-inline:12px; } .bb-tile .v { font-size:24px; }

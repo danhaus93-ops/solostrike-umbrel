@@ -49,6 +49,9 @@ function Line({ k, v, copy, mark, tt }) {
   return <div className="bb-row"><div className="k">{k}</div><div className="v" dir="auto">{v}</div>{copy && <button type="button" className="bb-btn" data-copy={mark} onClick={() => { if (lsCopyOrShow(copy)) setDone(true); }}>{done ? tt('Copied') : tt('Copy')}</button>}</div>;
 }
 
+// What a column holds: one line that gets smaller where a language, or a phone's letters for it, need more room
+const Heads = ({ of }) => <div className="h">{of.map((x, i) => <div key={i} className={i ? 'e' : undefined}>{x && <FitLine least={0.7}>{x}</FitLine>}</div>)}</div>;
+
 const Tile = ({ k, v, unit, more, tone = '' }) => <div className="bb-tile"><div className="k">{k}</div><div className={`v ${tone}`}><bdi dir="ltr">{v}{unit && <small>{unit}</small>}</bdi></div><div className="m">{more}</div></div>;
 
 // Electricity: folded, as it was. kwhPrice: what a kWh costs, for every theme; rigWatts: what the rigs draw, where nobody
@@ -232,14 +235,14 @@ export default function BareBones({ state, connected = true, workers, nameOf = (
 
         <h2 className="bb-sec" data-part="workers"><span>{tt('Workers')}</span></h2>
         <div className="bb-list">
-          <div className="h"><div>{tt('Worker')}</div><div className="e">{tt('Hashrate')}</div><div className="e">{tt('Best')}</div><div className="e">{tt('Last')}</div><div/></div>
+          <Heads of={[tt('Worker'), tt('Hashrate'), tt('Best'), tt('Last'), '']}/>
           {rows.map((w) => { const u = onFor(w, s.outages, now); return <Miner key={w.name} w={w} name={nameOf(w.name)} on={isOn(w)} up={!u ? '' : u.more ? `${fmtAgoShort(now - u.ms, now)}+` : fmtDurationMs(u.ms)} onOpen={onWorker} tt={tt}/>; })}
           {!rows.length && <div className="bb-none">{tt('No miners connected yet. Point one at the address above.')}</div>}
         </div>
 
         <h2 className="bb-sec" data-part="blocks"><span>{tt('Blocks found')}</span><span className="end"><label><input type="checkbox" checked={party} data-party="" onChange={(e) => onParty(e.target.checked)}/>{tt('Celebration')}</label><button type="button" className="bb-link" data-preview="" onClick={onPreview}>{tt('Preview')}</button></span></h2>
         <div className="bb-list blocks">
-          <div className="h"><div>{tt('Height')}</div><div className="e">{tt('When')}</div><div className="e">{tt('Effort')}</div><div className="e">{tt('Best')}</div><div className="e">{tt('Block')}</div></div>
+          <Heads of={[tt('Height'), tt('When'), tt('Effort'), tt('Best'), tt('Block')]}/>
           {found.slice(0, shown).map((r) => {
             const b = r.block || r.issue, lost = r.kind === 'lost', pct = lost || r.kind === 'elsewhere' ? null : b.effortPct ?? took.get(b.height), hash = shortHash(b.hash);
             return <div className="r" key={r.key} data-block={r.kind}>

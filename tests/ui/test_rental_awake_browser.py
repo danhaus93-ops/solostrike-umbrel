@@ -21,11 +21,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_cards_browser as T  # noqa: E402
 
 fails = 0
-# each blow of a pickaxe: it is drawn from a picture or a sheet of this size, and no other part is
+# each blow of a pickaxe: it is drawn from a picture or a sheet of this size, and no other part is. A new one after some
+# frames without it: by the clock alone, a machine without a graphics chip made two out of one whenever a frame took long
 INIT = """(() => {
-  const P = CanvasRenderingContext2D.prototype, own = P.drawImage; let last = -1e9; window.__blows = []; window.__said = [];
+  const P = CanvasRenderingContext2D.prototype, own = P.drawImage, next = window.requestAnimationFrame.bind(window); let last = -1e9, frame = 0, at = -9; window.__blows = []; (function tick() { frame++; next(tick); })(); window.__said = [];
   const look = (im) => { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); own.call(x, im, 0, 0, 8, 8); return [...x.getImageData(0, 0, 8, 8).data].join(); };
-  P.drawImage = function (im, ...a) { if (im && (im.naturalWidth || im.width) === 412 && (im.naturalHeight || im.height) === 480 && this.canvas.isConnected) { const t = performance.now(); if (t - last > 140) window.__blows.push([t, look(im)]); last = t; } return own.call(this, im, ...a); };
+  P.drawImage = function (im, ...a) { if (im && (im.naturalWidth || im.width) === 412 && (im.naturalHeight || im.height) === 480 && this.canvas.isConnected) { const t = performance.now(); if (t - last > 140 && frame - at > 3) window.__blows.push([t, look(im)]); last = t; at = frame; } return own.call(this, im, ...a); };
   const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf(window.__lose ? () => {} : f);
   const IO = window.IntersectionObserver; window.__views = []; window.IntersectionObserver = class extends IO { constructor(f, o) { super(f, o); this.tell = f; } observe(e) { window.__views.push([this, e]); super.observe(e); } };
 })();"""
