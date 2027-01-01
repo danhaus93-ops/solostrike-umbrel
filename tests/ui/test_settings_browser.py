@@ -41,7 +41,7 @@ import test_cards_browser as T  # noqa: E402  (the state every card can be drawn
 HOST = 'settings.lonestrike.test'
 # what each tile puts on, in the order of Settings → Themes. The last of LoneStrike's is Holidays: a look of its own for the day
 LOOKS = {'btc': ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk', None],
-         'bch': ['cash', 'cash-steam', 'cash-note', 'cash-vault', 'cash-roll', 'cash-jade']}
+         'bch': ['cash', 'cash-steam', 'cash-note', 'cash-vault', 'cash-roll', 'cash-jade', 'cash-bare']}
 # the tick of the tile that is on lies clear of the letters of its name
 CLEAR = "() => { const b = document.querySelector('.ls-pop [data-theme-tile][aria-pressed=true]'), t = [...b.querySelectorAll('span')].find((e) => e.textContent === '✓').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(b.querySelector('div > div')); return [...g.getClientRects()].every((r) => r.right <= t.left + 1 || r.top >= t.bottom || r.bottom <= t.top); }"
 failures = []
@@ -484,7 +484,7 @@ def main():
             return ctx, page
 
         def settings(page, tab):
-            page.locator('button', has_text='⚙').first.tap()
+            page.locator('button:has-text("⚙"), [data-settings]').first.tap()      # (BareBones has a small gear of its own, 3.9.71)
             page.locator('.ls-pop').first.wait_for()
             page.locator('.ls-pop button').filter(has_text=re.compile(rf'^{tab}$', re.I)).first.tap()
 
@@ -516,10 +516,10 @@ def main():
             check('a tile for every look', len(ids) == len(want), ids)
             # from the last to the first, so each of them is a change
             for i in reversed(range(len(ids))):
-                was = page.evaluate("() => { window.__stays = 1; window.__was = document.querySelector('.ss-card'); return document.documentElement.dataset.theme; }")
+                was = page.evaluate("() => { window.__stays = 1; window.__was = document.querySelector('.ss-card, .bare'); return document.documentElement.dataset.theme; }")
                 tiles(page).nth(i).tap()
                 try:                                    # everything is drawn anew, in the same page (3.9.56)
-                    page.wait_for_function('() => !(window.__was && window.__was.isConnected) && document.querySelector(".ss-card")', timeout=30000)
+                    page.wait_for_function('() => !(window.__was && window.__was.isConnected) && document.querySelector(".ss-card, .bare")', timeout=30000)
                 except Exception:                       # noqa: BLE001
                     pass
                 now = page.evaluate("() => !window.__stays || (window.__was && window.__was.isConnected) ? null : document.documentElement.dataset.theme")
