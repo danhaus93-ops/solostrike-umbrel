@@ -160,21 +160,28 @@ def settings(visit):
     check('what is being typed stays while the pool goes on telling', field('address').input_value().strip() == B, field('address').input_value())
     pg.click('[data-save="address"]')
     pg.wait_for_selector('.bb-say.ok')
-    check('a right one is saved, without the spaces', sent('/api/config')[-1] == {'payoutAddress': B}, sent('/api/config'))
+    check('a right one is saved, without the spaces', sent('/api/config')[-1] == {'payoutAddress': B, 'everywhere': True}, sent('/api/config'))
     check('and it says that the miners have to be changed, too', 'username of the miner that found it' in pg.locator('.bare').inner_text())
     st = state()
     st['payoutAddress'] = B
     for w in st['workers'][:2]:
         w['pays'] = A
-    pg.tell('CONFIG', {'payoutAddress': B})
+    pg.tell('CONFIG', {'payoutAddress': B, 'sv2Address': A})
     pg.live(st)
     pg.wait_for_timeout(400)
     check('miners that pay another address are named', 'S19XP, Avalon-Nano' in text(pg, '[data-elsewhere]'), pg.locator('[data-elsewhere]').count())
+    # 3.9.74: one address for both pools. Two different ones from before are shown in both places, and nothing is changed unasked
+    two = lambda: [re.sub(r'\s+', ' ', t) for t in pg.locator('[data-pays-two]').all_inner_texts()]          # noqa: E731
+    end = lambda a: a.split(':')[-1][:8] + '…' + a[-6:]          # noqa: E731
+    check('two addresses: both places say so, each with the other one', len(two()) == 2 and end(A) in two()[0] and end(B) in two()[1], two())
     for k, v in (('spm', '12'), ('xn', '8'), ('ttl', '30'), ('sv2address', B)):
         field(k).fill(v)
     pg.click('[data-save="sv2"]')
     pg.wait_for_timeout(400)
-    check('the SV2 pool', sent('/api/cash/sv2')[-1:] == [{'address': B, 'sharesPerMinute': '12', 'extranonce2Bytes': '8', 'workerTtlMin': '30'}], sent('/api/cash/sv2'))
+    check('the SV2 pool', sent('/api/cash/sv2')[-1:] == [{'address': B, 'sharesPerMinute': '12', 'extranonce2Bytes': '8', 'workerTtlMin': '30', 'everywhere': True}], sent('/api/cash/sv2'))
+    pg.tell('CONFIG', {'payoutAddress': B, 'sv2Address': B})
+    pg.wait_for_timeout(300)
+    check('saved there, it is one for both: the page above says nothing any more', not [t for t in two() if 'Your SV2 pool still pays' in t], two())
     field('sv2address').fill('1nope')
     pg.click('[data-save="sv2"]')
     pg.wait_for_timeout(300)

@@ -68,6 +68,10 @@ test('no maker known: it is the same miner, in every way', async () => {
 test('away for a minute, it is still that miner', async () => {
   fresh(); poller.forget(USER); const on = await poller.pollOne(USER); assert.equal(on.phonePage, true); miner.gone = true; miner.shut = true; const off = await poller.pollOne(USER); miner.gone = miner.shut = false;
   assert.deepEqual([off.live, off.phonePage, off.alignment.status], [null, true, 'unreachable']); const back = await poller.pollOne(USER); assert.ok(back.live.phonePage && back.phonePage);
+  // only its web page is too slow this once
+  miner.gone = true; const slow = await poller.pollOne(USER); assert.deepEqual([slow.adapter, slow.live.phonePage, slow.phonePage], ['cgminer', true, true]);
+  // but ten minutes without it: it may have another firmware by now
+  const clock = Date.now; Date.now = () => clock() + 601e3; const later = await poller.pollOne(USER); Date.now = clock; miner.gone = false; assert.deepEqual([later.adapter, later.live.phonePage, later.phonePage], ['cgminer', undefined, undefined]);
   // another miner under the same name is not
   fresh({}, { deviceModel: 'Bitaxe Gamma', ASICModel: 'BM1370', asicCount: 1 }); miner.shut = true; poller.forget(USER); const b = await poller.pollOne(USER); miner.shut = false; assert.equal(b.phonePage, undefined); poller.forget(USER); fresh();
 });

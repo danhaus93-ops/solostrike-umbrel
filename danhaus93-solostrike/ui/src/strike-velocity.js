@@ -11,12 +11,19 @@
 // a burst reaches the top, capped, and its tooltip still gives its rate. A
 // real change in rate (a miner added) moves the median and the percentile,
 // and the scale follows it.
+//
+// 3.9.74: and whatever lasts is no burst. A rental of 9 PH/s had eight of its
+// minutes cut off at the top, the tallest tenth of all bars, and Gavin asked:
+// "Why are the yellow bars topped out?" Now the scale has room for the highest
+// rate that held for four of seven bars in a row, and half as much again.
+const nums = (values) => (Array.isArray(values) ? values : []).map((x) => Number(x) || 0);
+const middle = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 export function svScale(values) {
-  const v = (Array.isArray(values) ? values : [])
-    .map((x) => Number(x) || 0).filter((x) => x > 0).sort((a, b) => a - b);
+  const all = nums(values), v = all.filter((x) => x > 0).sort((a, b) => a - b);
   if (!v.length) return { top: 1, yMax: 1.1, capped: 0 };
   const at = (q) => v[Math.min(v.length - 1, Math.floor(q * (v.length - 1)))];
-  const ceiling = Math.max(at(0.5) * 3, at(0.9));
+  let held = 0; for (let i = 0; i + 7 <= all.length; i++) held = Math.max(held, middle(all.slice(i, i + 7)));
+  const ceiling = Math.max(at(0.5) * 3, at(0.9), held * 1.5);
   const top = Math.min(v[v.length - 1], ceiling);
   return { top, yMax: top * 1.1, capped: v.filter((x) => x > top).length };
 }
@@ -46,10 +53,16 @@ export const SV_COLORS = {
 };
 
 // A minute's kind: offline (no shares), an anomaly (above 1.5x or below half
-// the median: a burst, a difficulty change, a partial outage), or normal
+// the usual: a burst, a difficulty change, a partial outage), or normal
 export function svKind(v, median) {
   if (!(v > 0)) return 'offline';
   if (!(median > 0)) return 'anomaly';
   if (v > median * 1.5 || v < median * 0.5) return 'anomaly';
   return 'normal';
+}
+// The usual is the median of the bars around it, ten on each side (3.9.74). It was that of the whole chart, so every single
+// minute of a rental was an anomaly, for as long as it ran; now a new rate is the usual one once it has held for ten bars.
+export function svKinds(values) {
+  const v = nums(values);
+  return v.map((x, i) => svKind(x, middle(v.slice(Math.max(0, i - 10), i + 11).filter((y) => y > 0))));
 }

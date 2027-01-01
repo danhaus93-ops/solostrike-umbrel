@@ -371,6 +371,7 @@ function bothWays(cg, http) {
   return { ok: true, adapter: 'cgminer', pools: cg.pools, live: { ...mergeLive(cg.live, http.live), ...(page ? { phonePage: true } : null) } };      // 3.9.70: machine.js
 }
 
+const pageSeen = new Map();      // worker → { ip, at }: when the web page of an S19 XP with TNA-OS answered last
 async function pollMiner(workerName, ip, userAgent) {
   const prev = records.get(workerName);
   let preferEsp = null;
@@ -405,6 +406,8 @@ async function pollMiner(workerName, ip, userAgent) {
     } else {
       const httpRich = await tryEspMiner(ip);
       if (httpRich.ok) result = bothWays(result, httpRich);
+      // 3.9.74: its web page didn't answer this once (its processor is a small one): the way to its page here stays, ten minutes long
+      else { const p = pageSeen.get(workerName); if (p && p.ip === ip && Date.now() - p.at < 600e3) result.live = { ...result.live, phonePage: true }; }
     }
   } else {
     // v2.x: unknown vendor — probe the HTTP/AxeOS endpoint FIRST. AxeOS-style
@@ -426,6 +429,8 @@ async function pollMiner(workerName, ip, userAgent) {
     const cg = await tryCgminer(ip);
     if (cg.ok) result = bothWays(cg, result); else if (triedOn(result.live.model)) result.live.phonePage = true;
   }
+
+  if (result.live && result.live.phonePage && result.live.httpTunable) pageSeen.set(workerName, { ip, at: Date.now() });
 
   if (!result.ok) {
     notePollOutcome(workerName, false);

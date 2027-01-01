@@ -29,7 +29,7 @@ import { RetargetGauge } from './steam/Gauge.jsx';
 import { LS_PORTS, SHOWN_VERSION, Sv2Tag, stratumHost, tempFor } from '../App';
 import { zmqBadge } from '../zmqBadge.js';
 import { IS_CASH } from '../coin.js';
-import { rateNow, rateText, svScale, svKind, SV_COLORS } from '../strike-velocity.js';
+import { rateNow, rateText, svScale, svKinds, SV_COLORS } from '../strike-velocity.js';
 import { FP_FILL_STOPS } from '../firepower-fill.js';
 import { hope } from './cards/LuckCard.jsx';
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
@@ -766,7 +766,7 @@ export default function DesktopPages({
   const svBarMin=(()=>{if(spsWindowed.length<2)return 1;const span=(spsWindowed[spsWindowed.length-1].ts-spsWindowed[0].ts)/60000;return Math.max(1,Math.round(span/Math.max(1,spsHist.length)));})();
   // 3.9.29: the phone chart's colors. Anomaly was the look's accent, the very
   // green of a normal bar in Cash and close to Offline's red in Christmas.
-  const svColor=v=>SV_COLORS[svKind(v,svMedian)];
+  const svKs=svKinds(spsHist.map(p=>p.sps||0));      // each bar's kind, by the bars around it (3.9.74)
   const svFmt=v=>v>0?(v>=1?v.toFixed(1)+'/s':(v*60).toFixed(1)+'/m'):'—';
 
   // share stats
@@ -840,7 +840,7 @@ export default function DesktopPages({
                     <div className="sv-top"><span className="sv-num">{spsN}<span className="unit" style={{fontSize:'.42em'}}> {_tt(spsUnit)}</span></span><div className="sv-rng">{['1H','6H','24H'].map(r=><span key={r} className={svRange===r?'on':''} onClick={()=>setSvRange(r)}>{r}</span>)}</div></div>
                     {spsHist.length===0
                       ? <div className="sv-empty">{cur>0?_tt('Collecting samples…'):_tt('NO MINERS')}</div>
-                      : <div className="sv-hist">{spsHist.map((p,i)=>{const v=p.sps||0,cap=v>svSc.top;return <i key={i} className={cap?'cap':undefined} data-kind={svKind(v,svMedian)} title={svFmt(v)+(cap?' · '+_tt('above the scale'):'')} style={{height:`${cap?100:Math.max(3,(v/svSc.yMax)*100)}%`,background:svColor(v),...(cap?{boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)'}:null)}}/>;})}</div>}
+                      : <div className="sv-hist">{spsHist.map((p,i)=>{const v=p.sps||0,cap=v>svSc.top;return <i key={i} className={cap?'cap':undefined} data-kind={svKs[i]} title={svFmt(v)+(cap?' · '+_tt('above the scale'):'')} style={{height:`${cap?100:Math.max(3,(v/svSc.yMax)*100)}%`,background:SV_COLORS[svKs[i]],...(cap?{boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)'}:null)}}/>;})}</div>}
                     <div className="sv-leg"><span>{_tt('Each bar = {n} min').replace('{n}', svBarMin)}</span><span><b data-kind="normal" style={{background:SV_COLORS.normal}}/>{_tt('normal')}</span><span><b data-kind="anomaly" style={{background:SV_COLORS.anomaly}}/>{_tt('anomaly')}</span><span><b data-kind="offline" style={{background:SV_COLORS.offline}}/>{_tt('offline')}</span><span className="sv-median">{_tt('median')} ≈ {svFmt(svMedian)}</span></div>
                   </div>
                 </div>

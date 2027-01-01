@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'danhaus93-solostrike');
-const { rateNow, rateText, svScale, svKind, SV_COLORS } = await import(pathToFileURL(path.join(APP, 'ui', 'src', 'strike-velocity.js')).href);
+const { rateNow, rateText, svScale, svKind, svKinds, SV_COLORS } = await import(pathToFileURL(path.join(APP, 'ui', 'src', 'strike-velocity.js')).href);
 
 // shares a second for an hour of 1-minute bars around ~30 shares a minute
 const usual = Array.from({ length: 60 }, (_, i) => (30 + ((i * 7) % 9) - 4) / 60);
@@ -52,6 +52,33 @@ test('a real change in rate (a miner added halfway) is drawn in full, not capped
   const s = svScale(bars);
   assert.equal(s.capped, 0, 'the higher half is the new usual rate');
   assert.equal(s.top, Math.max(...bars));
+});
+
+// Gavin's picture of Jan 1, 2027: 42 minutes of his own two miners, then 30 with a rental of 9 PH/s, all of them "Anomaly", and the
+// tallest cut off. "Why are the yellow bars topped out? All these are not blocks. None are."
+const RENTAL = [...Array.from({ length: 42 }, (_, i) => (38 + ((i * 7) % 15) - 7) / 60), .16, 2.9, 4.5, 6.9, ...Array.from({ length: 26 }, (_, i) => 8.6 + [2, 1.8, 2.2, .1, 0, -.4, 1.7, 1.9, -1.1, -.8, -.6, 0, -.2, 2.1, 1.6, -.7, -.6, -.5, 1.9, -.4, -1.5, -1.5, -1.8, -2, -1.5, -1.2][i])];
+
+test('a rental is no burst: none of its minutes is cut off, and they are normal once they are the usual (3.9.74)', () => {
+  const s = svScale(RENTAL), kinds = svKinds(RENTAL), odd = kinds.map((k, i) => (k === 'anomaly' ? i : -1)).filter((i) => i >= 0);
+  assert.equal(s.capped, 0); assert.equal(s.top, Math.max(...RENTAL));
+  assert.deepEqual(odd, [42], 'only the minute in which his own two were away');
+  // while it is new it is unusual: after five minutes all of them, after thirteen none any more
+  const after = (n) => svKinds(RENTAL.slice(0, 43 + n)).slice(43);
+  assert.ok(after(5).every((k) => k === 'anomaly'), after(5).join()); assert.deepEqual([...new Set(after(13))], ['normal'], after(13).join());
+  // and it is drawn in full from its fourth minute on
+  assert.ok(svScale([...RENTAL.slice(0, 42), 9, 9, 9]).capped === 3 && svScale([...RENTAL.slice(0, 42), 9, 9, 9, 9]).capped === 0);
+  // when it has ended, the minutes after it are the usual ones again
+  const over = svKinds([...RENTAL, ...RENTAL.slice(0, 30)]); assert.deepEqual([...new Set(over.slice(72))], ['normal']);
+});
+
+test('a burst is still one, wherever it is, and an hour with the pool down is no scale for it', () => {
+  for (const at of [[0], [59], [30], [58, 59], [20, 21, 22]]) {
+    const bars = usual.map((v, i) => (at.includes(i) ? 22 : v)), s = svScale(bars); assert.equal(s.capped, at.length, String(at));
+    assert.deepEqual(svKinds(bars).map((k, i) => (k === 'normal' ? -1 : i)).filter((i) => i >= 0), at);
+  }
+  const down = [...usual.slice(0, 30), ...Array(20).fill(0), 22, ...usual.slice(0, 9)], s = svScale(down), k = svKinds(down);
+  assert.equal(s.capped, 1); assert.deepEqual([k[29], k[30], k[49], k[50], k[51]], ['normal', 'offline', 'offline', 'anomaly', 'normal']);
+  assert.deepEqual([svKinds([]), svKinds(undefined), svKinds([0]), svKinds([3])], [[], [], ['offline'], ['normal']]);
 });
 
 test('no bars, or only offline minutes: a scale that draws nothing tall', () => {
@@ -142,10 +169,10 @@ test('a look that kept its accent as Anomaly keeps it (Classic is unchanged)', (
 // Both now draw from strike-velocity.js; the browser test checks the bars.
 test('the wide-screen chart uses the same scale and colors as the phone chart', () => {
   const desk = fs.readFileSync(path.join(APP, 'ui', 'src', 'components', 'DesktopPages.jsx'), 'utf8');
-  assert.match(desk, /import \{ rateNow, rateText, svScale, svKind, SV_COLORS \} from '\.\.\/strike-velocity\.js';/);
+  assert.match(desk, /import \{ rateNow, rateText, svScale, svKinds, SV_COLORS \} from '\.\.\/strike-velocity\.js';/);
   assert.doesNotMatch(desk, /spsMax/, 'no bar is scaled to the tallest one any more');
   assert.match(desk, /const svSc=svScale\(spsHist\.map/);
-  assert.match(desk, /const svColor=v=>SV_COLORS\[svKind\(v,svMedian\)\];/);
+  assert.match(desk, /const svKs=svKinds\(spsHist\.map/); assert.match(desk, /data-kind=\{svKs\[i\]\}/); assert.match(desk, /background:SV_COLORS\[svKs\[i\]\]/);
   for (const kind of ['normal', 'anomaly', 'offline'])
     assert.match(desk, new RegExp(`<b data-kind="${kind}" style=\\{\\{background:SV_COLORS\\.${kind}\\}\\}/>`), `the legend's ${kind} dot`);
   assert.doesNotMatch(desk.slice(desk.indexOf('className="sv-leg"')).split('</div>')[0], /var\(--amber\)/);

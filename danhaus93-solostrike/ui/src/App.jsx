@@ -129,7 +129,7 @@ import { mineTitle } from './components/mine/mole.js';
 import MinePreview from './components/mine/preview.jsx';
 import { zmqBadge } from './zmqBadge.js';
 // 3.9.27: Strike Velocity's scale (one burst no longer flattens the rest) and colors
-import { rateNow, rateText, svScale, svKind, SV_COLORS } from './strike-velocity.js';
+import { rateNow, rateText, svScale, svKinds, SV_COLORS } from './strike-velocity.js';
 import { FP_FILL_STOPS } from './firepower-fill.js';
 import { blockAlertFor, celebrationStep } from './blockIssues.js';
 import { pulseStatus, torLine } from './pulseStatus.js';
@@ -2288,8 +2288,8 @@ function HashrateAverages({ averages, current, peak, range, onRangeChange , tt =
 // active minute, short = quiet minute, missing = downtime."
 //
 // Color coding (strike-velocity.js, SV_COLORS):
-//   normal  = within 1.5x and half the rolling median
-//   anomaly = above 1.5x or below 0.5x median (a reconnect's burst, a
+//   normal  = within 1.5x and half the median of the bars around it
+//   anomaly = above 1.5x or below 0.5x of that (a reconnect's burst, a
 //             vardiff bump, a network hiccup, or a partial outage); its own
 //             color, never the same as normal's or offline's (3.9.27)
 //   offline = 0 shares for that minute (full downtime)
@@ -2307,7 +2307,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
 
   const liveSps = rateNow(currentSps, all);   // null: nobody knows yet
 
-  // Median of the visible window for color thresholding
+  // Median of the visible window, for the line below the chart
   const sortedVals = filtered.map(p => p.sps || 0).filter(v => v > 0).sort((a, b) => a - b);
   const median = sortedVals.length > 0
     ? sortedVals[Math.floor(sortedVals.length / 2)]
@@ -2334,8 +2334,8 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
   // reconnect reaches the top, capped, instead of flattening every other bar.
   const { top: yTop, yMax } = svScale(bars.map(b => b.sps || 0));
 
-  // Color classifier for each bar
-  const classify = (v) => SV_COLORS[svKind(v, median)];
+  // each bar's kind, by the bars around it (3.9.74)
+  const kinds = svKinds(bars.map(b => b.sps || 0));
 
   // iter27d: chart is 200px tall by default (was 140) so when bars appear
   // they fill more vertical space. Empty-state placeholder matches chart
@@ -2433,13 +2433,13 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
               <div
                 key={i}
                 className={capped ? 'ss-sv-bar ss-sv-capped' : 'ss-sv-bar'}
-                data-kind={svKind(v, median)}
+                data-kind={kinds[i]}
                 title={`${when(b.ts, {hour:'2-digit', minute:'2-digit'})} · ${v >= 1 ? v.toFixed(2) + '/s' : (v * 60).toFixed(1) + '/m'}${capped ? ' · ' + tt('above the scale') : ''}`}
                 style={{
                   flex:'1 1 0', minWidth:0, maxWidth:10,
                   height: `${barH}%`,
                   alignSelf:'flex-end',
-                  background: classify(v),
+                  background: SV_COLORS[kinds[i]],
                   opacity: v > 0 ? 0.85 : 0.35,
                   transition:'height 0.4s ease',
                   ...(capped ? { boxShadow:'inset 0 3px 0 rgba(255,255,255,0.9)' } : {}),
@@ -2458,7 +2458,7 @@ function StrikeVelocityChart({ spsHistory, currentSps, hashrate, compact = false
         gap:'8px', flexWrap:'wrap',
       }}>
         {/* v1.8.2-rev19: legend dots reference the same color tokens
-            classify() returns (SV_COLORS, 3.9.27) — single source of
+            the bars have (SV_COLORS, 3.9.27) — single source of
             truth. flexWrap on parent lets median drop to a second line on
             narrow viewports without growing the card or clipping the chart
             (chart is flex:1 and absorbs the change automatically). */}
