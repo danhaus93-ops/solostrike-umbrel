@@ -128,6 +128,7 @@ def main():
             pg.wait_for_timeout(100)
             day = (line.locator('[data-machine-span]').get_attribute('data-machine-span'), line.locator('path.line').count(), line.locator('.leg').inner_text().strip(), len(set(line.locator('.when span').all_text_contents())))
             check('  and one over the whole day, as the miner kept it', day == ('day', 1, 'the miner says', 3), day)
+            check('  one best share, when the one since its start is the same', pg.locator('[data-machine-best-now]').count() == 0)
             should = pg.locator('[data-machine-should]').inner_text()
             check('  what its chips can do at this speed', should == 'At 395 MHz its chips can do 38.8 TH/s.', should)
             pg.context.close()
@@ -152,6 +153,8 @@ def main():
         real.locator('.go').click()
         pg.wait_for_timeout(150)
         check('  one tap sets it', pg.asks() == [{'mhz': 395, 'what': 'set'}], pg.asks())
+        now = pg.locator('[data-machine-best-now]').inner_text()
+        check('  its best share of all, and the one since its start', re.search(r'Best since its start\s+41\.02\s?M', now), now)
         pg.context.close()
         pg = opened('btc', page='hot')
         check('slowed down by its heat: how fast it is, and how fast it was told to be', '370/ 395 MHz' in ' '.join(pg.locator('[data-machine-rings] > div').first.text_content().split()), pg.locator('[data-machine-rings] > div').first.text_content())
@@ -163,6 +166,21 @@ def main():
         pg.context.close()
 
         print('[3] Its chips')
+        # 3.9.74: in LoneStrike Cash, over SV2, the app keeps the shares itself, and has few at first. Gavin: "I moved the miner over to
+        # BCH and its not showing the page at all!"
+        SAY['soon'] = {**SAY['shares'], 'hours': 1, 'shares': 77, 'chips': None, 'late': None, 'last': None, 'soon': True, 'arrived': [], 'refused': {'all': True, 'of': [{'why': 'Ntime out of range', 'n': 2, 'last': 0}]}}
+        SAY['hour'] = {**SAY['shares'], 'hours': 1}
+        pg = opened('bch', shares='soon')
+        why = pg.locator('[data-machine-refused]').inner_text()
+        check('LoneStrike Cash, few shares yet: why some were refused, and no span, since these are all', re.search(r'Ntime out of range\s+2', why) and 'last' not in why.lower(), why)
+        go(pg, 'Board')
+        soon = pg.locator('[data-machine-soon]').inner_text() if pg.locator('[data-machine-soon]').count() else None
+        check('  its Board says what will be there, and when', soon and '110 × BM1366' in soon and 'half an hour' in soon and not pg.locator('[data-machine-chips]').count() and not pg.errs, (soon, pg.errs))
+        pg.context.close()
+        pg = opened('bch', shares='hour', tab='Board')
+        head = pg.locator('[data-machine-chips] > h4').inner_text().lower()
+        check('  then each chip, from the last hour', 'last hour' in head and pg.locator('.chips button').count() == 110, head)
+        pg.context.close()
         for coin in ('btc', 'bch'):
             pg = opened(coin, tab='Board')
             sq = pg.locator('.chips button')
@@ -179,6 +197,7 @@ def main():
             check('  the arrow keys lead on', pg.locator('[data-machine-one]').get_attribute('data-machine-one') == '34', pg.locator('[data-machine-one]').get_attribute('data-machine-one'))
             sq.nth(33).click()
             check('  another tap closes it', pg.locator('[data-machine-one]').count() == 0)
+            check('  what the board found in 30 seconds, as on its own page', re.search(r'Nonces in 30 seconds\s+1,131', pg.locator('.ls-mp').inner_text()))
             pg.context.close()
         pg = opened('btc', page='s21', shares='others', tab='Board')
         sq = pg.locator('.chips button')
@@ -246,7 +265,7 @@ def main():
             box, note = pg.locator('[data-machine-pool]'), pg.locator('.ls-mp .note')
             first = ' '.join(box.first.inner_text().split())
             check(f'[{coin}] both of them, with address, protocol, name and shares', box.count() == 2 and all(x in first for x in ('192.168.50.228:3336', 'Stratum V2', 'bc1qexam…le00.S19XP', '37,529', '10,262 accepted', '3.95 G')) and 'Stratum V1' in box.nth(1).inner_text(), first)
-            check('  extranonce where the pool has Stratum V1, and keepalive for all of them', box.first.locator('[role=switch]').count() == 0 and box.nth(1).locator('[role=switch]').get_attribute('aria-label') == 'Extranonce subscribe' and pg.locator('[data-machine-line] [role=switch]').get_attribute('aria-checked') == 'false', (box.first.locator('[role=switch]').count(), box.nth(1).locator('[role=switch]').count()))
+            check('  extranonce where the pool has Stratum V1, and that V2 has it built in; keepalive for all of them', box.first.locator('[role=switch]').count() == 0 and re.search(r'Extranonce subscribe\s+built into V2', box.first.inner_text()) and box.nth(1).locator('[role=switch]').get_attribute('aria-label') == 'Extranonce subscribe' and pg.locator('[data-machine-line] [role=switch]').get_attribute('aria-checked') == 'false', (box.first.locator('[role=switch]').count(), box.nth(1).locator('[role=switch]').count()))
             check('  the keys are in no form yet, and nothing was sent', KEY not in pg.locator('.ls-mp').inner_html() and not pg.asks(), pg.asks())
             box.first.locator('.go', has_text='Change').click()
             form = pg.locator('[data-machine-form=main]')
@@ -369,12 +388,13 @@ def main():
         for coin in ('btc', 'bch'):
             bad = []
             for i, lang in enumerate(langs):
-                pg = opened(coin, page=('his', 'twice', 'hot', 's21')[i % 4], shares='others' if i % 4 == 3 else 'shares', size=(320, 640), store={'ss_lang_v1': lang}, finger=True)
+                pg = opened(coin, page=('his', 'twice', 'hot', 's21')[i % 4], shares='others' if i % 4 == 3 else 'soon' if coin == 'bch' and i % 2 else 'shares', size=(320, 640), store={'ss_lang_v1': lang}, finger=True)
                 for w in (320, 375, 430) if coin == 'btc' else (320, 390):
                     pg.set_viewport_size({'width': w, 'height': 780})
                     for tab in range(5):
                         pg.locator('.ls-mp nav button').nth(tab).click()
-                        if tab == 1:
+                        chips = tab == 1 and pg.locator('.chips button').count()      # (none yet with few shares)
+                        if chips:
                             pg.locator('.chips button').nth(12).click()
                         if tab == 2:
                             pg.locator('[data-machine-pool="0"] .go').first.click()
@@ -388,7 +408,7 @@ def main():
                             pg.locator('.ls-mp .chg').click()
                         pg.wait_for_timeout(60)
                         bad += [(lang, w, tab, x) for x in pg.evaluate(OVER)]
-                        if tab == 1:
+                        if chips:
                             pg.locator('.chips button').nth(12).click()
                 if pg.errs:
                     bad.append((lang, pg.errs))

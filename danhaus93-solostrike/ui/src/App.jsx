@@ -1175,11 +1175,12 @@ function DraggableCard({ id, onDragStart, onDragOver, onDrop, onDragEnd, dragged
       onDragOver={e=>{e.preventDefault(); onDragOver(id);}}
       onDrop={e=>{e.preventDefault(); onDrop(id);}}
     >
-      <span className="ss-drag-handle" draggable
+      {/* 3.9.74: none on the rental's card: it is always the first one, and the sign stood on its name in the looks with a wide frame */}
+      {id !== 'rental' && <span className="ss-drag-handle" draggable
         style={{color:'var(--amber)'}}
         onDragStart={e=>{ e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain', id);}catch{} onDragStart(id); }}
         onDragEnd={()=>{ onDragEnd && onDragEnd(); }}
-        title={word('Drag to reorder')}>≡</span>
+        title={word('Drag to reorder')}>≡</span>}
       {children}
     </div>
   );

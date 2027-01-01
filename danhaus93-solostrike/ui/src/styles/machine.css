@@ -153,3 +153,5 @@
 .ls-mp .pm.wide input{width:58px}
 .ls-mp .pm.wide em{width:26px}
 .ls-mp .kv+form,.ls-mp form+.kv{margin-top:.6rem}
+/* a button that stands between two parts */
+.ls-mp>div>.go{margin-bottom:.7rem}

@@ -63,6 +63,7 @@ export default function Pools({ d, go, say, look, ask, here, tt }) {
           {at === i ? <Form was={q || EMPTY} first={i === 0} here={me} tt={tt} close={() => setAt(null)} send={(pool) => send({ at: i, pool })} drop={i ? () => { if (window.confirm(tt('Remove this pool?'))) send({ drop: i }); } : null}/> : <>
             <Line k={tt('Pool')} v={p.mine ? p.name : ''}/><Line k={tt('Address')} v={q ? <bdi>{q.host}:{q.port}</bdi> : p.name}/><Line k={tt('Protocol')} v={q ? (q.v2 ? 'Stratum V2' : 'Stratum V1') : p.what}/><Line k={tt('Username')} v={q && q.user && <bdi>{brief(q.user)}</bdi>}/>
             <Line k={tt('Difficulty')} v={p.diff > 0 && num(p.diff)}/><Line k={tt('Shares')} v={p.ok + p.no > 0 && `${num(p.ok)} ${tt('accepted')} · ${num(p.no)} ${tt('rejected')}`}/><Line k={tt('best share')} v={p.best > 0 && fmtDiff(p.best)}/>
+            {q && q.v2 && typeof line.extra[i] === 'boolean' && <Line k={tt('Extranonce subscribe')} v={tt('built into V2')}/>}
             {q && !q.v2 && typeof line.extra[i] === 'boolean' && <Turn label={tt('Extranonce subscribe')} note={tt('the pool can then change it without a new connection')} on={line.extra[i]} set={(extra) => hold({ extra, at: i })}/>}
             <div className="two" style={{ marginTop: '.7rem' }}><button type="button" className="go q" disabled={!q || busy} onClick={() => setAt(i)}>{tt('Change')}</button><button type="button" className="go q" disabled={busy} onClick={() => go('ping', { pool: i })}>{tt('Test the connection')}</button></div>
           </>}

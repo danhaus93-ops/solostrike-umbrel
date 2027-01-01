@@ -69,6 +69,7 @@ function Overview({ d, more, go, to, tt }) {
     <section>
       <h4>{tt('Shares')}</h4>
       <div className="three"><div><b>{num(d.shares.ok)}</b><small>{tt('accepted')}</small></div><div data-machine-no={bad ? 'bad' : ''}><b style={{ color: bad ? 'var(--red)' : undefined }}>{num(d.shares.no)}</b><small>{tt('rejected')}{d.shares.no > 0 && <> · <bdi>{part < 0.1 ? '<0.1' : part.toFixed(1)}%</bdi></>}</small></div><div><b style={{ color: 'var(--amber)' }}>{fmtDiff(d.best)}</b><small>{tt('best share')}</small></div></div>
+      {d.bestNow > 0 && d.bestNow < d.best && <div className="kv" style={{ marginTop: '.6rem' }} data-machine-best-now=""><span>{tt('Best since its start')}</span><b>{fmtDiff(d.bestNow)}</b></div>}
       {more && more.refused && more.refused.of.length > 0 && <div className="why" data-machine-refused=""><h4>{tt('Why they were rejected')}{more.refused.all ? null : <span>{back(more, tt)}</span>}</h4>
         {more.refused.of.map((r) => <div key={r.why}><p><b style={{ color: toneOf(r.why) }}>{r.why ? tt(r.why) : tt('no reason given')}</b><span>{num(r.n)}</span></p>{WHY[r.why] && <small>{tt(WHY[r.why])}</small>}</div>)}</div>}
     </section>
@@ -128,7 +129,7 @@ function Board({ d, more, go, tt }) {
     </section>
     {at.chips > 0 && <Chips key={at.id} at={at} d={d} more={more} tt={tt}/>}
     {(at.chips > 0 || !at.on) && <section>
-      {at.chips > 0 && <><div className="kv"><span>{tt('Chips')}</span><b>{at.chips} × {at.chip}</b></div><div className="kv"><span>{tt('Speed')}</span><b>{at.mhz} MHz</b></div><div className="kv"><span>{tt('Voltage')}</span><b>{d.volt.fixed ? tt('set by your power supply') : (d.volt.mv / 1000).toFixed(2) + ' V'}</b></div></>}
+      {at.chips > 0 && <><div className="kv"><span>{tt('Chips')}</span><b>{at.chips} × {at.chip}</b></div><div className="kv"><span>{tt('Speed')}</span><b>{at.mhz} MHz</b></div><div className="kv"><span>{tt('Voltage')}</span><b>{d.volt.fixed ? tt('set by your power supply') : (d.volt.mv / 1000).toFixed(2) + ' V'}</b></div>{at.hits > 0 && <div className="kv"><span>{tt('Nonces in 30 seconds')}</span><b>{num(at.hits)}</b></div>}</>}
       <Turn label={tt('This board mines')} on={at.on} set={(on) => go('enable', { board: at.id, on }, on ? '' : tt('Switch this board off?'))}/>
       {at.chips > 0 && <Apart key={at.id + '-' + at.apart.on + at.apart.mhz} at={at} d={d} go={go} tt={tt}/>}
       <button className="go q" onClick={() => go('board', { board: at.id }, tt('Restart this board?'))}>{tt('Restart this board')}</button>
