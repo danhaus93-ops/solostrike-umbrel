@@ -1,0 +1,29 @@
+name: Finger
+options:
+  bundleIdPrefix: test.lonestrike
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGNING_ALLOWED: NO
+    SWIFT_VERSION: "5.0"
+targets:
+  Host:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Host]
+  FingerTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Tests]
+    dependencies:
+      - target: Host
+schemes:
+  Finger:
+    build:
+      targets:
+        Host: all
+        FingerTests: [test]
+    test:
+      targets: [FingerTests]

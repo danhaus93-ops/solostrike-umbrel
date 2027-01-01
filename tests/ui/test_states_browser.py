@@ -120,7 +120,7 @@ def top(visit):
         check(f'{at}: a node that is still behind says so, to the last word', all(x in says() for x in ('41.23% verified', '569,976 blocks behind', 'Mined blocks may be stale')) and ('BITCOIN CASH NODE SYNCING' if coin == 'bch' else 'BITCOIN CORE SYNCING') in says().upper(), says())
         st['sync'] = {'warn': False}
         pg.live(st)
-        told(lambda: word() == 'MINING' and not line.count())
+        told(lambda: word() == 'MINING' and not line.count() and abs(first()['y'] - was['y']) < 1.5)      # (its room goes a frame after it)
         check(f'{at}: and when it is over, the line and its room are gone', word() == 'MINING' and not line.count() and abs(first()['y'] - was['y']) < 1.5, (word(), says(), first(), was))
         check(f'{at}: no errors', not pg.errs, pg.errs[:2])
         pg.context.close()
