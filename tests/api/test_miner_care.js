@@ -30,7 +30,7 @@ function world({ names = ['bitaxe', 'nerd'], care = { restart: true, afterMin: 1
   const on = (name) => !!w.plug && w.plug.on.includes(name.split('.')[1]);
   const power = { has: on, wasRead: () => w.plug.read, mates: (name) => (on(name) ? w.plug.on.map((n) => `${ADDR}.${n}`).filter((n) => n !== name) : []),
     cut: (name) => { if (w.plug.error) return Promise.resolve({ ok: false, error: w.plug.error }); w.plug.cuts.push({ name: name.split('.')[1], at: w.t }); return new Promise((done) => { w.plug.going = { until: w.t + w.plug.seconds * 1000, done }; }); } };
-  w.miner = createMinerCare({ now, history, power,
+  w.miner = createMinerCare({ now, up: () => w.t - (w.set || 0), history, power,      // (up: a clock nobody can set)
     fire: (event, p) => w.sent.push({ event, ...p.workers[0], all: p.workers.length, at: w.t }),
     wake: async (name) => { w.woken.push({ name: name.split('.')[1], at: w.t }); w.records[name].live.standby = false; w.workers[name].wakesAt = w.t + 90e3; return { ok: true }; },
     restart: async (name, rec, tries) => { w.restarts.push({ name: name.split('.')[1], at: w.t, tries }); if (w.cures) w.workers[name].wakesAt = w.t + w.bootMs; return { ok: true }; },
@@ -122,6 +122,15 @@ test('nothing while the pool or the node is not well, or has only just started',
     const w = await world(); w.pool = pool; w.is('bitaxe').hangs = true; await w.run(HOUR); assert.equal(w.restarts.length, 0, JSON.stringify(pool));
   }
   const w = await world({ settle: false }); w.is('bitaxe').hangs = true; await w.run(14 * MIN); assert.equal(w.restarts.length, 0, 'this app has just started'); await w.run(5 * MIN); assert.equal(w.restarts.length, 1);
+});
+
+// 3.9.71: after a power cut a Raspberry Pi's clock is behind until it has asked the internet for the time. When it is set, the
+// last share of every miner is suddenly an hour old, and the first one to be heard again left the others looking as if they hung
+test('the clock is set forward: nobody hung, and after a quarter of an hour it looks again', async () => {
+  const w = await world({ plug: {} }); w.is('nerd').hangs = true;      // (the slower one: its next share is two minutes away)
+  w.t += HOUR; w.set = HOUR;
+  await w.run(2 * MIN); w.is('nerd').hangs = false; await w.run(2 * MIN); assert.deepEqual([w.restarts, w.plug.cuts], [[], []]);
+  w.is('nerd').hangs = true; await w.run(12 * MIN + 30e3); assert.equal(w.restarts.length, 1, 'one that hangs after that is started again as ever');
 });
 
 test('hands off for a while when its owner is at it', async () => {

@@ -74,8 +74,15 @@ function mines(rec, worker, address) {
 // fire(event, payload): tells it. restart(name, record, tries) -> { ok }. read(name) -> its record, read now. wake(name, record) -> { ok }:
 // power for the boards of one that starts without (TNA-OS can be set so, and an Avalon Q comes that way)
 // power: the smart plugs (plugs/index.js), of which it needs has, cut, mates and wasRead
-function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }), read = async () => null, wake = async () => ({ ok: false }), power = null, now = Date.now, log = () => {}, history = [] } = {}) {
-  const started = now(), at = new Map();
+function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }), read = async () => null, wake = async () => ({ ok: false }), power = null, now = Date.now, up = now === Date.now ? () => performance.now() : now, log = () => {}, history = [] } = {}) {
+  let started = now(), clock = null; const at = new Map();
+  // 3.9.71: a clock that is set forward. After a power cut a Raspberry Pi runs behind until it has asked the internet for the
+  // time, and then every miner seems to have been silent for as long as that. It begins again, with its quarter of an hour
+  function steady() {
+    const c = { t: now(), up: up() };
+    if (clock && Math.abs((c.t - clock.t) - (c.up - clock.up)) > MIN) { started = c.t; for (const s of at.values()) if (s.job && !s.job.busy) s.job = null; log('all', 'the clock was set: nothing is done for a quarter of an hour'); }
+    clock = c;
+  }
   let past = (Array.isArray(history) ? history : []).filter((h) => h && h.name && Number.isFinite(h.at)).slice(-KEEP), changed = 0;
   const of = (name) => { let s = at.get(name); if (!s) at.set(name, (s = { hands: 0, hot: 0, cool: 0, isHot: false, hotSaid: 0, fanSeen: false, fanOff: 0, fanSaid: false, base: null, seen: 0, freq: null, last: [], low: false, readAt: 0, wakeAt: 0, job: null })); return s; };
   const say = (event, payload) => { Promise.resolve().then(() => fire(event, payload)).catch(() => {}); };
@@ -248,6 +255,7 @@ function createMinerCare({ fire = () => {}, restart = async () => ({ ok: false }
 
   return {
     check(ctx) {
+      steady();
       for (const name of [...at.keys()]) if (!ctx.workers || !ctx.workers[name]) at.delete(name);
       readings(ctx); hangs(ctx); wakes(ctx.workers, ctx.records); settle(ctx.workers);
     },
