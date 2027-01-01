@@ -17,6 +17,7 @@
 // template's fit(). Single track translateX between pages. Desktop only (≥600).
 // ============================================================================
 
+import { useMatch, PHONE } from '../use-match.js';
 import { fmtHr, fmtOddsInverse } from '../utils.js';
 import Readout from './steam/Readout.jsx';
 import { isSteam } from './steam/calm.js';
@@ -177,9 +178,7 @@ function ShareProximity({ netDifficulty, tt=(x)=>x }){
 
 /* ---------- hooks ---------- */
 function useNow(){ const [t,setT]=useState(()=>new Date()); useEffect(()=>{const id=setInterval(()=>setT(new Date()),1000);return()=>clearInterval(id);},[]); return t; }
-function useIsNarrow(){ const [n,setN]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width: 599px)').matches);
-  useEffect(()=>{ if(typeof window==='undefined')return; const mq=window.matchMedia('(max-width: 599px)'); const on=e=>setN(e.matches);
-    mq.addEventListener?mq.addEventListener('change',on):mq.addListener(on); return()=>{mq.removeEventListener?mq.removeEventListener('change',on):mq.removeListener(on);}; },[]); return n; }
+const useIsNarrow=()=>useMatch(PHONE);
 
 const WIDE=800;       // a narrower window has the page of one this wide, smaller as a whole (3.9.54)
 /* ============================ CSS (ported 1:1) ============================ */

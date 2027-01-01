@@ -1,6 +1,7 @@
 import React, { Fragment, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { useMatch, PHONE } from './use-match.js';
 import { usePool } from './hooks/usePool.js';
 import useEscape from './hooks/useEscape.js';
 import Readout from './components/steam/Readout.jsx';
@@ -4475,26 +4476,8 @@ const HUNT_SAYS = {
 };
 function saveHuntAnim(v) { try { localStorage.setItem(LS_HUNT_ANIM, String(v)); } catch {} }
 
-// Detects whether the user is on a "mobile" viewport. Returns true for
-// any width below the 768px breakpoint. Hook re-runs on resize/orientation.
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(max-width: 599px)').matches;
-  });
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(max-width: 599px)');
-    const onChange = (e) => setIsMobile(e.matches);
-    if (mq.addEventListener) mq.addEventListener('change', onChange);
-    else mq.addListener(onChange);
-    return () => {
-      if (mq.removeEventListener) mq.removeEventListener('change', onChange);
-      else mq.removeListener(onChange);
-    };
-  }, []);
-  return isMobile;
-}
+// A phone's width, held upright: again with every turn of it (use-match.js)
+const useIsMobile = () => useMatch(PHONE);
 
 // ── Carousel position dots (v1.7.17) ────────────────────────────────────────
 // Floating indicator showing which card is centered. Tap a dot to jump.

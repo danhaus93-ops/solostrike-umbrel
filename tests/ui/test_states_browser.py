@@ -4,8 +4,9 @@
 A scan on New Year's Eve 2026 put both apps through the states nobody makes a screenshot of. It found that MINING stood
 in green at the top while the Bitcoin node was gone, that the third block you find had no room in its case, that one
 NerdMiner's chance was "0%" and its wait over on "Invalid Date", and that the hottest miner's name ran out of its card.
+And a phone that was turned while the page was loading had an empty page, until it was loaded again.
 
-    python3 tests/ui/test_states_browser.py --dist DIST (--chrome PATH | --webkit) [--part top|figures|case|names]
+    python3 tests/ui/test_states_browser.py --dist DIST (--chrome PATH | --webkit) [--part top|figures|case|names|turn]
 """
 import argparse
 import copy
@@ -199,12 +200,40 @@ def names(visit):
             pg.context.close()
 
 
+# The phone is turned right after the page looked for the first time how wide it is, and before it listens to changes: nobody tells it
+TURNED = """{ const real = window.matchMedia.bind(window), Q = '(max-width: 599px)'; let looked = false, turned = false; const ears = new Set();
+  window.matchMedia = (q) => { const m = real(q); if (q.replace(/\\s/g, '') !== Q.replace(/\\s/g, '')) return m;
+    return { media: q, get matches() { if (!looked) { looked = true; Promise.resolve().then(() => { turned = true; }); } return turned ? m.matches : !m.matches; },
+      addEventListener: (t, f) => { ears.add(f); m.addEventListener(t, f); }, removeEventListener: (t, f) => { ears.delete(f); m.removeEventListener(t, f); } }; };
+  window.__turned = () => [looked, turned, ears.size]; }"""
+
+
+def turn(visit):
+    print('\n--- A phone that is turned while the page loads', flush=True)
+    for coin in ('btc', 'bch'):
+        for size, want, what in ((PHONE, '.ss-carousel > *', 'upright'), ((844, 390), '.ssdesk .panel', 'on its side')):
+            pg = visit(coin, T.state(coin), size, wait='body', init=TURNED)
+            try:
+                pg.wait_for_selector(want, state='attached', timeout=12000)
+            except Exception:          # noqa: BLE001 (it is counted below)
+                pass
+            n, said = pg.locator(want).count(), pg.evaluate('document.body.innerText').strip()
+            check(f'{coin}: turned {what}: its page is there, and not an empty one', n >= 5 and 'LONESTRIKE' in said.upper().replace(' ', '') and pg.evaluate('window.__turned().slice(0, 2)') == [True, True], (n, said[:80], pg.evaluate('window.__turned()')))
+            # and every turn after that
+            other = (844, 390) if size == PHONE else PHONE
+            pg.set_viewport_size({'width': other[0], 'height': other[1]})
+            pg.wait_for_timeout(900)
+            n = pg.locator('.ssdesk .panel' if other[0] > 599 else '.ss-carousel > *').count()
+            check(f'{coin}: and turned again, the other one', n >= 5 and not pg.errs, (n, pg.errs[:2]))
+            pg.context.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', required=True)
     ap.add_argument('--chrome')
     ap.add_argument('--webkit', action='store_true')
-    ap.add_argument('--part', default='top,figures,case,names')
+    ap.add_argument('--part', default='top,figures,case,names,turn')
     args = ap.parse_args()
     if not args.chrome and not args.webkit:
         ap.error('--chrome PATH or --webkit')
@@ -212,7 +241,7 @@ def main():
     with sync_playwright() as p:
         browser, visit = T.dashboard(p, args)
         for part in args.part.split(','):
-            {'top': top, 'figures': figures, 'case': case, 'names': names}[part](visit)
+            {'top': top, 'figures': figures, 'case': case, 'names': names, 'turn': turn}[part](visit)
         browser.close()
     print(f'\nall passed ({time.time() - t0:.0f} s)' if not failures else f'\n{len(failures)} FAILED: ' + '; '.join(failures))
     sys.exit(1 if failures else 0)
