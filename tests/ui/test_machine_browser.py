@@ -117,6 +117,21 @@ def main():
                 seen.append((line.get_attribute('data-machine-chart'), line.locator('path.line').count()))
             check('  its lines: two for its work, one for its heat and its fans', seen == [('work', 2), ('temp', 1), ('fan', 1)], seen)
             pg.context.close()
+        # 3.9.72: how many of a hundred were refused, and red only when that means something
+        for ok, no, says, bad in ((14942, 42, '0.3%', ''), (1000, 30, '2.9%', 'bad'), (40, 7, '14.9%', ''), (90000, 3, '<0.1%', ''), (500, 0, None, '')):
+            SAY['counted'] = {**SAY['his'], 'shares': {**SAY['his']['shares'], 'ok': ok, 'no': no}}
+            pg = opened('btc', page='counted')
+            r = pg.evaluate("() => { const e = document.querySelector('[data-machine-no]'), b = e.querySelector('b'); return [b.textContent, e.querySelector('small').textContent, e.dataset.machineNo, getComputedStyle(b).color === getComputedStyle(e.previousElementSibling.querySelector('b')).color]; }")
+            check(f'{no} of {ok + no:,} refused: {says or "no percent"}{", in red" if bad else ""}', r[0] == str(no) and (says in r[1] if says else '%' not in r[1]) and r[2] == bad and r[3] == (not bad) and not pg.errs and not pg.evaluate(OVER), (r, pg.evaluate(OVER)))
+            pg.context.close()
+        # 3.9.72: the scale's number lay on the line of a miner that ran close to it (Gavin's own, at 49 of 50 TH/s)
+        SAY['high'] = {**SAY['shares'], 'arrived': [[t, 49.7e12 - 1.5e12 * (i % 3)] for i, (t, _) in enumerate(SAY['shares']['arrived'])]}
+        for lang in ('en', 'ar'):
+            pg = opened('btc', shares='high', store={'ss_lang_v1': lang})
+            r = pg.evaluate("() => { const g = document.querySelector('.ls-mp .graph'), q = (s) => g.querySelector(s).getBoundingClientRect(), l = [...g.querySelectorAll('.line')].map((e) => e.getBoundingClientRect()), pick = document.querySelector('.ls-mp .pick').getBoundingClientRect(); return { says: g.querySelector('.hi').textContent, hi: q('.hi').bottom, over: q('.hi').top - pick.bottom, line: Math.min(...l.map((x) => x.top)), ground: getComputedStyle(g.querySelector('.lo')).backgroundColor, when: [...document.querySelectorAll('.ls-mp .when span')].map((e) => Math.round(e.getBoundingClientRect().left)) }; }")
+            check(f'a line close to the top of its scale is all there ({lang})', r['says'].startswith('50') and r['hi'] <= r['line'] + .5 and r['over'] >= 2 and r['ground'] == 'rgba(0, 0, 0, 0)', r)
+            check('  and its times run the way the line does', r['when'] == sorted(r['when']), r['when'])      # (in Arabic the latest stood under the oldest end)
+            pg.context.close()
         pg = opened('btc', page='twice')
         real = pg.locator('[data-machine-real]')
         check('at 460 MHz: how much it does twice, and the speed that is better', '14 % of its work is done twice' in real.inner_text() and real.locator('.go').text_content() == 'Set it to 395 MHz', real.inner_text())

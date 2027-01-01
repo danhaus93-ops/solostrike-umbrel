@@ -64,11 +64,12 @@
 .ls-mp .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg-deep);border:1px solid var(--border);border-radius:9px;padding:3px;margin-bottom:.75rem}
 .ls-mp .pick button{background:none;border:0;border-radius:7px;color:var(--text-2);font-family:var(--fd);font-size:.6rem;letter-spacing:.06em;text-transform:uppercase;padding:.55rem .2rem;cursor:pointer}
 .ls-mp .pick button.on{background:rgba(var(--amber-rgb),.14);color:var(--amber)}
-.ls-mp .graph{position:relative;height:128px}
+/* (the scale's numbers stand above its lines: on them, with a ground of their own, they hid a miner that ran close to the top) */
+.ls-mp .graph{position:relative;height:128px;margin-top:1.1rem}
 .ls-mp .graph svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ls-mp .graph .grid{stroke:var(--border);stroke-width:1;fill:none;vector-effect:non-scaling-stroke}
 .ls-mp .graph .line{fill:none;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.ls-mp .graph span{position:absolute;inset-inline-start:0;font-size:.6rem;color:var(--text-3);background:var(--bg-surface);padding-inline-end:4px;line-height:1.2}
+.ls-mp .graph span{position:absolute;inset-inline-start:0;font-size:.6rem;color:var(--text-3);line-height:1.2} .ls-mp .graph .hi{bottom:calc(100% - 5px)} .ls-mp .graph .lo{bottom:7px;padding-inline-start:4px}
 .ls-mp .graph em{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;box-shadow:0 0 0 2px var(--bg-surface)}
 .ls-mp .when{display:flex;justify-content:space-between;font-size:.6rem;color:var(--text-3);margin-top:.3rem}
 .ls-mp .three{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;text-align:center}

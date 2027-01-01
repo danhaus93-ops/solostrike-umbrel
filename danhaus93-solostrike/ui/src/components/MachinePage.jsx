@@ -28,12 +28,12 @@ function Chart({ d, came, tt }) {
     <section data-machine-chart={k}>
       <div className="pick" role="tablist">{kinds.map(([id, w]) => <button key={id} role="tab" aria-selected={id === k} className={id === k ? 'on' : ''} onClick={() => set(id)}>{tt(w)}</button>)}</div>
       {!lines.length ? <p style={{ marginTop: 0 }}>{tt('The line starts in a few minutes.')}</p> : <>
-        <div className="graph"><svg viewBox="0 0 300 108" preserveAspectRatio="none" role="img" aria-label={tt(title)}>
+        <div className="graph" dir="ltr"><svg viewBox="0 0 300 108" preserveAspectRatio="none" role="img" aria-label={tt(title)}>
           {[0, 0.5, 1].map((q) => <path key={q} d={`M0 ${Y(low + (top - low) * q)}H300`} className="grid"/>)}
           <path d={`${way(lines[0].at)}L${X(lines[0].at[lines[0].at.length - 1][0])} 104L${X(lines[0].at[0][0])} 104Z`} fill={lines[0].color} opacity=".12"/>
           {lines.slice().reverse().map((l) => <path key={l.name} d={way(l.at)} className="line" stroke={l.color} strokeDasharray={l.thin ? '3 3' : undefined} strokeWidth={l.thin ? 1.3 : 2}/>)}
-        </svg><span style={{ top: 0 }}>{top} {unit}</span><span style={{ bottom: 0 }}>{low}</span></div>
-        <div className="when"><span>{clock(t0)}</span><span>{clock((t0 + t1) / 2)}</span><span>{clock(t1)}</span></div>
+        </svg><span className="hi">{top} {unit}</span><span className="lo">{low}</span></div>
+        <div className="when" dir="ltr"><span>{clock(t0)}</span><span>{clock((t0 + t1) / 2)}</span><span>{clock(t1)}</span></div>
         {k === 'work' && <div className="leg">{lines.map((l) => <span key={l.name}><i style={{ background: l.color, height: l.thin ? 2 : 4, width: 14, verticalAlign: 3 }}/>{tt(l.name)}</span>)}</div>}
       </>}
     </section>
@@ -44,6 +44,8 @@ function Chart({ d, came, tt }) {
 const slowed = (d) => d.temp.out >= d.temp.hot && d.mhz > 0 && d.mhz < d.target - 10;
 const Slowed = ({ d, tt }) => <b style={{ color: 'var(--warm)' }}>{tt('It is at {n}° now, so it runs slower than you set it.').replace('{n}', Math.round(d.temp.out))}</b>;
 function Overview({ d, more, go, to, tt }) {
+  // (they stood there in red from the first one on, and 42 of 15,000 looked as if something were wrong)
+  const part = 100 * d.shares.no / Math.max(1, d.shares.ok + d.shares.no), bad = part >= 1 && d.shares.no >= 20;
   const real = more && more.hour ? more.hour : d.real, seen = d.twice, pct = seen ? seen.pct : 0, best = pct >= 1 && d.limit ? Math.floor(d.limit / 5) * 5 : 0;
   return (<>
     <section data-machine-real="">
@@ -67,7 +69,7 @@ function Overview({ d, more, go, to, tt }) {
     <Chart d={d} came={more && more.arrived} tt={tt}/>
     <section>
       <h4>{tt('Shares')}</h4>
-      <div className="three"><div><b>{num(d.shares.ok)}</b><small>{tt('accepted')}</small></div><div><b style={{ color: d.shares.no ? 'var(--red)' : undefined }}>{num(d.shares.no)}</b><small>{tt('rejected')}</small></div><div><b style={{ color: 'var(--amber)' }}>{fmtDiff(d.best)}</b><small>{tt('best share')}</small></div></div>
+      <div className="three"><div><b>{num(d.shares.ok)}</b><small>{tt('accepted')}</small></div><div data-machine-no={bad ? 'bad' : ''}><b style={{ color: bad ? 'var(--red)' : undefined }}>{num(d.shares.no)}</b><small>{tt('rejected')}{d.shares.no > 0 && <> · <bdi>{part < 0.1 ? '<0.1' : part.toFixed(1)}%</bdi></>}</small></div><div><b style={{ color: 'var(--amber)' }}>{fmtDiff(d.best)}</b><small>{tt('best share')}</small></div></div>
       {more && more.refused && more.refused.of.length > 0 && <div className="why" data-machine-refused=""><h4>{tt('Why they were rejected')}{more.refused.all ? null : <span>{tt('last {n} hours').replace('{n}', more.hours)}</span>}</h4>
         {more.refused.of.map((r) => <div key={r.why}><p><b style={{ color: toneOf(r.why) }}>{r.why ? tt(r.why) : tt('no reason given')}</b><span>{num(r.n)}</span></p>{WHY[r.why] && <small>{tt(WHY[r.why])}</small>}</div>)}</div>}
     </section>
