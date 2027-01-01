@@ -11,8 +11,9 @@ export default function Trouble({ state, tt = (x) => x }) {
   useEffect(() => {
     const el = ref.current, root = document.documentElement.style; if (!shown || !el) return undefined;
     const set = () => root.setProperty('--ls-trouble-room', `calc(${Math.ceil(el.getBoundingClientRect().bottom)}px - env(safe-area-inset-top))`); set();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set); if (ro) { ro.observe(el); if (el.parentElement) ro.observe(el.parentElement); }
-    return () => { if (ro) ro.disconnect(); root.removeProperty('--ls-trouble-room'); };
+    // (in the next frame: set while the sizes are told, it moves others that are watched, and Safari calls that an error)
+    let next = 0; const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { cancelAnimationFrame(next); next = requestAnimationFrame(set); }); if (ro) { ro.observe(el); if (el.parentElement) ro.observe(el.parentElement); }
+    return () => { cancelAnimationFrame(next); if (ro) ro.disconnect(); root.removeProperty('--ls-trouble-room'); };
   }, [shown]);
   if (!shown) return null;
   const behind = Math.max(0, (sync?.headers || 0) - (sync?.blocks || 0));

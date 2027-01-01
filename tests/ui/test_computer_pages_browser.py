@@ -21,6 +21,7 @@ tap on The Hunt opened nothing. In a window lower than about 660 pixels the rows
     python3 tests/ui/test_computer_pages_browser.py --dist DIR --webkit      (Safari's engine: an iPad's)
 """
 import argparse
+import calendar
 import copy
 import functools
 import http.server
@@ -306,11 +307,15 @@ def main():
             # Hashrate Stability with the longest numbers (3.9.59: "237.5 / 252.0 T" pushed "Penurunan 24j" under Steampunk's
             # frame; with the numbers of the ones above it depended on the hour they were tested at)
             plan += [('btc', 'steampunk', (812, 375), l, 'long') for l in ('en', 'id', 'uk', 'de')]
+            # trophies of last year, whose dates have their year with them (3.9.71: from midnight on New Year's Eve they ran into each other)
+            plan += [(c, t, z, l, 'last year') for c, t, z, l in (('btc', 'classic', (667, 331), 'en'), ('bch', 'vault', (640, 360), 'en'), ('btc', 'steampunk', (740, 360), 'ru'), ('btc', 'steampunk', (812, 375), 'uk'), ('bch', 'jade', (812, 375), 'pt'), ('btc', 'classic', (812, 375), 'ko'), ('bch', 'cash', (812, 375), 'ar'))]
+            eve, had = calendar.timegm((time.gmtime().tm_year - 1, 12, 31, 12, 0, 0)) * 1000, lambda c: T.state(c)['trophies']
+            old = lambda c: {**had(c), 'got': {k: {**g, **({'at': eve - i * 23 * 86400000} if g.get('at') else {})} for i, (k, g) in enumerate(had(c)['got'].items())}}
             for coin, theme, size, lang, *full in plan:
                 if args.only and not re.search(args.only, f'{coin} {theme} {size[0]}x{size[1]} {lang}{" " + full[0] if full else ""}'):
                     continue
                 hr = T.state(coin)['hashrate']
-                more = {} if not full else {'store': {'ss_performance_mode_v1': 'false'}, 'hashrate': {**hr, 'current': 3.12e12}} if full[0] == 'moving' else {
+                more = {} if not full else {'trophies': old(coin)} if full[0] == 'last year' else {'store': {'ss_performance_mode_v1': 'false'}, 'hashrate': {**hr, 'current': 3.12e12}} if full[0] == 'moving' else {
                     'hashrate': {**hr, 'history': [{**h, 'hr': 933.8e12 + 45e12 * math.sin(k / 40)} for k, h in enumerate(hr['history'])]}}
                 app, bad = App(coin, theme, size, lang, **more), []
                 for k in range(6):
@@ -321,7 +326,7 @@ def main():
                 small = app.page.evaluate("() => { const e = document.querySelector('.ssdesk .shrink'), r = e.getBoundingClientRect(); return [+(e.dataset.shrink || 1), Math.round(e.offsetWidth), Math.round(r.width), Math.round(r.left)]; }")
                 if abs(small[0] - min(1, size[0] / 800)) > .002 or small[1] != max(800, size[0]) or abs(small[2] - size[0]) > 1 or abs(small[3]) > 1:
                     bad.append(('its size', small))
-                check(f'{coin} {theme} at {size[0]}x{size[1]}{"" if lang == "en" else " in " + lang}{"" if not full else ", with everything that moves" if full[0] == "moving" else ", with the longest numbers"}: all six pages', not bad and not app.errors, (bad[:3], app.errors[:1]))
+                check(f'{coin} {theme} at {size[0]}x{size[1]}{"" if lang == "en" else " in " + lang}{"" if not full else ", with everything that moves" if full[0] == "moving" else ", with last year’s trophies" if full[0] == "last year" else ", with the longest numbers"}: all six pages', not bad and not app.errors, (bad[:3], app.errors[:1]))
                 app.close()
 
             # where scroll bars take room, one that comes up makes the columns narrower after their words were measured

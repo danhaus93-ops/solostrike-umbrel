@@ -15908,9 +15908,11 @@ export default function App() {
     const raf1 = requestAnimationFrame(update);
     const t1 = setTimeout(update, 100);
     const t2 = setTimeout(update, 500);
-    let ro;
+    let ro, soon = 0;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(update);
+      // (in the next frame, 3.9.71: a line that comes up at the top makes the page taller, and this makes it as tall as
+      // before, while the sizes are still being told. Safari calls that an error)
+      ro = new ResizeObserver(() => { cancelAnimationFrame(soon); soon = requestAnimationFrame(update); });
       if (headerRef.current) ro.observe(headerRef.current);
       if (footerRef.current) ro.observe(footerRef.current);
       ro.observe(document.documentElement);
@@ -15925,6 +15927,7 @@ export default function App() {
     if (vv) vv.addEventListener('resize', update);
     return () => {
       if (ro) ro.disconnect();
+      cancelAnimationFrame(soon);
       cancelAnimationFrame(raf1);
       clearTimeout(t1);
       clearTimeout(t2);
