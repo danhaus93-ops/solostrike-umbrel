@@ -38,7 +38,7 @@ function give(mail, url, { options = {}, wait = 12000, now = Date.now } = {}) {
     const end = (ok, why) => { if (over) return; over = true; clearTimeout(timer); try { ws && ws.terminate(); } catch { /* gone already */ } resolve({ url, ok, why: ok ? null : String(why || 'no').slice(0, 120) }); };
     const soon = (what) => { clearTimeout(timer); timer = setTimeout(() => end(false, what), wait); };
     const next = () => { if (i === events.length) return end(true); soon('no answer'); ws.send(JSON.stringify(['EVENT', events[i]]), (e) => { if (e) end(false, e.message); }); };
-    try { ws = new WebSocket(url, { ...options, handshakeTimeout: wait, perMessageDeflate: false }); } catch (e) { return end(false, e.message); }
+    try { ws = new WebSocket(url, { ...options, handshakeTimeout: wait, perMessageDeflate: false, maxPayload: 2 * 1024 * 1024 }); } catch (e) { return end(false, e.message); }
     soon('no connection');
     ws.on('upgrade', (res) => { const t = Date.parse((res.headers || {}).date || ''); if (Number.isFinite(t) && Math.abs(t - now()) > 60000) off = t - now(); });
     ws.on('open', () => { events = signed(mail, Math.floor((now() + off) / 1000)); next(); });

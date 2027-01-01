@@ -875,7 +875,7 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = RELAY_LI
         resolve({ ok, error: error || null });
       };
       const timer = setTimeout(() => finish(false, 'timeout'), timeoutMs);
-      try { ws = new WebSocket(url, { agent: new SocksProxyAgent(torHealth.activeUrl) }); }
+      try { ws = new WebSocket(url, { agent: new SocksProxyAgent(torHealth.activeUrl), maxPayload: 2 * 1024 * 1024 }); }
       catch (e) { finish(false, e.message); return; }
       ws.once('open', () => finish(true));
       ws.once('error', (e) => finish(false, e.message));
@@ -902,7 +902,8 @@ function startNetworkStats({ state, cfg, savePersist, getLive, relays = RELAY_LI
     try {
       // v3.9.1: a relay (or Tor) that takes the connection but never answers
       // the handshake used to hold it open forever
-      ws = new WebSocket(url, { agent, headers, handshakeTimeout: T.handshake });
+      // (3.9.71: no note is larger than a few kB; the default let a relay send a hundred megabytes at once)
+      ws = new WebSocket(url, { agent, headers, handshakeTimeout: T.handshake, maxPayload: 2 * 1024 * 1024 });
       ws._pulseMode = mode; // for debug + securityStats
     } catch (e) {
       console.log(`[network-stats] WebSocket construction failed for ${url}: ${e.message}`);
