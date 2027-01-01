@@ -516,6 +516,10 @@ html, body, #root {
   overflow-x: clip !important;
   margin: 0 !important;
 }
+/* 3.9.72: what is clipped one way only, Safari takes as endless the other way, from 16.7 million px above the page. Counted
+   from there it can place the header only on every second pixel, and it shook while a page scrolled under it. Clipped both
+   ways, the count starts at the page's own top. (Not on html: that one counts for the window, and it has to scroll.) */
+body, #root { overflow-y: clip !important; }
 
 /* No descendant is allowed to exceed viewport width. NB this outranks an inline
    max-width: a box that must be narrower needs a width, e.g. min(560px, 100%) */

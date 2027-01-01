@@ -1,0 +1,36 @@
+name: Probe
+on:
+  push:
+    branches: ['probe-3972-*']
+permissions:
+  contents: read
+jobs:
+  head:
+    name: The header in Apple's iPhone simulator (${{ matrix.on }})
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [macos-26, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard, as it will be and as it is in 3.9.71
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/now" --emptyOutDir --logLevel error
+          grep -v '^body, #root { overflow-y: clip' src/styles/global.css > /tmp/g.css && cp /tmp/g.css src/styles/global.css
+          npx vite build --outDir "$RUNNER_TEMP/before" --emptyOutDir --logLevel error
+          grep -c 'overflow-y:clip!important' "$RUNNER_TEMP"/now/assets/*.css "$RUNNER_TEMP"/before/assets/*.css || true
+      - run: python3 -m pip install --break-system-packages -q playwright pillow numpy imageio-ffmpeg
+      - name: A finger for the simulator
+        continue-on-error: true
+        run: |
+          brew tap facebook/fb > /dev/null 2>&1; brew install idb-companion > "$RUNNER_TEMP/idb.log" 2>&1 || tail -5 "$RUNNER_TEMP/idb.log"
+          python3 -m pip install --break-system-packages -q fb-idb; which idb idb_companion || true
+      - name: Does the header stand still?
+        run: python3 -u tests/ios/head.py before="$RUNNER_TEMP/before" now="$RUNNER_TEMP/now" --out "$RUNNER_TEMP/head"
