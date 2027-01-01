@@ -78,13 +78,21 @@ def top(visit):
         word = lambda: (pg.locator('.ssdesk .ah-status').first if desk else pg.locator('[data-state-word]')).inner_text().strip().upper()      # noqa: E731
         says = lambda: re.sub(r'\s+', ' ', line.inner_text()) if line.count() else ''          # noqa: E731
         check(f'{at}: all is well, so nothing but MINING', word() == 'MINING' and not line.count(), (word(), says()))
+
+        def told(there):
+            """until the page says it (a slow machine takes longer than a fixed time), and a little for its room"""
+            for _ in range(60):
+                if there():
+                    break
+                pg.wait_for_timeout(100)
+            pg.wait_for_timeout(500)
         first = lambda: pg.locator('.ssdesk .apphead').first.bounding_box() if desk else pg.locator('.ss-carousel').bounding_box()      # noqa: E731
         was = first()
         for what, sec, want, title, then in (('node', 560, 'OFFLINE', f"YOUR {node} ISN’T ANSWERING", 'get no new work until it’s back'), ('starting', 130, 'STARTING', f'YOUR {node} IS STARTING UP', 'as soon as it’s ready'),
                                              ('pool', 4600, 'OFFLINE', 'THE POOL ISN’T RUNNING', 'restart the app')):
             st['trouble'] = {'what': what, 'sec': sec}
             pg.live(st)
-            pg.wait_for_timeout(700)
+            told(lambda: word() == want and title in says().upper())
             b, f = line.bounding_box(), first()
             check(f'{at}: {what}: the word and the line', word() == want and title in says().upper() and then in says() and re.search(r'9m|2m|1h 16m', says()), (word(), says()))
             check(f'{at}: {what}: whole, and nothing under it', b and b['x'] >= 0 and b['x'] + b['width'] <= size[0] + 1 and f['y'] >= b['y'] + b['height'] - 1.5
@@ -102,17 +110,17 @@ def top(visit):
             w['status'] = 'offline'
         st['trouble'] = None
         pg.live(st)
-        pg.wait_for_timeout(700)
+        told(lambda: word() == 'IDLE' and not line.count())
         check(f'{at}: nobody mines: IDLE', word() == 'IDLE' and not line.count(), (word(), says()))
         for w in st['workers']:
             w['status'] = 'online'
         st['sync'] = {'warn': True, 'progress': 0.4123, 'headers': 982321, 'blocks': 412345}
         pg.live(st)
-        pg.wait_for_timeout(700)
+        told(lambda: 'verified' in says())
         check(f'{at}: a node that is still behind says so, to the last word', all(x in says() for x in ('41.23% verified', '569,976 blocks behind', 'Mined blocks may be stale')) and ('BITCOIN CASH NODE SYNCING' if coin == 'bch' else 'BITCOIN CORE SYNCING') in says().upper(), says())
         st['sync'] = {'warn': False}
         pg.live(st)
-        pg.wait_for_timeout(700)
+        told(lambda: word() == 'MINING' and not line.count())
         check(f'{at}: and when it is over, the line and its room are gone', word() == 'MINING' and not line.count() and abs(first()['y'] - was['y']) < 1.5, (word(), says(), first(), was))
         check(f'{at}: no errors', not pg.errs, pg.errs[:2])
         pg.context.close()
