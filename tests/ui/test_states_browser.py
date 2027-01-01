@@ -4,9 +4,10 @@
 A scan on New Year's Eve 2026 put both apps through the states nobody makes a screenshot of. It found that MINING stood
 in green at the top while the Bitcoin node was gone, that the third block you find had no room in its case, that one
 NerdMiner's chance was "0%" and its wait over on "Invalid Date", and that the hottest miner's name ran out of its card.
-And a phone that was turned while the page was loading had an empty page, until it was loaded again.
+And a phone that was turned while the page was loading had an empty page, until it was loaded again; one away from home,
+where nothing answers, had one for a minute.
 
-    python3 tests/ui/test_states_browser.py --dist DIST (--chrome PATH | --webkit) [--part top|figures|case|names|turn]
+    python3 tests/ui/test_states_browser.py --dist DIST (--chrome PATH | --webkit) [--part top|figures|case|names|turn|late]
 """
 import argparse
 import copy
@@ -228,12 +229,46 @@ def turn(visit):
             pg.context.close()
 
 
+def late(visit):
+    print('\n--- No answer, or a late one', flush=True)
+    for coin, theme in (('btc', None), ('btc', 'steampunk'), ('bch', None)):
+        pg = visit(coin, T.state(coin), PHONE, theme=theme, wait='.ss-card, .ss-card-chrome')
+        nobody, home = [], []
+        pg.context.route('**/api/**', lambda r: r.abort() if home else nobody.append(r))                # the phone is away from home
+        pg.reload()
+        try:
+            pg.wait_for_function("() => /CONNECTING TO POOL/i.test(document.body.innerText)", timeout=6000)
+            said = True
+        except Exception:          # noqa: BLE001 (it is counted below)
+            said = False
+        check(f'{coin} {theme or ""}: nothing answers: it says that it connects', said, pg.evaluate('document.body.innerText')[:90])
+        home.append(True)
+        for r in nobody:
+            r.abort()
+        pg.wait_for_timeout(300)
+        pg.context.close()
+    # only its first question takes its time: where the ports are others than it thinks, they are right as soon as it knows
+    for size in (PHONE, COMPUTER):
+        held = []
+        pg = visit('btc', T.state('btc'), size, wait='.ssdesk' if size[0] > 1000 else '.ss-card, .ss-card-chrome')
+        pg.context.route('**/api/ports', lambda r: held.append(r) if len(held) < 1 else r.fallback())
+        pg.reload()
+        pg.wait_for_selector('.ssdesk .panel' if size[0] > 1000 else '.ss-carousel > *', state='attached', timeout=12000)
+        foot = lambda: ' '.join(pg.locator('.ls-foot .port, .ls-foot-ports [role=button], footer .port').all_inner_texts())          # noqa: E731
+        was = foot()
+        for r in held:
+            r.fulfill(status=200, content_type='application/json', body='{"main":"32222","hobby":"32223","tls":"32224","nicehash":"32225","sv2":"32227","sv2Pubkey":"x","platform":"umbrel","coin":"btc"}')
+        pg.wait_for_timeout(700)
+        check(f'{size[0]}x{size[1]}: the cards are there before the ports, and then those are right', len(held) == 1 and '32222' not in was and all(x in foot() for x in ('32222', '32223', '32227')) and not pg.errs, (len(held), was, foot(), pg.errs[:2]))
+        pg.context.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dist', required=True)
     ap.add_argument('--chrome')
     ap.add_argument('--webkit', action='store_true')
-    ap.add_argument('--part', default='top,figures,case,names,turn')
+    ap.add_argument('--part', default='top,figures,case,names,turn,late')
     args = ap.parse_args()
     if not args.chrome and not args.webkit:
         ap.error('--chrome PATH or --webkit')
@@ -241,7 +276,7 @@ def main():
     with sync_playwright() as p:
         browser, visit = T.dashboard(p, args)
         for part in args.part.split(','):
-            {'top': top, 'figures': figures, 'case': case, 'names': names, 'turn': turn}[part](visit)
+            {'top': top, 'figures': figures, 'case': case, 'names': names, 'turn': turn, 'late': late}[part](visit)
         browser.close()
     print(f'\nall passed ({time.time() - t0:.0f} s)' if not failures else f'\n{len(failures)} FAILED: ' + '; '.join(failures))
     sys.exit(1 if failures else 0)

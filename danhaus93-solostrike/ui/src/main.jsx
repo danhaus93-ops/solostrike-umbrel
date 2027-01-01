@@ -2,7 +2,7 @@ import './storage.js';
 import { mountHall } from './components/steam/hall.js';
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App, { ensureApiKey, loadPorts } from './App.jsx'
+import App, { ensureApiKey, getApiKey, loadPorts } from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 // v3.7.7: fonts ship with the app instead of loading from Google Fonts (the
 // same families and weights index.html used to request).
@@ -85,7 +85,12 @@ const show = () => root.render(
     </ErrorBoundary>
   </React.StrictMode>
 );
-Promise.allSettled([ensureApiKey(), loadPorts()]).then(() => { root = ReactDOM.createRoot(document.getElementById('root')); show(); });
+const start = () => { if (!root) root = ReactDOM.createRoot(document.getElementById('root')); show(); };
+// 3.9.71: a browser that has its key doesn't wait for the ports for ever. Away from home the app opens from the phone's own
+// store, and then its first question gets no answer for a minute: until that was over there was nothing but the wall, without
+// a word. (Drawn again once they are here: what shows a port reads it then)
+const known = getApiKey() ? setTimeout(start, 1500) : 0;
+Promise.allSettled([ensureApiKey(), loadPorts()]).then(() => { clearTimeout(known); start(); });
 
 // A new look: everything is drawn anew, and the page stays (3.9.56). Until then the page was loaded again, and with it the
 // sound was gone until the next tap, which no browser lets a page do without. Gavin: "still make the sound work without
