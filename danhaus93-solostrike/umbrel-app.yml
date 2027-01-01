@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.73"
+version: "3.9.74"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,24 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.74 — Your S19 XP’s page has all of its settings
+
+
+  🧰 An Antminer S19 XP with TNA-OS: its page on your phone now has all of its settings. Its pools, too: paste a whole link and it fills in the rest, test the connection, swap main and backup. You are told how it went, and if the miner doesn't take the new ones, it gets its old ones back. Also presets, the power supply, a speed for each board, extranonce subscribe, TCP keepalive and its name.
+
+
+  📉 Shares without a time in them no longer count as rejected. An Antminer with TNA-OS sends a few of them each time it connects, before it has its first job.
+
+
+  🔑 The Stratum card on a phone: its last box, the password, was cut off at the bottom. Everything fits again, and where it ever doesn't, the card scrolls.
+
+
+  📊 Strike Velocity: a rental, or a new miner, is no longer an anomaly for as long as it runs. Once the new rate has held for about ten minutes, its bars are green, and the tallest are no longer cut off at the top. Yellow is for sudden changes.
+
+
+  🔧 Small ones: Settings says so when a payout address is wrong, and the sign for moving a card no longer stands on the rental card's name.
+
+
   v3.9.73 — Your pool’s address, whatever you paste
 
 
