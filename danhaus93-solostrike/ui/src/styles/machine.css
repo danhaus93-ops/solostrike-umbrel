@@ -128,7 +128,7 @@
 .ls-mp .why small{display:block;font-size:.68rem;line-height:1.45;color:var(--text-2);margin-top:2px}
 .ls-mp .hint{display:block;width:100%;margin:.9rem 0 0;padding:.3rem 0 0;border:0;background:none;color:var(--warm);font-family:var(--fm);font-size:.74rem;line-height:1.5;text-align:start;cursor:pointer}
 .ls-mp .hint b{font-weight:600}
-/* 3.9.73: what is written, not only tapped: a pool's address, a preset's name */
+/* 3.9.74: what is written, not only tapped: a pool's address, a preset's name */
 .ls-mp .fld{display:block;margin-top:.7rem}
 .ls-mp .fld b{display:block;font-weight:400;font-size:.74rem;color:var(--text-2);margin-bottom:5px}
 .ls-mp .fld input{width:100%;box-sizing:border-box;padding:.68rem .7rem;background:var(--bg-deep);border:1px solid var(--border);border-radius:9px;color:var(--text-1);font-family:var(--fm);font-size:16px;text-overflow:ellipsis}

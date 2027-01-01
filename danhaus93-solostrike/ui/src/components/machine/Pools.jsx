@@ -1,4 +1,4 @@
-// The pools of an Antminer, to read and to change (3.9.73). Gavin on Jan 1, 2027, with this page on his phone: "So why did you leave
+// The pools of an Antminer, to read and to change (3.9.74). Gavin on Jan 1, 2027, with this page on his phone: "So why did you leave
 // out the pool settings from the new S19XP web page??????" It has a main pool and one or more behind it. A link copied from LoneStrike
 // (its footer hands them out, with the key) fills the whole form
 import React, { useCallback, useEffect, useRef, useState } from 'react';

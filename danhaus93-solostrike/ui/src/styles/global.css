@@ -1678,7 +1678,7 @@ body.ss-in-iframe .ss-app-header {
   .ss-carousel .ss-strat::-webkit-scrollbar { display:none; }
 }
 @container strat (max-height: 620px) {
-  .ss-strat > .sc-row { padding-top:1px !important; padding-bottom:1px !important; margin-bottom:3px !important; }
+  .ss-strat > .sc-row { padding-top:0 !important; padding-bottom:1px !important; margin-bottom:2px !important; }
   .ss-strat .sc-row > input { padding-top:3px !important; padding-bottom:3px !important; }
   .ss-strat .sc-head { margin-top:4px !important; margin-bottom:2px !important; }
   .ss-strat .sc-row > div:first-child { margin-bottom:2px !important; }

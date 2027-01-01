@@ -204,6 +204,18 @@ def faint(page, root, least=2.6):
 # What stays at the top while the page scrolls under it must have nothing around it that is clipped one way only: Safari takes
 # the other way as endless then, counts from 16.7 million px above the page, and can place the header only on every second
 # pixel (3.9.72: "The header is jittery/jumpy when scrolling!"). Chrome does not mind, so this looks for the cause.
+# 3.9.74: what is cut off where nobody can scroll to it. Gavin, with the Stratum card on his iPhone: "the password box at the bottom of the
+# stratum card is running below the card! Check both apps?" Everything is scrolled to its end first. (A card's head, and the line under a
+# title, drop on purpose what doesn't fit)
+REACH = """() => { const c = document.querySelector('.ss-carousel'), out = []; for (const slide of c.children) { const head = (slide.innerText || '').replace(/^[^A-Za-z]+/, '').split('\\n')[0].slice(0, 20);
+  for (const e of [slide, ...slide.querySelectorAll('*')]) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = 1e6;
+  for (const e of slide.querySelectorAll('*')) { const field = /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName), words = [...e.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (!field && !words) continue;
+    let r; if (field) r = e.getBoundingClientRect(); else { const g = document.createRange(); g.selectNodeContents(words); r = g.getBoundingClientRect(); } if (r.width < 2 || r.height < 2) continue;
+    for (let p = e, cut = null; p && p !== c; p = p.parentElement) { const k = getComputedStyle(p); if (k.position === 'fixed' || +k.opacity === 0 || k.visibility === 'hidden' || p.getAttribute('aria-hidden') === 'true' || p.classList.contains('fit') || p.classList.contains('lc-s')) break;
+      if (k.overflowY !== 'visible' && p !== e) { const q = p.getBoundingClientRect(), low = q.bottom - parseFloat(k.borderBottomWidth); if (r.bottom > low + 3) { out.push(`${head}: "${(e.innerText || e.value || e.placeholder || '').slice(0, 24)}" ${Math.round(r.bottom - low)} px below ${p.className || p.tagName}`); break; } } } } } return [...new Set(out)]; }"""
+# an iPhone draws the lines of small letters a pixel or two higher than Chrome does; its own engine does it by itself
+TALL = """() => { for (const e of document.querySelectorAll('.ss-carousel *')) { if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue; const c = getComputedStyle(e), f = parseFloat(c.fontSize);
+  if (f < 13) e.style.setProperty('line-height', ((c.lineHeight === 'normal' ? f * 1.32 : parseFloat(c.lineHeight)) + (f < 8.5 ? 2 : 1.2)) + 'px', 'important'); } }"""
 ONE_WAY = """() => { const out = []; for (const e of document.querySelectorAll('*')) { if (getComputedStyle(e).position !== 'sticky') continue;
   for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) { const s = getComputedStyle(a); if (/auto|scroll|hidden/.test(s.overflowY)) break; if ((s.overflowX === 'clip') !== (s.overflowY === 'clip')) out.push(`${a.id || a.className || a.tagName}: ${s.overflowX} / ${s.overflowY}`); } }
   return [...new Set(out)]; }"""
@@ -340,6 +352,16 @@ def main():
                 pg = visit(coin, {**state(coin, found=coin == 'bch', price=.12 if theme != 'steampunk' else None), 'networkStats': pulse()}, size, theme=theme)
                 bad = pg.evaluate(LOOK)
                 check(f'{size[0]}x{size[1]}, {theme}', not bad and not pg.errs, (bad + pg.errs)[:6])
+                pg.context.close()
+        # on a phone whose fields have the 16px it wants, in the room that the notch and the bar below leave; the whole key of SV2 stands there, too
+        for size in ((375, 728), (390, 763), (320, 548)):
+            for coin, theme, lang in (('bch', 'jade', 'en'), ('bch', 'cash', 'de'), ('bch', 'vault', 'ru'), ('btc', 'classic', 'en'), ('btc', 'steampunk', 'th')):
+                pg = visit(coin, state(coin), size, theme=theme, store={'ss_lang_v1': lang}, finger=True, ports={'sv2Pubkey': '9bMxuZEoS6iXEP7pnZTTQd9ad4mwTULBhyGnBwpFgzLgJb5SWri'})
+                if not args.webkit:
+                    pg.evaluate(TALL); pg.wait_for_timeout(400)
+                cut, card = [x for x in pg.evaluate(REACH) if size[0] > 320 or 'ss-strat' in x], pg.evaluate("() => { const e = document.querySelector('.ss-strat'); return [e.scrollHeight - e.clientHeight, e.querySelector('input').getBoundingClientRect().height]; }")
+                check(f'{size[0]}x{size[1]}, {theme}, {lang}: nothing is cut off where nobody can scroll to it', not cut and not pg.errs, (cut + pg.errs)[:4])
+                check('  and all of the Stratum card is there without scrolling', size[1] < 600 or card[0] <= 1, card)
                 pg.context.close()
         for lang in (['de', 'ru', 'ar'] if args.quick else LANGS[1:]):
             for size in (((360, 640), (375, 699)) if lang in ('de', 'ru', 'ar') else ((360, 640),)):

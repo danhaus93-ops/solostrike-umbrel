@@ -2037,7 +2037,7 @@ app.get('/api/miners/machine/:workerName/shares', async (req, res) => {
     res.json({ ok: true, hours: all.hours, shares: all.good.length, chips, soon: !chips && told.length > 0 && told.length < many * 5, late: by(told.filter((s) => s[0] * 1000 > Date.now() - 7200e3)), last: machine.lastOf(told, chip, many), arrived: machine.arrived(all.good), hour: machine.hourOf(all.good), refused });
   } catch (e) { foundShares.delete(name); console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
 });
-// 3.9.73: its pools for the form, with their keys and names, so only when somebody opens it. New ones are set here at leisure, its
+// 3.9.74: its pools for the form, with their keys and names, so only when somebody opens it. New ones are set here at leisure, its
 // mining has to start again for them (machine-pools.js); the page asks how it went
 const poolJobs = machine.createPoolJobs((ip, v) => machine.setPools(ip, v)), ASKED_WRONG = ['bad_action', 'empty', 'order', 'none', 'host', 'port', 'key', 'user'];
 app.get('/api/miners/machine/:workerName/pools', async (req, res) => {

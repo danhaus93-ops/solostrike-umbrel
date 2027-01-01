@@ -1,4 +1,4 @@
-// A pool's link, as it is copied from LoneStrike or from a pool's page (3.9.73; the same as in api/src/machine-pools.js, and a test
+// A pool's link, as it is copied from LoneStrike or from a pool's page (3.9.74; the same as in api/src/machine-pools.js, and a test
 // holds the two together): stratum2+tcp://host:port/key, sv2://…, stratum+tcp://host:port, host:port, host
 // → { host, port (0: not said), v2 (null: not said), key } or null
 export const KEY = /^[1-9A-HJ-NP-Za-km-z]{40,64}$/, HOST = /^(?:\[[0-9a-f:.]+\]|[a-z0-9](?:[a-z0-9._-]{0,251}[a-z0-9])?)$/i;

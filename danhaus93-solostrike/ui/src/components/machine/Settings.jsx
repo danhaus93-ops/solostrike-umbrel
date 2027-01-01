@@ -1,4 +1,4 @@
-// The settings of an Antminer with TNA-OS. Since 3.9.73 all that its own page has. Gavin: "Theres actually alot of the setting left
+// The settings of an Antminer with TNA-OS. Since 3.9.74 all that its own page has. Gavin: "Theres actually alot of the setting left
 // out. Pretty much EVERYTHING!!!!" Not here, because its firmware has only the switch and nothing behind it (its maker's own list says
 // so): a fixed IP address, a password for its page (OTP), solar power. And its little screen: "The board dont have it anyways!"
 import React, { useState } from 'react';

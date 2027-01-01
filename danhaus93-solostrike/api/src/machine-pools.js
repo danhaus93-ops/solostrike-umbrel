@@ -1,5 +1,5 @@
 'use strict';
-// The pools of an Antminer with TNA-OS, read and set (3.9.73). Gavin on Jan 1, with the page on his phone: "So why did you leave out
+// The pools of an Antminer with TNA-OS, read and set (3.9.74). Gavin on Jan 1, with the page on his phone: "So why did you leave out
 // the pool settings from the new S19XP web page??????" It keeps a list (its API.md, 3.2): the first is mined, the next takes over when
 // that one fails, and it always wants the whole list. A pool is written down in two ways: newer versions have the host, the port and
 // the key each for itself, older ones one link with all of it, and show it so ("sv2://host:port/key", as his 0.8.1 does). Nobody wrote

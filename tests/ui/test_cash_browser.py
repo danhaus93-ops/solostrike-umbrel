@@ -520,6 +520,44 @@ def main():
         run(celebration_preview)
         ctx.close()
 
+        # ── one payout address for both pools (3.9.74) ───────────────────────
+        def one_address():
+            # Gavin, with a new one in Settings → Pool: "Why do the stratum cards have the pay address hard coded??? This should
+            # change when it is entered/updated through the pool setting menu???"
+            NEW, short = 'qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a', lambda a: a.replace('bitcoincash:', '')[:8] + '…' + a[-6:]
+            CONFIG.update(payoutAddress=NEW, sv2Address=ADDR)
+            c, pg = new_page()
+            save = lambda box, n=0: box.locator('button', has_text=re.compile(r'^\s*(✓ )?SAVED?\s*$')).nth(n).click()
+            tell = lambda: SOCKETS['last'].send(json.dumps({'type': 'CONFIG', 'data': CONFIG}))
+            card = lambda: re.sub(r'\s+', '', pg.locator('.ss-strat').inner_text())
+            try:
+                dashboard(pg); pg.wait_for_timeout(900)
+                check('the Stratum card shows where its V1 pool pays', short(NEW) in card(), card()[-200:])
+                open_settings(pg, 'pool'); pool = pg.locator('.ls-cash-pool'); pool.locator('[data-pays-two]').wait_for()
+                check('two different addresses: the Pool page says so, and names the other', short(NEW) in pool.locator('[data-pays-two]').inner_text(), pool.locator('[data-pays-two]').inner_text())
+                pool.locator('input[type=text]').first.fill('bitcoincash:' + NEW); save(pool, 1); pg.wait_for_timeout(500)
+                sent = [b for pth, b in POSTS if pth == '/api/cash/sv2'][-1]
+                check('saved there, it is for both', sent.get('address') == 'bitcoincash:' + NEW and sent.get('everywhere') is True, sent)
+                check('  and the pool takes it by itself: nothing of a restart of the app', 'within 15 seconds' in pool.inner_text() and 'restart the app' not in pool.inner_text().lower(), pool.inner_text()[-500:])
+                CONFIG.update(payoutAddress=ADDR, sv2Address=ADDR); tell(); pg.wait_for_timeout(500)
+                pg.locator('[data-settings-tab="main"]').click(); field = pg.locator('.ls-pop input[type=text]').first
+                check('the Main page has the new one, though it was open all the time', field.input_value() == ADDR, field.input_value())
+                check('  and no word of two', pg.locator('[data-pays-two]').count() == 0)
+                CONFIG.update(sv2Address=NEW); tell(); pg.locator('[data-pays-two]').wait_for()
+                check('two again: the Main page says so, too', short(NEW) in pg.locator('[data-pays-two]').inner_text(), pg.locator('[data-pays-two]').inner_text())
+                field.fill('bitcoincash:' + NEW); save(pg.locator('.ls-pop')); pg.wait_for_timeout(400)
+                sent = [b for pth, b in POSTS if pth == '/api/config'][-1]
+                check('saved there, it is for both as well', sent.get('payoutAddress') == 'bitcoincash:' + NEW and sent.get('everywhere') is True, sent)
+                pg.locator('[data-settings-tab="privacy"]').click(); n = len(POSTS); save(pg.locator('.ls-pop')); pg.wait_for_timeout(400)
+                sent = [b for pth, b in POSTS[n:] if pth == '/api/config']
+                check('another page that is saved says nothing of an address', sent and 'payoutAddress' not in sent[-1] and 'everywhere' not in sent[-1], sent)
+                CONFIG.update(payoutAddress=NEW, sv2Address=NEW); tell(); pg.locator('button', has_text='✕').first.click(); pg.wait_for_timeout(600)
+                check('the Stratum card follows at once', short(NEW) in card(), card()[-200:])
+            finally:
+                CONFIG.update(payoutAddress=ADDR); CONFIG.pop('sv2Address', None); c.close()
+        print('one payout address for both pools')
+        run(one_address)
+
         # ── a real block: SV2 gets the party; one that only paid us doesn't ──
         def real_blocks():
             STATE['blocks'] = []

@@ -179,7 +179,7 @@ function writes(v = {}, i = {}) {
   if (v.auto !== undefined) sys.autofanspeed = v.auto ? 1 : 0;
   if (v.auto !== true) into(sys, 'fanspeed', v.hand, 20, 100);
   into(sys, 'pidTargetTemp', v.target, 40, 70);
-  // 3.9.73, the rest of what its own page has: the power supply, oil instead of air, a sensor that fails, no limits, its name
+  // 3.9.74, the rest of what its own page has: the power supply, oil instead of air, a sensor that fails, no limits, its name
   yes('psuBypass', v.fixed); into(sys, 'bypassVoltage', v.typed, 10000, 16000); into(sys, 'coreVoltage', v.mv, 10000, 16000);
   yes('immersionMode', v.oil); into(sink, 'pumpChannel', v.pump, 1, 4); into(sink, 'pumpSpeed', v.speed, 20, 100); into(sink, 'radiatorChannel', v.cooler, 1, 4); into(sink, 'tempOffset', v.more, 0, 30); if (Object.keys(sink).length) sys.immersionConfig = { ...(i && i.immersionConfig), ...sink };
   yes('ignoreTempSensorFault', v.blind); yes('bdocMode', v.free); into(sys, 'bdocOverheatTemp', v.freeAt, 50, 120); yes('autoPowerOn', v.early);
