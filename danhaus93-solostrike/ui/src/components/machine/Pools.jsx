@@ -3,7 +3,7 @@
 // (its footer hands them out, with the key) fills the whole form
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { linkOf, missing } from '../../pool-link.js';
-import { Field, Line, brief, num } from './parts.jsx';
+import { Field, Line, Turn, brief, num } from './parts.jsx';
 import { fmtDiff } from '../cards/num.js';
 
 const EMPTY = { host: '', port: '', v2: false, key: '', user: '', pass: 'x' };
@@ -48,6 +48,8 @@ export default function Pools({ d, go, say, look, ask, here, tt }) {
   useEffect(() => { on.current = true; read(); return () => { on.current = false; clearTimeout(t.current); }; }, [read]);
   const send = async (v) => { const r = await go('pools', v); if (!r) return; setAt(null); waits.current = true; setBusy(true); t.current = setTimeout(read, 1500); }, n = all ? all.length : d.pools.length;
   // the miner reaches this LoneStrike where it does already, whatever address this page was opened by
+  // how it holds the line to them. "Your still missing things. Extra nonce, tcp keep alive????" It counts from the next connection
+  const line = d.line || { extra: [], keep: null }, hold = (v) => { if (!busy && window.confirm(tt('Its mining starts again to use it. That takes about a minute.'))) send({ line: v }); };
   const ours = d.pools.findIndex((p, i) => p.mine && all && all[i]), me = here && (ours >= 0 ? { ...here, host: all[ours].host } : here);
   return (<>
     {busy && <section role="status" data-machine-busy=""><b>{tt('Its mining starts again with the new pools.')}</b><p>{tt('That takes about a minute. Then it is asked what it has taken.')}</p></section>}
@@ -59,6 +61,7 @@ export default function Pools({ d, go, say, look, ask, here, tt }) {
           {at === i ? <Form was={q || EMPTY} first={i === 0} here={me} tt={tt} close={() => setAt(null)} send={(pool) => send({ at: i, pool })} drop={i ? () => { if (window.confirm(tt('Remove this pool?'))) send({ drop: i }); } : null}/> : <>
             <Line k={tt('Pool')} v={p.mine ? p.name : ''}/><Line k={tt('Address')} v={q ? <bdi>{q.host}:{q.port}</bdi> : p.name}/><Line k={tt('Protocol')} v={q ? (q.v2 ? 'Stratum V2' : 'Stratum V1') : p.what}/><Line k={tt('Username')} v={q && q.user && <bdi>{brief(q.user)}</bdi>}/>
             <Line k={tt('Difficulty')} v={p.diff > 0 && num(p.diff)}/><Line k={tt('Shares')} v={p.ok + p.no > 0 && `${num(p.ok)} ${tt('accepted')} · ${num(p.no)} ${tt('rejected')}`}/><Line k={tt('best share')} v={p.best > 0 && fmtDiff(p.best)}/>
+            {q && !q.v2 && typeof line.extra[i] === 'boolean' && <Turn label={tt('Extranonce subscribe')} note={tt('the pool can then change it without a new connection')} on={line.extra[i]} set={(extra) => hold({ extra, at: i })}/>}
             <div className="two" style={{ marginTop: '.7rem' }}><button type="button" className="go q" disabled={!q || busy} onClick={() => setAt(i)}>{tt('Change')}</button><button type="button" className="go q" disabled={busy} onClick={() => go('ping', { pool: i })}>{tt('Test the connection')}</button></div>
           </>}
         </section>
@@ -67,6 +70,7 @@ export default function Pools({ d, go, say, look, ask, here, tt }) {
     {at === null && !busy && all && all.length === 1 && <button type="button" className="go q" data-machine-add="" onClick={() => setAt(1)}>{tt('Add a backup pool')}</button>}
     {at === 1 && all && all.length === 1 && <section data-machine-pool="1"><h4>{tt('Backup pool')}</h4><Form was={EMPTY} here={me} tt={tt} close={() => setAt(null)} send={(pool) => send({ at: 1, pool })}/></section>}
     {at === null && !busy && all && all.length > 1 && <button type="button" className="go q" data-machine-swap="" onClick={() => send({ swap: true })}>{tt('Swap main and backup pool')}</button>}
+    {typeof line.keep === 'boolean' && <section data-machine-line=""><h4>{tt('Connection')}</h4><Turn label={tt('TCP keepalive')} note={tt('notices within two minutes when the line is dead')} on={line.keep} set={(keep) => hold({ keep })}/></section>}
     {all && !all.length && <section><p style={{ marginTop: 0 }}>{tt('It doesn’t tell its pools. Change them on its own page.')}</p></section>}
   </>);
 }

@@ -14246,7 +14246,7 @@ function LiveStatsBlock({ tt = (x) => x, worker }) {
         <div style={kvRow}>
           <span style={kvLabel}>{tt('Core Voltage')}</span>
           <span style={kvVal}>
-            {live.coreVoltageSetMv != null && Math.round(live.coreVoltageSetMv) !== Math.round(live.coreVoltageMv)
+            {live.coreVoltageSetMv != null && !live.voltageFixed && Math.round(live.coreVoltageSetMv) !== Math.round(live.coreVoltageMv)      /* 3.9.74: a supply that the miner can't set (bypass): only what there is */
               ? `${Math.round(live.coreVoltageSetMv)} → ${Math.round(live.coreVoltageMv)} mV`
               : `${Math.round(live.coreVoltageMv)} mV`}
           </span>

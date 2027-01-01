@@ -11,8 +11,8 @@ const { INFO, KEY, USER } = require('./antminer_rig.js');
 const BCH = '9bMxuZEoS6iXEP7pnZTTQd9ad4mwTULBhyGnBwpFgzLgJb5SWri', CASH = { host: '192.168.50.228', port: 33335, v2: true, key: BCH, user: 'qqexampleexampleexampleexampleexample000.S19XP', pass: 'x' };
 
 // takes: 'apart' | 'link' | 'nothing' | 'half' | 'short' (names up to 50 letters); late: it shows them only after its restart
-function miner({ takes = 'link', version = '0.8.1', late = false, alone = false, mute = false, noRestart = false, pools = INFO.stratum.pools } = {}) {
-  const m = { t: 1e12, sent: [], restarts: 0, run: pools.map((p) => ({ ...p })), saved: null, born: 1e12 - 4e7, back: 0 };
+function miner({ takes = 'link', version = '0.8.1', late = false, alone = false, mute = false, noRestart = false, pools = INFO.stratum.pools, line = { stratumEnonceSubscribe: 0, fallbackStratumEnonceSubscribe: 0, stratum_keep: 0 } } = {}) {
+  const m = { line: { ...line }, next: null, t: 1e12, sent: [], restarts: 0, run: pools.map((p) => ({ ...p })), saved: null, born: 1e12 - 4e7, back: 0 };
   const shown = (p) => { const url = p.protocol === 'v2' ? `sv2://${p.host}:${p.port}${p.key ? '/' + p.key : ''}` : `stratum+tcp://${p.host}:${p.port}`; return { url, host: url, port: p.port, protocol: p.protocol, user: p.user, pass: 'x', quota: p.quota, accepted: 0, status: 'alive' }; };
   const take = (l) => l.map((p) => {
     const link = P.linkOf(p.url), asLink = /:\/\//.test(p.url), o = { protocol: p.protocol, user: p.user, quota: p.quota };
@@ -20,11 +20,12 @@ function miner({ takes = 'link', version = '0.8.1', late = false, alone = false,
     if (takes === 'link' && asLink) return shown({ ...o, host: link.host, port: link.port, key: link.key }); if (takes === 'link') return shown({ ...o, host: p.url, port: 3333 });
     return asLink && takes !== 'short' ? shown({ ...o, host: p.url, port: p.port, key: p.sv2Key }) : shown({ ...o, host: link.host, port: p.port, key: p.sv2Key });
   });
-  const again = () => { m.restarts++; m.back = mute ? Infinity : m.t + 30e3; m.born = m.back; if (m.saved) { m.run = m.saved; m.saved = null; } };
+  const again = () => { m.restarts++; m.back = mute ? Infinity : m.t + 30e3; m.born = m.back; if (m.saved) { m.run = m.saved; m.saved = null; } if (m.next) { m.line = m.next; m.next = null; } };
   m.ask = async (ip, where, { method = 'GET', body } = {}) => {
     m.t += 1000; if (m.t < m.back) return { ok: false, error: 'ECONNREFUSED' };
+    if (method === 'PATCH' && !body.pools) { m.sent.push(body); if (takes !== 'nothing') { const l = { ...m.line, ...body }; if (late) m.next = l; else m.line = l; } return { ok: true, json: { ok: true } }; }
     if (method === 'PATCH') { m.sent.push(body); if (takes !== 'nothing') { const l = take(body.pools); if (late) m.saved = l; else m.run = l; if (alone) again(); } return { ok: true, json: { ok: true } }; }
-    return { ok: true, json: { version, uptimeSeconds: Math.floor((m.t - m.born) / 1000), stratum: { poolMode: 0, pools: m.run } } };
+    return { ok: true, json: { ...m.line, version, uptimeSeconds: Math.floor((m.t - m.born) / 1000), stratum: { poolMode: 0, pools: m.run } } };
   };
   m.restart = async () => { m.t += 1000; if (noRestart) return { ok: false, unknown: true }; again(); return { ok: true, how: 'restart' }; };
   m.set = (v) => P.setPools('192.0.2.8', v, { ask: m.ask, restart: m.restart, wait: 1, now: () => m.t });
@@ -76,6 +77,14 @@ test('swapped, added, taken away', async () => {
   assert.deepEqual(await m.set({ at: 2, pool: CASH }), { ok: true }); assert.deepEqual(m.has(), [OLD[1], OLD[0], NEW]); assert.deepEqual(await m.set({ drop: 1 }), { ok: true }); assert.deepEqual(m.has(), [OLD[1], NEW]);
   // a link in the address brings its port and its key along
   assert.deepEqual(await m.set({ at: 0, pool: { host: `stratum2+tcp://192.168.50.228:3336/${KEY}`, port: '', user: USER } }), { ok: true }); assert.deepEqual(m.has(), [OLD[0], NEW]);
+});
+
+test('extranonce for the main pool and for the one behind it, and TCP keepalive: only that is sent, and it counts after a restart', async () => {
+  for (const late of [false, true]) for (const [v, sent] of [[{ extra: true, at: 0 }, { stratumEnonceSubscribe: 1 }], [{ extra: true, at: 1 }, { fallbackStratumEnonceSubscribe: 1 }], [{ keep: true }, { stratum_keep: 1 }]]) {
+    const m = miner({ late }); assert.deepEqual(await m.set({ line: v }), { ok: true }, JSON.stringify(v)); assert.deepEqual([m.sent, m.restarts, m.has()], [[sent], 1, OLD]); const k = Object.keys(sent)[0]; assert.equal(m.line[k], 1);
+  }
+  let m = miner({ takes: 'nothing' }); assert.deepEqual(await m.set({ line: { keep: true } }), { ok: false, error: 'not_taken' }, 'one that only shows it, and has nothing behind it');
+  m = miner(); assert.deepEqual(await m.set({ line: { keep: false } }), { ok: false, error: 'empty' }); m = miner({ line: {} }); assert.deepEqual(await m.set({ line: { keep: true } }), { ok: false, error: 'none' }); assert.deepEqual(await m.set({ line: { extra: 'yes' } }), { ok: false, error: 'none' }); assert.equal(m.sent.length, 0);
 });
 
 test('it says ok and does nothing: that is said, and it has its old pools', async () => {

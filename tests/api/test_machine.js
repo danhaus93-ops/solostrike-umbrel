@@ -37,7 +37,7 @@ test('his own, put in order', async () => {
   assert.deepEqual(p.pools.map((x) => [x.name, x.mine, x.backup, x.what, x.diff, x.used, x.alive]), [['LoneStrike', true, false, 'SV2 · 3336', 37529, true, true], ['LoneStrike', true, true, 'SV1 · 3333', 1000, false, true]]);
   assert.deepEqual(p.sys, { name: 'TNA-Miner', ip: IP, cable: true, got: 14.63, sent: 82.89, down: 1.39, up: 0, mac: '02:dc:ce:cb:be:59', dhcp: null, cpuMhz: 667, cpuTemp: 45, load: 2.2, loads: [2.34, 2.35], ram: [54, 228] }); assert.deepEqual([p.volt, p.chips, p.power, 'screen' in p], [{ fixed: true, mv: 12500, lo: 11880, hi: 15120, set: 12940, typed: 12500 }, { n: 110, of: 110, kind: 'BM1366' }, null, false]);
   // 3.9.73, the rest of what its own page has
-  assert.deepEqual([p.oil, p.free, p.early, p.presets, p.should, p.bestNow], [{ on: false, more: 15, pump: 2, speed: 100, cooler: 1 }, { on: false, at: 95 }, null, null, 425 * 98340 * 1e6, 3946841922.48]); assert.deepEqual([p.slots[2].apart, p.slots[2].on, p.chart.day], [{ on: false, mhz: 0 }, true, []]);
+  assert.deepEqual([p.oil, p.free, p.early, p.presets, p.should, p.bestNow], [{ on: false, more: 15, pump: 2, speed: 100, cooler: 1 }, { on: false, at: 95 }, null, null, 425 * 98340 * 1e6, 3946841922.48]); assert.deepEqual(p.line, { extra: [false, false], keep: false }); assert.deepEqual([p.slots[2].apart, p.slots[2].on, p.chart.day], [{ on: false, mhz: 0 }, true, []]);
   assert.ok(!('heat' in p.slots[2]) && !('own' in p.slots[2]), 'its chips have no thermometer, and say 0');
   assert.deepEqual(p.twice, { pct: 7, n: 3 }); assert.equal(p.limit, 395);
   assert.ok(!p.log.join().includes('exampleexample') && p.log[4].includes('bc1qexam…le00.S19XP'), p.log[4]);

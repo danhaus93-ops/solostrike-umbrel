@@ -85,6 +85,7 @@ function tidy({ info: i, asic: a = {}, log = '', real = 0, best = 0, ports = {},
       const host = (P.linkOf(p.url) || P.linkOf(p.host) || {}).host || '', mine = ours.has(Number(p.port)) && atHome(host);
       return { name: mine ? coin : host || '?', mine, backup: n > 0, what: `${/2/.test(String(p.protocol)) ? 'SV2' : 'SV1'} · ${p.port}`, diff: num(p.poolDifficulty) || 0, ok: num(p.accepted) || 0, no: num(p.rejected) || 0, best: num(p.bestDiff) || 0, alive: p.status ? p.status === 'alive' : p.connected !== false, used: (i.stratum.usingFallback ? 1 : 0) === n };
     }),
+    line: { extra: P.LINE.slice(0, 2).map((k) => (num(i[k]) === null ? null : !!num(i[k]))), keep: num(i.stratum_keep) === null ? null : !!num(i.stratum_keep) },      // null: it doesn't know it
     chart: { says: line('hr').map(([t, v]) => [t, v]), temp: line('t'), fan: line('f'), day },
     volt: { fixed: i.psuBypass === true, mv: num(i.coreVoltageActual) || num(i.voltage) || 0, lo: Math.round(num(i.minVoltage) * 1000), hi: Math.round(num(i.maxVoltage) * 1000), set: Math.round(num(i.targetVoltage) || num(i.coreVoltage) || 0), typed: Math.round(num(i.bypassVoltage) || 0) },      // fixed: it can't measure it either, and says what was typed in
     oil: { on: i.immersionMode === true, more: num((all.immersion || {}).offset) ?? num(sink.tempOffset) ?? 15, pump: num(sink.pumpChannel), speed: num(sink.pumpSpeed), cooler: num(sink.radiatorChannel) },

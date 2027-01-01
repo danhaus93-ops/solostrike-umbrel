@@ -47,32 +47,46 @@ const same = (a, b, keys) => a.host.toLowerCase() === b.host.toLowerCase() && a.
 const fits = (want, now, keys) => want.length === now.length && want.every((p, k) => same(p, now[k], keys));
 const older = (version) => { const m = /^v?(\d+)\.(\d+)/.exec(String(version || '')); return !!m && +m[1] === 0 && +m[2] < 11; };
 
+// How it holds the line to its pools, beside them: whether a pool with Stratum V1 may change its extranonce without a new connection (one
+// switch for the main pool, one for the one behind it), and whether it looks by itself if a silent line is still there. Gavin: "Your still
+// missing things. Extra nonce, tcp keep alive????" v: { extra, at: 0 | 1 } or { keep }. Only what this miner knows. They count from its next
+// connection, so its mining starts again for them, too
+const LINE = ['stratumEnonceSubscribe', 'fallbackStratumEnonceSubscribe', 'stratum_keep'];
+function lineOf(v, info) {
+  const k = typeof v.extra === 'boolean' ? LINE[Number(v.at) === 1 ? 1 : 0] : typeof v.keep === 'boolean' ? LINE[2] : ''; return k && info[k] !== undefined ? { [k]: (v.extra ?? v.keep) ? 1 : 0 } : {};
+}
+
 // ask: a question or command to the miner; restart: its mining. wait, most: how long until it is asked again, and until it is given up
 // → { ok: true } | { ok: false, error: 'not_taken' (it has its old ones) | 'half' (it has something else) | 'silent' | … }
 async function setPools(ip, v, { ask, restart, wait = 3000, most = 6 * 60e3, now = Date.now } = {}) {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms)), info = async () => { const r = await ask(ip, '/api/system/info'), l = poolsOf(r.json); return l ? { l, i: r.json, tells: r.json.stratum.pools.length > 0, born: now() - (num(r.json.uptimeSeconds) || 0) * 1000 } : { none: true, error: r.ok || r.unknown ? 'unknown' : r.error || 'silent' }; };
   const before = await info(); if (before.none) return { ok: false, error: before.error };
-  const had = before.l, to = changed(had, v); if (to.error) return { ok: false, error: to.error };
-  const want = to.list, keys = had.some((p) => p.v2 && p.key); if (fits(want, had, true) && want.every((p, k) => p.pass === had[k].pass)) return { ok: false, error: 'empty' };
-  const mode = num(before.i.stratum.poolMode), ways = older(before.i.version) ? [true, false] : [false, true]; let wrong = null;
-  const put = async (list, asLink) => { const r = await ask(ip, '/api/system', { method: 'PATCH', body: { ...(mode === null ? null : { poolMode: mode }), pools: list.map((p) => said(p, asLink)) } }); if (!r.ok) wrong = { error: r.unknown ? 'unknown' : r.error || 'http_' + r.status, message: r.message || undefined }; return r.ok; };
-  // → 'yes', 'no', 'later' (it can't be told to restart) or 'silent'. If it shows right away something that is neither the new ones nor
-  // what it showed before, no restart is needed to know. What it showed before may only mean that it shows the new ones after its
-  // restart. Should it start again by itself, it isn't told to
-  let run = before.born, seen = JSON.stringify(had);
-  const took = async (list) => {
+  // → 'yes', 'no', 'later' (it can't be told to restart) or 'silent'. yes(s): it has what was meant; shows(s): what it shows of it. If that
+  // is neither the new nor what it showed before, no restart is needed to know. What it showed before may only mean that it shows the new
+  // after its restart. Should it start again by itself, it isn't told to
+  const had = before.l, shows = (s) => JSON.stringify([s.l, LINE.map((k) => s.i[k])]); let run = before.born, seen = shows(before), wrong = null;
+  const took = async (yes) => {
     let told = false; await pause(Math.min(wait, 1500));
     for (const end = now() + most; now() < end; await pause(wait)) {
-      const s = await info(); if (s.none || !s.tells) continue; const yes = fits(list, s.l, keys), shows = JSON.stringify(s.l);      // (right after its start it tells none at all)
-      if (s.born > run + 3000) { run = s.born; seen = shows; return yes ? 'yes' : 'no'; }
-      if (told) continue; if (!yes && shows !== seen) { seen = shows; return 'no'; }
-      told = true; const r = await restart(ip); if (!r || !r.ok) return yes ? 'later' : 'no';
+      const s = await info(); if (s.none || !s.tells) continue; const has = yes(s), what = shows(s);      // (right after its start it tells no pools at all)
+      if (s.born > run + 3000) { run = s.born; seen = what; return has ? 'yes' : 'no'; }
+      if (told) continue; if (!has && what !== seen) { seen = what; return 'no'; }
+      told = true; const r = await restart(ip); if (!r || !r.ok) return has ? 'later' : 'no';
     }
     return 'silent';
   };
-  for (const way of ways) { if (!(await put(want, way))) { if (wrong.error === 'unknown') return { ok: false, ...wrong }; continue; } const t = await took(want); if (t === 'yes') return { ok: true }; if (t === 'later') return { ok: true, how: 'later' }; if (t === 'silent') return { ok: false, error: 'silent' }; }
-  const left = await info(); if (!left.none && fits(had, left.l, keys)) return wrong ? { ok: false, ...wrong } : { ok: false, error: 'not_taken' };
-  for (const way of ways) if (await put(had, way)) { const t = await took(had); if (t === 'yes' || t === 'later') return { ok: false, error: 'not_taken' }; if (t === 'silent') break; }
+  const send = async (body) => { const r = await ask(ip, '/api/system', { method: 'PATCH', body }); if (!r.ok) wrong = { error: r.unknown ? 'unknown' : r.error || 'http_' + r.status, message: r.message || undefined }; return r.ok; };
+  if (v.line) {
+    const to = lineOf(v.line, before.i), names = Object.keys(to); if (!names.length) return { ok: false, error: 'none' }; if (names.every((k) => Number(before.i[k]) === to[k])) return { ok: false, error: 'empty' };
+    if (!(await send(to))) return { ok: false, ...wrong }; const t = await took((s) => names.every((k) => Number(s.i[k]) === to[k]));
+    return t === 'yes' ? { ok: true } : t === 'later' ? { ok: true, how: 'later' } : { ok: false, error: t === 'silent' ? 'silent' : 'not_taken' };
+  }
+  const to = changed(had, v); if (to.error) return { ok: false, error: to.error };
+  const want = to.list, keys = had.some((p) => p.v2 && p.key); if (fits(want, had, true) && want.every((p, k) => p.pass === had[k].pass)) return { ok: false, error: 'empty' };
+  const mode = num(before.i.stratum.poolMode), ways = older(before.i.version) ? [true, false] : [false, true], put = (list, asLink) => send({ ...(mode === null ? null : { poolMode: mode }), pools: list.map((p) => said(p, asLink)) }), has = (list) => (s) => fits(list, s.l, keys);
+  for (const way of ways) { if (!(await put(want, way))) { if (wrong.error === 'unknown') return { ok: false, ...wrong }; continue; } const t = await took(has(want)); if (t === 'yes') return { ok: true }; if (t === 'later') return { ok: true, how: 'later' }; if (t === 'silent') return { ok: false, error: 'silent' }; }
+  const left = await info(); if (!left.none && has(had)(left)) return wrong ? { ok: false, ...wrong } : { ok: false, error: 'not_taken' };
+  for (const way of ways) if (await put(had, way)) { const t = await took(has(had)); if (t === 'yes' || t === 'later') return { ok: false, error: 'not_taken' }; if (t === 'silent') break; }
   return { ok: false, error: 'half' };
 }
 
@@ -91,4 +105,4 @@ function createPoolJobs(run, { keep = 10 * 60e3, now = Date.now } = {}) {
   };
 }
 
-module.exports = { KEY, linkOf, poolOf, poolsOf, clean, changed, said, fits, older, setPools, createPoolJobs };
+module.exports = { KEY, LINE, linkOf, poolOf, poolsOf, clean, changed, said, fits, older, lineOf, setPools, createPoolJobs };

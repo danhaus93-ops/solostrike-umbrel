@@ -363,6 +363,14 @@ function failedReadAlignment(result, userAgent) {
   return { status: result.alignmentStatus || 'unreachable', error: result.error };
 }
 
+// A miner that answers both ways: cgminer's (its pools) and a web page like a Bitaxe's (fans, power, voltage, speed of each board).
+// It counts as one of cgminer's; what only one of the two says is kept
+const FARM = /antminer|avalon|whatsminer|tna-?os/i;
+function bothWays(cg, http) {
+  const page = triedOn(http.live && http.live.model); if (!page && !espIsRicherThanCgminer(http.live, cg.live)) return cg;
+  return { ok: true, adapter: 'cgminer', pools: cg.pools, live: { ...mergeLive(cg.live, http.live), ...(page ? { phonePage: true } : null) } };      // 3.9.70: machine.js
+}
+
 async function pollMiner(workerName, ip, userAgent) {
   const prev = records.get(workerName);
   let preferEsp = null;
@@ -396,18 +404,7 @@ async function pollMiner(workerName, ip, userAgent) {
       if (fallback.ok) result = fallback;
     } else {
       const httpRich = await tryEspMiner(ip);
-      if (httpRich.ok && espIsRicherThanCgminer(httpRich.live, result.live)) {
-        // Keep the cgminer adapter label + its pool/alignment data (the HTTP
-        // endpoint has no pools), but merge in the richer AxeOS telemetry
-        // (fans, power, voltage, frequency, per-board) over the thin cgminer
-        // live object. Fields present on cgminer but missing on HTTP are kept.
-        result = {
-          ok: true,
-          adapter: 'cgminer',
-          pools: result.pools,
-          live: { ...mergeLive(result.live, httpRich.live), ...(triedOn(httpRich.live.model) ? { phonePage: true } : null) },      // 3.9.70: machine.js
-        };
-      }
+      if (httpRich.ok) result = bothWays(result, httpRich);
     }
   } else {
     // v2.x: unknown vendor — probe the HTTP/AxeOS endpoint FIRST. AxeOS-style
@@ -421,6 +418,13 @@ async function pollMiner(workerName, ip, userAgent) {
       const fallback = await tryCgminer(ip);
       if (fallback.ok) result = fallback;
     }
+  }
+
+  // 3.9.74: an Antminer with TNA-OS has a Bitaxe's kind of web page, and where no maker was known it was taken for one: over SV2, LoneStrike
+  // Cash only knows its name. Gavin, with his S19 XP there: "its not showing the page at all!" Its page says what it is
+  if (result.ok && result.adapter === 'esp-miner' && FARM.test((result.live && result.live.model) || '')) {
+    const cg = await tryCgminer(ip);
+    if (cg.ok) result = bothWays(cg, result); else if (triedOn(result.live.model)) result.live.phonePage = true;
   }
 
   if (!result.ok) {
@@ -1203,16 +1207,11 @@ function extractEspMinerLive(d) {
   // fan rpm: AxeOS sends fanrpm (number); TNA-OS sends fanRpm (per-fan array)
   {
     let fr = (typeof d.fanrpm === 'number') ? d.fanrpm : null;
-    // 3.9.69: TNA-OS 0.8.1 has a 0 there, and a list of its fans beside it, one of them with 265,914
-    const each = Array.isArray(d.fanRpm) ? d.fanRpm.filter((x) => typeof x === 'number' && x > 0 && x < 30000) : [];
-    if (fr === 0 && each.length) fr = Math.max(...each);
-    if (fr == null && d.fanRpm != null) {
-      if (Array.isArray(d.fanRpm)) {
-        if (each.length) fr = Math.max(...each); else if (d.fanRpm.some((x) => x === 0)) fr = 0;
-      } else if (typeof d.fanRpm === 'number') {
-        fr = d.fanRpm;
-      }
-    }
+    // 3.9.69: TNA-OS 0.8.1 has a 0 there, and a list of its fans beside it, one of them with 265,914. 3.9.74: at full speed all of them
+    // are nonsense, and the window said "100% · 0 rpm". They only stand still if every one of them says so
+    const list = Array.isArray(d.fanRpm) ? d.fanRpm.filter((x) => typeof x === 'number') : null, sane = (list || []).filter((x) => x > 0 && x < 30000);
+    if (list && !(fr > 0)) fr = sane.length ? Math.max(...sane) : list.some((x) => x >= 30000) ? null : list.includes(0) ? 0 : fr;
+    else if (fr == null && typeof d.fanRpm === 'number') fr = d.fanRpm;
     if (typeof fr === 'number' && fr >= 0) live.fanRpm = fr;
   }
   {
@@ -1525,6 +1524,7 @@ module.exports = {
 // Exposed for gekko-test.js / fixture harnesses. Harmless in production: these
 // are pure functions with no side effects and the running server never calls them.
 module.exports.extractEspMinerLive = extractEspMinerLive;
+module.exports.forget = (name, adapter) => { records.delete(name); if (adapter) records.set(name, { adapter }); };      // as if it had never been read, or only that way
 module.exports.failedReadAlignment = failedReadAlignment;
 module.exports.computeAlignment = computeAlignment;
 module.exports.friendlyEspModel = friendlyEspModel;

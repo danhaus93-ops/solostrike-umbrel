@@ -8,6 +8,8 @@ screen and is crammed on phones. Maybe make a mobile version?"
   - six gauges, as its own page has five; what really arrives; why shares were refused; what it does twice, and the way out
   - each chip's square has its number inside and its state's color; a tap tells more. Two that are ill are seen at once
   - Apply sends only what was changed, and nothing before it is pressed; what stops the miner is asked about first
+  - 3.9.74, all that its own page has: its pools (a pasted link fills in the form, and how it went is told), presets, the power supply,
+    a speed for each board, its name. "So why did you leave out the pool settings from the new S19XP web page??????"
   - it doesn't answer: that is said, and its last numbers stay
   - nothing runs over, from 320 pixels on, in every language; the numbers in the squares can be read on every theme
 
@@ -51,6 +53,8 @@ def main():
     with sync_playwright() as p:
         browser, visit = T.dashboard(p, args)
 
+        TABS = ['Overview', 'Board', 'Pools', 'Settings', 'System']
+
         def window(coin, page='his', shares='shares', name='s19xp', mine=True, **more):
             """→ the dashboard with a miner's window open; mine: an S19 XP with TNA-OS. .asks(): what was sent to it"""
             st = copy.deepcopy(T.state(coin))
@@ -60,7 +64,7 @@ def main():
             pg = visit(coin, st, size=more.pop('size', (375, 812)), store={'ss_tuning_seen_v1': '3', **more.pop('store', {})}, **more)
             pg.at = '/api/miners/machine/' + w['name'].replace(':', '%3A')
             pg.answers['/api/miners/records'] = {'records': {w['name']: {'adapter': 'cgminer', 'ip': '192.168.50.8', 'live': w['live']}}}
-            pg.answers[pg.at], pg.answers[pg.at + '/shares'] = {'ok': True, 'page': SAY[page]}, SAY[shares]
+            pg.answers[pg.at], pg.answers[pg.at + '/shares'], pg.answers[pg.at + '/pools'] = {'ok': True, 'page': SAY[page]}, SAY[shares], SAY['pools']
             pg.asks = lambda: [b for q, b in pg.posts if '/miners/machine/' in q]
             pg.evaluate(CREW)
             pg.wait_for_timeout(300)
@@ -69,16 +73,19 @@ def main():
             pg.wait_for_timeout(400)
             return pg
 
-        def opened(*a, tab=0, **k):
+        def opened(*a, tab='Overview', **k):
             """→ the same, with the miner's page open at a tab"""
             pg = window(*a, **k)
             pg.locator('[data-machine-open]').click()
             pg.locator('[data-machine-rings]').wait_for()
             pg.wait_for_timeout(250)
-            if tab:
-                pg.locator('.ls-mp nav button').nth(tab).click()
-                pg.wait_for_timeout(150)
+            go(pg, tab)
             return pg
+
+        def go(pg, tab):
+            if tab != 'Overview' or pg.locator('.ls-mp nav button.on').count() != 1:
+                pg.locator('.ls-mp nav button').nth(TABS.index(tab)).click()
+                pg.wait_for_timeout(150)
 
         print('[1] The way there and back')
         for coin in ('btc', 'bch'):
@@ -116,6 +123,13 @@ def main():
                 pg.locator('.ls-mp .pick button').nth(('work', 'temp', 'fan').index(k)).click()
                 seen.append((line.get_attribute('data-machine-chart'), line.locator('path.line').count()))
             check('  its lines: two for its work, one for its heat and its fans', seen == [('work', 2), ('temp', 1), ('fan', 1)], seen)
+            pg.locator('.ls-mp .pick button').first.click()
+            pg.locator('[data-machine-span] button').nth(1).click()
+            pg.wait_for_timeout(100)
+            day = (line.locator('[data-machine-span]').get_attribute('data-machine-span'), line.locator('path.line').count(), line.locator('.leg').inner_text().strip(), len(set(line.locator('.when span').all_text_contents())))
+            check('  and one over the whole day, as the miner kept it', day == ('day', 1, 'the miner says', 3), day)
+            should = pg.locator('[data-machine-should]').inner_text()
+            check('  what its chips can do at this speed', should == 'At 395 MHz its chips can do 38.8 TH/s.', should)
             pg.context.close()
         # 3.9.72: how many of a hundred were refused, and red only when that means something
         for ok, no, says, bad in ((14942, 42, '0.3%', ''), (1000, 30, '2.9%', 'bad'), (40, 7, '14.9%', ''), (90000, 3, '<0.1%', ''), (500, 0, None, '')):
@@ -150,7 +164,7 @@ def main():
 
         print('[3] Its chips')
         for coin in ('btc', 'bch'):
-            pg = opened(coin, tab=1)
+            pg = opened(coin, tab='Board')
             sq = pg.locator('.chips button')
             nums, kinds = [int(x) for x in sq.all_text_contents()], pg.evaluate("() => [...document.querySelectorAll('.chips button')].map((b) => b.dataset.chip)")
             check(f'[{coin}] 110 squares, each with its number; together what really arrives', len(nums) == 110 and abs(sum(nums) - 38400) < 60, (len(nums), sum(nums)))
@@ -166,7 +180,7 @@ def main():
             sq.nth(33).click()
             check('  another tap closes it', pg.locator('[data-machine-one]').count() == 0)
             pg.context.close()
-        pg = opened('btc', page='s21', shares='others', tab=1)
+        pg = opened('btc', page='s21', shares='others', tab='Board')
         sq = pg.locator('.chips button')
         check('chips that have a thermometer: first what they find, as the miner counts it', sq.count() == 108 and sq.first.text_content() == '600' and 'As the miner counts it itself' in pg.locator('[data-machine-chips]').inner_text(), (sq.count(), sq.first.text_content()))
         pg.locator('.ls-mp .slots button').nth(1).click()
@@ -178,7 +192,7 @@ def main():
         pg.context.close()
 
         print('[4] What it is told')
-        pg = opened('btc', tab=2)
+        pg = opened('btc', tab='Settings')
         speed = pg.locator('.ls-mp input[aria-label="Speed"]:not([type=range])').first
         speed.click()
         pg.keyboard.press('ControlOrMeta+a')
@@ -195,7 +209,7 @@ def main():
         pg.wait_for_timeout(150)
         check('  Apply sends what was changed, and nothing else', pg.asks() == [want] and want['mhz'] < 395, (pg.asks(), want))
         pg.context.close()
-        pg = opened('btc', page='s21', shares='others', tab=3)
+        pg = opened('btc', page='s21', shares='others', tab='System')
         asked = []
         pg.on('dialog', lambda d: asked.append(d.message))
         pg.locator('.ls-mp .go').first.click()
@@ -206,12 +220,12 @@ def main():
         pg.locator('.ls-mp .go.r').click()
         pg.wait_for_timeout(200)
         check('restart: only the mining at once; the whole miner, and stopping it, after a question', not first and len(asked) == 2 and [b['what'] for b in pg.asks()] == ['restart', 'reboot', 'off'], (asked, pg.asks()))
-        pg.locator('.ls-mp nav button').nth(1).click()
-        pg.locator('.ls-mp [role=switch]').click()
+        go(pg, 'Board')
+        pg.locator('.ls-mp [role=switch]').first.click()
         pg.wait_for_timeout(150)
         check('  a board switched off, after a question', len(asked) == 3 and pg.asks()[-1] == {'board': 0, 'on': False, 'what': 'enable'}, (asked, pg.asks()[-1:]))
         pg.context.close()
-        pg = opened('btc', tab=3)
+        pg = opened('btc', tab='System')
         check("his 0.8.1 can't stop and start its boards, so it isn't offered", pg.locator('.ls-mp .go.r').count() == 0 and pg.locator('.ls-mp a.go').get_attribute('href') == 'http://192.168.50.8/')
         pg.answers[pg.at] = {'ok': False, 'error': 'silent'}
         pg.locator('.ls-mp [role=alert]').wait_for(timeout=15000)
@@ -225,7 +239,132 @@ def main():
         check('  silent after it was told to restart: that is what it does, and no fault', pg.locator('.ls-mp section[role=status]').inner_text() == 'Restarting…' and pg.locator('.ls-mp [role=alert]').count() == 0)
         pg.context.close()
 
-        print('[5] On every phone, in every language')
+        print('[5] Its pools')
+        KEY, LINK = SAY['KEY'], '9bMxuZEoS6iXEP7pnZTTQd9ad4mwTULBhyGnBwpFgzLgJb5SWri'
+        for coin in ('btc', 'bch'):
+            pg = opened(coin, tab='Pools', ports={'sv2Pubkey': LINK, 'sv2': '33335', 'main': '3335'})
+            box, note = pg.locator('[data-machine-pool]'), pg.locator('.ls-mp .note')
+            first = ' '.join(box.first.inner_text().split())
+            check(f'[{coin}] both of them, with address, protocol, name and shares', box.count() == 2 and all(x in first for x in ('192.168.50.228:3336', 'Stratum V2', 'bc1qexam…le00.S19XP', '37,529', '10,262 accepted', '3.95 G')) and 'Stratum V1' in box.nth(1).inner_text(), first)
+            check('  extranonce where the pool has Stratum V1, and keepalive for all of them', box.first.locator('[role=switch]').count() == 0 and box.nth(1).locator('[role=switch]').get_attribute('aria-label') == 'Extranonce subscribe' and pg.locator('[data-machine-line] [role=switch]').get_attribute('aria-checked') == 'false', (box.first.locator('[role=switch]').count(), box.nth(1).locator('[role=switch]').count()))
+            check('  the keys are in no form yet, and nothing was sent', KEY not in pg.locator('.ls-mp').inner_html() and not pg.asks(), pg.asks())
+            box.first.locator('.go', has_text='Change').click()
+            form = pg.locator('[data-machine-form=main]')
+            f = {k: form.locator(f'input[name={k}]') for k in ('host', 'port', 'user', 'pass')}
+            check('  the form has what it has now', [f[k].input_value() for k in f] == ['192.168.50.228', '3336', SAY['USER'], 'x'] and form.locator('input[name=key]').input_value() == KEY, [f[k].input_value() for k in f])
+            form.locator('[data-machine-here]').click()
+            check('  one tap fills in this LoneStrike, at the address the miner reaches it', [f['host'].input_value(), f['port'].input_value(), form.locator('input[name=key]').input_value(), f['pass'].input_value()] == ['192.168.50.228', '33335', LINK, 'x'] and f['user'].input_value().endswith('.s19xp'), [f[k].input_value() for k in f])
+            f['host'].fill('stratum+tcp://solo.ckpool.org:3333')
+            check('  a pasted link fills in the rest, and the key goes with a pool that has none', [f['host'].input_value(), f['port'].input_value()] == ['solo.ckpool.org', '3333'] and form.locator('input[name=key]').count() == 0, [f[k].input_value() for k in f])
+            check('  it says that the miner is offline here then', 'is offline here' in form.inner_text(), form.inner_text()[-160:])
+            f['host'].fill('not a pool')
+            form.locator('button[type=submit]').click()
+            check('  a wrong address is said where it stands', form.locator('.fld.no').count() == 1 and 'That is no address of a pool.' in form.locator('.fld.no').inner_text() and not pg.asks(), form.inner_text()[:200])
+            f['host'].fill(f'stratum2+tcp://192.168.50.228:33335/{LINK}')
+            f['user'].fill('')
+            form.locator('button[type=submit]').click()
+            check('  so is a name that is missing', 'who mines' in form.locator('.fld.no').inner_text() and not pg.asks())
+            f['user'].fill('qqexample.S19XP')
+            pg.answers[pg.at + '/pools'] = {'ok': True, 'pools': None, 'job': {'state': 'going', 'at': 1}}
+            form.locator('button[type=submit]').click()
+            pg.locator('[data-machine-busy]').wait_for()
+            want = {'at': 0, 'what': 'pools', 'pool': {'host': '192.168.50.228', 'port': 33335, 'v2': True, 'called': 'v2', 'key': LINK, 'user': 'qqexample.S19XP', 'pass': 'x', 'quota': 1}}
+            check('  saved: the new one is sent', pg.asks() == [want], (pg.asks(), want))
+            check('  and as long as its mining starts again, nothing else can be changed', pg.locator('[data-machine-form]').count() == 0 and all(b.is_disabled() for b in pg.locator('[data-machine-pool] .go').all()) and pg.locator('[data-machine-swap]').count() == 0)
+            new = {'host': '192.168.50.228', 'port': 33335, 'v2': True, 'key': LINK, 'user': 'qqexample.S19XP', 'pass': 'x'}
+            pg.answers[pg.at + '/pools'] = {'ok': True, 'pools': [new, SAY['pools']['pools'][1]], 'job': {'state': 'ok', 'at': 2}}
+            pg.locator('[data-machine-busy]').wait_for(state='detached', timeout=15000)
+            check('  once it has it, it says so, and shows it', 'has taken it' in note.inner_text() and '192.168.50.228:33335' in box.first.inner_text(), (note.all_inner_texts(), box.first.inner_text()[:120]))
+            pg.answers[pg.at + '/pools'] = {'ok': True, 'pools': None, 'job': {'state': 'going', 'at': 3}}
+            pg.locator('[data-machine-swap]').click()
+            pg.locator('[data-machine-busy]').wait_for()
+            pg.answers[pg.at + '/pools'] = {**SAY['pools'], 'job': {'state': 'bad', 'at': 4, 'error': 'not_taken'}}
+            pg.locator('[data-machine-busy]').wait_for(state='detached', timeout=15000)
+            check('  swapped with one tap; and it says when the miner didn\'t take it', pg.asks()[-1] == {'swap': True, 'what': 'pools'} and 'has its old pools' in note.inner_text(), (pg.asks()[-1:], note.all_inner_texts()))
+            check('  no page errors', not pg.errs, pg.errs)
+            pg.context.close()
+        SAY['alone'] = {**SAY['his'], 'pools': SAY['his']['pools'][:1]}
+        pg = opened('btc', page='alone', tab='Overview')
+        pg.answers[pg.at + '/pools'] = {**SAY['pools'], 'pools': SAY['pools']['pools'][:1]}
+        pg.locator('[data-machine-to-pools]').click()
+        pg.locator('[data-machine-add]').click()
+        form = pg.locator('[data-machine-form=more]')
+        check('only one pool: another one can be added', form.count() == 1 and form.locator('.go.r').count() == 0)
+        form.locator('input[name=host]').fill('stratum+tcp://solo.ckpool.org:3333')
+        form.locator('input[name=user]').fill('bc1qexample.S19XP')
+        form.locator('button[type=submit]').click()
+        pg.wait_for_timeout(200)
+        check('  it goes behind the first', pg.asks()[-1]['at'] == 1 and pg.asks()[-1]['pool']['host'] == 'solo.ckpool.org' and pg.asks()[-1]['pool']['v2'] is False, pg.asks()[-1:])
+        pg.context.close()
+        pg = opened('btc', tab='Pools')
+        asked = []
+        pg.on('dialog', lambda d: asked.append(d.message))
+        pg.locator('[data-machine-pool="1"] .go', has_text='Change').click()
+        pg.locator('[data-machine-form=more] .go.r').click()
+        pg.wait_for_timeout(200)
+        check('the backup can be removed, after a question', asked == ['Remove this pool?'] and pg.asks()[-1] == {'drop': 1, 'what': 'pools'}, (asked, pg.asks()[-1:]))
+        pg.context.close()
+        pg = opened('btc', tab='Pools')
+        asked = []
+        pg.on('dialog', lambda d: asked.append(d.message))
+        pg.locator('[data-machine-pool="1"] [role=switch]').click()
+        pg.locator('[data-machine-busy]').wait_for()
+        pg.locator('[data-machine-busy]').wait_for(state='detached', timeout=15000)
+        pg.locator('[data-machine-line] [role=switch]').click()
+        pg.wait_for_timeout(200)
+        check('extranonce and TCP keepalive, each after a question: its mining starts again for them', len(asked) == 2 and 'about a minute' in asked[0] and pg.asks() == [{'line': {'extra': True, 'at': 1}, 'what': 'pools'}, {'line': {'keep': True}, 'what': 'pools'}], (asked, pg.asks()))
+        pg.context.close()
+
+        print('[6] The rest of what its own page has')
+        pg = opened('btc', tab='Settings')
+        asked, bar = [], pg.locator('.ls-mp .apply')
+        pg.on('dialog', lambda d: asked.append(d.message))
+        pg.locator('.own button').nth(2).click()
+        speed = pg.locator('.ls-mp input[aria-label="Speed"]:not([type=range])').first
+        check('a preset of his own fills in its speed, and sends nothing', speed.input_value() == '460' and bar.count() == 1 and not pg.asks(), (speed.input_value(), pg.asks()))
+        pg.locator('.add input').fill('Evening')
+        pg.locator('.add button').click()
+        pg.wait_for_timeout(200)
+        check('  a new one gets a name', pg.asks()[-1] == {'name': 'Evening', 'mhz': 460, 'mv': 12940, 'what': 'keep'} and pg.locator('.add input').input_value() == '', pg.asks()[-1:])
+        pg.locator('.own .x').first.click()
+        pg.wait_for_timeout(200)
+        check('  and is deleted after a question', asked == ['Delete this preset?'] and pg.asks()[-1] == {'name': 'Night', 'what': 'forget'}, (asked, pg.asks()[-1:]))
+        bar.locator('.go').first.click()
+        pg.locator('[data-machine-pid]').click()
+        pg.locator('.ls-mp button[aria-label="P −"]').click()
+        pg.locator('.ls-mp button[aria-label="I +"]').click()
+        pg.locator('.ls-mp button[aria-label="Its voltage +"]').click()
+        pg.locator('.ls-mp button[aria-label="Before a restart, cool down to −"]').click()
+        bar.locator('.go').last.click()
+        pg.wait_for_timeout(200)
+        check('the fine tuning of its fans, its voltage and when it is cool enough: only what was changed, and no question', pg.asks()[-1] == {'p': 7.5, 'i': 0.35, 'typed': 12600, 'cool': 49, 'what': 'set'} and len(asked) == 1, (pg.asks()[-1:], asked))
+        for label, sent, word in (('Mine on when a sensor fails', {'blind': True}, 'how hot it is'), ('No limits (BDOC)', {'free': True}, 'no longer slows down'), ('It stands in oil, not in the air', {'oil': True}, 'pump and a radiator')):
+            pg.locator(f'.ls-mp [role=switch][aria-label="{label}"]').click()
+            warned = pg.locator('.ls-mp p.risk').all_inner_texts()
+            bar.locator('.go').last.click()
+            pg.wait_for_timeout(200)
+            check(f'{label}: what that can do is said there, and asked again', len(warned) == 1 and word in warned[0] and asked[-1] == warned[0] and pg.asks()[-1] == {**sent, 'what': 'set'}, (warned, asked[-1:], pg.asks()[-1:]))
+        pg.locator('.ls-mp .go', has_text='The miner sets it').click()
+        check('a power supply that the miner sets: then its voltage is offered', 'data cable' in pg.locator('.ls-mp p.risk').inner_text() and pg.locator('.ls-mp input[aria-label="Voltage"]').input_value() == '12940', pg.locator('.ls-mp p.risk').all_inner_texts())
+        check('  no page errors', not pg.errs, pg.errs)
+        go(pg, 'Board')
+        pg.locator('.ls-mp [role=switch][aria-label="A speed of its own"]').click()
+        pg.locator('.ls-mp button[aria-label="Speed +"]').click()
+        pg.locator('.ls-mp section').last.locator('.go').first.click()
+        pg.wait_for_timeout(200)
+        check('a board at a speed of its own', pg.asks()[-1] == {'board': 2, 'on': True, 'mhz': 400, 'what': 'apart'}, pg.asks()[-1:])
+        go(pg, 'System')
+        pg.locator('.ls-mp .chg').click()
+        name = pg.locator('.ls-mp input[name=hostname]')
+        name.fill('two words')
+        check('its name: letters, digits and hyphens', pg.locator('.ls-mp .fld.no').count() == 1 and pg.locator('.ls-mp form button[type=submit]').is_disabled())
+        name.fill('S19XP-1')
+        pg.locator('.ls-mp form button[type=submit]').click()
+        pg.wait_for_timeout(200)
+        check('  is sent', pg.asks()[-1] == {'name': 'S19XP-1', 'what': 'set'} and '02:dc:ce:cb:be:59' in pg.locator('.ls-mp').inner_text(), pg.asks()[-1:])
+        pg.context.close()
+
+        print('[7] On every phone, in every language')
         langs = ['en', 'de', 'ar'] if args.quick else T.LANGS
         for coin in ('btc', 'bch'):
             bad = []
@@ -233,12 +372,20 @@ def main():
                 pg = opened(coin, page=('his', 'twice', 'hot', 's21')[i % 4], shares='others' if i % 4 == 3 else 'shares', size=(320, 640), store={'ss_lang_v1': lang}, finger=True)
                 for w in (320, 375, 430) if coin == 'btc' else (320, 390):
                     pg.set_viewport_size({'width': w, 'height': 780})
-                    for tab in range(4):
+                    for tab in range(5):
                         pg.locator('.ls-mp nav button').nth(tab).click()
                         if tab == 1:
                             pg.locator('.chips button').nth(12).click()
                         if tab == 2:
+                            pg.locator('[data-machine-pool="0"] .go').first.click()
+                        if tab == 3:
                             pg.locator('.ls-mp .preset button, .ls-mp .set button').first.click()
+                            for k in range(pg.locator('.ls-mp [role=switch]').count()):
+                                pg.locator('.ls-mp [role=switch]').nth(k).click()
+                            if pg.locator('[data-machine-pid]').count():
+                                pg.locator('[data-machine-pid]').click()
+                        if tab == 4:
+                            pg.locator('.ls-mp .chg').click()
                         pg.wait_for_timeout(60)
                         bad += [(lang, w, tab, x) for x in pg.evaluate(OVER)]
                         if tab == 1:
@@ -246,11 +393,11 @@ def main():
                 if pg.errs:
                     bad.append((lang, pg.errs))
                 pg.context.close()
-            check(f'[{coin}] four tabs in {len(langs)} languages: nothing runs over, nothing is cut', not bad, bad[:10])
+            check(f'[{coin}] five tabs in {len(langs)} languages: nothing runs over, nothing is cut', not bad, bad[:10])
 
-        print('[6] On every theme')
+        print('[8] On every theme')
         for coin, themes in THEMES.items():
-            pg, bad = opened(coin, tab=1, size=(390, 900)), []
+            pg, bad = opened(coin, tab='Board', size=(390, 900)), []
             pg.evaluate("() => { document.querySelector('[data-machine-chips]').scrollIntoView({ block: 'center' }); }")
             for t in themes:
                 pg.evaluate('(t) => { document.documentElement.dataset.theme = t; }', t)
