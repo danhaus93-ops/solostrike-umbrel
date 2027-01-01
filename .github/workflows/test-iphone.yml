@@ -1,0 +1,45 @@
+name: Test iPhone
+
+# The dashboard in Mobile Safari itself, in Apple's iPhone simulator, with a finger on the page: does the header stand
+# still while the page scrolls under it? Everything else that is tested in Safari's engine runs on Linux, where a picture
+# of the page doesn't show what the screen would (test-engine.yml). By hand, before a release that touches how a page
+# scrolls: GitHub's Macs are often short. See tests/ios/test_header_iphone.py.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: Which Mac (macos-15 is three times as fast as macos-15-intel, which is free more often)
+        default: macos-15
+  push:
+    branches: ['probe-*-iphone']
+
+permissions:
+  contents: read
+
+jobs:
+  header:
+    name: The header under a finger (${{ matrix.look }})
+    runs-on: ${{ inputs.mac || 'macos-15' }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        look: [bare, cards]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the dashboard
+        working-directory: danhaus93-solostrike/ui
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir "$RUNNER_TEMP/ui-dist" --emptyOutDir
+      - name: What moves the finger
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"; xcodebuild -version
+          brew install xcodegen > "$RUNNER_TEMP/xcodegen.log" 2>&1 || (tail -20 "$RUNNER_TEMP/xcodegen.log"; exit 1)
+          python3 -m pip install --break-system-packages -q playwright pillow numpy
+      - name: The header stands still
+        run: python3 -u tests/ios/test_header_iphone.py --dist "$RUNNER_TEMP/ui-dist" --look ${{ matrix.look }} --out "$RUNNER_TEMP/iphone"
