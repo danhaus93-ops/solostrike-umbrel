@@ -213,7 +213,7 @@ def lists(visit):
     sent = lambda path: [b for p, b in pg.posts if p == path]          # noqa: E731
     rows = [re.sub(r'\s+', ' ', t) for t in pg.locator('[data-miner]').all_inner_texts()]
     check('the fastest first, the one that is off last', [r.replace('● ', '').split()[0] for r in rows] == ['S19XP', 'Avalon-Nano', 'NerdQAxe', 'Bitaxe', 'Garage'] and 'offline' in rows[4], rows)
-    check('accepted and refused, and how long it has been on', '✓ 1,159 · ✕ 8' in rows[0] and 'up 1d 7h' in rows[0] and 'up 7d+' in rows[1] and 'up' not in rows[4].split(), rows[0])
+    check('accepted and refused, and how long it has been on', '✓ 1,159 ✕ 8' in rows[0] and 'up 1d 7h' in rows[0] and 'up 7d+' in rows[1] and 'up' not in rows[4].split(), rows[0])
     pg.click('[data-miner] .no')
     check('a tap on the refused ones says why', 'Stale 7' in text(pg, '.why') and 'Low difficulty 1' in text(pg, '.why') and 'came in after a new block' in text(pg, '.why'), text(pg, '.why'))
     check('only one that is off can be taken off the list', pg.evaluate("[...document.querySelectorAll('[data-remove]')].map((e) => e.dataset.remove)") == [f'{A}.Garage'])

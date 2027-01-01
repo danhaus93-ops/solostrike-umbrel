@@ -150,7 +150,7 @@ function Miner({ w, name, on, up, onOpen, tt }) {
           {!on && <span className="off" aria-hidden="true">●</span>}<button type="button" className="who" title={name} onClick={() => onOpen(w)}>{name}</button>
           {w.protocol === 'sv2' && <span className="tag">SV2</span>}
         </div>
-        <small><bdi dir="ltr">✓ {fmtNum(num(e.accepted))} · {bad > 0 ? <button type="button" className="no" aria-expanded={why} onClick={() => setWhy(!why)}>✕ {fmtNum(bad)}</button> : '✕ 0'}</bdi></small>
+        <small><bdi dir="ltr"><span className="ok">✓ {fmtNum(num(e.accepted))}</span> {bad > 0 ? <button type="button" className="no" aria-expanded={why} onClick={() => setWhy(!why)}>✕ {fmtNum(bad)}</button> : <span className="ok">✕ 0</span>}</bdi></small>
         {up && <small className="up">{tt('up {n}').replace('{n}', up)}</small>}
       </div>
       <div className="e a">{line && <svg width="46" height="19" viewBox="0 0 46 19" aria-hidden="true"><polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>}{on ? <bdi>{fmtHr(num(w.hashrate))}</bdi> : <span className="off">{tt('offline')}</span>}{on && hour > 0 && <small><bdi>1h {fmtHr(hour)}</bdi></small>}</div>
