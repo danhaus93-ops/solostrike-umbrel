@@ -6829,9 +6829,12 @@ function CashPoolTab({ tt = (x) => x }) {
         )}
         <div style={{ display:'flex', gap:8, marginTop:10, flexWrap:'wrap', alignItems:'center' }}>
           <button onClick={saveSv2} disabled={sv2Busy} style={btn(sv2Busy)}>{sv2Busy ? tt('SAVING…') : tt('SAVE')}</button>
+          {/* 3.9.71: a pool that is off writes no log. The button said HTTP 404 */}
+          {sv2On && <>
           <button onClick={() => downloadLog(false)} style={ghost} title={tt('The last 4000 lines, with your payout address, worker names and miner IPs taken out: safe to share.')}>{tt('Download log')}</button>
           <button onClick={() => downloadLog(true)} style={{ ...ghost, border:'none', textDecoration:'underline', padding:'0.6rem 0.3rem', color:'var(--text-3)' }}
             title={tt('Not redacted: has your payout address, worker names and miner IPs. Share it only privately.')}>{tt('raw')}</button>
+          </>}
         </div>
         {msg(sv2Msg)}
         {logMsg && <div style={{ fontFamily:'var(--fm)', fontSize:'0.64rem', marginTop:8, color:'var(--red)' }}>⚠ {logMsg}</div>}
