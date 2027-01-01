@@ -56,6 +56,16 @@ export function colored(im, C, stone = 0) {
   x.putImageData(d, 0, 0); if (had.size > 12) had.clear(); had.set(id, c); return c;
 }
 
+// the pickaxe, on a sheet of its own: the painting, or a plain one of the same size until that is here (3.9.71). Until
+// then it was the one part that had no plain shape: without its picture, shares struck with nothing
+function pickaxe(im) {
+  const c = document.createElement('canvas'); c.width = 412; c.height = 480; const x = c.getContext('2d'); if (!x) return im; if (im) { x.drawImage(im, 0, 0, 412, 480); return c; }
+  const part = (p, a, b, l, r) => { const g = x.createLinearGradient(l, 0, r, 0); g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, a); x.beginPath(); p(); x.closePath(); x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(16,12,8,.85)'; x.lineWidth = 6; x.stroke(); }; x.lineJoin = 'round';
+  part(() => { x.moveTo(184, 120); x.lineTo(232, 120); x.lineTo(238, 462); x.quadraticCurveTo(206, 480, 176, 462); }, '#6f451a', '#b97a35', 176, 238);
+  part(() => { x.moveTo(6, 74); x.quadraticCurveTo(90, 16, 206, 14); x.quadraticCurveTo(322, 16, 406, 74); x.quadraticCurveTo(306, 52, 244, 66); x.lineTo(168, 66); x.quadraticCurveTo(106, 52, 6, 74); }, '#8b939b', '#e4e9ee', 6, 406);
+  part(() => { x.rect(176, 8, 62, 124); }, '#7d858d', '#d3d9df', 176, 238); return c;
+}
+
 // ── the painter. C: { id, ramp, light: what comes out of the crack, dark, coins }
 const blockLook = (C) => {
   const five = !C.coins, count = five ? 5 : LAYER_COUNT, LIGHT = C.light, EDGE = LIGHT.map((a) => Math.round(mix(a, 255, 0.35))), lampY = (j) => (five ? 10 - j * 34.5 : 27 - j * 26), side = (v) => Math.max(v.l + 13, -176);
@@ -87,13 +97,14 @@ const blockLook = (C) => {
       const plainStand = layer(0, 0, STAND.w, STAND.h, (x) => { x.beginPath(); x.ellipse(150, 86, 148, 74, 0, 0, TAU); x.fillStyle = '#4b4a46'; x.fill(); x.beginPath(); x.ellipse(150, 56, 118, 36, 0, 0, TAU); x.fillStyle = '#35332f'; x.fill(); });
       const shadow = layer(-118, -2, 118, 74, (x) => { x.translate(0, 34); x.scale(1, 0.32); const g = x.createRadialGradient(0, 0, 40, 0, 0, 114); g.addColorStop(0, 'rgba(0,0,0,.82)'); g.addColorStop(0.7, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; circle(x, 114); x.fill(); }, 0.5);
       const chunk = colored(P.chunks, C); const bits = chunk ? Array.from({ length: 8 }, (_, i) => layer(0, 0, 26, 26, (x) => x.drawImage(chunk, i * 128, 0, 128, 128, 0, 0, 26, 26), 1.2)) : null;
-      return { cave: ground, bat: haunted(C.id) ? P.bat : null, spider: haunted(C.id) ? P.spider : null, cube: pic(P.cube, CUBE.w, CUBE.h) || plain, open: pic(C.coins ? P.coins : P.bills, OPEN.w, OPEN.h) || plainOpen, stand: pic(P.stand, STAND.w, STAND.h, 0.2) || plainStand, front: pic(P.front, STAND.w, STAND.fh, 0.2), pick: P.pick || null, shadow, bits };
+      return { cave: ground, bat: haunted(C.id) ? P.bat : null, spider: haunted(C.id) ? P.spider : null, cube: pic(P.cube, CUBE.w, CUBE.h) || plain, open: pic(C.coins ? P.coins : P.bills, OPEN.w, OPEN.h) || plainOpen, stand: pic(P.stand, STAND.w, STAND.h, 0.2) || plainStand, front: pic(P.front, STAND.w, STAND.fh, 0.2), pick: pickaxe(P.pick), shadow, bits };
     },
     draw(x, S, A) {
       const { t, blk, open } = S, v = S.view, on = S.look.dress !== false; put(x, A.cave); if (on) { drawSpiders(x, A.spider, t, v); drawBats(x, A.bat, t, false); }
       x.drawImage(A.stand.c, STAND.x, STAND.y, STAND.w, STAND.h); put(x, A.shadow);
       // how it shakes: with each blow, and before it bursts
       let sx = 0, sy = 0, lit = 0; for (const r of S.runs) { const a = r.age - LANDS; if (a < 0) continue; const e = Math.exp(-a * 9) * (0.5 + 2.6 * r.f); sx += Math.sin(a * 80 + r.seed) * e; sy += Math.abs(Math.sin(a * 60)) * e * 0.4; lit = Math.max(lit, (0.25 + 0.75 * r.f) * Math.exp(-a * (r.best ? 1.6 : 4))); }
+      if (S.calm) sx = sy = 0;
       const pressure = blk > 0.2 && open <= 0 && blk < 2 ? clamp((blk - 0.2) / 0.95, 0, 1) : 0; if (pressure) { sx += Math.sin(t * 91) * 1.7 * pressure; sy += Math.sin(t * 77) * 1.1 * pressure; }
       const back = blk > 8.7 ? clamp(1 - open, 0, 1) : 0, gone = back > 0 ? clamp(back * 2.6, 0, 1) : 0, fresh = back > 0 ? clamp((back - 0.42) / 0.58, 0, 1) : 0;      // the broken one goes, the next one comes down
       if (open > 0 && gone < 1) {      // broken open

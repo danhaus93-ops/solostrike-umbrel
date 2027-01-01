@@ -39,7 +39,7 @@ const sign = () => { if (!bitcoin) { bitcoin = new Path2D(); bitcoin.addPath(new
 
 export function createMole(options = {}) {
   const text = { deep: 'SHARES THIS DEEP', togo: '{n}× to go', block: 'BLOCK', strike: 'GOLD STRIKE!', ...(options.text || {}) };
-  let calm = !!options.calm, active = true, view = null, art = null, parts = null;
+  let calm = !!options.calm, less = options.calm === 'less', active = true, view = null, art = null, parts = null;
   let net = 0, best = 0, found = 0, waiting = 0, turned = false;
   const depth = tween(ABOVE), bars = tween(0), runs = [], queue = [], bits = [];
   let told = false;      // the pool's own count has each share already before it is seen (3.9.54)
@@ -144,12 +144,12 @@ export function createMole(options = {}) {
   const count = (sd) => { for (let i = 0; i < LAYER_COUNT; i++) if (sd >= layerAt(i, net) * 0.999999) counts[i]++; };
   function share(sd, t) {
     if (!(sd > 0)) return; if (strike) { waiting = Math.max(waiting, sd); return; } const isBest = sd > best; if (isBest) best = sd; dirty = true; const f = depthOf(sd, net);
-    if (calm) { count(sd); mark(sd); if (isBest) { depth.a = depth.b = f; depth.t0 = -1e9; } return; }
+    if (calm) { count(sd); mark(sd); if (isBest) { depth.a = depth.b = f; depth.t0 = -1e9; } return less && view ? { x: (SX + half() + 34) * view.s, y: yOf(f) * view.s } : undefined; }      // less motion: only what it was worth (3.9.71)
     const run = 0.13 + 0.46 * f; runs.push({ t0: t, sd, f: Math.max(f, 0.012), run, a: dice() * TAU, r: dice(), best: isBest && f > 0.3, n: shot++, landed: false }); if (runs.length > 9) runs.shift();
     if (isBest) go(depth, f, t + run + 0.12, mix(0.7, 1.7, clamp(f - at(depth, t), 0, 0.5) / 0.5), EASE.io, t);
     return view && { x: (SX + (runs[runs.length - 1].a > Math.PI && !isBest && Math.abs(yOf(f) - yOf(at(depth, t))) * view.s > 44 ? 1 : -1) * (half() + 34)) * view.s, y: yOf(f) * view.s };      // 3.9.54: where it lands (useRentalScene.js)
   }
-  const after = (sd) => 0.13 + 0.46 * depthOf(sd, net);
+  const after = (sd) => (calm ? 0 : 0.13 + 0.46 * depthOf(sd, net));
   function block(t, amount) {
     if (strike) { queue.push(amount); return; } strike = { t0: t, amount: amount || '', from: at(depth, t), fresh: false }; dirty = true; const T = (s) => t + s;
     const renew = () => { best = 0; found++; turned = !turned; stale = true; smooth(); strike.fresh = true; counts = Array(LAYER_COUNT).fill(0); if (later) { setDeep(...later); later = null; } depth.a = depth.b = ABOVE; depth.t0 = -1e9; };
@@ -293,7 +293,7 @@ export function createMole(options = {}) {
 
   function busy(t) { if (dirty || stale) return true; if (calm) return false; return active || !!strike || steps.length > 0 || runs.length > 0 || bits.length > 0 || moving(depth, t) || moving(bars, t); }
   return {
-    resize, setNet, load, share, after, block, frame, busy, setDeep, setLive: (v) => { told = !!v; }, setArt: (a) => { art = a; paint(); }, setLook: () => { dirty = true; }, setActive: (v) => { if (active !== !!v) { active = !!v; dirty = true; } }, setCalm: (v) => { calm = !!v; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); labelled = ''; dirty = true; },
+    resize, setNet, load, share, after, block, frame, busy, setDeep, setLive: (v) => { told = !!v; }, setArt: (a) => { art = a; paint(); }, setLook: () => { dirty = true; }, setActive: (v) => { if (active !== !!v) { active = !!v; dirty = true; } }, setCalm: (v) => { calm = !!v; less = v === 'less'; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); labelled = ''; dirty = true; },
     state: (t) => ({ best, cracked: found, celebrating: !!strike, paying: !!strike && !strike.fresh, down: layersDown(best, net), counts: counts.slice(), depth: at(depth, t), have: at(bars, t), mirror: turned }),
   };
 }

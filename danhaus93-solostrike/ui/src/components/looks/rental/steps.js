@@ -22,6 +22,7 @@ import { CRACK, LOCK_COUNT, lockAt, locksOpened, nearBlock } from '../../vault/s
 export { CRACK, LOCK_COUNT };
 const VAULTS = { count: LOCK_COUNT, most: LOCK_COUNT - 1, at: lockAt, opened: locksOpened, near: nearBlock, part: (f, j) => f * LOCK_COUNT - j };
 const STILL = 4.2;      // paid out where nothing may move: the picture of this moment (3.9.51: the lights went on fading with the time)
+const STANDS = 0.5;      // 3.9.71: where the device asks for less motion, a share's strike is there for so many seconds, as it lands, and nothing moves
 
 // parts drawn once: rect x0,y0..x1,y1 in the scene's units, as sharp as it is shown (k: sharper)
 export const toolsFor = (v) => {
@@ -56,7 +57,7 @@ const chance = rng(41), BILLS = Array.from({ length: 130 }, (_, i) => ({ at: CRA
 export const stepScene = (look) => function createSteps(options = {}) {
   const SC = look.scale || VAULTS, COUNT = SC.count, LAST = COUNT - 1;
   const text = { open: '', block: 'BLOCK', vault: '', fresh: '', ...(options.text || {}) };
-  const party = !!options.party; let calm = !!options.calm, view = null, art = null, pics = options.pics || null, net = 0, best = 0, won = 0, waiting = 0;
+  const party = !!options.party; let calm = !!options.calm, less = options.calm === 'less', view = null, art = null, pics = options.pics || null, net = 0, best = 0, won = 0, waiting = 0;
   const fill = tween(0), locks = Array.from({ length: COUNT }, () => tween(0)), spin = tween(0), pile = tween(0), runs = [], queue = [];
   let crack = null, steps = [], shakes = [], flash = -1e9, noteT0 = -1e9, dirty = true, count = 0, extra = {};
 
@@ -74,8 +75,8 @@ export const stepScene = (look) => function createSteps(options = {}) {
   function earn(t, wait = 0) { const n = Math.min(SC.opened(best, net), SC.most), f = SC.near(best, net); let k = 0; locks.forEach((l, j) => { if (j < n && l.b < 1) { go(l, 1, t + wait + 0.12 * k++, look.turn || 0.5, EASE.io, t); } }); if (f > fill.b) go(fill, f, t + wait * 0.4, 0.6, EASE.out, t); }
   function share(sd, t) {
     if (!(sd > 0)) return; if (crack) { waiting = Math.max(waiting, sd); return; }
-    const isBest = sd > best; if (isBest) best = sd; dirty = true; count++; if (calm) { if (isBest) settle(); return; }
-    const f = Math.max(SC.near(sd, net), 0.05); go(spin, spin.b + 0.35 + f * 1.5, t, 0.42, EASE.back); runs.push({ t0: t, f, sd, best: isBest && f > 0.12, seed: count }); if (runs.length > (look.keep || 8)) runs.shift(); if (isBest) earn(t, look.hit || 0.14 + 0.36 * f); if (!look.spot || !view) return null; const [px, py] = look.spot(runs[runs.length - 1]); return { x: view.cx + px * view.s, y: view.cy + py * view.s };
+    const isBest = sd > best; if (isBest) best = sd; dirty = true; count++; if (calm) { if (isBest) settle(); if (!less) return; }
+    const f = Math.max(SC.near(sd, net), 0.05); if (!less) go(spin, spin.b + 0.35 + f * 1.5, t, 0.42, EASE.back); runs.push({ t0: t, f, sd, best: isBest && f > 0.12, seed: count }); if (runs.length > (look.keep || 8)) runs.shift(); if (isBest && !less) earn(t, look.hit || 0.14 + 0.36 * f); if (!look.spot || !view) return null; const [px, py] = look.spot(runs[runs.length - 1]); return { x: view.cx + px * view.s, y: view.cy + py * view.s };
   }
   function block(at0, amount, after = false) {
     if (crack) { queue.push(amount); return; } const brief = after && look.brief ? look.brief : 0, t = at0 - (calm && brief ? 5 : brief); dirty = true; crack = { t0: t, amount: brief ? '' : amount || '', brief }; noteT0 = -1e9; const T = (s) => t + s;
@@ -98,14 +99,16 @@ export const stepScene = (look) => function createSteps(options = {}) {
   }
   function bill(x, px, py, w, rot, flip, alpha) { const c = Math.cos(flip), h = w * (look.tall || 0.5); x.save(); x.globalAlpha = alpha; x.translate(px, py); x.rotate(rot); x.scale(1, Math.max(Math.abs(c), 0.07)); x.drawImage(art.bill.c, -w / 2, -h / 2, w, h); const d = c < 0 ? 0.34 : 0.26 * (1 - Math.abs(c)); if (d > 0.02 && !look.tall) { x.globalAlpha = alpha * d; x.fillStyle = '#03231a'; rr(x, -w / 2, -h / 2, w, h, w * 0.05); x.fill(); } x.restore(); }
 
+  // how long a share is on its way
+  function lands(sd) { return look.hit || (look.lands ? look.lands(Math.max(SC.near(sd, net), 0.05)) : 0.14); }
   function frame(x, t) {
-    if (!view || !art) return false; while (steps.length && steps[0][0] <= t) steps.shift()[1](); while (runs.length && t - runs[0].t0 > 1.8) runs.shift(); shakes = shakes.filter((s) => t - s < 0.5);
+    if (!view || !art) return false; while (steps.length && steps[0][0] <= t) steps.shift()[1](); while (runs.length && t - runs[0].t0 > (less ? STANDS : 1.8)) runs.shift(); shakes = shakes.filter((s) => t - s < 0.5);
     const still = calm && crack, blk = still ? STILL : crack ? t - crack.t0 : -1, f = at(fill, t);
     const open = still ? 1 : blk > CRACK.shut && !party ? 1 - EASE.io((blk - CRACK.shut) / (CRACK.closed - CRACK.shut)) : blk > CRACK.open ? EASE.io((blk - CRACK.open) / 1.5) : 0;
     let shake = 0; for (const s of shakes) { const d = t - s; if (d > 0) shake += Math.sin(d * 70) * 2.4 * Math.exp(-d * 9); }
     const k = view.dpr * view.s; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, Math.ceil(view.w * view.dpr), Math.ceil(view.h * view.dpr)); x.setTransform(k, 0, 0, k, view.cx * view.dpr, view.cy * view.dpr); x.imageSmoothingQuality = 'high';
     // how things stand: which round this is, how near the best try came (0 to 1), each step taken (0 to 1) and how far along the next is, the shares coming in, a block's own time and how far it is open; t: the time, for what goes on by itself (it stands still where nothing should move)
-    const S = { t: calm ? 0 : t, calm, look: extra, px: 1 / view.s, view, net, best, won, pile: at(pile, t), f, step: (j) => clamp(at(locks[j], t), 0, 1), part: (j) => clamp(SC.part(f, j, net), 0, 1), diff: (j) => (net > 0 ? shortDiff(SC.at(j, net)) : ''), need: () => (net > 0 ? oneDecimal(net, true) : ''), runs: runs.map((r) => ({ ...r, age: t - r.t0 })), spin: at(spin, t), blk, open, fresh: t - noteT0, text, still };
+    const S = { t: calm ? 0 : t, calm, look: extra, px: 1 / view.s, view, net, best, won, pile: at(pile, t), f, step: (j) => clamp(at(locks[j], t), 0, 1), part: (j) => clamp(SC.part(f, j, net), 0, 1), diff: (j) => (net > 0 ? shortDiff(SC.at(j, net)) : ''), need: () => (net > 0 ? oneDecimal(net, true) : ''), runs: runs.map((r) => ({ ...r, age: less ? lands(r.sd) + 0.04 : t - r.t0 })), spin: at(spin, t), blk, open, fresh: t - noteT0, text, still };
     x.save(); x.translate(shake, shake * 0.4); look.draw(x, S, art);
     if (blk > 1.2 && !calm && !crack.brief) {
       const fade = blk > CRACK.shut - 0.6 && !party ? 1 - EASE.io(blk - CRACK.shut + 0.6) : 1, [ox, oy] = look.from || [0, 0];
@@ -119,8 +122,8 @@ export const stepScene = (look) => function createSteps(options = {}) {
   }
   const alive = () => !calm && !!(typeof look.alive === 'function' ? look.alive(extra) : look.alive), busy = (t) => dirty || alive() || (!!crack && !calm) || (steps.length > 0 && !calm) || runs.length > 0 || shakes.length > 0 || t - noteT0 < 3.2 || moving(fill, t) || moving(spin, t) || moving(pile, t) || locks.some((l) => moving(l, t));
   return {
-    resize, setNet, load, share, after: (sd) => look.hit || (look.lands ? look.lands(Math.max(SC.near(sd, net), 0.05)) : 0.14), block, frame, busy,
-    setArt: (a) => { pics = a || null; if (view) paint(); dirty = true; }, setCalm: (v) => { calm = !!v; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); if (view) paint(); dirty = true; }, setLook: (o) => { extra = { ...extra, ...(o || {}) }; dirty = true; }, setActive: () => {},      // look: what else the card says of it (block/scene.js: dress); active: the mole's, whether shares still come
+    resize, setNet, load, share, after: (sd) => (less ? 0 : lands(sd)), block, frame, busy,
+    setArt: (a) => { pics = a || null; if (view) paint(); dirty = true; }, setCalm: (v) => { calm = !!v; less = v === 'less'; dirty = true; }, setText: (o) => { Object.assign(text, o || {}); if (view) paint(); dirty = true; }, setLook: (o) => { extra = { ...extra, ...(o || {}) }; dirty = true; }, setActive: () => {},      // look: what else the card says of it (block/scene.js: dress); active: the mole's, whether shares still come
     state: (t) => ({ best, cracked: won, celebrating: !!crack, paying: !!crack && t - crack.t0 < (calm ? 8 : CRACK.closed), open: locks.filter((l) => at(l, t) > 0.5).length }),
   };
 };

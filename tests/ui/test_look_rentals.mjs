@@ -148,17 +148,44 @@ test('Break the Block: the green look and all of LoneStrike\'s themes have it, e
 });
 
 // one of LoneStrike's blocks, with pictures of the right size and nothing on them; drew: what was drawn of picture `im`, as [x, y, w, h]
+// (the pickaxe is on a sheet of its own, which has its size and no name)
 const pics = (id) => Object.fromEntries(Object.keys(B.blockPictures(true, id)).map((k) => [k, { width: 412, height: 480, is: k }]));
 const block = (id, o = {}) => {
   const V = scene(B.blockOf(id).create, o); V.setNet(134.68e12); V.setArt(pics(id)); V.load({ best: 1e9, cracked: 0 }); V.run(0.1);
-  return { ...V, drew: (im) => { const all = []; ctx.drawImage = (i, ...a) => { if (i && i.is === im) all.push(a.slice(-4)); }; V.frame(ctx, V.now()); delete ctx.drawImage; return all; } };
+  return { ...V, drew: (im) => { const all = []; ctx.drawImage = (i, ...a) => { if (i && (i.is || (i.width === 412 && i.height === 480 ? 'pick' : '')) === im) all.push(a.slice(-4)); }; V.frame(ctx, V.now()); delete ctx.drawImage; return all; } };
 };
+
+// everything one frame draws, as text: two that are alike are the same picture
+const calledBy = (V) => { calls.length = 0; keep = true; V.frame(ctx, V.now()); keep = false; return calls.join('\n'); };
 
 // Gavin: "should pick axe change size with the share diff size?"
 test('Break the Block: the harder the share, the larger the pickaxe that brings it', () => {
   const V = block('classic'); let was = 0;
   for (const d of [2e7, 3e8, 6e9, 2e11, 9e12, 1.2e14]) { V.share(d, V.now()); V.run(0.1); const [p] = V.drew('pick'); assert.ok(p, `${d}: it is there`); assert.ok(p[3] > was * 1.04, `${d}: ${p[3].toFixed(1)} after ${was.toFixed(1)}`); was = p[3]; V.run(3); assert.equal(V.drew('pick').length, 0, 'and gone again'); }
   V.share(1.2e14, V.now()); V.run(0.1); const large = V.drew('pick')[0][3]; V.run(3); V.share(2e7, V.now()); V.run(0.1); assert.ok(large > 2 * V.drew('pick')[0][3], 'a great one is more than twice as large as the smallest');
+});
+
+// Gavin: "The pick axes have stopped striking the block on the rental card!" Its picture was the only one without a plain shape
+test('Break the Block: where the pickaxe\'s picture is missing, a plain one strikes (3.9.71)', () => {
+  const V = block('classic'); V.setArt({ ...pics('classic'), pick: null }); V.run(0.1); assert.equal(V.drew('pick').length, 0, 'none without a share'); V.share(3e8, V.now()); V.run(0.1); assert.equal(V.drew('pick').length, 1); V.run(3); assert.equal(V.drew('pick').length, 0);
+});
+
+test('where the device asks for less motion a share\'s strike stands there for a moment, and nothing moves (3.9.71)', () => {
+  const V = block('classic', { calm: 'less' }); V.run(1); assert.equal(V.busy(V.now()), false); assert.equal(V.after(3e8), 0, 'there as it lands, not before');
+  const at = V.share(3e8, V.now()); assert.ok(at && at.x > 0 && at.y > 0, 'where its worth is said'); V.run(0.1); const a = V.drew('pick').join(), one = calledBy(V); V.run(0.25); assert.ok(a); assert.equal(V.drew('pick').join(), a); assert.equal(calledBy(V), one, 'the same picture');
+  V.run(0.3); assert.equal(V.drew('pick').length, 0); assert.equal(V.busy(V.now()), false);
+  for (const [name, create] of Object.entries(SCENES)) { const S = scene(create, { calm: 'less' }); S.load({ best: 1e9, cracked: 0 }); S.run(0.5); assert.ok(S.share(3e10, S.now()), `${name}: a place for its worth`); S.run(0.1); const was = calledBy(S); S.run(0.2); assert.equal(calledBy(S), was, `${name}: nothing moves`); S.run(1); assert.equal(S.busy(S.now()), false, name); S.setCalm(true); assert.equal(S.share(4e10, S.now()), undefined, `${name}: in Performance Mode there is none`); S.run(0.5); S.setCalm(false); assert.ok(S.after(3e10) > 0, name); }
+});
+
+test('a picture that got lost on its way is asked for again, by another address, and only that one (3.9.71)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] }); const { paintings, withPaintings } = await import(`${SRC}components/rental/paintings.js`), asked = [], all = [], soon = async () => { for (let i = 0; i < 8; i++) await null; };
+  globalThis.Image = class { set src(v) { asked.push(v); all.push(this); this.at = v; } }; const come = (re, ok = true) => { for (const i of all.splice(0)) if (re.test(i.at)) (ok ? i.onload : i.onerror)(); else all.push(i); };
+  const load = paintings({ a: '/a.webp?v=1', b: '/b.webp' }), got = [], drawn = []; const stop = withPaintings(load)({ setArt: (x) => got.push(Object.entries(x).filter(([, i]) => i).map(([k]) => k).join()) }, () => drawn.push(1));
+  assert.deepEqual(asked, ['/a.webp?v=1', '/b.webp']); come(/^\/b/); come(/^\/a/, false); await soon(); assert.deepEqual(got, ['b'], 'what there is, at once');
+  t.mock.timers.tick(1900); await soon(); assert.equal(asked.length, 2); t.mock.timers.tick(200); await soon(); assert.deepEqual(asked.slice(2), ['/a.webp?v=1&again=1']); t.mock.timers.tick(7900); await soon(); assert.deepEqual(got, ['b']);
+  t.mock.timers.tick(200); await soon(); t.mock.timers.tick(5100); await soon(); assert.deepEqual(asked.slice(3), ['/a.webp?v=1&again=2'], 'one that says nothing counts as lost after eight seconds');
+  come(/again=2/); await soon(); assert.deepEqual(got, ['b', 'a,b']); assert.equal(drawn.length, 2); t.mock.timers.tick(600e3); await soon(); assert.equal(asked.length, 4, 'then it is left alone'); assert.equal(load(), load()); assert.deepEqual(Object.values(await load()).map(Boolean), [true, true]); stop();
+  const gone = paintings({ c: '/c.webp' }), end = withPaintings(gone)({ setArt() {} }, () => {}); come(/^\/c/, false); await soon(); end(); t.mock.timers.tick(600e3); await soon(); assert.equal(asked.length, 5, 'nobody asks for a card that is gone'); delete globalThis.Image;
 });
 
 // Gavin: "Do we really need to dress up the rental cards? Maybe leave the bats and spiders for halloween?"

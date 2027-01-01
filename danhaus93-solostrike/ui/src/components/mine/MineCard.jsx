@@ -145,7 +145,7 @@ export default function MineCard({ rentals, network, blockReward, fiatPrice, cur
   const canvas = useRef(null), slot = useRef(null), said = useRef(null);
   const still = useReducedMotion(), [B] = useState(() => (isMole() ? null : blockOf() || blockOf('classic'))), say = B ? BLOCK_WORDS : MINE_WORDS, title = mineTitle();      // the page loads again when the theme is changed
   const text = useMemo(() => { const up = (s) => tt(s).toLocaleUpperCase(); return { deep: up('Shares this deep'), togo: tt('{n}× to go'), block: up('Block'), strike: up('Gold strike!'), ...(B ? { open: up(say.open), vault: up(say.name), fresh: up(say.fresh) } : null) }; }, [tt]);
-  const { showing, scene, wake } = useRentalScene({ create: B ? B.create : createMole, place: B ? placeBlock : placeMole, mode: '--mc-mode', canvas, slot, said, sound: B ? 'crystal' : 'mole', rental, net, reward, unit: 'BTC', hold, calm: calm || still, text,
+  const { showing, scene, wake } = useRentalScene({ create: B ? B.create : createMole, place: B ? placeBlock : placeMole, mode: '--mc-mode', canvas, slot, said, sound: B ? 'crystal' : 'mole', rental, net, reward, unit: 'BTC', hold, calm: calm || (still && 'less'), text,
     setup: withPaintings(B ? B.load : loadMole) });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);

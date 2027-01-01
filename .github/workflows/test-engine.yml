@@ -457,6 +457,10 @@ jobs:
           exit 1
       - name: The card, in this browser
         run: python3 -u tests/ui/test_rental_card_browser.py --card ${{ matrix.card }} --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.args }} --shots "$RUNNER_TEMP/shots"
+      # whatever happens to the page: a picture lost on its way, a phone that had put it to sleep, less motion (3.9.71)
+      - name: It goes on striking, in every look
+        if: ${{ !cancelled() }}
+        run: python3 -u tests/ui/test_rental_awake_browser.py --coin ${{ matrix.card == 'mine' && 'btc' || 'bch' }} --dist "$RUNNER_TEMP/ui-dist" ${{ matrix.engine == 'Safari' && '--webkit' || '--chrome /usr/bin/google-chrome' }}
       - name: What it looked like
         if: always()
         uses: actions/upload-artifact@v4
