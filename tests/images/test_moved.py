@@ -31,7 +31,8 @@ ap.add_argument('--api', required=True)
 ap.add_argument('--ui', required=True)
 ap.add_argument('--stunnel', required=True)
 args = ap.parse_args()
-NET, ALL = 'ls-moved', ['mv-one', 'mv-two', 'mv-api', 'mv-pool', 'mv-ui', 'mv-tls']
+# (names as Umbrel makes them, with underscores)
+NET, ALL = 'ls-moved', ['mv-one', 'mv-two', 'mv-solostrike_api_1', 'mv-solostrike_ckpool_1', 'mv-ui', 'mv-tls']
 results = []
 
 API = r"""const http = require('http');
@@ -110,12 +111,12 @@ try:
     node = ('--entrypoint', 'node')
     for other in ('mv-one', 'mv-two'):                          # other apps of the same Umbrel
         start(other, args.api, '-e', 'setInterval(() => {}, 1e6)', opts=node)
-    start('mv-api', args.api, '-e', API, opts=node)
-    start('mv-pool', args.api, '-e', POOL, opts=node)
+    start('mv-solostrike_api_1', args.api, '-e', API, opts=node)
+    start('mv-solostrike_ckpool_1', args.api, '-e', POOL, opts=node)
     certs = tempfile.mkdtemp(prefix='certs-')
     sh(*(([] if os.geteuid() == 0 else ['sudo', '-n']) + ['chown', '65534:65534', certs]))
-    start('mv-ui', args.ui, opts=('-p', '127.0.0.1:18081:8080', '-e', 'API_HOST=mv-api'))
-    start('mv-tls', args.stunnel, opts=('-p', '127.0.0.1:14334:4333', '-e', 'CKPOOL_HOST=mv-pool', '-v', f'{certs}:/certs'))
+    start('mv-ui', args.ui, opts=('-p', '127.0.0.1:18081:8080', '-e', 'API_HOST=mv-solostrike_api_1'))
+    start('mv-tls', args.stunnel, opts=('-p', '127.0.0.1:14334:4333', '-e', 'CKPOOL_HOST=mv-solostrike_ckpool_1', '-v', f'{certs}:/certs'))
 
     check('the page reaches the API', until(lambda: ask('/api/state'), 60) is not None)
     check('the encrypted port reaches the pool', until(encrypted, 60) is not None)
@@ -128,13 +129,13 @@ try:
     got = ask('/metrics')
     check('/metrics', got and got['url'] == '/metrics', got)
 
-    was = ip('mv-api'), ip('mv-pool')
+    was = ip('mv-solostrike_api_1'), ip('mv-solostrike_ckpool_1')
     sh('docker', 'rm', '-f', 'mv-one', 'mv-two')
-    for part in ('mv-api', 'mv-pool'):                          # its program ends by itself. (`docker kill` would count as stopped by hand)
+    for part in ('mv-solostrike_api_1', 'mv-solostrike_ckpool_1'):                          # its program ends by itself. (`docker kill` would count as stopped by hand)
         sh(*(([] if os.geteuid() == 0 else ['sudo', '-n']) + ['kill', '-9', sh('docker', 'inspect', '-f', '{{.State.Pid}}', part)]))
         back = lambda p=part: sh('docker', 'inspect', '-f', '{{.RestartCount}} {{.State.Running}}', p) == '1 true' and ip(p)          # noqa: E731
         check(f'{part}: Docker starts it again', until(back, 30) is not None, sh('docker', 'inspect', '-f', '{{.RestartCount}} {{.State.Running}}', part))
-    now = ip('mv-api'), ip('mv-pool')
+    now = ip('mv-solostrike_api_1'), ip('mv-solostrike_ckpool_1')
     check('both crashed and came back at other addresses', now[0] and now[1] and now[0] != was[0] and now[1] != was[1], (was, now))
     t = until(lambda: ask('/api/state'), 40)
     check('the page finds the API there', t is not None, 'no answer for 40 s')

@@ -56,6 +56,7 @@ server {
     # With a name in a variable, proxy_pass must not have a path of its own:
     # it would take the place of the whole request, /api/ws?key=… included.
     resolver 127.0.0.11 valid=10s ipv6=off;
+    resolver_timeout 5s;
     set $ls_api "${API_HOST}";
 
     # --- REST API proxy ------------------------------------------------------

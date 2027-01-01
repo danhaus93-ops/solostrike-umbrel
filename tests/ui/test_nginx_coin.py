@@ -24,10 +24,13 @@ page. Every icon and manifest address the page and the manifest name must:
     were sent as unchanging for 30 days
   - be one the service worker caches, at that same address
 
+3.9.71: the API's name is looked up at Docker's name server while nginx runs (tests/images/test_moved.py). On StartOS there
+is no such server, and the package fills in an address: with one, every request has to get through without a lookup.
+
     sudo apt-get install -y nginx-light
     python3 tests/ui/test_nginx_coin.py --dist <vite build> --template danhaus93-solostrike/ui/nginx.conf.template
 """
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+import argparse, hashlib, http.server, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -206,6 +209,44 @@ def main():
     # two it had (/metrics, /api/device)
     check('the login whitelist is the icons and manifest, /metrics and /api/device, nothing more',
           sorted(rules) == sorted(named | {'/metrics', '/api/device'}), (sorted(rules), sorted(named)))
+
+    # an address instead of a name: nothing is looked up
+    class Api(http.server.BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            if self.headers.get('Upgrade'):
+                self.connection.sendall(f'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nX-Asked: {self.path}\r\n\r\n'.encode())
+                self.close_connection = True
+                return
+            body = self.path.encode()
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get('Content-Length', 0)))
+            self.do_GET()
+    api = http.server.ThreadingHTTPServer(('127.0.0.1', 3001), Api)
+    api.daemon_threads = True
+    threading.Thread(target=api.serve_forever, daemon=True).start()
+    d = serve(args.template, 'btc', 18195, dist)
+    try:
+        for path in ('/api/health', '/api/miners/poll/bc1qexample.garage%20%2F%202?x=a%26b', '/metrics'):
+            t0 = time.time()
+            got = get(18195, path)[2].decode()
+            check(f'API_HOST is an address: {path} gets there as it was sent, at once', got == path and time.time() - t0 < 2, (got, time.time() - t0))
+        with socket.create_connection(('127.0.0.1', 18195), timeout=5) as s:
+            s.sendall(b'GET /api/ws?key=abc HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n')
+            head = s.recv(2000).decode('latin-1')
+        check('and the live connection with its key', ' 101 ' in head and 'X-Asked: /api/ws?key=abc\r' in head, head)
+    finally:
+        subprocess.run(['nginx', '-s', 'stop', '-c', f'{d}/nginx.conf'], capture_output=True)
+        api.shutdown()
 
     print(f'\n{"all checks passed" if not fails else str(len(fails)) + " FAILED: " + ", ".join(fails)}')
     sys.exit(1 if fails else 0)
