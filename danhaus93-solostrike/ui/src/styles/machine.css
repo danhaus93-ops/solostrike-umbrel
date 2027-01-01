@@ -7,8 +7,9 @@
 .ls-mp .hd small{display:block;font-family:var(--fd);font-size:.56rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2);margin-top:3px}
 .ls-mp .hd i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 7px var(--green);flex:none}
 .ls-mp .hd button{margin-inline-start:auto;background:none;border:0;color:var(--text-2);font-size:22px;padding:.2rem .3rem;cursor:pointer}
-.ls-mp nav{display:grid;grid-template-columns:repeat(4,1fr);margin-top:.55rem}
-.ls-mp nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--text-2);font-family:var(--fd);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;padding:.6rem 0;cursor:pointer}
+.ls-mp nav{display:flex;justify-content:space-between;margin-top:.55rem;overflow-x:auto;scrollbar-width:none}
+.ls-mp nav::-webkit-scrollbar{display:none}
+.ls-mp nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--text-2);font-family:var(--fd);font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;padding:.6rem .1rem;cursor:pointer;flex:1 0 auto;white-space:nowrap}
 .ls-mp nav button.on{color:var(--amber);border-color:var(--amber)}
 .ls-mp section{background:var(--bg-surface);border:1px solid var(--border);border-radius:12px;padding:.85rem .9rem;margin-bottom:.7rem}
 .ls-mp h4{margin:0 0 .55rem;font-family:var(--fd);font-weight:600;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);display:flex;justify-content:space-between;gap:.6rem}
@@ -41,6 +42,7 @@
 .ls-mp .one h4{margin-bottom:.1rem}
 .ls-mp .one h4+.kv{border-top:0}
 .ls-mp .pick.duo{grid-template-columns:1fr 1fr}
+.ls-mp .when+.pick{margin:.7rem 0 0}
 .ls-mp .air{display:grid;grid-template-columns:auto 1fr auto;gap:.7rem;align-items:center;margin-top:.2rem}
 .ls-mp .air b{font-family:var(--fd);font-size:1.25rem}
 .ls-mp .air small{display:block;font-size:.6rem;color:var(--text-2)}
@@ -126,3 +128,28 @@
 .ls-mp .why small{display:block;font-size:.68rem;line-height:1.45;color:var(--text-2);margin-top:2px}
 .ls-mp .hint{display:block;width:100%;margin:.9rem 0 0;padding:.3rem 0 0;border:0;background:none;color:var(--warm);font-family:var(--fm);font-size:.74rem;line-height:1.5;text-align:start;cursor:pointer}
 .ls-mp .hint b{font-weight:600}
+/* 3.9.73: what is written, not only tapped: a pool's address, a preset's name */
+.ls-mp .fld{display:block;margin-top:.7rem}
+.ls-mp .fld b{display:block;font-weight:400;font-size:.74rem;color:var(--text-2);margin-bottom:5px}
+.ls-mp .fld input{width:100%;box-sizing:border-box;padding:.68rem .7rem;background:var(--bg-deep);border:1px solid var(--border);border-radius:9px;color:var(--text-1);font-family:var(--fm);font-size:16px;text-overflow:ellipsis}
+.ls-mp .fld input:focus{outline:none;border-color:var(--amber)}
+.ls-mp .fld small{display:block;margin-top:5px;font-size:.66rem;line-height:1.45;color:var(--text-2)}
+.ls-mp .fld.no input{border-color:var(--red)}
+.ls-mp .fld.no small{color:var(--red)}
+.ls-mp form>.two{margin-top:.7rem}
+.ls-mp h4+form>.fld:first-child,.ls-mp h4+form>.go:first-child{margin-top:0}
+.ls-mp .own{display:flex;gap:.45rem;margin-bottom:.45rem}
+.ls-mp .own button{background:var(--bg-raised);border:1px solid var(--border);border-radius:10px;color:var(--text-1);cursor:pointer;min-height:46px}
+.ls-mp .own button:first-child{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.5rem .8rem;text-align:start;font-family:var(--fm)}
+.ls-mp .own button.on{border-color:var(--amber);background:rgba(var(--amber-rgb),.12)}
+.ls-mp .own b{font-weight:600;font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-mp .own small{flex:none;font-size:.68rem;color:var(--text-2)}
+.ls-mp .own .x{width:46px;flex:none;color:var(--text-2);font-size:.9rem}
+.ls-mp .add{display:flex;align-items:flex-end;gap:.45rem}
+.ls-mp .add .fld{flex:1;min-width:0;margin:0}
+.ls-mp .add .go{width:auto;margin:0;padding:.78rem 1rem;flex:none}
+.ls-mp p.risk{color:var(--warm);margin:.5rem 0 .7rem}
+.ls-mp .chg{margin-inline-start:.5rem;padding:.35rem .6rem;background:var(--bg-raised);border:1px solid var(--border);border-radius:7px;color:var(--amber);font-family:var(--fd);font-size:.58rem;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.ls-mp .pm.wide input{width:58px}
+.ls-mp .pm.wide em{width:26px}
+.ls-mp .kv+form,.ls-mp form+.kv{margin-top:.6rem}

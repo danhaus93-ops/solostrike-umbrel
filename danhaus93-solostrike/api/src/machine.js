@@ -7,7 +7,7 @@
 // twice. On his S19 XP at 460 MHz that was 14 %: it said 45 TH/s, and 37 came in, the same as at 395 MHz, for 170 W more. The miner
 // counts it itself, but only writes it into its log: "WorkMgr: stale=8 below_diff=N hw_err=0 dupes=M", every 30 seconds.
 const http = require('http'), fsp = require('fs/promises'), path = require('path');
-const { tnaRestart, tnaPowerOn } = require('./miner-control');
+const { tnaRestart, tnaPowerOn } = require('./miner-control'), { isLan } = require('./miner-care'), P = require('./machine-pools');
 
 const PORT = 80, WAIT_MS = 7000, MOST = 3e6, HOUR = 3600e3;
 const num = (v) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null), keep = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -52,6 +52,9 @@ const KNOWN = [{ asic: 'BM1366', chips: 110, version: /^v?0\.8\./, mhz: 396 }]; 
 const known = (asic, chips, version) => { const k = KNOWN.find((x) => x.asic === asic && x.chips === chips && x.version.test(String(version || ''))); return k ? k.mhz : 0; };
 
 // ── What it says of itself, in order ────────────────────────────────────────
+// its pool stands in the same house: an address of the home network, or a name without a domain. Since its pools can be set here, a pool
+// outside with our port (and 3333 is everybody's) would have been called LoneStrike
+const atHome = (host) => isLan(host) || /^[a-z0-9-]+(?:\.(?:local|lan|home))?$/i.test(host);
 const LONG = /\b((?:bitcoincash:)?(?:bc1|[13qp])[a-zA-Z0-9]{5})[a-zA-Z0-9]{16,}([a-zA-Z0-9]{4})\b/g;      // addresses in its log: a picture of this page may be shown around
 // Which miners it is for. Gavin, asked about the others it was never tried on: "Yes lets keep it only on S19XP for now."
 const triedOn = (model) => /^(antminer )?s19 ?xp$/i.test(String(model || '').trim());
@@ -63,27 +66,32 @@ function ofChips(b) {
 }
 function tidy({ info: i, asic: a = {}, log = '', real = 0, best = 0, ports = {}, coin = 'LoneStrike', samples = [], twice = null, limit = 0, power = null, now = Date.now(), ip = '' }) {
   a = a || {}; const boards = Array.isArray(i.boards) ? i.boards : [], live = boards.filter((b) => num(b.chips) > 0), first = live[0] || {}, th = i.thermalThresholds && i.thermalThresholds.normal ? i.thermalThresholds.normal : {};
-  const mhz = num(first.frequency) || num(i.frequency) || 0, pools = i.stratum && Array.isArray(i.stratum.pools) ? i.stratum.pools : [], ours = new Set(Object.values(ports).map(Number));
+  const mhz = num(first.frequency) || num(i.frequency) || 0, pools = i.stratum && Array.isArray(i.stratum.pools) ? i.stratum.pools.filter((p, n) => !n || (p && (p.host || p.url))) : [], ours = new Set(Object.values(ports).map(Number));
   const rpm = Array.isArray(i.fanRpm) ? Math.max(0, ...i.fanRpm.map(Number).filter((r) => r > 0 && r < 9000)) : num(i.fanrpm) || 0;      // his say 265,914, 11,521 and 7,507: none of its kind turns faster than about 7,500
   const temp = (k) => Math.max(0, ...live.map((b) => num(b[k]) || 0)), says = num(i.hashRate_1h) > 0 && now - (num(i.uptimeSeconds) || 0) * 1000 < now - HOUR ? num(i.hashRate_1h) : num(i.hashRate_10m) || num(i.hashRate) || 0;
+  const sink = i.immersionConfig || {}, all = i.thermalThresholds || {}, h = i.history || {}, t0 = num(h.timestampBase), day = t0 && Array.isArray(h.hashrate_1d) && Array.isArray(h.timestamps_1d) && h.hashrate_1d.length === h.timestamps_1d.length ? h.timestamps_1d.map((t, k) => [Math.round((t0 + num(t)) / 1000), Math.round((num(h.hashrate_1d[k]) || 0) * 1e9)]).filter(([t, v]) => v > 0 && t * 1000 > now - 25 * HOUR && t * 1000 <= now + 60e3) : [];
   const line = (k) => samples.filter((s) => s && now - s.ts < HOUR + 60e3 && Number.isFinite(s[k]) && s[k] > 0).map((s) => [Math.round(s.ts / 1000), Math.round(s[k] * 10) / 10]);
   return {
     model: i.deviceModel || i.minerModel || i.ASICModel || '', version: String(i.version || ''), boards: live.length, url: `http://${ip}/`, up: num(i.systemUptimeSecs) || num(i.uptimeSeconds) || 0, run: num(i.uptimeSeconds) || 0,
     real: Math.round(real), says: Math.round(says * 1e9), mhz: Math.round(mhz), target: Math.round(num(i.targetFrequency) || num(i.defaultFrequency) || num(first.targetFreqMhz) || mhz), maxMhz: num(a.absMaxFrequency) || 600, twice, limit,
-    watts: Math.round(num(i.power) || 0), guessed: i.powerMeasured === false || (i.powerMeasured === undefined && i.psuBypass === true), best: Math.max(best || 0, num(i.bestDiff) || 0),
-    temp: { in: temp('temp1'), out: temp('temp2') || num(i.temp) || 0, warn: num(th.warn) || 60, hot: num(th.hot) || 62, danger: num(th.danger) || num(i.overheat_temp) || 75 },
-    fan: { pct: Math.round(num(i.fanspeed) || 0), rpm, auto: !!Number(i.autofanspeed), target: Math.round(num(i.pidTargetTemp) || 55), hand: Math.round(num(i.manualFanSpeed) || num(i.fanspeed) || 60) },
+    watts: Math.round(num(i.power) || 0), guessed: i.powerMeasured === false || (i.powerMeasured === undefined && i.psuBypass === true), best: Math.max(best || 0, num(i.bestDiff) || 0), bestNow: num(i.bestSessionDiff) || 0,
+    should: Math.round((num(i.smallCoreCount) || 0) * mhz * 1e6),      // each of its cores, once a cycle: what it can do at this speed
+    temp: { in: temp('temp1'), out: temp('temp2') || num(i.temp) || 0, warn: num(th.warn) || 60, hot: num(th.hot) || 62, danger: num(th.danger) || num(i.overheat_temp) || 75, cool: num(all.rebootCooldown) || 50, blind: i.ignoreTempSensorFault === true },
+    fan: { pct: Math.round(num(i.fanspeed) || 0), rpm, auto: !!Number(i.autofanspeed), target: Math.round(num(i.pidTargetTemp) || 55), hand: Math.round(num(i.manualFanSpeed) || num(i.fanspeed) || 60), pid: [i.pidP, i.pidI, i.pidD].every((x) => num(x) !== null) ? [num(i.pidP), num(i.pidI), num(i.pidD)] : null }, early: typeof i.autoPowerOn === 'boolean' ? i.autoPowerOn : null,
     slots: boards.map((b) => ({ id: num(b.id) || 0, name: b.connector || '', chips: num(b.chips) || 0, chip: b.asicModel || '', th: Math.round((num(b.hashrate) || 0) * 1e9), mhz: Math.round(num(b.frequency) || 0), in: num(b.temp1) || 0, out: num(b.temp2) || 0, ...ofChips(b),
-      on: b.enabled !== false, state: !(num(b.chips) > 0) ? (b.enabled === false ? 'off' : 'empty') : b.enabled === false ? 'off' : /fault|error/i.test(`${b.runtimeState} ${b.state}`) || b.faultReason ? 'fault' : num(b.hashrate) > 0 ? 'mining' : 'starting' })),
+      on: b.enabled !== false, apart: { on: b.freqOverride === true, mhz: Math.round(num(b.freqOverrideMhz) || 0) }, state: !(num(b.chips) > 0) ? (b.enabled === false ? 'off' : 'empty') : b.enabled === false ? 'off' : /fault|error/i.test(`${b.runtimeState} ${b.state}`) || b.faultReason ? 'fault' : num(b.hashrate) > 0 ? 'mining' : 'starting' })),
     shares: { ok: num(i.sharesAccepted) || 0, no: num(i.sharesRejected) || 0 },
     pools: pools.map((p, n) => {
-      const mine = ours.has(Number(p.port)), host = String(p.host || p.url || '').replace(/^[a-z0-9+]+:\/\//i, '').replace(/[/:].*$/, '');
-      return { name: mine ? coin : host || '?', mine, backup: n > 0, what: `${/2/.test(String(p.protocol)) ? 'SV2' : 'SV1'} · ${p.port}`, diff: num(p.poolDifficulty) || 0, ok: num(p.accepted) || 0, no: num(p.rejected) || 0, alive: p.status ? p.status === 'alive' : p.connected !== false, used: (i.stratum.usingFallback ? 1 : 0) === n };
+      const host = (P.linkOf(p.url) || P.linkOf(p.host) || {}).host || '', mine = ours.has(Number(p.port)) && atHome(host);
+      return { name: mine ? coin : host || '?', mine, backup: n > 0, what: `${/2/.test(String(p.protocol)) ? 'SV2' : 'SV1'} · ${p.port}`, diff: num(p.poolDifficulty) || 0, ok: num(p.accepted) || 0, no: num(p.rejected) || 0, best: num(p.bestDiff) || 0, alive: p.status ? p.status === 'alive' : p.connected !== false, used: (i.stratum.usingFallback ? 1 : 0) === n };
     }),
-    chart: { says: line('hr').map(([t, v]) => [t, v]), temp: line('t'), fan: line('f') },
-    volt: { fixed: i.psuBypass === true, mv: num(i.coreVoltageActual) || num(i.voltage) || 0, lo: Math.round(num(i.minVoltage) * 1000), hi: Math.round(num(i.maxVoltage) * 1000) },      // fixed: it can't measure it either, and says what was typed in
+    chart: { says: line('hr').map(([t, v]) => [t, v]), temp: line('t'), fan: line('f'), day },
+    volt: { fixed: i.psuBypass === true, mv: num(i.coreVoltageActual) || num(i.voltage) || 0, lo: Math.round(num(i.minVoltage) * 1000), hi: Math.round(num(i.maxVoltage) * 1000), set: Math.round(num(i.targetVoltage) || num(i.coreVoltage) || 0), typed: Math.round(num(i.bypassVoltage) || 0) },      // fixed: it can't measure it either, and says what was typed in
+    oil: { on: i.immersionMode === true, more: num((all.immersion || {}).offset) ?? num(sink.tempOffset) ?? 15, pump: num(sink.pumpChannel), speed: num(sink.pumpSpeed), cooler: num(sink.radiatorChannel) },
+    free: { on: i.bdocMode === true, at: num((all.bdoc || {}).bdocOverheat) || num(i.bdocOverheatTemp) || 95 },
+    presets: Array.isArray(a.userPresets) ? a.userPresets.filter((p) => p && p.name).slice(0, 24).map((p) => ({ name: String(p.name).slice(0, 40), mhz: Math.round(num(p.frequency) || 0), mv: Math.round((num(p.voltage) || 0) * (num(p.voltage) < 100 ? 1000 : 1)) })) : null,
     chips: { n: live.reduce((k, b) => k + num(b.chips), 0) || num(i.asicCount) || 0, of: live.reduce((k, b) => k + Math.max(num(b.chipsPerBoard) || 0, num(b.chips)), 0), kind: first.asicModel || i.ASICModel || '' },
-    sys: { name: i.hostname || '', ip, cable: !!Number(i.ethConnected ?? i.ethLinkUp ?? 1), got: num(i.ethRxTotalMB), sent: num(i.ethTxTotalMB), cpuMhz: num(i.cpuFreqMhz), cpuTemp: num(i.cpuTemp), load: num(i.cpuLoad1m), ram: [num(i.ramUsedMb), num(i.ramTotalMb)] },
+    sys: { name: i.hostname || '', ip, cable: !!Number(i.ethConnected ?? i.ethLinkUp ?? 1), got: num(i.ethRxTotalMB), sent: num(i.ethTxTotalMB), down: num(i.ethRxKbps), up: num(i.ethTxKbps), mac: String(i.ethMac || i.macAddr || ''), dhcp: i.ethUseDHCP === undefined ? null : !!Number(i.ethUseDHCP), cpuMhz: num(i.cpuFreqMhz), cpuTemp: num(i.cpuTemp), load: num(i.cpuLoad1m), loads: [num(i.cpuLoad5m), num(i.cpuLoad15m)], ram: [num(i.ramUsedMb), num(i.ramTotalMb)] },
     log: String(log || '').split('\n').filter((l) => l.trim()).slice(-14).map((l) => l.replace(/\u001b\[[0-9;]*m/g, '').replace(LONG, '$1…$2').slice(0, 160)),
     power,      // null: it has no switch for its boards, 'running' or 'idle'
   };
@@ -161,37 +169,65 @@ function hourOf(shares, now = Date.now()) {
 
 // ── What it is told ─────────────────────────────────────────────────────────
 // Only what was changed, each within its bounds. → { ok, error?, message? }. Not its little screen: "The board dont have it anyways!"
-const whole = (v, a, b) => (num(v) === null ? null : keep(Math.round(num(v)), a, b));
-function writes(v = {}) {
-  const sys = {}, heat = {}; let m;
-  if ((m = whole(v.mhz, 100, 1200)) !== null) sys.frequency = m;
+const whole = (v, a, b) => (num(v) === null ? null : keep(Math.round(num(v)), a, b)), NAME = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/i;
+// i: what it says of itself. Its pump and its radiator are one thing for it, so what isn't changed goes along
+function writes(v = {}, i = {}) {
+  const sys = {}, heat = {}, normal = {}, sink = {}; let m;
+  const into = (o, k, x, a, b) => { if ((m = whole(x, a, b)) !== null) o[k] = m; }, yes = (k, x) => { if (typeof x === 'boolean') sys[k] = x; };
+  into(sys, 'frequency', v.mhz, 100, 1200);
   if (v.auto !== undefined) sys.autofanspeed = v.auto ? 1 : 0;
-  if ((m = whole(v.hand, 20, 100)) !== null && v.auto !== true) sys.fanspeed = m;
-  if ((m = whole(v.target, 40, 70)) !== null) sys.pidTargetTemp = m;
-  for (const [k, a, b] of [['warn', 40, 85], ['hot', 40, 85], ['danger', 50, 90]]) if ((m = whole(v[k], a, b)) !== null) heat[k] = m;
+  if (v.auto !== true) into(sys, 'fanspeed', v.hand, 20, 100);
+  into(sys, 'pidTargetTemp', v.target, 40, 70);
+  // 3.9.73, the rest of what its own page has: the power supply, oil instead of air, a sensor that fails, no limits, its name
+  yes('psuBypass', v.fixed); into(sys, 'bypassVoltage', v.typed, 10000, 16000); into(sys, 'coreVoltage', v.mv, 10000, 16000);
+  yes('immersionMode', v.oil); into(sink, 'pumpChannel', v.pump, 1, 4); into(sink, 'pumpSpeed', v.speed, 20, 100); into(sink, 'radiatorChannel', v.cooler, 1, 4); into(sink, 'tempOffset', v.more, 0, 30); if (Object.keys(sink).length) sys.immersionConfig = { ...(i && i.immersionConfig), ...sink };
+  yes('ignoreTempSensorFault', v.blind); yes('bdocMode', v.free); into(sys, 'bdocOverheatTemp', v.freeAt, 50, 120); yes('autoPowerOn', v.early);
+  for (const [k, x, b] of [['pidP', v.p, 50], ['pidI', v.i, 10], ['pidD', v.d, 20]]) if (num(x) !== null) sys[k] = Math.round(keep(num(x), 0, b) * 100) / 100;      // how its fans follow the heat
+  if (typeof v.name === 'string' && NAME.test(v.name.trim())) sys.hostname = v.name.trim();
+  for (const [k, a, b] of [['warn', 40, 85], ['hot', 40, 85], ['danger', 50, 90]]) into(normal, k, v[k], a, b);
+  if (Object.keys(normal).length) heat.normal = normal; if ((m = whole(v.more, 0, 30)) !== null) heat.immersion = { offset: m }; if ((m = whole(v.freeAt, 50, 120)) !== null) heat.bdoc = { bdocOverheat: m }; into(heat, 'rebootCooldown', v.cool, 20, 80);
   return { sys, heat };
 }
-async function tell(ip, what, v = {}) {
+// It says "ok" to what it doesn't know, too. What it then shows differently was not taken → the first of them, or ''
+const SHOWN = ['psuBypass', 'bypassVoltage', 'immersionMode', 'ignoreTempSensorFault', 'bdocMode', 'bdocOverheatTemp', 'autoPowerOn', 'pidP', 'pidI', 'pidD'];
+const refusedOf = (sys, i) => SHOWN.find((k) => k in sys && k in i && (typeof sys[k] === 'number' ? Math.abs(Number(i[k]) - sys[k]) > 0.02 * Math.max(1, sys[k]) : i[k] !== sys[k])) || '';
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// its pools (machine-pools.js): that takes as long as its mining needs to start again
+const setPools = (ip, v, o = {}) => P.setPools(ip, v, { ask, restart: (at) => tnaRestart(at, false), ...o });
+async function tell(ip, what, v = {}, wait = 1200) {
   const say = (r) => (r.ok ? { ok: true, ...(r.how ? { how: r.how } : {}) } : { ok: false, error: r.unknown ? 'unknown' : r.error || 'http_' + r.status, message: r.message || undefined });
   if (what === 'set') {
-    const { sys, heat } = writes(v); if (!Object.keys(sys).length && !Object.keys(heat).length) return { ok: false, error: 'empty' };
-    if (heat.warn > heat.hot || heat.hot > heat.danger || heat.warn > heat.danger) return { ok: false, error: 'order' };
+    const had = ['pump', 'speed', 'cooler', 'more'].some((k) => k in v) ? (await ask(ip, '/api/system/info')).json : null, { sys, heat } = writes(v, had || {}), n = heat.normal || {}; if (!Object.keys(sys).length && !Object.keys(heat).length) return { ok: false, error: 'empty' };
+    if (n.warn > n.hot || n.hot > n.danger || n.warn > n.danger) return { ok: false, error: 'order' };
     if (Object.keys(sys).length) { const r = await ask(ip, '/api/system', { method: 'PATCH', body: sys }); if (!r.ok) return say(r); }
-    if (Object.keys(heat).length) { const r = await ask(ip, '/api/thermal/thresholds', { method: 'PATCH', body: { normal: heat } }); if (!r.ok) return say(r); }
+    if (Object.keys(heat).length) { const r = await ask(ip, '/api/thermal/thresholds', { method: 'PATCH', body: heat }); if (!r.ok) return say(r); }
+    if (SHOWN.some((k) => k in sys)) { await pause(wait); const i = await ask(ip, '/api/system/info'); if (i.json && refusedOf(sys, i.json)) return { ok: false, error: 'not_taken' }; }
     return { ok: true };
+  }
+  // its own presets: a name for a speed and a voltage. It keeps them for each kind of chip
+  if (what === 'keep' || what === 'forget') {
+    const name = String(v.name || '').trim().slice(0, 40); if (!name) return { ok: false, error: 'empty' };
+    if (what === 'forget') return say(await ask(ip, `/api/presets/${encodeURIComponent(name)}`, { method: 'DELETE' }));
+    const i = (await ask(ip, '/api/system/info')).json || {}, mhz = whole(v.mhz, 100, 1200), mv = whole(v.mv, 10000, 16000) || Math.round(num(i.coreVoltage) || 0); if (mhz === null || !i.ASICModel) return { ok: false, error: 'silent' };
+    return say(await ask(ip, '/api/presets', { method: 'POST', body: { name, chip: i.ASICModel, frequency: mhz, voltage: mv / 1000 } }));
   }
   const id = whole(v.board, 0, 7);
   if (what === 'restart' || what === 'reboot') return say((await tnaRestart(ip, what === 'reboot')) || { ok: false, error: 'silent' });
   if (what === 'off') return say(await ask(ip, '/api/power/off', { method: 'POST', body: {} }));
   if (what === 'on') return say(await tnaPowerOn(ip));
   if (what === 'board' && id !== null) return say(await ask(ip, `/api/board/${id}/reset`, { method: 'POST', body: {} }));
+  if (what === 'apart' && id !== null) { const mhz = whole(v.mhz, 100, 1200); return v.on && mhz === null ? { ok: false, error: 'empty' } : say(await ask(ip, `/api/board/${id}/frequency`, { method: 'POST', body: { override: !!v.on, ...(mhz === null ? null : { mhz }) } })); }
   if (what === 'enable' && id !== null) return say(await ask(ip, `/api/board/${id}/enable`, { method: 'POST', body: { enabled: !!v.on } }));
   if (what === 'ping') {
-    const i = await ask(ip, '/api/system/info'), p = i.json && i.json.stratum && Array.isArray(i.json.stratum.pools) ? i.json.stratum.pools.find((x, n) => n === (whole(v.pool, 0, 7) || 0)) : null, host = p && String(p.host || p.url || '').replace(/^[a-z0-9+]+:\/\//i, '').replace(/[/:].*$/, '');
+    const i = await ask(ip, '/api/system/info'), p = i.json && i.json.stratum && Array.isArray(i.json.stratum.pools) ? i.json.stratum.pools.find((x, n) => n === (whole(v.pool, 0, 7) || 0)) : null, host = p && (P.linkOf(p.url) || P.linkOf(p.host) || {}).host;
     if (!host) return { ok: false, error: 'none' }; const r = await ask(ip, '/api/system/ping', { method: 'POST', body: { target: host }, wait: 12000 });
     return r.ok && r.json && r.json.success ? { ok: true, ms: Math.round((num(r.json.rtt) || 0) * 10) / 10 } : { ok: false, error: r.unknown ? 'unknown' : 'silent' };
   }
   return { ok: false, error: 'bad_action' };
 }
 
-module.exports = { triedOn, ask, look, tidy, tell, writes, noteLog, twiceOf, known, chipsFrom, lastOf, sharesOf, arrived, hourOf, refused, counts };
+// its pools as they are, for the form on its page: with its keys and names, so only when it is opened
+async function poolsNow(ip) { const r = await ask(ip, '/api/system/info'), l = P.poolsOf(r.json); return l ? { ok: true, pools: l.map(({ quota, pass, ...p }) => ({ ...p, pass: pass === null ? '' : pass })) } : { ok: false, error: r.ok || r.unknown ? 'unknown' : r.error || 'silent' }; }
+
+module.exports = { triedOn, ask, look, tidy, tell, writes, setPools, createPoolJobs: P.createPoolJobs, poolsNow, noteLog, twiceOf, known, chipsFrom, lastOf, sharesOf, arrived, hourOf, refused, counts };

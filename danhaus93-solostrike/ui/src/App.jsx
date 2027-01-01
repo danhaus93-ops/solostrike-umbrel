@@ -15068,7 +15068,8 @@ function WorkerDetailModal({ tt = (x) => x, worker, care = null, onClose, aliase
           </div>
         </div>
       </div>
-      {whole && createPortal(<MachinePage worker={w} title={displayName(w.name, aliases)} onClose={() => setWhole(false)} tt={tt}/>, document.body)}
+      {whole && createPortal(<MachinePage worker={w} title={displayName(w.name, aliases)} first={whole === true ? 'Overview' : whole} onClose={() => setWhole(false)} tt={tt}
+        here={{ app: IS_CASH ? 'LoneStrike Cash' : 'LoneStrike', host: stratumHost(), sv1: LS_PORTS.main, sv2: LS_PORTS.sv2, key: LS_PORTS.sv2Pubkey || '', user: w.name }}/>, document.body)}
     </div>
   );
 }

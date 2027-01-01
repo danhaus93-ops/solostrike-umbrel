@@ -2008,12 +2008,23 @@ app.get('/api/miners/machine/:workerName/shares', async (req, res) => {
     res.json({ ok: true, hours: 6, shares: all.good.length, chips: by(all.good), late: by(all.good.filter((s) => s[0] * 1000 > Date.now() - 7200e3)), last: machine.lastOf(all.good, chip, many), arrived: machine.arrived(all.good), hour: machine.hourOf(all.good), refused: { all: !six, of: machine.refused(all.bad, six ? 0 : Date.now() - up * 1000) } });
   } catch (e) { machineShares.delete(name); console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
 });
+// 3.9.73: its pools for the form, with their keys and names, so only when somebody opens it. New ones are set here at leisure, its
+// mining has to start again for them (machine-pools.js); the page asks how it went
+const poolJobs = machine.createPoolJobs((ip, v) => machine.setPools(ip, v)), ASKED_WRONG = ['bad_action', 'empty', 'order', 'none', 'host', 'port', 'key', 'user'];
+app.get('/api/miners/machine/:workerName/pools', async (req, res) => {
+  const name = req.params.workerName, { ip, tna } = machineOf(name); if (!ip) return res.status(404).json({ ok: false, error: 'no_ip' }); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
+  try { const job = poolJobs.of(name); if (job && job.state === 'going') return res.json({ ok: true, pools: null, job }); const r = await machine.poolsNow(ip); res.status(r.ok ? 200 : 502).json({ ...r, job }); } catch (e) { console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
+});
 app.post('/api/miners/machine/:workerName', async (req, res) => {
   const name = req.params.workerName, { ip, tna } = machineOf(name), b = req.body && typeof req.body === 'object' ? req.body : {}; if (!ip) return res.status(404).json({ ok: false, error: 'no_ip' }); if (!tna) return res.status(409).json({ ok: false, error: 'other' });
   try {
-    const r = await machine.tell(ip, String(b.what || ''), b); if (r.ok && b.what !== 'ping' && minerCare) minerCare.hands(name, b.what === 'off');
+    let r; if (b.what === 'pools') {
+      const job = poolJobs.start(name, ip, b); if (!job) return res.status(409).json({ ok: false, error: 'busy' }); job.done.then(() => pollOneMiner(name)).catch(() => {});
+      r = await Promise.race([job.done, new Promise((done) => setTimeout(done, 4000, { ok: true, how: 'going' }))]);      // what was typed wrong is known at once
+    } else r = await machine.tell(ip, String(b.what || ''), b);
+    if (r.ok && b.what !== 'ping' && minerCare) minerCare.hands(name, b.what === 'off');
     if (r.ok) pollOneMiner(name).catch(() => {});
-    res.status(r.ok ? 200 : ['bad_action', 'empty', 'order', 'none'].includes(r.error) ? 400 : 502).json(r);
+    res.status(r.ok ? 200 : ASKED_WRONG.includes(r.error) ? 400 : 502).json(r);
   } catch (e) { console.error('[api error]', req.method, req.path, e && (e.stack || e.message)); res.status(500).json({ ok: false, error: 'odd' }); }
 });
 
