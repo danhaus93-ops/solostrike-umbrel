@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.70"
+version: "3.9.71"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,33 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.71 — It says when something is wrong
+
+
+  🔴 Your Bitcoin node is gone or still starting, or the pool itself has stopped: now the top of the screen says so, and for how long. MINING stood there in green through all of it. Also on a computer and on the wall.
+
+
+  🔁 When a part of the app crashes, the rest finds it again by itself. Your Umbrel can give it another address when it comes back, and then the dashboard stayed dead, or the TLS port silent, until you restarted the app.
+
+
+  📱 Turning your phone while the page loads no longer leaves it empty, and when nothing answers, it says that it is connecting.
+
+
+  ⛏️ A rental's card goes on striking. When the pickaxe's picture got lost while the page loaded, or a phone had put the page to sleep, the shares struck with nothing until you opened the app again. On a phone set to Reduce Motion the pickaxes now show as well, standing still.
+
+
+  🔧 Miner care waits while your node is away. Somebody with a single miner would have had it restarted, and even its power cut, for something that isn't its fault.
+
+
+  🏆 Every block has room in the trophy case: from the third on they were cut off. And a small miner's chance is no longer 0%.
+
+
+  🖥️ On a computer, a message no longer covers the logo, the ticker and the settings, and a tap on a port copies the address you set.
+
+
+  🧹 And what else a scan of every card, window, button and message turned up: why an S19 XP runs slower than you set it, a miner that hangs up in the middle of its answer, files with tomorrow's date in the evening, names that were cut, and more.
+
+
   v3.9.70 — An S19 XP on your phone
 
 
