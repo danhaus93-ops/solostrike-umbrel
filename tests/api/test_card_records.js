@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const SRC = path.join(__dirname, '../../danhaus93-solostrike/api/src/');
-const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice, GONE_MS, MAX_OUTAGES } = require(SRC + 'card-records.js');
+const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice, cleanWatts, GONE_MS, MAX_OUTAGES } = require(SRC + 'card-records.js');
 const { transformState } = require(SRC + 'state-transform.js');
 
 const T0 = Date.UTC(2026, 11, 20, 8), MIN = 60e3, H = 60 * MIN;
@@ -85,6 +85,9 @@ test('the epochs: a few headers a poll, each once, and one more with every chang
 test('the price of a kWh', () => {
   for (const [v, want] of [[0.12, 0.12], ['0.12', 0.12], ['0,31', 0.31], [31, 31], [0, null], ['', null], [null, null], [0.1234567, 0.12346]]) assert.equal(cleanPrice(v), want, String(v));
   for (const v of ['abc', -1, NaN, Infinity, 1e9, {}, [], true]) assert.equal(cleanPrice(v), undefined, String(v));
+  // and the watts on the BareBones page (3.9.71)
+  for (const [v, want] of [[905, 905], ['905', 905], ['905,6', 906], [0, null], ['', null], [null, null], [0.2, null], [1e7, 1e7]]) assert.equal(cleanWatts(v), want, String(v));
+  for (const v of ['abc', -1, NaN, Infinity, 2e7, {}, [], true]) assert.equal(cleanWatts(v), undefined, String(v));
 });
 
 test('the page gets them: whole on loading, and in a broadcast only right after a change', () => {

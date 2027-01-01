@@ -190,6 +190,19 @@ export const NEWS = [
       'Want to see it now? Settings → Hunt → Preview Celebration.',
     ],
   },
+  // 3.9.71 (LoneStrike Cash Dev 1.5.54): the page LoneStrike Cash had until 1.4.82, as a theme (components/bare)
+  {
+    id: 'barebones-bch-2027-01',
+    v: '3.9.71', on: '2027-01-01',
+    coin: 'bch',
+    tag: 'New',
+    title: 'BareBones: the old page is back',
+    picture: { src: '/news/barebones.webp?v=3f499ec5', alt: 'BareBones on a phone: one plain page' },
+    lines: [
+      'You asked for it: one plain page with every setting of the pool right on it, the way LoneStrike Cash started out.',
+      'Settings → Themes → BareBones. The small gear at the top brings you back to the other themes.',
+    ],
+  },
   // 3.9.40 (LoneStrike Cash Dev 1.5.25): the four looks only LoneStrike Cash has
   {
     id: 'four-looks-bch-2026-12',

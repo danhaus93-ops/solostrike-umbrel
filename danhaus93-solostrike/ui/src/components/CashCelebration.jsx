@@ -54,7 +54,7 @@ function roundRect(ctx, x, y, w, h, r) {
 
 // 3.9.62: with the difficulty of a real block in it, the line with its height broke in two on a phone, from edge to edge. So its
 // letters are as large as one line allows. words: what it says; rim: the plate around it and what is left free beside it, in pixels
-const oneLine = (words, rim, most) => `clamp(9.5px, calc((100vw - ${rim}px) / ${[...words].reduce((n, c) => n + (c.codePointAt(0) > 0x2e80 ? 1.02 : 0.612), 0).toFixed(2)}), ${most}px)`;
+export const oneLine = (words, rim, most) => `clamp(9.5px, calc((100vw - ${rim}px) / ${[...words].reduce((n, c) => n + (c.codePointAt(0) > 0x2e80 ? 1.02 : 0.612), 0).toFixed(2)}), ${most}px)`;
 
 export default function CashCelebration({ block, onDismiss, tt = (x) => x }) {
   const rootRef = useRef(null);

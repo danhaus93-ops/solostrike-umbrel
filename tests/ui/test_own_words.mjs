@@ -109,7 +109,7 @@ function asked() {
 // that a label's name brings along (the regions' codes, a wing's parts)
 const SAME = new RegExp(`^(?:${[
   'API', 'ZMQ', 'TLS(?: :4333)?', 'SV2', 'ckpool', 'CKPOOL', 'nostr', 'WebGL', 'Webhooks?', '\\{n\\} strikes?', 'J/TH', 'ASIC(?: °C)?', 'VR °C', 'BTC(?: ⛓)?', 'BCH', 'Bitcoin(?: Cash| Core| Cash Node)?', '⬇ CSV',
-  'LoneStrike(?: Cash)?', '(?:📡 )?P(?:ulse|ULSE)', 'The Hunt', 'Hunt', 'Hashrate', 'STRIKES', 'Strikes?', 'STRIKERS?', '[Ss]trikers?', 'Umbrel', 'StartOS', 'Discord', 'Slack', 'NiceHash',
+  'LoneStrike(?: Cash)?', 'BareBones', '(?:📡 )?P(?:ulse|ULSE)', 'The Hunt', 'Hunt', 'Hashrate', 'STRIKES', 'Strikes?', 'STRIKERS?', '[Ss]trikers?', 'Umbrel', 'StartOS', 'Discord', 'Slack', 'NiceHash',
   'bc1q\\.\\.\\.', 'https://…', '[A-Z]{2,3}', 'EM', 'hand|arm|cover|lining|body|wing|tail',
   '(?:Bitaxe|Nerd|Gekko|Hammer|Jingle|Lucky Miner|Avalon|FutureBit|Braiins|BitDSK|Heatbit|Antminer|Whatsminer).*',
 ].join('|')})$`);

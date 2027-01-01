@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useMatch, PHONE } from './use-match.js';
 import { usePool } from './hooks/usePool.js';
+import { useCashPool } from './hooks/useCashPool.js';
 import useEscape from './hooks/useEscape.js';
 import Readout from './components/steam/Readout.jsx';
 import SteamFound, { headSize } from './components/steam/SteamFound.jsx';
@@ -43,7 +44,7 @@ import { RAIN_PLAIN, createRain, rainPainter } from './hash-rain.js';
 import { fieldOf, hashOf, huntRate, knownShares, lightMap, noteShare, passesOf, shareAt, sharesTaken, spotOf } from './hunt-shares.js';
 import { FieldLines, HashLines } from './components/hunt/HuntLines.jsx';
 import { createNonceFieldWebGL } from './nonce-field-webgl.js';
-import { THEMES, PICKER_IDS, HOLIDAYS_ID, LS_THEME_KEY, getThemeById, activeThemeId, loadTheme, shownThemeId, saveTheme } from './themes.js';
+import { THEMES, PICKER_IDS, HOLIDAYS_ID, LS_THEME_KEY, getThemeById, activeThemeId, isBare, loadTheme, shownThemeId, saveTheme } from './themes.js';
 import { holidayFor, detectRegion, loadHolidayRegion, saveHolidayRegion, HOLIDAY_REGIONS,
          HOLIDAY_PREVIEW_ORDER, HOLIDAY_FF_SPEED, loadHolidayPreview, saveHolidayPreview, stepHolidayPreview,
          loadHolidayFastForward, saveHolidayFastForward, holidayCountdown, bitcoinDay, halvingAt,
@@ -73,6 +74,8 @@ import FitLine from './components/FitLine.jsx';
 import Trouble from './components/Trouble.jsx';
 import { stateWord } from './trouble.js';
 import FootLine, { EngineName, engineOf } from './components/FootLine.jsx';
+import BareBones, { BareLoading } from './components/bare/BareBones.jsx';
+import OldParty from './components/bare/OldParty.jsx';
 import { ownName } from './workerName.js';
 import ThemeCoin from './components/ThemeCoin.jsx';
 import { COINS } from './themeCoins.js';
@@ -610,6 +613,7 @@ const LS_LANG = 'ss_lang_v1'; // v1.12.x: UI language
 const LS_LANG_TOLD = 'ss_lang_told_v1'; // 3.9.46: the one this browser told the pool last (poolLang.js)
 const LS_HOME_TOLD = 'ls_home_told_v1'; // 3.9.51: its time zone and money, likewise (poolHome.js)
 const LS_VISIBLE_CARDS   = 'ss_visible_cards_v1';
+const LS_BARE_PARTY_OFF  = 'celebOff';              // 3.9.71: the name the old page had for it, so whoever had switched it off has it off
 const LS_DEBUG_SETTINGS  = 'ss_debug_settings_v1';
 
 const DEFAULT_TICKER_SPEED = 14;
@@ -6341,6 +6345,7 @@ function HealthDetailModal({ tt = (x) => x, initialHealth, onClose }) {
 // ── Settings Modal ────────────────────────────────────────────────────────────
 function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveConfig, currentConfig, currency, onCurrencyChange, onResetLayout, workers, aliases, onAliasesChange, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, lang = 'en', onLangChange, visibleCards, onVisibleCardsChange, networkStats, onNetworkStatsRefresh, carouselEnabled, onCarouselChange, pulseAnim, onPulseAnimChange, huntAnim, onHuntAnimChange, onPreviewCelebration, onPreviewRental = null, poolPin, onPoolPinChange, rosterFlag, onRosterFlagChange, debugSettings, onDebugSettingsChange, themeId, onThemeChange, holPreview, onHolPreview }) {
   useEscape(onClose);
+  const bare = isBare(themeId);      // 3.9.71
   const [tab, setTab] = useState(() => (typeof initialTab === 'string' ? initialTab : 'main'));
   const tt = useMemo(() => makeTT(lang), [lang]);
   const [addr, setAddr] = useState(currentConfig?.payoutAddress || '');
@@ -6383,7 +6388,7 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
             ['language','Language'],
             ['privacy','Privacy'],
             ['pulse','Pulse'],
-            ['hunt','Hunt'],
+            ...(bare ? [] : [['hunt','Hunt']]),      // (its preview of a found block is right on the BareBones page)
             ['themes','Themes'],
             ['aliases','My miners'],      // 3.9.51: their care and their limits, too; its name in the links stays
             ['webhooks','Webhooks'],
@@ -6406,7 +6411,7 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
             submit={submit} saved={saved} loading={loading}/>
         )}
         {tab==='display' && (
-          <DisplayTab tt={tt} onStartWall={onStartWall} stripSettings={stripSettings} onStripSettingsChange={onStripSettingsChange}
+          <DisplayTab tt={tt} bare={bare} onStartWall={onStartWall} stripSettings={stripSettings} onStripSettingsChange={onStripSettingsChange}
             tickerSettings={tickerSettings} onTickerSettingsChange={onTickerSettingsChange}
             minimalMode={minimalMode} onMinimalModeChange={onMinimalModeChange}
             performanceMode={performanceMode} onPerformanceModeChange={onPerformanceModeChange}
@@ -6451,7 +6456,7 @@ function SettingsModal({ initialTab = null, onStartWall = null, onClose, saveCon
         )}
         {tab==='help' && (
           <ReportProblem tt={tt} version={SHOWN_VERSION} privateMode={!!currentConfig?.privateMode} page={{ theme: document.documentElement.dataset.theme, lang, version: APP_VERSION,
-            layout: isMobileView ? (carouselEnabled ? 'one card at a time' : 'cards one below the other') : (desktopCardMode ? 'card grid' : 'six pages') }}/>
+            layout: bare ? 'BareBones, one plain page' : isMobileView ? (carouselEnabled ? 'one card at a time' : 'cards one below the other') : (desktopCardMode ? 'card grid' : 'six pages') }}/>
         )}
       </div>
     </div>
@@ -6638,107 +6643,13 @@ function MainTab({tt=(x)=>x,addr,setAddr,elsewhere=[],currency,onCurrencyChange,
 // ── Pool tab (LoneStrike Cash) ───────────────────────────────────────────────
 // Cash's pool settings, as Cash 1.4.x had them: the difficulty range its V1
 // pool hands out, and its Stratum V2 pool (payout address, share rate,
-// extranonce2 size, idle-worker timeout) with the SV2 log for support. The API
-// relays them to Cash's engine service (api/src/server.js /api/cash/*).
+// extranonce2 size, idle-worker timeout) with the SV2 log for support. What they
+// do is in hooks/useCashPool.js, for the BareBones theme as well (3.9.71).
 function CashPoolTab({ tt = (x) => x }) {
-  const [diff, setDiff] = useState({ min: '', start: '', max: '' });
-  const [diffMsg, setDiffMsg] = useState(null);      // { ok, text }
-  const [diffBusy, setDiffBusy] = useState(false);
-  const [sv2, setSv2] = useState(null);              // the engine's GET /api/sv2
-  const [sv2Down, setSv2Down] = useState(false);
-  const [form, setForm] = useState({ address: '', spm: '', xn: '', ttl: '' });
-  const [sv2Msg, setSv2Msg] = useState(null);
-  const [sv2Busy, setSv2Busy] = useState(false);
-  const [logMsg, setLogMsg] = useState(null);
+  const { diff, setDiff, diffMsg, diffBusy, saveDiff, sv2, on: sv2On, down: sv2Down, noEngine, form, setField: setF, sv2Msg, sv2Busy, saveSv2, pending, logMsg, downloadLog, url } = useCashPool(tt);
   const [copied, setCopied] = useState('');
-  const touched = useRef({});                        // fields the user has typed in
-
-  const loadDiff = useCallback(async () => {
-    try {
-      const r = await fetch('/api/cash/diff');
-      const j = await r.json();
-      if (r.ok) setDiff({ min: String(j.min ?? ''), start: String(j.start ?? ''), max: String(j.max ?? 0) });
-    } catch (e) { /* keep what is shown */ }
-  }, []);
-  const loadSv2 = useCallback(async () => {
-    try {
-      const r = await fetch('/api/cash/sv2');
-      if (!r.ok) { setSv2Down(true); return; }
-      const j = await r.json();
-      setSv2(j); setSv2Down(false);
-      setForm((f) => ({
-        address: touched.current.address ? f.address : (j.address || ''),
-        spm: touched.current.spm ? f.spm : String(j.savedSpm || ''),
-        xn: touched.current.xn ? f.xn : String(j.savedXn || ''),
-        ttl: touched.current.ttl ? f.ttl : String(j.workerTtlMin || ''),
-      }));
-    } catch (e) { setSv2Down(true); }
-  }, []);
-  useEffect(() => {
-    loadDiff(); loadSv2();
-    const id = setInterval(loadSv2, 15000);
-    return () => clearInterval(id);
-  }, [loadDiff, loadSv2]);
-
-  const saveDiff = async () => {
-    setDiffBusy(true); setDiffMsg(null);
-    try {
-      const r = await fetch('/api/cash/diff', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ min: diff.min, start: diff.start, max: diff.max === '' ? 0 : diff.max }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(said(j.error) || tt('Could not save'));
-      setDiff({ min: String(j.min), start: String(j.start), max: String(j.max) });
-      setDiffMsg({ ok: true, text: tt('Saved. The pool restarts with it (about 5 seconds); miners reconnect on their own.') });
-    } catch (e) { setDiffMsg({ ok: false, text: e.message }); }
-    finally { setDiffBusy(false); }
-  };
-
-  const saveSv2 = async () => {
-    const address = form.address.trim();
-    if (address && !isValidBtcAddress(address)) { setSv2Msg({ ok: false, text: tt('Invalid BCH address') }); return; }
-    setSv2Busy(true); setSv2Msg(null);
-    try {
-      const r = await fetch('/api/cash/sv2', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ address, sharesPerMinute: form.spm, extranonce2Bytes: form.xn, workerTtlMin: form.ttl }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || j.ok === false) throw new Error(j.error === 'engine-unreachable' ? tt("Cash's engine is not answering. Try again in a minute.") : (said(j.error) || tt('Could not save')));
-      touched.current = {};
-      setSv2Msg({ ok: true, text: j.enabled
-        ? tt('SV2 is on. Its port answers in about 10 seconds.')
-        : tt('SV2 is off. Restart the app to stop its pool.') });
-      loadSv2();
-    } catch (e) { setSv2Msg({ ok: false, text: e.message }); }
-    finally { setSv2Busy(false); }
-  };
-
-  // The log comes through the API, which needs this browser's key, so it is
-  // fetched and handed over as a file rather than linked
-  const downloadLog = async (raw) => {
-    setLogMsg(null);
-    try {
-      const r = await fetch('/api/cash/sv2/log?tail=4000' + (raw ? '&raw=1' : ''));
-      if (!r.ok) throw new Error(r.status === 502 ? tt("Cash's engine is not answering. Try again in a minute.") : 'HTTP ' + r.status);
-      const text = await r.text();
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'lonestrike-cash-sv2' + (raw ? '-raw' : '') + '-' + fileDay() + '.log';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    } catch (e) { setLogMsg(e.message); }
-  };
-
-  const host = stratumHost();
-  const sv2On = !!sv2?.enabled;
-  const sv2Url = sv2On ? `stratum2+tcp://${host}:${LS_PORTS.sv2}${sv2.authorityPub ? '/' + sv2.authorityPub : ''}` : '';
+  const sv2Url = url(stratumHost(), LS_PORTS.sv2);
   const copy = (val, lbl) => { if (val && lsCopyOrShow(val)) { setCopied(lbl); setTimeout(() => setCopied(''), 1500); } };
-  const pending = [];
-  if (sv2?.activeSpm && sv2?.savedSpm && sv2.activeSpm !== sv2.savedSpm) pending.push(tt('Shares per minute') + `: ${tt('saved')} ${sv2.savedSpm}, ${tt('running')} ${sv2.activeSpm}.`);
-  if (sv2?.activeXn && sv2?.savedXn && sv2.activeXn !== sv2.savedXn) pending.push(tt('Extranonce2 bytes') + `: ${tt('saved')} ${sv2.savedXn}, ${tt('running')} ${sv2.activeXn}.`);
 
   const sec = { fontFamily:'var(--fd)', fontSize:'0.62rem', letterSpacing:'0.15em', textTransform:'uppercase', color:'var(--amber)', marginBottom:'0.5rem' };
   const panel = { padding:'0.75rem 0.8rem', background:'var(--bg-raised)', border:'1px solid var(--border)', marginBottom:'0.9rem' };
@@ -6748,7 +6659,6 @@ function CashPoolTab({ tt = (x) => x }) {
   const btn = (busy) => ({ padding:'0.6rem 1rem', background:'var(--amber)', color:'var(--on-hot, #000)', border:'none', fontFamily:'var(--fd)', fontWeight:700, letterSpacing:'0.1em', fontSize:'0.66rem', cursor:busy?'wait':'pointer', textTransform:'uppercase' });
   const ghost = { padding:'0.6rem 0.9rem', background:'transparent', color:'var(--text-1)', border:'1px solid var(--border)', fontFamily:'var(--fd)', fontWeight:600, letterSpacing:'0.1em', fontSize:'0.62rem', cursor:'pointer', textTransform:'uppercase' };
   const msg = (m) => m && <div style={{ fontFamily:'var(--fm)', fontSize:'0.64rem', marginTop:8, color: m.ok ? 'var(--green)' : 'var(--red)' }}>{m.ok ? '✓ ' : '⚠ '}{m.text}</div>;
-  const setF = (k) => (e) => { touched.current[k] = true; setForm({ ...form, [k]: e.target.value }); };
   const row = (label, value, key) => (
     <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:6, minWidth:0 }}>
       <span style={{ ...lbl, marginBottom:0, width:'5.6rem', flexShrink:0 }}>{label}</span>
@@ -6784,7 +6694,7 @@ function CashPoolTab({ tt = (x) => x }) {
           <span style={{ width:8, height:8, borderRadius:'50%', flexShrink:0, background: sv2Down ? 'var(--red)' : sv2On ? 'var(--green)' : 'var(--text-3)',
             boxShadow: sv2On && !sv2Down ? '0 0 8px var(--green)' : 'none' }}/>
           <span style={{ fontFamily:'var(--fd)', fontSize:'0.68rem', fontWeight:700, color: sv2On && !sv2Down ? 'var(--text-1)' : 'var(--text-2)' }}>
-            {sv2Down ? tt("Cash's engine is not answering. Try again in a minute.") : sv2 == null ? tt('Loading…') : sv2On ? tt('On') : tt('Off: save a payout address to turn it on')}
+            {sv2Down ? noEngine : sv2 == null ? tt('Loading…') : sv2On ? tt('On') : tt('Off: save a payout address to turn it on')}
           </span>
         </div>
         {sv2On && row(tt('SV2 URL'), sv2Url, 'sv2url')}
@@ -6903,7 +6813,7 @@ function EitherOr({ id, value, ways, onChange }) {
     </div>
   );
 }
-function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, visibleCards, onVisibleCardsChange, carouselEnabled, onCarouselChange }) {
+function DisplayTab({ tt=(x)=>x, bare = false, onStartWall = null, stripSettings, onStripSettingsChange, tickerSettings, onTickerSettingsChange, minimalMode, onMinimalModeChange, performanceMode, onPerformanceModeChange, desktopCardMode, onDesktopCardModeChange, isMobileView = false, visibleCards, onVisibleCardsChange, carouselEnabled, onCarouselChange }) {
   // v1.11.66: Card Frost slider state. 0 = solid/opaque cards, 40 = default
   // frosted look. Persists to localStorage and drives applyCardFrost().
   const [frost, setFrost] = useState(() => {
@@ -6970,6 +6880,7 @@ function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSetti
     <>
       {onStartWall && <WallSection onStart={onStartWall} tt={tt}/>}
       <SoundsSection tt={tt}/>
+      {bare ? <div data-bare-note="" style={{fontFamily:'var(--fm)', fontSize:'0.66rem', color:'var(--text-2)', lineHeight:1.5}}>{tt('BareBones is one plain page. Cards, layout and ticker are settings of the other themes.')}</div> : <>
       <div style={firstSectionTitle}>▸ {tt('Card Frost')}</div>
       <div style={{padding:'0.75rem 0.8rem', background:'var(--bg-raised)', border:'1px solid var(--border)', marginBottom:'0.9rem'}}>
         <div style={{opacity: solidCards ? 0.4 : 1, pointerEvents: solidCards ? 'none' : 'auto', transition:'opacity 0.15s'}}>
@@ -6997,7 +6908,7 @@ function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSetti
       <div style={firstSectionTitle}>▸ {tt('Minimal Mode')}</div>
       <div style={{display:'flex', alignItems:'center', gap:'0.75rem', marginBottom:'0.5rem', padding:'0.75rem 0.8rem', background: minimalMode?'rgba(0,255,209,0.06)':'var(--bg-raised)', border:`1px solid ${minimalMode?'rgba(0,255,209,0.35)':'var(--border)'}`}}>
         <div style={{flex:1}}>
-          <div style={{fontFamily:'var(--fd)', fontSize:'0.78rem', color: minimalMode?'var(--cyan)':'var(--text-1)', fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase'}}>{tt('Bare Bones UI')}</div>
+          <div style={{fontFamily:'var(--fd)', fontSize:'0.78rem', color: minimalMode?'var(--cyan)':'var(--text-1)', fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase'}}>{tt('Minimal UI')}</div>
           <div style={{fontFamily:'var(--fm)', fontSize:'0.62rem', color:'var(--text-2)', marginTop:3, lineHeight:1.4}}>
             {tt('Hides the ticker and the status, and shows only these cards: {cards}.').replace('{cards}', () => MINIMAL_PRESET.map((id) => tt(ALL_CARDS.find((c) => c.id === id).label)).join(', '))}
           </div>
@@ -7150,6 +7061,7 @@ function DisplayTab({ tt=(x)=>x, onStartWall = null, stripSettings, onStripSetti
       <div style={{fontFamily:'var(--fm)', fontSize:'0.65rem', color:'var(--text-3)', marginTop:'1rem', textAlign:'center', lineHeight:1.4}}>
         {tt('Changes save automatically and persist on this device')}
       </div>
+      </>}
     </>
   );
 }
@@ -15259,7 +15171,7 @@ export default function App() {
   const [performanceMode, setPerformanceMode] = useState(loadPerformanceMode()); // v1.11.41
   const [desktopCardMode, setDesktopCardMode] = useState(loadDesktopCardMode()); // v1.12.x
   const [visibleCards, setVisibleCards] = useState(loadVisibleCards());
-  const [newTrophy, trophyDone] = useNewTrophies(poolState?._loaded ? poolState.trophies : null, !minimalMode && visibleCards.includes('trophies'));      // 3.9.51
+  const [newTrophy, trophyDone] = useNewTrophies(poolState?._loaded ? poolState.trophies : null, !minimalMode && !isBare(shownThemeId()) && visibleCards.includes('trophies'));      // 3.9.51
   // v1.12.0: persisted desktop 3-page order (array of 3 id-arrays) or null.
   const [desktopPages, setDesktopPages] = useState(() => loadDesktopPages());
   const onDesktopPagesChange = useCallback((next) => { setDesktopPages(next); saveDesktopPages(next); }, []);
@@ -15514,6 +15426,7 @@ export default function App() {
   const [holPreview] = useState(() => (IS_CASH ? null : loadHolidayPreview()));
   const [holFF, setHolFF] = useState(() => !!holPreview && loadHolidayFastForward());
   const shownId = holPreview || themeId;
+  const bare = isBare(shownId);      // 3.9.71: LoneStrike Cash's old page, in place of the cards
   const themeRef = useRef(getThemeById(shownId));
   useEffect(() => { themeRef.current = getThemeById(shownId); }, [shownId]);
 
@@ -15696,6 +15609,8 @@ export default function App() {
   // poolState data does NOT trigger a celebration (only real subsequent
   // increments do). localStorage records the last celebrated block height
   // so a page refresh right after a block-found event won't re-fire the modal.
+  const [bareParty, setBareParty] = useState(() => { try { return localStorage.getItem(LS_BARE_PARTY_OFF) !== '1'; } catch { return true; } }), barePartyRef = useRef(bareParty); barePartyRef.current = bareParty;
+  const onBareParty = useCallback((on) => { try { localStorage.setItem(LS_BARE_PARTY_OFF, on ? '0' : '1'); } catch {} setBareParty(on); }, []);
   const [blockFoundCelebration, setBlockFoundCelebration] = useState(null);
   const lastBlockHeightRef = useRef(null);
   useEffect(() => {
@@ -15714,8 +15629,9 @@ export default function App() {
       if (Number.isFinite(last) && last >= height) return;
       localStorage.setItem(LS_LAST_CELEBRATED_BLOCK, String(height));
     } catch {}
+    if (bare && !barePartyRef.current) return;      // its own switch, right on the page
     setBlockFoundCelebration({ block: newest });
-  }, [poolState?.blocks, poolState?._loaded]);
+  }, [poolState?.blocks, poolState?._loaded, bare]);
   // 3.9.41: when the party is closed, the Hunt card goes on with it for a day (huntFound.js);
   // after Settings' preview for a minute, and there you are taken to it
   const [foundPreview, setFoundPreview] = useState(null), partyRef = useRef(null);
@@ -15791,7 +15707,7 @@ export default function App() {
   const onPreviewRental = useCallback(() => {
     setShowSettings(false); setSettingsTab(null); setRentalPreview(Date.now());
   }, []);
-  const useCarousel = isMobile && carouselEnabled;
+  const useCarousel = isMobile && carouselEnabled && !bare;
   // v1.12.x: in desktop card mode there's no DesktopPages apphead, so the
   // global Header + footer must show (same as mobile).
   const desktopCards = !isMobile && desktopCardMode;
@@ -16038,7 +15954,8 @@ export default function App() {
     el.scrollTo({ left: idx * el.clientWidth, behavior: 'smooth' });
   }, []);
 
-  if (!poolState._loaded || !minSplashElapsed) {
+  if (!poolState._loaded || (!minSplashElapsed && !bare)) {
+    if (bare) return <BareLoading tt={tt}/>;
     // LoneStrike Cash: the pickaxe strikes the green block and bills pour out
     if (IS_CASH) return <CashSplash label={tt('Connecting to pool')}/>;
     if (isSteam()) return <SteamSplash label={tt('Connecting to pool')}/>;
@@ -16404,10 +16321,107 @@ export default function App() {
   if (_yrActive) renderableOrder = ['yearreview', ...renderableOrder];
   if (_testBombActive) renderableOrder = ['testbomb', ...renderableOrder];
 
-  const party = blockFoundCelebration && (IS_CASH
+  const party = blockFoundCelebration && (bare ? <OldParty tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/> : IS_CASH
     ? <CashCelebration tt={tt} block={blockFoundCelebration.block} onDismiss={dismissBlockFound}/>
     : <BlockFoundModal tt={tt} block={blockFoundCelebration.block} prices={poolState?.prices} currency={currency} dress={!!holidayDecor} onDismiss={dismissBlockFound}/>);
   const sounds = <Sounds key="sounds" state={poolState} connected={connected} party={blockFoundCelebration} tt={tt}/>;
+  // what comes up over the dashboard: the alerts, the windows, Settings, the news, a block's party
+  const over = (
+    <>
+      <OfflineToasts workers={workers} aliases={aliases} tt={tt}/>
+      <HotMinerBanner workers={workers} aliases={aliases} tt={tt}/>
+      <BlockIssueBanner tt={tt} poolState={poolState} aliases={aliases}/>
+      {selectedWorker && (
+        <WorkerDetailModal tt={tt} worker={selectedWorker} care={poolState?.care} onClose={()=>setSelectedWorker(null)}
+          aliases={aliases} onAliasesChange={onAliasesChange} payoutAddress={poolState?.payoutAddress}
+          notes={notes} onNotesChange={onNotesChange}/>
+      )}
+        {showShareStats && (
+        <ShareStatsModal tt={tt} shares={poolState?.shares} workers={workers} aliases={aliases}
+          onClose={()=>setShowShareStats(false)} onWorkerSelect={setSelectedWorker}
+          trackingSince={poolState?.shareStatsStartedAt}/>
+      )}
+       {showStrikers && (
+        <StrikersModal tt={tt}
+          networkStats={poolState?.networkStats} netDiff={poolState?.network?.difficulty ?? null}
+          onJoinPulse={joinPulse}
+          onClose={()=>setShowStrikers(false)}/>
+      )}
+      {showReckoning && (
+        <ReckoningModal tt={tt}
+          poolState={poolState}
+          currency={currency}
+          onClose={()=>setShowReckoning(false)}/>
+      )}
+
+      {healthDetailSnapshot && (
+        <HealthDetailModal tt={tt}
+          initialHealth={healthDetailSnapshot}
+          onClose={()=>setHealthDetailSnapshot(null)}/>
+      )}
+
+      {showSettings && (
+        <SettingsModal
+          initialTab={settingsTab} onStartWall={startWall}
+          onClose={()=>{ setShowSettings(false); setSettingsTab(null); }}
+          saveConfig={saveConfig}
+          currentConfig={poolState}
+          currency={currency} onCurrencyChange={onCurrencyChange}
+          onResetLayout={onResetLayout}
+          workers={workers} aliases={aliases} onAliasesChange={onAliasesChange}
+          stripSettings={stripSettings} onStripSettingsChange={onStripSettingsChange}
+          tickerSettings={tickerSettings} onTickerSettingsChange={onTickerSettingsChange}
+          minimalMode={minimalMode} onMinimalModeChange={onMinimalModeChange}
+            performanceMode={performanceMode} onPerformanceModeChange={onPerformanceModeChange}
+            desktopCardMode={desktopCardMode} onDesktopCardModeChange={onDesktopCardModeChange} isMobileView={isMobile}
+            lang={lang} onLangChange={onLangChange}
+          visibleCards={visibleCards} onVisibleCardsChange={onVisibleCardsChange}
+          networkStats={poolState?.networkStats}
+          onNetworkStatsRefresh={refreshConfig}
+          carouselEnabled={carouselEnabled} onCarouselChange={onCarouselChange}
+          pulseAnim={pulseAnim} onPulseAnimChange={onPulseAnimChange}
+          huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange}
+            poolPin={poolPin} onPoolPinChange={onPoolPinChange}
+          rosterFlag={rosterFlag} onRosterFlagChange={onRosterFlagChange}
+          onPreviewCelebration={onPreviewCelebration} onPreviewRental={onPreviewRental}
+          debugSettings={debugSettings} onDebugSettingsChange={onDebugSettingsChange}
+            themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
+        />
+      )}
+      {news && news.items.length > 0 && <NewsPopup items={news.items} more={news.more} tt={tt} onClose={closeNews}
+        pulse={pulseJoinState(poolState?.networkStats)} onAction={(kind) => (kind === 'join-pulse' ? joinPulse() : Promise.reject(new Error(kind)))}/>}
+      <ReportFixed ready={!!poolState?._loaded && !authBlocked} tt={tt} onOpen={() => { setSettingsTab('help'); setShowSettings(true); }}/>
+      {newTrophy && !blockFoundCelebration && !(news && news.items.length > 0) && !showSettings && !showStrikers && !showReckoning && !selectedWorker &&
+        <NewTrophy id={newTrophy} state={poolState.trophies} nameOf={nameOf} onClose={trophyDone} tt={tt}/>}
+      {party}{sounds}
+      <DebugOverlay
+        settings={debugSettings}
+        onSettingsChange={onDebugSettingsChange}
+        appState={{
+          useCarousel,
+          minimalMode,
+          carouselEnabled,
+          minSplashElapsed,
+          poolStateLoaded: !!poolState?._loaded,
+          poolStatus: poolState?.status,
+          poolLastUpdate: poolState?.lastUpdate
+            ? new Date(poolState.lastUpdate).toLocaleTimeString()
+            : null,
+          connected,
+          stratumHealth,
+          composeVersion: BUILT_COMPOSE_VERSION,
+          // pool detail (for the 'pool' section)
+          workers,
+          totalHashrate: (() => {
+            const h = poolState?.hashrate?.current;
+            if (typeof h !== 'number' || !isFinite(h)) return null;
+            try { return fmtHr(h); } catch { return h.toFixed(0); }
+          })(),
+          recentBlocks: Array.isArray(poolState?.blocks) ? poolState.blocks.length : null,
+        }}
+      />
+    </>
+  );
   // 3.9.51: wall mode (components/WallMode.jsx) stands in place of everything else. The decorations keep their canvas
   if (wall) return (
     <>
@@ -16417,16 +16431,7 @@ export default function App() {
      {party}{sounds}
     </>
   );
-  return (
-    <>
-     {holidayDecor && <canvas id="ss-holiday-decor" ref={decorCanvasRef} aria-hidden="true"/>}
-     {/* v3.7.7: solid, no backdrop blur. iOS 27 draws its own blur over the top
-         of Home Screen web apps unless a solid, full-width fixed/sticky bar sits
-         there for WebKit to extend into the status bar; a backdrop-filter makes
-         WebKit treat the bar as see-through, so it blurred the header instead.
-         Paired with the opaque status bar in index.html. */}
-     <div ref={headerRef} className="ss-app-header" style={{ position:'sticky', top:0, zIndex:50, background:'rgb(6,7,8)', width:'100%', maxWidth:'100%', boxSizing:'border-box', overflow:'hidden', paddingTop:'env(safe-area-inset-top)' }}>
-        {updateTier && !bannerSuppressed && (
+  const updateBanner = updateTier && !bannerSuppressed && (
           <UpdateBanner
             tier={updateTier}
             urgency={updateUrgency}
@@ -16437,7 +16442,30 @@ export default function App() {
             onApply={applySoftUpdate}
             onDismiss={dismissBanner}
           />
-        )}
+  );
+  if (bare) {      // 3.9.71: one plain page, with the pool's settings right on it (components/bare/BareBones.jsx)
+    return (
+      <>
+        <ErrorBoundary label="BareBones">
+          <BareBones state={poolState} connected={connected} workers={workers} nameOf={nameOf} node={parseClient(poolState?.nodeInfo?.subversion)}
+            engine={<EngineName engine={engineOf(poolState)}/>} version={SHOWN_VERSION} ports={LS_PORTS} host={stratumHost()} currency={currency} save={saveConfig}
+            party={bareParty} onParty={onBareParty} onPreview={onPreviewCelebration} onSettings={() => setShowSettings(true)} onWorker={setSelectedWorker}
+            top={<>{updateBanner}<Trouble state={poolState} tt={tt}/></>} tt={tt}/>
+        </ErrorBoundary>
+        {over}
+      </>
+    );
+  }
+  return (
+    <>
+     {holidayDecor && <canvas id="ss-holiday-decor" ref={decorCanvasRef} aria-hidden="true"/>}
+     {/* v3.7.7: solid, no backdrop blur. iOS 27 draws its own blur over the top
+         of Home Screen web apps unless a solid, full-width fixed/sticky bar sits
+         there for WebKit to extend into the status bar; a backdrop-filter makes
+         WebKit treat the bar as see-through, so it blurred the header instead.
+         Paired with the opaque status bar in index.html. */}
+     <div ref={headerRef} className="ss-app-header" style={{ position:'sticky', top:0, zIndex:50, background:'rgb(6,7,8)', width:'100%', maxWidth:'100%', boxSizing:'border-box', overflow:'hidden', paddingTop:'env(safe-area-inset-top)' }}>
+        {updateBanner}
         {holPreview && (
           <HolidayPreviewBar tt={tt} id={holPreview} ff={holFF} onFF={onHolFF}
             onGo={(by) => onHolPreview(stepHolidayPreview(holPreview, by))} onStop={() => onHolPreview(null)}
@@ -16569,98 +16597,7 @@ export default function App() {
       </FootLine>
       )}
 
-      <OfflineToasts workers={workers} aliases={aliases} tt={tt}/>
-      <HotMinerBanner workers={workers} aliases={aliases} tt={tt}/>
-      <BlockIssueBanner tt={tt} poolState={poolState} aliases={aliases}/>
-      {selectedWorker && (
-        <WorkerDetailModal tt={tt} worker={selectedWorker} care={poolState?.care} onClose={()=>setSelectedWorker(null)}
-          aliases={aliases} onAliasesChange={onAliasesChange} payoutAddress={poolState?.payoutAddress}
-          notes={notes} onNotesChange={onNotesChange}/>
-      )}
-        {showShareStats && (
-        <ShareStatsModal tt={tt} shares={poolState?.shares} workers={workers} aliases={aliases}
-          onClose={()=>setShowShareStats(false)} onWorkerSelect={setSelectedWorker}
-          trackingSince={poolState?.shareStatsStartedAt}/>
-      )}
-       {showStrikers && (
-        <StrikersModal tt={tt}
-          networkStats={poolState?.networkStats} netDiff={poolState?.network?.difficulty ?? null}
-          onJoinPulse={joinPulse}
-          onClose={()=>setShowStrikers(false)}/>
-      )}
-      {showReckoning && (
-        <ReckoningModal tt={tt}
-          poolState={poolState}
-          currency={currency}
-          onClose={()=>setShowReckoning(false)}/>
-      )}
-
-      {healthDetailSnapshot && (
-        <HealthDetailModal tt={tt}
-          initialHealth={healthDetailSnapshot}
-          onClose={()=>setHealthDetailSnapshot(null)}/>
-      )}
-
-      {showSettings && (
-        <SettingsModal
-          initialTab={settingsTab} onStartWall={startWall}
-          onClose={()=>{ setShowSettings(false); setSettingsTab(null); }}
-          saveConfig={saveConfig}
-          currentConfig={poolState}
-          currency={currency} onCurrencyChange={onCurrencyChange}
-          onResetLayout={onResetLayout}
-          workers={workers} aliases={aliases} onAliasesChange={onAliasesChange}
-          stripSettings={stripSettings} onStripSettingsChange={onStripSettingsChange}
-          tickerSettings={tickerSettings} onTickerSettingsChange={onTickerSettingsChange}
-          minimalMode={minimalMode} onMinimalModeChange={onMinimalModeChange}
-            performanceMode={performanceMode} onPerformanceModeChange={onPerformanceModeChange}
-            desktopCardMode={desktopCardMode} onDesktopCardModeChange={onDesktopCardModeChange} isMobileView={isMobile}
-            lang={lang} onLangChange={onLangChange}
-          visibleCards={visibleCards} onVisibleCardsChange={onVisibleCardsChange}
-          networkStats={poolState?.networkStats}
-          onNetworkStatsRefresh={refreshConfig}
-          carouselEnabled={carouselEnabled} onCarouselChange={onCarouselChange}
-          pulseAnim={pulseAnim} onPulseAnimChange={onPulseAnimChange}
-          huntAnim={huntAnim} onHuntAnimChange={onHuntAnimChange}
-            poolPin={poolPin} onPoolPinChange={onPoolPinChange}
-          rosterFlag={rosterFlag} onRosterFlagChange={onRosterFlagChange}
-          onPreviewCelebration={onPreviewCelebration} onPreviewRental={onPreviewRental}
-          debugSettings={debugSettings} onDebugSettingsChange={onDebugSettingsChange}
-            themeId={themeId} onThemeChange={onThemeChange} holPreview={holPreview} onHolPreview={onHolPreview}
-        />
-      )}
-      {news && news.items.length > 0 && <NewsPopup items={news.items} more={news.more} tt={tt} onClose={closeNews}
-        pulse={pulseJoinState(poolState?.networkStats)} onAction={(kind) => (kind === 'join-pulse' ? joinPulse() : Promise.reject(new Error(kind)))}/>}
-      <ReportFixed ready={!!poolState?._loaded && !authBlocked} tt={tt} onOpen={() => { setSettingsTab('help'); setShowSettings(true); }}/>
-      {newTrophy && !blockFoundCelebration && !(news && news.items.length > 0) && !showSettings && !showStrikers && !showReckoning && !selectedWorker &&
-        <NewTrophy id={newTrophy} state={poolState.trophies} nameOf={nameOf} onClose={trophyDone} tt={tt}/>}
-      {party}{sounds}
-      <DebugOverlay
-        settings={debugSettings}
-        onSettingsChange={onDebugSettingsChange}
-        appState={{
-          useCarousel,
-          minimalMode,
-          carouselEnabled,
-          minSplashElapsed,
-          poolStateLoaded: !!poolState?._loaded,
-          poolStatus: poolState?.status,
-          poolLastUpdate: poolState?.lastUpdate
-            ? new Date(poolState.lastUpdate).toLocaleTimeString()
-            : null,
-          connected,
-          stratumHealth,
-          composeVersion: BUILT_COMPOSE_VERSION,
-          // pool detail (for the 'pool' section)
-          workers,
-          totalHashrate: (() => {
-            const h = poolState?.hashrate?.current;
-            if (typeof h !== 'number' || !isFinite(h)) return null;
-            try { return fmtHr(h); } catch { return h.toFixed(0); }
-          })(),
-          recentBlocks: Array.isArray(poolState?.blocks) ? poolState.blocks.length : null,
-        }}
-      />
+      {over}
     </>
   );
 }

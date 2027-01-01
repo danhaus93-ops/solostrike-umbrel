@@ -106,6 +106,15 @@ function cleanPrice(v) {
   return n === 0 ? null : Math.round(n * 1e5) / 1e5;
 }
 
+// What the rigs draw together, as typed into the BareBones page where no miner says it itself (3.9.71): whole watts,
+// null to forget it, undefined for anything else
+function cleanWatts(v) {
+  if (v === null || v === '') return null;
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(',', '.')) : NaN;
+  if (!Number.isFinite(n) || n < 0 || n > 1e7) return undefined;
+  return Math.round(n) || null;
+}
+
 // The near strikes and the work each block took are part of the snapshots, which no live
 // update carries: a page that stayed open showed the list it had opened with. watch(snapshots)
 // -> true for a minute after one of the two changed, and the updates of that minute have both.
@@ -120,4 +129,4 @@ function createStrikeWatch(forMs = 60e3) {
   };
 }
 
-module.exports = { createStrikeWatch, createOutageLog, noteSolo, createEpochs, cleanPrice, KEEP_MS, MIN_OFF_MS, GONE_MS, MAX_OUTAGES, MAX_SOLO };
+module.exports = { createStrikeWatch, createOutageLog, noteSolo, createEpochs, cleanPrice, cleanWatts, KEEP_MS, MIN_OFF_MS, GONE_MS, MAX_OUTAGES, MAX_SOLO };

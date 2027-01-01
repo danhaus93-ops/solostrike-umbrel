@@ -246,10 +246,10 @@ def dashboard(p, args):
     browser = p.webkit.launch() if args.webkit else p.chromium.launch(executable_path=args.chrome, headless=True, args=[
         f'--host-resolver-rules=MAP {HOST} 127.0.0.1', '--disable-background-networking', '--no-first-run', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 
-    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None, clock=None, at='', shares=None, ports=None, finger=False):
+    def visit(coin, st, size=(375, 699), store=None, theme=None, holiday=None, wait='.ss-card', init=None, clock=None, at='', shares=None, ports=None, finger=False, says=None):
         """A dashboard; → page, with .posts (what it sent the API), .errs, .live(dict): a broadcast, .tell(type, dict):
         another message, .hang_up(): its connections closed. shares: what /api/hunt-shares says. clock: a time to stand at (page.clock moves it on); at: the end of the address;
-        finger: on a phone, where a finger points"""
+        finger: on a phone, where a finger points; says: what else the API answers, by its path"""
         # no service worker: in Safari's engine what the page asks through one passes by the answers below
         ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, locale='en-US', service_workers='block', **({'has_touch': True, 'is_mobile': True} if finger else {}))
         keep = {'ss_wizard_completed_v1': 'true', 'ss_api_key_v1': 'k', 'ls_news_seen_v1': 'all', 'ss_pulse_onboard_seen_v1': '1', 'ss_lang_v1': 'en',
@@ -268,6 +268,7 @@ def dashboard(p, args):
         answers = {'/api/state': st, '/api/config': {'payoutAddress': st['payoutAddress'], 'ok': True}, '/api/health/detailed': HEALTH,
                    '/api/ports': {'main': '3335' if coin == 'bch' else '3333', 'hobby': '3334', 'tls': '4333', 'nicehash': '4334', 'sv2': '3336', 'sv2Pubkey': 'x', 'platform': 'umbrel', 'coin': coin, **(ports or {})},
                    '/api/health': {'status': 'healthy'}, '/api/stratum/health': {'status': 'healthy', 'ports': {}}, '/api/auth/mode': {'mode': 'password', 'platform': 'umbrel', 'coin': coin}, '/api/daily': {'days': []}, '/api/hunt-shares': shares or (hunt_shares(st) if coin == 'btc' else {'now': 0, 'names': [], 'shares': []})}
+        answers.update(says or {})
         page.answers = answers
 
         def api(route):

@@ -22,6 +22,7 @@ export const COINS = {
     vault: ['/coins/bch-vault.webp?v=5a5b93a5', '/coins/bch-vault-l.webp?v=53484260'],
     roll: ['/coins/bch-roll.webp?v=ec75693f', '/coins/bch-roll-l.webp?v=e9f9f968'],
     jade: ['/coins/bch-jade.webp?v=da0ed485', '/coins/bch-jade-l.webp?v=31915cff'],
+    bare: ['/coins/bch-bare.webp?v=286ce7b7', '/coins/bch-bare-l.webp?v=f856c826'],
   },
 };
 // a coin nobody has struck: a pool whose version doesn't say its theme, or one this version doesn't know

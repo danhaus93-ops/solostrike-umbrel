@@ -1218,6 +1218,21 @@ body.ss-in-iframe .ss-app-header {
   --gold:#FCD34D;--gold-rgb:252,211,77;
   --peer-in:#FCD34D;
 }
+/* BareBones (components/bare) brings its own; what opens over it has the green look's (tests/ui/test_bare.mjs) */
+:root[data-theme="cash-bare"] {
+  --bg-void:#051914;--bg-deep:#08221c;--bg-surface:#0a2e26;--bg-raised:#0d3a30;--bg-elevated:#11473b;
+  --amber:#34D399;--amber-hot:#ECFDF5;--amber-dim:#047857;
+  --amber-rgb:52,211,153;
+  --btc-orange:#10B981;--btc-orange-glow:rgba(16,185,129,0.45);
+  --cyan:#5EEAD4;--red:#FB7185;--green:#34D399;
+  --sv-anomaly:#FCD34D;
+  --text-1:#ECFDF5;--text-2:#86C9AE;--text-3:#4AA786;
+  --border:rgba(52,211,153,0.18);--border-hot:rgba(52,211,153,0.45);
+  --chart1:#34D399;--chart2:#FCD34D;
+  --glow-a:0 0 24px rgba(52,211,153,0.30);
+  --gold:#FCD34D;--gold-rgb:252,211,77;
+  --peer-in:#FCD34D;
+}
 
 :root[data-theme="sapphire"] {
   --bg-void:#050b1a;--bg-deep:#081229;--bg-surface:#0b1834;--bg-raised:#0f2042;--bg-elevated:#142951;

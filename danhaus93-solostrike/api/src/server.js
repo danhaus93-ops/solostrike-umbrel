@@ -58,7 +58,7 @@ const { createMinerCare, cleanCare, limitsOf, poolOf } = require('./miner-care')
 const { createSmartPlugs } = require('./plugs');      // 3.9.64: cuts its power where that is not enough
 const { mergeMinerModels }              = require('./miner-models');
 const { createMinerPhotos, mergeMinerPhotos, LARGEST: LARGEST_PHOTO } = require('./miner-photos');
-const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice } = require('./card-records');
+const { createOutageLog, createStrikeWatch, noteSolo, createEpochs, cleanPrice, cleanWatts } = require('./card-records');
 const {
   loadSnapshots,
   mergeSnapshots,
@@ -1377,6 +1377,11 @@ app.post('/api/config', async (req, res) => {
       kwhPrice = cleanPrice(req.body.kwhPrice);
       if (kwhPrice === undefined) return res.status(400).json({ error: 'The price must be a number' });
     }
+    let rigWatts;      // 3.9.71: and what the rigs draw, where no miner says it
+    if (req.body && 'rigWatts' in req.body) {
+      rigWatts = cleanWatts(req.body.rigWatts);
+      if (rigWatts === undefined) return res.status(400).json({ error: 'The watts must be a number' });
+    }
     // 3.9.46: the language the dashboard was set to; what the pool writes itself goes by it (say.js)
     const lang = langOf(req.body && req.body.lang);
     // 3.9.47: the currency a dashboard shows amounts in; the pool reads its price from now on
@@ -1455,6 +1460,10 @@ app.post('/api/config', async (req, res) => {
     if (kwhPrice !== undefined) {
       if (kwhPrice === null) delete cfg.kwhPrice; else cfg.kwhPrice = kwhPrice;
       state.kwhPrice = kwhPrice;
+    }
+    if (rigWatts !== undefined) {
+      if (rigWatts === null) delete cfg.rigWatts; else cfg.rigWatts = rigWatts;
+      state.rigWatts = rigWatts;
     }
     if (lang) { cfg.lang = lang; state.lang = lang; }
     // 3.9.51: where its owner lives, for the weekly report: the time zone and the money of a dashboard
@@ -2548,7 +2557,7 @@ async function main() {
   state.minerModels = cfg.minerModels || {};
   state.minerPhotos = cfg.minerPhotos || {};
   minerPhotos.keep(cfg.minerPhotos);                  // what a loaded backup or a stop halfway left over
-  state.kwhPrice = cfg.kwhPrice || null;
+  state.kwhPrice = cfg.kwhPrice || null; state.rigWatts = cfg.rigWatts || null;
   state.lang = langOf(cfg.lang);
   state.home = cfg.home && weekReport.zoneOf(cfg.home.zone) ? cfg.home : null;
   cfg.currencies = cleanCurrencies(cfg.currencies);

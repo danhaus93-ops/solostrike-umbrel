@@ -793,12 +793,18 @@ export const THEMES = {
   // 3.9.7: the Holidays theme's looks (holiday-themes.js), shown through Holidays
   ...HOLIDAY_THEMES,
 };
+// 3.9.71: the page LoneStrike Cash had until 1.4.82 (components/bare), in that app alone: "I dont need it on BTC." What opens
+// over it, Settings and the miners' windows, and wall mode are the green look's
+if (IS_CASH) THEMES['cash-bare'] = {
+  ...THEMES.cash, id: 'cash-bare', label: 'BareBones', description: 'The old page: everything on one plain page',
+  tile: { frame: 'linear-gradient(#18594a, #18594a) 1', back: 'radial-gradient(120% 120% at 40% -10%, #0c3a2f, #08221c 60%, #051914)', name: '#E6F4EE', swatches: ['#34D399', '#FCD34D', '#E6F4EE', '#18594a', '#0a2e26'] },
+};
 
 // 3.9.7: Emerald is back, next to Sapphire (3.9.6), and Holidays changes its
 // look with the month (holidays.js).
 export const THEME_IDS = ['classic', 'galaxy', 'matrix', 'synth', 'arctic', 'blood', 'paper', 'emerald', 'sapphire', 'steampunk', HOLIDAYS_ID];
 export const DEFAULT_THEME_ID = 'classic';
-const CASH_LOOKS = { steampunk: 'cash-steam', greenback: 'cash-note', vault: 'cash-vault', roll: 'cash-roll', jade: 'cash-jade' };
+const CASH_LOOKS = { steampunk: 'cash-steam', greenback: 'cash-note', vault: 'cash-vault', roll: 'cash-roll', jade: 'cash-jade', bare: 'cash-bare' };
 // what Settings → Themes offers, and all that can be picked there: LoneStrike Cash's
 // looks have names of their own, which THEMES doesn't know (3.9.42)
 export const PICKER_IDS = IS_CASH ? ['cash', ...Object.keys(CASH_LOOKS)] : THEME_IDS;
@@ -814,6 +820,8 @@ export function activeThemeId(id, date = new Date()) {
 export function getThemeById(id) {
   return THEMES[activeThemeId(id)] || THEMES[DEFAULT_THEME_ID];
 }
+// 3.9.71: BareBones is a page of its own, not another coat of paint on the cards
+export const isBare = (id) => activeThemeId(id) === 'cash-bare';
 
 export function loadTheme() {
   if (IS_CASH) { try { const v = localStorage.getItem(LS_THEME_KEY); return CASH_LOOKS[v] ? v : 'cash'; } catch { return 'cash'; } }

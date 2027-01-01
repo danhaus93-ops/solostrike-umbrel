@@ -58,7 +58,7 @@ function backdrop() {
   const look = document.documentElement.getAttribute('data-theme') || '';
   if (/steam/.test(look)) { mountHall(); return; }
   // so have LoneStrike Cash's own looks (looks.css): nothing to run behind it
-  if (/^cash-(note|vault|roll|jade)$/.test(look)) return;
+  if (/^cash-(note|vault|roll|jade|bare)$/.test(look)) return;
   const bgCanvas = document.createElement('canvas');
   bgCanvas.id = 'ss-animated-bg';
   bgCanvas.setAttribute('aria-hidden', 'true');
