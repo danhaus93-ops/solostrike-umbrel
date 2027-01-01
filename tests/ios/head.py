@@ -159,7 +159,8 @@ def finger():
     for look in [k for k in LOOKS if ONLY in k]:
         for name, dist in DISTS:
             tag = re.sub(r'\W+', '-', f'{name}-{look}'); out = f'/tmp/drag-{tag}'; subprocess.run(['rm', '-r', out], capture_output=True); srv, walk = serve(dist, look); sim('openurl', udid, f'http://127.0.0.1:{srv.server_address[1]}/')
-            at = walk.go(0) or walk.go(0)
+            at = None
+            for _ in range(8): at = at or walk.go(0)
             if not at: print(f'{tag}: the page never came up', flush=True); show(tag, shot(udid, tag + '-none.png').resize((300, 650))); continue
             dpr = float(at['dpr']); print(f'\n== {name}, {look}, {what}: {at["ua"]}', flush=True); time.sleep(2)
             run = subprocess.Popen(['xcodebuild', 'test-without-building', '-project', os.path.join(here, 'Finger.xcodeproj'), '-scheme', 'Finger', '-destination', f'id={udid}', '-derivedDataPath', dd], stdout=open(os.path.join(OUT, tag + '.log'), 'w'), stderr=subprocess.STDOUT, env={**os.environ, 'TEST_RUNNER_OUT': out}); t = time.time(); rec = None; film = os.path.join(OUT, tag + '.mov')
@@ -187,7 +188,7 @@ def frames(film, size, ref, y0, y1):
     """in every frame of the film while the page moves: where is the header?"""
     import imageio_ffmpeg
     if not os.path.exists(film): print('   (no film)', flush=True); return
-    W, H = size; out = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-v', 'error', '-i', film, '-vsync', '0', '-vf', f'scale={W}:{H},format=gray', '-f', 'rawvideo', '-'], capture_output=True); n = len(out.stdout) // (W * H)
+    W, H = size; out = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-v', 'error', '-i', film, '-fps_mode', 'passthrough', '-vf', f'scale={W}:{H},format=gray', '-f', 'rawvideo', '-'], capture_output=True); n = len(out.stdout) // (W * H)
     if not n: print('   (the film says nothing:', out.stderr[-200:], ')', flush=True); return
     fr = np.frombuffer(out.stdout[:n * W * H], dtype=np.uint8).reshape(n, H, W); last, all_ = None, []
     for f in fr:

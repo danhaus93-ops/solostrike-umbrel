@@ -6,14 +6,15 @@ permissions:
   contents: read
 jobs:
   head:
-    name: ${{ matrix.look }}, ${{ matrix.build }}
-    runs-on: macos-15
+    name: ${{ matrix.look }}, ${{ matrix.build }}, ${{ matrix.on }}
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        look: [Bare, cards]
+        look: [Bare]
         build: [before, now]
+        on: [macos-26-intel, macos-15-intel]
     steps:
       - name: What is here
         run: |
