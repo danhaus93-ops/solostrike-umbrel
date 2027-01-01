@@ -13,7 +13,7 @@ const WENT = { ok: '✓ The miner has taken it, and mines again.', later: '✓ S
 
 // here: this LoneStrike itself, { app, host, sv1, sv2, key, user }: one tap fills it in
 function Form({ was, first, here, send, drop, close, tt }) {
-  const [v, setV] = useState({ ...was, port: String(was.port || '') }), [tried, setTried] = useState(false), no = missing(v), wrong = (k) => (tried && no === k ? tt(NO[k]) : ''), put = (k) => (x) => setV((o) => ({ ...o, [k]: x }));
+  const [v, setV] = useState({ ...was, port: String(was.port || '') }), [tried, setTried] = useState(false), no = missing(v), wrong = (k) => (tried && no === k ? tt(NO[k]) : ''), into = (k) => (x) => setV((o) => ({ ...o, [k]: x }));
   const address = (t) => { const l = /[:/]/.test(t.trim()) ? linkOf(t) : null; setV((o) => (l && l.port ? { ...o, host: l.host, port: String(l.port), ...(l.v2 === null ? null : { v2: l.v2, key: l.key || (l.v2 ? o.key : '') }) } : { ...o, host: t })); };
   const fill = () => setV((o) => ({ ...o, host: here.host, ...(here.key ? { port: String(here.sv2), v2: true, key: here.key } : { port: String(here.sv1), v2: false, key: '' }), user: here.user, pass: 'x' }));
   const save = () => { setTried(true); if (!no) send({ ...v, host: linkOf(v.host).host, port: Number(v.port), key: v.v2 ? v.key.trim() : '', user: v.user.trim() }); };
@@ -22,11 +22,11 @@ function Form({ was, first, here, send, drop, close, tt }) {
     <form data-machine-form={first ? 'main' : 'more'} onSubmit={(e) => { e.preventDefault(); save(); }}>
       {here && <button type="button" className="go q" data-machine-here="" onClick={fill}>{tt('Fill in {n}').replace('{n}', here.app)}</button>}
       <Field label={tt('Address')} note={tt('A whole link can be pasted here, it fills in the rest.')} wrong={wrong('host')} value={v.host} set={address} inputMode="url" name="host"/>
-      <Field label={tt('Port')} wrong={wrong('port')} value={v.port} set={(t) => put('port')(t.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" name="port"/>
-      <div className="two">{[['Stratum V1', false], ['Stratum V2', true]].map(([w, x]) => <button key={w} type="button" aria-pressed={v.v2 === x} className={'go q' + (v.v2 === x ? ' on' : '')} onClick={() => put('v2')(x)}>{w}</button>)}</div>
-      {v.v2 && <Field label={tt('Pool key')} wrong={wrong('key')} value={v.key} set={put('key')} name="key"/>}
-      <Field label={tt('Username')} note={tt('Your address, a dot, and the miner’s name.')} wrong={wrong('user')} value={v.user} set={put('user')} name="user"/>
-      <Field label={tt('Password')} note={tt('Most pools don’t ask for one.')} value={v.pass} set={put('pass')} name="pass"/>
+      <Field label={tt('Port')} wrong={wrong('port')} value={v.port} set={(t) => into('port')(t.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" name="port"/>
+      <div className="two">{[['Stratum V1', false], ['Stratum V2', true]].map(([w, x]) => <button key={w} type="button" aria-pressed={v.v2 === x} className={'go q' + (v.v2 === x ? ' on' : '')} onClick={() => into('v2')(x)}>{w}</button>)}</div>
+      {v.v2 && <Field label={tt('Pool key')} wrong={wrong('key')} value={v.key} set={into('key')} name="key"/>}
+      <Field label={tt('Username')} note={tt('Your address, a dot, and the miner’s name.')} wrong={wrong('user')} value={v.user} set={into('user')} name="user"/>
+      <Field label={tt('Password')} note={tt('Most pools don’t ask for one.')} value={v.pass} set={into('pass')} name="pass"/>
       <div className="two"><button type="button" className="go q" onClick={close}>{tt('Cancel')}</button><button type="submit" className="go">{tt('Save')}</button></div>
       <p>{tt('Its mining starts again to use it. That takes about a minute.')}{away ? ' ' + tt('It then mines there, and is offline here.') : ''}</p>
       {drop && <button type="button" className="go r" onClick={drop}>{tt('Remove this pool')}</button>}
@@ -34,9 +34,10 @@ function Form({ was, first, here, send, drop, close, tt }) {
   );
 }
 
-export default function Pools({ d, go, say, ask, here, tt }) {
+export default function Pools({ d, go, say, look, ask, here, tt }) {
+  // all: with their keys and names, asked for when somebody looks here. waits: a change was sent, and how it went is still to be told
   const [all, setAll] = useState(null), [at, setAt] = useState(null), [busy, setBusy] = useState(false), waits = useRef(false), t = useRef(0), on = useRef(true), tell = useRef(null);
-  tell.current = (job) => say(job.state === 'ok' ? { ok: true, text: tt(WENT[job.how === 'later' ? 'later' : 'ok']) } : { bad: true, text: tt(WENT[job.error] || 'Did not work. Try again.') });      // all: with their keys and names, asked for when somebody looks here
+  tell.current = (job) => { look(); say(job.state === 'ok' ? { ok: true, text: tt(WENT[job.how === 'later' ? 'later' : 'ok']) } : { bad: true, text: tt(WENT[job.error] || 'Did not work. Try again.') }); };
   const read = useCallback(async () => {
     clearTimeout(t.current); let r = {}; try { r = await ask.pools(); } catch { /* the pool itself is away */ } if (!on.current) return;
     const job = r.job, going = !!job && job.state === 'going'; setBusy(going);

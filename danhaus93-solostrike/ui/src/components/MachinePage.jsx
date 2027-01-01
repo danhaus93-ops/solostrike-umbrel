@@ -8,7 +8,7 @@ import { WHY, toneOf } from '../reject-reasons.js';
 import useEscape from '../hooks/useEscape.js';
 import { fmtDiff } from './cards/num.js';
 import { Ring } from './cards/Crew.jsx';
-import { Field, Steps, Switch, Turn, keep, num, th } from './machine/parts.jsx';
+import { Field, Steps, Turn, keep, num, th } from './machine/parts.jsx';
 import Pools, { wentWrong } from './machine/Pools.jsx';
 import Settings, { Slowed, slowed } from './machine/Settings.jsx';
 import '../styles/machine.css';
@@ -127,7 +127,7 @@ function Board({ d, more, go, tt }) {
     {at.chips > 0 && <Chips key={at.id} at={at} d={d} more={more} tt={tt}/>}
     {(at.chips > 0 || !at.on) && <section>
       {at.chips > 0 && <><div className="kv"><span>{tt('Chips')}</span><b>{at.chips} × {at.chip}</b></div><div className="kv"><span>{tt('Speed')}</span><b>{at.mhz} MHz</b></div><div className="kv"><span>{tt('Voltage')}</span><b>{d.volt.fixed ? tt('set by your power supply') : (d.volt.mv / 1000).toFixed(2) + ' V'}</b></div></>}
-      <div className="kv"><span>{tt('This board mines')}</span><Switch on={at.on} label={tt('This board mines')} set={(on) => go('enable', { board: at.id, on }, on ? '' : tt('Switch this board off?'))}/></div>
+      <Turn label={tt('This board mines')} on={at.on} set={(on) => go('enable', { board: at.id, on }, on ? '' : tt('Switch this board off?'))}/>
       {at.chips > 0 && <Apart key={at.id + '-' + at.apart.on + at.apart.mhz} at={at} d={d} go={go} tt={tt}/>}
       <button className="go q" onClick={() => go('board', { board: at.id }, tt('Restart this board?'))}>{tt('Restart this board')}</button>
     </section>}
@@ -152,8 +152,8 @@ function System({ d, go, tt }) {
     <section>
       <h4>{tt('Network')}</h4>
       <Name now={s.name} go={go} tt={tt}/>
-      {kv('Address', s.ip)}{kv('Connection', s.cable ? tt('cable') : 'Wi-Fi')}{kv('Hardware address', s.mac)}{s.down != null && kv('Right now', `↓ ${Math.round(s.down)} · ↑ ${Math.round(s.up || 0)} kbps`)}{s.got != null && kv('Received, sent', `${mb(s.got)} · ${mb(s.sent || 0)}`)}
-      <p>{tt('It gets its address from your router. To keep it the same, reserve it there for the hardware address.')}</p>
+      {kv('Address', s.ip)}{kv('Connection', s.cable ? tt('cable') : 'Wi-Fi')}{kv('MAC address', s.mac)}{s.down != null && kv('Right now', `↓ ${Math.round(s.down)} · ↑ ${Math.round(s.up || 0)} kbps`)}{s.got != null && kv('Received, sent', `${mb(s.got)} · ${mb(s.sent || 0)}`)}
+      <p>{tt('Your router gives it this address. To keep it the same, reserve it there for the MAC address.')}</p>
     </section>
     <section>
       <h4>{tt('Inside')}</h4>
@@ -204,7 +204,7 @@ export default function MachinePage({ worker, title, onClose, tt = word, pool = 
         <nav>{TABS.map(([t], i) => <button key={t} className={i === tab ? 'on' : ''} aria-current={i === tab ? 'page' : undefined} onClick={() => turn(t)}>{tt(t)}</button>)}</nav>
       </header>
       {lost && (gone ? <section role="status">{again[0].toUpperCase() + again.slice(1)}</section> : <section className="lost" role="alert">{tt(WRONG[lost] || 'It doesn’t answer right now. Trying again…')}</section>)}
-      {d ? <Page d={d} more={more} go={go} say={setNote} to={turn} ask={ask.current} here={here} tt={tt}/> : !lost && <section><p style={{ marginTop: 0 }}>{tt('Asking the miner…')}</p></section>}
+      {d ? <Page d={d} more={more} go={go} say={setNote} look={look} to={turn} ask={ask.current} here={here} tt={tt}/> : !lost && <section><p style={{ marginTop: 0 }}>{tt('Asking the miner…')}</p></section>}
       {note && <div className={'note' + (note.bad ? ' bad' : note.ok ? ' ok' : '')} role="status">{note.text}</div>}
     </div></div>
   );

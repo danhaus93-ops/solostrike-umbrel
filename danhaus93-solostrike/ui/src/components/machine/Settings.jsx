@@ -54,22 +54,22 @@ export default function Settings({ d, more, go, tt }) {
       {v.auto ? <Steps label={tt('Hold the board at')} value={v.target} set={change('target')} lo={40} hi={70} unit="°C"/>
         : <Steps label={tt('Always at')} value={v.hand} set={change('hand')} lo={20} hi={100} step={5} unit="%"/>}
       {v.auto && d.fan.pid && (fine ? <><Steps label="P" note={tt('how hard they react')} value={v.p} set={change('p')} lo={0} hi={50} step={0.5} unit=""/><Steps label="I" note={tt('corrects what stays too warm')} value={v.i} set={change('i')} lo={0} hi={10} step={0.05} unit=""/><Steps label="D" note={tt('damps quick swings')} value={v.d} set={change('d')} lo={0} hi={20} step={0.1} unit=""/></>
-        : <button type="button" className="go q" data-machine-pid="" onClick={() => setFine(true)}>{tt('Fine tuning')} (PID)</button>)}
+        : <button type="button" className="go q" data-machine-pid="" onClick={() => setFine(true)}>{`${tt('Fine tuning')} (PID)`}</button>)}
     </section>
     <section>
       <h4>{tt('When it gets hot')}</h4>
-      <Steps label={tt('Fans to full')} value={v.warn} set={change('warn')} lo={40} hi={v.hot} unit="°C"/>
-      <Steps label={tt('Slow down')} note={tt('takes 25 MHz off')} value={v.hot} set={change('hot')} lo={v.warn} hi={v.danger} unit="°C"/>
-      <Steps label={tt('Switch off')} value={v.danger} set={change('danger')} lo={Math.max(50, v.hot)} hi={85} unit="°C"/>
+      {v.free ? <Steps label={tt('Switch off')} note={tt('the only limit that is left')} value={v.freeAt} set={change('freeAt')} lo={50} hi={120} unit="°C"/> : <>
+        <Steps label={tt('Fans to full')} value={v.warn} set={change('warn')} lo={40} hi={v.hot} unit="°C"/>
+        <Steps label={tt('Slow down')} note={tt('takes 25 MHz off')} value={v.hot} set={change('hot')} lo={v.warn} hi={v.danger} unit="°C"/>
+        <Steps label={tt('Switch off')} value={v.danger} set={change('danger')} lo={Math.max(50, v.hot)} hi={85} unit="°C"/></>}
       <Steps label={tt('Before a restart, cool down to')} value={v.cool} set={change('cool')} lo={20} hi={80} unit="°C"/>
       {slowed(d) && <p><Slowed d={d} tt={tt}/></p>}
       <Turn label={tt('Mine on when a sensor fails')} on={v.blind} set={change('blind')}/>{risk('blind')}
-      <Turn label={tt('No limits (BDOC)')} note={v.free ? '' : tt('any speed, and it only stops when it gets far too hot')} on={v.free} set={change('free')}/>{risk('free')}
-      {v.free && <Steps label={tt('Switch off')} value={v.freeAt} set={change('freeAt')} lo={50} hi={120} unit="°C"/>}
+      <Turn label={tt('No limits (BDOC)')} note={changed.includes('free') && v.free ? '' : tt('any speed, and it only stops when it gets far too hot')} on={v.free} set={change('free')}/>{risk('free')}
     </section>
     <section>
       <h4>{tt('Power supply')}</h4>
-      <div className="two"><button className={'go q' + (v.fixed ? '' : ' on')} aria-pressed={!v.fixed} onClick={() => change('fixed')(false)}>{tt('The miner sets it')}</button><button className={'go q' + (v.fixed ? ' on' : '')} aria-pressed={v.fixed} onClick={() => change('fixed')(true)}>{tt('Fixed')}<small>bypass</small></button></div>
+      <div className="two"><button className={'go q' + (v.fixed ? '' : ' on')} aria-pressed={!v.fixed} onClick={() => change('fixed')(false)}>{tt('The miner sets it')}</button><button className={'go q' + (v.fixed ? ' on' : '')} aria-pressed={v.fixed} onClick={() => change('fixed')(true)}>{tt('Fixed')}<small>{'bypass'}</small></button></div>
       {risk('fixed')}
       {v.fixed ? <Steps label={tt('Its voltage')} note={tt('Not measured. It only works out the watts with it.')} value={Math.round(v.typed / 100) / 10} set={(x) => change('typed')(Math.round(x * 1000))} lo={10} hi={16} step={0.1} unit="V"/>
         : <Steps label={tt('Voltage')} note={d.volt.hi > d.volt.lo ? `${(d.volt.lo / 1000).toFixed(2)}–${(d.volt.hi / 1000).toFixed(2)} V` : ''} value={v.mv} set={change('mv')} lo={d.volt.lo || 10000} hi={d.volt.hi || 16000} step={50} unit="mV"/>}

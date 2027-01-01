@@ -28,7 +28,7 @@
 .ls-mp .go.r{background:rgba(255,59,59,.08);border-color:rgba(255,59,59,.45);color:var(--red)}
 .ls-mp .kv{display:flex;justify-content:space-between;gap:.8rem;padding:.5rem 0;border-top:1px solid var(--border);font-size:.76rem}
 .ls-mp .kv:first-of-type{border-top:0}
-.ls-mp .kv span{color:var(--text-2)}
+.ls-mp .kv span{color:var(--text-2)} .ls-mp .kv>span::first-letter{text-transform:uppercase}
 .ls-mp .pool{padding:.55rem 0;border-top:1px solid var(--border)}
 .ls-mp .pool:first-of-type{border-top:0;padding-top:0}
 .ls-mp .pool div{display:flex;justify-content:space-between;gap:.6rem;font-size:.78rem}
@@ -92,7 +92,7 @@
 .ls-mp .sw.on i{inset-inline-start:23px;background:var(--cyan)}
 .ls-mp .steps{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.55rem 0;border-top:1px solid var(--border);min-height:44px;box-sizing:border-box}
 .ls-mp h4+.steps{border-top:0;padding-top:0}
-.ls-mp .two+.steps{border-top:0;margin-top:.5rem;padding-bottom:0}
+.ls-mp .two+.steps{border-top:0;margin-top:.5rem} .ls-mp .two+.steps:last-child{padding-bottom:0}
 .ls-mp .steps>span:first-child{min-width:0;flex:1}
 .ls-mp .steps b{font-weight:400;font-size:.78rem}
 .ls-mp .steps small{display:block;font-size:.64rem;color:var(--text-2);margin-top:2px}

@@ -8,7 +8,7 @@ const fs = require('fs'), http = require('http'), os = require('os'), path = req
 const SRC = path.join(__dirname, '..', '..', 'danhaus93-solostrike', 'api', 'src'), IP = '127.0.0.78', NAME = 'bc1qexampleexampleexampleexampleexample00.S19XP';
 const M = require(path.join(SRC, 'machine.js'));
 
-const { INFO, S21, line } = require('./antminer_rig.js');
+const { INFO, KEY, S21, line } = require('./antminer_rig.js');
 const miner = { info: INFO, logs: '', got: [], how: {} };
 let web; const real = http.request;
 before(async () => {
@@ -32,15 +32,17 @@ test('his own, put in order', async () => {
   fresh({ '/api/power/state': 'page' }); miner.logs = ['noise', line(1000, 215657), line(2000, 215739), line(3100, 215814), 'pool: authorized bc1qexampleexampleexampleexampleexample00.S19XP'].join('\n');
   const r = await M.look(IP, NAME, OF), p = r.page; assert.equal(r.ok, true);
   assert.deepEqual([p.model, p.version, p.boards, p.mhz, p.target, p.maxMhz, p.watts, p.guessed, p.best, p.up], ['Antminer S19 XP', '0.8.1', 1, 425, 425, 585, 863, true, 4.1e9, 51146]);
-  assert.deepEqual([p.real, p.says], [39.3e12, 44796330000000]); assert.deepEqual(p.temp, { in: 46.44, out: 64, warn: 60, hot: 62, danger: 75 }); assert.deepEqual(p.fan, { pct: 81, rpm: 7507, auto: true, target: 55, hand: 81 });
+  assert.deepEqual([p.real, p.says], [39.3e12, 44796330000000]); assert.deepEqual(p.temp, { in: 46.44, out: 64, warn: 60, hot: 62, danger: 75, cool: 50, blind: false }); assert.deepEqual(p.fan, { pct: 81, rpm: 7507, auto: true, target: 55, hand: 81, pid: [8, 0.3, 0.5] });
   assert.deepEqual(p.slots.map((s) => [s.id, s.name, s.state, s.th]), [[0, '', 'empty', 0], [1, '', 'empty', 0], [2, 'J12', 'mining', 43332e9]]);
   assert.deepEqual(p.pools.map((x) => [x.name, x.mine, x.backup, x.what, x.diff, x.used, x.alive]), [['LoneStrike', true, false, 'SV2 · 3336', 37529, true, true], ['LoneStrike', true, true, 'SV1 · 3333', 1000, false, true]]);
-  assert.deepEqual(p.sys, { name: 'TNA-Miner', ip: IP, cable: true, got: 14.63, sent: 82.89, cpuMhz: 667, cpuTemp: 45, load: 2.2, ram: [54, 228] }); assert.deepEqual([p.volt, p.chips, p.power, 'screen' in p], [{ fixed: true, mv: 12500, lo: 11880, hi: 15120 }, { n: 110, of: 110, kind: 'BM1366' }, null, false]);
+  assert.deepEqual(p.sys, { name: 'TNA-Miner', ip: IP, cable: true, got: 14.63, sent: 82.89, down: 1.39, up: 0, mac: '02:dc:ce:cb:be:59', dhcp: null, cpuMhz: 667, cpuTemp: 45, load: 2.2, loads: [2.34, 2.35], ram: [54, 228] }); assert.deepEqual([p.volt, p.chips, p.power, 'screen' in p], [{ fixed: true, mv: 12500, lo: 11880, hi: 15120, set: 12940, typed: 12500 }, { n: 110, of: 110, kind: 'BM1366' }, null, false]);
+  // 3.9.73, the rest of what its own page has
+  assert.deepEqual([p.oil, p.free, p.early, p.presets, p.should, p.bestNow], [{ on: false, more: 15, pump: 2, speed: 100, cooler: 1 }, { on: false, at: 95 }, null, null, 425 * 98340 * 1e6, 3946841922.48]); assert.deepEqual([p.slots[2].apart, p.slots[2].on, p.chart.day], [{ on: false, mhz: 0 }, true, []]);
   assert.ok(!('heat' in p.slots[2]) && !('own' in p.slots[2]), 'its chips have no thermometer, and say 0');
   assert.deepEqual(p.twice, { pct: 7, n: 3 }); assert.equal(p.limit, 395);
   assert.ok(!p.log.join().includes('exampleexample') && p.log[4].includes('bc1qexam…le00.S19XP'), p.log[4]);
   // nothing of its keys and addresses goes along
-  assert.ok(!JSON.stringify(p).includes('9bJKSC') && !JSON.stringify(p).includes('192.168.50.228'));
+  assert.ok(!JSON.stringify(p).includes(KEY.slice(0, 6)) && !JSON.stringify(p).includes('192.168.50.228'));
 });
 
 test('what it does twice: kept from look to look, and begun again with another speed or a new start', () => {
@@ -70,6 +72,14 @@ test('its lines of the last hour, and what a newer one says of its boards', asyn
   const now = Date.now(), samples = [{ ts: now - 2 * 3600e3, hr: 1e12, t: 40 }, { ts: now - 120e3, hr: 44e12, pw: 800, t: 63.5, f: 75 }, { ts: now - 60e3, hr: 45e12, pw: 800 }];
   fresh({ '/api/power/state': { powerState: 'idle' } }, { powerMeasured: true, targetFrequency: 500 }); const p = (await M.look(IP, NAME, { ...OF, samples })).page;
   assert.deepEqual([p.chart.says.map((x) => x[1]), p.chart.temp.map((x) => x[1]), p.chart.fan.map((x) => x[1])], [[44e12, 45e12], [63.5], [75]]); assert.deepEqual([p.power, p.guessed, p.target], ['idle', false, 500]);
+});
+
+test('its day, its presets, and a pool outside that only has the same port', async () => {
+  const now = Date.now(), M5 = 300e3, history = { timestampBase: now - 300 * M5, timestamps_1d: Array.from({ length: 300 }, (_, i) => (i + 1) * M5), hashrate_1d: Array.from({ length: 300 }, (_, i) => (i === 299 ? 0 : 44000 + i)) };
+  const other = [{ url: 'stratum+tcp://solo.ckpool.org:3333', host: 'stratum+tcp://solo.ckpool.org:3333', port: 3333, protocol: 'v1', user: 'x', status: 'alive' }, { url: 'sv2://umbrel.local:3336/' + KEY, port: 3336, protocol: 'v2', user: 'x' }, { url: '', host: '', port: 3333 }];
+  fresh({ '/api/system/asic': { absMaxFrequency: 585, userPresets: [{ name: 'Night', frequency: 350, voltage: 12.5 }, { name: 'All it can', frequency: 460, voltage: 12940 }, { name: '' }, null] } }, { history, autoPowerOn: false, stratum: { pools: other } });
+  const p = (await M.look(IP, NAME, OF)).page; assert.equal(p.chart.day.length, 299, 'the last day, and nothing that is 0'); assert.deepEqual(p.chart.day[298], [Math.round((now - M5) / 1000), 44298e9]); assert.equal(p.early, false);
+  assert.deepEqual(p.presets, [{ name: 'Night', mhz: 350, mv: 12500 }, { name: 'All it can', mhz: 460, mv: 12940 }]); assert.deepEqual(p.pools.map((x) => [x.name, x.mine]), [['solo.ckpool.org', false], ['LoneStrike', true]]);
 });
 
 test('chips that tell their temperature (an S21, a T21), and those that are counted by the miner itself', async () => {
@@ -109,9 +119,17 @@ test("the pool's files: his shares of the last hours, no one else's, none that d
 test('what it is told: only what was changed, within its bounds, at the right place', async () => {
   fresh(); assert.deepEqual(await M.tell(IP, 'set', { mhz: 395, warn: 60, hot: 64 }), { ok: true }); assert.deepEqual(miner.got, [['PATCH', '/api/system', { frequency: 395 }], ['PATCH', '/api/thermal/thresholds', { normal: { warn: 60, hot: 64 } }]]);
   assert.deepEqual(M.writes({ mhz: 5, auto: true, hand: 50, target: 99, screen: false, say: 'a' }), { sys: { frequency: 100, autofanspeed: 1, pidTargetTemp: 70 }, heat: {} }); assert.deepEqual(M.writes({ auto: false, hand: 5 }).sys, { autofanspeed: 0, fanspeed: 20 });
+  // 3.9.73. Gavin: "Theres actually alot of the setting left out. Pretty much EVERYTHING!!!!"
+  assert.deepEqual(M.writes({ fixed: false, typed: 99999, mv: 12940, blind: true, free: true, freeAt: 200, early: false, p: 7.5, i: 0.25, d: 99, cool: 10, name: ' S19XP-1 ' }), { sys: { psuBypass: false, bypassVoltage: 16000, coreVoltage: 12940, ignoreTempSensorFault: true, bdocMode: true, bdocOverheatTemp: 120, autoPowerOn: false, pidP: 7.5, pidI: 0.25, pidD: 20, hostname: 'S19XP-1' }, heat: { bdoc: { bdocOverheat: 120 }, rebootCooldown: 20 } });
+  assert.deepEqual(M.writes({ oil: true, more: 10, pump: 3 }, INFO), { sys: { immersionMode: true, immersionConfig: { pumpChannel: 3, pumpSpeed: 100, radiatorChannel: 1, tempOffset: 10 } }, heat: { immersion: { offset: 10 } } }, 'its pump and radiator go along as a whole');
+  for (const name of ['', 'two words', '-x', 'ü', 'a'.repeat(40), 7, null]) assert.deepEqual(M.writes({ name }), { sys: {}, heat: {} }, String(name));
   fresh(); assert.deepEqual(await M.tell(IP, 'set', { warn: 70, hot: 62 }), { ok: false, error: 'order' }); assert.deepEqual(await M.tell(IP, 'set', {}), { ok: false, error: 'empty' }); assert.deepEqual(await M.tell(IP, 'uninstall'), { ok: false, error: 'bad_action' }); assert.deepEqual(miner.got, []);
   for (const [what, v, want] of [['restart', {}, '/api/system/restart'], ['reboot', {}, '/api/system/reboot'], ['off', {}, '/api/power/off'], ['on', {}, '/api/power/on'], ['board', { board: 2 }, '/api/board/2/reset'], ['enable', { board: 2, on: false }, '/api/board/2/enable']]) { fresh(); assert.equal((await M.tell(IP, what, v)).ok, true, what); assert.equal(miner.got[0][1], want); }
   fresh(); assert.deepEqual(await M.tell(IP, 'reboot'), { ok: true, how: 'reboot' }); fresh({ '/api/system/reboot': 404 }); assert.deepEqual(await M.tell(IP, 'reboot'), { ok: true, how: 'restart' }, 'a version that can only do the half of it: the page says so');
   fresh(); await M.tell(IP, 'enable', { board: 2, on: false }); assert.deepEqual(miner.got[0][2], { enabled: false }); fresh({ '/api/power/off': 'page' }); assert.deepEqual(await M.tell(IP, 'off'), { ok: false, error: 'unknown', message: undefined }); fresh(); assert.equal((await M.tell(IP, 'board', {})).ok, false);
+  fresh({}, { psuBypass: true }); assert.deepEqual(await M.tell(IP, 'set', { fixed: false }, 1), { ok: false, error: 'not_taken' }, 'it said ok, and still shows the old one'); fresh({}, { psuBypass: false, pidP: 7.5 }); assert.deepEqual(await M.tell(IP, 'set', { fixed: false, p: 7.5 }, 1), { ok: true }); fresh({}, { pidP: 8 }); assert.deepEqual(await M.tell(IP, 'set', { p: 7.5 }, 1), { ok: false, error: 'not_taken' });
+  fresh(); assert.deepEqual(await M.tell(IP, 'keep', { name: ' All it can ', mhz: 460, mv: 12900 }), { ok: true }); assert.deepEqual(miner.got, [['POST', '/api/presets', { name: 'All it can', chip: 'BM1366', frequency: 460, voltage: 12.9 }]]); assert.deepEqual(await M.tell(IP, 'keep', { name: ' ' }), { ok: false, error: 'empty' });
+  fresh({ '/api/presets/All%20it%20can': { ok: true } }); assert.deepEqual(await M.tell(IP, 'forget', { name: 'All it can' }), { ok: true }); assert.deepEqual(miner.got.map((g) => g.slice(0, 2)), [['DELETE', '/api/presets/All%20it%20can']]);
+  fresh(); assert.deepEqual(await M.tell(IP, 'apart', { board: 2, on: true, mhz: 430 }), { ok: true }); assert.deepEqual(await M.tell(IP, 'apart', { board: 2, on: false }), { ok: true }); assert.deepEqual(miner.got, [['POST', '/api/board/2/frequency', { override: true, mhz: 430 }], ['POST', '/api/board/2/frequency', { override: false }]]); assert.deepEqual(await M.tell(IP, 'apart', { board: 2, on: true }), { ok: false, error: 'empty' });
   fresh({ '/api/system/ping': { success: true, rtt: 0.42 } }); assert.deepEqual(await M.tell(IP, 'ping', { pool: 0 }), { ok: true, ms: 0.4 }); assert.deepEqual(miner.got[0][2], { target: '192.168.50.228' }); fresh({ '/api/system/ping': { success: false, rtt: 0 } }); assert.equal((await M.tell(IP, 'ping')).ok, false);
 });

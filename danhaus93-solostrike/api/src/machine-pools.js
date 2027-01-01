@@ -50,28 +50,29 @@ const older = (version) => { const m = /^v?(\d+)\.(\d+)/.exec(String(version || 
 // ask: a question or command to the miner; restart: its mining. wait, most: how long until it is asked again, and until it is given up
 // → { ok: true } | { ok: false, error: 'not_taken' (it has its old ones) | 'half' (it has something else) | 'silent' | … }
 async function setPools(ip, v, { ask, restart, wait = 3000, most = 6 * 60e3, now = Date.now } = {}) {
-  const pause = (ms) => new Promise((r) => setTimeout(r, ms)), info = async () => { const r = await ask(ip, '/api/system/info'), l = poolsOf(r.json); return l ? { l, i: r.json, born: now() - (num(r.json.uptimeSeconds) || 0) * 1000 } : { none: true, error: r.ok || r.unknown ? 'unknown' : r.error || 'silent' }; };
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms)), info = async () => { const r = await ask(ip, '/api/system/info'), l = poolsOf(r.json); return l ? { l, i: r.json, tells: r.json.stratum.pools.length > 0, born: now() - (num(r.json.uptimeSeconds) || 0) * 1000 } : { none: true, error: r.ok || r.unknown ? 'unknown' : r.error || 'silent' }; };
   const before = await info(); if (before.none) return { ok: false, error: before.error };
   const had = before.l, to = changed(had, v); if (to.error) return { ok: false, error: to.error };
   const want = to.list, keys = had.some((p) => p.v2 && p.key); if (fits(want, had, true) && want.every((p, k) => p.pass === had[k].pass)) return { ok: false, error: 'empty' };
   const mode = num(before.i.stratum.poolMode), ways = older(before.i.version) ? [true, false] : [false, true]; let wrong = null;
   const put = async (list, asLink) => { const r = await ask(ip, '/api/system', { method: 'PATCH', body: { ...(mode === null ? null : { poolMode: mode }), pools: list.map((p) => said(p, asLink)) } }); if (!r.ok) wrong = { error: r.unknown ? 'unknown' : r.error || 'http_' + r.status, message: r.message || undefined }; return r.ok; };
-  // → 'yes', 'no', 'later' (it can't be told to restart) or 'silent'. What it shows right away as something odd needs no restart; its
-  // old ones may only mean that it shows the new ones later. Should it start again by itself, it isn't told to
-  let run = before.born;
-  const took = async (list, old) => {
+  // → 'yes', 'no', 'later' (it can't be told to restart) or 'silent'. If it shows right away something that is neither the new ones nor
+  // what it showed before, no restart is needed to know. What it showed before may only mean that it shows the new ones after its
+  // restart. Should it start again by itself, it isn't told to
+  let run = before.born, seen = JSON.stringify(had);
+  const took = async (list) => {
     let told = false; await pause(Math.min(wait, 1500));
     for (const end = now() + most; now() < end; await pause(wait)) {
-      const s = await info(); if (s.none || !s.l.length) continue; const yes = fits(list, s.l, keys);
-      if (s.born > run + 3000) { run = s.born; return yes ? 'yes' : 'no'; }
-      if (told) continue; if (!yes && !fits(old, s.l, keys)) return 'no';
+      const s = await info(); if (s.none || !s.tells) continue; const yes = fits(list, s.l, keys), shows = JSON.stringify(s.l);      // (right after its start it tells none at all)
+      if (s.born > run + 3000) { run = s.born; seen = shows; return yes ? 'yes' : 'no'; }
+      if (told) continue; if (!yes && shows !== seen) { seen = shows; return 'no'; }
       told = true; const r = await restart(ip); if (!r || !r.ok) return yes ? 'later' : 'no';
     }
     return 'silent';
   };
-  for (const way of ways) { if (!(await put(want, way))) { if (wrong.error === 'unknown') return { ok: false, ...wrong }; continue; } const t = await took(want, had); if (t === 'yes') return { ok: true }; if (t === 'later') return { ok: true, how: 'later' }; if (t === 'silent') return { ok: false, error: 'silent' }; }
+  for (const way of ways) { if (!(await put(want, way))) { if (wrong.error === 'unknown') return { ok: false, ...wrong }; continue; } const t = await took(want); if (t === 'yes') return { ok: true }; if (t === 'later') return { ok: true, how: 'later' }; if (t === 'silent') return { ok: false, error: 'silent' }; }
   const left = await info(); if (!left.none && fits(had, left.l, keys)) return wrong ? { ok: false, ...wrong } : { ok: false, error: 'not_taken' };
-  for (const way of ways) if (await put(had, way)) { const t = await took(had, left.none ? [] : left.l); if (t === 'yes' || t === 'later') return { ok: false, error: 'not_taken' }; if (t === 'silent') break; }
+  for (const way of ways) if (await put(had, way)) { const t = await took(had); if (t === 'yes' || t === 'later') return { ok: false, error: 'not_taken' }; if (t === 'silent') break; }
   return { ok: false, error: 'half' };
 }
 
