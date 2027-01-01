@@ -201,6 +201,14 @@ def faint(page, root, least=2.6):
 
 
 
+# What stays at the top while the page scrolls under it must have nothing around it that is clipped one way only: Safari takes
+# the other way as endless then, counts from 16.7 million px above the page, and can place the header only on every second
+# pixel (3.9.72: "The header is jittery/jumpy when scrolling!"). Chrome does not mind, so this looks for the cause.
+ONE_WAY = """() => { const out = []; for (const e of document.querySelectorAll('*')) { if (getComputedStyle(e).position !== 'sticky') continue;
+  for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) { const s = getComputedStyle(a); if (/auto|scroll|hidden/.test(s.overflowY)) break; if ((s.overflowX === 'clip') !== (s.overflowY === 'clip')) out.push(`${a.id || a.className || a.tagName}: ${s.overflowX} / ${s.overflowY}`); } }
+  return [...new Set(out)]; }"""
+
+
 def start_of(d):
     """What the hash begins with that a difficulty comes from, 28 of its 64 digits: 0xffff · 2^208 / d"""
     return format(int(65535 / d * 2 ** 64), '028x')
@@ -338,6 +346,13 @@ def main():
                 pg = visit('btc', {**state('btc', price=.12), 'networkStats': pulse()}, size, store={'ss_lang_v1': lang})
                 bad = pg.evaluate(LOOK)
                 check(f'in {lang}, {size[0]}x{size[1]}', not bad and not pg.errs, (bad + pg.errs)[:8])
+                pg.context.close()
+
+        for coin in ('btc', 'bch'):      # 3.9.72
+            for where, size, store in (('the cards below each other', (390, 780), {'ss_carousel_enabled_v1': 'false'}), ('one at a time', (390, 780), {}), ('on a computer', (1280, 800), {})):
+                pg = visit(coin, state(coin), size, store=store, wait='.ss-card, .ssdesk')
+                n = pg.evaluate("[...document.querySelectorAll('*')].filter((e) => getComputedStyle(e).position === 'sticky').length")
+                check(f'{coin}, {where}: the header stands still in Safari (nothing around it is clipped one way only)', n > 0 and pg.evaluate(ONE_WAY) == [], (n, pg.evaluate(ONE_WAY)))
                 pg.context.close()
 
         print('[3] A new block')

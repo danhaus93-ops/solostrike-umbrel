@@ -123,6 +123,7 @@ def page(visit):
     pg.evaluate('window.scrollTo(0, 900)')
     pg.wait_for_timeout(300)
     check('the gear stays in reach', pg.evaluate("(() => { const r = document.querySelector('[data-settings]').getBoundingClientRect(); return r.top >= 0 && r.bottom < 90 && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2).closest('[data-settings]') !== null; })()"))
+    check('and the head stands still in Safari: nothing around it is clipped one way only', pg.evaluate(T.ONE_WAY) == [], pg.evaluate(T.ONE_WAY))
     check('no errors', not pg.errs, pg.errs)
     pg.context.close()
     for size in (SMALL, SIDE, COMPUTER):
