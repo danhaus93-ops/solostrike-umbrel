@@ -10,7 +10,8 @@ name: Test release
 #         (x86_64: it runs on an emulated CPU without SHA-NI), and a restart
 #         after a crash comes back healthy. See tests/engine/test_engine.py.
 # images  Builds the API, UI and stunnel images from this branch and smoke-tests
-#         them. See tests/images/test_images.py.
+#         them (tests/images/test_images.py), and lets two of them crash and come
+#         back at another address (tests/images/test_moved.py).
 # api     The dashboard API's unit tests: the share-log walk, the saved price
 #         estimate, the SV2 key, the dashboard heartbeat and the SV2 badge.
 #         See tests/api/test_memory_fixes.js and tests/api/test_sv2_badge.js.
@@ -128,6 +129,9 @@ jobs:
           fi
       - name: Smoke test
         run: python3 tests/images/test_images.py --api "$API_IMAGE" --ui "$UI_IMAGE" --stunnel "$STUNNEL_IMAGE"
+      # 3.9.71: the page and the encrypted port went on asking at the old one
+      - name: A part that crashed comes back at another address
+        run: python3 tests/images/test_moved.py --api "$API_IMAGE" --ui "$UI_IMAGE" --stunnel "$STUNNEL_IMAGE"
 
   api:
     name: API unit tests
@@ -171,7 +175,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           PULSE_PREV_API="$PULSE_PREV_API_APP_STORE" node --test --test-name-pattern="before 3.9.28" ../../tests/api/test_pulse_hashrate.js
-          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_startos_env.js ../../tests/api/test_pool_language.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_trouble.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_chain_check.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_pulse_theme.js ../../tests/api/test_prices.js ../../tests/api/test_luck.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js ../../tests/api/test_cash_rentals.js ../../tests/api/test_miner_models.js ../../tests/api/test_miner_photos.js ../../tests/api/test_card_records.js ../../tests/api/test_odds.js ../../tests/api/test_miner_care.js ../../tests/api/test_tna_os.js ../../tests/api/test_machine.js ../../tests/api/test_miner_control.js ../../tests/api/test_trophies.js ../../tests/api/test_week_luck.js ../../tests/api/test_pulse_names.js ../../tests/api/test_week_report.js ../../tests/api/test_retarget.js ../../tests/api/test_cash_sv2_shares.js
+          node --test ../../tests/api/test_pulse_hashrate.js ../../tests/api/test_memory_fixes.js ../../tests/api/test_hangs_up.js ../../tests/api/test_startos_env.js ../../tests/api/test_pool_language.js ../../tests/api/test_sv2_badge.js ../../tests/api/test_pulse_census.js ../../tests/api/test_rental.js ../../tests/api/test_trouble.js ../../tests/api/test_zmq_status.js ../../tests/api/test_block_watcher.js ../../tests/api/test_chain_check.js ../../tests/api/test_pulse_health.js ../../tests/api/test_device_api.js ../../tests/api/test_miner_read.js ../../tests/api/test_pulse_platform.js ../../tests/api/test_pulse_theme.js ../../tests/api/test_prices.js ../../tests/api/test_luck.js ../../tests/api/test_cash_engine.js ../../tests/api/test_year_review.js ../../tests/api/test_news_store.js ../../tests/api/test_cash_rentals.js ../../tests/api/test_miner_models.js ../../tests/api/test_miner_photos.js ../../tests/api/test_card_records.js ../../tests/api/test_odds.js ../../tests/api/test_miner_care.js ../../tests/api/test_tna_os.js ../../tests/api/test_machine.js ../../tests/api/test_miner_control.js ../../tests/api/test_trophies.js ../../tests/api/test_week_luck.js ../../tests/api/test_pulse_names.js ../../tests/api/test_week_report.js ../../tests/api/test_retarget.js ../../tests/api/test_cash_sv2_shares.js
       # 3.9.24: the real API stopped and started again, the way every update
       # does: its saved history, Near Strikes, Pulse records and hashrate
       # charts, a block found while it was stopped, Reset share stats, a save

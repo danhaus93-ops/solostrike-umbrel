@@ -22,6 +22,10 @@ accept = 0.0.0.0:4333
 # forwarded to a different app's pool. The full container name is unique, but
 # differs per store, so it cannot be baked into the image.
 connect = @CKPOOL_HOST@:3333
+# 3.9.71: and that name is looked up for each miner that connects, not once at the start. A pool that had crashed can come
+# back at another address (the lowest one that is free by then), and the miners on this port found nobody at the old one
+# until the whole app was started again.
+delay = yes
 cert = /certs/stunnel.pem
 key = /certs/stunnel.pem
 

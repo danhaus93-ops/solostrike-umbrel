@@ -46,6 +46,18 @@ server {
         return 200 "window.__LS_COIN='${LS_COIN}';window.__LS_APP_VERSION='${LS_APP_VERSION}';\n";
     }
 
+    # --- Where the API is ----------------------------------------------------
+    # 3.9.71: its name is looked up again, at most every 10 seconds, at Docker's
+    # own name server. nginx did that once, when it started. An API that had
+    # crashed, or had started over with a backup, can come back at another
+    # address (the lowest one that is free by then), and the page got no answer
+    # any more until the whole app was started again. Where API_HOST is an
+    # address already (StartOS: 127.0.0.1) nothing is looked up.
+    # With a name in a variable, proxy_pass must not have a path of its own:
+    # it would take the place of the whole request, /api/ws?key=… included.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $ls_api "${API_HOST}";
+
     # --- REST API proxy ------------------------------------------------------
     # v3.2.0: API_HOST is injected per-store by docker-compose and substituted
     # at container start by nginx's envsubst template mechanism. Umbrel's
@@ -55,7 +67,7 @@ server {
     # — but it differs per store (danhaus93-solostrike_api_1 vs lonestrike_api_1),
     # so it cannot be baked into the image.
     location /api/ {
-        proxy_pass         http://${API_HOST}:3001;
+        proxy_pass         http://$ls_api:3001;
         proxy_http_version 1.1;
         proxy_set_header   Host               $host;
         proxy_set_header   X-Real-IP          $remote_addr;
@@ -70,7 +82,7 @@ server {
     # API takes up to 18 MB there, and has its own, lower limits everywhere else.
     location = /api/backup/import {
         client_max_body_size 20m;
-        proxy_pass         http://${API_HOST}:3001;
+        proxy_pass         http://$ls_api:3001;
         proxy_http_version 1.1;
         proxy_set_header   Host               $host;
         proxy_set_header   X-Real-IP          $remote_addr;
@@ -84,7 +96,7 @@ server {
     # UI connects to /api/ws (see WS_URL in App.jsx)
     # v3.2.0: see comment on REST API location above re: API_HOST.
     location /api/ws {
-        proxy_pass         http://${API_HOST}:3001/api/ws;
+        proxy_pass         http://$ls_api:3001;
         proxy_http_version 1.1;
         proxy_set_header   Upgrade            $http_upgrade;
         proxy_set_header   Connection         "Upgrade";
@@ -101,7 +113,7 @@ server {
     # whitelisted but had no location block, so it fell through to the SPA
     # fallback and returned index.html instead of Prometheus output.
     location = /metrics {
-        proxy_pass         http://${API_HOST}:3001/metrics;
+        proxy_pass         http://$ls_api:3001;
         proxy_http_version 1.1;
         proxy_set_header   Host               $host;
         proxy_set_header   X-Real-IP          $remote_addr;
