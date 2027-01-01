@@ -190,6 +190,17 @@ def main():
             check('an address typed there is in every one shown, and the warning is gone', 'umbrel.local' not in said(page) and note.count() == 0
                   and all(f'://192.168.1.77:{p}' in said(page) for p in (('3383', '33333') if coin == 'bch' else ('32222', '32223', '32225', '32227'))), said(page)[:500])
             check('and the Stratum card has it from then on', page.evaluate("() => localStorage.getItem('ss_stratum_host_v1')") == '192.168.1.77')
+            # 3.9.73: the first tester on StartOS pasted his server's address as he had it, and "those qr codes kind of messed up"
+            for paste, want in (('https://192.168.1.78:62934/', '192.168.1.78'), ('http://umbrel.local', 'umbrel.local'), ('192.168.1.79:3333', '192.168.1.79')):
+                host.fill(paste)
+                page.wait_for_timeout(200)
+                urls = re.findall(r'stratum2?\+tcp://\S+', said(page))
+                check(f'{paste}: only the address of it is in every one shown', len(urls) >= (2 if coin == 'bch' else 4) and all(re.fullmatch(rf'stratum2?\+tcp://{re.escape(want)}:\d+(?:/\S+)?', u) for u in urls), urls)
+                host.blur()
+                page.wait_for_timeout(150)
+                check('  and in the field, once it is left; and that is what is kept', host.input_value() == want == page.evaluate("() => localStorage.getItem('ss_stratum_host_v1')"), (host.input_value(), page.evaluate("() => localStorage.getItem('ss_stratum_host_v1')")))
+            host.fill('192.168.1.77')
+            page.wait_for_timeout(150)
             # 3.9.61: it said "anything.worker_name" in LoneStrike, and the engine turns that away
             check('and a username that the engine takes: the address, a dot, a name', f'{ADDR[coin]}.worker_name' in said(page) and 'anything' not in said(page).lower(), said(page)[-900:])
             manual = None
@@ -207,6 +218,17 @@ def main():
             check('and then the dashboard, for good', dashboard(page), said(page)[:200])
             page.wait_for_timeout(700)
             check('with no old news for a new install', page.locator('[data-ls-news]').count() == 0, page.locator('[data-ls-news]').all_inner_texts()[:1])
+            # whoever had it saved with https:// is rid of it, too; and the field on the Stratum card takes it the same way
+            page.evaluate("() => localStorage.setItem('ss_stratum_host_v1', 'https://192.168.1.80:62934/')")
+            page.reload()
+            dashboard(page)
+            field = page.locator('.ss-strat input[inputmode="url"]')
+            check('one that was saved with https:// before is right again', field.input_value() == '192.168.1.80', field.input_value())
+            field.evaluate("(e) => e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })")
+            field.fill('https://192.168.1.77:62934')
+            field.blur()
+            page.wait_for_timeout(200)
+            check('  and the Stratum card cuts it off as well', field.input_value() == '192.168.1.77' == page.evaluate("() => localStorage.getItem('ss_stratum_host_v1')"), (field.input_value(), page.evaluate("() => localStorage.getItem('ss_stratum_host_v1')")))
             check('no errors on the page', not page.errs, page.errs[:2])
             ctx.close()
 

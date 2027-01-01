@@ -67,7 +67,7 @@ import YearReviewCard from './components/YearReview.jsx';
 import ManualLink from './components/ManualLink.jsx';
 import ReportProblem from './components/ReportProblem.jsx';
 import ReportFixed from './components/ReportFixed.jsx';
-import { homeAddress } from './miner-host.js';
+import { homeAddress, hostOnly, whileTyped } from './miner-host.js';
 import MinerArt from './components/MinerArt.jsx';
 import Amount from './components/Amount.jsx';
 import FitLine from './components/FitLine.jsx';
@@ -4306,10 +4306,10 @@ function BlockFoundModal({ block, prices, currency, onDismiss, dress = true, tt 
 const LS_STRATUM_HOST       = 'ss_stratum_host_v1';
 const LS_STRATUM_WORKERNAME = 'ss_stratum_workername_v1';
 const LS_STRATUM_PASS       = 'ss_stratum_pass_v1';
-export function loadStratumHost() { try { return localStorage.getItem(LS_STRATUM_HOST) || ''; } catch { return ''; } }
+export function loadStratumHost() { try { return hostOnly(localStorage.getItem(LS_STRATUM_HOST)); } catch { return ''; } }      // 3.9.73: whoever had saved it with https:// is rid of it, too
 // 3.9.71: the address miners dial, as everywhere it is copied: the one set in the Stratum card, or else what is likely
 export const stratumHost = () => loadStratumHost() || defaultStratumHost();
-export function saveStratumHost(v) { try { localStorage.setItem(LS_STRATUM_HOST, v || ''); } catch {} }
+export function saveStratumHost(v) { try { localStorage.setItem(LS_STRATUM_HOST, hostOnly(v)); } catch {} }
 function loadStratumWorkername() { try { return localStorage.getItem(LS_STRATUM_WORKERNAME) || ''; } catch { return ''; } }
 function saveStratumWorkername(v){ try { localStorage.setItem(LS_STRATUM_WORKERNAME, v || ''); } catch {} }
 function loadStratumPass()       { try { return localStorage.getItem(LS_STRATUM_PASS) || ''; } catch { return ''; } }
@@ -5502,7 +5502,7 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
   const [passInput, setPassInput]             = useState(() => loadStratumPass());
 
   // Effective values used to build URLs/strings. Empty user input = use defaults.
-  const host       = (hostInput.trim() || defaultStratumHost());
+  const host       = (hostOnly(hostInput) || defaultStratumHost());
   const workername = (workernameInput.trim() || 'workername');
   const pass       = (passInput.trim() || 'x');
 
@@ -5601,8 +5601,9 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
           spellCheck={false}
           value={hostInput}
           placeholder={`${defaultStratumHost()} · 192.168.1.42 · my-rig.local`}
-          onChange={(e) => setHostInput(e.target.value)}
-          onBlur={() => saveStratumHost(hostInput.trim())}
+          data-stratum-host=""
+          onChange={(e) => setHostInput(whileTyped(e.target.value))}
+          onBlur={() => { setHostInput(hostOnly(hostInput)); saveStratumHost(hostInput); }}
           onFocus={(e) => { e.target.style.borderColor = 'var(--amber)'; }}
           onBlurCapture={(e) => { e.target.style.borderColor = 'var(--border)'; }}
           style={inputStyle}
