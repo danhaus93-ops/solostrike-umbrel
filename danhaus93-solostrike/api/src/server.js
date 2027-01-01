@@ -934,9 +934,12 @@ function rateLimitFactory(maxPerMin = 60) {
 app.use(rateLimitFactory(120));
 
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server, path: '/api/ws' });
+const wss = new WebSocket.Server({ server, path: '/api/ws', maxPayload: 64 * 1024 });      // (a page only listens)
 
 wss.on('connection', (ws, req) => {
+  // 3.9.71: one frame that couldn't be read, from anybody and without the key, stopped this whole server (an 'error' that
+  // nobody listens to does that in Node). It ends that one connection, which ws does by itself
+  ws.on('error', () => {});
   // v3.3.0: the WebSocket bypasses Express middleware, so gate it here.
   try {
     const u = new URL(req.url, 'http://x');
@@ -1351,6 +1354,7 @@ app.post('/api/setup', async (req, res) => {
     const t = asSaved(String(payoutAddress).trim(), cfg.payoutAddress);
     if (!isValidPayoutAddress(t)) return res.status(400).json({ error: `Invalid ${COIN.ticker} address` });
     cfg.payoutAddress = t;
+    state.payoutAddress = t;
     await saveConfig();
     await writeCkpoolConf();
     if (cfg.payoutAddress && (state.status === 'no_address' || state.status === 'starting')) state.status = 'running';
@@ -1518,14 +1522,17 @@ function csvEscape(v) {
 function rowsToCsv(rows) {
   return rows.map(r => r.map(csvEscape).join(',')).join('\n');
 }
+// 3.9.71: a time as a table shows it. The columns with the milliseconds stay as they were
+const asUtc = (ms) => (Number(ms) > 0 && Number(ms) < 8e15 ? new Date(Number(ms)).toISOString().slice(0, 19).replace('T', ' ') : '');
 
 app.get('/api/export/blocks.csv', (req, res) => {
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', 'attachment; filename="solostrike-blocks.csv"');
   // v3.9.0: the block's own time field is `timestamp` (the ts column was empty)
-  const rows = [['height','hash','timestamp','reward_btc','finder','protocol']];
+  // 3.9.71: in LoneStrike Cash the reward is in BCH (the column said BTC)
+  const rows = [['height','hash','timestamp',`reward_${COIN.ticker.toLowerCase()}`,'finder','protocol','time_utc']];
   (state.blocks || []).forEach(b => rows.push([b.height, b.hash || '', b.ts || b.timestamp || '', b.reward || '',
-                                               b.finder || '', b.protocol || '']));
+                                               b.finder || '', b.protocol || '', asUtc(b.ts || b.timestamp)]));
   res.send(rowsToCsv(rows));
 });
 
@@ -1533,8 +1540,8 @@ app.get('/api/export/workers.csv', (req, res) => {
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', 'attachment; filename="solostrike-workers.csv"');
   const wl = Object.values(state.workers || {});
-  const rows = [['name','status','hashrate','accepted','rejected','best','last_seen','miner_type']];
-  wl.forEach(w => rows.push([w.name, w.status, w.hashrate || 0, w.shares || 0, w.rejected || 0, ((state.shareCounters && state.shareCounters[w.name] && state.shareCounters[w.name].bestSinceReset) || 0), w.lastSeen || 0, w.minerType || '']));
+  const rows = [['name','status','hashrate','accepted','rejected','best','last_seen','miner_type','last_seen_utc']];
+  wl.forEach(w => rows.push([w.name, w.status, w.hashrate || 0, w.shares || 0, w.rejected || 0, ((state.shareCounters && state.shareCounters[w.name] && state.shareCounters[w.name].bestSinceReset) || 0), w.lastSeen || 0, w.minerType || '', asUtc(w.lastSeen)]));
   res.send(rowsToCsv(rows));
 });
 
@@ -1818,7 +1825,8 @@ app.post('/api/webhooks', async (req, res) => {
     const op = body.op;
     if (op === 'add') {
       const { name, url, events, allowInternal } = body;
-      if (!url || !/^https?:\/\//i.test(url)) return res.status(400).json({ error: 'Invalid URL' });
+      // (3.9.71: one that is too long was cut off, and then led nowhere)
+      if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || url.length > 2000) return res.status(400).json({ error: 'Invalid URL' });
       if (!Array.isArray(events) || !events.length) return res.status(400).json({ error: 'No events selected' });
       if ((state.webhooks || []).length >= MAX_HOOKS) return res.status(400).json({ error: `Max ${MAX_HOOKS} webhooks` });
       // v1.10.1 SECURITY: default-deny webhooks targeting private/loopback IPs.
@@ -1834,7 +1842,7 @@ app.post('/api/webhooks', async (req, res) => {
       state.webhooks = [...(state.webhooks || []), {
         id,
         name: String(name || 'Webhook').slice(0, 50),
-        url: String(url).slice(0, 500),
+        url,
         events: events.filter(e => webhooks.EVENTS.includes(e)),
         allowInternal: !!allowInternal,
       }];

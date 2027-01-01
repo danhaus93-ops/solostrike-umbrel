@@ -280,3 +280,29 @@ test('heartbeat: a dashboard that stops answering is dropped, a live one stays',
     proc.kill();
   }
 });
+
+// 3.9.71: a frame that can't be read was an 'error' on the connection that nobody listened to, and Node ends the whole
+// process for that: every dashboard lost the server, for one odd packet, even from somebody without the key
+test('a broken frame ends its own connection, not the server', async () => {
+  const { proc, port, key } = await startApi();
+  let gone = null; proc.on('exit', (c) => { gone = c; });
+  const shake = (k) => new Promise((r, j) => {
+    const s = net.connect(port, '127.0.0.1', () => s.write(`GET /api/ws?key=${k} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${crypto.randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`));
+    s.on('error', () => {}); s.once('data', () => r(s)); setTimeout(j, 5000, new Error('no answer')).unref();
+  });
+  try {
+    for (const [what, k, bytes] of [
+      ['without its mask, from somebody without the key', 'no', [0x81, 0x02, 0x68, 0x69]],
+      ['without its mask', key, [0x81, 0x02, 0x68, 0x69]],
+      ['of a kind that does not exist', key, [0x8b, 0x80, 0, 0, 0, 0]],
+      ['text that is none', key, [0x81, 0x82, 0, 0, 0, 0, 0xff, 0xff]],
+      ['larger than a page ever sends', key, [0x82, 0xff, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 0, 0, 0]],
+    ]) {
+      const s = await shake(k), closed = new Promise((r) => s.once('close', r));
+      s.write(Buffer.from(bytes));
+      await Promise.race([closed, new Promise((r, j) => setTimeout(j, 5000, new Error(`${what}: still open`)).unref())]);
+      assert.equal(gone, null, `the server goes on after a frame ${what}`);
+      assert.ok((await fetch(`http://127.0.0.1:${port}/api/health`)).ok, what);
+    }
+  } finally { proc.kill(); }
+});
