@@ -26,6 +26,10 @@ const WORKERNAME_PATTERNS = [
   { match: /\.(?:hammer[\s_.-]*)?bc[\s_.-]*01\b|\.hammer[\s_.-]*miner/i, type: 'Hammer BC01',          icon: '◈',  vendor: 'Hammer' },
   { match: /\.lucky[\s_.-]*miner|\.lv0[678]\b/i,             type: 'Lucky Miner',          icon: '◈',  vendor: 'Lucky Miner' },
   { match: /\.jingle/i,                                       type: 'Jingle Miner',      icon: '◈',  vendor: 'Jingle Miner' },
+  { match: /\.zyber[\s_.-]*8[\s_.-]*s/i,                     type: 'Zyber 8S',             icon: '◈',  vendor: 'TinyChipHub' },   // 3.9.75
+  { match: /\.zyber[\s_.-]*8[\s_.-]*g/i,                     type: 'Zyber 8G',             icon: '◈',  vendor: 'TinyChipHub' },
+  { match: /\.futurebit|\.apollo[\s_.-]*(?:iii|ii|[123]|btc)\b/i, type: 'FutureBit Apollo', icon: '▪', vendor: 'FutureBit' },
+  { match: /\.heatbit|\.bitair/i,                           type: 'Heatbit',              icon: '▪',  vendor: 'Heatbit' },
   { match: /\.nerd[\s_.-]*oct|\.octaxe/i,                    type: 'NerdOctaxe',           icon: '◈',  vendor: 'Shufps' },
   { match: /\.nerd[\s_.-]*qx/i,                              type: 'NerdQX',               icon: '◈',  vendor: 'OSS' },
   { match: /\.nerd[\s_.-]*haxe/i,                            type: 'NerdHaxe',             icon: '◈',  vendor: 'Shufps' },
@@ -147,7 +151,7 @@ function detectFromAsicModel(asicModel, asicCount, deviceHint, boardVersion) {
 // 3.9.52: boards with a Bitaxe's chip, or with four or eight of them. By the chip alone each is taken for a
 // Bitaxe or a NerdQAxe++; what its software, its hostname or its worker's name calls it is closer, as long as
 // it doesn't say its model itself (live.modelGuessed, miner-poller.js)
-const KIN = new Set(['Hammer BC01', 'Hammer BC04', 'Hammer BC08', 'Hammer Thor', 'Lucky Miner', 'Jingle Miner', 'NerdAxe', 'NerdQX', 'NerdOctaxe', 'NerdHaxe', 'NerdEKO', 'Q1370']);
+const KIN = new Set(['Hammer BC01', 'Hammer BC04', 'Hammer BC08', 'Hammer Thor', 'Lucky Miner', 'Jingle Miner', 'NerdAxe', 'NerdQX', 'NerdOctaxe', 'NerdHaxe', 'NerdEKO', 'Q1370', 'Zyber 8S', 'Zyber 8G', 'Zyber']);
 function kinOf(workername, userAgent, hostname) {
   return [detectFromUserAgent(userAgent), detectFromUserAgent(hostname), detectFromWorkername(workername)].find((d) => KIN.has(d.type)) || null;
 }

@@ -5610,7 +5610,8 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
           style={inputStyle}
         />
 
-        {/* Three port chips — tap to copy stratum URL */}
+        {/* Three port chips — tap to copy stratum URL. 3.9.75: and whether the miner's TLS has to be on. Cash has no such port, and a
+            Bitaxe refuses the certificate the BTC pool makes for itself */}
         <div style={{display:'flex', gap:6, marginTop:8}}>
           {PortChip({ port: LS_PORTS.main, accent: "var(--amber)" })}
           {/* LoneStrike Cash has one V1 port: no hobby or TLS port */}
@@ -5620,9 +5621,9 @@ const StratumPanel = React.memo(function StratumPanel_Impl({ payoutAddress, stra
         </div>
         <div style={{...helperStyle, marginTop:5, fontSize:'0.6rem'}}>
           {IS_CASH
-            ? (<>{LS_PORTS.main} {tt('Stratum V1, any miner')}{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span>({tt('SV2 firmware')})</span></span>)}</>)
+            ? (<>{LS_PORTS.main} {tt('Stratum V1, any miner')}{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span>({tt('SV2 firmware')})</span></span>)} · <span data-tls-note="">{tt('TLS off, no certificate needed')}</span></>)
             : (<>
-          {LS_PORTS.main} ASIC · {LS_PORTS.hobby} {tt('Hobby')} · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span>({tt('SV2 firmware')})</span></span>)}
+          {LS_PORTS.main} ASIC · {LS_PORTS.hobby} {tt('Hobby')} · {LS_PORTS.nicehash} NiceHash · <span style={{display:'inline-block', padding:'1px 5px', borderRadius:3, fontSize:'0.55rem', letterSpacing:'0.14em', color:'var(--cyan)', border:'1px solid rgba(0,255,209,0.45)', background:'rgba(0,255,209,0.05)', verticalAlign:'1px', marginRight:4}}>TLS</span>{LS_PORTS.tls} SSL{LS_PORTS.sv2Pubkey && (<span> · {LS_PORTS.sv2} SV2 <span>({tt('SV2 firmware')})</span></span>)} · <span data-tls-note="">{tt('Bitaxe, NerdQAxe: TLS off')}</span>
             </>)}
         </div>
         {LS_PORTS.sv2Pubkey && (

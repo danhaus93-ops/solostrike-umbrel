@@ -33,7 +33,7 @@ function keepRemarks(target = console, { most = 60, now = Date.now } = {}) {
 const PUBLIC = /^(?:(?:[a-z0-9-]+\.)*(?:mempool\.space|coinbase\.com|utxo\.live|github\.com|githubusercontent\.com|workers\.dev|discord\.com|slack\.com|telegram\.org|ntfy\.sh|govee\.com|umbrel\.com|damus\.io|nos\.lol|primal\.net|nostr\.mom|nostr\.land|bitcoiner\.social|oxtr\.dev|wellorder\.net|braiins\.com|nicehash\.com|ckpool\.org)|localhost|umbrel\.local|tor_proxy|ckpool|stunnel|openapi\.api\.govee\.com)$/i;
 const OWN_NET = /^(?:127\.|0\.0\.0\.0$|10\.21\.)/;      // this computer, and Umbrel's network between its apps
 // a miner's name made of these words and numbers alone is no secret, and some of them are what these lines are made of
-const WORDS = new Set('bitaxe axe nerd nerdaxe nerdqaxe nerdoctaxe octaxe qaxe avalon nano mini q antminer whatsminer s t m l j a b c d e k xp pro plus hydro hyd gamma supra ultra hex max lucky lv braiins miner miners rig pool node api share shares worker plug test default x solo btc bch heatbit hammer jingle'.split(' '));
+const WORDS = new Set('bitaxe axe nerd nerdaxe nerdqaxe nerdoctaxe octaxe qaxe avalon nano mini q antminer whatsminer s t m l j a b c d e k xp pro plus hydro hyd gamma supra ultra hex max lucky lv braiins miner miners rig pool node api share shares worker plug test default x solo btc bch heatbit hammer jingle zyber apollo futurebit iii bitair chippy chippyos chippyair os'.split(' '));
 const plainName = (n) => n.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).every((w) => WORDS.has(w));
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } }, KNOWN = new Set(RELAYS.map(hostOf));      // 3.9.66: the relays of Pulse, too

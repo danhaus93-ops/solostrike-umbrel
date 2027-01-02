@@ -229,6 +229,9 @@ def main():
             check('the SV2 key is shown whole', k.text_content() == KEY, k.text_content())
             cut = k.evaluate('e => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis"')
             check('nothing is cut off', cut is False)
+            # 3.9.75: a Bitaxe refuses the certificate the pool makes for itself, and TLS stood here without a word about it
+            note = page.locator('[data-tls-note]')
+            check('it says which miners leave TLS off', note.count() == 1 and 'Bitaxe, NerdQAxe: TLS off' in note.text_content(), note.all_text_contents())
         print('the SV2 key')
         run(full_key)
 

@@ -112,6 +112,33 @@ test('a miner with a Bitaxe\'s chip that does not say its model is what it is ca
   assert.deepEqual(see('nerdaxe', { ...one, deviceModel: 'Gamma' }), ['BitAxe Gamma', 'BitAxe Gamma']);
 });
 
+// Report FSJUY5 (Jan 1), the first one somebody else sent: of three miners two were an "unknown miner", and a board with eight
+// BM1368 was a NerdQaxe+. What a Zyber says is in its firmware: main/device_config.h and stratum_api.c of TinyChipHub's ESP-Miner-Zyber
+test('the three miners of report FSJUY5, by what they say', () => {
+  const { applyAsicModelUpgrade } = require(path.join(SRC, 'state-transform.js')), { scrubber } = require(path.join(SRC, 'problem-report.js'));
+  const see = (ua, d, name = 'one') => {
+    const known = detectMinerBest('bitcoincash:qexample.' + name, ua), w = { name: 'bitcoincash:qexample.' + name, userAgent: ua, minerType: known.type, minerIcon: known.icon, minerVendor: known.vendor };
+    if (!d) return [w.minerType, w.minerVendor];
+    const live = poller.extractEspMinerLive(d), x = applyAsicModelUpgrade({ ...w, live }, live); return [x.minerType, x.minerVendor, x.live.model];
+  };
+  assert.deepEqual(see('apollo-miner-3/3.0.1'), ['FutureBit Apollo III', 'FutureBit']);
+  assert.deepEqual(see('apollo-miner/2.1'), ['FutureBit Apollo', 'FutureBit']);
+  assert.deepEqual(see('futurebit/1'), ['FutureBit Apollo', 'FutureBit'], 'was an Ebang');
+  assert.deepEqual(see('ebit/1'), ['Ebang', 'Ebang']);
+  assert.deepEqual(see('chippyos/1.0.2'), ['Heatbit Bitair', 'Heatbit']);
+  const s8 = { ASICModel: 'BM1368', asicCount: 8, deviceModel: 'Zyber8S', boardVersion: '1000' }, g8 = { ASICModel: 'BM1370', asicCount: 8, deviceModel: 'Zyber8G', boardVersion: '1110' };
+  assert.deepEqual(see('Zyber8S/v2.11.8-Zyber', s8), ['Zyber 8S', 'TinyChipHub', 'Zyber8S'], 'was a NerdQaxe+; and its settings are still told under the name they always had on Pulse');
+  assert.deepEqual(see('Zyber8G/v2.11.8-Zyber', g8), ['Zyber 8G', 'TinyChipHub', 'Zyber8G'], 'was a NerdQaxe++');
+  assert.deepEqual(see('Zyber8S/v2.11.8-Zyber'), ['Zyber 8S', 'TinyChipHub'], 'before its page is read');
+  assert.deepEqual(see('', null, 'zyber8g'), ['Zyber 8G', 'TinyChipHub'], 'by its name'); assert.deepEqual(see('', null, 'apollo3'), ['FutureBit Apollo', 'FutureBit']);
+  // what it is stays what it is
+  assert.deepEqual(see('bitaxe/BM1368/v2.11', { ASICModel: 'BM1368', asicCount: 4 }), ['NerdQaxe+', 'Shufps', 'NerdQAxe+']);
+  assert.deepEqual(see('', null, 'apollonia'), [null, null]);
+  // and a miner named after what it is is no secret: the report said 'says "miner 2/v2.11.8-Zyber"'
+  const clean = scrubber({ workers: ['bitcoincash:qexample.Zyber8S', 'bitcoincash:qexample.apollo-3', 'bitcoincash:qexample.garage-tom'] });
+  assert.equal(clean('Zyber8S/v2.11.8-Zyber apollo-3 garage-tom'), 'Zyber8S/v2.11.8-Zyber apollo-3 miner 3');
+});
+
 // The first report from a real Umbrel (Gavin, Dec 30): "miner 2: BitAxe Hex, says TNA-OS/S19-XP". An Antminer has the chips the Bitaxes
 // took over from it, a hundred of them, and by the chip alone it was a Bitaxe Hex of the maker "OSS"
 test('an Antminer is what it says it is, not a Bitaxe with its chip', () => {

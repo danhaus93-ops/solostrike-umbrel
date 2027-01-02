@@ -193,6 +193,8 @@ def main():
             check('every card draws, none with an error box', cards and not broken, broken[:2])
             check('the Stratum card shows Cash\'s one V1 port, for any miner',
                   any('Stratum V1, any miner' in c for c in cards), len(cards))
+            # report FSJUY5: "Where do i find the Pools certificate?" There is none, and a miner with TLS on never gets in
+            check('and that it needs no TLS and no certificate', any('TLS off, no certificate needed' in c for c in cards), len(cards))
             # 3.9.15: Cash's pool turns away a username that doesn't start with
             # the BCH address, so The Crew's hint puts the payout address first
             crew = [c for c in cards if 'No miners connected yet' in c]

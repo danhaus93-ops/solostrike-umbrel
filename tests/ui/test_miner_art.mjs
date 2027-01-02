@@ -19,7 +19,7 @@ test('every type the API can name has its picture', () => {
   const src = fs.readFileSync(path.join(APP, 'api/src/miner-detect.js'), 'utf8');
   const types = [...src.matchAll(/type:\s*'([^']+)'(?:[^}]*?vendor:\s*'([^']*)')?/g)].map((m) => [m[1], m[2]]);
   assert.ok(types.length >= 25, 'read the list: ' + types.length);
-  const PHOTO = [[/nerdqx/i, 'nerdqx'], [/nerdhaxe|q1370/i, 'nerdqaxe'], [/nerdeko/i, 'octaxe'], [/nerdq/i, 'nerdqaxe'], [/nerdminer/i, 'pocket'], [/octaxe/i, 'octaxe'], [/nerdaxe/i, 'nerdaxe'], [/hex/i, 'quad'], [/bc08/i, 'bc08'], [/bc04/i, 'bc04'], [/bc01/i, 'bc01'], [/thor/i, 'thor'], [/jingle/i, 'btcsolo'], [/lucky/i, 'lucky'],
+  const PHOTO = [[/zyber/i, 'quad'], [/apollo/i, 'apollo'], [/heatbit/i, 'heater'], [/nerdqx/i, 'nerdqx'], [/nerdhaxe|q1370/i, 'nerdqaxe'], [/nerdeko/i, 'octaxe'], [/nerdq/i, 'nerdqaxe'], [/nerdminer/i, 'pocket'], [/octaxe/i, 'octaxe'], [/nerdaxe/i, 'nerdaxe'], [/hex/i, 'quad'], [/bc08/i, 'bc08'], [/bc04/i, 'bc04'], [/bc01/i, 'bc01'], [/thor/i, 'thor'], [/jingle/i, 'btcsolo'], [/lucky/i, 'lucky'],
     [/gekko/i, 'board'], [/axe/i, 'bitaxe'], [/nano/i, 'nano3s'], [/avalon q/i, 'avalonq'], [/cgminer/i, 'crate'], [/antminer s21/i, 's21'], [/antminer/i, 's19'], [/whatsminer/i, 'whatsminer']];
   const want = (type, vendor) => vendor === 'Rented' ? 'rack' : (PHOTO.find(([re]) => re.test(type)) || [0, 'box'])[1];
   for (const [type, vendor] of types) assert.equal(minerKind({ name: ADDR + 'one', minerType: type, minerVendor: vendor }), want(type, vendor), type);

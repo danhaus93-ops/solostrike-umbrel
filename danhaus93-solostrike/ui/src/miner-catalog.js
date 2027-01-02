@@ -107,6 +107,8 @@ export const CATALOG = [
   { id: 'nerdhaxe', name: 'NerdHaxe', art: 'nerdqaxe', says: /nerd\s*haxe/, named: /nerd[\s_-]*haxe/ },
   { id: 'nerdeko', name: 'NerdEKO', art: 'octaxe', says: /nerd\s*eko/, named: /nerd[\s_-]*eko/ },
   { id: 'q1370', name: 'Q1370', art: 'nerdqaxe', says: /\bq137[03]/, named: /\bq137[03]/ },
+  // 3.9.75: TinyChipHub's, with eight chips. No photo yet
+  { id: 'zyber', name: 'Zyber 8S / 8G', art: 'quad', says: /zyber/, named: /zyber/ },
   { id: 'nerdaxe', name: 'NerdAxe', art: 'nerdaxe', says: /nerd\s*axe/, named: /nerd[\s_-]*axe/ },
   // what their own software calls them isn't known: by their names, or picked by hand
   { id: 'hammer-bc08', name: 'Hammer BC08', art: 'bc08', says: /hammer.*bc\s*08|\bbc08\b/, named: /\bbc[\s_-]*08\b/ },
@@ -126,7 +128,7 @@ export const CATALOG = [
   { id: 'apollo', name: 'FutureBit Apollo', art: 'apollo', says: /apollo|futurebit/, named: /apollo|futurebit/ },
   { id: 'braiins-mini', name: 'Braiins Mini Miner', art: 'bmm', says: /\bbmm\d*\b|braiins\s*mini/, named: /\bbmm\d*\b/ },
   { id: 'bitdsk', name: 'BitDSK', art: 'heater', says: /bitdsk/, named: /bitdsk/ },
-  { id: 'heatbit', name: 'Heatbit', art: 'heater', says: /heatbit|heater/, named: /heatbit/ },
+  { id: 'heatbit', name: 'Heatbit', art: 'heater', says: /heatbit|heater/, named: /heatbit|bitair/ },
   // the big ones
   { id: 'antminer-s9', name: 'Antminer S9', art: 's9', says: /antminer\s*[st]9\b/, named: /\b[st]9[ijk]?\b/ },
   // one board of an S19 or S21 in a slim case, for a household outlet: it says it is an S19, so it is picked by hand
@@ -146,7 +148,7 @@ export const CATALOG = [
 const looks = (m) => (m.also || []).map(([key, look, art]) => ({ id: `${m.id}--${key}`, name: m.name, look, art }));
 const BY_ID = Object.fromEntries(CATALOG.flatMap((m) => [m, ...looks(m)]).map((m) => [m.id, m]));
 // the same, in the order to pick from: the common ones first
-const FIRST = ['bitaxe', 'nerdaxe', 'nerdqaxe', 'nerdqx', 'nerdoctaxe', 'bitaxe-hex', 'hammer-bc01', 'hammer-bc04', 'hammer-bc08', 'hammer-thor', 'jingle-solo', 'gekko-axe', 'lucky-miner', 'nerdminer', 'usb-stick', 'avalon-nano', 'avalon-mini', 'avalon-q', 'braiins-mini', 'apollo', 'bitdsk', 'heatbit', 'antminer-s21', 'antminer-s19', 'antminer-slim', 'antminer-s17', 'antminer-s9'];
+const FIRST = ['bitaxe', 'nerdaxe', 'nerdqaxe', 'nerdqx', 'nerdoctaxe', 'zyber', 'bitaxe-hex', 'hammer-bc01', 'hammer-bc04', 'hammer-bc08', 'hammer-thor', 'jingle-solo', 'gekko-axe', 'lucky-miner', 'nerdminer', 'usb-stick', 'avalon-nano', 'avalon-mini', 'avalon-q', 'braiins-mini', 'apollo', 'bitdsk', 'heatbit', 'antminer-s21', 'antminer-s19', 'antminer-slim', 'antminer-s17', 'antminer-s9'];
 export const TO_PICK = [...FIRST.map((id) => BY_ID[id]), ...CATALOG.filter((m) => !FIRST.includes(m.id))].flatMap((m) => [m, ...looks(m)]);
 // rented, by the tags the API and the pool know (api/src/rentals.js)
 const RENTED = /(?:^|\.)(?:braiins|hashpower|nicehash|mrr(?![a-z])|rental)/i;

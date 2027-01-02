@@ -20,6 +20,16 @@ const UA_PATTERNS = [
   { match: /hammer|\bbc01\b/i,                    type: 'Hammer BC01',        icon: '◈', vendor: 'Hammer' },
   { match: /lucky[\s_.-]*miner|\blv0[678]\b/i,    type: 'Lucky Miner',        icon: '◈', vendor: 'Lucky Miner' },
   { match: /jingle/i,                             type: 'Jingle Miner',    icon: '◈', vendor: 'Jingle Miner' },
+  // 3.9.75: TinyChipHub's boards with eight chips say "Zyber8S/v2.11.8-Zyber". By the chips alone they were a NerdQAxe+ or ++
+  { match: /zyber[\s_.-]*8[\s_.-]*s/i,             type: 'Zyber 8S',           icon: '◈', vendor: 'TinyChipHub' },
+  { match: /zyber[\s_.-]*8[\s_.-]*g/i,             type: 'Zyber 8G',           icon: '◈', vendor: 'TinyChipHub' },
+  { match: /zyber/i,                              type: 'Zyber',              icon: '◈', vendor: 'TinyChipHub' },
+  // and for a desk or a living room: an Apollo III says "apollo-miner-3/3.0.1" ("futurebit" was taken for an Ebit of
+  // Ebang's), a Heatbit Bitair with ChippyOS "chippyos/1.0.2"
+  { match: /apollo[\s_.-]*(?:miner[\s_.-]*)?(?:3|iii)\b/i, type: 'FutureBit Apollo III', icon: '▪', vendor: 'FutureBit' },
+  { match: /apollo|futurebit/i,                   type: 'FutureBit Apollo',   icon: '▪', vendor: 'FutureBit' },
+  { match: /chippy[\s_.-]*(?:os|air)|bitair/i,    type: 'Heatbit Bitair',     icon: '▪', vendor: 'Heatbit' },
+  { match: /heatbit/i,                            type: 'Heatbit',            icon: '▪', vendor: 'Heatbit' },
   { match: /nerd[\s_.-]*oct|octaxe/i,             type: 'NerdOctaxe',         icon: '◈', vendor: 'Shufps' },
   { match: /nerd[\s_.-]*qx/i,                     type: 'NerdQX',             icon: '◈', vendor: 'OSS' },
   // 3.9.58: the rest of the family (shufps/ESP-Miner-NerdQAxePlus, main/boards)

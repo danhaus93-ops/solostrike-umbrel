@@ -111,7 +111,7 @@ const SAME = new RegExp(`^(?:${[
   'API', 'ZMQ', 'TLS(?: :4333)?', 'SV2', 'ckpool', 'CKPOOL', 'nostr', 'WebGL', 'Webhooks?', '\\{n\\} strikes?', 'J/TH', 'ASIC(?: °C)?', 'VR °C', 'BTC(?: ⛓)?', 'BCH', 'Bitcoin(?: Cash| Core| Cash Node)?', '⬇ CSV',
   'LoneStrike(?: Cash)?', 'BareBones', '(?:📡 )?P(?:ulse|ULSE)', 'The Hunt', 'Hunt', 'Hashrate', 'STRIKES', 'Strikes?', 'STRIKERS?', '[Ss]trikers?', 'Umbrel', 'StartOS', 'Discord', 'Slack', 'NiceHash',
   'bc1q\\.\\.\\.', 'https://…', '[A-Z]{2,3}', 'EM', 'hand|arm|cover|lining|body|wing|tail',
-  '(?:Bitaxe|Nerd|Gekko|Hammer|Jingle|Lucky Miner|Avalon|FutureBit|Braiins|BitDSK|Heatbit|Antminer|Whatsminer).*',
+  '(?:Bitaxe|Nerd|Zyber|Gekko|Hammer|Jingle|Lucky Miner|Avalon|FutureBit|Braiins|BitDSK|Heatbit|Antminer|Whatsminer).*',
 ].join('|')})$`);
 
 // drawing code: names of pictures and fonts, and defaults that the card puts its own words over
