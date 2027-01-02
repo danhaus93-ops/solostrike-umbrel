@@ -2,7 +2,7 @@ manifestVersion: 1
 id: danhaus93-solostrike
 category: bitcoin
 name: LoneStrike Test
-version: "3.9.74"
+version: "3.9.75"
 tagline: Test builds of LoneStrike. For the stable app, install LoneStrike from the Umbrel App Store
 description: >-
   This is the LoneStrike test channel: new versions arrive here first, for
@@ -94,6 +94,15 @@ description: >-
 
   100% self-custody. Truly zero fees. Your node, your rules, your blocks.
 releaseNotes: >-
+  v3.9.75 — TLS on or off? The Stratum card says so
+
+
+  🔒 The Stratum card says whether a miner needs TLS. In a Bitaxe or NerdQAxe, leave it off: they don't take the certificate that your Umbrel makes for itself.
+
+
+  ⛏ The Crew knows more miners by name: the FutureBit Apollo and Apollo III, the Heatbit Bitair, and the Zyber 8S and 8G. They were an unknown miner or a NerdQaxe+ until now.
+
+
   v3.9.74 — Your S19 XP’s page has all of its settings
 
 

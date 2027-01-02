@@ -9,6 +9,7 @@ const { newId } = require('./report-mail');
 const FIXED = {
   // 'ABC234': { btc: '3.9.65', bch: '1.5.47' },
   R5Z5M8: { btc: '3.9.65', bch: '1.5.47' },      // an S19 XP was a BitAxe Hex
+  FSJUY5: { btc: '3.9.75', bch: '1.5.58' },      // "Where do i find the Pools certificate?": the Stratum card says that there is none
 };
 const HOUR = 36e5, IN_AN_HOUR = 6, IN_A_DAY = 20, REMEMBERED = 20;
 // 3.9.66, Gavin: "Does the fixed notifications eventually disappear?" Yes: this long after the update that fixed it came here, and
